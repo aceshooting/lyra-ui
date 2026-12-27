@@ -56,6 +56,7 @@ import type { CrossDocumentStyleHost } from './lyra-cross-document-styles.js';
 import type { HydratingUpdateContext, HydrationHost, PendingServerDataWrite } from './lyra-element-hydration.js';
 import { ownerView } from './composed-tree.js';
 import type { LyraLocaleStrings } from './localization.js';
+import type { InstanceListener, LyraEmitArgs, LyraEmitOptions, LyraEmittedEvent, LyraEventMap } from './lyra-element-event-types.js';
 
 type DeprecatedAliasSyncHook = (
   host: LyraElement<any>,
@@ -151,20 +152,15 @@ let formInternalsHook: FormInternalsHook | undefined;
 let externalLabelFactory: ExternalLabelFactory | undefined;
 
 /**
- * Registers the external-label bridge and form-internals capture that a form-associated component
- * needs, without `LyraElement` itself statically importing `form-control-labels.js` -- a module a
- * purely presentational component (e.g. `lr-flag`, `lr-popover`) can never reach but would otherwise pay for anyway (every component extends `LyraElement`, and the base class's own
- * constructor/`attachInternals()` referenced both symbols unconditionally).
+ * Registers the external-label bridge and form-internals capture of form-associated components.
+ * `LyraElement` cannot import `form-control-labels.js` itself: every presentational component
+ * would then pay for it.
  *
- * Installed idempotently through an explicit function call from the `FormAssociated` mixin
- * (covering every mixin-based control), or from each hand-rolled form-associated component that
- * does not use the mixin. A component that never requests installation (because it is not
- * form-associated) simply never registers the hook, which is the same no-op outcome
- * `formAssociated` being unset already produced.
+ * The `FormAssociated` mixin installs it, as does each form-associated component without the mixin.
+ * Installing it again is harmless; without an installation the hook stays unset and does nothing.
  *
- * An omitted factory updates only internals capture and deliberately preserves any generic factory
- * installed earlier; this is the import-order-safe lean path for a constructor that supplies its
- * own `FORM_CONTROL_LABEL_FACTORY`.
+ * An omitted factory updates only the internals capture and keeps a generic factory installed
+ * earlier: the import-order-safe path for a constructor with its own `FORM_CONTROL_LABEL_FACTORY`.
  *
  * @internal Called only by the installers in `form-control-labels.ts`.
  */
@@ -402,6 +398,10 @@ function cancelDeferredFocus(host: LyraElement<any>): void {
   }
 }
 
+export type {
+  LyraEmitArgs, LyraEmitOptions, LyraEmittedEvent, LyraEventDetailSnapshot, LyraEventMap,
+} from './lyra-element-event-types.js';
+
 /** Internal opt-in contract; implementations live outside the base dependency graph. */
 export interface LyraCollectionSupport {
   installProperties(ctor: typeof LyraElement): void;
@@ -431,81 +431,6 @@ function collectionSupportFor(host: object): LyraCollectionSupport | undefined {
   collectionSupportByPrototype.set(start, found);
   return found ?? undefined;
 }
-
-export interface LyraEmitOptions {
-  /** Set only for events whose listener may veto an operation before it runs. */
-  cancelable?: boolean | undefined;
-}
-
-export type LyraEventMap = Record<string, Event>;
-
-type InstanceListener<Host, E> = ((this: Host, event: E) => unknown) | { handleEvent(event: E): void };
-
-/**
- * Public event-detail view: collection paths and their containing records are recursively readonly.
- * Components may construct a mutable local value before `emit()`; listeners always receive the
- * detached, frozen runtime snapshot represented by this type.
- */
-export type LyraEventDetailSnapshot<Value> = Value extends (
-  ...args: never[]
-) => unknown
-  ? Value
-  : Value extends Element | Blob | AbortSignal | Error
-  ? Value
-  : Value extends DOMRectReadOnly
-  ? Readonly<{
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      top: number;
-      right: number;
-      bottom: number;
-      left: number;
-    }>
-  : Value extends ReadonlyMap<infer Key, infer Entry>
-  ? ReadonlyMap<
-      LyraEventDetailSnapshot<Key>,
-      LyraEventDetailSnapshot<Entry>
-    >
-  : Value extends ReadonlySet<infer Entry>
-  ? ReadonlySet<LyraEventDetailSnapshot<Entry>>
-  : Value extends readonly unknown[]
-  ? { readonly [Key in keyof Value]: LyraEventDetailSnapshot<Value[Key]> }
-  : Value extends object
-  ? { readonly [Key in keyof Value]: LyraEventDetailSnapshot<Value[Key]> }
-  : Value;
-
-/**
- * The trailing `emit()` arguments for one entry of a component's event map.
- *
- * The map entry is the single source of truth: `CustomEvent<{ id: string }>` makes `detail`
- * **required** and typed, while `CustomEvent<null>` (or an optional detail) makes it omittable.
- * The runtime normalizes an omitted detail to the platform's canonical `null`. Entries that are
- * not `CustomEvent` at all — the native re-emits some components list
- * as `input: Event` / `load: Event` — keep the permissive shape, since there is no declared detail
- * to check against.
- *
- * The tuple wrappers (`[Events[K]] extends [CustomEvent<…>]`) stop the conditional from
- * distributing over a union-typed map entry, which would otherwise turn one required `detail` into
- * a union of argument lists that no call site can satisfy.
- */
-export type LyraEmitArgs<Events, K extends keyof Events & string> = [
-  Events[K]
-] extends [CustomEvent<infer Detail>]
-  ? null extends Detail
-    ? [detail?: Detail, options?: LyraEmitOptions]
-    : undefined extends Detail
-    ? [detail?: Detail, options?: LyraEmitOptions]
-    : [detail: Detail, options?: LyraEmitOptions]
-  : [detail?: unknown, options?: LyraEmitOptions];
-
-/** The `CustomEvent` `emit()` returns for one entry of a component's event map. */
-export type LyraEmittedEvent<Events, K extends keyof Events & string> = [
-  Events[K]
-] extends [CustomEvent<infer Detail>]
-  ? CustomEvent<Detail>
-  : CustomEvent<unknown>;
 
 /**
  * Internal controller seam for browser-derived state that must not change a hydrating element's
@@ -725,9 +650,6 @@ function guardPreUpdateWrite(host: LyraElement<any>, name: PropertyKey | undefin
   if (name === undefined || !(host.constructor as typeof LitElement).elementProperties.has(name)) return;
   const writes = host._preWrites;
   if (host._preWin === 'tracking') {
-    // A default never replaces a live value or checkedness that was assigned before the upgrade.
-    const { settingDefaultValue, settingDefaultChecked } = host as { settingDefaultValue?: boolean; settingDefaultChecked?: boolean };
-    if (settingDefaultValue || settingDefaultChecked) return;
     if (writes) {
       writes.set(name, undefined);
     } else if (host._preKey === undefined || host._preKey === name) {
@@ -749,6 +671,19 @@ function guardPreUpdateWrite(host: LyraElement<any>, name: PropertyKey | undefin
     // Each property is replayed once; deleting first keeps this restoring write untracked.
     writes.delete(name);
     (host as unknown as Record<PropertyKey, unknown>)[name] = newer;
+  }
+}
+
+/** @internal Runs `write`, which applies a default. Unlike an assignment, it never replaces a live
+ *  value or checkedness that the element received before its upgrade. */
+export function writeDefault(host: object, write: () => void): void {
+  const element = host as LyraElement<any>;
+  const tracked = element._preWin;
+  if (tracked === 'tracking') element._preWin = undefined;
+  try {
+    write();
+  } finally {
+    element._preWin = tracked;
   }
 }
 
@@ -1221,20 +1156,14 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   }
 
   /**
-   * Honors the native `autofocus` attribute/property once, after the first render, for every
-   * component whose own `override focus()` already forwards to an internal target. `LyraElement`
-   * never sets `shadowRootOptions.delegatesFocus`, so the custom-element host itself is never a
-   * native autofocus candidate and the browser's autofocus processing model silently skips it --
-   * a component's existing `focus()` forwarding (written for programmatic and label-driven focus)
-   * never runs either, because nothing ever calls it. Centralizing that one call here means no
-   * individual component has to repeat `<lr-otp-input>`'s own equivalent `firstUpdated()` block.
+   * Honors `autofocus` once, after the first render. The host never sets
+   * `shadowRootOptions.delegatesFocus`, so the browser's own autofocus processing skips it and never
+   * reaches the `focus()` override that forwards to an internal target. This one call does it for
+   * every component.
    *
-   * Deliberately skipped for a component that already declares its own `autofocus` accessor
-   * somewhere between its prototype and `HTMLElement.prototype` (`<lr-input>`, `<lr-textarea>`,
-   * `<lr-select>`, `<lr-slider>`, `<lr-otp-input>`) -- those forward `?autofocus` onto their own
-   * internal native control (or, for `<lr-slider>`, schedule their own focus themselves), so the
-   * browser's native autofocus algorithm -- or the component's own bespoke handling -- already
-   * covers it; nothing here should race a mechanism that already works.
+   * Skipped for a component that declares its own `autofocus` accessor below `HTMLElement.prototype`:
+   * it forwards the attribute to an internal native control, or schedules the focus itself, and a
+   * second mechanism would race it.
    */
   protected override firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);

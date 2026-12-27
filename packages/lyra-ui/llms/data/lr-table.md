@@ -2,8 +2,7 @@
 
 `--lr-table-header-cell-padding` controls header spacing and follows `--lr-table-cell-padding`
 when unset. `--lr-table-header-white-space` accepts CSS white-space values. The default is
-`nowrap` in the standard table and `normal` in stacked layout. Both hooks leave body and footer
-cells at their own spacing and wrapping settings.
+`nowrap` in the standard table and `normal` in stacked layout. Neither changes body or footer cells.
 
 Sort/select-aware table with a bounded 100-row default page, filtering, pagination, and loading
 states. Sort requests are cancelable; accepted client requests update `sortKey`/`sortDir` and order
@@ -37,8 +36,8 @@ editOptions?: { value: string; label: string }[], reserveEditWidth?: boolean, fo
 href?: (row) => string | undefined, target?: string, rel?: string,
 cell: (row) => unknown }` — `cell` is required for every `editTrigger` except `'always'`, whose
   persistent editor renders unconditionally so the table's render path never falls back to it.
-  **`cell()` renders in the table's shadow root.** Inherited properties and custom properties
-  cross that boundary. Outer class rules cannot style cell templates. Use the table's
+  **`cell()` renders in the table's shadow root.** Inherited and custom properties
+  cross that boundary; outer class rules do not. Use the table's
   `.lr-visually-hidden` class for screen-reader-only text, for example
   ``cell: () => html`<span aria-hidden="true">Acct.</span><span class="lr-visually-hidden">Account</span>``.
   Style cell content from outside with `::part()` instead —
@@ -62,9 +61,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   ```
   —
   `href(row) => string | undefined` makes that column's resting content a real link: a safe URL
-  wraps it in `<a part="cell-link">`, so row navigation keeps middle-click, open-in-new-tab, the
-  link context menu and a link announcement instead of a whole-row click target with no link
-  semantics. Unsafe schemes, a non-string or empty result and a throwing callback render the plain
+  wraps it in `<a part="cell-link">`, so middle-click, open-in-new-tab, the link
+  context menu and the link announcement work. Unsafe schemes, a non-string or empty result and a throwing callback render the plain
   content. `target` is forwarded and always adds `noopener noreferrer`; `rel` tokens merge with that
   guard and `opener` is dropped. Activating the link (click or Enter) navigates natively and does
   not emit `lr-row-activate`; clicks elsewhere in the row still do. The link takes the existing
@@ -82,7 +80,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   —
   `ariaLabel` overrides that column header's accessible name (applied as the `<th>`'s `aria-label`
   whenever set) — e.g. an icon-only `headerCell` with no plain-text `label` to fall back on; when
-  `label` is blank (or whitespace-only) and `ariaLabel` is also omitted, the header's accessible
+  `label` is blank and `ariaLabel` is also omitted, the header's accessible
   name falls back to `key` while the visible header itself stays blank, matching a deliberate
   icon-only column —
   `sortValue(row) => string | number | null | undefined` supplies the comparable value backing

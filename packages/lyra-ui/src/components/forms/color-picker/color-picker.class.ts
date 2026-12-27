@@ -194,8 +194,8 @@ class ColorPickerBase extends LyraElement<LyraColorPickerEventMap> {}
  *   by disablement apply without emitting this request event.
  * @event {CustomEvent<null>} lr-after-show - The colour panel finished opening. There is no animated
  *   delay: it follows `lr-show` once the popup panel is placed, or in the same update when `inline`.
- * @event lr-hide - The colour panel is about to close. Cancelable on the same terms as
- *   `lr-show`.
+ * @event lr-hide - The colour panel is about to close. Conditionally cancelable: on the same terms
+ *   as `lr-show`, except that a panel that could not be placed closes in any case.
  * @event {CustomEvent<null>} lr-after-hide - The colour panel finished closing; follows `lr-hide` in the
  *   same update.
  * @event {FocusEvent} focus - Native-constructor relay when focus enters an internal control;

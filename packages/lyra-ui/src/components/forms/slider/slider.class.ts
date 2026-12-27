@@ -8,7 +8,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, writeDefault } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   FormAssociated,
@@ -1028,7 +1028,7 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
   private restoreSliderLiveValueFromDefault(): void {
     this.settingSliderDefaultValue = true;
     try {
-      this.value = this._sliderDefaultValue;
+      writeDefault(this, () => { this.value = this._sliderDefaultValue; });
     } finally {
       this.settingSliderDefaultValue = false;
     }

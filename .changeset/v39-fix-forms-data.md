@@ -84,3 +84,5 @@
 - `lr-combobox`: an option label inside a `<form>` with a control named `parentElement` is read correctly.
 - `lr-org-chart`: the branch of an assistant with several reports no longer covers the line from the manager to the reports.
 - `typeIntoControl()` from `@aceshooting/lyra-ui/testing`: a listener can refuse the time of an `lr-date-time-input` on its own `beforeinput`, also when the date does not change.
+- Form controls: a value or checked state that a page assigns before the element is defined stays when the markup also has a `value` or `checked` attribute. The attribute replaced it before.
+- `lr-input`, `lr-checkbox`, `lr-chat-composer` and `lr-dialog`: a host `aria-describedby` that is set during the first update reaches the inner control.

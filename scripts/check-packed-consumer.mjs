@@ -234,15 +234,22 @@ async function verifyPackedMigrationCli(fixtureDir) {
     fixtureDir,
     'packed migration CLI Lyra rename profile check',
   );
-  // The newest profile must also be packed, and still rewrite a name the next major renamed.
-  const renamedFixture = join(fixtureDir, 'migration-cli-v38');
-  await mkdir(renamedFixture, { recursive: true });
-  const renamed = join(renamedFixture, 'component.html');
-  await writeFile(renamed, '<lr-app-rail without-close-button></lr-app-rail>\n');
-  await run(executable, ['--origin=lyra-v38', renamedFixture], fixtureDir, 'packed migration CLI lyra-v38 profile apply check');
-  const renamedMarkup = await readFile(renamed, 'utf8');
-  if (renamedMarkup !== '<lr-app-rail without-close></lr-app-rail>\n') {
-    throw new Error(`Packed lyra-v38 migration profile left an old name: ${renamedMarkup}`);
+  // The newest profile must also be packed and rewrite. The version is named, because before the
+  // release bump the installed one is older; a new default counts from its major, a rename only
+  // from the release that stamps it.
+  const defaultsFixture = join(fixtureDir, 'migration-cli-v38');
+  await mkdir(defaultsFixture, { recursive: true });
+  const defaults = join(defaultsFixture, 'component.html');
+  await writeFile(defaults, '<lr-html-viewer></lr-html-viewer>\n');
+  await run(
+    executable,
+    ['--origin=lyra-v38', '--lyra-version=39.0.0', defaultsFixture],
+    fixtureDir,
+    'packed migration CLI lyra-v38 profile apply check',
+  );
+  const defaultsMarkup = await readFile(defaults, 'utf8');
+  if (defaultsMarkup !== '<lr-html-viewer links="off"></lr-html-viewer>\n') {
+    throw new Error(`Packed lyra-v38 migration profile did not keep an old default: ${defaultsMarkup}`);
   }
 
   const migrated = await Promise.all([

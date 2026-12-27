@@ -11,7 +11,7 @@ import {
 } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
-import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraElement, writeDefault } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   finiteCount,
@@ -550,7 +550,7 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
   private restoreRatingLiveValueFromDefault(): void {
     this.settingRatingDefaultValue = true;
     try {
-      this.value = this._ratingDefaultValue;
+      writeDefault(this, () => { this.value = this._ratingDefaultValue; });
     } finally {
       this.settingRatingDefaultValue = false;
     }

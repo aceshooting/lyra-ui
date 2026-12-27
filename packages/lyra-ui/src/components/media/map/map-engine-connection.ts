@@ -25,8 +25,9 @@ import { FIT_EVENT_KEY, COMMAND_EVENT_KEY, ZERO_CAMERA_PADDING } from './map-cam
 import { SESSION_COMMAND_EVENT_KEY } from './map-camera-ownership.js';
 import { EMPTY_STYLE_LAYERS, EMPTY_STYLE_SOURCES } from './map-feature-bindings.js';
 
-/** Loaders of the sheets that construction waits for; exported for tests. */
+/** @internal Loads a sheet that construction waits for; exported for tests. */
 export const loadMapMarkerRuntimeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-marker-runtime.styles.js'));
+/** @internal Loads a sheet that construction waits for; exported for tests. */
 export const loadMapEngineChromeStyles = /* @__PURE__ */ mapFeatureLoader(() => import('./map-engine-chrome.styles.js'));
 
 /** Probes for a real WebGL2 context without ever touching maplibre-gl's own (unreliable) failure
