@@ -59,6 +59,7 @@
 - `lr-scheduler`: events outside the visible hours no longer use up the limit of 500 drawn events and hide the visible ones.
 - `lr-flow-canvas`: Delete and Backspace in the list presentation no longer ask to delete nodes that are selected on the hidden canvas.
 - `lr-color-picker`: a panel that cannot be placed after `lr-show` closes with `lr-hide` and `lr-after-hide`.
+- `lr-select`, `lr-combobox`: a change of content that a wrapper forwards into an `lr-option` no longer empties the list. In Safari a change of the text was enough.
 - `lr-code-editor`: syntax highlighting whose code could not be loaded is asked for again on the next focus or when the editor is connected again.
 - `lr-filter-bar`: `--lr-filter-bar-control-font-size` and `--lr-filter-bar-control-height` also reach the Lyra form controls that a `custom` filter renders.
 - Form controls: `readonly`, a limit or another constraint written directly before a form submission counts for that submission.

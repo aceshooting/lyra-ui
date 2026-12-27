@@ -478,7 +478,8 @@ export class ComboboxOptionCatalog {
   }
 
   collectOptions = (e: Event): void => {
-    this.collectOptionsFromSlot(e.target as HTMLSlotElement);
+    // A slot inside an option, or one that forwards options, bubbles its own change to here.
+    this.collectOptionsFromSlot(e.currentTarget as HTMLSlotElement);
   };
 
   /**
