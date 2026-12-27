@@ -184,8 +184,8 @@ settings:
 overrides:
   '@codecov/vite-plugin@2.0.1>vite:peer': 4.x || 5.x || 6.x || 8
   '@web/browser-logs@1.0.1>errorstacks': 2.4.1
-  maplibre-gl@6.22.0>@maplibre/geojson-vt: 7.1.1
-  maplibre-gl@6.22.0>@maplibre/vt-pbf: 4.3.5
+  maplibre-gl@6.23.1>@maplibre/geojson-vt: 7.1.1
+  maplibre-gl@6.23.1>@maplibre/vt-pbf: 4.3.5
   '@codecov/bundler-plugin-core@2.0.1>zod': 4.6.7
   '@rollup/plugin-node-resolve>deepmerge': 4.1.1
   '@web/dev-server>deepmerge': 4.1.1
@@ -631,8 +631,8 @@ importers:
         specifier: ^31.3.0
         version: 31.3.0(@napi-rs/canvas@1.2.1)
       maplibre-gl:
-        specifier: 6.22.0
-        version: 6.22.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: 6.23.1
+        version: 6.23.1(@types/react@19.3.4)(react@19.3.1)
       playwright:
         specifier: ^1.66.1
         version: 1.66.1
@@ -5680,10 +5680,6 @@ packages:
     resolution: {integrity: sha512-DfEUYgI3VP4nJtY8zcW+0+u1yHC2lthlfLYVPDQHQhISwGIqHZiBqIvdMBNOslADb0PHipJG7IvhFe6snZlAuw==}
     engines: {node: '>=12.0.0'}
     hasBin: true
-
-  maplibre-gl@6.22.0:
-    resolution: {integrity: sha512-lJvy2ribYNUFdCkhbQd2O4vxIFXMidCwvmGb9t8YVoghX9OEjjr4aerE55heC0QbjkQ7Ajby2U7zjBj4jcxCNg==}
-    engines: {node: '>=16.14.0', npm: '>=8.1.0'}
 
   maplibre-gl@6.23.1:
     resolution: {integrity: sha512-9vAWeyIugeEHxp64//YDmnQmM7jEBzpxrw6iZVqwYrDo8BSz1/9H5Dy3OzlaizwDVaZEXP5pf3BvNHZOlkMm9Q==}
@@ -11746,33 +11742,6 @@ snapshots:
       lop: 0.4.2
       underscore: 1.13.9
       xmlbuilder: 10.1.1
-
-  maplibre-gl@6.22.0(@types/react@19.3.4)(react@19.3.1):
-    dependencies:
-      '@mapbox/point-geometry': 1.1.0
-      '@mapbox/tiny-sdf': 2.3.0
-      '@mapbox/unitbezier': 1.0.0
-      '@mapbox/vector-tile': 3.0.0
-      '@maplibre/geojson-vt': 7.1.1
-      '@maplibre/maplibre-gl-style-spec': 27.7.0
-      '@maplibre/mlt': 1.6.1
-      '@maplibre/vt-pbf': 4.3.5
-      '@types/geojson': 7946.0.16
-      bidi-js: 1.1.0
-      earcut: 3.3.0
-      gl-matrix: 3.4.4
-      kdbush: 4.1.0
-      murmurhash-js: 1.0.0
-      pbf: 5.2.1
-      potpack: 2.1.0
-      quickselect: 3.0.0
-      tinyqueue: 3.0.0
-      zustand: 5.1.1(@types/react@19.3.4)(react@19.3.1)
-    transitivePeerDependencies:
-      - '@types/react'
-      - immer
-      - react
-      - use-sync-external-store
 
   maplibre-gl@6.23.1(@types/react@19.3.4)(react@19.3.1):
     dependencies:

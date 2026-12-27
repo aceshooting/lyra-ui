@@ -55,7 +55,7 @@ export function transformWorker(code, relativePath) {
   replace("import {VectorTileWorkerSource} from './vector_tile_worker_source.ts';", '');
   replace(
     "import {RasterDEMTileWorkerSource} from './raster_dem_tile_worker_source.ts';",
-    "import type {RasterDEMTileWorkerSource} from './raster_dem_tile_worker_source.ts';\nimport {prepareStyleLayers} from '../style/create_style_layer.ts';"
+    "import type {RasterDEMTileWorkerSource} from './raster_dem_tile_worker_source.ts';\nimport {prepareWorkerLayers as prepareStyleLayers} from '../data/bucket/create_bucket_builder.ts';"
   );
   replace(
     'import {GeoJSONWorkerSource, type LoadGeoJSONParameters}',

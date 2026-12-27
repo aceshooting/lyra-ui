@@ -183,19 +183,21 @@ test('worker tile requests own icon and pattern dependency names', async () => {
     DictionaryCoder: class { encode() { return 0; } },
     mapObject: (record, map) => Object.fromEntries(Object.entries(record).map(([key, value]) => [key, map(value)])),
     MessageType: { getImages: 'images' },
+    createBucketBuilder: () => builder,
     GlyphAtlas: class { constructor() { this.positions = {}; } },
     ImageAtlas: class { constructor() { this.iconPositions = {}; this.patternPositions = {}; } }
   });
-  const bucket = {
+  const bucket = { layerIds: ['symbols'], isEmpty: () => false };
+  const builder = {
     populate(_features, options) {
       for (const dependencies of [options.iconDependencies, options.patternDependencies]) {
         assert.equal(Object.getPrototypeOf(dependencies), null);
         for (const name of specialNames) dependencies[name] = true;
       }
     },
-    isEmpty: () => false
+    build: () => bucket
   };
-  const layer = { id: 'symbols', source: 'source', isHidden: () => false, recalculate() {}, createBucket: () => bucket };
+  const layer = { id: 'symbols', source: 'source', isHidden: () => false, recalculate() {} };
   const tile = Object.assign(Object.create(WorkerTile.prototype), {
     source: 'source', tileID: { canonical: {} }, zoom: 0, inFlightDependencies: []
   });

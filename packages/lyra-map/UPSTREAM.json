@@ -1,12 +1,12 @@
 {
   "upstream": "maplibre-gl",
-  "version": "6.22.0",
+  "version": "6.23.1",
   "sourceRepository": "https://github.com/maplibre/maplibre-gl-js",
-  "sourceTag": "v6.22.0",
-  "sourceFiles": 774,
-  "sourceBytes": 6337111,
-  "sourceTreeSha256": "d2cf158910390cd1337bf0170e8ffa7ed6f954f3aa92631f262c9008298c02b0",
-  "packageJsonSha256": "5ae9687e19955bf0a4928d960e435a285dea2f36eb249d6086b58ba05ec55bad",
+  "sourceTag": "v6.23.1",
+  "sourceFiles": 785,
+  "sourceBytes": 6407324,
+  "sourceTreeSha256": "b65f9ff09770fbb6d069f3d56c8a42531e17c39dfb670f5bddbff00d5ddaf300",
+  "packageJsonSha256": "f97e5b937096636323b1d010cf6ae4cffd01a446a28e4fc57532cf460f501cd4",
   "license": {
     "file": "LICENSE.txt",
     "bytes": 5984,

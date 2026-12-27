@@ -4,7 +4,7 @@ import { serializeJavaScript } from './code-serialization.mjs';
 import { replaceExact } from './transform-utils.mjs';
 
 const pins = Object.freeze({
-  painter: '634a5265e39acd7e760097f2d81a0710fef5ba030214f6322eec2a2aad3908b5',
+  painter: '50ca65250eaef9d71fe7b4dcd4c18bf77252cd433e81b0ad5429bde48d452cd3',
   drawCustom: '4256baa320f7ff7773038fbecba682edb937d83be016f763d0907ffc61524296'
 });
 const digest = value => createHash('sha256').update(value).digest('hex');

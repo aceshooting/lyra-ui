@@ -11,7 +11,7 @@ import { cameraFacts, completionInput, freeze } from './scene-completion-data.mj
 
 export const hookId = fileURLToPath(new URL('../../src/scene/native-frame-hook.mjs', import.meta.url));
 export const sourcePaths = { painter: 'render/painter.ts', drawCustom: 'webgl/draw/draw_custom.ts' };
-export const sourceHashes = { painter: '634a5265e39acd7e760097f2d81a0710fef5ba030214f6322eec2a2aad3908b5',
+export const sourceHashes = { painter: '50ca65250eaef9d71fe7b4dcd4c18bf77252cd433e81b0ad5429bde48d452cd3',
   drawCustom: '4256baa320f7ff7773038fbecba682edb937d83be016f763d0907ffc61524296' };
 export async function nativeSources() {
   return Object.fromEntries(await Promise.all(Object.entries(sourcePaths).map(async ([name, path]) =>

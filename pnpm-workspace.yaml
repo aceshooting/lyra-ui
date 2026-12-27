@@ -43,8 +43,8 @@ overrides:
   # Keep its last Node 22-compatible patch within @web/browser-logs' declared range.
   '@web/browser-logs@1.0.1>errorstacks': 2.4.1
   # Keep renderer-owned declaration sources aligned with the reviewed MapLibre source lock.
-  'maplibre-gl@6.22.0>@maplibre/geojson-vt': 7.1.1
-  'maplibre-gl@6.22.0>@maplibre/vt-pbf': 4.3.5
+  'maplibre-gl@6.23.1>@maplibre/geojson-vt': 7.1.1
+  'maplibre-gl@6.23.1>@maplibre/vt-pbf': 4.3.5
   # Codecov 2.0.1 uses Zod 3 schemas; its compatibility patch supports patched Zod 4.
   '@codecov/bundler-plugin-core@2.0.1>zod': 4.6.7
   # GHSA-gcqx-w48m-w2h4 covers deepmerge >=4.2.0 <=4.3.1 and has no fixed release. Both test-server
@@ -184,7 +184,7 @@ minimumReleaseAgeExclude:
   - knip@6.58.0
   - svelte@5.63.0
   - papaparse@5.7.2
-  - maplibre-gl@6.22.0
+  - maplibre-gl@6.23.1
   - '@rolldown/binding-darwin-x64@1.6.0'
   - '@rolldown/binding-linux-arm64-gnu@1.6.0'
   - '@types/react@19.3.4'

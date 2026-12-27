@@ -2,7 +2,7 @@
 
 The distributed renderer includes the following open-source implementations.
 
-## maplibre-gl 6.22.0
+## maplibre-gl 6.23.1
 
 License: BSD-3-Clause
 

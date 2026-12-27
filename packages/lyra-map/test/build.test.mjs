@@ -227,6 +227,23 @@ test('records provenance that matches the pin and the generated files', async ()
   }
 });
 
+test('the geometry code of a layer type is not part of the initial download', async () => {
+  const modules = new Map(provenance.modules.map((module) => [module.file, module]));
+  const geometry = /^modules\/(?:circle|fill|fill_extrusion|heatmap|line|symbol)_bucket/u;
+  assert.ok([...modules.keys()].filter((file) => geometry.test(file)).length >= 6, 'each layer type has its own module');
+  for (const entry of ['dist/index.mjs', 'dist/worker.mjs']) {
+    const pending = [...(await text(built.directory, entry)).matchAll(/'\.\/(modules\/[^']+)'/gu)].map((match) => match[1]);
+    const loaded = new Set();
+    for (let file = pending.pop(); file; file = pending.pop()) {
+      if (loaded.has(file)) continue;
+      loaded.add(file);
+      pending.push(...modules.get(file).imports);
+    }
+    assert.ok(loaded.size > 50, `${entry} was followed`);
+    assert.deepEqual([...loaded].filter((file) => geometry.test(file)), [], entry);
+  }
+});
+
 test('generated modules carry no source maps and no build machine paths', async () => {
   for (const module of provenance.modules) {
     const code = await text(built.directory, `dist/${module.file}`);

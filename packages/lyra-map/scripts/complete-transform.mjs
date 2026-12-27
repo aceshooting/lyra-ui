@@ -2,6 +2,7 @@ import { resolve, dirname } from 'node:path';
 import { serializeJavaScript } from './code-serialization.mjs';
 import { basePlugin } from './base-transform.mjs';
 import { transformWorker } from './worker-transform.mjs';
+import { transformBuckets } from './bucket-transform.mjs';
 import { transformMetadata } from './metadata-transform.mjs';
 import { transformSpriteKeys } from './sprite-key-transform.mjs';
 import { addPreparedFeatures } from './prepared-mutations.mjs';
@@ -80,9 +81,7 @@ virtual.set(
 let symbolReady,terrainReady;
 export async function prepareSymbols(){return symbolReady??=(Promise.all([import(${path(
     'style/pauseable_placement.ts'
-  )}),import(${path('symbol/cross_tile_symbol_index.ts')}),import(${path(
-    'data/bucket/symbol_bucket.ts'
-  )})]).then(([p,c,b])=>Object.assign(runtimeFeatures,{PauseablePlacement:p.PauseablePlacement,CrossTileSymbolIndex:c.CrossTileSymbolIndex,SymbolBucket:b.SymbolBucket})).catch(e=>{symbolReady=undefined;throw e;}));}
+  )}),import(${path('symbol/cross_tile_symbol_index.ts')})]).then(([p,c])=>Object.assign(runtimeFeatures,{PauseablePlacement:p.PauseablePlacement,CrossTileSymbolIndex:c.CrossTileSymbolIndex})).catch(e=>{symbolReady=undefined;throw e;}));}
 export async function prepareTerrain(){return terrainReady??=(Promise.all([import(${path(
     'render/terrain.ts'
   )}),import(${path(
@@ -195,6 +194,7 @@ export const completePlugin = {
         "    return config.REGISTERED_PROTOCOLS[url.substring(0, url.indexOf('://'))];",
         "    const protocol = url.substring(0, url.indexOf('://'));\n    return Object.hasOwn(config.REGISTERED_PROTOCOLS, protocol) ? config.REGISTERED_PROTOCOLS[protocol] : undefined;"
       );
+    code = transformBuckets(code, rel) ?? code;
     code = transformMetadata(code, rel) ?? code;
     code = transformSpriteKeys(code, rel) ?? code;
     if (rel === 'shaders/shaders.ts') code = await shaderTable(original, id);
@@ -546,21 +546,6 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
         '        } catch (e) {\n            // The change was not completed, so the address of the style before it applies again.\n            if(admitted&&this.style===targetStyle){this._styleUrl=diffMeta.prevMeta.url;this._localIdeographFontFamily=diffMeta.prevMeta.font;}\n            if(isAbortError(e)||this.style!==targetStyle)return;\n            // Rebuilding would abort the request of a newer setStyle().\n            if(this._modularStyleIntent!==intent)return;\n            if(e?.modularPreparationFailure){this.fire(new ErrorEvent(ensureError(e)));return;}\n            if(diffMeta){this._modularPendingMeta=diffMeta.prevMeta;this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            warnOnce(\n                `Unable to perform style diff:'
       );
     }
-    if (rel === 'tile/tile.ts') {
-      code = replace(
-        code,
-        "import {SymbolBucket} from '../data/bucket/symbol_bucket.ts';",
-        `import {runtimeFeatures} from ${serializeJavaScript(runtimeId)};`
-      );
-      code = replace(
-        code,
-        'bucket instanceof SymbolBucket',
-        'runtimeFeatures.SymbolBucket && bucket instanceof runtimeFeatures.SymbolBucket',
-        2
-      );
-    }
-    if (rel === 'data/bucket/symbol_bucket.ts')
-      code += `\nimport {runtimeFeatures} from ${serializeJavaScript(runtimeId)};runtimeFeatures.SymbolBucket=SymbolBucket;`;
     if (rel === 'style/style.ts') {
       code = replace(
         code,

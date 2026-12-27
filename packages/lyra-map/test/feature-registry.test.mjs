@@ -10,7 +10,7 @@ import { completePlugin, src, virtual } from '../scripts/complete-transform.mjs'
  * the test. `modules` maps a module suffix to what that import resolves to (or rejects with);
  * `loads` records every import in order. Default imports of generated shader text are stubbed.
  */
-async function instantiate(relative, names, modules = {}, loads = []) {
+async function instantiate(relative, names, modules = {}, loads = [], globals = {}) {
   const id = join(src, relative);
   const original = await readFile(id, 'utf8');
   const generated = (await completePlugin.transform(original, id))?.code ?? original;
@@ -20,8 +20,8 @@ async function instantiate(relative, names, modules = {}, loads = []) {
     .replace(/\bexport\s+/gu, '')
     .replace(/\bimport\(/gu, 'loadModule(');
   const bindings = relative === 'style/create_style_layer.ts'
-    ? await instantiate('style/create_worker_style_layer.ts', ['workerLayerLoaders', 'createWorkerStyleLayer'], modules, loads)
-    : {};
+    ? { prepareBuckets: async () => {}, ...await instantiate('style/create_worker_style_layer.ts', ['workerLayerLoaders', 'createWorkerStyleLayer'], modules, loads), ...globals }
+    : globals;
   const loadModule = async (path) => {
     loads.push(path);
     const key = Object.keys(modules).find((suffix) => path.endsWith(suffix));
@@ -297,4 +297,72 @@ test('loading Mercator camera math before preparation preserves live constructor
   assert.equal(globe.mercator, mercator);
   assert.equal(globe.vertical, vertical);
   assert.equal(getCameraMath({ projection: 'globe' }), globe);
+});
+
+// Bucket classes hold the geometry of a layer type; their builders lay it out and run in the worker only.
+const bucketFamilies = {
+  circle: ['circle_bucket', 'CircleBucket', 'CircleBucketBuilder'],
+  fill: ['fill_bucket', 'FillBucket', 'FillBucketBuilder'],
+  'fill-extrusion': ['fill_extrusion_bucket', 'FillExtrusionBucket', 'FillExtrusionBucketBuilder'],
+  heatmap: ['heatmap_bucket', 'HeatmapBucket', 'CircleBucketBuilder'],
+  line: ['line_bucket', 'LineBucket', 'LineBucketBuilder'],
+  symbol: ['symbol_bucket', 'SymbolBucket', 'SymbolBucketBuilder'],
+};
+
+test('each layer type loads its own bucket class and makes it known to the worker transfer', async () => {
+  for (const [type, [file, name]] of Object.entries(bucketFamilies)) {
+    const registered = [];
+    const module = classes(name);
+    const registry = await instantiate('data/bucket.ts', ['prepareBuckets'], { [`${file}.ts`]: module }, [], {
+      register: (...entry) => registered.push(entry),
+    });
+    assert.deepEqual(registered, [], 'nothing is registered before it is needed');
+    await Promise.all([registry.prepareBuckets([type, { type, id: 'one' }]), registry.prepareBuckets([type])]);
+    assert.deepEqual(registry.loads, [`./bucket/${file}.ts`], type);
+    assert.equal(registered.length, 1, type);
+    assert.equal(registered[0][0], name);
+    assert.equal(registered[0][1], module[name]);
+    assert.ok(registered[0][2].omit.includes('layers'), 'layers never travel with the geometry');
+  }
+});
+
+test('layer types without geometry load no bucket, and a failed bucket import is retried', async () => {
+  let failing = true;
+  const registered = [];
+  const registry = await instantiate('data/bucket.ts', ['prepareBuckets'], {
+    'line_bucket.ts': () => (failing ? new Error('offline') : classes('LineBucket')),
+  }, [], { register: (name) => registered.push(name) });
+  await registry.prepareBuckets(['background', 'raster', 'custom', ...inheritedNames]);
+  assert.deepEqual(registry.loads, []);
+  await assert.rejects(registry.prepareBuckets(['line']), { message: 'offline' });
+  failing = false;
+  await registry.prepareBuckets(['line']);
+  assert.deepEqual(registered, ['LineBucket']);
+});
+
+test('preparing a layer type waits for its bucket class', async () => {
+  const order = [];
+  const registry = await instantiate('style/create_style_layer.ts', ['prepareStyleLayers'], layerModules, [], {
+    prepareBuckets: async (types) => { await new Promise((resolve) => setTimeout(resolve, 5)); order.push(types); },
+  });
+  await registry.prepareStyleLayers(['circle']);
+  assert.deepEqual(order, [['circle']]);
+});
+
+test('a worker loads the builder of each layer type together with its layer class', async () => {
+  for (const [type, [, bucketName, builderName]] of Object.entries(bucketFamilies)) {
+    const prepared = [];
+    const file = `${builderName.replace(/(?!^)[A-Z]/gu, '_$&').toLowerCase()}.ts`;
+    const registry = await instantiate('data/bucket/create_bucket_builder.ts', ['prepareWorkerLayers', 'createBucketBuilder'], {
+      [file]: classes(builderName),
+    }, [], { prepareStyleLayers: async (layers) => { prepared.push(layers); }, ...classes(bucketName) });
+    const layers = [{ type, id: 'one' }];
+    await registry.prepareWorkerLayers(layers);
+    await registry.prepareWorkerLayers(layers);
+    assert.deepEqual(prepared, [layers, layers]);
+    assert.deepEqual(registry.loads, [`./${file}`], type);
+    const builder = registry.createBucketBuilder({ layers });
+    assert.equal(builder.constructor.name, builderName);
+    assert.equal(builder.layer.constructor.name, bucketName);
+  }
 });

@@ -85,7 +85,7 @@ test('createWorkerFromBlobUrl revokes the blob URL when terminate() runs before 
     static revokeObjectURL(url) { revoked.push(url); }
   }
   const { workerFactory } = await loadTransformed('util/web_worker.ts', ['workerFactory'], {
-    packageJSON: { version: '6.22.0' },
+    packageJSON: { version: '6.23.1' },
     config: { WORKER_URL: 'https://cdn.example.com/worker.mjs' },
     createTrustedScriptURL: (url) => url,
     Worker: FakeWorker,
