@@ -95,7 +95,7 @@ export function loadAhead(catalog: () => Promise<LyraGenCatalog>): void {
 /** An `httpConversationStore` for `endpoint` that loads the history module on its first call. */
 export function lazyHttpStore(endpoint: string, fetch: typeof globalThis.fetch | undefined): ConversationStore {
   let pending: Promise<ConversationStore> | undefined;
-  const store = (): Promise<ConversationStore> => (pending ??= import('./history.js')
+  const store = (): Promise<ConversationStore> => (pending ??= import('./live-chat-http-store.js')
     .then(({ httpConversationStore }) => httpConversationStore(endpoint, fetch ? { fetch } : {}))
     .catch((error: unknown) => {
       pending = undefined;

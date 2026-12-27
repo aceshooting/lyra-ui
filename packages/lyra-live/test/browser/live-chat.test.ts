@@ -198,6 +198,7 @@ describe('lr-live-chat', () => {
     if (!trigger) throw new Error('history button missing');
     await focusByKeyboard(trigger);
     await sendKeys({ press: 'Enter' });
+    await waitFor(element, '[part~="history"]');
     const dialog = element.shadowRoot?.querySelector<HTMLElement & { open: boolean }>('[part~="history"]');
     await waitUntil(() => dialog?.open === true);
     await waitFor(element, '.history-empty');

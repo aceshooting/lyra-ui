@@ -68,16 +68,60 @@ describe('lr-live-chat lazy parts', () => {
     const summary = { conversationId: 'conv-00000001', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', mode: 'hosted' as const, provider: 'fake', model: 'model-a', firstPrompt: 'Hello', turns: 1 };
     const element = await mount(fakeTransport({ turns: [] }), { history: memoryStore([summary]) });
     await waitFor(element, '[data-action="history"]');
+    expect(requested('/live-chat-history.ts')).to.equal(false);
     expect(element.shadowRoot?.querySelector('[part~="history"]') === null).to.equal(true);
     element.shadowRoot?.querySelector<HTMLElement>('[data-action="history"]')?.click();
     await registered('lr-dialog');
     await waitFor(element, '[data-delete="conv-00000001"]');
+    expect(requested('/live-chat-history.ts')).to.equal(true);
     expect(requested('/overlays/dialog/confirm.js')).to.equal(false);
     element.shadowRoot?.querySelector<HTMLElement>('[data-delete="conv-00000001"]')?.click();
     await waitUntil(() => document.querySelector('lr-dialog') !== null, 'confirmation shown', { timeout: 5000 });
     expect(requested('/overlays/dialog/confirm.js')).to.equal(true);
     const confirmation = document.querySelector<HTMLElement & { open: boolean }>('lr-dialog');
     if (confirmation) confirmation.open = false;
+  });
+
+  it('discards a pending history open on reconnect or store replacement and lists only once on retry', async () => {
+    const store = memoryStore();
+    let lists = 0;
+    store.list = async () => { lists++; return []; };
+    const element = await mount(fakeTransport({ turns: [] }), { history: store });
+    await waitFor(element, '[data-action="history"]');
+    const open = (): void => element.shadowRoot!.querySelector<HTMLElement>('[data-action="history"]')!.click();
+    const parent = element.parentNode!;
+    open();
+    element.remove();
+    parent.appendChild(element);
+    await elementUpdated(element);
+    await import('../../src/live-chat-history.js');
+    expect(lists).to.equal(0);
+    open();
+    element.history = { ...store };
+    await elementUpdated(element);
+    await import('../../src/live-chat-history.js');
+    expect(lists).to.equal(0);
+    open();
+    open();
+    await waitFor(element, '.history-empty');
+    expect(lists).to.equal(1);
+  });
+
+  it('reports a failed history load and clears the error when the reader tries again', async () => {
+    const element = await mount(fakeTransport({ turns: [] }), { history: memoryStore() });
+    await waitFor(element, '[data-action="history"]');
+    const trigger = element.shadowRoot!.querySelector<HTMLElement>('[data-action="history"]')!;
+    const loader = element as unknown as { loadHistory(): Promise<unknown> };
+    const load = loader.loadHistory;
+    loader.loadHistory = async () => { throw new Error('module unavailable'); };
+    const failed = oneEvent(element, 'lr-live-error');
+    trigger.click();
+    expect((await failed).detail.code).to.equal('failed');
+    await waitFor(element, '[part~="error"]');
+    loader.loadHistory = load;
+    trigger.click();
+    await waitFor(element, '.history-empty');
+    expect(element.shadowRoot!.querySelector('[part~="error"]') === null).to.equal(true);
   });
 
   it('renders a host catalog without ever loading the default catalog', async () => {

@@ -150,7 +150,7 @@ export class ScriptedFocusLink {
     this.view = view;
     this.earlyTarget = view;
     view.addEventListener('lr-gen-ready', this.onEarlyReady);
-    void import('@aceshooting/lyra-gen/scripted-conversation.js').then(({ connectScriptedConversation }) => {
+    void import('./live-chat-focus-link.js').then(({ connectScriptedConversation }) => {
       if (this.conversation !== conversation || this.view !== view) return;
       this.detachEarlyListener();
       this.connection = connectScriptedConversation(conversation, view as unknown as LyraGenScriptedViewTarget, { assign: false, focusScope: scope, resolveFocus: focus => resolve(focus.choiceId) });

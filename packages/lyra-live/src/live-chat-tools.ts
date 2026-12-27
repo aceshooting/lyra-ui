@@ -150,7 +150,7 @@ export async function runLiveTool(name: string, input: JsonValue, o: ToolRunOpti
     if (endpoint) return await withTimeLimit(signal => postTool(endpoint, name, input, o, signal), o.signal, SERVER_TOOL_TIMEOUT_MS);
     const tool = o.tools.find(entry => entry.name === name);
     if (!tool) return failed('request');
-    const { admitForApproval, admitToolInput, runAdmittedTool, toolRequiresApproval } = await import('./tools.js');
+    const { admitForApproval, admitToolInput, runAdmittedTool, toolRequiresApproval } = await import('./live-chat-local-tools.js');
     if (o.signal.aborted) return failed('aborted');
     const admitted = tool.requiresApproval === undefined ? admitToolInput(tool, input) : admitForApproval(tool, input);
     if ('refused' in admitted) return failed('tool-failed');

@@ -179,7 +179,7 @@ export function countNodes(view: LyraGenView | undefined): number {
 export async function readerContext(view: LiveViewElement | null, catalog: LyraGenCatalog | undefined): Promise<string | undefined> {
   const state = view?.surfaceState;
   if (!view || !catalog || !state || !state.dirty.length) return undefined;
-  const { createModelContext } = await import('@aceshooting/lyra-gen/model-context.js');
+  const { createModelContext } = await import('./live-chat-reader-context.js');
   const context = createModelContext(view, { catalog, maxBytes: VIEW_CONTEXT_BYTES });
   return context.ok ? JSON.stringify(context.value) : undefined;
 }

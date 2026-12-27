@@ -6,7 +6,7 @@ import { AnnouncementSinkController } from '@aceshooting/lyra-ui/utilities/annou
 import type { LyraGenReady } from '@aceshooting/lyra-gen/gen-view.class.js';
 import type { LyraGenAction, LyraGenCatalog, LyraGenView } from '@aceshooting/lyra-gen/types.js';
 import type { LiveModelInfo } from './connector.js';
-import type { ConversationStore, HistoryRecord } from './history.js';
+import type { ConversationStore } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
 import { askQuestion, countNodes, EXPORT_FORMATS, readerContext, renderCanvas, type LiveExportFormat, type LiveViewElement, type LiveViewOptions } from './live-chat-canvas.js';
 import { containTypedText, pickSelection, renderComposer, renderNotices, renderSettings, type ControlsOptions, type LiveChatMode } from './live-chat-controls.js';
@@ -14,7 +14,7 @@ import { LiveAuthController } from './live-chat-auth.js';
 import { LiveFocusKeeper } from './live-chat-focus.js';
 import { LiveSettingsController } from './live-chat-settings.js';
 import { buildTransport, createKeys, defineRendered, lazyHttpStore, loadAhead, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
-import { LiveHistoryController, restoreConversation } from './live-chat-history.js';
+import type { LiveHistoryController, RestoredConversation } from './live-chat-history.js';
 import { choiceTarget, isEmptyStep, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, scriptedNav, ScriptedFocusLink } from './live-chat-scripted.js';
 import { HeaderSize, renderHeader } from './live-chat-header.js';
 import { listKeeper, readTurn } from './live-chat-stream.js';
@@ -71,7 +71,7 @@ type Composer = HTMLElement & { value: string };
 interface ShownError {
   code: string;
   /** What failed, when it matters: `reply` tells a cut reply's `too-long` from an over-long question's. */
-  source?: 'tool' | 'config' | 'reply' | 'parts';
+  source?: 'tool' | 'config' | 'reply' | 'parts' | 'history';
 }
 
 /** A question that did not go through. */
@@ -310,17 +310,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   private readonly t: LiveTranslate = (key, values) => this.localize(key, undefined, values);
   private readonly headerSize = new HeaderSize(this);
-  private readonly historyPanel = new LiveHistoryController(this, {
-    t: this.t,
-    strings: () => this.strings,
-    locale: () => this.effectiveLocale,
-    direction: () => this.effectiveDirection,
-    store: () => (this.withoutHistory ? undefined : this.store),
-    busy: () => this.busy,
-    conversation: () => `${this.generation}:${this.nextTurnId}`,
-    onError: code => this.showError(code),
-    onRestore: (records, id) => this.restore(records, id),
-  });
+  private historyPanel?: LiveHistoryController;
+  private historyRequest = 0;
   private readonly settings = new LiveSettingsController(this, {
     t: this.t,
     strings: () => this.strings,
@@ -570,6 +561,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.historyRequest += 1;
     this.generation += 1;
     this.retryGeneration += 1;
     this.clearApprovals();
@@ -867,7 +859,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   /** Remove the error on screen if it came from `source`. */
-  private clearError(source: 'tool' | 'config' | 'parts'): void {
+  private clearError(source: 'tool' | 'config' | 'parts' | 'history'): void {
     if (this.error?.source === source) this.error = undefined;
   }
 
@@ -1167,7 +1159,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.emit('lr-live-mode-change', { mode });
   }
 
-  private get store(): ConversationStore | undefined {
+  private get historyStore(): ConversationStore | undefined {
+    if (this.withoutHistory) return undefined;
     if (this.history) return this.history;
     if (this.activeMode !== 'server' || !this.endpoint || !this.config?.history) return undefined;
     if (!this.serverStore || this.serverStore.endpoint !== this.endpoint || this.serverStore.fetch !== this.fetch) {
@@ -1176,8 +1169,44 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     return this.serverStore.store;
   }
 
-  private restore(records: HistoryRecord[], conversationId: string): void {
-    const restored = restoreConversation(records, this.nextTurnId);
+  private loadHistory(): Promise<typeof import('./live-chat-history.js')> {
+    return import('./live-chat-history.js');
+  }
+
+  /** Load the list, date formatter and replay logic only when the reader opens history. */
+  private async showHistory(): Promise<void> {
+    const store = this.historyStore;
+    if (!store || !this.isConnected) return;
+    if (!this.historyPanel) {
+      const request = ++this.historyRequest;
+      const current = (): boolean => request === this.historyRequest && this.isConnected && store === this.historyStore;
+      let panel: typeof import('./live-chat-history.js');
+      try {
+        panel = await this.loadHistory();
+      } catch {
+        if (current()) this.showError('failed', 'history');
+        return;
+      }
+      if (!current()) return;
+      this.clearError('history');
+      this.historyPanel = new panel.LiveHistoryController(this, {
+        t: this.t,
+        strings: () => this.strings,
+        locale: () => this.effectiveLocale,
+        direction: () => this.effectiveDirection,
+        store: () => this.historyStore,
+        busy: () => this.busy,
+        conversation: () => `${this.generation}:${this.nextTurnId}`,
+        onError: code => this.showError(code),
+        onRestore: (records, id) => this.restore(panel.restoreConversation(records, this.nextTurnId), id),
+      });
+      // The controller joined after the host's update. Seed its store before starting the first list.
+      this.historyPanel.hostUpdate();
+    }
+    this.historyPanel.show();
+  }
+
+  private restore(restored: RestoredConversation, conversationId: string): void {
     this.reset();
     this.nextTurnId += restored.turns.length;
     this.turns = restored.turns;
@@ -1317,13 +1346,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         hasData: !!this.view || !!this.data,
         formats,
         settings: mode !== 'scripted' && key ? { attention: keyMissing } : undefined,
-        history: this.historyPanel.available,
+        history: !!this.historyStore,
         onNavigate: kind => void this.navigateScripted(kind),
         onReset: () => this.reset(),
         onSave: () => this.onSave(),
         onExport: e => this.onExport(e),
         onSettings: () => this.settings.show(),
-        onHistory: () => this.historyPanel.show(),
+        onHistory: () => void this.showHistory(),
       })}
       <${splitPanelTag} class="split" position="40" stack-breakpoint="45rem" .strings=${this.strings}>
         <section slot="start" part="conversation" class="conversation" aria-label=${this.t('liveConversation')}>
@@ -1351,7 +1380,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           locale: this.effectiveLocale,
         })}</div>
       </${splitPanelTag}>
-      ${this.historyPanel.render() ?? nothing}
+      ${this.historyPanel?.render() ?? nothing}
       ${this.settings.renderDialog(renderSettings(controls))}
       ${this.auth.renderDialog()}
     </div>`;
