@@ -34,12 +34,15 @@ import {
   constructedEventNames,
   directChildTokens,
   elementPairs,
+  expressionBinding,
   listenerCalls,
   markupEventName,
   markupMemberBinding,
   mentionedTags,
   quotedStringRanges,
+  scriptWrites,
 } from './migration-rename-scan.mjs';
+import { assertsType } from './migration-static-values.mjs';
 import { analyzeThemeScopes } from './migration-theme-scopes.mjs';
 
 // Lyra-to-Lyra rename and module-review profiles.
@@ -409,8 +412,10 @@ export function migrateRenameText(original, contract, options) {
     const own = listeners.find((call) => call.names?.some((entry) => entry.start === quote + 1));
     const same = own ? listeners.filter((call) => call.identity === own.identity) : [];
     if (same.some((call) => call.names?.some(({ value }) => profile.renamesNamed('event', name).some((entry) => value === entry.to)))) return 'same-handler';
-    return same.some((call) => !call.names) && 'computed-name';
+    if (same.some((call) => !call.names)) return 'computed-name';
+    return assertsType(original, quote + name.length + 2) && 'typed-name';
   };
+  const written = scriptWrites(original, inComment);
   const edits = [];
   const seenWarnings = new Set();
   const handledStrings = new Set();
@@ -556,7 +561,9 @@ export function migrateRenameText(original, contract, options) {
    * when it does so for a name that the source does not show.
    */
   const conflictMessage = (conflict, subject, to) =>
-    conflict === 'same-handler'
+    conflict === 'typed-name'
+      ? `A type assertion belongs to this event name, which is now ${to}; update both by hand.`
+    : conflict === 'same-handler'
       ? `${subject} already listens to ${to} with this same handler; renamed, the two identical registrations would ` +
         `collapse into one, so the handler would run once per activation instead of twice. Rename or remove this ` +
         `call, and its add or remove counterpart, together by hand.`
@@ -751,6 +758,27 @@ export function migrateRenameText(original, contract, options) {
     }
   }
 
+  /**
+   * Reports a member rename whose new name a script in this file writes too: `setAttribute(old, 'x')` and
+   * `removeAttribute(new)` are two attributes before the rename, and one that ends up removed after it.
+   */
+  const writtenByScript = (owner, rule, start) => {
+    const write = written(owner, rule.from, rule.to);
+    if (!write) return false;
+    warn(start, {
+      tag: owner,
+      member: rule.from,
+      code: RENAME_CONFLICT_REVIEW,
+      target: rule.to,
+      message: write === 'written'
+        ? `A script in this file also writes ${rule.to}, and may do so on this ${owner}. Renamed, ${rule.from} and ${rule.to} are one ` +
+          'member, and the last write wins. Decide which value stays, then rename by hand.'
+        : `A script in this file writes a computed attribute of ${owner}. If its name can be ${rule.to}, that write and this one would ` +
+          'meet in one attribute; check it, then rename by hand.',
+    });
+    return true;
+  };
+
   const memberSite = ({ owner, kind, name, start, forms, dynamic, removal: removalRange, staticValue }) => {
     const propertyMatch = forms.filter(([candidateKind]) => candidateKind === 'property' || candidateKind === 'attribute')
       .map(([candidateKind, candidate]) => ({ candidateKind, candidate, entry: profile.propertyChangeFor(owner, candidate, candidateKind) }))
@@ -895,7 +923,7 @@ export function migrateRenameText(original, contract, options) {
         }
         continue;
       }
-      const exported = /^(?:(:|v-bind:|\[(?:attr\.)?)|\.)?(?:exportparts|exportParts)\]?$/.exec(attribute.rawName);
+      const exported = expressionBinding(attribute.rawName, 'exportparts|exportParts');
       if (exported) {
         const lists = attributeStrings(original, attribute, Boolean(exported[1]));
         const source = original.slice(attribute.valueStart ?? attribute.nameEnd, attribute.valueEnd ?? attribute.nameEnd);
@@ -908,13 +936,20 @@ export function migrateRenameText(original, contract, options) {
             message: `This exportparts of ${owner} is computed and names changed parts (${list(moved)}); update them by hand.`,
           });
         }
-        for (const match of (lists ?? []).flatMap((entry) => [...(entry.value ?? '').matchAll(/([^,\s:]+)(\s*:\s*[^,\s]+)?/g)].map((found) => Object.assign(found, { listStart: entry.start })))) {
+        for (const match of (lists ?? []).flatMap((entry) => [...(entry.value ?? '').matchAll(/([^,\s:]+)(\s*:\s*[^,\s]+)?/g)].map((found) => Object.assign(found, { listStart: entry.start, typed: entry.typed })))) {
           const inner = match[1];
           const start = match.listStart + match.index;
           const review = profile.reviewFor(owner, 'part', inner);
           if (review) reportReview(start, review);
           const rule = profile.renameFor(owner, 'part', inner);
           if (!rule) continue;
+          if (match.typed) {
+            warn(start, {
+              tag: owner, member: inner, code: RENAME_REVIEW, target: rule.to,
+              message: `The ${owner} part ${inner} is now ${rule.to}. A type assertion belongs to this list; update both by hand.`,
+            });
+            continue;
+          }
           rewrite(start, start + inner.length, match[2] ? rule.to : `${rule.to}:${inner}`, {
             tag: owner,
             member: inner,
@@ -953,6 +988,7 @@ export function migrateRenameText(original, contract, options) {
         });
         continue;
       }
+      if (writtenByScript(owner, rule, start)) continue;
       if (rule.polarity === 'inverted') {
         if (!attributeSemantics(token.start)) {
           warn(start, {
@@ -1286,7 +1322,12 @@ export function migrateRenameText(original, contract, options) {
         continue;
       }
       const rule = memberSite({ owner, kind: 'attribute', name: call[2], start: valueStart, forms: [['attribute', call[2]]], dynamic: true });
-      if (rule) {
+      if (rule && assertsType(original, after + call[0].length)) {
+        warn(valueStart, {
+          tag: owner, member: rule.from, code: RENAME_REVIEW, target: rule.to,
+          message: `The ${owner} attribute ${rule.from} is now ${rule.to}. A type assertion belongs to this name; update both by hand.`,
+        });
+      } else if (rule && !writtenByScript(owner, rule, valueStart)) {
         rewrite(valueStart, valueStart + call[2].length, rule.to, {
           tag: owner,
           member: rule.from,
@@ -1306,7 +1347,7 @@ export function migrateRenameText(original, contract, options) {
       continue;
     }
     const rule = memberSite({ owner, kind: 'property', name: member, start, forms: [['property', member]], dynamic: true });
-    if (rule) {
+    if (rule && !writtenByScript(owner, rule, start)) {
       rewrite(start, after, rule.to, {
         tag: owner,
         member: rule.from,

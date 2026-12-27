@@ -38,21 +38,22 @@ const slotForms = {
     ['a.tsx', ['slot="heading"', "slot={'heading'}", "slot={'heading' as const}", "slot={('heading')}", "slot={(('heading') satisfies Name)}",
       'slot={`heading`}', "slot={'heading' as Name}", "slot={on ? 'heading' : 'other'}", "slot={on && 'heading'}", "slot={/* new */ 'heading'}", "{...rest} slot={('heading')}"]],
     ['a.ts', ['slot="heading"', "slot=${'heading'}", 'slot="${\'heading\'}"', "slot=${('heading' as const)}", ".slot=${on ? 'heading' : 'other'}"]],
-    ['a.vue', ['slot="heading"', ':slot="\'heading\'"', 'v-bind:slot="on ? \'heading\' : \'other\'"', '#heading', 'v-slot:heading="{ item }"', "#['heading']"]],
+    ['a.vue', ['slot="heading"', ':slot="\'heading\'"', 'v-bind:slot="on ? \'heading\' : \'other\'"', '#heading', 'v-slot:heading="{ item }"', "#['heading']",
+      ':slot.prop="\'heading\'"', 'v-bind:slot.prop="\'heading\'"', ':slot.camel.prop="(\'heading\')"', '.slot="\'heading\'"']],
     ['a.html', ['slot="heading"', '[slot]="\'heading\'"', '[attr.slot]="(\'heading\')"', 'slot="{{ \'heading\' }}"']],
     ['a.svelte', ['slot="heading"', "slot={'heading'}", 'slot="{\'heading\'}"']],
   ],
   computed: [
     ['a.tsx', ['slot={name}', "slot={'head' + 'ing'}", 'slot={`head${rest}`}', 'slot={on ? name : \'other\'}', '{...rest}', 'slot="other" {...rest}']],
     ['a.ts', ['slot=${name}', 'slot="${name}"', 'slot="head${rest}"', '${spread(rest)}']],
-    ['a.vue', [':slot="name"', '#[name]', 'v-slot:[name]', 'v-bind="rest"']],
+    ['a.vue', [':slot="name"', '#[name]', 'v-slot:[name]', 'v-bind="rest"', ':slot.prop="name"', 'v-bind:slot.prop="name"', '.slot="name"']],
     ['a.html', ['[slot]="name"', 'slot="{{ name }}"']],
     ['a.svelte', ['slot={name}', '{slot}', '{...rest}']],
   ],
   free: [
     ['a.tsx', ['', 'slot="other"', "slot={('other' as const)}", "slot={on ? 'other' : undefined}", '{...rest} slot="other"', 'title={heading}']],
     ['a.ts', ['slot=${\'other\'}', '${ref(this.box)}']],
-    ['a.vue', [':slot="\'other\'"', '#other', 'v-slot']],
+    ['a.vue', [':slot="\'other\'"', '#other', 'v-slot', ':slot.prop="\'other\'"', '.slot="\'other\'"']],
     ['a.html', ['[slot]="\'other\'"']],
     ['a.svelte', ["slot={'other'}"]],
   ],
@@ -75,6 +76,7 @@ test('the renamed slot itself is rewritten in every static form, and reported wh
     ['a.tsx', "slot={('title')}", "slot={('heading')}"], ['a.tsx', "slot={'title' as const}", "slot={'heading' as const}"],
     ['a.tsx', "slot={on ? 'title' : 'other'}", "slot={on ? 'heading' : 'other'}"], ['a.tsx', "slot={slot === 'title' ? `title` : 'other'}", "slot={slot === 'title' ? `heading` : 'other'}"],
     ['a.ts', "slot=${'title'}", "slot=${'heading'}"], ['a.vue', ':slot="\'title\'"', ':slot="\'heading\'"'], ['a.html', '[slot]="\'title\'"', '[slot]="\'heading\'"'],
+    ['a.vue', ':slot.prop="\'title\'"', ':slot.prop="\'heading\'"'], ['a.vue', '.slot="\'title\'"', '.slot="\'heading\'"'],
   ]) {
     const result = migrate(file, form);
     assert.ok(result.content.includes(`<b ${expected}>`), `${form}: ${result.content}`);
@@ -109,7 +111,7 @@ test('a part rename reads exportparts in every static form and reports a compute
   for (const [file, form, expected] of [
     ['a.html', 'exportparts="body, footer"', 'exportparts="panel-body:body, footer"'], ['a.tsx', "exportparts={'body'}", "exportparts={'panel-body:body'}"],
     ['a.tsx', "exportparts={('body:x' as const)}", "exportparts={('panel-body:x' as const)}"], ['a.ts', "exportparts=${on ? 'body' : 'footer'}", "exportparts=${on ? 'panel-body:body' : 'footer'}"],
-    ['a.vue', ':exportparts="\'body\'"', ':exportparts="\'panel-body:body\'"'],
+    ['a.vue', ':exportparts="\'body\'"', ':exportparts="\'panel-body:body\'"'], ['a.vue', ':exportparts.attr="\'body\'"', ':exportparts.attr="\'panel-body:body\'"'],
   ]) {
     const result = outcome(file, `<${OPEN} ${form}></${PANEL}>`);
     assert.ok(result.content.includes(expected), `${form}: ${result.content}`);
@@ -118,6 +120,10 @@ test('a part rename reads exportparts in every static form and reports a compute
   for (const [file, form] of [['a.ts', 'exportparts=${`body, ${rest}`}'], ['a.ts', 'exportparts="body, ${rest}"'], ['a.tsx', "exportparts={['body', 'x'].join()}"]]) {
     const result = outcome(file, `<${OPEN} ${form}></${PANEL}>`);
     assert.deepEqual([result.changed, result.codes], [false, [`DYNAMIC_VALUE_REVIEW:${PANEL}`]], form);
+  }
+  for (const form of ["exportparts=${'body' satisfies Part}", "exportparts=${on ? 'body' as Part : 'footer'}"]) {
+    const result = outcome('a.ts', `<${OPEN} ${form}></${PANEL}>`);
+    assert.deepEqual([result.changed, result.codes], [false, ['RENAME_REVIEW:body']], form);
   }
   assert.deepEqual(outcome('a.ts', `<${OPEN} exportparts=\${rest}></${PANEL}>`).codes, []);
 });
@@ -161,6 +167,39 @@ test('an event rename sees the same handler on the new name in every form of the
   }
 });
 
+test('a name in a script call with a type of its own is reported, and rewritten with as const', () => {
+  const panel = `document.querySelector('${PANEL}')`;
+  for (const [call, renamed, code] of [
+    [(name) => `${panel}.setAttribute(${name}, 'x');`, ['heading-text', 'heading'], 'RENAME_REVIEW'],
+    [(name) => `${panel}.addEventListener(${name}, go);`, ['lr-item-click', 'lr-item-activate'], 'RENAME_CONFLICT_REVIEW'],
+  ]) for (const [assertion, kept] of [['', false], [' as const', false], [' as Name', true], [' satisfies Name', true]]) {
+    const [before, after] = renamed.map((name) => call(`'${name}'${assertion}`));
+    const result = run(before, 'a.ts');
+    assert.equal(result.content, kept ? before : after, before);
+    assert.deepEqual(codes(result).filter((entry) => entry.endsWith(renamed[0])), kept ? [`${code}:${renamed[0]}`] : [], before);
+  }
+});
+
+test('a member rename is reported where a script of the file writes the new name too', () => {
+  const panel = `document.querySelector('${PANEL}')`;
+  const olds = [[`${panel}.setAttribute('heading-text', 'keep');`, `${panel}.setAttribute('heading', 'keep');`], [`${panel}.headingText = 'keep';`, `${panel}.heading = 'keep';`],
+    [`html\`<${OPEN} heading-text="keep"></${PANEL}>\`;`, `html\`<${OPEN} heading="keep"></${PANEL}>\`;`]];
+  for (const [second, conflict] of [
+    [`${panel}.removeAttribute('heading');`, true], [`${panel}!.toggleAttribute(('heading' as const), on);`, true], [`${panel}?.setAttribute(\`heading\`, 'x');`, true],
+    [`(${panel} as HTMLElement).removeAttribute(on ? 'heading' : 'title');`, true], [`${panel}.heading = '';`, true], [`${panel}.heading ??= 'x';`, true],
+    [`${panel}.removeAttribute(name);`, true], ["panel.removeAttribute('heading');", true], ["this.panel?.removeAttribute('heading');", true],
+    [`${panel}.getAttribute('heading');`, false], [`if (${panel}.heading === 'x') go();`, false], [`${panel}.removeAttribute('title');`, false],
+    ["document.querySelector('my-card').removeAttribute('heading');", false], ["this.removeAttribute('heading');", false], ["box.removeAttribute(name);", false],
+    ["// panel.removeAttribute('heading');", false],
+  ]) for (const [before, after] of olds) for (const turned of [false, true]) {
+    const text = (first) => (turned ? [second, first] : [first, second]).join('\n');
+    const result = run(text(before), 'a.ts');
+    const label = text(before);
+    assert.equal(result.content, text(conflict ? before : after), label);
+    assert.equal(codes(result).filter((code) => /^RENAME_CONFLICT_REVIEW:heading-?text$/i.test(code)).length, conflict ? 1 : 0, label);
+  }
+});
+
 const release = buildMigrationContract(checkedInventory, {
   renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
 });
@@ -185,6 +224,17 @@ test('one key that two components moved is advised for the component whose strin
     assert.deepEqual(targets(order.map((tag) => set(query(tag))).join('\n')), expected);
     assert.deepEqual(targets(order.map((tag, index) => `const field${index} = ${query(tag)}!;\n${set(`field${index}`)}`).join('\n')), expected);
     assert.deepEqual(targets(`html\`${order.map((tag) => `<${tag} .strings=\${{ valueInvalid: 'x' }}></${tag}>`).join('')}\`;`), expected);
+  }
+  // Both fields are used in the file, whatever the expression names.
+  const [both, used] = [['dateTimeInputInvalid | phoneInputInvalid'], `const tags = ['${phone}', '${date}'];\n`];
+  for (const [first, second] of [[phone, date], [date, phone]]) for (const choice of [
+    `${query(first)} ?? ${query(second)}`, `(${query(first)} || ${query(second)})!`, `on ? ${query(first)} : ${query(second)}`, `${query(first)}\n  ?? ${query(second)}`, `on ? ${query(first)} : other`,
+  ]) {
+    assert.deepEqual(targets(`${used}const field = ${choice};\n${set('field')}`), both, choice);
+    if (!choice.endsWith('!')) assert.deepEqual(targets(used + set(`(${choice})`)), both, choice);
+  }
+  for (const value of [`(${query(phone)} as LyraPhoneInput)`, `root?.querySelector<LyraPhoneInput>('${phone}')!`, `\n  ${query(phone)}`]) {
+    assert.deepEqual(targets(`${used}const field = ${value};\n${set('field')}`), ['phoneInputInvalid'], value);
   }
   assert.deepEqual(targets(`${set('field')} // ${phone}\nconst tags = ['${phone}', '${date}'];`), ['dateTimeInputInvalid | phoneInputInvalid']);
   assert.deepEqual(targets(`let field = ${query(phone)}; field = ${query(date)};\n${set('field')}`), ['dateTimeInputInvalid | phoneInputInvalid']);

@@ -105,7 +105,9 @@ export function attributeStrings(text, attribute, bound = false) {
   return attribute.valueKind === 'expression' || /[{}]/.test(value) ? null : [{ value, start: valueStart, end: valueEnd, typed: false }];
 }
 
-const SLOT_BINDING = /^(?:(:|v-bind:|\[(?:attr\.)?)|\.)?slot\]?$/;
+/** The prefix of an attribute that binds an expression to `name`: Vue `:x`, `v-bind:x` and `.x`, with modifiers, or Angular `[x]`. */
+export const expressionBinding = (rawName, names) =>
+  new RegExp(`^(:|v-bind:|\\[(?:attr\\.)?|\\.)?(?:${names})(?:\\]|(?:\\.(?:prop|attr|camel))+)?$`).exec(rawName);
 
 /**
  * The slots a child element can name: `names` as from staticStrings(), with '' for the default slot, and
@@ -123,7 +125,7 @@ export function childSlot(text, child) {
   };
   for (const attribute of parseTagAttributes(text, child)) {
     const { rawName, nameStart, nameEnd } = attribute;
-    const binding = SLOT_BINDING.exec(rawName);
+    const binding = expressionBinding(rawName, 'slot');
     const prefix = ['v-slot:', '#'].find((candidate) => rawName.startsWith(candidate));
     if (binding) take(attributeStrings(text, attribute, Boolean(binding[1])), attribute);
     else if (rawName === 'v-slot') take([{ value: '', start: nameStart, end: nameStart, typed: false }], attribute);
@@ -245,7 +247,8 @@ const RECEIVER_BEFORE = /([A-Za-z_$][\w$]*(?:\s*(?:\?\.|\.)\s*#?[A-Za-z_$][\w$]*
 // every call, so only a reference can make two registrations the same listener.
 const REFERENCE = /^[A-Za-z_$][\w$]*(?:\s*(?:\?\.|\.)\s*#?[A-Za-z_$][\w$]*)*$/;
 
-function receiverBefore(text, end) {
+/** The expression whose method or member is named at `end`; 'window' without one, null when it is not a plain chain. */
+export function receiverBefore(text, end) {
   const before = text.slice(Math.max(0, end - 300), end);
   const access = /\s*(?:\?\.|\.)\s*$/.exec(before);
   // `addEventListener(…)` alone is the window's.
@@ -276,6 +279,37 @@ export function listenerCalls(text, inComment) {
     if (receiver) calls.push({ identity: `${receiver}\u0000${handler}`.replace(/[\s!?]/g, ''), names: staticStrings(text, ...name) });
   }
   return calls;
+}
+
+// A receiver that ends in a call which names its element: `document.querySelector('lr-x')`.
+const SELECTED = /\b(?:querySelector|closest|createElement)\s*\(\s*(['"`])([A-Za-z][\w-]*)\1\s*\)!?$/;
+const ASSIGNED_MEMBER =
+  /\b(?:querySelector|closest|createElement)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9-]+)\1\s*\)\s*!?\s*(?:\?\.|\.)\s*([A-Za-z_$][\w$]*)\s*(?:\?\?|\|\||&&|[-+])?=(?![=>])/g;
+
+/**
+ * Whether scripts in `text` write a member of an element, as `(tag, from, to) => 'written' | 'computed' | false`:
+ * by an attribute call on the tag or on an element that the source does not name, or by an assignment on the
+ * tag. 'computed' is a call on the tag whose attribute name the source does not show.
+ */
+export function scriptWrites(text, inComment) {
+  const writes = [];
+  for (const match of text.matchAll(/(?<![\w$])(?:set|remove|toggle)Attribute\s*\(/g)) {
+    if (inComment(match.index)) continue;
+    const receiver = receiverBefore(text, match.index);
+    // `this` and a call without a receiver are the class that contains them.
+    if (receiver === 'this' || receiver === 'window') continue;
+    const [name] = argumentRanges(text, match.index + match[0].length - 1);
+    if (name) writes.push({ tag: SELECTED.exec(receiver ?? '')?.[2].toLowerCase() ?? null, names: staticStrings(text, ...name)?.map(({ value }) => value ?? '') });
+  }
+  for (const match of text.matchAll(ASSIGNED_MEMBER)) {
+    if (!inComment(match.index)) writes.push({ tag: match[2], names: [match[3]] });
+  }
+  return (tag, from, to) => {
+    // `readonly` and `readOnly` differ in case only, so there only the exact new name counts.
+    const same = memberKey(from) === memberKey(to) ? (name) => name === to : (name) => memberKey(name) === memberKey(to);
+    if (writes.some((write) => (write.tag ?? tag) === tag && write.names?.some(same))) return 'written';
+    return writes.some((write) => write.tag === tag && !write.names) && 'computed';
+  };
 }
 
 /** The `lr-` names of the events that the code constructs itself. */

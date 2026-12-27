@@ -106,6 +106,15 @@ export function unwrappedRange(text, start, end) {
   return text[from] === '(' && closingBracket(text, from) === to - 1 ? unwrappedRange(text, from + 1, to - 1) : [from, to];
 }
 
+/** Whether an expression chooses between values or is a list, so that one name in it does not stand for its result. */
+export function isCompound(text) {
+  const [from, to] = unwrappedRange(text, 0, text.length);
+  return operatorsOf(text, from, to)?.some(([, operator]) => operator !== 'as') ?? true;
+}
+
+/** Whether a type assertion other than `as const` follows a literal that ends at `end`. */
+export const assertsType = (text, end) => /^\s*(?:as(?!\s+const\b)|satisfies)\s/.test(text.slice(end, end + 40));
+
 /** The argument ranges of the call whose parenthesis opens at `open`. */
 export function argumentRanges(text, open) {
   const close = closingBracket(text, open);

@@ -1,5 +1,7 @@
 import { moduleSpecifierContext, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
 import { closingBracket } from './migration-lexer.mjs';
+import { receiverBefore } from './migration-rename-scan.mjs';
+import { isCompound } from './migration-static-values.mjs';
 
 const GLOBAL_REVIEW = 'GLOBAL_REVIEW';
 const LYRA_PACKAGE = '@aceshooting/lyra-ui';
@@ -19,14 +21,17 @@ function stringsOwner(text, offset, openingTokens) {
   if (element) return element.tag.toLowerCase();
   let open = text.lastIndexOf('{', offset);
   while (open > 0 && closingBracket(text, open) < offset) open = text.lastIndexOf('{', open - 1);
-  const target = /([^;\n]*?)\s*[!?]*\.\s*strings\s*=\s*\(?\s*$/.exec(text.slice(Math.max(0, open - 300), Math.max(0, open)))?.[1];
-  if (!target) return null;
+  const lead = /([^;\n]*?)\s*[!?]*\.\s*strings\s*=\s*\(?\s*$/.exec(text.slice(Math.max(0, open - 300), Math.max(0, open)));
+  if (!lead?.[1]) return null;
+  const target = receiverBefore(text, open - lead[0].length + lead[0].lastIndexOf('strings')) ?? lead[1];
   const anchored = /\b(?:querySelector|closest|createElement)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9-]+)\1/;
-  const direct = anchored.exec(target);
-  const variable = direct ? null : /(?<![$\w.])([$A-Za-z_][$\w]*)$/.exec(target)?.[1];
+  // `phone ?? date` can be either of the two.
+  const named = (expression) => (isCompound(expression) ? null : anchored.exec(expression)?.[2] ?? null);
+  const variable = /(?<![$\w.])([$A-Za-z_][$\w]*)$/.exec(target)?.[1];
+  if (!variable) return named(target);
   // A name declared or assigned more than once can be another element here.
-  const values = variable ? [...text.matchAll(new RegExp(`(?<![$\\w.])${regexEscape(variable)}\\s*(?::[^=;\\n]+)?=(?![=>])([^;\\n]*)`, 'g'))] : [];
-  return (direct ?? (values.length === 1 ? anchored.exec(values[0][1]) : null))?.[2] ?? null;
+  const values = [...text.matchAll(new RegExp(`(?<![$\\w.])${regexEscape(variable)}\\s*(?::[^=;\\n]+)?=(?![=>])\\s*((?:[^;\\n]|\\n\\s*(?=[?:|&.]))*)`, 'g'))];
+  return values.length === 1 ? named(values[0][1]) : null;
 }
 
 /**
