@@ -45,7 +45,7 @@ export declare function use(value: string): Promise<readonly string[]>;
 `;
 const expected = `export declare class Example{
 /** IDE documentation remains available.
-* A nested line remains nested relative to the comment marker. */
+A nested line remains nested relative to the comment marker.*/
 value:{nested:string;};template:\`first
         significant template indentation
     last\`;}export declare function use(value:string):Promise<readonly string[]>;
@@ -124,13 +124,47 @@ export declare const literal: '/** Literal content. */';
 export declare const template: \`/** Template content. */\`;
 `;
 const preserved = compactDeclarationText(preservedComments);
-for (const text of ['/** */', '/** Two trailing spaces.  */', '* Preserve this closing line. */',
+for (const text of ['/** */', '/** Two trailing spaces.  */', '\nPreserve this closing line.*/',
   '/* Ordinary comment. */', "'/** Literal content. */'", '`/** Template content. */`']) {
   assert.ok(preserved.includes(text), `preserves ${text}`);
 }
 assert.deepEqual(documentationSnapshot(preserved), documentationSnapshot(preservedComments));
 assert.deepEqual(declarationTokens(preserved), declarationTokens(preservedComments));
 assert.equal(compactDeclarationText(preserved), preserved);
+
+const ornamentedComments = `/**
+ * Two paragraphs with {@link Other}.
+ *
+ * The second one.
+ * @deprecated Use \`other\`,
+ * which spans lines.
+ * @example
+ * const a = 1;
+ */
+export declare const plain: string;
+/**
+ * A list keeps its indentation:
+ *   - nested
+ */
+export declare const indented: string;
+/**
+ * Emphasis keeps its marker:
+ * **important**
+ */
+export declare const emphasis: string;
+/**
+ * Ends with a glob \\*
+ */
+export declare const glob: string;
+`;
+const unornamented = compactDeclarationText(ornamentedComments);
+assert.ok(unornamented.includes('/**\nTwo paragraphs with {@link Other}.\n\nThe second one.\n@deprecated Use'));
+assert.ok(unornamented.includes('const a = 1;*/'));
+assert.ok(unornamented.includes('*   - nested\n*/') && unornamented.includes('* **important**\n*/'));
+assert.deepEqual(documentationSnapshot(unornamented), documentationSnapshot(ornamentedComments),
+  'editors read the same documentation without the ornament');
+assert.deepEqual(declarationTokens(unornamented), declarationTokens(ornamentedComments));
+assert.equal(compactDeclarationText(unornamented), unornamented);
 
 const fixture = await mkdtemp(path.join(tmpdir(), 'lyra-compact-declarations-'));
 try {

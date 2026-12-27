@@ -31,6 +31,19 @@ function assertDeclarationParses(source, filename) {
   parseModule(filename, source, { lang: 'dts', sourceType: 'module', allowWarnings: true });
 }
 
+/**
+ * Drops the ornamental `* ` at the start of each JSDoc line and the line break before the end. A
+ * parser skips both, so every editor reads the same text. A comment with an indented line, or a line
+ * whose text starts with an asterisk, stays as it is: there the ornament marks where the text begins.
+ */
+export function compactJsdoc(comment) {
+  const [first, ...lines] = comment.slice(0, -2).trimEnd().split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  if (lines.length === 0 || lines.some((line) => !/^\*(?: ?$| ?[^\s*/])/u.test(line))) return comment;
+  const documentation = [first, ...lines.map((line) => line.replace(/^\* ?/u, ''))].join('\n').trimEnd();
+  return /[*/]$/u.test(documentation) ? comment : `${documentation}*/`;
+}
+
 /** Remove documentation attached to inaccessible class members from the published copy only. */
 export function stripPrivateMemberJsdoc(source, filename = 'module.d.ts') {
   const { program, comments } = parseModule(filename, source, {
@@ -70,6 +83,7 @@ export function compactDeclarationText(source, filename = 'module.d.ts') {
   let quote = '';
   let jsdoc = false;
   let commentStart = 0;
+  let commentOutputStart = 0;
   let multilineComment = false;
 
   while (index < source.length) {
@@ -84,6 +98,7 @@ export function compactDeclarationText(source, filename = 'module.d.ts') {
           output = output.slice(0, -1);
         }
         output += '*/';
+        if (jsdoc) output = output.slice(0, commentOutputStart) + compactJsdoc(output.slice(commentOutputStart));
         index += 2;
         state = 'code';
         if (jsdoc && index < source.length && !output.endsWith('\n')) output += '\n';
@@ -134,6 +149,7 @@ export function compactDeclarationText(source, filename = 'module.d.ts') {
       commentStart = index;
       multilineComment = false;
       if (jsdoc && output.length > 0 && !output.endsWith('\n')) output += '\n';
+      commentOutputStart = output.length;
       output += '/*';
       index += 2;
       state = 'block-comment';
