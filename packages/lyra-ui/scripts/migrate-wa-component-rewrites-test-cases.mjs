@@ -51,6 +51,61 @@ test('declarative data-dialog and data-drawer actions survive migration untouche
   assert.deepEqual(flagged, []);
 });
 
+test('a renamed framework shorthand keeps its variable, and a property binding gets the property name', () => {
+  const checkedContract = buildMigrationContract(checkedInventory, { compatibilityContext: checkedCompatibilityContext });
+  const migrate = (file, input) => migrateText(input, checkedContract, { file }).content;
+  for (const [file, form, expected] of [
+    ['a.svelte', 'bind:appearance', 'bind:fillStyle={appearance}'], ['a.svelte', 'bind:appearance={look}', 'bind:fillStyle={look}'],
+    ['a.svelte', '{appearance}', 'fill-style={appearance}'], ['a.vue', ':appearance', ':fill-style="appearance"'],
+    ['a.vue', 'v-bind:appearance', 'v-bind:fill-style="appearance"'], ['a.vue', ':appearance.prop', ':fillStyle.prop="appearance"'],
+    ['a.vue', '.appearance', '.fillStyle="appearance"'], ['a.vue', ':appearance="look"', ':fill-style="look"'],
+    ['a.ts', '.appearance=${look}', '.fillStyle=${look}'], ['a.jsx', 'appearance={look}', 'fill-style={look}'],
+    ['a.vue', 'v-model:appearance="look"', 'v-model:fill-style="look"'], ['a.component.html', '[appearance]="look"', '[fillStyle]="look"'],
+    ['a.component.html', '[(appearance)]="look"', '[(fillStyle)]="look"'], ['a.component.html', '[attr.appearance]="look"', '[attr.fill-style]="look"'],
+    ['a.html', ':appearance.prop.camel="look"', ':fill-style.prop.camel="look"'],
+  ]) {
+    const inFile = (markup) => (file === 'a.ts' ? `html\`${markup}\`` : markup);
+    const output = migrate(file, inFile(`<wa-sparkline ${form}></wa-sparkline>`));
+    assert.equal(output, inFile(`<lr-sparkline ${expected}></lr-sparkline>`));
+    assert.equal(migrate(file, output), output, `${form} a second time`);
+  }
+  // A shorthand or another binding sets the member, so its default is not added beside it.
+  for (const [file, form] of [['a.svelte', '{variant}'], ['a.svelte', 'bind:variant'], ['a.vue', 'v-bind:variant'], ['a.vue', ':variant'], ['a.vue', ':variant.prop'],
+    ['a.vue', 'v-model:variant="look"'], ['a.component.html', '[variant]="look"'], ['a.component.html', '[(variant)]="look"'], ['a.component.html', '[attr.variant]="look"']]) {
+    assert.equal(migrate(file, `<sl-badge ${form}>1</sl-badge>`), `<lr-badge ${form}>1</lr-badge>`, form);
+  }
+});
+
+test('Angular event bindings follow the event names of the migrated element', () => {
+  const checkedContract = buildMigrationContract(checkedInventory, { compatibilityContext: checkedCompatibilityContext });
+  const migrate = (input) => migrateText(input, checkedContract, { file: 'a.component.html' }).content;
+  for (const [from, to, event, renamed] of [
+    ['wa-details', 'lr-details', 'wa-show', 'lr-show'],
+    ['sl-input', 'lr-input', 'sl-change', 'lr-change'],
+    ['sl-image-comparer', 'lr-image-comparer', 'sl-change', 'change'],
+  ]) {
+    const listener = (name) => `(${name})="handle($event)" (click)="keep()"`;
+    const content = migrate(`<${from} ${listener(event)}></${from}>`);
+    assert.ok(content.includes(`<${to} `) && content.includes(listener(renamed)), content);
+    assert.equal(migrate(content), content);
+  }
+  const manual = '<wa-dialog (wa-show)="open()"></wa-dialog>';
+  assert.equal(migrate(manual), manual);
+});
+
+test('an item is renamed only with its parent', () => {
+  const migrate = (input) => migrateText(input, buildMigrationContract(checkedInventory, { compatibilityContext: checkedCompatibilityContext }), { file: 'gallery.html' });
+  for (const parent of ['lightbox', 'carousel', 'accordion', 'tree']) {
+    const mixed = `<wa-${parent}><wa-${parent}-item>One</wa-${parent}-item></wa-${parent}>\n`;
+    const result = migrate(mixed);
+    assert.equal(result.content, mixed, `${parent}: both keep the old name`);
+    assert.ok(result.warnings.some((entry) => entry.warningCode === 'WARNING_REQUIRED' && entry.upstreamTag === `wa-${parent}`));
+    assert.ok(result.warnings.some((entry) => entry.warningCode === 'MAPPING_REVIEW_BLOCKED' && entry.upstreamTag === `wa-${parent}-item`));
+  }
+  const parentDone = '<lr-lightbox><wa-lightbox-item>One</wa-lightbox-item></lr-lightbox>\n';
+  assert.equal(migrate(parentDone).content, parentDone.replaceAll('wa-', 'lr-'), 'the next run renames the item');
+});
+
 test('shipped Page and Video mappings retain reviewed parity classifications', () => {
   const page = checkedInventory.mappings.find((entry) => entry.upstreamTag === 'wa-page');
   assert.equal(page?.classification, 'exact');

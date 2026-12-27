@@ -51,8 +51,8 @@ it('shows the selected file size with locale digits and Intl unit wording', asyn
 });
 
 for (const property of ['label', 'hint'] as const) {
-  it(`consumes removed ${property} without changing null readback and recovers text and association`, async () => {
-    const el = await fixture<HTMLElementTagNameMap['lr-file-input']>(html`<lr-file-input></lr-file-input>`);
+  it(`resets ${property} to an empty string on removal and restores its text and association on re-entry`, async () => {
+    const el = await fixture<LyraFileInput>(html`<lr-file-input></lr-file-input>`);
     const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="file-input"]')!;
     const association = property === 'label' ? 'aria-labelledby' : 'aria-describedby';
     const associatedId = property === 'label' ? 'file-input-label' : 'file-input-hint';
@@ -64,9 +64,8 @@ for (const property of ['label', 'hint'] as const) {
     expect(trigger.getAttribute(association)).to.equal(associatedId);
     el.removeAttribute(property);
     await el.updateComplete;
-    // The declared type includes the null a removed attribute leaves.
-    const removed: null extends LyraFileInput[typeof property] ? string | null : never = el[property];
-    expect(removed).to.equal(null);
+    const removed: string = el[property];
+    expect(removed).to.equal('');
     expect(owner().hidden).to.equal(true);
     expect(trigger.getAttribute(association)).to.equal(null);
     el.setAttribute(property, '');

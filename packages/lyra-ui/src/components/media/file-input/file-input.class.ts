@@ -445,9 +445,9 @@ export class LyraFileInput extends FormAssociated<
    *  customize that with the `dropzone` slot or the `fileInputDefaultLabel` string. Omitted, `''`
    *  and whitespace-only values render identically: no visible label, and the button is named by
    *  the instruction. */
-  @property() label: string | null = '';
+  @property({ useDefault: true }) label = '';
   /** Optional hint copy. Removing the attribute removes its text and description association. */
-  @property() hint: string | null = '';
+  @property({ useDefault: true }) hint = '';
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually; hint, error and required semantics are unaffected. Reflected so styles

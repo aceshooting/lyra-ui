@@ -8,8 +8,8 @@ The field label accepts `--lr-form-control-label-font-size`,
 A form-associated drag-drop + click-to-browse file dropzone. It stores and renders raw `File[]`;
 no client-side CSV/XLSX/etc. parsing is performed (that's left entirely to the host).
 
-Removing `label` or `hint` consumes it as absent without changing the property's `null` readback. An
-explicit empty string remains empty. Text chrome and label/description associations disappear when
+Removing `label` or `hint` resets the property to `''`. Empty strings count as absent. Text chrome and
+label/description associations disappear when
 no corresponding slot or explicit presence hint remains, and a later value restores them. The
 form label (`label`) and the dropzone instruction are independent surfaces: setting, clearing or
 removing `label` never changes the dropzone text. Disabled file removal buttons,
@@ -39,7 +39,8 @@ The shared file-intake event detail and rejection types are available as type-on
 
 - `multiple: boolean = false` (reflected) — `multiple="false"` reads as false, like
   `lr-drop-zone` and `lr-attachment-trigger`; bare `multiple` opts into batches.
-  Removing it while several files are held keeps the first one without an event; read `files` afterwards.
+  The selection shrinks to the first file only when both `multiple` and `directory` are false.
+  The change is silent. Await `updateComplete` before reading `files`.
 - `disabled: boolean = false` (reflected)
 - `files: File[] = []` — selected files; programmatic writes are event-silent and immediately
   synchronize rendering, validity, and form submission. Only genuine `File` entries among the first
@@ -96,11 +97,11 @@ The shared file-intake event detail and rejection types are available as type-on
 - `directory: boolean = false` (reflected) — enables native directory selection where supported
 - `withoutPaste: boolean = false` (reflected, attribute `without-paste`) — ignores files pasted
   into the dropzone, which are otherwise accepted.
-- `label: string | null = ''` — form-control label, rendered in `form-control-label` and naming the dropzone
+- `label: string = ''` — form-control label, rendered in `form-control-label` and naming the dropzone
   button unless the host has a nonblank `aria-label`. It never replaces the dropzone
   instruction — customize that with the `dropzone` slot or the `fileInputDefaultLabel` string.
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
-  named by the localized instruction. `hint: string | null = ''`
+  named by the localized instruction. `hint: string = ''`
   remains empty when omitted and can be supplied through the named slot as well
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) —
   `'hidden'` removes the label visually while keeping it as the accessible name; hint, error and

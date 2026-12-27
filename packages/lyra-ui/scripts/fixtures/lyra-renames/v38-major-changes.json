@@ -7734,5 +7734,376 @@
     "syntax": "html",
     "input": "<lr-tree><lr-tree-item expanded>A <lr-tree-item>B</lr-tree-item></lr-tree-item></lr-tree>",
     "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-data-view exportData",
+    "syntax": "ts",
+    "input": "const svg = document.querySelector('lr-data-view').exportData('svg');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:exportData"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-lite-chart exportData",
+    "syntax": "ts",
+    "input": "const svg = document.querySelector('lr-lite-chart').exportData('svg');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:exportData"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-input multiple",
+    "syntax": "ts",
+    "input": "const input = document.querySelector('lr-file-input'); input.multiple = false; save(input.files);",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:multiple"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-input multiple",
+    "syntax": "html",
+    "input": "<lr-file-input multiple></lr-file-input>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-transcript-feed entries",
+    "syntax": "ts",
+    "input": "const rows = document.querySelector('lr-transcript-feed').shadowRoot.querySelectorAll('[role=\"listitem\"]');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:entries"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-lightbox open",
+    "syntax": "ts",
+    "input": "const part = document.querySelector('lr-lightbox').shadowRoot.querySelector('[part]');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:open"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tool-approval-dialog open",
+    "syntax": "ts",
+    "input": "const part = document.querySelector('lr-tool-approval-dialog').shadowRoot.querySelector('[part]');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:open"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tool-result-dialog open",
+    "syntax": "ts",
+    "input": "const part = document.querySelector('lr-tool-result-dialog').shadowRoot.querySelector('[part]');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:open"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-tool-select-dialog open",
+    "syntax": "ts",
+    "input": "const part = document.querySelector('lr-tool-select-dialog').shadowRoot.querySelector('[part]');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:open"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "html",
+    "input": "<lr-dialog id=\"d\"><lr-tour></lr-tour></lr-dialog><script>const d = document.getElementById('d'); d.addEventListener('lr-show', run);</script>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "html",
+    "input": "<lr-dialog id=\"d\"><p>Text</p></lr-dialog><lr-tour></lr-tour><script>const d = document.getElementById('d'); d.addEventListener('lr-show', run);</script>",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "html",
+    "input": "<lr-dialog><lr-tour></lr-tour></lr-dialog><script>document.querySelector('lr-dialog').addEventListener('lr-show', run);</script>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "html",
+    "input": "<lr-dialog><lr-tour></lr-tour></lr-dialog><script>const d = document.querySelector('lr-dialog'); d.addEventListener('lr-show', run);</script>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "html",
+    "input": "<lr-dialog></lr-dialog><lr-tour></lr-tour><script>const d = document.querySelector('lr-dialog'); d.addEventListener('lr-show', run);</script>",
+    "reports": []
+  },
+  {
+    "entry": "detailChanges lr-tour lr-show",
+    "syntax": "ts",
+    "input": "const d = document.createElement('lr-dialog'); d.append(document.createElement('lr-tour')); d.addEventListener('lr-show', run);",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-show"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-alert lr-hide",
+    "syntax": "html",
+    "input": "<lr-popover id=\"p\"><lr-alert open></lr-alert></lr-popover><script>const p = document.querySelector('#p'); p.addEventListener('lr-hide', run);</script>",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
+    ]
+  },
+  {
+    "entry": "retiredEvents lr-json-viewer lr-error",
+    "syntax": "html",
+    "input": "<lr-code-block id=\"c\"><lr-json-viewer></lr-json-viewer></lr-code-block><script>const c = document.getElementById('c'); c.addEventListener('lr-error', run);</script>",
+    "reports": [
+      "RETIRED_EVENT_REVIEW:lr-error"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "vue",
+    "input": "<template><lr-table v-model:selectedRowKeys=\"keys\"></lr-table></template>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "html",
+    "input": "<lr-table [(selectedRowKeys)]=\"keys\"></lr-table>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "html",
+    "input": "<lr-table [selectedRowKeys]=\"keys\"></lr-table>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table'); const { rows, selectedRowKeys: keys = [] } = table;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table'); table['selectedRowKeys'].has('a');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table'); table['selectedRowKeys'] = [];",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "ts",
+    "input": "import '@aceshooting/lyra-ui/components/lr-table.js'; const other = document.querySelector('lr-badge'); const { selectedRowKeys } = other; const { selectedRowKeys: own } = this.props;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "vue",
+    "input": "<template><lr-table v-model:expandedRowKeys=\"keys\"></lr-table></template>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:expandedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "html",
+    "input": "<lr-table [(expandedRowKeys)]=\"keys\"></lr-table>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:expandedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "html",
+    "input": "<lr-table [expandedRowKeys]=\"keys\"></lr-table>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table'); const { rows, expandedRowKeys: keys = [] } = table;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:expandedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table'); table['expandedRowKeys'].has('a');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:expandedRowKeys"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "ts",
+    "input": "const table = document.querySelector('lr-table'); table['expandedRowKeys'] = [];",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-table expandedRowKeys",
+    "syntax": "ts",
+    "input": "import '@aceshooting/lyra-ui/components/lr-table.js'; const other = document.querySelector('lr-badge'); const { expandedRowKeys } = other; const { expandedRowKeys: own } = this.props;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "css",
+    "input": ":is(lr-alert)[variant=\"primary\"] { color: red; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "html",
+    "input": "<lr-alert class=\"note\"></lr-alert><style>.note[variant=\"primary\"] { color: red; }</style>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "html",
+    "input": "<lr-alert class=\"note\"></lr-alert><style>button[variant=\"primary\"] { color: red; }</style>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-menu-item variant",
+    "syntax": "css",
+    "input": ":is(lr-menu-item)[variant=\"primary\"] { color: red; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-menu-item variant",
+    "syntax": "html",
+    "input": "<lr-menu-item class=\"note\"></lr-menu-item><style>.note[variant=\"primary\"] { color: red; }</style>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-menu-item variant",
+    "syntax": "html",
+    "input": "<lr-menu-item class=\"note\"></lr-menu-item><style>button[variant=\"primary\"] { color: red; }</style>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-dropdown-item variant",
+    "syntax": "css",
+    "input": ":is(lr-dropdown-item)[variant=\"primary\"] { color: red; }",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-dropdown-item variant",
+    "syntax": "html",
+    "input": "<lr-dropdown-item class=\"note\"></lr-dropdown-item><style>.note[variant=\"primary\"] { color: red; }</style>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-dropdown-item variant",
+    "syntax": "html",
+    "input": "<lr-dropdown-item class=\"note\"></lr-dropdown-item><style>button[variant=\"primary\"] { color: red; }</style>",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "vue",
+    "input": "<template><lr-alert v-model:variant=\"tone\"></lr-alert></template>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-alert variant",
+    "syntax": "html",
+    "input": "<lr-alert [(variant)]=\"tone\"></lr-alert>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:variant"
+    ]
+  },
+  {
+    "entry": "defaults lr-markdown streaming-render",
+    "syntax": "html",
+    "input": "<lr-markdown id=\"m\"></lr-markdown><script>const m = document.getElementById('m'); m['streaming'] = true;</script>",
+    "expected": "<lr-markdown id=\"m\" streaming-render=\"plain\"></lr-markdown><script>const m = document.getElementById('m'); m['streaming'] = true;</script>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-markdown streaming-render",
+    "syntax": "html",
+    "input": "<lr-markdown id=\"m\"></lr-markdown><script>const m = document.getElementById('m'); Object.assign(m, { streaming: true });</script>",
+    "expected": "<lr-markdown id=\"m\" streaming-render=\"plain\"></lr-markdown><script>const m = document.getElementById('m'); Object.assign(m, { streaming: true });</script>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-markdown streaming-render",
+    "syntax": "html",
+    "input": "<lr-markdown id=\"m\"></lr-markdown><script>const m = document.getElementById('m'); m.toggleAttribute('streaming', true);</script>",
+    "expected": "<lr-markdown id=\"m\" streaming-render=\"plain\"></lr-markdown><script>const m = document.getElementById('m'); m.toggleAttribute('streaming', true);</script>",
+    "reports": []
+  },
+  {
+    "entry": "defaults lr-markdown streaming-render",
+    "syntax": "ts",
+    "input": "class StreamMarkdown extends LyraMarkdown { start() { this.streaming = true; } }",
+    "reports": [
+      "DEFAULT_CHANGE_REVIEW:streaming-render"
+    ]
+  },
+  {
+    "entry": "globals lr-phone-input locale-key valueInvalid",
+    "syntax": "ts",
+    "input": "import { registerLyraLocale } from '@aceshooting/lyra-ui';\n// not for lr-phone-input\nregisterLyraLocale('fr', { valueInvalid: 'Numéro incorrect.' });",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-dialog attribute without-close-button",
+    "syntax": "html",
+    "input": "<lr-dialog class=\"plain\"></lr-dialog><style>.plain[without-close-button] { padding: 0; }</style>",
+    "reports": [
+      "RENAME_REVIEW:without-close-button"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-file-input multiple",
+    "syntax": "ts",
+    "input": "const el = document.querySelector('lr-file-input'); el.directory = false;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:multiple"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-table selectedRowKeys",
+    "syntax": "html",
+    "input": "<lr-table bind:selectedRowKeys={keys}></lr-table>",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
+    ]
   }
 ]

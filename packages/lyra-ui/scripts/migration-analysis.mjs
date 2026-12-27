@@ -1304,6 +1304,46 @@ export function parseTagAttributes(text, token) {
   return records;
 }
 
+const SHORTHAND = /^[A-Za-z_$][\w$]*$/;
+
+/** The attributes of an opening tag, with each Svelte `{name}` as the expression attribute `name` it stands for. */
+export function boundTagAttributes(text, token) {
+  const shorthands = openingTagBraceGroups(text, token).filter(({ body }) => SHORTHAND.test(body)).map(({ start, end, body }) => ({
+    rawName: body, nameStart: start, nameEnd: end, valueKind: 'expression', valueStart: null, valueEnd: null, value: null, shorthand: true,
+  }));
+  return [...parseTagAttributes(text, token), ...shorthands];
+}
+
+/**
+ * The text that replaces an attribute's name when it is renamed. A binding without a value reads the variable
+ * of its old name: Svelte `{x}` and `bind:x`, Vue 3.4 `:x`, `v-bind:x` and `.x`. The variable keeps its name,
+ * so the new name gets it as a value.
+ */
+export function renamedBinding(text, attribute, renamed, ignoredRanges) {
+  const { rawName, valueStart, nameStart, shorthand } = attribute;
+  if (shorthand) return `${renamed}={${rawName}}`;
+  if (valueStart !== null) return renamed;
+  if (rawName.startsWith('bind:')) return `${renamed}={${rawName.slice(5)}}`;
+  const argument = /^(?:v-bind:|[:.])([A-Za-z][\w-]*)/.exec(rawName)?.[1];
+  if (!argument) return renamed;
+  // A template in a JavaScript string can sit in double quotes itself.
+  const quote = inDoubleQuotes(text, nameStart, ignoredRanges) ? "'" : '"';
+  return `${renamed}=${quote}${camelCase(argument)}${quote}`;
+}
+
+/** A string can cross a line break escaped with a backslash. Ignore quotes in earlier comments and regex literals. */
+function inDoubleQuotes(text, offset, ignoredRanges) {
+  let start = text.lastIndexOf('\n', offset - 1) + 1;
+  while (start && text[start - (text[start - 2] === '\r' ? 3 : 2)] === '\\') {
+    start = text.lastIndexOf('\n', start - 2) + 1;
+  }
+  const afterComment = ignoredRanges.findLast(([, end]) => end <= offset)?.[1] ?? 0;
+  const line = text.slice(Math.max(start, afterComment), offset)
+    .replace(/(?<=(?:^|[=(,:?!&|[{;]|return)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^\\/[])+\//g, '');
+  const range = quotedRangeContaining(`${line} `, line.length);
+  return range !== null && line[range[0]] === '"';
+}
+
 export function kebabCase(name) {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replaceAll('_', '-').toLowerCase();
 }
@@ -1328,8 +1368,11 @@ export function namedRule(rawName, mapping) {
   if (rawName.startsWith('v-on:')) addCandidate('events', 'v-on:', rawName.slice(5));
   else if (rawName.startsWith('on:')) addCandidate('events', 'on:', rawName.slice(3));
   else if (rawName.startsWith('@')) addCandidate('events', '@', rawName.slice(1));
+  else if (/^\([\w-]+\)$/.test(rawName)) addCandidate('events', '(', rawName.slice(1, -1));
   else if (/^on[A-Z]/.test(rawName)) addCandidate('events', 'on', rawName.slice(2), 'jsx-event');
-  else if (rawName.startsWith('v-bind:')) addCandidate('properties', 'v-bind:', rawName.slice(7));
+  else if (/^\[\(?[\w-]+\)?\]$/.test(rawName)) addCandidate('properties', /^\[\(?/.exec(rawName)[0], /[\w-]+/.exec(rawName)[0]);
+  else if (/^\[attr\.[\w-]+\]$/.test(rawName)) addCandidate('attributes', '[attr.', rawName.slice(6, -1));
+  else if (/^v-(?:bind|model):/.test(rawName)) addCandidate('properties', rawName.slice(0, rawName.indexOf(':') + 1), rawName.slice(rawName.indexOf(':') + 1));
   else if (rawName.startsWith('bind:')) addCandidate('properties', 'bind:', rawName.slice(5));
   else if (rawName.startsWith(':')) addCandidate('properties', ':', rawName.slice(1));
   else if (rawName.startsWith('.')) addCandidate('properties', '.', rawName.slice(1));
@@ -1340,6 +1383,14 @@ export function namedRule(rawName, mapping) {
   }
 
   for (const candidate of candidates) {
+    // Vue modifiers: `:name.prop`.
+    if (/^(?:v-bind:|v-model:|[:.])$/.test(candidate.prefix)) [, candidate.name, candidate.modifiers] = /^([^.]*)(.*)$/s.exec(candidate.name);
+    // These set a property in every syntax that has them, so the new name is not an attribute's.
+    if (candidate.prefix === '(' || candidate.prefix.startsWith('[')) {
+      candidate.modifiers = rawName.slice(candidate.prefix.length + candidate.name.length);
+    }
+    const property = (['.', 'bind:', '[', '[('].includes(candidate.prefix) && !candidate.name.includes('-')) ||
+      (/\.prop\b/.test(candidate.modifiers) && !/\.camel\b/.test(candidate.modifiers));
     for (const rule of mapping.rewrites[candidate.section]) {
       const matches = candidate.suffix === 'jsx-event'
         ? candidate.name === pascalCase(rule.from)
@@ -1347,14 +1398,14 @@ export function namedRule(rawName, mapping) {
       if (!matches) continue;
       const targetName = candidate.suffix === 'jsx-event'
         ? pascalCase(rule.to)
-        : memberStyle(candidate.name, rule.to);
+        : property ? camelCase(rule.to) : memberStyle(candidate.name, rule.to);
       return {
         section: candidate.section,
         from: rule.from,
         to: rule.to,
         value: rule.value,
         prefix: candidate.prefix,
-        replacement: `${candidate.prefix}${targetName}`,
+        replacement: `${candidate.prefix}${targetName}${candidate.modifiers ?? ''}`,
       };
     }
   }
@@ -1364,7 +1415,7 @@ export function namedRule(rawName, mapping) {
 export function isDynamicAttribute(attribute) {
   return (
     attribute.valueKind === 'expression' ||
-    /^(?:[.?:]|v-bind:|bind:)/.test(attribute.rawName)
+    /^(?:[.?:[]|v-bind:|v-model:|bind:)/.test(attribute.rawName)
   );
 }
 
@@ -1442,8 +1493,13 @@ export function scanDirectElementChildren(text, start, end, ignoredRanges) {
   return { directTags, dynamicDirectContent };
 }
 
+/** The member that a static, Lit, Vue, Svelte or Angular binding sets. */
+export function boundMemberName(rawName) {
+  return rawName.replace(/^(?:v-bind:|v-model:|bind:|[.?:]|\[\(?(?:attr\.)?)/, '').split(/[.\])]/)[0];
+}
+
 export function normalizedAttributeName(attribute) {
-  return attribute.rawName.replace(/^(?:v-bind:|bind:|[.?:])/, '').toLowerCase();
+  return boundMemberName(attribute.rawName).toLowerCase();
 }
 
 export function stripTrailingModuleTrivia(text) {

@@ -3,6 +3,8 @@
 import { AUTO_CLASSIFICATIONS, invariant } from './migration-contract.mjs';
 import {
   assessImperativeDefaults,
+  boundMemberName,
+  boundTagAttributes,
   camelCase,
   commentRanges,
   ecosystemForTag,
@@ -20,6 +22,7 @@ import {
   pairedMarkupTokens,
   parseTagAttributes,
   quotedRangeContaining,
+  renamedBinding,
   reportEntry,
   scanAllOpeningTags,
   scanApiTagReferences,
@@ -311,18 +314,18 @@ function scanDynamicDefaultReviews(text, markupTokens, contract) {
     if (token.closing) continue;
     const mapping = contract.mappings.get(token.tag);
     if (!AUTO_CLASSIFICATIONS.has(mapping?.classification)) continue;
-    const attributes = parseTagAttributes(text, token);
+    const attributes = boundTagAttributes(text, token);
     for (const rule of mapping.rewrites.defaults) {
       if (rule.action !== 'replace-value') continue;
       const variants = new Set([rule.member, kebabCase(rule.member), camelCase(rule.member)]);
       const attribute = attributes.find((entry) =>
-        variants.has(entry.rawName.replace(/^[.?:]/, '')),
+        variants.has(boundMemberName(entry.rawName)),
       );
-      if (!attribute || attribute.valueKind === 'boolean' || !isDynamicAttribute(attribute)) continue;
+      if (!attribute || !isDynamicAttribute(attribute)) continue;
       const record = reviews.get(mapping.upstreamTag) ?? { mapping, uses: [] };
       if (!reviews.has(mapping.upstreamTag)) reviews.set(mapping.upstreamTag, record);
       record.uses.push({
-        offset: attribute.valueStart,
+        offset: attribute.valueStart ?? attribute.nameStart,
         upstreamMember: rule.member,
         target: String(rule.to),
         message:
@@ -456,10 +459,6 @@ function mappingMessage(mapping) {
   return mapping.rationale || `The ${mapping.classification} mapping requires manual review.`;
 }
 
-function localAttributeName(rawName) {
-  return rawName.replace(/^(?:v-bind:|bind:|[.?:])/, '').toLowerCase();
-}
-
 function migrateLocalText(original, contract, options) {
   const file = options.file ?? '<memory>';
   const origin = options.origin;
@@ -506,8 +505,8 @@ function migrateLocalText(original, contract, options) {
       );
       continue;
     }
-    const attributes = parseTagAttributes(original, token);
-    const present = new Set(attributes.map((attribute) => localAttributeName(attribute.rawName)));
+    const attributes = boundTagAttributes(original, token);
+    const present = new Set(attributes.map(normalizedAttributeName));
     const insertions = [];
     for (const rule of profile.defaults) {
       if (present.has(rule.member.toLowerCase())) continue;
@@ -718,6 +717,13 @@ export function migrateText(original, contract, options = {}) {
       blockedEcosystems.add(imported.ecosystem);
     }
   }
+  // An item works only inside the parent of its own library, so it waits for a parent that is renamed by hand.
+  for (const tag of new Set([...markupTokens, ...apiReferences].map((use) => use.tag))) {
+    const parent = contract.mappings.get(tag);
+    const item = contract.mappings.get(tag.endsWith('-radio-group') ? tag.slice(0, -'-group'.length) : `${tag}-item`);
+    if (!parent || !AUTO_CLASSIFICATIONS.has(item?.classification)) continue;
+    if (!AUTO_CLASSIFICATIONS.has(parent.classification) || blockedMappings.has(tag)) blockedMappings.add(item.upstreamTag);
+  }
   const edits = [];
   const changes = [];
   const warnings = [];
@@ -821,7 +827,7 @@ export function migrateText(original, contract, options = {}) {
         'or migrate the file that owns its supported root registration import.'
       );
     }
-    return `${mapping.upstreamTag} remains unchanged because the scanned target set contains a use that requires manual member, default, or import review.`;
+    return `${mapping.upstreamTag} remains unchanged because the scanned target set contains a use that requires manual member, default, or import review, or its parent element is renamed by hand. Settle that, then run the tool again.`;
   };
   const blockedWarningCode = (mapping) =>
     registrationBlockedMappings.has(mapping.upstreamTag)
@@ -963,7 +969,7 @@ export function migrateText(original, contract, options = {}) {
         ['icon-name-vocabulary'],
       );
     }
-    if (!token.closing) openingTokens.push({ token, mapping, attributes: parseTagAttributes(original, token) });
+    if (!token.closing) openingTokens.push({ token, mapping, attributes: boundTagAttributes(original, token) });
   }
 
   for (const reference of apiReferences) {
@@ -1049,7 +1055,7 @@ export function migrateText(original, contract, options = {}) {
         }
         continue;
       }
-      addEdit(attribute.nameStart, attribute.nameEnd, rule.replacement, {
+      addEdit(attribute.nameStart, attribute.nameEnd, renamedBinding(original, attribute, rule.replacement, ignoredRanges), {
         upstreamTag: mapping.upstreamTag,
         upstreamMember: rule.from,
         action: memberAction(rule.section),
@@ -1061,7 +1067,7 @@ export function migrateText(original, contract, options = {}) {
     const insertions = [];
     for (const rule of mapping.rewrites.defaults) {
       const variants = new Set([rule.member, kebabCase(rule.member), camelCase(rule.member)]);
-      const attribute = attributes.find((entry) => variants.has(entry.rawName.replace(/^[.?:]/, '')));
+      const attribute = attributes.find((entry) => variants.has(boundMemberName(entry.rawName)));
       if (rule.action === 'insert-if-absent') {
         if (attribute) continue;
         insertions.push(`${kebabCase(rule.member)}="${String(rule.value).replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`);
@@ -1075,11 +1081,11 @@ export function migrateText(original, contract, options = {}) {
         );
         continue;
       }
-      if (!attribute || attribute.valueKind === 'boolean') continue;
+      if (!attribute || (attribute.valueKind === 'boolean' && !isDynamicAttribute(attribute))) continue;
       if (isDynamicAttribute(attribute)) {
         usage[mapping.upstream].manual += 1;
         warn(
-          attribute.valueStart,
+          attribute.valueStart ?? attribute.nameStart,
           mapping.upstreamTag,
           rule.member,
           'DYNAMIC_VALUE_REVIEW',

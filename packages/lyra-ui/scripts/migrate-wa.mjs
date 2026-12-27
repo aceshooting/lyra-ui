@@ -14,6 +14,7 @@ import {
   readExportDeprecations,
   readRenameLedger,
 } from './migration-contract.mjs';
+import { upgradeNotes } from './migration-upgrade-reviews.mjs';
 import { migrateText } from './migration-transforms.mjs';
 import { buildProjectDomFactoryBindings } from './migration-analysis.mjs';
 import { THEME_SCOPE_RULE, migrateThemeScopes } from './migration-theme-scopes.mjs';
@@ -259,10 +260,26 @@ function reportPathName(file, cwd) {
 }
 
 /**
+ * One note per component and behavior change when the scanned files use that component.
+ * A note can point out cases the scanner cannot identify, such as an observer in a test helper.
+ * It never fails `--check` because there is no single edit that settles it.
+ */
+function projectNotes(profile, project) {
+  const notes = profile.data.propertyChanges.filter((entry) => entry.reliesOn && project.mentioned.has(entry.tag)).map((entry) => ({
+    tag: entry.tag,
+    member: entry.property,
+    files: project.mentioned.get(entry.tag),
+    message: entry.summary,
+  }));
+  return profile.reviewUpgrade ? [...notes, ...upgradeNotes(project)] : notes;
+}
+
+/**
  * Migrates `files` in place (unless `dryRun`) and returns the stable JSON report. `renameLedger`
  * is the authored ledger for a repository inventory; `lyraVersion` is the installed
  * @aceshooting/lyra-ui version, when known. With `collectDiff`, the returned object also carries a
- * unified `diff` of every changed file; the written report never includes it.
+ * unified `diff` of every changed file; the written report never includes it. The report of a rename
+ * profile lists its `notes`, see projectNotes().
  */
 export function migrateFiles({
   files,
@@ -297,6 +314,7 @@ export function migrateFiles({
     const blockedLocalMigrations = new Set();
     const constructedEvents = new Set();
     const scriptedDefaults = new Set();
+    const project = { mentioned: new Map(), nesting: new Map(), registersLocale: false, signs: new Map() };
     for (const [file, original] of originals) {
       const analysis = migrateText(original, contract, {
         file: reportPathName(file, cwd),
@@ -305,6 +323,10 @@ export function migrateFiles({
       for (const key of analysis.blockedLocalMigrations) blockedLocalMigrations.add(key);
       for (const name of analysis.constructedEvents ?? []) constructedEvents.add(name);
       for (const key of analysis.scriptedDefaults ?? []) scriptedDefaults.add(key);
+      for (const tag of analysis.mentioned ?? []) project.mentioned.set(tag, (project.mentioned.get(tag) ?? 0) + 1);
+      for (const [tag, inner] of analysis.nesting ?? []) project.nesting.set(tag, new Set([...(project.nesting.get(tag) ?? []), ...inner]));
+      project.registersLocale ||= Boolean(analysis.registersLocale);
+      for (const sign of analysis.signs ?? []) project.signs.set(sign, (project.signs.get(sign) ?? 0) + 1);
     }
 
     const changes = [];
@@ -318,6 +340,7 @@ export function migrateFiles({
         blockedLocalMigrations,
         constructedEvents,
         scriptedDefaults,
+        project,
       });
       changes.push(...result.changes);
       warnings.push(...result.warnings);
@@ -331,6 +354,7 @@ export function migrateFiles({
     sortReportEntries(changes);
     sortReportEntries(warnings);
     const summary = { rewrites: changes.length, warnings: warnings.length };
+    const notes = renameProfile ? projectNotes(contract.renameProfiles.get(origin), project) : [];
     if (renameProfile) {
       summary.acknowledged = acknowledged;
       if (lyraVersion !== null) summary.skipped = contract.renameProfiles.get(origin).skipped.length;
@@ -343,6 +367,7 @@ export function migrateFiles({
       filesChanged,
       changes,
       warnings,
+      ...(notes.length ? { notes } : {}),
       summary,
     });
   }
@@ -725,6 +750,7 @@ export function run(argv, { compatibilityContext = null, currentExportDeprecatio
     for (const entry of report.warnings) {
       log(`${entry.file}:${entry.line}:${entry.column}  warning ${entry.warningCode}: ${entry.message}`);
     }
+    for (const { tag, member, files: count, message } of report.notes ?? []) log(`note ${tag}${tag.startsWith('@') ? '/' : '.'}${member}, used in ${count} file(s): ${message}`);
     log(
       `${report.filesScanned} file(s) scanned, ${report.filesChanged} changed, ` +
         `${report.summary.rewrites} rewrite(s), ${report.summary.warnings} warning(s)` +

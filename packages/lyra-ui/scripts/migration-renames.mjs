@@ -2,28 +2,30 @@
 
 import {
   camelCase,
-  commentRanges,
   finalizeEdits,
+  insideTemplateExpression,
   kebabCase,
   lineStarts,
   localMigrationKey,
   locationAt,
   memberStyle,
-  moduleSpecifierContext,
   openingTagBraceGroups,
-  parseNamedModuleBindings,
   parseTagAttributes,
   regexEscape,
   reportEntry,
+  renamedBinding,
   scanAllOpeningTags,
   scanLocalMigrationHazards,
   serializeLocalDefault,
 } from './migration-analysis.mjs';
 import { formerNames } from './lyra-rename-ledger.mjs';
 import { invariant } from './migration-contract.mjs';
-import { htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
-import { ALL_ENTRY, applyGlobals } from './migration-profile-globals.mjs';
+import { templateLiteralRanges } from './migration-lexer.mjs';
+import { reportUpgradeReviews, upgradeTags } from './migration-upgrade-reviews.mjs';
+import { reportModuleReviews } from './migration-module-reviews.mjs';
+import { SCRIPT_FILE, applyGlobals } from './migration-profile-globals.mjs';
 import {
+  LISTENER_CALL_BEFORE,
   ackName,
   attributeEnd,
   attributeStrings,
@@ -36,17 +38,27 @@ import {
   directChildTokens,
   elementPairs,
   expressionBinding,
+  indirectAccess,
   listenerCalls,
   markupEventName,
   markupMemberBinding,
   maySet,
   mentionedTags,
+  mergeRanges,
+  nestedTags,
   quotedStringRanges,
-  receiverTag,
+  rangeTester,
+  receiverBefore,
+  receiverElement,
   reliedOnSites,
+  renameIgnoredRanges,
   scanReviewAcknowledgements,
   scriptWrites,
   scriptedDefaults,
+  stylesheetRanges,
+  subclassSites,
+  taggedTemplateRanges,
+  tagsInside,
 } from './migration-rename-scan.mjs';
 import { assertsType } from './migration-static-values.mjs';
 import { analyzeThemeScopes } from './migration-theme-scopes.mjs';
@@ -83,223 +95,21 @@ const DEPRECATED_MEMBER_REVIEW = 'DEPRECATED_MEMBER_REVIEW';
 const DEPRECATED_CONTENT_REVIEW = 'DEPRECATED_CONTENT_REVIEW';
 const RENAME_CONFLICT_REVIEW = 'RENAME_CONFLICT_REVIEW';
 const UNUSED_ACKNOWLEDGEMENT = 'UNUSED_ACKNOWLEDGEMENT';
-const LISTENER_CALL_BEFORE = /(?:\b(?:add|remove)EventListener|\bHostListener)\s*\(\s*$/;
 const TAG_API_CALL_BEFORE =
   /(?:\b(?:createElement|querySelector(?:All)?|closest|matches|unsafeStatic|literal)|\bcustomElements\s*\.\s*(?:get|whenDefined|define))\s*(?:<[^>\n]+>)?\(\s*$/;
 const ANCHORED_MEMBER =
   /\b(?:querySelector|closest|createElement)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9]+(?:-[a-z0-9]+)*)\1\s*\)\s*!?\s*(?:\?\.|\.)\s*([A-Za-z_$][\w$]*)/g;
 const ATTRIBUTE_METHODS = new Set(['setAttribute', 'getAttribute', 'hasAttribute', 'removeAttribute', 'toggleAttribute']);
 const LISTENER_METHODS = new Set(['addEventListener', 'removeEventListener']);
-const STYLESHEET_FILE = /\.(?:css|scss|sass|less|pcss|styl)$/i;
-const MARKUP_FILE = /\.(?:html?|xhtml|md|markdown|vue|svelte)$/i;
 // Static attribute strings reach the element as attributes only in plain HTML (including Angular
 // templates and Markdown) and in Lit `html` templates. React 19, Vue and Svelte assign a string to
 // a same-named property, where "false" is truthy.
 const ATTRIBUTE_SEMANTICS_FILE = /\.(?:html?|xhtml|md|markdown)$/i;
 const LIT_TEMPLATE_FILE = /\.(?:[cm]?[jt]s)$/i;
 
-function mergeRanges(ranges) {
-  const merged = [];
-  for (const [start, end] of [...ranges].sort((left, right) => left[0] - right[0])) {
-    const last = merged.at(-1);
-    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
-    else merged.push([start, end]);
-  }
-  return merged;
-}
-
-/** A logarithmic membership test over merged, sorted ranges. */
-function rangeTester(merged) {
-  return (offset) => {
-    let low = 0;
-    let high = merged.length - 1;
-    while (low <= high) {
-      const middle = (low + high) >> 1;
-      if (merged[middle][1] <= offset) low = middle + 1;
-      else if (merged[middle][0] > offset) high = middle - 1;
-      else return true;
-    }
-    return false;
-  };
-}
-
-/** [start, end] of every `tag`-tagged template literal body (Lit `html`, `svg` or `css`). */
-function taggedTemplateRanges(text, tags, inComment) {
-  const ranges = [];
-  for (const match of text.matchAll(new RegExp(`\\b(?:${tags.join('|')})\\s*\``, 'g'))) {
-    if (inComment(match.index)) continue;
-    const open = match.index + match[0].length - 1;
-    ranges.push([open, quotedEnd(text, open)]);
-  }
-  return mergeRanges(ranges);
-}
-
-/**
- * Comment ranges for the rename profile: the shared scanner's, plus HTML comments it cannot see --
- * every `<!-- -->` in a markup file, and those inside template literals (Lit `html` templates,
- * inline Angular templates) in a script, and the CSS comments of its `css` templates and `<style>`
- * blocks. Names inside them are never rewritten, and they can carry acknowledgements.
- */
-function renameIgnoredRanges(text, file) {
-  const base = mergeRanges(commentRanges(text));
-  const inBase = rangeTester(base);
-  const extra = [];
-  const addHtmlComments = (start, end) => {
-    extra.push(...htmlCommentRanges(text, start, end).filter(([offset]) => !inBase(offset)));
-  };
-  if (MARKUP_FILE.test(file)) addHtmlComments(0, text.length);
-  else if (!STYLESHEET_FILE.test(file)) {
-    for (const [start, end] of templateLiteralRanges(text, inBase)) addHtmlComments(start, end);
-    for (const [start, end] of stylesheetRanges(text, file, inBase)) {
-      for (const match of text.slice(start, end).matchAll(/\/\*[\s\S]*?(?:\*\/|$)/g)) {
-        if (!inBase(start + match.index)) extra.push([start + match.index, start + match.index + match[0].length]);
-      }
-    }
-  }
-  return mergeRanges([...base, ...extra]);
-}
-
-function stylesheetRanges(text, file, inComment) {
-  if (STYLESHEET_FILE.test(file)) return [[0, text.length]];
-  const ranges = [];
-  for (const match of text.matchAll(/<style(?:\s[^>]*)?>[\s\S]*?<\/style\s*>/gi)) {
-    ranges.push([match.index, match.index + match[0].length]);
-  }
-  return mergeRanges([...ranges, ...taggedTemplateRanges(text, ['css'], inComment)]);
-}
-
 function sortReportEntries(entries, codeKey) {
   return entries.sort((left, right) =>
     left.line - right.line || left.column - right.column || String(left[codeKey]).localeCompare(String(right[codeKey])));
-}
-
-/**
- * Module migrations are semantic reviews, never edits. Imports establish ownership for named
- * exports; window events and root attributes have global reach and need no local module import.
- * Namespace/dynamic imports remain explicit review sites because a text scanner cannot follow
- * all aliases, destructuring, callback arguments or re-exports across application modules.
- */
-function reportModuleReviews(text, file, reviews, openingTokens, inComment, warn) {
-  if (!reviews.length) return;
-  const packageName = '@aceshooting/lyra-ui';
-  const specifierOf = (subpath) => `${packageName}${subpath.slice(1)}`;
-  const named = reviews.filter((entry) => ['function', 'type', 'constant', 'class'].includes(entry.kind));
-  const report = (offset, review, context = '') => warn(offset, {
-    member: review.name,
-    code: 'DEPRECATED_MODULE_REVIEW',
-    target: review.replacement,
-    message: `${context}${review.kind} ${review.module ? `${review.module}#` : ''}${review.name} ${review.removedIn ? `was removed in ${review.removedIn}` : `is deprecated and scheduled for removal in ${review.removalNotBefore}`}; review ${review.replacement}.`,
-  });
-  const namedFor = (specifier) => named.filter((entry) => specifier === packageName || ALL_ENTRY.test(specifier) || specifier === specifierOf(entry.module) ||
-    (entry.reexportedBy ?? []).some((subpath) => specifier === specifierOf(subpath)));
-  const strings = quotedStringRanges(text, inComment);
-  const templates = templateLiteralRanges(text, inComment);
-  const stringStarts = new Set([...strings, ...templates.filter(([start, end]) => !text.slice(start, end).includes('${'))].map(([start]) => start));
-  const inString = rangeTester(strings);
-  const inLiteral = rangeTester(mergeRanges([...strings, ...templates]));
-  const inCss = rangeTester(stylesheetRanges(text, file, inComment));
-  const inMarkup = (offset) => openingTokens.some((token) => offset >= token.nameEnd && offset < token.end);
-  const opaque = (offset, specifier, entries) => {
-    if (!entries.length) return;
-    warn(offset, {
-      member: specifier,
-      code: 'MODULE_NAMESPACE_REVIEW',
-      target: [...new Set(entries.map((entry) => entry.replacement))].join('; '),
-      message: `Review the namespace or dynamic import of ${specifier} for deprecated exports ${entries.map((entry) => entry.name).join(', ')}. They cannot be safely renamed through aliases; the earliest removal is ${entries.map((entry) => entry.removalNotBefore).sort()[0]}.`,
-    });
-  };
-
-  // Static named imports and re-exports, including import/export type and per-binding type.
-  const bindings = /\b(?:import|export)\s+(?:type\s+)?(?:[$A-Z_a-z][$\w]*\s*,\s*)?\{(?<bindings>[^{};]*)\}\s*from\s*(?<quote>['"])(?<source>@aceshooting\/lyra-ui(?:\/[^'"\s]+)?)\k<quote>/g;
-  const handledSpecifiers = new Set();
-  for (const match of text.matchAll(bindings)) {
-    if (inComment(match.index) || inLiteral(match.index)) continue;
-    const available = namedFor(match.groups.source);
-    const bodyStart = match.index + match[0].indexOf('{') + 1;
-    for (const binding of parseNamedModuleBindings(match.groups.bindings)) {
-      const review = available.find((entry) => entry.name === binding.imported);
-      if (!review) continue;
-      const member = [...match.groups.bindings.matchAll(new RegExp(`(?<![$\\w])${regexEscape(binding.imported)}(?![$\\w])`, 'g'))]
-        .find((candidate) => !inComment(bodyStart + candidate.index));
-      if (member) report(bodyStart + member.index, review);
-    }
-    handledSpecifiers.add(match.index + match[0].lastIndexOf(match.groups.source) - 1);
-  }
-
-  for (const match of text.matchAll(/(['"])(@aceshooting\/lyra-ui(?:\/[^'"\s]+)?)\1/g)) {
-    if (inComment(match.index)) continue;
-    const markup = inMarkup(match.index);
-    const css = inCss(match.index);
-    if (!stringStarts.has(match.index) && !markup && !css) continue;
-    const before = text.slice(Math.max(0, match.index - 500), match.index);
-    const context = moduleSpecifierContext(text, match.index);
-    const cssImport = css && /@import\s+(?:url\(\s*)?$/.test(before);
-    const resource = markup && /\b(?:href|src)\s*=\s*$/.test(before);
-    if (!context && !cssImport && !resource) continue;
-    const specifier = match[2];
-    for (const review of reviews) {
-      if ((review.kind === 'entry-point' || review.kind === 'stylesheet') && specifier === specifierOf(review.name)) {
-        report(match.index + 1, review);
-      }
-    }
-    if (handledSpecifiers.has(match.index) || !context || context.sideEffect) continue;
-    // A registration entry is mostly loaded with import() for its side effect: only `import('...').Name` counts.
-    const typeQuery = context.kind === 'binding' ? null : /^\s*\)\s*\.\s*([$\w]+)/.exec(text.slice(match.index + match[0].length));
-    const available = namedFor(specifier).filter((entry) => context.kind === 'binding' || typeQuery?.[1] === entry.name ||
-      !(ALL_ENTRY.test(specifier) || (entry.kind === 'type' && entry.reexportedBy?.some((subpath) => specifier === specifierOf(subpath)))));
-    if (context.kind === 'binding' && /\bexport\s+(?:type\s+)?\*\s*(?:as\s+[$A-Z_a-z][$\w]*\s*)?from\s*$/.test(before)) {
-      for (const review of available) report(match.index + 1, review, 'This re-export includes ');
-    } else {
-      opaque(match.index + 1, specifier, available);
-    }
-  }
-
-  // CSS permits unquoted url() in @import. Other URLs are ordinary caller data.
-  for (const match of text.matchAll(/@import\s+url\(\s*(@aceshooting\/lyra-ui\/[^\s)'";]+)\s*\)/g)) {
-    if (inComment(match.index) || !inCss(match.index)) continue;
-    for (const review of reviews) {
-      if (review.kind === 'stylesheet' && match[1] === specifierOf(review.name)) {
-        report(match.index + match[0].indexOf(match[1]), review);
-      }
-    }
-  }
-
-  for (const review of reviews) {
-    if (review.kind === 'window-event') {
-      for (const match of text.matchAll(new RegExp(`(['"\\x60])(${regexEscape(review.name)})\\1`, 'g'))) {
-        if (inComment(match.index)) continue;
-        const before = text.slice(Math.max(0, match.index - 200), match.index);
-        if (LISTENER_CALL_BEFORE.test(before) || /\bnew\s+(?:CustomEvent|Event)\s*(?:<[^>\n]+>)?\(\s*$/.test(before)) {
-          if (stringStarts.has(match.index)) report(match.index + 1, review);
-        }
-      }
-    } else if (review.kind === 'root-attribute') {
-      const attributeOffsets = new Set();
-      for (const token of openingTokens) {
-        for (const attribute of parseTagAttributes(text, token)) {
-          const name = attribute.rawName.replace(/^\[attr\.(.+)\]$/, '$1').replace(/^(?:v-bind:|bind:|[?:])/, '');
-          if (name === review.name && !inString(attribute.nameStart)) {
-            attributeOffsets.add(attribute.nameStart + attribute.rawName.indexOf(review.name));
-          }
-        }
-      }
-      for (const match of text.matchAll(new RegExp(`(?<![\\w-])${regexEscape(review.name)}(?![\\w-])`, 'g'))) {
-        if (inComment(match.index)) continue;
-        const offset = match.index;
-        const before = text.slice(Math.max(0, offset - 180), offset);
-        const after = text.slice(offset + review.name.length);
-        const literalApi = /\b(?:getAttribute|setAttribute|hasAttribute|removeAttribute|toggleAttribute)\s*\(\s*['"`]$/.test(before);
-        const selector = /\[\s*$/.test(before) && /^\s*(?:[~|^$*]?=|\])/.test(after);
-        const markup = attributeOffsets.has(offset);
-        if ((literalApi && stringStarts.has(offset - 1)) || (selector && (inCss(offset) || inString(offset))) || markup) report(offset, review);
-      }
-      const datasetName = review.name.slice(5).replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
-      const dataset = new RegExp(`\\bdataset\\s*(?:\\.\\s*${regexEscape(datasetName)}\\b|\\[\\s*(['"])${regexEscape(datasetName)}\\1\\s*\\])`, 'g');
-      for (const match of text.matchAll(dataset)) {
-        if (!inComment(match.index) && !inLiteral(match.index)) report(match.index, review);
-      }
-    }
-  }
 }
 
 export function migrateRenameText(original, contract, options) {
@@ -322,6 +132,9 @@ export function migrateRenameText(original, contract, options) {
     blockedLocalMigrations: new Set(),
     constructedEvents: new Set(),
     scriptedDefaults: new Set(),
+    mentioned: new Set(),
+    nesting: new Map(),
+    registersLocale: false,
   };
   if (profile.isEmpty) return result;
 
@@ -329,12 +142,18 @@ export function migrateRenameText(original, contract, options) {
   const ignoredRanges = renameIgnoredRanges(original, file);
   const inComment = rangeTester(ignoredRanges);
   const openingTokens = scanAllOpeningTags(original, ignoredRanges, inComment);
+  const mentioned = mentionedTags(original, new Set([...profile.tags, ...(profile.reviewUpgrade ? upgradeTags : []), ...profile.data.globals.flatMap((entry) => entry.tag ?? [])]), inComment);
+  // What the other scanned files show: the first pass collects it, a single text only knows itself.
+  const project = options.project ?? null;
+  const nesting = project?.nesting ?? (profile.data.detailChanges.length || profile.data.retiredEvents.length
+    ? nestedTags(original, openingTokens, profile.tags, inComment)
+    : new Map());
+  const registersLocale = [...original.matchAll(/\b(?:registerLyraLocale|bridgeLyraLocale)\b|\.strings\b/g)].some((match) => !inComment(match.index));
+  Object.assign(result, { mentioned, nesting, registersLocale });
   const acknowledgements = scanReviewAcknowledgements(original, ignoredRanges, starts, openingTokens);
   const litTemplates = LIT_TEMPLATE_FILE.test(file) ? rangeTester(taggedTemplateRanges(original, ['html', 'svg'], inComment)) : () => false;
-  const inLiteral = rangeTester(mergeRanges([
-    ...quotedStringRanges(original, inComment),
-    ...templateLiteralRanges(original, inComment),
-  ]));
+  const templates = templateLiteralRanges(original, inComment);
+  const inLiteral = rangeTester(mergeRanges([...quotedStringRanges(original, inComment), ...templates]));
   const inCss = rangeTester(stylesheetRanges(original, file, inComment));
   const attributeSemantics = (offset) => ATTRIBUTE_SEMANTICS_FILE.test(file) || litTemplates(offset);
   const formsOf = (binding, attribute, token) =>
@@ -422,7 +241,8 @@ export function migrateRenameText(original, contract, options) {
     message: `Review ${entry.tag}.${entry.property}${entry.method ? '()' : ''} for ${release}: ${entry.summary}`,
   });
   reportModuleReviews(original, file, profile.data.moduleReviews, openingTokens, inComment, warn);
-  applyGlobals(original, file, profile.data.globals, { inComment, inCss, inLiteral, openingTokens, compoundTypeBefore, rewrite, warn });
+  if (profile.reviewUpgrade) result.signs = reportUpgradeReviews(original, { openingTokens, mentioned, inComment, inCss, inLiteral, compoundTypeBefore, warn });
+  applyGlobals(original, file, profile.data.globals, { inComment, inCss, inLiteral, openingTokens, compoundTypeBefore, mentioned, project, rewrite, warn });
   if (profile.data.rules.includes('theme-scopes')) {
     const analysis = analyzeThemeScopes(original, { file });
     for (const { offset, change } of analysis.insertions) {
@@ -533,11 +353,9 @@ export function migrateRenameText(original, contract, options) {
       ? entries.filter((entry) => entry === own || nested().has(entry.tag))
       : entries;
   const noTags = () => new Set();
-  /** Tags of the elements between this opening tag and its closing tag. */
-  const tagsInside = (token) => {
-    const pair = token.selfClosing ? null : elementPairs(original, token.tag, inComment).find(({ opening }) => opening.start === token.start);
-    return new Set(pair ? openingTokens.flatMap((inner) => (inner.start > token.end && inner.start < pair.closingStart ? [inner.tag.toLowerCase()] : [])) : []);
-  };
+  const inside = (token) => tagsInside(original, token, openingTokens, inComment);
+  /** What a listener on an element that a script names can hear from: the markup shows it, or else every component of this file counts. */
+  const insideElement = (element) => () => (element?.token ? inside(element.token) : (!element?.created && nesting.get(element?.tag)) || mentioned);
 
   const eventSite = ({ name, start, owner, context, rewritable = true, conflict = false, ownOnly = false, nested = noTags }) => {
     const retired = owner ? profile.retiredEventFor(owner, name) : null;
@@ -780,8 +598,8 @@ export function migrateRenameText(original, contract, options) {
     const bound = lyraOwner ? boundMemberNames(attributes, shorthands) : null;
     // The mirrored events that a listener here can hear: from the element itself or from one inside it.
     const named = mirroredDetails.filter((entry) => attributes.some(({ rawName }) => rawName.includes(entry.mirror)));
-    const inside = named.some((entry) => entry.tag !== owner) ? tagsInside(token) : noTags();
-    const heardMirrors = named.filter((entry) => entry.tag === owner || inside.has(entry.tag));
+    const nestedHere = named.some((entry) => entry.tag !== owner) ? inside(token) : noTags();
+    const heardMirrors = named.filter((entry) => entry.tag === owner || nestedHere.has(entry.tag));
     const mirrors = heardMirrors.map((entry) => entry.mirror);
 
     // Plan first: a rename that binds one name twice on an element breaks the template (Lit throws
@@ -847,7 +665,7 @@ export function migrateRenameText(original, contract, options) {
             context: 'listener',
             conflict: renamed && finalNames.get(key) > 1,
             ownOnly: holdsOnlyText(token),
-            nested: () => tagsInside(token),
+            nested: () => inside(token),
           });
         } else {
           for (const entry of heardMirrors) {
@@ -923,6 +741,7 @@ export function migrateRenameText(original, contract, options) {
         dynamic: binding.dynamic,
         removal: staticAttribute,
         staticValue: staticAttribute ? (attribute.value ?? '') : undefined,
+        write: !binding.twoWay,
       });
       if (!rule) continue;
       if (bindsMember(attributes, shorthands, rule.to, attribute) || (renamed && finalNames.get(key) > 1)) {
@@ -1007,8 +826,11 @@ export function migrateRenameText(original, contract, options) {
         }
         continue;
       }
-      const target = binding.form === 'member' ? memberStyle(binding.name, rule.to) : rule.to;
-      rewrite(start, start + binding.name.length, target, {
+      const modifiers = original.slice(start + binding.name.length, attribute.nameEnd);
+      const target = binding.form !== 'member' ? rule.to
+        : /\.prop\b/.test(modifiers) && !/\.camel\b/.test(modifiers) ? camelCase(rule.to) : memberStyle(binding.name, rule.to);
+      const renamedName = renamedBinding(original, attribute, target + modifiers, ignoredRanges);
+      rewrite(start, attribute.nameEnd, renamedName, {
         tag: owner,
         member: rule.from,
         action: `rewrite-${rule.kind}`,
@@ -1169,9 +991,23 @@ export function migrateRenameText(original, contract, options) {
   for (const match of original.matchAll(/\[\s*([A-Za-z_][\w-]*)(?=\s*(?:[~|^$*]?=|\]))/g)) {
     if (inComment(match.index)) continue;
     const owner = compoundTypeBefore(original, match.index);
-    if (!owner || !profile.tags.has(owner)) continue;
     const name = match[1];
     const start = match.index + match[0].length - name.length;
+    if (!owner && (inCss(start) || (SCRIPT_FILE.test(file) && inLiteral(start) && !openingTokens.some((token) => start > token.start && start < token.end)))) {
+      // `.warning[variant="primary"]` names no element, so each component of this file with such an attribute counts.
+      for (const tag of mentioned) {
+        const change = profile.propertyChangeFor(tag, name, 'attribute');
+        if (change) reportPropertyChange(start, change);
+        const moved = profile.renameFor(tag, 'attribute', name);
+        if (moved) {
+          warn(start, {
+            tag, member: name, code: moved.polarity ? POLARITY_REVIEW : RENAME_REVIEW, target: moved.to,
+            message: `If this selector is meant for ${tag}, its attribute ${name} is now ${moved.polarity ? `the inverse ${moved.to}` : moved.to}; update it by hand.`,
+          });
+        }
+      }
+    }
+    if (!owner || !profile.tags.has(owner)) continue;
     const review = profile.reviewFor(owner, 'attribute', name);
     if (review) reportReview(start, review);
     const propertyChange = profile.propertyChangeFor(owner, name, 'attribute');
@@ -1265,7 +1101,7 @@ export function migrateRenameText(original, contract, options) {
       const valueStart = after + call[0].length - 1 - call[2].length;
       handledStrings.add(valueStart - 1);
       if (LISTENER_METHODS.has(member)) {
-        eventSite({ name: call[2], start: valueStart, owner, context: 'listener', conflict: sameHandlerListens(valueStart - 1, call[2]) });
+        eventSite({ name: call[2], start: valueStart, owner, context: 'listener', conflict: sameHandlerListens(valueStart - 1, call[2]), nested: insideElement({ tag: owner }) });
         continue;
       }
       const rule = memberSite({ owner, kind: 'attribute', name: call[2], start: valueStart, forms: [['attribute', call[2]]], dynamic: true, write: !/^(?:get|has)/.test(member) });
@@ -1322,10 +1158,12 @@ export function migrateRenameText(original, contract, options) {
     const call = /\b(?:add|remove)EventListener\s*\(\s*$/.exec(before);
     // `name` in a sentence: inside a quoted string, or outside a listener call in Markdown.
     if (match[1] === '`' && (inQuotes(match.index) || (!listener && /\.(?:md|markdown)$/i.test(file)))) continue;
+    const element = call ? receiverElement(original, receiverBefore(original, match.index - call[0].length), openingTokens) : null;
     eventSite({
       name,
       start: match.index + 1 + (match[2] ? match[2].length + 1 : 0),
-      owner: call ? receiverTag(original, match.index - call[0].length, openingTokens) : null,
+      owner: element?.tag ?? null,
+      nested: insideElement(element),
       context: listener ? 'listener' : 'event name string',
       rewritable: listener,
       conflict: listener && !match[2] && sameHandlerListens(match.index, name),
@@ -1333,7 +1171,6 @@ export function migrateRenameText(original, contract, options) {
   }
 
   // Member access on an unproven receiver, only in files that use a component renaming it.
-  const mentioned = mentionedTags(original, profile.tags, inComment);
   for (const { entry, offset } of reliedOnSites(original, profile.data.propertyChanges, mentioned, inComment)) {
     reportPropertyChange(offset, { ...entry, reliesOn: undefined });
   }
@@ -1359,6 +1196,10 @@ export function migrateRenameText(original, contract, options) {
   for (const entry of profile.data.propertyChanges) {
     if (!mentioned.has(entry.tag)) continue;
     for (const name of [entry.property, ...formerNames(entry)]) addAccess(name, { tag: entry.tag, propertyChange: entry, call: entry.method === true });
+  }
+  const changed = (name) => (accessRules.get(name) ?? []).filter((candidate) => candidate.propertyChange && !candidate.call);
+  for (const { name, start, write, tag } of indirectAccess(original, new Set([...accessRules.keys()].filter((name) => changed(name).length)), openingTokens, inComment)) {
+    for (const candidate of changed(name)) if (!tag || tag === candidate.tag) reportPropertyChange(start, candidate.propertyChange, write);
   }
   if (accessRules.size) {
     const inString = rangeTester(mergeRanges(quotedStringRanges(original, inComment)));
@@ -1439,10 +1280,26 @@ export function migrateRenameText(original, contract, options) {
     }
   }
   const insertedDefaults = (tag) => profile.defaultsFor(tag).filter((entry) => !entry.summary);
-  const scripted = scriptedDefaults(original, profile.data.defaults, mentioned, openingTokens, inComment);
+  const ignoreWrite = (offset) => {
+    if (inComment(offset) || inCss(offset)) return true;
+    if (!SCRIPT_FILE.test(file) || !inLiteral(offset)) return false;
+    // A listener in a Lit expression is executable code inside the template literal.
+    const template = templates.find(([start, end]) => start < offset && offset < end);
+    return !template || !insideTemplateExpression(original, template[0], offset);
+  };
+  const scripted = scriptedDefaults(original, file, profile.data.defaults, openingTokens, ignoreWrite);
   result.scriptedDefaults = scripted.elsewhere;
   const byScript = new Set([...(options.scriptedDefaults ?? []), ...scripted.elsewhere, ...scripted.here]);
   const applies = (token, owner, bound, { when }) => !when || byScript.has(`${owner} ${when}`) || maySet(original, token, bound, when);
+  // A tag cannot carry the old default for a class that extends the component.
+  for (const { tag, start } of subclassSites(original, new Set(profile.data.defaults.map((entry) => entry.tag)), inComment)) {
+    for (const entry of insertedDefaults(tag)) {
+      warn(start, {
+        tag, member: entry.attribute, code: 'DEFAULT_CHANGE_REVIEW', target: `${entry.attribute}=${String(entry.value)}`,
+        message: `This class inherits the new default of ${tag} ${entry.attribute}. Set ${camelCase(entry.attribute)} to ${JSON.stringify(entry.value)} in it to keep the Lyra ${profile.fromMajor} default.`,
+      });
+    }
+  }
   if (profile.data.defaults.some((entry) => !entry.summary)) {
     const defaultProfiles = new Map(
       [...new Set(profile.data.defaults.filter((entry) => !entry.summary).map((entry) => entry.tag))].map((tag) => [

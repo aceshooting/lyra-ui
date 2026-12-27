@@ -107,6 +107,43 @@ test('an attribute or property rename sees the new name in every binding form of
   }
 });
 
+test('a binding without a value keeps its variable when its name changes', () => {
+  for (const [file, form, expected] of [
+    ['a.svelte', 'bind:headingText', 'bind:heading={headingText}'], ['a.svelte', 'bind:headingText={title}', 'bind:heading={title}'],
+    ['a.vue', ':heading-text', ':heading="headingText"'], ['a.vue', ':headingText', ':heading="headingText"'],
+    ['a.vue', 'v-bind:heading-text', 'v-bind:heading="headingText"'], ['a.vue', ':heading-text.prop', ':heading.prop="headingText"'],
+    ['a.vue', '.headingText', '.heading="headingText"'], ['a.vue', ':heading-text.prop="title"', ':heading.prop="title"'],
+    ['a.html', ':heading-text.prop.camel="title"', ':heading.prop.camel="title"'],
+  ]) {
+    const result = outcome(file, `<${OPEN} ${form}></${PANEL}>`);
+    assert.ok(result.content.includes(`${expected}></${PANEL}>`), `${form}: ${result.content}`);
+    assert.deepEqual(result.codes, [], form);
+    assert.equal(run(result.content, file).content, result.content, `${form} a second time`);
+  }
+  const template = run(`const card = { template: "<${OPEN.replaceAll('"', "'")} :heading-text></${PANEL}>" };`, 'a.ts').content;
+  assert.ok(template.includes(":heading='headingText'></"), template);
+  // The quotes fit the string around the template, whatever stands before it.
+  for (const [before, quote, expected] of [
+    ["// don't touch\n", '"', "'"], ['/* a 6" screen */\n', '"', "'"], ['const mark = /"/; ', '"', "'"],
+    ...['', 'return ', 'x || ', 'x && ', 'x => ', '!', '[', '{ a: ', 'x + ', 'x ? ', '{', '}'].map((start) => [`/"/; ${start}`, '"', "'"]), ["f('<p>', ", '"', "'"],
+    ["// don't touch\n", "'", '"'], ['f("<p>", ', "'", '"'], ['/* 6" */\n', '`', '"'],
+    ["/* don't */ ", '"', "'"], ["const mark = /'/; ", '"', "'"],
+  ]) {
+    const { content } = run(`${before}${quote}<${PANEL} size=s :heading-text></${PANEL}>${quote}`, 'a.ts');
+    assert.ok(content.includes(`:heading=${expected}headingText${expected}></`), content);
+  }
+  for (const leading of ["/* heading\n don't remount */ ", "/* end\r\n 6\" */ "]) {
+    const source = `const view = ${leading}"<${PANEL} size=s :heading-text></${PANEL}>";`;
+    assert.equal(run(source, 'a.js').content, source.replace(':heading-text', ":heading='headingText'"));
+  }
+  for (const ending of ['\n', '\r\n']) {
+    const source = `const view = "<${PANEL} size=s \\${ending} :heading-text></${PANEL}>";`;
+    assert.equal(run(source, 'a.js').content, source.replace(':heading-text', ":heading='headingText'"));
+  }
+  const twice = outcome('a.svelte', `<${OPEN} bind:headingText heading={title}></${PANEL}>`);
+  assert.deepEqual([twice.changed, twice.codes], [false, ['RENAME_CONFLICT_REVIEW:headingText']]);
+});
+
 test('a part rename reads exportparts in every static form and reports a computed one', () => {
   for (const [file, form, expected] of [
     ['a.html', 'exportparts="body, footer"', 'exportparts="panel-body:body, footer"'], ['a.tsx', "exportparts={'body'}", "exportparts={'panel-body:body'}"],
@@ -204,6 +241,36 @@ const release = buildMigrationContract(checkedInventory, {
   renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
 });
 const v39 = (text, file) => migrateText(text, release, { file, origin: 'lyra-v38' });
+
+test('every rename of every profile keeps the variable of a Svelte or Vue shorthand', () => {
+  for (const [file, tag, form, expected] of [
+    ['a.svelte', 'lr-bar-list', 'bind:selected', 'bind:selectedKey={selected}'],
+    ['a.vue', 'lr-waterfall-chart', ':selected-id', ':selected-key="selectedId"'],
+    ['a.vue', 'lr-waterfall-chart', ':selected-id.prop', ':selectedKey.prop="selectedId"'],
+  ]) {
+    const { content } = v39(`<${tag} ${form}></${tag}>`, file);
+    assert.equal(content, `<${tag} ${expected}></${tag}>`);
+  }
+  let checked = 0;
+  for (const { origin, renames } of readRenameLedger().profiles) {
+    for (const { tag, kind, from, polarity } of renames.filter((entry) => ['attribute', 'property'].includes(entry.kind))) {
+      const name = from.replace(/-([a-z0-9])/g, (_match, letter) => letter.toUpperCase());
+      for (const [file, form, value] of [
+        ['a.svelte', `bind:${name}`, `={${name}}`], ['a.vue', `:${from}`, `="${name}"`],
+      ]) {
+        const input = `<${tag} ${form}></${tag}>`;
+        const { content } = migrateText(input, release, { file, origin });
+        const label = `${origin} ${kind} ${input}: ${content}`;
+        // An inverted boolean, or a name that another entry reports, stays as it is.
+        if (content.includes(` ${form}>`) || content.includes(` ${form} `)) continue;
+        assert.ok(!polarity && content.includes(value), label);
+        assert.equal(migrateText(content, release, { file, origin }).content, content, label);
+        checked += 1;
+      }
+    }
+  }
+  assert.ok(checked > 100, `${checked} shorthands were renamed`);
+});
 
 test('the released slot rename of 39.0.0 never merges two slots without a report', () => {
   for (const tag of ['lr-key-value-input', 'lr-search-query-input']) for (const form of ["{'error'}", "{'error' as const}", "{('error')}"]) {

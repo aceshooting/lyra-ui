@@ -164,8 +164,9 @@ release notes when migrating. Lyra UI's own version does not determine the compa
   tests `event.detail.rejected` finds `undefined` and treats a failure as a warning: remove the test,
   and move what it did for warnings to an `lr-gen-warning` listener.
 - `exportSnapshot()` on `<lr-gen-view>` and `ExportableViewElement` is `exportDisplayedView()`. Its result
-  is what the reader sees and cannot be restored; a restorable snapshot is
-  `createSnapshot(view.acceptedView, view.surfaceState)`.
+  is what the reader sees and cannot be restored. For a restorable snapshot use
+  `if (view.acceptedView) save(createSnapshot(view.acceptedView, view.surfaceState))`; `acceptedView` is
+  `undefined` while no view is accepted.
 - `assertComponentContentPolicy()`, `validateContentProperties()`, `isContentUrlProperty()`,
   `snapshotFieldPolicy()`, `validateFieldPurpose()` and `copyDashboardJson()` are no longer exported.
   Each did one part of the admission; `createCatalog()`, `validateView()` and

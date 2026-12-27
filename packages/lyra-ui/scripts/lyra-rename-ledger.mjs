@@ -952,6 +952,7 @@ export function createRenameProfiles(projection, { lyraVersion = null } = {}) {
       fromMajor: data.fromMajor,
       toMajor: data.toMajor,
       aliasRemovalMajor: data.aliasRemovalMajor,
+      reviewUpgrade: rulesApply && data.origin === 'lyra-v38',
       data,
       skipped,
       tags,

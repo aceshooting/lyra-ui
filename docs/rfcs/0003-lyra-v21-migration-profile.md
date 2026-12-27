@@ -225,6 +225,8 @@ npx lyra-ui-migrate --origin=lyra-v21 src   # apply
 - `origin` is `"lyra-v21"`.
 - `upstreamTag` is the owning Lyra tag, or `null` when several own the name.
 - `upstreamMember` is the old name. For the default slot it is `""`, acknowledged as `#default`.
+- `notes` (rename profiles) lists `{ tag, member, files, message }` for each `reliesOn` change whose component the
+  scanned files use. Notes do not count as warnings and do not fail `--check`.
 - `summary` gains `acknowledged` (rename profiles) and `skipped` (when a version is known).
 
 Actions:
@@ -297,7 +299,7 @@ The file is `packages/lyra-ui/scripts/fixtures/lyra-renames.json`, schema 1, wit
 | `defaults` | `tag`, `attribute`, `value` (string, number, `true`); optional `when` (attribute that the default depends on) | — | insert where the attribute and its renamed counterpart are both absent, with `when` only if that attribute is set |
 | `detailChanges` | `tag`, `event` (Lyra 22 name), one-line `summary` | — | report listeners |
 | `retiredEvents` (optional) | `tag`, `event` (removed name), `replacement` (current event), one-line `summary` | published policy history, not a current deprecation | report listeners and strings; never rewrite listener reach |
-| `propertyChanges` (optional) | `tag`, `property`, one-line `summary`; optional `former` (removed property name, or a list) and `attributes` (removed attribute names); optional `reads: true` (report reads only) or `reliesOn` (report uses of these member names, custom properties or queried elements instead) | — | report assignments whose accepted values or behavior change without a rename, and every use of the removed names |
+| `propertyChanges` (optional) | `tag`, `property`, one-line `summary`; optional `former` (removed property name, or a list) and `attributes` (removed attribute names); optional `reads: true` (report reads only) or `reliesOn` (report uses of these member names, custom properties or queried elements instead, and one note per project that uses the component) | — | report assignments whose accepted values or behavior change without a rename, and every use of the removed names |
 | `slotContent` | `tag`, `slot`, exactly one of `report` or `allow` (element names), `summary` | — | report matching direct children |
 
 `retiredEvents` may also be omitted by older profiles and runtime projections. Its entries apply

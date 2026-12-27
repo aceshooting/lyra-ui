@@ -160,9 +160,76 @@ test('a change is reported where code can notice it', () => {
     assert.equal(fs.readFileSync(page, 'utf8'), source, 'the other page streams its own element');
     assert.match(fs.readFileSync(other, 'utf8'), /streaming-render="plain"/);
     const script = path.join(scratch, 'page.js');
+    fs.writeFileSync(script, 'Object.assign(settings, { video: { streaming: true } });\n');
+    invoke(`--origin=${ORIGIN}`, page, script);
+    assert.equal(fs.readFileSync(page, 'utf8'), source, 'a nested option is not a property of the element');
+    fs.writeFileSync(script, 'Object.assign(el, { video: {}, /* state */ streaming: true });\n');
+    invoke(`--origin=${ORIGIN}`, page, script);
+    assert.match(fs.readFileSync(page, 'utf8'), /streaming-render="plain"/);
+    fs.writeFileSync(page, source);
     fs.writeFileSync(script, "document.getElementById('answer').streaming = true;\n");
     invoke(`--origin=${ORIGIN}`, page, script);
     assert.match(fs.readFileSync(page, 'utf8'), /streaming-render="plain"/, 'a script in another file streams');
+
+    // A receiver without a type can be an element of any scanned file, also when its own file has one.
+    fs.writeFileSync(page, source);
+    fs.writeFileSync(script, "import { html } from 'lit';\nconst core = html`<lr-markdown-core></lr-markdown-core>`;\nexport const start = (el) => { el.streaming = true; };\n");
+    invoke(`--origin=${ORIGIN}`, page, script);
+    assert.match(fs.readFileSync(page, 'utf8'), /streaming-render="plain"/, 'an unnamed element streams');
+    fs.writeFileSync(page, source);
+    fs.writeFileSync(script, 'export function start(el: LyraStreamingText) { el.streaming = true; }\n');
+    invoke(`--origin=${ORIGIN}`, page, script);
+    assert.equal(fs.readFileSync(page, 'utf8'), source, 'the type names another element');
+    fs.writeFileSync(script, "const example = 'el.streaming = true';\n");
+    invoke(`--origin=${ORIGIN}`, page, script);
+    assert.equal(fs.readFileSync(page, 'utf8'), source, 'a code example does not set streaming');
+    fs.writeFileSync(script, 'const control = html`<button @click=${() => { el.streaming = true; }}>Start</button>`;\n');
+    invoke(`--origin=${ORIGIN}`, page, script);
+    assert.match(fs.readFileSync(page, 'utf8'), /streaming-render="plain"/, 'a listener inside a template streams');
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('what one file changes in another is reported, and special cases get one note for the project', () => {
+  const { scratch, invoke } = packagedCli(readRenameLedger(), checkedInventory, readExportDeprecations(), checkedCompatibilityContext);
+  const run = (files, ...flags) => {
+    const directory = fs.mkdtempSync(path.join(scratch, 'case-'));
+    for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(directory, name), text);
+    const result = invoke(`--origin=${ORIGIN}`, '--check', `--report=${path.join(directory, 'report.json')}`, ...flags, directory);
+    const report = readJson(path.join(directory, 'report.json'));
+    return { ...result, notes: report.notes ?? [], sites: report.warnings.map((site) => `${path.basename(site.file)} ${site.warningCode}:${site.upstreamMember}`) };
+  };
+  try {
+    const catalog = { 'fr.ts': "export default { valueInvalid: 'Numéro incorrect.' };\n", 'i18n.ts': "import fr from './fr';\nregisterLyraLocale('fr', fr);\n" };
+    assert.deepEqual(run({ ...catalog, 'page.html': '<lr-phone-input></lr-phone-input>\n' }).sites, ['fr.ts GLOBAL_REVIEW:valueInvalid']);
+    assert.deepEqual(run({ ...catalog, 'page.html': '<lr-otp-input></lr-otp-input><!-- lr-phone-input -->\n' }).sites, []);
+
+    const script = "const dialog = document.querySelector('lr-dialog');\ndialog.addEventListener('lr-show', run);\n";
+    assert.deepEqual(run({ 'a.ts': script, 'b.html': '<lr-dialog><lr-tour></lr-tour></lr-dialog>\n' }).sites, ['a.ts DETAIL_SHAPE_REVIEW:lr-show']);
+    assert.deepEqual(run({ 'a.ts': script, 'b.html': '<lr-dialog></lr-dialog><lr-tour></lr-tour>\n' }).sites, []);
+    const created = "const dialog = document.createElement('lr-dialog');\ndialog.append(document.createElement('lr-tour'));\ndialog.addEventListener('lr-show', run);\n";
+    assert.deepEqual(run({ 'a.ts': created, 'b.html': '<lr-dialog><p>Confirm</p></lr-dialog>\n' }).sites, ['a.ts DETAIL_SHAPE_REVIEW:lr-show']);
+
+    const all = run({ 'a.ts': "import '@aceshooting/lyra-ui/all.js';", 'b.ts': "import '@aceshooting/lyra-ui/ssr/all.js';" });
+    assert.equal(all.status, 0);
+    assert.deepEqual(all.notes.map(({ member, files }) => [member, files]), [['all.js', 1]]);
+    const behavior = run({ 'a.html': '<lr-filter-bar></lr-filter-bar><lr-log-viewer regex></lr-log-viewer>', 'b.ts': "bar.addEventListener('blur', save);" });
+    assert.deepEqual(behavior.notes.map(({ tag }) => tag).sort(), ['lr-filter-bar', 'lr-log-viewer']);
+    assert.deepEqual(run({ 'a.html': '<lr-filter-bar></lr-filter-bar><lr-log-viewer></lr-log-viewer><lr-input></lr-input>' }).notes, []);
+    const packages = run({ 'a.ts': "import '@aceshooting/lyra-3d/graph-gl2'; import '@aceshooting/lyra-map/pmtiles.js'; import '@aceshooting/lyra-live/server'; createScopedRegistry();" });
+    assert.deepEqual(packages.notes.map(({ member }) => member), ['createScopedRegistry', 'server', 'styles', 'graph-gl2']);
+    assert.deepEqual(packages.sites, []);
+    assert.equal(behavior.status, 0);
+    const reviewed = run({ 'a.html': '<!-- lyra-migrate-reviewed: GLOBAL_REVIEW:hide-history -->\n<lr-live-chat hide-history></lr-live-chat>' });
+    assert.equal(reviewed.status, 0, 'the companion review can be acknowledged');
+    // An observer, a print style or a test locator cannot be told from unrelated code.
+    const tree = '<lr-tree></lr-tree>\n';
+    const noted = run({ 'a.html': tree, 'b.html': tree, 'c.ts': "new MutationObserver(count).observe(target, { childList: true });\n" });
+    assert.deepEqual(noted.notes.map(({ tag, member, files }) => [tag, member, files]), [['lr-tree', 'data', 2]]);
+    assert.match(noted.stdout, /^note lr-tree\.data, used in 2 file\(s\): More than 500 nodes mount only/m);
+    assert.equal(noted.status, 0, 'a note does not fail the check');
+    assert.deepEqual(run({ 'a.html': '<lr-badge></lr-badge><!-- lr-tree -->\n' }).notes, []);
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
@@ -293,4 +360,42 @@ test('kept names, re-export lists, removed slots and reported defaults are valid
   assert.match(reference, /\| slot \| `<lr-number-input> slot="hide-password-icon"` \| Use lr-input for a password field[^|]*\| Reported only\./);
   assert.match(reference, /Default changed in Lyra 39 \(reported where the attribute is absent, never inserted\)[\s\S]*`without-images`/);
   assert.match(reference, /gantt\.class\.js#GanttColumn`, `\.\/components\/data`, `\.\/components\/lr-gantt\.js`/);
+});
+
+test('v38 imports and companion members receive advice without edits', () => {
+  const options = { renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext };
+  const contract = buildMigrationContract(checkedInventory, options);
+  const review = (file, source, expected) => {
+    const result = migrateText(source, contract, { file, origin: ORIGIN });
+    assert.equal(result.content, source);
+    assert.deepEqual(result.warnings.map((site) => site.upstreamMember), expected, source);
+  };
+  review('app.vue', '<lr-live-chat :hide-history="h" hide-usage .showMetrics="yes" />', ['hide-history', 'hide-usage', 'showMetrics']);
+  review('app.ts', "const chat = document.querySelector('lr-live-chat'); chat.hideHistory = chat.hideUsage = chat.showMetrics = true;", ['hideHistory', 'hideUsage', 'showMetrics']);
+  review('app.html', '<lr-docx-editor read-only></lr-docx-editor><style>lr-docx-editor[read-only]{}</style>', ['read-only', 'read-only']);
+  review('app.css', 'lr-recurrence-input { --lr-keypad-key-min-size: 4rem; }', ['--lr-keypad-key-min-size']);
+  review('app.js', "document.querySelector('lr-docx-editor').readOnly = true;", ['readOnly']);
+  review('app.js', 'document.querySelector("lr-docx-editor").readOnly = true;', ['readOnly']);
+  review('app.js', "document.querySelector('lr-live-chat').setAttribute('hide-history', '');", ['hide-history']);
+  review('app.css', 'lr-input { --lr-keypad-key-min-size: 4rem; }', []);
+  review('app.html', '<lr-live-chat without-usage with-metrics></lr-live-chat><input read-only>', []);
+  review('app.ts', "const view = document.querySelector('lr-gen-view'); view.addEventListener('lr-gen-error', onError); view.exportSnapshot();", ['lr-gen-error', 'exportSnapshot']);
+  review('app.ts', "// import '@aceshooting/lyra-gen';\nfunction exportSnapshot() {}", []);
+  review('app.ts', "/* import '@aceshooting/lyra-3d/graph-gl2'; */ type Gl2LabelGrid = string;", []);
+  review('app.ts', "import { copyDashboardJson } from '@aceshooting/lyra-gen';", ['copyDashboardJson']);
+  review('app.ts', "import type { Gl2LabelGrid } from '@aceshooting/lyra-3d/graph-gl2';", ['Gl2LabelGrid']);
+  review('app.ts', "import { LYRA_SSR_SUPPORT_MATRIX } from '@aceshooting/lyra-ui/ssr.js'; LYRA_SSR_SUPPORT_MATRIX.registrations.all === 'root-included';", ['root-included']);
+  review('app.ts', "const editor = document.querySelector('lr-docx-editor'); editor.readOnly = true; input.readOnly = true;", ['readOnly']);
+  review('app.js', "registerLyraLocale('no', messages); createLocaleLoader({ no: load, nb: load });", ['registerLyraLocale', 'createLocaleLoader']);
+  review('app.js', "registerLyraLocale('nb', messages); createLocaleLoader({ nb: load }); createLocaleLoader({ no: load });", []);
+  for (const loaders of ["{ no: () => import('@aceshooting/lyra-translations/nb.js') }", "{\n  // no text for nb\n  en: load,\n}", "{ en: () => fetch('/no-cache/nb.json') }", '{ no: () => ({ nb: 1 }) }']) {
+    review('app.js', `createLocaleLoader(${loaders});`, []);
+  }
+  for (const loaders of ["{ no: async () => { return load('no'); }, nb: async () => { return load('nb'); } }", "{ /* old */ 'no': load, async nb() { return load(); } }", '{ no, nb }']) {
+    review('app.js', `createLocaleLoader(${loaders});`, ['createLocaleLoader']);
+  }
+  review('app.js', "// registerLyraLocale('no', messages);\n// import '@aceshooting/lyra-ui/all.js';", []);
+  review('app.svelte', '<lr-table bind:selectedRowKeys={keys}></lr-table>', ['selectedRowKeys']);
+  const older = buildMigrationContract(checkedInventory, { ...options, lyraVersion: '38.4.0' });
+  assert.equal(migrateText('<lr-live-chat hide-history></lr-live-chat>', older, { file: 'app.html', origin: ORIGIN }).warnings.length, 0);
 });

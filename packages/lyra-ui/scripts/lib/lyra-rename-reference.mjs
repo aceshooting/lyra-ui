@@ -100,6 +100,14 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
       lines.push(`No ${from} names are scheduled to change yet.`, '');
       continue;
     }
+    if (profile.origin === 'lyra-v38') {
+      lines.push(
+        'The tool also reports old names of `lr-live-chat`, `lr-gen-view`, `lr-docx-editor` and their packages, and',
+        'the removed keypad size token of `lr-recurrence-input`, without rewriting them. For a change that no line of',
+        'code shows, it prints one note when the project uses the component. A note does not fail `--check`.',
+        '',
+      );
+    }
     if (profile.renames.length) {
       lines.push(
         '| Component | Kind | Deprecated name | New name | Handling |',
@@ -159,7 +167,8 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
       lines.push(
         ...(profile.propertyChanges.some((entry) => entry.reads || entry.reliesOn) ? [
           'A change that most code cannot notice is reported only where it matters: at reads of the property, or',
-          'at each use of the names given in parentheses.',
+          'at each use of the names given in parentheses. A change with such names also gets one note for the whole',
+          'project when the project uses the component.',
           '',
         ] : []),
         `| Component | Property | Semantic change in ${to} (reported, never rewritten) |`,

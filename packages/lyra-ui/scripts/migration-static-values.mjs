@@ -123,3 +123,13 @@ export function argumentRanges(text, open) {
   const commas = operators.filter(([, operator]) => operator === ',').map(([index]) => index);
   return [open, ...commas].map((from, index) => [from + 1, commas[index] ?? close]);
 }
+
+/** The keys of the object literal between `start` and `end`, without computed keys and spreads. */
+export function objectKeys(text, start, end) {
+  const [from] = unwrappedRange(text, start, end);
+  if (text[from] !== '{') return [];
+  return argumentRanges(text, from).flatMap(([first, last]) => {
+    const entry = text.slice(...trimmed(text, first, last));
+    return /^(?:async\s+)?(['"]?)([\w$-]+)\1\s*(?:[:(]|$)/.exec(entry)?.[2] ?? [];
+  });
+}

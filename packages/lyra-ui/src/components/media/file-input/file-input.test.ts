@@ -76,6 +76,19 @@ it('uses the localized dropzone instruction when the form label is omitted or em
   );
 });
 
+it('restores empty strings and the default instruction when label and hint attributes are removed', async () => {
+  const el = await fixture<LyraFileInput>(html`<lr-file-input label="Upload" hint="Choose a file"></lr-file-input>`);
+  expect([el.label, el.hint]).to.deep.equal(['Upload', 'Choose a file']);
+  el.removeAttribute('label');
+  el.removeAttribute('hint');
+  await el.updateComplete;
+  expect([el.label, el.hint]).to.deep.equal(['', '']);
+  const input = el.shadowRoot!.querySelector('[part~="file-input"]')!;
+  expect(input.getAttribute('aria-label')).to.equal('Drop files here or click to browse');
+  expect(input.hasAttribute('aria-labelledby')).to.equal(false);
+  expect(input.hasAttribute('aria-describedby')).to.equal(false);
+});
+
 it('treats whitespace-only labels as absent through dynamic changes without changing their readback', async () => {
   const el = await fixture<LyraFileInput>(html`<lr-file-input .label=${' \t\n '} .strings=${{
     fileInputDefaultLabel: 'Déposer les fichiers',
@@ -222,6 +235,24 @@ it("treats non-array MIME and validator policies as empty, and forwards the nati
     el.shadowRoot!.querySelector('[part~="file-input"]')!.getAttribute("aria-label")
   ).to.equal("Private upload");
 });
+
+for (const [first, last] of [['multiple', 'directory'], ['directory', 'multiple']] as const) {
+  it(`keeps both files until the update that turns off ${last} after ${first}`, async () => {
+    const el = await fixture<LyraFileInput>(html`<lr-file-input multiple directory></lr-file-input>`);
+    el.files = [makeFile('a.csv', 'text/csv'), makeFile('b.csv', 'text/csv')];
+    await el.updateComplete;
+    const changes: string[] = [];
+    for (const type of ['input', 'change', 'lr-change']) el.addEventListener(type, () => changes.push(type));
+    el[first] = false;
+    await el.updateComplete;
+    expect(el.files.length).to.equal(2);
+    el[last] = false;
+    expect(el.files.length).to.equal(2);
+    await el.updateComplete;
+    expect(el.files.map(file => file.name)).to.deep.equal(['a.csv']);
+    expect(changes).to.deep.equal([]);
+  });
+}
 
 it("rejects a multi-file drop when multiple is false", async () => {
   const el = (await fixture(

@@ -5,7 +5,7 @@ import { isCompound } from './migration-static-values.mjs';
 
 const GLOBAL_REVIEW = 'GLOBAL_REVIEW';
 const LYRA_PACKAGE = '@aceshooting/lyra-ui';
-const SCRIPT_FILE = /\.[cm]?[jt]sx?$/i;
+export const SCRIPT_FILE = /\.[cm]?[jt]sx?$/i;
 const NODE_MODULES_LEAD = /(?:^|\/)node_modules\/$/;
 const JSON_FILE = /\.json$/i;
 const IDENTIFIER = '[$A-Za-z_][$\\w]*';
@@ -47,7 +47,7 @@ function stringsOwner(text, offset, openingTokens) {
  * reports attribute selectors and `getAttribute()`/`hasAttribute()` reads, never the markup that sets the attribute. A `locale-key` entry only reports, and so does a `retired-export` entry, for
  * imports from its own `module` only.
  */
-export function applyGlobals(text, file, entries, { inComment, inCss, inLiteral, openingTokens, compoundTypeBefore, rewrite, warn }) {
+export function applyGlobals(text, file, entries, { inComment, inCss, inLiteral, openingTokens, compoundTypeBefore, mentioned, project, rewrite, warn }) {
   const modules = entries.filter((entry) => entry.kind === 'module');
   const exported = entries.filter((entry) => entry.kind === 'export');
   const localeKeys = entries.filter((entry) => entry.kind === 'locale-key');
@@ -197,7 +197,7 @@ export function applyGlobals(text, file, entries, { inComment, inCss, inLiteral,
       const type = compoundTypeBefore(text, match.index);
       for (const entry of parts) {
         const name = names.find((candidate) => candidate[0] === entry.from);
-        if (!name || !(type === entry.tag || (!type && text.includes(entry.tag)))) continue;
+        if (!name || !(type === entry.tag || (!type && mentioned.has(entry.tag)))) continue;
         review(match.index + '::part('.length + name.index, entry, entry.from, `The ${entry.tag} part ${entry.from} changed: ${entry.summary} ${entry.to}`);
       }
     }
@@ -212,18 +212,20 @@ export function applyGlobals(text, file, entries, { inComment, inCss, inLiteral,
       const element = openingTokens.find((token) => match.index >= token.nameEnd && match.index < token.end);
       if (element && parseTagAttributes(text, element).some((attribute) => attribute.nameStart === match.index)) continue;
       const type = compoundTypeBefore(text, match.index);
-      if (type === entry.tag || (!type && text.includes(entry.tag))) report(match.index + match[0].length - entry.from.length);
+      if (type === entry.tag || (!type && mentioned.has(entry.tag))) report(match.index + match[0].length - entry.from.length);
     }
     for (const match of text.matchAll(new RegExp(`\\.\\s*(?:get|has)Attribute\\s*\\(\\s*(['"\`])${name}\\1`, 'g'))) {
-      if (!inComment(match.index) && text.includes(entry.tag)) report(match.index + match[0].length - 1 - entry.from.length);
+      if (!inComment(match.index) && mentioned.has(entry.tag)) report(match.index + match[0].length - 1 - entry.from.length);
     }
   }
 
-  if (localeKeys.length && /registerLyraLocale|bridgeLyraLocale|\.strings\b|@aceshooting\/lyra-ui/.test(text)) {
+  const ownStrings = [...text.matchAll(/\b(?:registerLyraLocale|bridgeLyraLocale)\b|\.strings\b|@aceshooting\/lyra-ui/g)].some((match) => !inComment(match.index));
+  if (localeKeys.length && (ownStrings || project?.registersLocale)) {
     // Several components can move one key to keys of their own, so one place gets one report for all of them.
     for (const from of new Set(localeKeys.map((entry) => entry.from))) {
-      // A tag-scoped key is still read by other components, so only a file naming that tag is in scope.
-      const candidates = localeKeys.filter((entry) => entry.from === from && (!entry.tag || text.includes(entry.tag)));
+      // A tag-scoped key is still read by other components, so it counts where the scanned files use that tag.
+      // Its catalog can be a file of its own that names neither the tag nor the package.
+      const candidates = localeKeys.filter((entry) => entry.from === from && (entry.tag ? (project?.mentioned ?? mentioned).has(entry.tag) : ownStrings));
       if (!candidates.length) continue;
       for (const match of text.matchAll(new RegExp(`(?<![$\\w.-])${regexEscape(from)}(?![$\\w-])`, 'g'))) {
         const before = text[match.index - 1] ?? '';

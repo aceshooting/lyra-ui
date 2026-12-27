@@ -1,10 +1,83 @@
 // What the Lyra rename profile reads out of a text: string literals, selectors, elements and template bindings.
 
-import { VOID_HTML_TAGS, camelCase, findTagEnd, kebabCase, locationAt, openingTagBraceGroups, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
-import { closingBracket, quotedEnd } from './migration-lexer.mjs';
-import { argumentRanges, staticStrings, unwrappedRange } from './migration-static-values.mjs';
+import { VOID_HTML_TAGS, camelCase, commentRanges, findTagEnd, kebabCase, locationAt, openingTagBraceGroups, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
+import { closingBracket, htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
+import { argumentRanges, objectKeys, staticStrings, unwrappedRange } from './migration-static-values.mjs';
 
 const SELECTOR_LOOKBEHIND = 256;
+const STYLESHEET_FILE = /\.(?:css|scss|sass|less|pcss|styl)$/i;
+const MARKUP_FILE = /\.(?:html?|xhtml|md|markdown|vue|svelte)$/i;
+export const LISTENER_CALL_BEFORE = /(?:\b(?:add|remove)EventListener|\bHostListener)\s*\(\s*$/;
+
+export function mergeRanges(ranges) {
+  const merged = [];
+  for (const [start, end] of [...ranges].sort((left, right) => left[0] - right[0])) {
+    const last = merged.at(-1);
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  return merged;
+}
+
+/** A logarithmic membership test over merged, sorted ranges. */
+export function rangeTester(merged) {
+  return (offset) => {
+    let low = 0;
+    let high = merged.length - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (merged[middle][1] <= offset) low = middle + 1;
+      else if (merged[middle][0] > offset) high = middle - 1;
+      else return true;
+    }
+    return false;
+  };
+}
+
+/** [start, end] of every `tag`-tagged template literal body (Lit `html`, `svg` or `css`). */
+export function taggedTemplateRanges(text, tags, inComment) {
+  const ranges = [];
+  for (const match of text.matchAll(new RegExp(`\\b(?:${tags.join('|')})\\s*\``, 'g'))) {
+    if (inComment(match.index)) continue;
+    const open = match.index + match[0].length - 1;
+    ranges.push([open, quotedEnd(text, open)]);
+  }
+  return mergeRanges(ranges);
+}
+
+/**
+ * Comment ranges for the rename profile: the shared scanner's, plus HTML comments it cannot see --
+ * every `<!-- -->` in a markup file, and those inside template literals (Lit `html` templates,
+ * inline Angular templates) in a script, and the CSS comments of its `css` templates and `<style>`
+ * blocks. Names inside them are never rewritten, and they can carry acknowledgements.
+ */
+export function renameIgnoredRanges(text, file) {
+  const base = mergeRanges(commentRanges(text));
+  const inBase = rangeTester(base);
+  const extra = [];
+  const addHtmlComments = (start, end) => {
+    extra.push(...htmlCommentRanges(text, start, end).filter(([offset]) => !inBase(offset)));
+  };
+  if (MARKUP_FILE.test(file)) addHtmlComments(0, text.length);
+  else if (!STYLESHEET_FILE.test(file)) {
+    for (const [start, end] of templateLiteralRanges(text, inBase)) addHtmlComments(start, end);
+    for (const [start, end] of stylesheetRanges(text, file, inBase)) {
+      for (const match of text.slice(start, end).matchAll(/\/\*[\s\S]*?(?:\*\/|$)/g)) {
+        if (!inBase(start + match.index)) extra.push([start + match.index, start + match.index + match[0].length]);
+      }
+    }
+  }
+  return mergeRanges([...base, ...extra]);
+}
+
+export function stylesheetRanges(text, file, inComment) {
+  if (STYLESHEET_FILE.test(file)) return [[0, text.length]];
+  const ranges = [];
+  for (const match of text.matchAll(/<style(?:\s[^>]*)?>[\s\S]*?<\/style\s*>/gi)) {
+    ranges.push([match.index, match.index + match[0].length]);
+  }
+  return mergeRanges([...ranges, ...taggedTemplateRanges(text, ['css'], inComment)]);
+}
 
 /** Single- and double-quoted string literals outside comments; template literals stay opaque. */
 export function quotedStringRanges(text, inComment) {
@@ -53,8 +126,8 @@ export function compoundTypeBefore(text, index) {
   }
   if (start === limit && limit > 0) return null;
   const compound = text.slice(start, index);
-  // Svelte scopes a component selector as `:global(lr-x)::part(y)`.
-  return (/^:global\(\s*([A-Za-z][\w-]*)\s*\)$/.exec(compound) ?? /^([A-Za-z][\w-]*)/.exec(compound))?.[1].toLowerCase() ?? null;
+  // Svelte scopes a component selector as `:global(lr-x)::part(y)`; `:is()` and `:where()` can hold one type as well.
+  return (/^:(?:global|is|where)\(\s*([A-Za-z][\w-]*)\s*\)/.exec(compound) ?? /^([A-Za-z][\w-]*)/.exec(compound))?.[1].toLowerCase() ?? null;
 }
 
 /** The tags that a file uses, by their name or by the class of the element, such as `LyraTable` for `lr-table`. */
@@ -183,19 +256,22 @@ export function markupEventName(rawName, mirrors = []) {
 
 /**
  * An attribute or property binding: `form` is `attribute`, `property`, or `member` (Vue's `:x`,
- * which binds a property when the element has one and an attribute otherwise).
+ * which binds a property when the element has one and an attribute otherwise). `twoWay` marks a
+ * binding that also copies the value of the element back.
  */
 export function markupMemberBinding(attribute) {
   const raw = attribute.rawName;
   let match;
   if (raw.startsWith('?')) return { form: 'attribute', offset: 1, name: raw.slice(1), dynamic: true };
   if ((match = /^\[attr\.([^\]]+)\]$/.exec(raw))) return { form: 'attribute', offset: 6, name: match[1], dynamic: true };
-  if ((match = /^\[\(([A-Za-z_$][\w$]*)\)\]$/.exec(raw))) return { form: 'property', offset: 2, name: match[1], dynamic: true };
+  if ((match = /^\[\(([A-Za-z_$][\w$]*)\)\]$/.exec(raw))) return { form: 'property', offset: 2, name: match[1], dynamic: true, twoWay: true };
   if ((match = /^\[([A-Za-z_$][\w$]*)\]$/.exec(raw))) return { form: 'property', offset: 1, name: match[1], dynamic: true };
   if (raw.startsWith('.')) return { form: 'property', offset: 1, name: raw.slice(1), dynamic: true };
-  if (raw.startsWith('bind:')) return { form: 'property', offset: 5, name: raw.slice(5).split('|')[0], dynamic: true };
+  if (raw.startsWith('bind:')) return { form: 'property', offset: 5, name: raw.slice(5).split('|')[0], dynamic: true, twoWay: true };
   for (const prefix of ['v-bind:', 'v-model:', ':']) {
-    if (raw.startsWith(prefix)) return { form: 'member', offset: prefix.length, name: raw.slice(prefix.length).split('.')[0], dynamic: true };
+    if (raw.startsWith(prefix)) {
+      return { form: 'member', offset: prefix.length, name: raw.slice(prefix.length).split('.')[0], dynamic: true, ...(prefix === 'v-model:' ? { twoWay: true } : {}) };
+    }
   }
   if (!/^[A-Za-z][\w-]*$/.test(raw) || raw.startsWith('onlr-')) return null;
   const dynamic = attribute.valueKind === 'expression' || /\$\{|\{\{/.test(attribute.value ?? '');
@@ -282,11 +358,11 @@ export function listenerCalls(text, inComment) {
 }
 
 /**
- * The Lyra element that a listener call starting at `offset` is made on, when its receiver is a variable
+ * The Lyra element that `receiver` holds, as its `tag` and, when an id names it, its opening `token`: a variable
  * that the file sets once, from a call that names the element or from the id of one element in the file.
+ * `created` marks an element that a script makes, whose content no markup shows.
  */
-export function receiverTag(text, offset, openingTokens) {
-  const receiver = receiverBefore(text, offset);
+export function receiverElement(text, receiver, openingTokens) {
   if (!receiver || !/^[A-Za-z_$][\w$]*[?!]?$/.test(receiver)) return null;
   const name = regexEscape(receiver.replace(/[?!]$/, ''));
   const assigned = [...text.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*(?::[^=;\\n]+)?=(?![=>])\\s*`, 'g'))];
@@ -303,9 +379,67 @@ export function receiverTag(text, offset, openingTokens) {
   const called = /^(?:document|this|[A-Za-z_$][\w$]*)(?:\s*\.\s*(?:shadowRoot|renderRoot)\s*[?!]?)?\s*\.\s*(?:querySelector|createElement|getElementById)\s*(?:<[^>\n]+>)?\(\s*(['"`])([^'"`\n]+)\1\s*\)\s*(?:!|as\s[^;\n]+)?\s*(?:;|\n|$)/.exec(value);
   if (!called) return null;
   const byId = /\.\s*getElementById\b/.test(called[0]) ? called[2] : /^#([\w-]+)$/.exec(called[2])?.[1];
-  if (byId === undefined) return /^(lr-[a-z0-9-]+)(?:[#.[:][^\s,>+~]*)?$/.exec(called[2])?.[1] ?? null;
+  if (byId === undefined) {
+    const tag = /^(lr-[a-z0-9-]+)(?:[#.[:][^\s,>+~]*)?$/.exec(called[2])?.[1];
+    return tag ? { tag, token: null, created: /\.\s*createElement\b/.test(called[0]) } : null;
+  }
   const owners = openingTokens.filter((token) => parseTagAttributes(text, token).some((attribute) => attribute.rawName === 'id' && attribute.value === byId));
-  return owners.length === 1 && /^lr-/i.test(owners[0].tag) ? owners[0].tag.toLowerCase() : null;
+  return owners.length === 1 && /^lr-/i.test(owners[0].tag) ? { tag: owners[0].tag.toLowerCase(), token: owners[0] } : null;
+}
+
+/** The tags of the elements between an opening tag and its closing tag. */
+export function tagsInside(text, token, openingTokens, inComment) {
+  const pair = token.selfClosing ? null : elementPairs(text, token.tag, inComment).find(({ opening }) => opening.start === token.start);
+  return new Set(pair ? openingTokens.flatMap((inner) => (inner.start > token.end && inner.start < pair.closingStart ? [inner.tag.toLowerCase()] : [])) : []);
+}
+
+/** For each Lyra element in the markup of a file, the other `tags` inside any element of its kind. */
+export function nestedTags(text, openingTokens, tags, inComment) {
+  const nesting = new Map();
+  for (const tag of new Set(openingTokens.map((token) => token.tag.toLowerCase()).filter((name) => name.startsWith('lr-')))) {
+    // Pairs are in closing order. Walk them and the sorted tags together, including nested
+    // occurrences of the same container without rescanning its whole list of descendants.
+    const pairs = elementPairs(text, tag, inComment).sort((a, b) => a.opening.end - b.opening.end);
+    const enclosed = new Set();
+    let next = 0;
+    let end = -1;
+    for (const token of openingTokens) {
+      while (next < pairs.length && pairs[next].opening.end < token.start) {
+        end = Math.max(end, pairs[next++].closingStart);
+      }
+      const name = token.tag.toLowerCase();
+      if (token.start < end && tags.has(name)) enclosed.add(name);
+    }
+    nesting.set(tag, enclosed);
+  }
+  return nesting;
+}
+
+const PASCAL_CASE = /^[A-Z]/;
+
+/**
+ * Reads and writes of the members `names` that do not use a dot: `table['rows']` and `const { rows } = table`, as
+ * `{ name, start, write, tag }`, where `tag` is the element when the source shows it. The own properties of the
+ * component around the code (`this`, `props`) are left out, and so is an indexed type.
+ */
+export function indirectAccess(text, names, openingTokens, inComment) {
+  const sites = [];
+  const tagOf = (expression) => SELECTED.exec(expression)?.[2].toLowerCase() ?? receiverElement(text, expression, openingTokens)?.tag ?? null;
+  for (const match of text.matchAll(/(?<=[\w$)\]!])\s*(?:\?\.\s*)?\[\s*(['"`])([A-Za-z_$][\w$]*)\1\s*\]/g)) {
+    if (!names.has(match[2]) || inComment(match.index)) continue;
+    const receiver = RECEIVER_BEFORE.exec(text.slice(Math.max(0, match.index - 300), match.index))?.[1] ?? '';
+    if (receiver === 'this' || PASCAL_CASE.test(receiver)) continue;
+    const end = match.index + match[0].length;
+    sites.push({ name: match[2], start: match.index + match[0].indexOf(match[1]) + 1, write: /^\s*=(?![=>])/.test(text.slice(end, end + 64)), tag: tagOf(receiver) });
+  }
+  for (const match of text.matchAll(/(?:\b(?:const|let|var)|[;(])\s*\{([^{}]*)\}\s*(?::[^=;]{0,200})?=(?![=>])\s*([^;\n]*)/g)) {
+    if (inComment(match.index) || /^(?:\{|(?:this|(?:this\s*\.\s*)?props|\$props\s*\(\)|defineProps\b.*|\$\$props)\s*(?:[,)]|$))/.test(match[2])) continue;
+    for (const key of match[1].matchAll(/(?<=^|,)\s*(['"]?)([A-Za-z_$][\w$]*)\1\s*(?=[,:=]|$)/g)) {
+      if (!names.has(key[2])) continue;
+      sites.push({ name: key[2], start: match.index + match[0].indexOf('{') + 1 + key.index + key[0].indexOf(key[2]), write: false, tag: tagOf(match[2].trim()) });
+    }
+  }
+  return sites;
 }
 
 /**
@@ -326,11 +460,29 @@ function usesOf(text, name, inComment) {
   return [...text.matchAll(pattern)].map((match) => match.index).filter((offset) => !inComment(offset));
 }
 
-/** Whether a script sets the attribute or property `name` of an element, other than of the class around it. */
-function setsMember(text, name, inComment) {
+/** The receivers on which a script sets the attribute or property `name`, other than the class around it; null for one that is not a plain chain. */
+function membersSetOn(text, name, inComment) {
+  const property = camelCase(name);
+  const chainBefore = (end) => RECEIVER_BEFORE.exec(text.slice(Math.max(0, end - 300), end))?.[1] ?? null;
   const pattern = new RegExp(
-    `(?<=[\\w$)\\]])(?<!(?<![\\w$.])this)\\s*(?:\\?\\.|!?\\.)\\s*(?:${camelCase(name)}\\s*=(?![=>])|(?:set|toggle)Attribute\\s*\\(\\s*(['"\`])${name}\\1)`, 'g');
-  return [...text.matchAll(pattern)].some((match) => !inComment(match.index));
+    `(?<=[\\w$)\\]])\\s*(?:!?\\s*(?:\\?\\.|\\.)\\s*(?:${property}\\s*=(?![=>])|(?:set|toggle)Attribute\\s*\\(\\s*(['"\`])${name}\\1)|!?\\[\\s*(['"\`])${property}\\2\\s*\\]\\s*=(?![=>]))`, 'g');
+  const receivers = [...text.matchAll(pattern)].filter((match) => !inComment(match.index)).map((match) => chainBefore(match.index));
+  for (const match of text.matchAll(/\bObject\s*\.\s*assign\s*\(/g)) {
+    const [target, ...sources] = inComment(match.index) ? [] : argumentRanges(text, match.index + match[0].length - 1);
+    if (sources.some((range) => objectKeys(text, ...range).includes(property))) receivers.push(text.slice(...target).trim());
+  }
+  return receivers.filter((receiver) => receiver !== 'this');
+}
+
+const classTag = (name) => `lr-${kebabCase(name.replace(/^Lyra/, '').replace(/^[A-Z]/, (letter) => letter.toLowerCase()))}`;
+
+/** The elements that the declarations of `receiver` name, by a selector, a tag or a class such as `LyraTable`. */
+function declaredTags(text, receiver, inComment) {
+  const name = /#?([A-Za-z_$][\w$]*)$/.exec(receiver.replace(/[\s!?]+$/, ''))?.[1];
+  const lines = name
+    ? [...text.matchAll(new RegExp(`(?<![\\w$.])(?:this\\s*\\.\\s*)?#?${regexEscape(name)}\\s*[?!]?\\s*(?::|=(?![=>]))\\s*([^;\\n]*)`, 'g'))]
+      .filter((match) => !inComment(match.index)).map((match) => match[1]) : [];
+  return [receiver, ...lines].flatMap((line) => [...line.matchAll(/(?<![\w-])(?:(lr-[a-z0-9-]+)|(Lyra[A-Z]\w*))/g)].map((match) => match[1] ?? classTag(match[2])));
 }
 
 /** The sites that notice a change of an entry with `reliesOn`, in a file that uses its component. */
@@ -347,22 +499,33 @@ export function reliedOnSites(text, entries, mentioned, inComment) {
 
 /**
  * The defaults with `when` whose attribute a script in `text` sets, as `tag attribute`: `here` for the elements of
- * this file, `elsewhere` for those of any scanned file. A file without such an element sets it on the component
- * that it names, such as an imported type, and on any when it names none.
+ * this file, `elsewhere` for those of any scanned file. An element that the source does not name can be any of
+ * them, except that a script in a page or a document sets it on the elements of that file when it has some.
  */
-export function scriptedDefaults(text, defaults, mentioned, openingTokens, inComment) {
+export function scriptedDefaults(text, file, defaults, openingTokens, inComment) {
   const here = new Set();
   const elsewhere = new Set();
   const markup = new Set(openingTokens.map((token) => token.tag.toLowerCase()));
+  const page = /\.(?:html?|md|markdown)$/i.test(file);
   for (const when of new Set(defaults.flatMap((entry) => entry.when ?? []))) {
-    if (!setsMember(text, when, inComment)) continue;
     const tags = defaults.filter((entry) => entry.when === when).map(({ tag }) => tag);
-    const own = tags.filter((tag) => markup.has(tag));
-    const named = tags.filter((tag) => mentioned.has(tag));
-    const [target, reached] = own.length ? [here, own] : [elsewhere, named.length ? named : tags];
-    for (const tag of reached) target.add(`${tag} ${when}`);
+    const own = page ? tags.filter((tag) => markup.has(tag)) : [];
+    for (const receiver of membersSetOn(text, when, inComment)) {
+      const element = receiverElement(text, receiver, openingTokens);
+      const named = element ? [element.tag] : declaredTags(text, receiver ?? '', inComment);
+      const reached = named.length ? tags.filter((tag) => named.includes(tag)) : own.length ? own : tags;
+      const local = element?.token || (page && reached.every((tag) => markup.has(tag)));
+      for (const tag of reached) (local ? here : elsewhere).add(`${tag} ${when}`);
+    }
   }
   return { here, elsewhere };
+}
+
+/** The classes that extend a component of `tags`, as `{ tag, start }`. */
+export function subclassSites(text, tags, inComment) {
+  return [...text.matchAll(/\bclass\b[^{};]*?\bextends\b[^{};]*?(?<![\w$])(Lyra[A-Z]\w*)/g)]
+    .map((match) => ({ tag: classTag(match[1]), start: match.index + match[0].length - match[1].length }))
+    .filter(({ tag, start }) => tags.has(tag) && !inComment(start));
 }
 
 /** Whether the element binds the attribute or property `name`, or may do so through a spread or a computed name. */

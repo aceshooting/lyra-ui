@@ -10603,7 +10603,13 @@
           "tag": "lr-data-grid",
           "property": "setState",
           "method": true,
-          "summary": "A state that an earlier version saved with getState() counts its page from 0. Add 1 once: grid.setState({ ...saved, page: saved.page + 1 }), and mark the converted states. A state without page stays as it is."
+          "summary": "A state that an earlier version saved with getState() counts its page from 0. Add 1 once: grid.setState(saved.page === undefined ? saved : { ...saved, page: saved.page + 1 }), and mark the converted states. A state without page stays as it is."
+        },
+        {
+          "tag": "lr-data-view",
+          "property": "exportData",
+          "method": true,
+          "summary": "exportData('svg') returns a standalone document. Pass { standalone: false } for the markup alone. Standalone SVG and PNG return '' until the export code loads. Await updateComplete on the view and then on its inner lr-lite-chart."
         },
         {
           "tag": "lr-dataset-viewer",
@@ -10720,6 +10726,15 @@
           "summary": "Defaults to '' instead of undefined, and its type no longer accepts null. Test for an empty string."
         },
         {
+          "tag": "lr-file-input",
+          "property": "multiple",
+          "reliesOn": [
+            "multiple",
+            "directory"
+          ],
+          "summary": "When both multiple and directory are false, only the first file remains. A programmatic change fires no event. Await updateComplete and read files."
+        },
+        {
           "tag": "lr-file-tree",
           "property": "nodes",
           "reliesOn": [
@@ -10727,7 +10742,7 @@
             "shadowRoot",
             "print"
           ],
-          "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
+          "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. In an lr-lazy-load listener, check item.loading, not item.isConnected."
         },
         {
           "tag": "lr-flow-canvas",
@@ -10824,6 +10839,20 @@
             "source-page"
           ],
           "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-lightbox",
+          "property": "open",
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "The inner parts are rendered when it first opens. Code or tests that look up a part before that get null; open it first."
+        },
+        {
+          "tag": "lr-lite-chart",
+          "property": "exportData",
+          "method": true,
+          "summary": "exportData('svg') returns a standalone document. Pass { standalone: false } for the markup alone. Standalone SVG and PNG return '' until the export code loads. Await updateComplete on the chart."
         },
         {
           "tag": "lr-markdown",
@@ -11083,13 +11112,45 @@
           "summary": "--lr-time-strip-segment-separator is now drawn only between two adjacent segments that touch, no longer after the last segment or before a gap."
         },
         {
+          "tag": "lr-tool-approval-dialog",
+          "property": "open",
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "The inner parts are rendered when it first opens. Code or tests that look up a part before that get null; open it first."
+        },
+        {
+          "tag": "lr-tool-result-dialog",
+          "property": "open",
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "The inner parts are rendered when it first opens. Code or tests that look up a part before that get null; open it first."
+        },
+        {
+          "tag": "lr-tool-select-dialog",
+          "property": "open",
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "The inner parts are rendered when it first opens. Code or tests that look up a part before that get null; open it first."
+        },
+        {
+          "tag": "lr-transcript-feed",
+          "property": "entries",
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "More than 200 entries mount only the rows near the visible area; the limit was 1000. Browser search and code that looks up rows find only those."
+        },
+        {
           "tag": "lr-tree",
           "property": "data",
           "reliesOn": [
             "lr-tree-item",
             "print"
           ],
-          "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all."
+          "summary": "More than 500 nodes mount only the rows near the viewport, as sibling lr-tree-item elements. Review code that queries, styles, observes or prints every row; set withoutWindowing to mount them all. In an lr-lazy-load listener, check item.loading, not item.isConnected."
         },
         {
           "tag": "lr-tree-select",
