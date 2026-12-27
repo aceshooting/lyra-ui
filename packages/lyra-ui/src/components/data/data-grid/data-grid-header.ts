@@ -8,6 +8,7 @@ import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type { DataGridColumn, DataGridFilter } from './data-grid-types.js';
+import { DataGridLazyPart } from './data-grid-lazy-part.js';
 import { DataGridLazySheet, GRID_CONTROL_SHEETS } from './data-grid-lazy-sheet.js';
 import { renderDataGridToolbar } from './data-grid-toolbar.js';
 import { valueControl, checkableControl, normalizePinSide } from './data-grid-support.js';
@@ -49,8 +50,27 @@ export class DataGridHeader<Row> {
 
   #panels?: HeaderPanelsModule;
   #overlayController?: HeaderOverlayController<Row>;
-  pendingPanelsLoad?: Promise<void>;
+  /** The code of the column menus, the columns menu and the filter panels. */
+  readonly #panelsPart = new DataGridLazyPart<HeaderPanelsModule>({
+    load: () => this.loadPanels(),
+    connected: () => this.host.isConnected,
+    features: () => [this.host.withColumnsMenu, this.host.withColumnMenu, this.#hasFilterableColumns],
+    inUse: () => this.#panelOpen,
+    arrived: (panels) => {
+      this.#panels = panels;
+      this.#overlayController ??= new panels.HeaderOverlayController<Row>(this);
+      if (this.host.isConnected && this.#needsPanels) {
+        panels.adoptHeaderPanelStyles(this.host);
+        this.services.requestRender();
+      }
+    },
+    missing: (retrying) => { if (!retrying) this.dismissUnavailablePanel(); },
+  });
   readonly #toolbarSheet: DataGridLazySheet;
+
+  get pendingPanelsLoad(): Promise<void> | undefined {
+    return this.#panelsPart.pending;
+  }
 
   get pendingToolbarLoad(): Promise<void> | undefined {
     return this.#toolbarSheet.pending;
@@ -65,14 +85,14 @@ export class DataGridHeader<Row> {
   }
 
   get #needsPanels(): boolean {
-    if (
-      this.host.withColumnsMenu ||
-      this.host.withColumnMenu ||
-      this.settings.filterId !== null ||
-      this.settings.menuId !== null
-    ) {
-      return true;
-    }
+    return this.host.withColumnsMenu || this.host.withColumnMenu || this.#panelOpen || this.#hasFilterableColumns;
+  }
+
+  get #panelOpen(): boolean {
+    return this.settings.filterId !== null || this.settings.menuId !== null;
+  }
+
+  get #hasFilterableColumns(): boolean {
     return this.model.memoize('hasFilterableColumns', [this.model.visibleColumns], () =>
       this.model.visibleColumns.some(({ column }) => column.filterable === true),
     );
@@ -87,30 +107,18 @@ export class DataGridHeader<Row> {
   }
 
   /** Lazily loads toolbar styles, column/columns menu, filter-panel templates and overlay routing. */
-  ensurePanels(): void {
+  ensurePanels(requested = false): void {
     this.#toolbarSheet.ensure();
-    if (!this.#needsPanels || !this.host.isConnected) return;
-    if (this.#panels) {
-      this.#panels.adoptHeaderPanelStyles(this.host);
-      return;
-    }
-    if (this.pendingPanelsLoad) return;
-    const load: Promise<void> = this.loadPanels()
-      .then(
-        (mod) => {
-          this.#panels = mod;
-          this.#overlayController ??= new mod.HeaderOverlayController<Row>(this);
-          if (this.host.isConnected && this.#needsPanels) {
-            mod.adoptHeaderPanelStyles(this.host);
-            this.services.requestRender();
-          }
-        },
-        () => this.dismissUnavailablePanel(),
-      )
-      .finally(() => {
-        if (this.pendingPanelsLoad === load) this.pendingPanelsLoad = undefined;
-      });
-    this.pendingPanelsLoad = load;
+    if (this.#panels && this.#needsPanels && this.host.isConnected) this.#panels.adoptHeaderPanelStyles(this.host);
+    this.#panelsPart.ensure(requested);
+  }
+
+  /** A reconnected grid asks for code that could not be loaded. */
+  disconnect(): void {
+    this.releaseOverlay();
+    this.closeColumnsMenu();
+    this.#panelsPart.renew();
+    this.#toolbarSheet.disconnect();
   }
 
   /** Closes a panel whose code could not be loaded and says so. Its button tries again. */
@@ -150,6 +158,7 @@ export class DataGridHeader<Row> {
     if (next !== null) {
       this.settings.chooserOpen = false;
       this.settings.menuId = null;
+      this.ensurePanels(true);
     }
   }
 
@@ -337,6 +346,9 @@ export class DataGridHeader<Row> {
               @focus=${() => {
                 this.cursor.row = -1;
                 this.cursor.column = position;
+                // Column drags and menus are not offered without their code, so this is their retry.
+                this.tracks.ensureGestures(true);
+                this.ensurePanels(true);
               }}
               @click=${(event: MouseEvent) => this.onHeaderClick(event, id)}
               @keydown=${(event: KeyboardEvent) =>

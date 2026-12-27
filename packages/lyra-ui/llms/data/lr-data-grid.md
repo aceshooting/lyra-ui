@@ -181,7 +181,7 @@ editing method and key works. Before then â€” or while neither property is set â
 inert: `startEditing()`, `undo()` and `redo()` return `false`, `pasteText()` and
 `copySelectedCells()` return `0`, `stopEditing()` returns `true`, and `canUndo`/`canRedo`/
 `editingCell` read `false`/`null`. A failed load emits `lr-editing-error` (`detail: null`, no platform text)
-once and leaves the grid read-only; clearing both properties and setting one again retries. A cell is editable when the grid sets `editable`, the row is a
+once and leaves the grid read-only; clearing both properties and setting one again, or connecting the grid again, retries. A cell is editable when the grid sets `editable`, the row is a
 root data row (nested tree rows, group, detail and footer rows stay read-only), the column has a
 `field` or `valueSetter`, and `column.editable` is not `false` (or its `(row) => boolean` callback
 returns `true`). With `editable`, other cells carry `aria-readonly="true"`.

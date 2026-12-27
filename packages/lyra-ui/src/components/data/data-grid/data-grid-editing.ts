@@ -448,9 +448,8 @@ export class DataGridEditingController<Row> {
   private commitCellValues(
     proposals: readonly Proposal[],
     source: DataGridEditSource,
-    isCutCurrent?: () => boolean,
+    isCurrent = this.captureModel(),
   ): { readonly outcome: 'committed' | 'vetoed' | 'empty'; readonly count: number } {
-    const data = this.host.data;
     const changes: Array<DataGridCellChange<Row> & { column: DataGridColumn<Row>; reverse: unknown }> = [];
     for (const proposal of proposals) {
       const original = this.rootRowForKey(proposal.rowKey);
@@ -462,16 +461,7 @@ export class DataGridEditingController<Row> {
       changes.push({ rowKey: proposal.rowKey, columnId: proposal.columnId, columnKey: proposal.columnId, row: original, previousValue, value: proposal.value, column,
         reverse: proposal.history ? proposal.history.reverse : previousValue });
     }
-    if (changes.length === 0 || isCutCurrent?.() === false) return { outcome: 'empty', count: 0 };
-    const { editable, rowKey, columns, ownerDocument } = this.host;
-    const isCurrent = () =>
-      this.host.isConnected &&
-      this.host.data === data &&
-      this.host.columns === columns &&
-      this.host.editable === editable &&
-      this.host.rowKey === rowKey &&
-      this.host.ownerDocument === ownerDocument &&
-      isCutCurrent?.() !== false;
+    if (changes.length === 0 || !isCurrent()) return { outcome: 'empty', count: 0 };
     const requested = this.kit.freezeSnapshot(changes.map(({ rowKey: key, columnId, columnKey, row, previousValue, value }) =>
       Object.freeze({ rowKey: key, columnId, columnKey, row, previousValue, value })));
     let committed: readonly DataGridCommittedCellChange<Row>[] = [];
@@ -479,7 +469,7 @@ export class DataGridEditingController<Row> {
       requestDetail: Object.freeze({ source, changes: requested }),
       emitRequest: (detail, init: { cancelable: true }) => this.access.emitEditRequest(detail, init),
       commit: () => {
-        // A listener that replaced the rows, disconnected the grid or turned editing off retired
+        // A listener that replaced or refreshed the rows, disconnected the grid or turned editing off retired
         // this proposal: it was computed from the earlier state.
         if (!isCurrent()) return;
         // Setters run only after the request is accepted, each on a copy, so a mutating setter
@@ -498,7 +488,7 @@ export class DataGridEditingController<Row> {
           } catch {
             next = undefined;
           }
-          if (isCutCurrent?.() === false) return;
+          if (!isCurrent()) return;
           if (next === null || (typeof next !== 'object' && typeof next !== 'function')) continue;
           replaced.set(change.row, next);
           applied.push(change);
@@ -510,7 +500,7 @@ export class DataGridEditingController<Row> {
         } catch {
           return;
         }
-        if (isCutCurrent?.() === false) return;
+        if (!isCurrent()) return;
         const inverse: Proposal[] = [];
         const nextChanges = applied.map(({ rowKey, columnId, columnKey, row, previousValue, value, column, reverse }) => {
           const nextRow = replaced.get(row)!;
@@ -551,21 +541,14 @@ export class DataGridEditingController<Row> {
   private commitCellTexts(
     targets: ReadonlyArray<CellTarget<Row> & { readonly text?: string; readonly value?: unknown }>,
     source: DataGridEditSource,
-    isCutCurrent?: () => boolean,
+    isCurrent = this.captureModel(),
   ): { readonly count: number; readonly rejected: readonly DataGridRejectedCellValue[] } {
-    const { data, columns, rowKey, editable } = this.host;
-    // Parsers, validators and `lr-cell-edit-invalid` listeners can replace the rows. The values
-    // were checked against these, so they never reach a replacement that reuses a key.
-    const isCurrent = (): boolean =>
-      this.host.data === data &&
-      this.host.columns === columns &&
-      this.host.rowKey === rowKey &&
-      this.host.editable === editable &&
-      isCutCurrent?.() !== false;
     const proposals: Proposal[] = [];
     const rejected: DataGridRejectedCellValue[] = [];
     const locale = this.access.locale();
     const decimal = source === 'paste' || source === 'editor' ? this.kit.localeDecimalMark(locale) : undefined;
+    // Parsers, validators and `lr-cell-edit-invalid` listeners can replace the rows or refresh them
+    // in place. The values were checked against the rows of now, so they never reach later ones.
     for (const { item, id, column, text, value: given } of targets) {
       if (!isCurrent()) return { count: 0, rejected: [] };
       if (!this.cellEditable(item.row, item.key, column)) continue;
@@ -581,7 +564,7 @@ export class DataGridEditingController<Row> {
       this.access.emitEditInvalid(Object.freeze({ source, rejected: this.kit.freezeSnapshot(rejected) }));
       if (!this.access.isMounting()) this.access.announce(rejected[0]!.message);
     }
-    const count = proposals.length > 0 && this.host.isConnected && isCurrent()
+    const count = proposals.length > 0 && isCurrent()
       ? this.commitCellValues(proposals, source, isCurrent).count : 0;
     return { count, rejected };
   }
@@ -864,17 +847,17 @@ export class DataGridEditingController<Row> {
     this.clearClickSuppression();
   }
 
-  private cutModelVersion = 0;
+  private modelVersion = 0;
 
   /** A caller may refresh the contents of its borrowed rows in place. */
-  invalidateCutModel(): void {
-    this.cutModelVersion += 1;
+  invalidateModel(): void {
+    this.modelVersion += 1;
   }
 
-  /** Disconnection drops the open editor, any drag, and pending cuts. */
+  /** Disconnection drops the open editor, any drag, and pending edits. */
   disconnect(): void {
     this.rowsCache = undefined;
-    this.invalidateCutModel();
+    this.invalidateModel();
     this.listenToDocument(undefined);
     this.editing = null;
     this.editorFocusPending = undefined;
@@ -965,11 +948,12 @@ export class DataGridEditingController<Row> {
     return rectangle.flat().filter(({ item, column }) => this.cellEditable(item.row, item.key, column));
   }
 
-  /** Cut keeps its original edit model even when formatting or copy listeners move the range. */
-  private captureCutModel(): () => boolean {
+  /** Whether the rows, columns and rules an edit was computed from are still those of the grid. A cut
+   *  captures them before formatting or copy listeners move the range. */
+  private captureModel(): () => boolean {
     const { data, columns, rowKey, ownerDocument } = this.host;
-    const version = this.cutModelVersion;
-    return () => this.cutModelVersion === version && this.host.isConnected && this.host.editable && this.host.data === data &&
+    const version = this.modelVersion;
+    return () => this.modelVersion === version && this.host.isConnected && this.host.editable && this.host.data === data &&
       this.host.columns === columns && this.host.rowKey === rowKey && this.host.ownerDocument === ownerDocument;
   }
 
@@ -1042,7 +1026,7 @@ export class DataGridEditingController<Row> {
       (this.hasRange() || this.host.selectedRows.length === 0)) {
       // The copy reaches the async clipboard directly, so it works whether or not the engine
       // dispatches a native copy event for a non-editable focused cell.
-      const currentCut = key === 'x' && editable ? this.captureCutModel() : undefined;
+      const currentCut = key === 'x' && editable ? this.captureModel() : undefined;
       const rectangle = this.rectangleCells();
       const matrix = this.copyMatrix(rectangle);
       if (!matrix.some((row) => row.length > 0)) return false;
@@ -1436,7 +1420,7 @@ export class DataGridEditingController<Row> {
       this.pasteClipboard(text, markup);
       return;
     }
-    const currentCut = event.type === 'cut' && this.host.editable ? this.captureCutModel() : undefined;
+    const currentCut = event.type === 'cut' && this.host.editable ? this.captureModel() : undefined;
     const rectangle = this.rectangleCells();
     const matrix = this.copyMatrix(rectangle);
     if (matrix.length === 0) return;

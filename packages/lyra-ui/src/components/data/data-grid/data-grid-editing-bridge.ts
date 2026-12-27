@@ -86,7 +86,7 @@ export class DataGridEditingBridge<Row> {
   pendingLoad?: Promise<void>;
   /** The limit that the last paste exceeded, until another paste is accepted. */
   private pasteLimit?: number;
-  /** Report a failed import once. Retry after both editable and cell-selection turn off and one turns on again. */
+  /** Report a failed import once. Retry after both editable and cell-selection turn off and one turns on again, and after a reconnect. */
   #attempted = false;
 
   constructor(
@@ -165,6 +165,7 @@ export class DataGridEditingBridge<Row> {
   }
 
   disconnect(): void {
+    this.#attempted = false;
     this.controller?.disconnect();
   }
 
@@ -173,7 +174,7 @@ export class DataGridEditingBridge<Row> {
   }
 
   invalidateCutModel(): void {
-    this.controller?.invalidateCutModel();
+    this.controller?.invalidateModel();
   }
 
   reconcile(): void {

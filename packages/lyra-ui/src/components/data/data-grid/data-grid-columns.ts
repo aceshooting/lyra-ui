@@ -21,6 +21,7 @@ import {
   type ColumnDragSession,
 } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridScroll, GridFocus, GridColumnState } from './data-grid-projection.js';
+import { DataGridLazyPart } from './data-grid-lazy-part.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 
 const HEADER_CONTROL_SELECTOR =
@@ -59,10 +60,32 @@ export class DataGridColumns<Row> {
   ) {}
 
   #gestures?: DataGridColumnGestures<Row>;
+  private readonly loadGestures = (): Promise<typeof import('./data-grid-column-gestures.js')> => import('./data-grid-column-gestures.js');
   #resizeAriaValues?: typeof columnResizeAriaValuesFn;
-  pendingGesturesLoad?: Promise<void>;
+  /** The code of column resizing and dragging, needed only while one of them is on. */
+  readonly #gesturesPart = new DataGridLazyPart({
+    load: () => this.loadGestures(),
+    connected: () => this.host.isConnected,
+    features: () => [this.hasResizableColumns, this.hasMovableColumns],
+    arrived: ({ DataGridColumnGestures, columnResizeAriaValues }) => {
+      this.#resizeAriaValues = columnResizeAriaValues;
+      const gestures = (this.#gestures ??= new DataGridColumnGestures<Row>(
+        this.host, this.services, this.settings, this.model, this, GESTURE_UTILS,
+      ));
+      this.#earlyResize?.(this.host.isConnected);
+      // One at a time: a listener of the first resize can take the grid out, which drops the rest.
+      while (this.#earlyKeys.length > 0) this.#earlyKeys.shift()!(gestures);
+      if (this.host.isConnected) this.services.requestRender();
+    },
+    missing: () => {
+      this.#earlyResize?.(false);
+      this.#earlyKeys.length = 0;
+    },
+  });
   /** A resize pressed before its code arrived; `true` applies it, `false` drops it. */
   #earlyResize?: (apply: boolean) => void;
+  /** Resize keys pressed before the gestures arrive; a grid that leaves the document drops them. */
+  readonly #earlyKeys: Array<(gestures: DataGridColumnGestures<Row>) => void> = [];
 
   /** Whether a column can be dragged now; a native drag cannot be started later. */
   get canDrag(): boolean {
@@ -97,31 +120,13 @@ export class DataGridColumns<Row> {
     );
   }
 
+  get pendingGesturesLoad(): Promise<void> | undefined {
+    return this.#gesturesPart.pending;
+  }
+
   /** Lazily loads column resize/drag gestures only when resizing or reordering is enabled. */
-  ensureGestures(): void {
-    if (!this.hasResizableColumns && !this.hasMovableColumns) return;
-    if (this.#gestures || this.pendingGesturesLoad || !this.host.isConnected) return;
-    const load: Promise<void> = import('./data-grid-column-gestures.js')
-      .then(
-        ({ DataGridColumnGestures, columnResizeAriaValues }) => {
-          this.#resizeAriaValues = columnResizeAriaValues;
-          this.#gestures ??= new DataGridColumnGestures<Row>(
-            this.host,
-            this.services,
-            this.settings,
-            this.model,
-            this,
-            GESTURE_UTILS,
-          );
-          this.#earlyResize?.(this.host.isConnected);
-          if (this.host.isConnected) this.services.requestRender();
-        },
-        () => this.#earlyResize?.(false),
-      )
-      .finally(() => {
-        if (this.pendingGesturesLoad === load) this.pendingGesturesLoad = undefined;
-      });
-    this.pendingGesturesLoad = load;
+  ensureGestures(requested = false): void {
+    this.#gesturesPart.ensure(requested);
   }
 
   resizeAriaValues(now: number, min: number, max: number): { readonly min: number; readonly max: number; readonly now: number } {
@@ -608,7 +613,9 @@ export class DataGridColumns<Row> {
   #holdResize(event: PointerEvent, id: string): void {
     const handle = event.currentTarget as HTMLElement;
     const owner = handle.ownerDocument.defaultView;
-    if (event.button !== 0 || !owner || !this.pendingGesturesLoad) return;
+    if (event.button !== 0 || !owner) return;
+    this.ensureGestures(true);
+    if (!this.pendingGesturesLoad) return;
     this.#earlyResize?.(false);
     event.preventDefault();
     const { button, clientX, pointerId } = event;
@@ -643,7 +650,20 @@ export class DataGridColumns<Row> {
 
   onResizeKey(event: KeyboardEvent, id: string, fromHandle = false): void {
     if (this.#gestures) this.#gestures.onResizeKey(event, id, fromHandle);
-    else void this.pendingGesturesLoad?.then(() => this.#gestures?.onResizeKey(event, id, fromHandle));
+    else this.#holdKey(event, id, fromHandle);
+  }
+
+  /** Claims a resize key at once, while its default can still be prevented. */
+  #holdKey(event: KeyboardEvent, id: string, fromHandle: boolean): void {
+    if (!this.canResize(id) || shouldIgnoreNavigationKey(event)) return;
+    const { key } = event;
+    const claims = key === 'ArrowLeft' || key === 'ArrowRight' || (fromHandle && (key === 'Enter' || key === 'Home' ||
+      (key === 'End' && this.model.columnIndex.get(id)!.column.maxWidth !== undefined)));
+    if (!claims) return;
+    this.ensureGestures(true);
+    if (!this.pendingGesturesLoad) return;
+    event.preventDefault();
+    this.#earlyKeys.push((gestures) => gestures.onResizeKey(event, id, fromHandle, true));
   }
 
   /** The render binds a separator's value from the stored or declared width, or a 7rem estimate.
@@ -654,8 +674,15 @@ export class DataGridColumns<Row> {
     this.#gestures.syncResizeHandleValues();
   }
 
+  /** Drops what waits for the gestures. A reconnected grid asks for code that could not be loaded. */
+  disconnect(): void {
+    this.cancelResize();
+    this.#gesturesPart.renew();
+  }
+
   cancelResize(): void {
     this.#earlyResize?.(false);
+    this.#earlyKeys.length = 0;
     this.#gestures?.cancelResize();
   }
 

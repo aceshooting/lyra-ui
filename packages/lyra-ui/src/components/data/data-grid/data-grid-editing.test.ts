@@ -265,6 +265,40 @@ describe('data-grid editing', () => {
     });
   }
 
+  const refreshes = {
+    'a value is parsed': 'parse', 'a rejected cell is reported': 'lr-cell-edit-invalid', 'the edit is requested': 'lr-cell-edit-request',
+  } as const;
+  for (const [when, trigger] of Object.entries(refreshes)) {
+    it(`does not paste over a row that is refreshed in place while ${when}`, async () => {
+      let parsing: (() => void) | undefined;
+      const element = await editableGrid({ columns: columns.map((column) => column.field === 'qty'
+        ? { ...column, parseValue: (text: string) => { parsing?.(); return Number(text); }, validate: (value: unknown) => Number.isFinite(value) || 'Number needed' }
+        : column) });
+      await focusByKeyboard(cell(element, 0, 0));
+      const row = element.data[0]!;
+      const refresh = (): void => { parsing = undefined; row.name = 'Fresh'; element.requestUpdate(); };
+      if (trigger === 'parse') parsing = refresh;
+      else element.addEventListener(trigger, refresh, { once: true });
+      let committed = 0;
+      element.addEventListener('lr-cell-edit', () => { committed += 1; });
+      expect(element.pasteText('Stale\tnot a number')).to.equal(0);
+      expect([row.name, element.data[0]!.name, committed, element.canUndo]).to.deep.equal(['Fresh', 'Fresh', 0, false]);
+      // The refresh only ends the paste that was under way.
+      expect(element.pasteText('Next')).to.equal(1);
+      expect(element.data[0]!.name).to.equal('Next');
+    });
+  }
+
+  it('does not undo over a row that is refreshed in place while the undo is requested', async () => {
+    const element = await editableGrid();
+    await focusByKeyboard(cell(element, 0, 0));
+    expect(element.pasteText('Edited')).to.equal(1);
+    const row = element.data[0]!;
+    element.addEventListener('lr-cell-edit-request', () => { row.name = 'Fresh'; element.requestUpdate(); }, { once: true });
+    expect(element.undo()).to.equal(false);
+    expect(element.data[0]!.name).to.equal('Fresh');
+  });
+
   it('keeps row identity without rowKey so selection survives an edit', async () => {
     const element = await dataGrid<Item>(html`
       <lr-data-grid label="Parts" editable selectable="multiple" .columns=${columns} .data=${items()}></lr-data-grid>

@@ -1,3 +1,4 @@
+import { DataGridLazyPart } from './data-grid-lazy-part.js';
 import type { PropertyValues } from 'lit';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
 import { clipboardWriteFailure, clipboardWriteSuccess } from '../../../internal/clipboard.js';
@@ -567,7 +568,20 @@ export interface DataGridSelectionAccess<Row> {
 /** Lazily loads `DataGridSelection` only when row selection, trees, details, or grouping are active. */
 export class DataGridSelectionBridge<Row> implements DataGridSelectionAccess<Row> {
   #impl?: DataGridSelection<Row>;
-  #pendingLoad?: Promise<void>;
+  readonly #part = new DataGridLazyPart({
+    load: () => this.loadSelection(),
+    connected: () => this.host.isConnected,
+    features: () => [
+      this.model.selectionEnabled,
+      this.host.childRows !== null,
+      this.host.rowDetail !== null,
+      normalizedGroupBy(this.host.groupBy).length > 0,
+    ],
+    arrived: ({ DataGridSelection }) => {
+      this.#impl ??= new DataGridSelection<Row>(this.host, this.services, this.model);
+      if (this.host.isConnected) this.services.requestRender();
+    },
+  });
 
   constructor(
     private readonly host: GridHost<Row>,
@@ -584,8 +598,8 @@ export class DataGridSelectionBridge<Row> implements DataGridSelectionAccess<Row
       return;
     }
     const version = this.model.displayVersion;
-    this.ensure();
-    void this.#pendingLoad?.then(() => {
+    this.#part.ensure(true);
+    void this.#part.pending?.then(() => {
       if (!this.host.isConnected) return;
       if (this.#impl && this.model.displayVersion === version) action(this.#impl);
       else this.services.requestRender();
@@ -593,32 +607,15 @@ export class DataGridSelectionBridge<Row> implements DataGridSelectionAccess<Row
   }
 
   get pendingLoad(): Promise<void> | undefined {
-    return this.#pendingLoad;
+    return this.#part.pending;
   }
 
-  get #needed(): boolean {
-    return (
-      this.model.selectionEnabled ||
-      this.host.childRows !== null ||
-      this.host.rowDetail !== null ||
-      normalizedGroupBy(this.host.groupBy).length > 0
-    );
+  disconnect(): void {
+    this.#part.renew();
   }
 
   ensure(): void {
-    if (!this.#needed || this.#impl || this.#pendingLoad || !this.host.isConnected) return;
-    const load: Promise<void> = this.loadSelection()
-      .then(
-        ({ DataGridSelection }) => {
-          this.#impl ??= new DataGridSelection<Row>(this.host, this.services, this.model);
-          if (this.host.isConnected && this.#needed) this.services.requestRender();
-        },
-        () => undefined,
-      )
-      .finally(() => {
-        if (this.#pendingLoad === load) this.#pendingLoad = undefined;
-      });
-    this.#pendingLoad = load;
+    this.#part.ensure();
   }
 
   canSelect(row: Row): boolean {

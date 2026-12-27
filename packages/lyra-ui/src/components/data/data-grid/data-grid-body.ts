@@ -26,6 +26,7 @@ import {
 } from './data-grid-support.js';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
 import { pageDetail, type GridHost, type DataGridProjection, type GridScroll, type GridServices, type GridFocus } from './data-grid-projection.js';
+import { DataGridLazyPart } from './data-grid-lazy-part.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 import type { DataGridColumns } from './data-grid-columns.js';
 import type { DataGridSelectionAccess } from './data-grid-io.js';
@@ -136,25 +137,46 @@ export class DataGridBody<Row> {
   #poolSize = 0;
   readonly #cellHandles = new Map<string, TrackedCellHandle>();
   #renderGroupRowImpl?: typeof renderGroupRowFn;
-  pendingGroupingLoad?: Promise<void>;
+  private readonly loadGrouping = (): Promise<typeof import('./data-grid-grouping.js')> => import('./data-grid-grouping.js');
+  /** The grouping and aggregation code, needed only while `groupBy` is active. */
+  readonly #grouping = new DataGridLazyPart({
+    load: () => this.loadGrouping(),
+    connected: () => this.host.isConnected,
+    features: () => [normalizedGroupBy(this.host.groupBy).length > 0],
+    arrived: ({ renderGroupRow }) => {
+      this.#renderGroupRowImpl = renderGroupRow;
+      if (this.host.isConnected && normalizedGroupBy(this.host.groupBy).length > 0) this.services.requestRender();
+    },
+  });
   #renderErrorRowImpl?: typeof renderErrorRowFn;
   #adoptErrorStylesImpl?: typeof adoptErrorStateStylesFn;
-  pendingErrorLoad?: Promise<void>;
+  private readonly loadErrorState = (): Promise<typeof import('./data-grid-error-state.js')> => import('./data-grid-error-state.js');
+  /** The full error row, needed only while `error` is set. */
+  readonly #errorState = new DataGridLazyPart({
+    load: () => this.loadErrorState(),
+    connected: () => this.host.isConnected,
+    features: () => [this.host.error],
+    arrived: ({ adoptErrorStateStyles, renderErrorRow }) => {
+      this.#renderErrorRowImpl = renderErrorRow;
+      this.#adoptErrorStylesImpl = adoptErrorStateStyles;
+      if (this.host.isConnected && this.host.error) this.services.requestRender();
+    },
+  });
   readonly #pagerSheet: DataGridLazySheet;
   #fastPool?: DataGridFastPool<Row>;
   #usingFastPool = false;
 
   /** Lazily loads grouping, pager styles, or error-row chunks when their features are active. */
   ensureChunks(): void {
-    this.ensureGrouping();
-    this.ensureErrorState();
+    this.#grouping.ensure();
+    this.#errorState.ensure();
     this.#pagerSheet.ensure();
   }
 
   get pendingLoads(): readonly Promise<void>[] {
     const loads: Promise<void>[] = [];
-    if (this.pendingGroupingLoad) loads.push(this.pendingGroupingLoad);
-    if (this.pendingErrorLoad) loads.push(this.pendingErrorLoad);
+    if (this.#grouping.pending) loads.push(this.#grouping.pending);
+    if (this.#errorState.pending) loads.push(this.#errorState.pending);
     if (this.#pagerSheet.pending) loads.push(this.#pagerSheet.pending);
     return loads;
   }
@@ -164,24 +186,6 @@ export class DataGridBody<Row> {
       this.#adoptErrorStylesImpl(css, this.host);
     }
     this.#pagerSheet.adopt();
-  }
-
-  /** Lazily loads the error-row renderer only when `error` is set. */
-  ensureErrorState(): void {
-    if (!this.host.error || this.#renderErrorRowImpl || this.pendingErrorLoad || !this.host.isConnected) return;
-    const load: Promise<void> = import('./data-grid-error-state.js')
-      .then(
-        ({ adoptErrorStateStyles, renderErrorRow }) => {
-          this.#renderErrorRowImpl = renderErrorRow;
-          this.#adoptErrorStylesImpl = adoptErrorStateStyles;
-          if (this.host.isConnected && this.host.error) this.services.requestRender();
-        },
-        () => undefined,
-      )
-      .finally(() => {
-        if (this.pendingErrorLoad === load) this.pendingErrorLoad = undefined;
-      });
-    this.pendingErrorLoad = load;
   }
 
   #getFastPool(): DataGridFastPool<Row> {
@@ -198,6 +202,9 @@ export class DataGridBody<Row> {
   }
 
   detach(): void {
+    this.#grouping.renew();
+    this.#errorState.renew();
+    this.#pagerSheet.disconnect();
     this.#poolSize = 0;
     this.#cellHandles.clear();
     this.#usingFastPool = false;
@@ -253,24 +260,6 @@ export class DataGridBody<Row> {
     if (!this.#canUseFastPool(range)) return false;
     this.#getFastPool().sync(layer, range, (index) => this.viewport.displayOffset(index), true);
     return true;
-  }
-
-  /** Lazily loads the grouping & aggregation chunk only when `groupBy` is active. */
-  ensureGrouping(): void {
-    if (normalizedGroupBy(this.host.groupBy).length === 0) return;
-    if (this.#renderGroupRowImpl || this.pendingGroupingLoad || !this.host.isConnected) return;
-    const load: Promise<void> = import('./data-grid-grouping.js').then(
-      ({ renderGroupRow }) => {
-        this.#renderGroupRowImpl = renderGroupRow;
-        if (this.host.isConnected && normalizedGroupBy(this.host.groupBy).length > 0) {
-          this.services.requestRender();
-        }
-      },
-      () => undefined,
-    ).finally(() => {
-      if (this.pendingGroupingLoad === load) this.pendingGroupingLoad = undefined;
-    });
-    this.pendingGroupingLoad = load;
   }
 
   /** Patches one mounted plain-text cell in O(1) without running a full body template diff. */
@@ -520,7 +509,7 @@ export class DataGridBody<Row> {
     pooled?: GroupRowPoolPosition,
   ): TemplateResult | typeof nothing {
     if (!this.#renderGroupRowImpl) {
-      this.ensureGrouping();
+      this.#grouping.ensure();
       // Also what a server render and a failed module load show.
       return html`<div part="group-row" role="row" aria-rowindex=${ariaRowIndex} aria-level=${item.depth + 1} ?data-virtual-pooled=${pooled !== undefined} style=${styleMap(pooled ? { transform: `translate3d(0, ${pooled.visualY}px, 0)` } : {})}><div part="group-value" role="gridcell" aria-colspan=${this.model.ariaColumnCount}>${safeText(item.value)}</div></div>`;
     }
@@ -552,7 +541,7 @@ export class DataGridBody<Row> {
     if (this.host.error && !this.host.loading) {
       this.#usingFastPool = false;
       if (!this.#renderErrorRowImpl) {
-        this.ensureErrorState();
+        this.#errorState.ensure();
         // Also what a server render and a failed module load show.
         return html`<div role="row" aria-rowindex="2" part="error-row"><div part="error-cell" role="gridcell" aria-colspan=${this.model.ariaColumnCount}>${this.host.errorHeading ?? this.services.localize('tableLoadFailed')}</div></div>`;
       }

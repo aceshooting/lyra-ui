@@ -156,6 +156,8 @@ export class DataGridColumnGestures<Row> {
     const { minimum, maximum } = this.tracks.boundsFor(
       this.model.columnIndex.get(session.columnId)!.column,
     );
+    // First, so that a listener of the change that takes the grid out gets the width restored.
+    session.moved = true;
     this.tracks.setColumnWidth(
       session.columnId,
       columnResizePointerWidth(
@@ -169,7 +171,6 @@ export class DataGridColumnGestures<Row> {
       true,
       false,
     );
-    session.moved = true;
   }
 
   #takeResizeSession(event: PointerEvent): ResizeSession | undefined {
@@ -240,10 +241,11 @@ export class DataGridColumnGestures<Row> {
     this.#restoreResizeSession(session, true);
   }
 
-  onResizeKey(event: KeyboardEvent, id: string, fromHandle = false): void {
+  /** `claimed` marks a key that was held, and its default prevented, until this code arrived. */
+  onResizeKey(event: KeyboardEvent, id: string, fromHandle = false, claimed = false): void {
     const entry = this.model.columnIndex.get(id);
     if (!entry || !this.tracks.canResize(id)) return;
-    if (this.utils.shouldIgnoreNavigationKey(event)) return;
+    if (!claimed && this.utils.shouldIgnoreNavigationKey(event)) return;
     const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
     const jump =
       fromHandle &&

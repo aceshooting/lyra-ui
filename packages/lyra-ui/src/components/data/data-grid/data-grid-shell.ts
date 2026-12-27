@@ -220,6 +220,8 @@ export function connectDataGrid<Row>(
     deps.bodyView.resume();
     deps.viewport.resume();
     deps.headerView.closeColumnsMenu();
+    // Without an update either: code that could not be loaded before gets another try.
+    ensureDataGridLazyChunks(deps);
   }
   deps.serverLoader.connect();
   // The next update loads the editing module, or re-attaches its listeners after a move.
@@ -332,12 +334,12 @@ export function nextVisibleColumnMap<Row>(
 export function disconnectDataGrid<Row>(deps: DataGridShellDeps<Row>): void {
   deps.cells.focusCellGeneration += 1;
   deps.clipboard.invalidate();
-  deps.headerView.releaseOverlay();
+  deps.headerView.disconnect();
   deps.serverLoader.disconnect();
-  deps.tracks.cancelResize();
+  deps.tracks.disconnect();
+  deps.selection.disconnect();
   deps.resetOverlayState();
   deps.editing.disconnect();
-  deps.headerView.closeColumnsMenu();
   deps.tracks.dragSession = undefined;
   deps.viewport.pendingVirtualScroll = undefined;
   deps.viewport.detach();

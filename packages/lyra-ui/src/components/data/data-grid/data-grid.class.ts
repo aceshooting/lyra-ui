@@ -208,7 +208,8 @@ import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_clear, LYRA_DEFA
  * @event lr-export-error - `exportDataAsCsv()` could not start its download. Frozen detail:
  *   `{ format: 'csv', error }`; the localized `exportFailed` text is announced.
  * @event lr-editing-error - The on-demand editing module failed to load. `detail: null`; the grid
- *   stays read-only until `editable` and `cellSelection` are both cleared and one is set again.
+ *   stays read-only until `editable` and `cellSelection` are both cleared and one is set again, or
+ *   until the grid is connected again.
  * @event lr-data-error - Fired when a server request rejects; prior rows remain rendered. Does
  *   NOT set `error` itself -- `error` is a separate, host-controlled property (see `@slot error`),
  *   so a consumer that wants this rejection to replace the row content with the built-in
