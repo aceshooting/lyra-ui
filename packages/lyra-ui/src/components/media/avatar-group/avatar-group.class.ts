@@ -462,7 +462,7 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
   }
 
   private onSlotChange = (e: Event): void => {
-    this.onSlotChangeFromSlot(e.target as HTMLSlotElement);
+    this.onSlotChangeFromSlot(e.currentTarget as HTMLSlotElement);
   };
 
   /**

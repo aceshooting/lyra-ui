@@ -1026,7 +1026,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   private onTriggerSlotChange = (event: Event): void => {
     this.syncNamedTriggerMode();
-    const slot = event.target as HTMLSlotElement;
+    const slot = event.currentTarget as HTMLSlotElement;
     this.slottedTriggerElement = slot.assignedElements({ flatten: true })[0] as HTMLElement | undefined;
     this.syncInteractionTrigger();
   };

@@ -340,7 +340,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   }
 
   private onSlotChange = (e: Event): void => {
-    const elements = (e.target as HTMLSlotElement).assignedElements({
+    const elements = (e.currentTarget as HTMLSlotElement).assignedElements({
       flatten: true,
     });
     this.slottedCount = elements.length;

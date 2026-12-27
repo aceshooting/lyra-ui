@@ -431,7 +431,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   };
 
   private onSlotChange = (e: Event): void => {
-    this.onSlotChangeFromSlot(e.target as HTMLSlotElement);
+    this.onSlotChangeFromSlot(e.currentTarget as HTMLSlotElement);
   };
 
   /**

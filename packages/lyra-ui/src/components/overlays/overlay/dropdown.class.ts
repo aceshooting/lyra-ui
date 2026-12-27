@@ -335,7 +335,7 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   }
 
   private onContentSlotChange = (event: Event): void => {
-    this.collectConsumerMenuFromSlot(event.target as HTMLSlotElement);
+    this.collectConsumerMenuFromSlot(event.currentTarget as HTMLSlotElement);
   };
 
   /**

@@ -757,7 +757,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   // assigned element. Split into a thin event wrapper plus a slot-taking method so `firstUpdated()`
   // can call the latter directly against the `@query`-bound slot -- see `collectInitialSlotAssignment`.
   private onDetailsSlotChange = (e: Event): void => {
-    this.syncDetailsSlot(e.target as HTMLSlotElement);
+    this.syncDetailsSlot(e.currentTarget as HTMLSlotElement);
   };
 
   private syncDetailsSlot(slot: HTMLSlotElement): void {
@@ -882,7 +882,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
 
   private onLabelSlotChange = (event: Event): void => {
     this.labelTextObserver.bind();
-    this.syncSlottedLabel(event.target as HTMLSlotElement);
+    this.syncSlottedLabel(event.currentTarget as HTMLSlotElement);
   };
 
   private onForwardedLabelSlotChange = (event: Event): void => {
@@ -893,7 +893,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   };
 
   private onSubmenuSlotChange = (e: Event): void => {
-    this.syncSubmenuSlot(e.target as HTMLSlotElement);
+    this.syncSubmenuSlot(e.currentTarget as HTMLSlotElement);
   };
 
   private syncSubmenuSlot(submenuSlot: HTMLSlotElement): void {

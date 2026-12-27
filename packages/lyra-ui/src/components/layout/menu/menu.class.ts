@@ -780,7 +780,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   };
 
   private onItemsSlotChange = (e: Event): void => {
-    this.syncItemsFromSlot(e.target as HTMLSlotElement);
+    this.syncItemsFromSlot(e.currentTarget as HTMLSlotElement);
   };
 
   private syncItemsFromSlot(slot: HTMLSlotElement, reconnect = false): void {

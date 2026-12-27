@@ -547,7 +547,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   }
 
   #handleSlotChange = (event: Event): void => {
-    this.#bindPanelsFromSlot(event.target as HTMLSlotElement);
+    this.#bindPanelsFromSlot(event.currentTarget as HTMLSlotElement);
   };
 
   #bindPanelsFromSlot(slot: HTMLSlotElement): void {

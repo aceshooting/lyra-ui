@@ -601,7 +601,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   }
 
   private onHeaderSlotChange = (e: Event): void => {
-    const slot = e.target as HTMLSlotElement;
+    const slot = e.currentTarget as HTMLSlotElement;
     // A slot change can arrive while hydration completes; the header is read right after it.
     this.updateBrowserDerivedState(() => this.syncHeaderSlot(slot.assignedElements({ flatten: true })));
   };

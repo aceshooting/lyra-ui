@@ -1167,7 +1167,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   }
 
   private onTriggerSlotChange = (event: Event): void => {
-    this.collectTriggerFromSlot(event.target as HTMLSlotElement);
+    this.collectTriggerFromSlot(event.currentTarget as HTMLSlotElement);
   };
 
   private collectTriggerFromSlot(slot: HTMLSlotElement): void {

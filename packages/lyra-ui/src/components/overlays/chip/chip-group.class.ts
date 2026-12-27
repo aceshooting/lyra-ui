@@ -648,7 +648,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   }
 
   private onSlotChange = (e: Event): void => {
-    const slot = e.target as HTMLSlotElement;
+    const slot = e.currentTarget as HTMLSlotElement;
     this.updateBrowserDerivedState(() => {
       if (!this.isConnected) return;
       const children = slot.assignedElements({ flatten: true });
