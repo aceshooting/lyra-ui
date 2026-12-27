@@ -241,10 +241,7 @@ describe('lr-highlight-layer', () => {
   });
 
   it('bounds accepted items at 10,000, silently dropping the rest', async () => {
-    // Empty rects keep each item's node footprint minimal, so the shared cross-component
-    // collection-snapshot budget (a stricter, generic 50,000-node ceiling applied to every
-    // `ownedCollectionProperties` entry before this component's own setter ever runs) does not
-    // clip the list before snapshotItems()'s own 10,000-item cap gets a chance to.
+    // Empty rects keep the list below the value budget, so only the item limit applies.
     const many: HighlightLayerItem[] = Array.from({ length: 10_005 }, (_unused, index) => ({
       id: `item-${index}`,
       rects: [],

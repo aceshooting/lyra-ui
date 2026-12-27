@@ -1,15 +1,13 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
-import { HIGHLIGHT_TONES } from '../../../internal/highlight-collection.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
+import { snapshotHighlightItems, type HighlightLayerItem } from './highlight-layer-items.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraHighlightTone, HighlightActivateDetail } from '../../../internal/document-anchors.js';
+import type { HighlightActivateDetail } from '../../../internal/document-anchors.js';
 import { styles } from './highlight-layer.styles.js';
 import { maxPairedAnimationEndMs } from './highlight-layer-timing.js';
-import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { isInertInComposedTree, resolveListMove } from '../../../internal/list-navigation.js';
@@ -30,73 +28,11 @@ import { LYRA_DEFAULT_highlightLayerLabel } from '../../../internal/default-stri
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
-export interface HighlightLayerItem {
-  readonly id: string;
-  /** Each rect uses percentages of the overlay box. The origin is the physical top-left;
-   * x/width use its width and y/height use its height. For example, x: 25 starts a quarter
-   * of the way from the left. One item may span multiple rects. Only the first 1,000
-   * positions are read, and invalid coordinates and negative sizes are omitted. */
-  readonly rects: readonly Readonly<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }>[];
-  readonly label?: string;
-  readonly tone?: LyraHighlightTone;
-}
+export type { HighlightLayerItem };
 
-const MAX_ITEMS = 10_000;
-/** Rectangle positions read per item. */
-const MAX_ITEM_RECTS = 1_000;
 /** Minimum time the reduced-motion flash cue stays visible when there is no animation to follow. */
 const FLASH_HOLD_MS = 600;
 const VIEWPORT_LENGTH_UNIT = /\d(?:[sdl]?v[whib]|[sdl]?v(?:min|max)|cq(?:[whib]|min|max))\b/i;
-
-function readOwnItemField(candidate: object, key: 'label' | 'tone'): unknown {
-  const descriptor = getOwnDataDescriptor(candidate, key);
-  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
-}
-
-/** Projects the owned-collection snapshot of `items`: frozen arrays and records of own data
- * properties only, so no read below can run caller code or throw. */
-function snapshotItems(value: unknown, onLimit: () => void): readonly HighlightLayerItem[] {
-  if (!isRuntimeArray(value)) return Object.freeze([]);
-  const output: HighlightLayerItem[] = [];
-  const seenIds = new Set<string>();
-  const length = Math.min(value.length, MAX_ITEMS);
-  if (value.length > length) onLimit();
-  for (let index = 0; index < length; index += 1) {
-    const candidate: unknown = value[index];
-    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
-    const rawId = (candidate as { id?: unknown }).id;
-    if (typeof rawId !== 'string') continue;
-    const id = rawId.trim();
-    if (id.length === 0 || seenIds.has(id)) continue;
-    const rawRects = (candidate as { rects?: unknown }).rects;
-    if (!Array.isArray(rawRects)) continue;
-    seenIds.add(id);
-    const rects: SafePercentRect[] = [];
-    const rectCount = Math.min(rawRects.length, MAX_ITEM_RECTS);
-    if (rawRects.length > rectCount) onLimit();
-    for (let rectIndex = 0; rectIndex < rectCount; rectIndex += 1) {
-      const rect = sanitizePercentRect(rawRects[rectIndex]);
-      if (rect === undefined) continue;
-      rects.push(Object.freeze(rect));
-    }
-    // Only the documented fields survive: caller extras and invalid tones/labels never reach the
-    // published snapshot or the rendered state attributes.
-    const label = readOwnItemField(candidate, 'label');
-    const tone = readOwnItemField(candidate, 'tone');
-    output.push(Object.freeze({
-      id,
-      rects: Object.freeze(rects),
-      ...(typeof tone === 'string' && (HIGHLIGHT_TONES as readonly string[]).includes(tone) ? { tone: tone as LyraHighlightTone } : {}),
-      ...(typeof label === 'string' ? { label } : {}),
-    }));
-  }
-  return Object.freeze(output);
-}
 
 export interface LyraHighlightLayerEventMap {
   'lr-highlight-activate': CustomEvent<HighlightActivateDetail>;
@@ -156,34 +92,43 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     highlightWithLabel: LYRA_DEFAULT_highlightWithLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
-  protected static override collectionSupport = collectionSupport;
-
-  protected static override readonly ownedCollectionProperties = Object.freeze([
-    'items',
-  ]);
-
   static override styles = [LyraElement.styles, styles];
 
 
   private _items: readonly HighlightLayerItem[] = Object.freeze([]);
   private limitReached = false;
+  /** The list `items` was last copied from. */
+  private itemsSource?: WeakRef<object>;
   /** Highlight records in caller reading order. IDs are trimmed and must be nonempty; the first
    * record for an ID is retained and blank or later duplicate records are ignored. */
   @property({ attribute: false })
   get items(): readonly HighlightLayerItem[] { return this._items; }
   set items(value: readonly HighlightLayerItem[]) {
     const previous = this._items;
-    this.limitReached = false;
-    this._items = snapshotItems(value, () => { this.limitReached = true; });
+    const source: unknown = value;
+    // Renderers assign the same list again on every render; only a new list is a change.
+    if (source === previous || (typeof source === 'object' && source !== null && source === this.itemsSource?.deref())) return;
+    const current = this.itemsSource = typeof source === 'object' && source !== null ? new WeakRef(source) : undefined;
+    const { items, truncated, read } = snapshotHighlightItems(source, this.ownerDocument?.defaultView);
+    // Reading a proxied list can assign a newer one, which stays.
+    if (this.itemsSource !== current) return;
+    this._items = items;
+    this.limitReached = truncated;
+    if (DEV_DIAGNOSTICS && read !== undefined) {
+      devWarnOnce(
+        collectionTruncationWarningKey(this.localName, 'items'),
+        `<${this.localName}>: 'items' was read up to position ${read}; an assignment keeps at most 10000 items and 50000 values.`,
+      );
+    }
     this.requestUpdate('items', previous);
   }
   /** Read-only: whether the latest `items` assignment lost highlights or rectangles to a limit: more
    *  than 10,000 items, more than 1,000 `rects` positions in one item, or more than 50,000 values in
-   *  total. Also true when an item could not be copied. Records dropped for an invalid ID or
+   *  total. Also true when an item could not be read. Records dropped for an invalid ID or
    *  coordinates do not set it by themselves, but the limits count positions before invalid records
    *  are dropped: an invalid rectangle after 1,000 valid ones still sets it. */
   get itemsTruncated(): boolean {
-    return this.limitReached || publicCollectionTruncation(this, 'items') !== undefined;
+    return this.limitReached;
   }
   /** Domain identity of the currently active highlight. */
   @property({ attribute: 'active-highlight-id' }) activeHighlightId: string | null = null;

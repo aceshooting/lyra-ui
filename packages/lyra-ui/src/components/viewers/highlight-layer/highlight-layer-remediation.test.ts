@@ -46,6 +46,70 @@ describe('lr-highlight-layer remediation', () => {
     expect(el.itemsTruncated, 'cleared').to.equal(false);
   });
 
+  it('cuts a very long rectangle list without losing the highlight or the ones after it', async () => {
+    const rect = { x: 1, y: 1, width: 1, height: 1 };
+    const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer></lr-highlight-layer>`);
+    const distinct = (length: number) => Array.from({ length }, (_, index) => ({ ...rect, x: index % 90 }));
+    for (const [name, rects] of [['distinct', distinct(60_000)], ['shared', Array.from({ length: 10_001 }, () => rect)]] as const) {
+      el.items = [{ id: 'huge', rects }, { id: 'next', rects: [rect] }];
+      expect(el.items.map((item) => [item.id, item.rects.length]), name).to.deep.equal([['huge', 1_000], ['next', 1]]);
+      expect(el.itemsTruncated, name).to.equal(true);
+    }
+    el.items = [{ id: ' ', rects: distinct(60_000) }, { id: 'valid', rects: [rect] }];
+    expect(el.items.map((item) => item.id), 'after an invalid item').to.deep.equal(['valid']);
+    expect(el.itemsTruncated, 'an invalid item is no loss').to.equal(false);
+    // Nine lists of 1,000 rectangles fit in the value budget; the tenth is cut where it ends.
+    expectDevWarning(collectionTruncationWarningKey(el.localName, 'items'));
+    el.items = Array.from({ length: 12 }, (_, index) => ({ id: `list-${index}`, rects: distinct(1_000) }));
+    expect(el.items.length, 'lists within the budget').to.equal(10);
+    expect(el.items[8]!.rects.length).to.equal(1_000);
+    expect(el.items[9]!.rects.length).to.be.within(900, 999);
+    expect(el.itemsTruncated, 'lists over the budget').to.equal(true);
+    // Rectangles used again count once per position, which also bounds what is drawn.
+    const list = distinct(1_000);
+    const sharing = (length: number) => Array.from({ length }, (_, index) => ({ id: `item-${index}`, rects: list }));
+    el.items = sharing(40);
+    expect([el.items.length, el.itemsTruncated], 'one shared list').to.deep.equal([40, false]);
+    el.items = sharing(5_000);
+    expect(el.items.reduce((sum, item) => sum + item.rects.length, 0), 'rectangles to draw').to.be.within(40_000, 50_000);
+    expect(el.itemsTruncated, 'a shared list over the budget').to.equal(true);
+    el.items = [];
+  });
+
+  it('does not report a loss for input that holds no highlight', async () => {
+    const rect = { x: 1, y: 1, width: 1, height: 1 };
+    const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
+    const rects = Array.from({ length: 10_001 }, () => rect);
+    const inputs: Record<string, [unknown, number]> = {
+      object: [Object.fromEntries(rects.map((_, index) => [`k${index}`, 1])), 0],
+      map: [new Map(rects.map((_, index) => [index, index])), 0],
+      set: [new Set(rects.map((_, index) => index)), 0],
+      'repeated id': [[{ id: 'a', rects: [rect] }, { id: 'a', rects }], 1],
+    };
+    for (const [name, [input, kept]] of Object.entries(inputs)) {
+      el.items = input as HighlightLayerItem[];
+      expect(el.items.length, name).to.equal(kept);
+      expect(el.itemsTruncated, name).to.equal(false);
+    }
+    const hostile = Object.defineProperty({ rects: [rect] }, 'id', { enumerable: true, get: () => 'x' });
+    el.items = [hostile, ITEMS[0]] as HighlightLayerItem[];
+    expect([el.items.length, el.itemsTruncated], 'an item that cannot be read').to.deep.equal([1, true]);
+  });
+
+  it('accepts DOMRect geometry and keeps the newest list a proxied one assigns while it is read', async () => {
+    const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer></lr-highlight-layer>`);
+    el.items = [{ id: 'native', rects: [new DOMRect(1, 2, 3, 4)] }];
+    expect(el.items[0]!.rects[0]).to.deep.equal({ x: 1, y: 2, width: 3, height: 4 });
+    let assigned = false;
+    el.items = new Proxy([ITEMS[1]!], {
+      getOwnPropertyDescriptor(target, key) {
+        if (!assigned) { assigned = true; el.items = [ITEMS[0]!]; }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    expect(el.items.map((item) => item.id)).to.deep.equal(['a']);
+  });
+
   it('keeps the snapshot and flash on identity reassignment and clears the flash on replacement or disconnect', async () => {
     const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .items=${ITEMS}></lr-highlight-layer>`);
     const snapshot = el.items;

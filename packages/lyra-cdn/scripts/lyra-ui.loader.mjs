@@ -105,7 +105,7 @@ async function loadInto(doc) {
 
   let outcome;
   let refused = false;
-  const onViolation = (event) => { refused ||= (event.effectiveDirective ?? event.violatedDirective).startsWith('script-src'); };
+  const onViolation = (event) => { refused ||= String(event.effectiveDirective || event.violatedDirective || '').startsWith('script-src'); };
   doc.addEventListener('securitypolicyviolation', onViolation);
   const script = doc.createElementNS('http://www.w3.org/1999/xhtml', 'script');
   try {
