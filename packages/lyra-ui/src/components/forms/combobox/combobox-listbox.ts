@@ -292,7 +292,7 @@ export class ComboboxListbox {
   #dismissOnFocusExit(): void {
     this.restoreFocus = false;
     this.commitDraft();
-    void this.host.hide();
+    if (!this.popup.opening) void this.host.hide();
   }
 
   /** Allow Tab to move between the trigger and retry or custom error content without dismissal. */

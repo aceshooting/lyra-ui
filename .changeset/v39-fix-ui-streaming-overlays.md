@@ -59,3 +59,4 @@
 - When a popup or dialog closes while a text tooltip is open below it, the focus goes to the next popup or, if the opener was removed, near its old place. Before, it could be lost.
 - The focus return after a popup or dialog has closed no longer takes the focus from a third-party modal, or from the trigger of a popup, that opened in the meantime.
 - `lr-tooltip`, `lr-popover` and `lr-help`: when the pointer leaves the trigger, or keyboard focus that opens them moves away, during `lr-show`, they close again. Before, they could stay open.
+- `lr-select`, `lr-combobox` and `lr-locale-picker`: when a listener of `lr-show` moves the focus away, the list still opens. Before, that blur closed it again.

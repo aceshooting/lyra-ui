@@ -1116,7 +1116,7 @@ export class LyraSelect<
   private onTriggerBlur = (event: FocusEvent): void => {
     if (!isLiveDisabled(this)) this.touched = true;
     if (this.open) this.life.restoreFocusOnClose = false;
-    void this.hide();
+    if (!this.life.popupController.opening) void this.hide();
     relayNativeEvent(this, event);
   };
 

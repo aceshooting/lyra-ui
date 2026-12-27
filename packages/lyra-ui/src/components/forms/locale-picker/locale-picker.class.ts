@@ -1089,7 +1089,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     if (!isLiveDisabled(this)) this.touched = true;
     // Update interaction synchronously to match native :user-invalid timing on blur.
     this.syncValidityStates();
-    this.hide();
+    if (!this.popupController.opening) this.hide();
     relayNativeEvent(this, event);
   };
   private onTriggerFocus = (event: FocusEvent): void => {

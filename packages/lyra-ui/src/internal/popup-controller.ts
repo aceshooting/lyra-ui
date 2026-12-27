@@ -49,6 +49,8 @@ export function emitPopupEvent(host: object, name: string, cancelable: boolean):
 export class PopupController {
   /** True while the current update's open transition was cancelled by a listener. */
   vetoed = false;
+  /** True while `lr-show` is dispatched: a blur that its listener causes does not ask to close. */
+  opening = false;
   private token = 0;
   private readonly waiters = new PopupTransitionWaiters<PopupLifecycleEvent>();
   private readonly pointer: DocumentPointerListener;
@@ -89,7 +91,9 @@ export class PopupController {
    * released. Returns whether the transition was cancelled.
    */
   announce(open: boolean, flip: () => void): boolean {
+    this.opening = open;
     this.vetoed = this.options.emit?.(open ? 'lr-show' : 'lr-hide', true) ?? false;
+    this.opening = false;
     if (this.vetoed) {
       flip();
       this.waiters.resolve(open ? 'lr-after-show' : 'lr-after-hide');

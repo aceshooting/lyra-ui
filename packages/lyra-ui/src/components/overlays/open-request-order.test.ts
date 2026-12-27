@@ -6,15 +6,19 @@ import '../lr-accordion.js';
 import '../lr-accordion-item.js';
 import '../lr-activity-feed.js';
 import '../lr-color-picker.js';
+import '../lr-combobox.js';
 import '../lr-context-menu.js';
 import '../lr-date-input.js';
 import '../lr-details.js';
 import '../lr-dock-panel.js';
 import '../lr-dropdown.js';
 import '../lr-help.js';
+import '../lr-locale-picker.js';
 import '../lr-menu-item.js';
+import '../lr-option.js';
 import '../lr-popover.js';
 import '../lr-responsive-panel.js';
+import '../lr-select.js';
 import '../lr-task-list.js';
 import '../lr-thinking-panel.js';
 import '../lr-time-input.js';
@@ -283,6 +287,32 @@ describe('the last request of a listener decides', () => {
       await aTimeout(80);
       expect([el['open'], ...seen]).to.deep.equal([false, 'lr-show', 'lr-hide', 'lr-after-hide']);
       expect(document.activeElement === other, 'focus stays where the listener put it').to.equal(true);
+    });
+  }
+
+  const lists: Readonly<Record<string, TemplateResult>> = {
+    'lr-select': html`<lr-select label="Pick"><lr-option value="a">Alpha</lr-option></lr-select>`,
+    'lr-combobox': html`<lr-combobox label="Pick"><lr-option value="a">Alpha</lr-option></lr-combobox>`,
+    'lr-locale-picker': html`<lr-locale-picker label="Language" .locales=${['en', 'de']}></lr-locale-picker>`,
+  };
+  for (const [name, markup] of Object.entries(lists)) {
+    it(`${name}: focus that a listener of lr-show moves away does not stop the opening, a later blur closes`, async () => {
+      const home = await fixture<HTMLElement>(html`<div><button id="other">Other</button>${markup}</div>`);
+      const el = home.querySelector<Subject>(name)!, other = home.querySelector<HTMLElement>('#other')!;
+      await settle(el);
+      const seen: string[] = [];
+      for (const type of ['lr-show', 'lr-after-show', 'lr-hide']) el.addEventListener(type, () => seen.push(type));
+      el.addEventListener('lr-show', () => { other.focus(); }, { once: true });
+      el.focus();
+      show(el);
+      await waitUntil(() => seen.includes('lr-after-show'), 'the opening completes');
+      await settle(el);
+      expect([el['open'], ...seen]).to.deep.equal([true, 'lr-show', 'lr-after-show']);
+      expect(document.activeElement === other, 'focus stays where the listener put it').to.equal(true);
+      el.focus();
+      other.focus();
+      await settle(el);
+      expect([el['open'], ...seen]).to.deep.equal([false, 'lr-show', 'lr-after-show', 'lr-hide']);
     });
   }
 
