@@ -77,7 +77,7 @@ Editing engines stay in `@aceshooting/lyra-docs`; `@aceshooting/lyra-ui` keeps t
 
 ### First version (experimental, `<lr-xlsx-editor>`)
 
-Implemented, except for the round trip on real workbooks:
+Implemented, except for the round trip on workbooks saved by Excel:
 
 - Change cell values and write only the changed cells back into the original file, so that parts the editor
   does not understand survive the round trip: sheets, formulas, shared strings, data types, styles, merges and
@@ -85,8 +85,12 @@ Implemented, except for the round trip on real workbooks:
 - Follow the `<lr-docx-editor>` security and persistence model: host-owned fetch and storage, explicit byte, row
   and cell ceilings, and the revision-receipt save flow.
 - Edit with a formula bar, range selection, copy, cut and paste, undo and redo, and switch between sheets.
-- Use only permissively licensed code, and prove the round trip on real multi-sheet workbooks before release. The
-  tests so far use hand-written workbooks; files saved by Excel or LibreOffice are still to be checked.
+- Use only permissively licensed code, and prove the round trip on real multi-sheet workbooks before release.
+  - **Done for LibreOffice 24.2:** five workbooks (`.xlsx`, `.xlsm` and `.xltx`; one with 5,000 rows) were opened, edited,
+    saved and reopened. LibreOffice then found formulas, styles, merges, charts, conditional formats, a pivot table,
+    notes, validation, names, filters, protection and hidden sheets unchanged, apart from recalculated results. Undoing all edits returned the
+    original bytes.
+  - **Not covered yet:** files saved by Excel, frozen panes, and editing a cell with mixed character formatting.
 
 ### Later increments
 

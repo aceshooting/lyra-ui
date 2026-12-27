@@ -25,14 +25,17 @@ npx --package @aceshooting/lyra-ui@39 lyra-ui-migrate --origin=lyra-v38 --check 
 ```
 
 The [migration reference](../migration.md#migrating-from-lyra-38-to-lyra-39---originlyra-v38) lists every
-name. Three things need your attention:
+name. `--check` keeps failing until each reported place has a `lyra-migrate-reviewed` comment, which every report
+spells out. Three things need your attention:
 
 - **Renamed attributes and properties** such as `show-handle` keep working until 41.0.0. Removed events do
   not: an old listener is never called, so its `preventDefault()` silently stops protecting anything.
 - **The tool keeps old defaults.** Where the attribute is missing it adds `streaming-render="plain"`,
   `links="off"`, `protocol="legacy"` or `appearance="filled-outlined"`. Remove what you do not need: the new
   defaults render Markdown while it streams, make safe document links usable through `lr-link-activate`,
-  speak the public MCP Apps protocol and match the look of `lr-input`.
+  speak the public MCP Apps protocol and match the look of `lr-input`. If any scanned file reaches such an
+  element through a variable, the tool adds nothing for that tag and reports `MAPPING_REVIEW_BLOCKED` at each
+  place. Add the attribute there yourself if you want the earlier behavior.
 - **It does not add `without-images="false"`** to `lr-agent-workspace`, whose built-in messages no longer load
   images. Add it only if you trust the messages.
 
@@ -102,6 +105,9 @@ inner element without importing it, it stays empty and **no error appears**. Lis
 ```bash
 npx lyra-ui check-usage --check-imports src
 ```
+
+An import anywhere in the scanned files counts for all of them. If your application has several pages or loads parts
+on demand, run the command for the files of each one.
 
 For example, a page that got `<lr-badge>` through `lr-entity-card`:
 

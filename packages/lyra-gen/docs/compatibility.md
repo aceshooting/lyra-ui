@@ -157,7 +157,8 @@ release notes when migrating. Lyra UI's own version does not determine the compa
 
 ### From 2.x to 3.x
 
-- `<lr-gen-view>` has no default catalog: set `catalog`.
+- `<lr-gen-view>` has no default catalog: set `catalog`. Reading `catalog` of a new element gives `undefined`, and
+  TypeScript reports code that passes it on. Import `initialCatalog` from `@aceshooting/lyra-gen/catalog.js` instead.
 - `lr-gen-error` reports failures only, with `{ diagnostics }`. Warnings about a view that renders moved
   to `lr-gen-warning` with `{ diagnostics, isolated }`, and `rejected` is gone. A listener that still
   tests `event.detail.rejected` finds `undefined` and treats a failure as a warning: remove the test,

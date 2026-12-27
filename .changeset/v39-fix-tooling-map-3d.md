@@ -8,6 +8,10 @@
 
 `lyra-ui-migrate` finds more old uses. For every `--origin=lyra-v*`, a JSX or Svelte binding with a lowercase name, such as `<lr-table rows={records} />`, is matched against the properties too. `--origin=lyra-v38` also reports removed slots, deprecated types imported from a registration entry or a family entry, and `<lr-agent-workspace>` without `without-images`. Names imported from `all.js` or `ssr/all.js` are checked like names from the package root. Text in the CSS comments of `css` templates stays as it is.
 
+`npx lyra-ui check-usage` accepts `onlr-change` and the other event attributes in JSX and Svelte, and `ref` and `key` in Vue templates; it reported them as unknown attributes.
+
+`lyra-ui-migrate --origin=lyra-v38` reports each `dataSource`, `graphSource` and `ingestionSource` whose `query()` now receives `pageNumber`, counted from 1.
+
 `npx lyra-ui check-usage --check-imports` knows what a family import such as `components/forms` registers. `all.js` no longer hides a missing import of another package, such as `<lr-live-chat>`, and `autoloader.js` counts only when the file uses its `start()`, `startLoader()` or `discover()`, or re-exports one of them. A dynamic import alone does not start it. `components/layout` also counts for the controls that it registers for `lr-filter-bar`, such as `<lr-select>`, and a script tag for `lyra.js` no longer counts, because that file registers nothing.
 
 `registrations.json` no longer says that `lr-menu-item.js` registers `<lr-menu>`; the new optional field `unregistered` names such tags. `integrations` now lists every published module that registers elements without being a component's own entry, such as `lr-agent-workspace-core.js`, not only three of them.

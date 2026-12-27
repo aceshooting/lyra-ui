@@ -10623,6 +10623,11 @@
         },
         {
           "tag": "lr-document-library",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-document-library",
           "property": "sourcePageNumber",
           "attribute": "source-page-number",
           "former": "sourcePage",
@@ -10667,6 +10672,11 @@
         },
         {
           "tag": "lr-eval-dataset",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-eval-dataset",
           "property": "sourcePageNumber",
           "attribute": "source-page-number",
           "former": "sourcePage",
@@ -10674,6 +10684,11 @@
             "source-page"
           ],
           "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-eval-result",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
         },
         {
           "tag": "lr-eval-result",
@@ -10702,6 +10717,11 @@
         },
         {
           "tag": "lr-flow-canvas",
+          "property": "graphSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-flow-canvas",
           "property": "sourcePageNumber",
           "attribute": "source-page-number",
           "former": "sourcePage",
@@ -10709,6 +10729,11 @@
             "source-page"
           ],
           "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-graph",
+          "property": "graphSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
         },
         {
           "tag": "lr-graph",
@@ -10728,6 +10753,11 @@
         },
         {
           "tag": "lr-ingestion-queue",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-ingestion-queue",
           "property": "sourcePageNumber",
           "attribute": "source-page-number",
           "former": "sourcePage",
@@ -10743,6 +10773,11 @@
         },
         {
           "tag": "lr-knowledge-base",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-knowledge-base",
           "property": "sourcePageNumber",
           "attribute": "source-page-number",
           "former": "sourcePage",
@@ -10750,6 +10785,21 @@
             "source-page"
           ],
           "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-knowledge-base-admin",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-knowledge-base-admin",
+          "property": "ingestionSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-knowledge-graph-explorer",
+          "property": "graphSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
         },
         {
           "tag": "lr-knowledge-graph-explorer",
@@ -10823,6 +10873,11 @@
         },
         {
           "tag": "lr-neighbor-list",
+          "property": "graphSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-neighbor-list",
           "property": "sourcePageNumber",
           "attribute": "source-page-number",
           "former": "sourcePage",
@@ -10890,6 +10945,11 @@
             "type"
           ],
           "summary": "type is always 'text', and is no longer reflected; an assigned value is ignored, with a development warning when it differs. passwordToggle, passwordVisible and the password icon slots and parts exist on lr-input only. keypad, keypadCommit, mask, formatValue, parseValue and noSpinButtons are also gone. LyraRecurrenceInput no longer extends LyraInput, so instanceof LyraInput is now false."
+        },
+        {
+          "tag": "lr-retrieval-results",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
         },
         {
           "tag": "lr-retrieval-results",
@@ -10966,6 +11026,11 @@
         },
         {
           "tag": "lr-test-results",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
+        },
+        {
+          "tag": "lr-test-results",
           "property": "sourcePageNumber",
           "attribute": "source-page-number",
           "former": "sourcePage",
@@ -10973,6 +11038,11 @@
             "source-page"
           ],
           "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-thread-list",
+          "property": "dataSource",
+          "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
         },
         {
           "tag": "lr-thread-list",

@@ -7406,5 +7406,117 @@
     "reports": [
       "RENAME_CONFLICT_REVIEW:error-text"
     ]
+  },
+  {
+    "entry": "propertyChanges lr-document-library dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-document-library .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-document-library>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-eval-dataset dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-eval-dataset .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-eval-dataset>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-eval-result dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-eval-result .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-eval-result>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-flow-canvas graphSource",
+    "syntax": "lit",
+    "input": "html`<lr-flow-canvas .graphSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-flow-canvas>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:graphSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-graph graphSource",
+    "syntax": "lit",
+    "input": "html`<lr-graph .graphSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-graph>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:graphSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-ingestion-queue dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-ingestion-queue .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-ingestion-queue>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-knowledge-base dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-knowledge-base .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-knowledge-base>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-knowledge-base-admin dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-knowledge-base-admin .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-knowledge-base-admin>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-knowledge-base-admin ingestionSource",
+    "syntax": "lit",
+    "input": "html`<lr-knowledge-base-admin .ingestionSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-knowledge-base-admin>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:ingestionSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-knowledge-graph-explorer graphSource",
+    "syntax": "lit",
+    "input": "html`<lr-knowledge-graph-explorer .graphSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-knowledge-graph-explorer>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:graphSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-neighbor-list graphSource",
+    "syntax": "lit",
+    "input": "html`<lr-neighbor-list .graphSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-neighbor-list>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:graphSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-retrieval-results dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-retrieval-results .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-retrieval-results>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-test-results dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-test-results .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-test-results>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-thread-list dataSource",
+    "syntax": "lit",
+    "input": "html`<lr-thread-list .dataSource=${{ query: ({ page, pageSize }) => load(page, pageSize) }}></lr-thread-list>`;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:dataSource"
+    ]
   }
 ]

@@ -969,6 +969,9 @@ export function scanMarkupTags(text, file) {
   return tags;
 }
 
+/** Vue reads these from the template and sets no attribute. */
+const VUE_BUILTIN_ATTRIBUTES = new Set(['key', 'ref']);
+
 function isFrameworkOrGlobalAttribute(rawName, isJsx) {
   if (/^[.@:#*([]/.test(rawName)) return true;
   if (rawName.includes(':')) return true;
@@ -1189,6 +1192,8 @@ export function checkUsage(targets, options = {}) {
     const relFile = relative(cwd, file).replaceAll('\\', '/');
     const ext = extname(file).toLowerCase();
     const isJsx = ext === '.tsx' || ext === '.jsx';
+    // React 19 and Svelte 5 bind a custom event as `onlr-change={...}`; in HTML that attribute does nothing.
+    const bindsOnEvents = isJsx || ext === '.svelte';
 
     if (checkImports) {
       const imports = collectRegisteredTagsFromSource(text, file, catalog);
@@ -1255,8 +1260,10 @@ export function checkUsage(targets, options = {}) {
           }
           continue;
         }
-        if (rawName.startsWith('@') || rawName.startsWith('on:')) {
-          const eventName = (rawName.startsWith('@') ? rawName.slice(1) : rawName.slice(3)).toLowerCase();
+        const eventPrefix = ['@', 'on:', ...(bindsOnEvents ? ['on'] : [])].find((prefix) =>
+          rawName.startsWith(prefix === 'on' ? 'onlr-' : prefix));
+        if (eventPrefix) {
+          const eventName = rawName.slice(eventPrefix.length).toLowerCase();
           const eventDeprecation = eventName ? element.deprecatedEvents.get(eventName) : undefined;
           if (eventDeprecation) {
             findings.push({
@@ -1294,6 +1301,7 @@ export function checkUsage(targets, options = {}) {
           }
         }
         if (isFrameworkOrGlobalAttribute(normalized, isJsx)) continue;
+        if (ext === '.vue' && VUE_BUILTIN_ATTRIBUTES.has(normalized)) continue;
         const lower = normalized.toLowerCase();
         const isKnown =
           element.attributes.has(lower) ||

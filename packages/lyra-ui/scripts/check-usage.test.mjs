@@ -89,6 +89,21 @@ test('flags unknown <lr-*> tags and unknown attributes while allowing valid HTML
   assert.match(report.findings[3].message, /Did you mean "disabled"\?/);
 });
 
+test('accepts the event and reference forms of React, Svelte and Vue, and only there', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-framework-forms-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, 'app.tsx'), 'export const app = <lr-input onlr-change={save} label="Name" />;\n');
+  writeFileSync(join(cwd, 'app.svelte'), '<lr-input onlr-change={save} label="Name"></lr-input>\n');
+  writeFileSync(join(cwd, 'app.vue'), '<template><lr-input ref="field" key="name" @lr-change="save"></lr-input></template>\n');
+  writeFileSync(join(cwd, 'page.html'), '<lr-input onlr-change="save()" ref="field"></lr-input>\n');
+
+  const report = checkUsage(['app.tsx', 'app.svelte', 'app.vue', 'page.html'], { cwd });
+  assert.deepEqual(
+    report.findings.map((f) => [f.file, f.rule, f.attribute]),
+    [['page.html', 'unknown-attribute', 'onlr-change'], ['page.html', 'unknown-attribute', 'ref']],
+  );
+});
+
 test('reports deprecated tags and attributes from component-metadata.json', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-deprecated-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
