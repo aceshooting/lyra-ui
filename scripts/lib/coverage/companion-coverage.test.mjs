@@ -125,6 +125,41 @@ test('the browser is served the instrumented source and dumps its own scripts on
   }]);
 });
 
+test('a late script uses its transformed response when Chromium stops before returning its source', async (context) => {
+  const root = await fixture(context);
+  const file = join(root, 'packages/sample/.test-output/src/late.js');
+  const built = "import './dep.js';\nrun();\n";
+  await write(file, built);
+  const served = built.replace('./dep.js', '/packages/sample/src/dep.ts');
+  const path = '/packages/sample/src/late.ts';
+  const url = `http://localhost${path}?v=1`;
+  const functions = [block('', [0, served.length, 1], [served.indexOf('run'), served.length - 1, 0])];
+  const entry = { url, functions };
+  const page = { coverage: { stopJSCoverage: async () => [entry] } };
+  const stopped = [];
+  const launcher = { getPage: () => page, stopSession: async (id) => stopped.push(id) };
+  const output = join(root, 'coverage/browser-v8');
+  const { plugins } = withNativeCoverage({ browsers: [launcher], plugins: [] }, {
+    repoRoot: root, directory: 'sample', build: '.test-output/src', output,
+  });
+  const plugin = plugins[0];
+  assert.equal(plugin.serve({ path }).body, built);
+  plugin.fileParsed?.({ path, href: url, body: served });
+  plugin.fileParsed?.({ path, href: `${url}0`, body: built });
+  await launcher.stopSession('late');
+  const [dump] = await readdir(output);
+  const { result } = JSON.parse(await readFile(join(output, dump), 'utf8'));
+  assert.deepEqual(result, [{
+    url: pathToFileURL(file).href,
+    functions: [block('', [0, built.length, 1], [built.indexOf('run'), built.length - 1, 0])],
+  }]);
+
+  entry.url = `${url}1`;
+  await assert.rejects(launcher.stopSession('missing'), /source.*late\.ts\?v=11/u);
+  assert.deepEqual(await readdir(output), [dump], 'no incomplete dump is written');
+  assert.deepEqual(stopped, ['late', 'missing']);
+});
+
 test('a line counts as covered only when it ran and none of its branches was skipped', () => {
   const at = (line) => ({ start: { line, column: 0 }, end: { line, column: 9 } });
   const map = libCoverage.createCoverageMap({ '/a.ts': {
