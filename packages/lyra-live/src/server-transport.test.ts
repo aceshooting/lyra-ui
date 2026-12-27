@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
+import { settled } from '../test/fake-connector.js';
 import { LiveTransportError, serverTransport } from './server-transport.js';
 import type { LiveCatalogSource, LiveSendRequest } from './transports.js';
 import type { LiveWireEvent } from './types.js';
@@ -285,7 +286,7 @@ test('serverTransport suppresses post-abort dashboard events, settles already-ab
   ].join('');
   const transport = serverTransport({
     url: BASE,
-    catalog: liveDashboardCatalog,
+    catalog: async () => { await settled(); return liveDashboardCatalog; },
     fetch: (async (input: string | URL | Request) => {
       const target = String(input);
       if (target.endsWith('/config')) return Response.json(config({ dashboardValidation: 'client' }));
@@ -293,7 +294,10 @@ test('serverTransport suppresses post-abort dashboard events, settles already-ab
         controller.abort();
         throw new DOMException('aborted', 'AbortError');
       }
-      return chunked(body, 64);
+      // A server awaiting the dashboard verdict keeps the turn open while the catalog loads.
+      return new Response(new ReadableStream<Uint8Array>({
+        start(stream) { stream.enqueue(encoder.encode(body)); },
+      }));
     }) as typeof fetch,
   });
   const events = await collect(transport.send(request(), controller.signal));
