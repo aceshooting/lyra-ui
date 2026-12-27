@@ -2,7 +2,7 @@ import type {
   OverlayStackActivationOptions,
   OverlayStackHandle,
 } from './overlay-stack.js';
-import { activateOverlayStack } from './overlay-stack.js';
+import { activateNonmodalStackEntry } from './overlay-stack.js';
 import { acquireOpenOverlayAncestors } from './open-overlay-ancestors.js';
 
 export type NonmodalOverlayActivationOptions = Omit<
@@ -24,7 +24,7 @@ export type OverlayHandle = OverlayStackHandle;
  */
 export function activateNonmodalOverlay(options: NonmodalOverlayActivationOptions): OverlayHandle {
   let releaseAncestors: (() => void) | undefined;
-  return activateOverlayStack({
+  return activateNonmodalStackEntry({
     ...options,
     modal: false,
     trapFocus: false,

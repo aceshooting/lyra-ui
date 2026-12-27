@@ -88,6 +88,7 @@ export interface OverlayStackActivationOptions {
 
 interface OverlayEntry {
   options: OverlayStackActivationOptions;
+  trapTab?: typeof handleTab;
   restoreFocusTo: OverlayStackRestoreFocusTarget;
   active: boolean;
   registered: boolean;
@@ -439,7 +440,7 @@ function handleTab(entry: OverlayEntry, event: KeyboardEvent): void {
 function nearestTrappingEntryBelowTop(state: OverlayDocumentState): OverlayEntry | undefined {
   for (let index = state.stack.length - 2; index >= 0; index -= 1) {
     const entry = state.stack[index];
-    if (entry && entry.options.trapFocus !== false) return entry;
+    if (entry?.trapTab) return entry;
   }
   return undefined;
 }
@@ -531,8 +532,8 @@ function createState(doc: Document): OverlayDocumentState {
       event.preventDefault();
       entry.options.onEscape();
     } else if (event.key === 'Tab') {
-      if (entry.options.trapFocus !== false) {
-        handleTab(entry, event);
+      if (entry.trapTab) {
+        entry.trapTab(entry, event);
         return;
       }
       entry.options.onTab?.();
@@ -547,7 +548,7 @@ function createState(doc: Document): OverlayDocumentState {
         (!nativeModal || composedContains(nativeModal, trappingPanel)) &&
         entryContainsFocus(trapping, trappingPanel)
       ) {
-        handleTab(trapping, event);
+        trapping.trapTab?.(trapping, event);
       }
     }
   };
@@ -938,7 +939,7 @@ function restoreEntryFocus(
     // Focus already sits on a connected, focusable control outside the closing overlay (an
     // outside click or a synchronous close-listener focus move). Never yank it back; only a
     // surviving focus-trapping overlay beneath reclaims focus that lies outside its trap.
-    if (next?.options.trapFocus) focusEntry(next, true);
+    if (next?.trapTab) focusEntry(next, true);
     return 'preserved';
   }
   const target = resolveRestoreFocusTarget(entry);
@@ -1024,7 +1025,7 @@ function deactivateActiveEntry(
   if (!next) return { release: deferredResourceRelease, outcome: 'none' };
   if (heldFocus) {
     focusEntry(next);
-  } else if (next.options.trapFocus) {
+  } else if (next.trapTab) {
     const doc = entry.state.document;
     const active = activeFocusFromHost(entry.options.host);
     if (!entry.options.host.isConnected || (active && active !== doc.body && active !== doc.documentElement)) {
@@ -1056,6 +1057,18 @@ function panelHoldsFocus(entry: OverlayEntry): boolean {
  * visual stack depth, and focus return are recomputed as entries move.
  */
 export function activateOverlayStack(options: OverlayStackActivationOptions): OverlayStackHandle {
+  return activateEntry(options, options.trapFocus !== false ? handleTab : undefined);
+}
+
+/** Leave the Tab traversal code out of bundles that only register nonmodal popups. A popup
+ *  above a modal still hands Tab to that modal's own trap in the shared stack. */
+export function activateNonmodalStackEntry(
+  options: OverlayStackActivationOptions & { modal: false; trapFocus: false },
+): OverlayStackHandle {
+  return activateEntry(options);
+}
+
+function activateEntry(options: OverlayStackActivationOptions, trapTab?: typeof handleTab): OverlayStackHandle {
   cancelDeferredFocusReturn(options.host);
   const previous = hostEntries.get(options.host);
   const inheritedReturnTarget = previous?.active ? previous.restoreFocusTo : undefined;
@@ -1068,6 +1081,7 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
   const captured = active && typeof (active as HTMLElement).focus === 'function' ? (active as HTMLElement) : null;
   const entry = {} as OverlayEntry;
   entry.options = options;
+  entry.trapTab = trapTab;
   entry.restoreFocusTo =
     options.restoreFocusTo !== undefined ? options.restoreFocusTo : (inheritedReturnTarget ?? captured);
   // A surface that presented itself first already moved focus, so its recorded opener wins.

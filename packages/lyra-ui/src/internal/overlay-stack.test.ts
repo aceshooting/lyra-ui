@@ -1,4 +1,7 @@
 import { expect, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../test/wtr-focus.js';
+import { activateNonmodalOverlay } from './nonmodal-overlay-manager.js';
 import { deepActiveElementIn as deepActiveElement } from './active-element.js';
 import {
   activateOverlayStack,
@@ -135,6 +138,40 @@ describe('overlay-stack modified keyboard navigation', () => {
     } finally {
       handle.deactivate({ restoreFocus: false });
       host.remove();
+    }
+  });
+
+  it('lets a nonmodal popup pass Tab to the trap that contains the focus', async () => {
+    const modal = createPanelHost();
+    const popup = createPanelHost();
+    let tabs = 0;
+    const modalHandle = activateOverlayStack({
+      host: modal.host,
+      panel: () => modal.panel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    let popupHandle: OverlayStackHandle | undefined;
+    try {
+      await focusByKeyboard(modal.last, modal.panel);
+      popupHandle = activateNonmodalOverlay({
+        host: popup.host,
+        panel: () => popup.panel,
+        onEscape: () => undefined,
+        onTab: () => { tabs += 1; },
+      });
+      await sendKeys({ press: 'Tab' });
+      expect(tabs).to.equal(1);
+      expect(deepActiveElement(document) === modal.first).to.equal(true);
+      await sendKeys({ press: 'Shift+Tab' });
+      expect(tabs).to.equal(2);
+      expect(deepActiveElement(document) === modal.last).to.equal(true);
+    } finally {
+      popupHandle?.deactivate({ restoreFocus: false });
+      modalHandle.deactivate({ restoreFocus: false });
+      popup.host.remove();
+      modal.host.remove();
     }
   });
 
