@@ -168,7 +168,7 @@ The handler and the browser transport add both tools themselves; tool names `ren
 | Option | Purpose |
 | --- | --- |
 | `providers` | id → `{ connector, models, label?, efforts?, defaultModel?, defaultEffort?, preset?, baseUrl?, dataLeavesHost? }`; `models` is a list of ids (or `{ id, label, efforts?, tags? }`) or `'list'`. `defaultEffort` may name an effort of the provider's `efforts` or of any static model (any effort for `'list'`); it is preselected only for models offering it. May be `{}` when `tools` is set: a tools-only server |
-| `defaultProvider` | provider used when a request names none; default the first |
+| `defaultProvider` | provider used when a request names none; default the first one with a usable id that lists its models or has a model with a usable id |
 | `tools` | host tools for the model and for `POST {base}/tools` |
 | `catalog`, `system`, `surfaceId` | dashboard catalog; system prompt (default `buildLiveSystemPrompt(catalog)`); view surface (default `live`) |
 | `authorize(request, signal)` | runs before any body read; only `true` admits |

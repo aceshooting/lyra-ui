@@ -321,6 +321,29 @@ describe('lr-live-chat history reads', () => {
     await waitFor(element, '[part~="history-open"]');
     return element;
   }
+  for (const [mode, stored, same] of [
+    ['server', ['hosted', 'hosted'], true], ['server', ['byok'], false], ['server', ['hosted', 'byok'], false],
+    ['browser', ['byok'], true], ['browser', ['hosted'], false],
+  ] as const) {
+    it(`${same ? 'keeps' : 'replaces'} the id of a conversation with ${stored.join(' and ')} turns in ${mode} mode`, async () => {
+      const store = memoryStore([summary('stored-0001', stored[0])], stored.map(kind => ({ ...record('stored-0001'), mode: kind })));
+      const transport = fakeTransport({ mode, config: serverConfig(MODELS), turns: [[{ type: 'text', text: 'More' }, doneEvent('Q', 'More')]] });
+      const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode=${mode} .transport=${transport} .history=${store}></lr-live-chat>`);
+      await waitFor(element, '[data-action="history"]');
+      shadow(element, '[data-action="history"]')?.click();
+      await waitFor(element, '[part~="history-open"]');
+      shadow(element, '[part~="history-open"]')?.click();
+      await waitUntil(() => transcript(element).includes('Answer stored-0001'), 'the conversation opens');
+      await sendAndWait(element, 'Go on');
+      await sendAndWait(element, 'And on');
+      const [first, second] = transport.requests;
+      expect(first!.conversationId).to.match(/^[\w-]{8,64}$/u);
+      expect(first!.conversationId === 'stored-0001').to.equal(same);
+      expect(second!.conversationId).to.equal(first!.conversationId);
+      expect(first!.history.length).to.equal(stored.length * 2, 'the model still knows the stored turns');
+    });
+  }
+
   const listed = (element: LyraLiveChatElement): string[] => [...(element.shadowRoot?.querySelectorAll('.history-prompt') ?? [])].map(node => node.textContent ?? '');
 
   it('lists the filter picked last, whichever list arrives first', async () => {

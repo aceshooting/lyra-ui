@@ -1198,7 +1198,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         busy: () => this.busy,
         conversation: () => `${this.generation}:${this.nextTurnId}`,
         onError: code => this.showError(code),
-        onRestore: (records, id) => this.restore(panel.restoreConversation(records, this.nextTurnId), id),
+        onRestore: (records, id) => {
+          // A store keeps browser and hosted turns apart: turns of the other mode go on as a new conversation.
+          const other = this.activeMode === 'server' ? 'byok' : 'hosted';
+          const foreign = this.activeMode !== 'scripted' && records.some(record => record.mode === other);
+          this.restore(panel.restoreConversation(records, this.nextTurnId), foreign ? '' : id);
+        },
       });
       // The controller joined after the host's update. Seed its store before starting the first list.
       this.historyPanel.hostUpdate();
