@@ -5,7 +5,7 @@
  * stream reader tolerates the dialects (missing `index`/`id`, whole calls in one chunk, usage in
  * any chunk or none, no `[DONE]` after a finish reason).
  */
-import { newCallIds, SentCallIds } from './call-ids.js';
+import { SentCallIds } from './call-ids.js';
 import type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent } from './connector.js';
 import { LiveProviderError } from './connector.js';
 import {
@@ -13,12 +13,13 @@ import {
   MAX_TOOL_CALLS,
   count,
   endedEarly,
-  guardedFetch,
   isObject,
+  listProviderModels,
   normalizeBaseUrl,
   parseArguments,
-  readModelsJson,
+  providerStream,
   streamFailure,
+  streamObject,
   usageChanges,
   type JsonObject,
 } from './provider-http.js';
@@ -232,13 +233,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>, signal: AbortSignal
       done = true;
       break;
     }
-    let data: unknown;
-    try {
-      data = JSON.parse(sse.data);
-    } catch {
-      throw streamFailure();
-    }
-    if (!isObject(data)) throw streamFailure();
+    const data = streamObject(sse.data);
     if (data['error'] !== undefined && data['error'] !== null) throw streamError(data['error']);
     if (isObject(data['usage'])) {
       counted = true;
@@ -299,21 +294,10 @@ export function createOpenAiCompatibleConnector(opts: OpenAiCompatibleOptions): 
   return {
     provider: opts.provider,
     async listModels(signal) {
-      const response = await guardedFetch(send, `${base}/models`, { method: 'GET', headers: headers() }, signal);
-      const body = await readModelsJson(response, signal);
-      const data = isObject(body) && Array.isArray(body['data']) ? body['data'] : [];
-      return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
+      return listProviderModels(send, `${base}/models`, headers(), signal, modelInfo);
     },
-    async *stream(req, signal) {
-      const init = { method: 'POST', headers: headers(), body: JSON.stringify(requestBody(req, options)) };
-      const response = await guardedFetch(send, `${base}/chat/completions`, init, signal);
-      if (!response.body) throw streamFailure();
-      try {
-        yield* readEvents(response.body, signal, newCallIds(req.messages));
-      } catch (error) {
-        if (error instanceof LiveProviderError) throw error;
-        throw endedEarly(signal);
-      }
-    },
+    stream: providerStream(send, req => ({
+      url: `${base}/chat/completions`, headers: headers(), body: requestBody(req, options),
+    }), readEvents),
   };
 }

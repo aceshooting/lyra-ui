@@ -6,7 +6,6 @@
  * Thought signatures, which Gemini requires back on the function-call parts of the current turn,
  * are kept as opaque `provider` blocks and spliced back onto the matching parts on replay.
  */
-import { newCallIds } from './call-ids.js';
 import type { LiveConnector, LiveModelInfo, LiveModelRequest, LiveStreamEvent } from './connector.js';
 import { LiveProviderError } from './connector.js';
 import {
@@ -18,7 +17,9 @@ import {
   normalizeBaseUrl,
   readBoundedText,
   readModelsJson,
+  providerStream,
   streamFailure,
+  streamObject,
   usageChanges,
   type JsonObject,
 } from './provider-http.js';
@@ -174,13 +175,7 @@ async function* readEvents(
   let textSignature: string | undefined;
   let calls = 0;
   for await (const sse of parseSse(body, { signal })) {
-    let data: unknown;
-    try {
-      data = JSON.parse(sse.data);
-    } catch {
-      throw streamFailure();
-    }
-    if (!isObject(data)) throw streamFailure();
+    const data = streamObject(sse.data);
     if (data['error'] !== undefined && data['error'] !== null) throw streamError(data['error']);
     const feedback = data['promptFeedback'];
     if (isObject(feedback) && typeof feedback['blockReason'] === 'string') finish = 'SAFETY';
@@ -276,17 +271,10 @@ export function createGeminiConnector(opts: GeminiConnectorOptions): LiveConnect
       }
       return models;
     },
-    async *stream(req, signal) {
-      const url = `${base}/models/${encodeURIComponent(stripModelPrefix(req.model))}:streamGenerateContent?alt=sse`;
-      const init = { method: 'POST', headers: headers(), body: JSON.stringify(requestBody(req)) };
-      const response = await guardedFetch(send, url, init, signal, refineStatus);
-      if (!response.body) throw streamFailure();
-      try {
-        yield* readEvents(response.body, signal, newCallIds(req.messages));
-      } catch (error) {
-        if (error instanceof LiveProviderError) throw error;
-        throw endedEarly(signal);
-      }
-    },
+    stream: providerStream(send, req => ({
+      url: `${base}/models/${encodeURIComponent(stripModelPrefix(req.model))}:streamGenerateContent?alt=sse`,
+      headers: headers(),
+      body: requestBody(req),
+    }), readEvents, refineStatus),
   };
 }

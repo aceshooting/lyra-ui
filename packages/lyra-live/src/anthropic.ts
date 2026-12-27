@@ -4,18 +4,19 @@
  * server-tool blocks unchanged so their signatures and encrypted content stay valid. Blocks of any
  * other type are not replayed: a history may come from a browser.
  */
-import { newCallIds, SentCallIds } from './call-ids.js';
+import { SentCallIds } from './call-ids.js';
 import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveStreamEvent } from './connector.js';
 import {
   MAX_ARGUMENT_CHARS,
   MAX_TOOL_CALLS,
   count,
   endedEarly,
-  guardedFetch,
   isObject,
+  listProviderModels,
   normalizeBaseUrl,
-  readModelsJson,
+  providerStream,
   streamFailure,
+  streamObject,
   usageChanges,
   type JsonObject,
 } from './provider-http.js';
@@ -278,13 +279,7 @@ async function* readEvents(
   let stop: StopReason = 'other';
   let category: string | undefined;
   for await (const sse of parseSse(body, { signal })) {
-    let data: unknown;
-    try {
-      data = JSON.parse(sse.data);
-    } catch {
-      throw streamFailure();
-    }
-    if (!isObject(data)) throw streamFailure();
+    const data = streamObject(sse.data);
     const index = typeof data['index'] === 'number' ? data['index'] : -1;
     switch (data['type']) {
       case 'message_start':
@@ -391,30 +386,11 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
   return {
     provider: PROVIDER,
     async listModels(signal) {
-      const response = await guardedFetch(
-        send,
-        `${base}/v1/models?limit=1000`,
-        { method: 'GET', headers: headers(Array.isArray(opts.betas) ? betasFor('') : undefined) },
-        signal,
-      );
-      const body = await readModelsJson(response, signal);
-      const data = isObject(body) && Array.isArray(body['data']) ? body['data'] : [];
-      return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
+      const modelHeaders = headers(Array.isArray(opts.betas) ? betasFor('') : undefined);
+      return listProviderModels(send, `${base}/v1/models?limit=1000`, modelHeaders, signal, modelInfo);
     },
-    async *stream(req, signal) {
-      const response = await guardedFetch(
-        send,
-        `${base}/v1/messages`,
-        { method: 'POST', headers: headers(betasFor(req.model)), body: JSON.stringify(requestBody(req, opts)) },
-        signal,
-      );
-      if (!response.body) throw streamFailure();
-      try {
-        yield* readEvents(response.body, signal, newCallIds(req.messages));
-      } catch (error) {
-        if (error instanceof LiveProviderError) throw error;
-        throw endedEarly(signal);
-      }
-    },
+    stream: providerStream(send, req => ({
+      url: `${base}/v1/messages`, headers: headers(betasFor(req.model)), body: requestBody(req, opts),
+    }), readEvents),
   };
 }

@@ -394,7 +394,7 @@ describe('lr-live-chat layout', () => {
   });
 
   it('formats numeric columns for the locale with aligned decimals, right-aligned, uncaptioned without a tool label', async () => {
-    const result = { columns: ['region', 'year', 'revenue'], rows: [['Nord', 2024, 3270986.56], ['Sud', 2025, 2140551.1], ['Est', 2025, null]] };
+    const result = { columns: ['region', 'year', 'revenue'], rows: [['Nord', 2024, 3270986.56], ['Sud', 2025, 2140551.1], ['Est', 2025, null], ['West', 2026, -0]] };
     const turn = [{ type: 'tool', id: 't1', name: 'sql', state: 'done', input: {}, result } as LiveWireEvent, doneEvent('Q', 'A')];
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" lang="en-IN" .catalog=${initialCatalog}
       .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [turn] })}></lr-live-chat>`);
@@ -405,6 +405,7 @@ describe('lr-live-chat layout', () => {
     const money = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     expect(cells.map(cell => cell.textContent)).to.deep.equal(['Nord', '2024', money.format(3270986.56)]);
     expect(shadow(element, '[part~="data"] tbody tr:nth-child(2) td:last-child')?.textContent).to.equal(money.format(2140551.1));
+    expect(shadow(element, '[part~="data"] tbody tr:last-child td:last-child')?.textContent).to.equal(money.format(-0));
     expect(cells.map(cell => cell.hasAttribute('data-numeric'))).to.deep.equal([false, true, true]);
     expect(getComputedStyle(cells[2]!).textAlign).to.equal('end');
     expect(shadow(element, '[part~="data"] caption') === null).to.equal(true);

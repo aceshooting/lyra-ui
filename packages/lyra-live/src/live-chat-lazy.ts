@@ -14,11 +14,13 @@ import type { LiveTransport } from './transports.js';
 import type { LiveToolApprovalHandler } from './types.js';
 
 const button = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-button.js');
-const chatMessage = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-chat-message.js');
+const chatMessage = (): Promise<unknown> => import('./live-chat-message-parts.js');
 const typingIndicator = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-typing-indicator.js');
 const suggestionChips = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-suggestion-chips.js');
 const details = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-details.js');
-const actions = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-icon-button.js');
+// The select registration includes its option element.
+const select = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-select.js');
+const layout = (): Promise<unknown> => import('./live-chat-layout-parts.js');
 
 /** The registration of each lazily defined tag. */
 const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
@@ -26,18 +28,18 @@ const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
   [tag('chat-message')]: chatMessage,
   [tag('typing-indicator')]: typingIndicator,
   [tag('suggestion-chips')]: suggestionChips,
-  [tag('select')]: () => import('@aceshooting/lyra-ui/components/lr-select.js'),
-  [tag('option')]: () => import('@aceshooting/lyra-ui/components/lr-option.js'),
+  [tag('select')]: select,
+  [tag('option')]: select,
   [tag('input')]: () => import('@aceshooting/lyra-ui/components/lr-input.js'),
   [tag('checkbox')]: () => import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
-  [tag('split-panel')]: () => import('@aceshooting/lyra-ui/components/lr-split-panel.js'),
+  [tag('split-panel')]: layout,
   [tag('details')]: details,
   [tag('export-button')]: () => import('@aceshooting/lyra-ui/components/lr-export-button.js'),
   [tag('dialog')]: () => import('@aceshooting/lyra-ui/components/lr-dialog.js'),
   [tag('segmented')]: () => import('@aceshooting/lyra-ui/components/lr-segmented.js'),
-  [tag('icon-button')]: actions,
-  [tag('tooltip')]: () => import('@aceshooting/lyra-ui/components/lr-tooltip.js'),
-  [tag('copy-button')]: () => import('@aceshooting/lyra-ui/components/lr-copy-button.js'),
+  [tag('icon-button')]: layout,
+  [tag('tooltip')]: layout,
+  [tag('copy-button')]: chatMessage,
   [tag('dropdown')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
   [tag('dropdown-item')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown-item.js'),
 };
@@ -69,7 +71,7 @@ export function defineRendered(root: ParentNode): Promise<boolean> | undefined {
     if (part) parts.add(part);
   }
   // lr-dialog, lr-copy-button and others define lr-icon-button without the lr-icon that draws its `icon`.
-  if (!customElements.get(tag('icon')) && root.querySelector(tag('icon-button'))) parts.add(actions);
+  if (!customElements.get(tag('icon')) && root.querySelector(tag('icon-button'))) parts.add(layout);
   if (parts.size === 0) return undefined;
   return Promise.all(Array.from(parts, once)).then(() => true, () => false);
 }

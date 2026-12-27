@@ -38,10 +38,10 @@ describe('lr-live-chat lazy parts', () => {
   it('registers the layout on first render and nothing the view does not show', async () => {
     expect(defined('lr-split-panel')).to.equal(false);
     const element = await mount(fakeTransport({ turns: [] }));
-    await registered('lr-split-panel', 'lr-icon-button');
+    await registered('lr-split-panel', 'lr-icon-button', 'lr-icon', 'lr-tooltip');
     await elementUpdated(element);
     for (const tag of [
-      'lr-button', 'lr-chat-message', 'lr-typing-indicator', 'lr-suggestion-chips',
+      'lr-button', 'lr-chat-message', 'lr-copy-button', 'lr-typing-indicator', 'lr-suggestion-chips',
       'lr-details', 'lr-export-button', 'lr-select', 'lr-input', 'lr-checkbox', 'lr-dialog', 'lr-segmented', 'lr-gen-view',
     ]) expect(defined(tag), tag).to.equal(false);
     expect(requested('/lyra-gen/src/persistence.ts')).to.equal(false);
@@ -128,6 +128,7 @@ describe('lr-live-chat lazy parts', () => {
     const catalog = await hostCatalog();
     const element = await mount(fakeTransport({ turns: [[dashboard(catalog), doneEvent('Weather', 'Here.')]] }), { catalog });
     await sendAndWait(element, 'Weather');
+    await registered('lr-chat-message', 'lr-copy-button');
     await waitUntil(() => element.liveView !== null, 'view shown', { timeout: 5000 });
     expect((element.liveView as unknown as { catalog: LyraGenCatalog }).catalog === catalog).to.equal(true);
     expect(requested(DEFAULT_CATALOG)).to.equal(false);

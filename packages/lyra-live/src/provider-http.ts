@@ -1,10 +1,11 @@
 /**
- * HTTP plumbing shared by the OpenAI-compatible and native Gemini connectors: one guarded `fetch`
+ * HTTP plumbing shared by the provider connectors: one guarded `fetch`
  * that reduces every failure to a `LiveProviderError` code, a byte-capped JSON reader for model
- * lists, and the small JSON guards both stream readers use. Nothing here reads a key, a request or
+ * lists, and the JSON guards used by each stream reader. Nothing here reads a key, a request or
  * a response body into an error.
  */
-import { LiveProviderError, type LiveStreamEvent } from './connector.js';
+import { newCallIds } from './call-ids.js';
+import { LiveProviderError, type LiveConnector, type LiveModelInfo, type LiveModelRequest, type LiveStreamEvent } from './connector.js';
 import type { JsonValue, LiveErrorCode, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 import { readBoundedResponseText } from './utf8.js';
@@ -136,4 +137,50 @@ export async function readModelsJson(response: Response, signal: AbortSignal): P
   } catch {
     throw new LiveProviderError(signal.aborted ? 'aborted' : 'provider-rejected', response.status);
   }
+}
+
+/** One JSON object from the provider's event stream. Never put its content in a parse error. */
+export function streamObject(text: string): JsonObject {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw streamFailure();
+  }
+  if (!isObject(data)) throw streamFailure();
+  return data;
+}
+
+/** Model lists returned as a single data array, filtered by each provider's capabilities. */
+export async function listProviderModels(
+  send: FetchLike,
+  url: string,
+  headers: HeadersInit,
+  signal: AbortSignal,
+  modelInfo: (entry: unknown) => LiveModelInfo | undefined,
+): Promise<LiveModelInfo[]> {
+  const response = await guardedFetch(send, url, { method: 'GET', headers }, signal);
+  const body = await readModelsJson(response, signal);
+  const data = isObject(body) && Array.isArray(body['data']) ? body['data'] : [];
+  return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
+}
+
+/** Defer request construction until iteration, then guard both HTTP and stream failures. */
+export function providerStream(
+  send: FetchLike,
+  request: (req: LiveModelRequest) => { url: string; headers: HeadersInit; body: JsonObject },
+  readEvents: (body: ReadableStream<Uint8Array>, signal: AbortSignal, newId: (own?: string) => string) => AsyncIterable<LiveStreamEvent>,
+  refine?: RefineStatus,
+): LiveConnector['stream'] {
+  return async function* (req, signal) {
+    const { url, headers, body } = request(req);
+    const response = await guardedFetch(send, url, { method: 'POST', headers, body: JSON.stringify(body) }, signal, refine);
+    if (!response.body) throw streamFailure();
+    try {
+      yield* readEvents(response.body, signal, newCallIds(req.messages));
+    } catch (error) {
+      if (error instanceof LiveProviderError) throw error;
+      throw endedEarly(signal);
+    }
+  };
 }

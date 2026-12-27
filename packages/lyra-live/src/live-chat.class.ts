@@ -1382,6 +1382,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           metrics: this.withMetrics && this.renderMs !== undefined ? this.t('liveMetrics', { ms: this.formatLocaleNumber(this.renderMs) }) : undefined,
           onAction: e => this.onAction(e),
           onReady: e => this.onReady(e),
+          // Data cells preserve signed zero, which the ordinary count formatter normalizes.
+          formatNumber: (n, options) => Object.is(n, -0) ? n.toLocaleString(this.effectiveLocale, options) : this.formatLocaleNumber(n, options),
           locale: this.effectiveLocale,
         })}</div>
       </${splitPanelTag}>

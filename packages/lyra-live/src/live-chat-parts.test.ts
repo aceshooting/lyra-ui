@@ -287,6 +287,7 @@ test('controls, canvas and controllers answer when a value, an element or a stor
     t, strings: {}, conversation: 1, view: undefined, title: '', catalog: undefined, viewOptions: {},
     replay: false, provisional: false, data: { title: 'Amounts', columns: ['Amount'], rows: [[1234.5]] },
     metrics: undefined, toolsOnly: false, onAction() {}, onReady() {}, locale,
+    formatNumber: (n, options) => n.toLocaleString(locale || 'en', options),
   }));
   assert.match(amounts(''), /<td data-numeric>1,234\.5<\/td>/u);
   assert.match(amounts('de'), /<td data-numeric>1\.234,5<\/td>/u);
@@ -296,6 +297,7 @@ test('controls, canvas and controllers answer when a value, an element or a stor
     t: ((key: string, values?: object) => `${key} ${JSON.stringify(values ?? {})}`) as typeof t, strings: {}, conversation: 1, view: undefined, title: '', catalog: undefined, viewOptions: {},
     replay: false, provisional: false, data: { title: 'Amounts', columns: ['Amount'], rows: [[1], [2]], ...(limited ? { limited } : {}) },
     metrics: undefined, toolsOnly: false, onAction() {}, onReady() {}, locale: 'en',
+    formatNumber: (n, options) => n.toLocaleString('en', options),
   }));
   assert.match(parts({ rows: 1500, columns: 1, result: null }), /liveTableRowLimit \{"shown":"2","total":"1,500"\}/u);
   assert.doesNotMatch(parts({ rows: 1500, columns: 1, result: null }), /liveTableColumnLimit/u);
