@@ -1239,6 +1239,8 @@ export class LyraCombobox<
     this.ctrl.afterDisconnected();
   }
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    // Counts at once: an update would merge two writes of one task.
+    if (args[0] === 'loading') this.ctrl?.sourceController.loadingAssigned();
     if (args[0] === undefined && this.ctrl) this.catalog.epoch++;
     super.requestUpdate(...args);
   }

@@ -734,3 +734,13 @@ it('renders form-control chrome layouts for label-placement="start", label-displ
     el.getAttribute('label-placement'),
   ]).to.deep.equal(['m', 'outlined', 'visible', 'top']);
 });
+
+it('accepts a time on a step with fractions of a millisecond in both the field and its clock', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`<lr-date-time-input label="Meeting"
+    min="2025-01-01T00:00" step="0.0035" value="2025-01-02T00:00:01"></lr-date-time-input>`);
+  await el.updateComplete;
+  const clock = el.shadowRoot!.querySelector('lr-time-input')!;
+  await clock.updateComplete;
+  expect(el.validity.stepMismatch).to.equal(false);
+  expect(clock.validity.stepMismatch).to.equal(false);
+});

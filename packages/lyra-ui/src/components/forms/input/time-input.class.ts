@@ -630,19 +630,20 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.requestUpdate('step', old);
   }
 
-  private stepOrigin = '';
+  private stepOrigin: number | null = null;
 
   /** @internal The step base a composing date and time field counts from, in place of `defaultValue`. */
   [SET_TIME_STEP_ORIGIN](milliseconds: number | null): void {
-    const origin = milliseconds === null ? '' : timeValueFromMilliseconds(milliseconds);
+    // A step with fractions of a millisecond has bases between clock values.
+    const origin = milliseconds !== null && milliseconds >= 0 && milliseconds < 86_400_000 ? milliseconds : null;
     if (origin === this.stepOrigin) return;
     this.stepOrigin = origin;
     this.updateValidity();
     this.requestUpdate();
   }
 
-  private get stepBase(): string {
-    return this.stepOrigin || this.defaultValue;
+  private get stepBase(): string | number {
+    return this.stepOrigin ?? this.defaultValue;
   }
 
   override get disabled(): boolean {

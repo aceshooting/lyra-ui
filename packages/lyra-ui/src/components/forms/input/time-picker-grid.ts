@@ -103,7 +103,7 @@ export function buildTimePickerGridIndex(
   step: number | 'any',
   min: string,
   max: string,
-  defaultValue: string,
+  defaultValue: string | number,
 ): TimePickerGridIndex {
   const key = `${step}|${min}|${max}|${defaultValue}`;
   const masks = new Uint32Array(1440 * 2);
@@ -232,7 +232,7 @@ export interface ProjectTimeColumnsParams {
   readonly step: number | 'any';
   readonly min: string;
   readonly max: string;
-  readonly defaultValue: string;
+  readonly defaultValue: string | number;
   readonly value: string;
   readonly getGridIndex: () => TimePickerGridIndex;
 }

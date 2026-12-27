@@ -3,6 +3,12 @@
 ---
 
 - `lr-select`, `lr-combobox` and the pickers built on them: the second line of a hovered or active option has readable contrast on solid (not glass) surfaces, in light and dark mode.
+- `lr-search-query-input`: terms past `max-tokens` are no longer submitted, also before the next update and with the highest limit of 1000.
+- `lr-combobox`: with `server`, a request that a form reset, a disconnect or a change of mode cancels no longer leaves `loading` set. A search that starts during a form reset is kept.
+- `lr-input` and the fields built on it: a form reset inside an `lr-input-settled` listener ends the edit also when the value stays the same, so no `lr-change` follows.
+- `lr-recurrence-input`: `lr-change` reports a picked preset that breaks `pattern` as invalid also when an `lr-input` listener restored the old value.
+- `lr-date-time-input`: with a `step` that has fractions of a millisecond, the time field accepts the same values as the whole control.
+- `lr-transfer-list`: Alt+Up and Alt+Down first show an active row that is scrolled out of view, as Space and Enter do, and move it on the next press.
 - `lr-combobox`: `show()` and `hide()` in one task announce nothing instead of a lone `lr-hide`, and both promises settle.
 - `lr-log-viewer`: with `regex`, a pattern whose bounded repeats can still take seconds on a long line, such as `a{0,99}a{0,99}a{0,99}`, shows the invalid-pattern notice and is searched as plain text. Ordinary bounded patterns, such as one for an IP address, still work.
 - `lr-combobox`: a `hide()` promise no longer stays pending after disabling the combobox interrupted an earlier opening. When an `lr-show` or `lr-hide` listener reverses the request while the opposite transition still runs, that transition finishes and fires its `lr-after-hide` or `lr-after-show`.

@@ -726,6 +726,9 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   }
 
   override formResetCallback(): void {
+    // Also ends the edit when the value stays equal.
+    this.inputGeneration++;
+    this.settledDebounce?.cancel();
     this.cleanTextValid = false;
     this.clearEditCheckpoint();
     this.nativeText.invalidate();

@@ -264,3 +264,14 @@ it('declares recurrence validity attributes without type and narrows lr-change l
   el.dispatchEvent(new CustomEvent('lr-change', { detail: { value: 'invalid', valid: false } }));
   expect(seen).to.deep.equal([{ value: '0 9 * * 1-5', valid: true }]);
 });
+
+it('reports a picked preset that breaks the pattern as invalid after an input listener restored the value', async () => {
+  const el = await fixture<LyraRecurrenceInput>(html`<lr-recurrence-input with-presets pattern="0 0 .+" value="0 0 * * *" label="Schedule"></lr-recurrence-input>`);
+  const select = el.shadowRoot!.querySelector('select')!;
+  const details: Array<{ value: string; valid: boolean }> = [];
+  el.addEventListener('lr-change', (event) => details.push((event as CustomEvent<{ value: string; valid: boolean }>).detail));
+  el.addEventListener('lr-input', () => { el.value = '0 0 * * *'; });
+  select.value = '0 * * * *';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(details).to.deep.equal([{ value: '0 * * * *', valid: false }]);
+});

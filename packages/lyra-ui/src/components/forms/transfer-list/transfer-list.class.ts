@@ -1074,6 +1074,8 @@ export class LyraTransferList extends FormAssociated(
     if (event.altKey && pane === 'selected' && this.reorderable && !this._readonly) {
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         event.preventDefault();
+        // Checked rows are an explicit choice; the active row must be visible before it moves.
+        if (this._selectedChecked.size === 0 && this.revealUnrenderedRow(pane, activeIndex, visible.length)) return;
         const activeItem = visible[activeIndex];
         const targets =
           this._selectedChecked.size > 0

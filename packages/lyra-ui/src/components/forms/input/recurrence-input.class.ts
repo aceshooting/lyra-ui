@@ -154,11 +154,11 @@ export class LyraRecurrenceInput extends LyraInputShared {
   protected override changeDetail(value: string): { value: string; valid: boolean } {
     this.updateValidity();
     // A preset stays the committed value even when an `input` listener wrote another one meanwhile.
-    const valid = this.value === value
-      ? this.validity.valid
-      : Boolean(parseRecurrence(value) && recurrenceZone(this.timeZone));
-    return { value, valid };
+    return { value, valid: this.value === value ? this.validity.valid : this.presetValid };
   }
+
+  /** Whether the picked preset met every constraint, read before the first event of the pick. */
+  private presetValid = false;
 
   /** A preset pick is one complete user edit, like a stepper click: `input`/`lr-input`, then the
    *  cancelable `lr-change-request` and `change`/`lr-change` for the picked expression. A veto
@@ -171,6 +171,8 @@ export class LyraRecurrenceInput extends LyraInputShared {
       return;
     }
     const checkpoint = this.writeUserEdit(() => { this.value = value; });
+    this.updateValidity();
+    this.presetValid = this.validity.valid;
     this.announceUserEdit('insertReplacementText');
     this.commitUserEdit(value, checkpoint);
     // The selector already shows the pick; re-render so it follows a vetoed or replaced value.

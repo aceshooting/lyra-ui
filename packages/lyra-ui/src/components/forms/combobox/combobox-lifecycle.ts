@@ -203,6 +203,7 @@ export class ComboboxLifecycleController {
       sourceDelay: () => state.sourceDelay,
       getLoading: () => host.loading,
       setLoading: (next) => { host.loading = next; },
+      isLoading: () => host.loading,
       isUpdatePending: () => host.isUpdatePending,
       queryText: () => state.query,
       meetsMinimumQuery: (query) => this.meetsMinimumQuery(query),
@@ -407,14 +408,16 @@ export class ComboboxLifecycleController {
     this.catalog.reset();
     const discardedQuery = this.state.query !== '';
     this.state.query = '';
-    if (discardedQuery) {
-      // The search belongs to the discarded text: neither its rows nor its failure may still arrive.
-      this.state.activeIndex = -1;
-      this.sourceController.abortOnStaleClose()?.abort();
-      if (this.host.open) this.runSource('', true);
-    }
     this.explicitInputValue = false;
     this.textEdited = false;
+    if (!discardedQuery) return;
+    // The search belongs to the discarded text: neither its rows nor its failure may still arrive.
+    this.state.activeIndex = -1;
+    const abort = this.sourceController.abortOnStaleClose();
+    const token = this.sourceController.currentToken;
+    abort?.abort();
+    // An abort listener may already have started a newer search.
+    if (this.host.open && token === this.sourceController.currentToken) this.runSource('', true);
   }
 
   formStateRestore(state: string | File | FormData | null): void {
@@ -552,7 +555,7 @@ export class ComboboxLifecycleController {
       abort?.abort();
     }
     if (changed.has('server') && !this.host.source && changed.get('server') !== undefined) {
-      this.sourceController.detach()?.abort();
+      this.sourceController.abortOnStaleClose()?.abort();
     }
     if (changed.has('source')) {
       this.sourceController.resetForSourceChange();

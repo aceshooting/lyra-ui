@@ -70,24 +70,32 @@ it('lr-tree-select: arrow keys start at the row that is marked after the tree sh
   expect(el.shadowRoot!.querySelector('[part~="node"][tabindex="0"]')!.getAttribute('data-node-id')).to.equal('b');
 });
 
-it('lr-transfer-list: Enter reveals an active row that was scrolled away before it acts on it', async () => {
-  const items = Array.from({ length: 1000 }, (_, index) => ({ value: `v${index}`, label: `Item ${index}` }));
-  const el = await fixture<LyraTransferList>(html`<lr-transfer-list label="Columns" .items=${items}></lr-transfer-list>`);
-  const list = part(el, 'available-list');
-  const viewport = part(el, 'list-viewport');
-  await focusByKeyboard(list);
-  viewport.scrollTop = 20_000;
-  viewport.dispatchEvent(new Event('scroll'));
-  await el.updateComplete;
-  expect(list.hasAttribute('aria-activedescendant')).to.equal(false);
-  const checked = (): number => list.querySelectorAll('[aria-selected="true"], [aria-checked="true"]').length;
-  press(list, ' ');
-  await waitUntil(() => list.hasAttribute('aria-activedescendant'));
-  expect(checked()).to.equal(0);
-  press(list, ' ');
-  await el.updateComplete;
-  expect(checked()).to.equal(1);
-});
+for (const key of ['Enter', ' ', 'Alt+ArrowDown']) {
+  it(`lr-transfer-list: ${key === ' ' ? 'Space' : key} reveals an active row that was scrolled away before it acts on it`, async () => {
+    const items = Array.from({ length: 1000 }, (_, index) => ({ value: `v${index}`, label: `Item ${index}` }));
+    const reorder = key === 'Alt+ArrowDown';
+    const values = reorder ? items.map((item) => item.value) : [];
+    const el = await fixture<LyraTransferList>(html`<lr-transfer-list label="Columns" reorderable .items=${items} .value=${values}></lr-transfer-list>`);
+    const list = part(el, reorder ? 'selected-list' : 'available-list');
+    const viewport = list.closest<HTMLElement>('[part~="list-viewport"]') ?? list.querySelector<HTMLElement>('[part~="list-viewport"]')!;
+    await focusByKeyboard(list);
+    viewport.scrollTop = 20_000;
+    viewport.dispatchEvent(new Event('scroll'));
+    await el.updateComplete;
+    expect(list.hasAttribute('aria-activedescendant')).to.equal(false);
+    const act = (): void => { press(list, reorder ? 'ArrowDown' : key, { altKey: reorder }); };
+    const state = (): unknown => key === ' '
+      ? list.querySelectorAll('[aria-selected="true"], [aria-checked="true"]').length
+      : el.value.slice(0, 2);
+    const before = state();
+    act();
+    await waitUntil(() => list.hasAttribute('aria-activedescendant'));
+    expect(state()).to.deep.equal(before);
+    act();
+    await el.updateComplete;
+    expect(state()).to.deep.equal(key === ' ' ? 1 : reorder ? ['v1', 'v0'] : ['v0']);
+  });
+}
 
 it('lr-tree-select renders its rows only while the popup is open', async () => {
   const nodes = Array.from({ length: 500 }, (_, index) => ({ id: `n${index}`, label: `Node ${index}` }));

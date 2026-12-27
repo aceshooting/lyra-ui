@@ -109,9 +109,11 @@ export function isTimeInRange(value: string, min: string, max: string): boolean 
   return true;
 }
 
-/** HTML time's step base: valid `min`, otherwise the valid content/reset value, otherwise midnight. */
-export function timeStepBaseMilliseconds(min: string, defaultValue = ''): number {
-  return parseTimeValue(min)?.milliseconds ?? parseTimeValue(defaultValue)?.milliseconds ?? 0;
+/** HTML time's step base: valid `min`, otherwise the valid content/reset value, otherwise midnight.
+ *  A number is a base in milliseconds, which can fall between two clock values. */
+export function timeStepBaseMilliseconds(min: string, defaultValue: string | number = ''): number {
+  return parseTimeValue(min)?.milliseconds ??
+    (typeof defaultValue === 'number' ? defaultValue : parseTimeValue(defaultValue)?.milliseconds) ?? 0;
 }
 
 /** Checks the HTML time step grid using pure milliseconds since local midnight. */
@@ -119,7 +121,7 @@ export function hasTimeStepMismatch(
   value: string,
   step: number | 'any',
   min: string,
-  defaultValue = '',
+  defaultValue: string | number = '',
 ): boolean {
   const parsedValue = parseTimeValue(value);
   return parsedValue ? timeStepMismatch(parsedValue.milliseconds, timeStepBaseMilliseconds(min, defaultValue), step) : false;

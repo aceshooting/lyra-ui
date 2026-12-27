@@ -25,6 +25,8 @@ export interface ComboboxSourceBindings {
   readonly sourceDelay: () => number;
   readonly getLoading: () => boolean;
   readonly setLoading: (next: boolean) => void;
+  /** Whether the public `loading` is set, by the host or by a server request. */
+  readonly isLoading?: () => boolean;
   readonly isUpdatePending: () => boolean;
   readonly queryText: () => string;
   readonly meetsMinimumQuery: (query: string) => boolean;
@@ -58,6 +60,9 @@ export class ComboboxSourceController {
   private _warmed = false;
   private _refreshQueued = false;
   private _loading = false;
+  /** A server request set the public `loading` and the host has not written it since. */
+  private ownsServerLoading = false;
+  private writingLoading = false;
   private _failed = false;
   private _everSettled = false;
   private _rows: ComboboxSourceRow[] = [];
@@ -129,9 +134,31 @@ export class ComboboxSourceController {
     return active;
   }
 
+  /** Runs for every write of the public `loading`. One by the host makes the state its own. */
+  loadingAssigned(): void {
+    if (!this.writingLoading) this.ownsServerLoading = false;
+  }
+
+  private writeLoading(next: boolean): void {
+    this.writingLoading = true;
+    try {
+      this.bindings.setLoading(next);
+    } finally {
+      this.writingLoading = false;
+    }
+  }
+
+  /** Ends loading for a request that is cancelled without a replacement. */
+  private stopLoading(): void {
+    this._loading = false;
+    if (!this.ownsServerLoading) return;
+    this.ownsServerLoading = false;
+    this.writeLoading(false);
+  }
+
   adopted(): void {
     const active = this.detach();
-    this._loading = false;
+    this.stopLoading();
     this.pushState();
     active?.abort();
     this.announcements.adopted();
@@ -139,14 +166,14 @@ export class ComboboxSourceController {
 
   disconnected(): void {
     const active = this.detach();
-    this._loading = false;
+    this.stopLoading();
     this.pushState();
     active?.abort();
   }
 
   resetForSourceChange(): void {
     this.detach()?.abort();
-    this._loading = false;
+    this.stopLoading();
     this._failed = false;
     this._everSettled = false;
     this.resultMeta = undefined;
@@ -173,7 +200,7 @@ export class ComboboxSourceController {
     const abort = this.detach();
     const token = this.token;
     this._refreshQueued = false;
-    this._loading = false;
+    this.stopLoading();
     this._failed = false;
     this.resultMeta = undefined;
     if (this._rows.length) this._rows = [];
@@ -186,7 +213,7 @@ export class ComboboxSourceController {
 
   abortOnStaleClose(): AbortController | undefined {
     const active = this.detach();
-    this._loading = false;
+    this.stopLoading();
     this.pushState();
     return active;
   }
@@ -216,7 +243,10 @@ export class ComboboxSourceController {
     if (!this.host.isConnected || !ownerWindow) return;
     const request: ComboboxSourceRequest = { query, token, owner: ownerWindow, source };
     // Server loading spans the debounce delay until the host replaces the options.
-    if (!source) this.bindings.setLoading(true);
+    if (!source) {
+      if (!this.bindings.isLoading?.()) this.ownsServerLoading = true;
+      this.writeLoading(true);
+    }
     if (immediate) {
       this.executeRequest(request);
       return;

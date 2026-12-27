@@ -69,6 +69,7 @@ import {
   normalizeMaxSearchTokens,
   normalizeSearchQueryTokens,
   parseSearchQuery,
+  scanSearchQuery,
   sanitizeSearchFacets,
   serializeSearchQuery,
   splitTokensToChipsAndDraft,
@@ -538,6 +539,12 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     super.adoptedCallback();
   }
 
+  /** @internal A new `max-tokens` changes the form entry at once, as a new `value` does. */
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    super.requestUpdate(...args);
+    if (args[0] === 'maxTokens' && super.value) this.commitFormValue(super.value);
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('maxTokens') && !this.internalValueSync && super.value) {
@@ -667,12 +674,24 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this.draft = split.draft;
   }
 
+  /** Submits what the field shows: terms past `max-tokens` leave the form entry at once, while
+   *  `value` keeps them until the update, for a higher `max-tokens` written in the same task. */
+  protected override commitFormValue(value: string): void {
+    if (value && !this.internalValueSync) {
+      const { tokens, overflow } = scanSearchQuery(value, this._facets, this.resolvedMaxTokens);
+      if (overflow) {
+        super.commitFormValue(serializeSearchQuery(tokens));
+        return;
+      }
+    }
+    super.commitFormValue(value);
+  }
+
   /** Terms past `max-tokens` are neither shown nor searched, so the value does not submit them. Runs
    *  with the update, after a `max-tokens` written in the same task. Not an edit: a pristine control
    *  keeps following its default. */
   private dropValueBeyondLimit(): void {
-    const max = this.resolvedMaxTokens;
-    if (this._tokens.length < max || parseSearchQuery(super.value, this._facets, max + 1).length <= max) return;
+    if (!super.value || !scanSearchQuery(super.value, this._facets, this.resolvedMaxTokens).overflow) return;
     const { dirty } = this.captureLiveValueCheckpoint();
     this.lastCommittedValue = serializeSearchQuery(this._tokens);
     this.restoreLiveValueCheckpoint({ value: this.lastCommittedValue, dirty });
