@@ -33,6 +33,7 @@
 - `lr-map`: the message about a part that could not load goes away when that part is no longer used.
 - `lr-map`: a `jumpTo()`, `flyTo()` or `fitBounds()` called while optional code loads no longer lands after a later camera command.
 - `lr-map`: a camera command that a listener calls while an older command runs no longer lands before a newer command.
+- `lr-ebook-viewer`: only the viewer itself sets the outside address of a link in a chapter, also for links that appear when the browser reads the chapter as HTML.
 - `lr-ebook-viewer`: links on MathML elements follow `links`, and an SVG animation can no longer set the destination of a link in a chapter. The rules that keep a chapter from loading or opening outside pages now apply to the chapter as the browser reads it, whatever the spelling of its markup. SVG drawings in a chapter are built only from the chapter itself; pictures from the book still show.
 - `lr-spreadsheet-viewer`: a text file whose first column is called `ID` and is separated by semicolons opens. The entry that registers the element also shows `.xlsm`, `.xlsb` and `.ods` files in `lr-document-viewer`.
 - `lr-openapi-viewer`: a schema property called `__proto__` is shown and no longer changes its neighbors.

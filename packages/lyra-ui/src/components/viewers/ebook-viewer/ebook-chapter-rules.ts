@@ -304,10 +304,20 @@ function isLocalStylesheetLink(element: Element, bookTargets: () => BookTargetIn
 const EPUB_CHAPTER_CONTENT_SECURITY_POLICY =
   'default-src \'none\'; img-src blob: data:; media-src blob: data:; font-src blob: data:; style-src blob: \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'';
 
+/** The link destinations the rules themselves recorded in the chapters of a book. */
+const recordedDestinations = new WeakMap<object, Set<string>>();
+
+function destinationsOf(book: object): Set<string> {
+  let destinations = recordedDestinations.get(book);
+  if (!destinations) recordedDestinations.set(book, destinations = new Set());
+  return destinations;
+}
+
 /** Prepends a CSP `<meta>` to a parsed chapter and strips navigation/form/dialog/hint escape hatches. */
 function silenceChapterNetwork(
   chapter: Document,
   bookTargets: () => BookTargetInfo,
+  destinations: Set<string>,
   section?: unknown,
 ): void {
   const root = chapter.documentElement;
@@ -315,7 +325,7 @@ function silenceChapterNetwork(
   for (const node of [...chapter.childNodes]) {
     if (node.nodeType === Node.PROCESSING_INSTRUCTION_NODE) chapter.removeChild(node);
   }
-  silenceChapterElements(chapter, bookTargets, false, section);
+  silenceChapterElements(chapter, bookTargets, destinations, false, section);
   const namespace = root.namespaceURI ?? HTML_NAMESPACE;
   let head = chapter.querySelector('head');
   if (!head) {
@@ -329,10 +339,12 @@ function silenceChapterNetwork(
 }
 
 /** Applies the element and attribute rules. `silenced` marks a chapter that went through them before,
- *  so the destinations recorded then are its own and stay. */
+ *  so a destination recorded then stays. The HTML parse can also turn chapter text into elements, whose
+ *  attributes only the author wrote: a destination that is not in `destinations` goes. */
 function silenceChapterElements(
   chapter: Document,
   bookTargets: () => BookTargetInfo,
+  destinations: Set<string>,
   silenced: boolean,
   section?: unknown,
 ): void {
@@ -364,7 +376,7 @@ function silenceChapterElements(
       if (lower === 'form' && element.namespaceURI === MATHML_NAMESPACE) continue;
       if (lower.startsWith('on') || CHAPTER_STRIPPED_ATTRS.has(lower)
         // Before the first pass only the author can have written it.
-        || (!silenced && lower === 'data-viewer-href')
+        || (lower === 'data-viewer-href' && !(silenced && destinations.has(element.getAttribute(attrName) ?? '')))
         || (element.namespaceURI === SVG_NAMESPACE && leavesChapter(local, lower, element.getAttribute(attrName) ?? ''))) {
         element.removeAttribute(attrName);
       }
@@ -383,7 +395,10 @@ function silenceChapterElements(
       }
       for (const attr of EXTERNAL_LINK_STRIP_ATTRS) element.removeAttribute(attr);
       element.removeAttributeNS(XLINK_NAMESPACE, 'href');
-      if (externalHref && !element.hasAttribute('data-viewer-href')) element.setAttribute('data-viewer-href', externalHref);
+      if (externalHref && !element.hasAttribute('data-viewer-href')) {
+        destinations.add(externalHref);
+        element.setAttribute('data-viewer-href', externalHref);
+      }
     }
   }
 }
@@ -393,7 +408,7 @@ export function registerNetworkSilentChapters(book: SafeEpubBook, bookTargets: (
   const contentHooks = inheritedDataValue(inheritedDataValue(book.spine, 'hooks'), 'content');
   savedCallable(contentHooks, 'register')?.((chapter: unknown, section?: unknown) => {
     if (chapter && typeof chapter === 'object' && 'documentElement' in chapter) {
-      silenceChapterNetwork(chapter as Document, bookTargets, section);
+      silenceChapterNetwork(chapter as Document, bookTargets, destinationsOf(book), section);
     }
   });
 }
@@ -417,7 +432,7 @@ export function registerPolicyPrefixedChapters(book: SafeEpubBook, bookTargets: 
     if (!isObjectValue(section)) return;
     const output = inheritedDataValue(section, 'output');
     if (typeof output !== 'string') return;
-    (section as { output: string }).output = silenceChapterMarkup(EPUB_CHAPTER_POLICY_PREFIX + output, bookTargets, view, section);
+    (section as { output: string }).output = silenceChapterMarkup(EPUB_CHAPTER_POLICY_PREFIX + output, bookTargets, destinationsOf(book), view, section);
   });
 }
 
@@ -432,6 +447,7 @@ const MAX_CHAPTER_PASSES = 5;
 function silenceChapterMarkup(
   markup: string,
   bookTargets: () => BookTargetInfo,
+  destinations: Set<string>,
   view: Window & typeof globalThis,
   section: unknown,
 ): string {
@@ -440,7 +456,7 @@ function silenceChapterMarkup(
   for (let pass = 0; pass < MAX_CHAPTER_PASSES; pass += 1) {
     const chapter = parser.parseFromString(current, 'text/html');
     const before = chapter.documentElement.outerHTML;
-    silenceChapterElements(chapter, bookTargets, true, section);
+    silenceChapterElements(chapter, bookTargets, destinations, true, section);
     const after = chapter.documentElement.outerHTML;
     if (after === before) return current;
     current = after;

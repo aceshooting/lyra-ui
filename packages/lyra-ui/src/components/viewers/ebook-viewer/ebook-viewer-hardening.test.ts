@@ -271,6 +271,19 @@ describe('lr-ebook-viewer hardening', () => {
     expect(chapter.querySelectorAll('[data-viewer-href]').length).to.equal(0);
   });
 
+  it('drops a recorded destination that only appears when the browser reads the chapter as HTML', async () => {
+    const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+    const chapter = new DOMParser().parseFromString(renderSection('<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head><body>'
+      + '<style><![CDATA[</style><a id="forged" data-viewer-href="https://other.example/">a</a><p data-viewer-href="https://other.example/">b</p><a id="late" href="https://late.example/">c</a><style>]]></style>'
+      + '<a id="own" href="https://example.test/x">d</a></body></html>', fake.hooks), 'text/html');
+    expect(chapter.getElementById('forged'), 'the text became a link').to.not.equal(null);
+    expect([...chapter.querySelectorAll('[data-viewer-href]')].map((link) => [link.id, link.getAttribute('data-viewer-href')]))
+      .to.deep.equal([['late', 'https://late.example/'], ['own', 'https://example.test/x']]);
+  });
+
   it('leaves the markup of an ordinary chapter as epub.js wrote it', async () => {
     const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One', 'chapter2.xhtml': 'Two' } });
     __setEpubJsForTesting(fake.factory);
