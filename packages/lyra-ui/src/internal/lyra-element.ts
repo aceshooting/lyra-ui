@@ -625,6 +625,8 @@ function ensureLocaleSubscription(host: LyraElement<any>): void {
 function enrollDeferredLocale(host: LyraElement<any>): void {
   // Only a disconnect takes a host out again, and a server-rendered element never disconnects.
   if (!host.isConnected || (host._lf & FLAG_DEFERRED_LOCALE) !== 0 || host._stopLoc) return;
+  // A DOM shim may have no documents; there is nothing to keep such a host in.
+  if (!host.ownerDocument) return;
   host._lf |= FLAG_DEFERRED_LOCALE;
   enrollDeferredLocaleHost(host);
 }

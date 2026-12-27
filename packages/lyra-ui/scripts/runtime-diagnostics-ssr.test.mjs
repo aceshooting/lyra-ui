@@ -39,3 +39,24 @@ test('SSR component rendering emits no document runtime diagnostic', () => {
   `], { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
 });
+
+test('an element that a DOM shim calls connected renders its texts without a document', () => {
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', `
+    import assert from 'node:assert/strict';
+    const { LyraElement } = await import('./dist/internal/lyra-element.js');
+    class Probe extends LyraElement {
+      static defaultStrings = { close: 'Close' };
+      render() { return this.localize('close'); }
+    }
+    customElements.define('shim-probe', Probe);
+    const probe = new Probe();
+    Object.defineProperty(probe, 'isConnected', { value: true });
+    assert.equal(probe.ownerDocument ?? undefined, undefined);
+    const state = () => JSON.stringify(Object.entries(probe).filter(([, value]) => typeof value === 'number'));
+    const before = state();
+    assert.equal(probe.render(), 'Close');
+    assert.equal(probe.render(), 'Close');
+    assert.equal(state(), before, 'it is not marked as waiting for a locale');
+  `], { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
