@@ -217,6 +217,11 @@ test('what one file changes in another is reported, and special cases get one no
     const behavior = run({ 'a.html': '<lr-filter-bar></lr-filter-bar><lr-log-viewer regex></lr-log-viewer>', 'b.ts': "bar.addEventListener('blur', save);" });
     assert.deepEqual(behavior.notes.map(({ tag }) => tag).sort(), ['lr-filter-bar', 'lr-log-viewer']);
     assert.deepEqual(run({ 'a.html': '<lr-filter-bar></lr-filter-bar><lr-log-viewer></lr-log-viewer><lr-input></lr-input>' }).notes, []);
+    const date = (listener, script = '') => run({ 'a.vue': `<lr-known-date ${listener}></lr-known-date>\n`, 'b.ts': script }).notes.map(({ member }) => member);
+    for (const listener of ['@input="save($event.detail.value)"', '(change)="save($event.detail)"', 'label="Born" v-on:input.stop="save($event.detail)"']) assert.deepEqual(date(listener), ['input'], listener);
+    assert.deepEqual(date('', "function save({ detail }) {}\nfield.addEventListener('change', save);\n"), ['input']);
+    for (const listener of ['@lr-input="save($event.detail.value)"', '(lr-change)="save($event.detail)"', '@input="save($event.target.value)"']) assert.deepEqual(date(listener), [], listener);
+    assert.deepEqual(date('', "field.addEventListener('lr-change', ({ detail }) => save(detail));\n"), []);
     const packages = run({ 'a.ts': "import '@aceshooting/lyra-3d/graph-gl2'; import '@aceshooting/lyra-map/pmtiles.js'; import '@aceshooting/lyra-live/server'; createScopedRegistry();" });
     assert.deepEqual(packages.notes.map(({ member }) => member), ['createScopedRegistry', 'server', 'styles', 'graph-gl2']);
     assert.deepEqual(packages.sites, []);

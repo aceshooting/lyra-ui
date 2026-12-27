@@ -7,6 +7,10 @@ import { argumentRanges, objectKeys } from './migration-static-values.mjs';
 const PACKAGE = '@aceshooting/lyra-ui';
 const importOf = (path) => new RegExp(`['"\`]@aceshooting/${path}(?:\\.js)?['"\`]`, 'g');
 
+// A native input or change listener on lr-known-date, or from a script, in a file that also reads `detail`.
+const NATIVE_LISTENER = String.raw`(?:(?<=<lr-known-date\b[^<]*\s)(?:@|v-on:|on:?|\()|\baddEventListener\s*\(\s*['"\`])(?:input|change)(?![\w-])`;
+const NATIVE_DATE_DETAIL = new RegExp(`${NATIVE_LISTENER}(?=[^]*\\bdetail\\b)|(?<=\\bdetail\\b[^]*)${NATIVE_LISTENER}`, 'gi');
+
 /**
  * `[component or package, member, text, sign]`. A note appears once when the scanned files use the component and
  * show the `sign`, in the same file or in another one; a package needs its sign only.
@@ -16,6 +20,7 @@ const behaviorNotes = [
   ['lr-tree-select', 'lr-hide', 'A close that is forced, because the popup cannot be placed or the control is disabled or readonly, cannot be canceled.', /lr-hide/g],
   ['lr-command-palette', 'lr-close', "Removing an open palette from the page closes it with the reason 'unmount', unless it returns in the same task."],
   ['lr-known-date', 'hint', 'hint and error-text now appear together with content in the hint and error slots. Set only one of each pair.', /\bslot\s*=/g],
+  ['lr-known-date', 'input', 'The native input and change events no longer carry detail. Listen for lr-input and lr-change, or read value.', NATIVE_DATE_DETAIL],
   ['lr-log-viewer', 'regex', 'A pattern with more than one open-ended quantifier is searched as plain text.', /\bregex\b/g],
   ['lr-transfer-list', 'lr-input', 'The native input and change events now come before lr-input and lr-change.', /lr-(?:input|change)\b/g],
   ['lr-map', 'glyphs', 'glyphs and font-faces need an HTTP(S) or relative address. With another one the labels are missing, and a label in dataLayers can stop the map.', /\b(?:glyphs|font-faces|fontFaces)\b/g],
