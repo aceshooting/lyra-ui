@@ -102,7 +102,7 @@ for (const name of controls.filter((entry) => entry !== 'input')) {
     // `FormAssociated(LyraElement, ...)` (`select`, `combobox`) inherit the native form surface
     // from their shared mixin instead of `LyraFormControlElement`; either way it comes from a
     // shared base, never from the class itself.
-    const mixinBase = ['checkbox', 'switch', 'radio', 'select', 'combobox'].includes(name);
+    const mixinBase = ['checkbox', 'switch', 'radio', 'select', 'combobox', 'model-select', 'voice-picker'].includes(name);
     expect(control instanceof LyraFormControlElement).to.equal(!mixinBase);
     const own = Object.getPrototypeOf(control);
     if (mixinBase) {
