@@ -402,7 +402,7 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.sourceHost.adopted();
-    this.scrollRegions.sync();
+    if (this.hasUpdated) this.scrollRegions.sync();
   }
 
   protected override updated(changed: PropertyValues): void {

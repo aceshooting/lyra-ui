@@ -845,7 +845,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.sourceHost.adopted();
     this.searchAnnouncementSink.adopted();
     super.adoptedCallback();
-    this.scrollRegions.sync();
+    if (this.hasUpdated) this.scrollRegions.sync();
   }
 
   /** `expandDepth`, normalized to a finite non-negative integer when set -- `undefined`

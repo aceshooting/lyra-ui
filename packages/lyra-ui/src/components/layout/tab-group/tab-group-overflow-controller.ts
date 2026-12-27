@@ -78,6 +78,7 @@ const TAB_OVERFLOW_GEOMETRY_PROPS: ReadonlySet<PropertyKey> = new Set([
 ]);
 
 export interface TabGroupOverflowHost extends HTMLElement, ReactiveControllerHost {
+  readonly hasUpdated: boolean;
   readonly renderRoot: HTMLElement | DocumentFragment;
   readonly active: string;
   readonly label?: string;
@@ -262,7 +263,8 @@ export class TabGroupOverflowController {
     this.overflowMeasureFrame?.cancel();
     this.closeOverflow(false);
     this.breakpointUnits.adopted();
-    if (this.host.isConnected) {
+    // Before the first render there is nothing to measure; the connection that follows starts it.
+    if (this.host.isConnected && this.host.hasUpdated) {
       this.scrollOverflow.syncObserver();
       this.scrollOverflowActive = true;
       if (this.hasVisibleTabs()) this.scheduleOverflowSync();
