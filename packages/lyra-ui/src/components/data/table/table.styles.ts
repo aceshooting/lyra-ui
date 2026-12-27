@@ -16,7 +16,11 @@ export const styles: CSSResultGroup = [css`
   }
   :host {
     min-inline-size: 0;
-    display: block;
+    /* The table keeps the second row, so a notice above it takes its height from a table that fills
+       its box instead of pushing it out. */
+    display: grid;
+    grid-template: auto var(--_lr-fill-track, auto) / minmax(0, 1fr);
+    align-content: start;
     inline-size: 100%;
     block-size: var(--_lr-fill-block-size, auto);
     /* Public hooks stay undeclared on the host so a theme wrapper's values inherit through. The
@@ -38,6 +42,8 @@ export const styles: CSSResultGroup = [css`
     opacity: var(--lr-opacity-disabled);
   }
   [part='base'] {
+    grid-row: 2;
+    align-self: start;
     overflow: auto;
     max-block-size: var(--_lr-fill-stretch, var(--lr-table-max-height, none));
     /* Page flow below drops both; auto restores them only while inline content really overflows. */
