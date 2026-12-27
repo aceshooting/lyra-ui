@@ -277,11 +277,12 @@ describe('lr-ebook-viewer hardening', () => {
     const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
     await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
     const chapter = new DOMParser().parseFromString(renderSection('<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head><body>'
-      + '<style><![CDATA[</style><a id="forged" data-viewer-href="https://other.example/">a</a><p data-viewer-href="https://other.example/">b</p><a id="late" href="https://late.example/">c</a><style>]]></style>'
-      + '<a id="own" href="https://example.test/x">d</a></body></html>', fake.hooks), 'text/html');
+      + '<style><![CDATA[</style><a id="forged" data-viewer-href="https://other.example/">a</a><p data-viewer-href="https://other.example/">b</p><a id="late" href="https://late.example/">c</a>'
+      + '<p data-viewer-href="https://late.example/">an address the rules recorded</p><svg><g data-viewer-href="https://example.test/x"/></svg><style>]]></style>'
+      + '<a id="own" href="https://example.test/x">d</a><math xmlns="http://www.w3.org/1998/Math/MathML"><mi id="formula" href="https://example.test/m">m</mi></math></body></html>', fake.hooks), 'text/html');
     expect(chapter.getElementById('forged'), 'the text became a link').to.not.equal(null);
     expect([...chapter.querySelectorAll('[data-viewer-href]')].map((link) => [link.id, link.getAttribute('data-viewer-href')]))
-      .to.deep.equal([['late', 'https://late.example/'], ['own', 'https://example.test/x']]);
+      .to.deep.equal([['late', 'https://late.example/'], ['own', 'https://example.test/x'], ['formula', 'https://example.test/m']]);
   });
 
   it('leaves the markup of an ordinary chapter as epub.js wrote it', async () => {

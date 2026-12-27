@@ -370,20 +370,22 @@ function silenceChapterElements(
         continue;
       }
     }
+    const mathml = element.namespaceURI === MATHML_NAMESPACE;
+    const canLink = mathml || local === 'a' || local === 'area';
     for (const attrName of element.getAttributeNames()) {
       const lower = asciiLower(attrName);
       // MathML has a `form` attribute of its own, the spacing of an operator.
-      if (lower === 'form' && element.namespaceURI === MATHML_NAMESPACE) continue;
+      if (lower === 'form' && mathml) continue;
       if (lower.startsWith('on') || CHAPTER_STRIPPED_ATTRS.has(lower)
         // Before the first pass only the author can have written it.
-        || (lower === 'data-viewer-href' && !(silenced && destinations.has(element.getAttribute(attrName) ?? '')))
+        || (lower === 'data-viewer-href' && !(silenced && canLink && destinations.has(element.getAttribute(attrName) ?? '')))
         || (element.namespaceURI === SVG_NAMESPACE && leavesChapter(local, lower, element.getAttribute(attrName) ?? ''))) {
         element.removeAttribute(attrName);
       }
     }
     const recorded = silenced ? element.getAttribute('data-viewer-href') : null;
     const rawHref = readChapterLinkHref(element) ?? recorded;
-    if (element.namespaceURI === MATHML_NAMESPACE ? rawHref !== null : local === 'a' || local === 'area') {
+    if (canLink && (!mathml || rawHref !== null)) {
       const externalHref = externalDocumentHref(rawHref);
       for (const attr of LINK_DANGEROUS_ATTRS) {
         if (attr !== 'data-viewer-href' || recorded === null || recorded !== externalHref) element.removeAttribute(attr);
