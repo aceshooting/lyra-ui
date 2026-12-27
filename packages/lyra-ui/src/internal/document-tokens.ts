@@ -11,6 +11,7 @@ import type {
   DocumentLayerState,
   DocumentTokenRuntime,
   ScopeState,
+  TokenReaders,
   TokenSharedStore,
 } from './document-tokens-fallback.js';
 
@@ -269,7 +270,7 @@ function adopt(root: Document | ShadowRoot, ...add: CSSStyleSheet[]): void {
  *
  * @internal
  */
-export const tokenReaders = [
+export const tokenReaders: TokenReaders = [
   documentOf,
   isSentinelRule,
   mediaApplies,
@@ -280,7 +281,7 @@ export const tokenReaders = [
   isChromiumView,
   onRootChange,
   adopt,
-] as const;
+];
 
 function watchChromiumRootChange(doc: Document, state: DocumentLayerState): void {
   if (rootKeyWatched.has(doc)) return;

@@ -7,7 +7,6 @@ import {
 import { DEV_DIAGNOSTICS } from './dev-warning.js';
 import { isRegisteredLyraElement } from './prefix.js';
 import { isShadowRootNode } from './dom-guards.js';
-import type { tokenReaders } from './document-tokens.js';
 
 /**
  * Full document-token-layer runtime loaded dynamically when a page lacks a readable static
@@ -58,6 +57,20 @@ export interface TokenSharedStore {
   onceSinceCheckpoint(scope: Document | ShadowRoot): boolean;
 }
 
+/** The functions that `document-tokens.ts` shares with this runtime, which names them by their order. */
+export type TokenReaders = readonly [
+  documentOf: (root: Document | ShadowRoot) => Document,
+  isSentinelRule: (rule: CSSRule | undefined) => boolean,
+  mediaApplies: (mediaText: string, view: Window | null | undefined, matches?: (target: Window, media: string) => boolean) => boolean,
+  sheetApplies: (scope: Document | ShadowRoot, sheet: CSSStyleSheet, matches?: (target: Window, media: string) => boolean) => boolean,
+  resolvedSentinel: (doc: Document) => string,
+  sheetText: (sheet: CSSStyleSheet, importText?: (sheet: CSSStyleSheet) => string) => string | undefined,
+  rootKeyCss: (text: string) => string,
+  isChromiumView: (view: Window) => boolean,
+  onRootChange: (doc: Document, onChange: () => void) => void,
+  adopt: (root: Document | ShadowRoot, ...add: CSSStyleSheet[]) => void,
+];
+
 type DocumentCheck = 'connect' | 'load' | 'media' | 'explicit';
 
 export interface DocumentTokenRuntime {
@@ -107,7 +120,7 @@ function layerRules(rule: CSSRule): CSSRuleList | undefined {
   return Object.prototype.toString.call(rule) === '[object CSSLayerBlockRule]' ? (rule as CSSLayerBlockRule).cssRules : undefined;
 }
 
-export function createDocumentTokenRuntime(store: TokenSharedStore, readers: typeof tokenReaders): DocumentTokenRuntime {
+export function createDocumentTokenRuntime(store: TokenSharedStore, readers: TokenReaders): DocumentTokenRuntime {
   const { documentStates, rootStates, verifiedSinceCheckpoint, unfilled } = store;
   const [documentOf, isSentinelRule, mediaApplies, sheetApplies, resolvedSentinel, sheetText, rootKeyCss, isChromiumView, onRootChange, adopt] = readers;
   /** The place in a sheet or group of the rule that carried the sentinel last. Only a shortcut: every check reads that rule again. */
