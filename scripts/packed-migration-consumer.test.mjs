@@ -587,6 +587,8 @@ test('current shared chunk event ownership preserves exact manual decisions and 
       assert.deepEqual(resolved.changes, []); assert.deepEqual(resolved.warnings, []);
       assert.equal(resolved.acknowledged, item.resolvedAcknowledgementsByOrigin[origin]);
     }
+    assert.deepEqual(migrateText(item.resolved, contract, { file, origin: 'lyra-v21' }).warnings.map(site => site.warningCode),
+      ['NAME_GAINED_OWNER_REVIEW'], `${item.id} is asked about until the review is recorded`);
   }
   for (const item of cases) for (const origin of ['lyra-v21', 'lyra-v22']) {
     const file = `${item.id}.${item.extension}`;

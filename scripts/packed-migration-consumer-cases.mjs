@@ -57,6 +57,21 @@ function replacementChain(context, tag, replacement) {
   return chain;
 }
 
+/**
+ * Reviewed NAME_GAINED_OWNER_REVIEW sites of the resolved listeners. A script finds the element, so the
+ * scanner cannot see what is inside it, and it asks. The resolved handler ignores events of other
+ * elements. Senders in the shadow root of the element pass that check; the reason names them. In the
+ * three panels lr-toggle was an intermediate name: they send lr-retrieval-disclosure-change today, and
+ * the step from 31 to 32 asks for that change.
+ */
+const gainedEventReviews = {
+  'lr-chunk-inspector': 'It has no slot and no other sender inside, so only its own chunks send lr-toggle',
+  'lr-entity-dossier': 'It has no slot; its provenance panel sent lr-toggle for sections before, and from 26 its chunks sent it too; lr-toggle was an intermediate name, the event today is lr-retrieval-disclosure-change',
+  'lr-memory-panel': 'It has no slot; its provenance panels sent lr-toggle for sections before, and from 26 its memories and chunks sent it too; lr-toggle was an intermediate name, the event today is lr-retrieval-disclosure-change',
+  'lr-provenance-panel': 'It has no slot; its sections sent lr-toggle before, and from 26 its chunks sent it too; lr-toggle was an intermediate name, the event today is lr-retrieval-disclosure-change',
+  'lr-table': 'It sent lr-row-activate beside lr-row-click before, and the target check skips a table inside a cell',
+};
+
 /** Concrete syntax recipes, with policy identities supplied by the existing compatibility authority. */
 export function createMemberMigrationCases(context, ledger) {
   const profile = ledger.profiles.find(profile => profile.origin === 'lyra-v21');
@@ -93,6 +108,7 @@ export function createMemberMigrationCases(context, ledger) {
     const movingOwners = new Set(sharedRenames.filter(entry => entry.to === target && !entry.polarity).map(entry => entry.tag));
     const targetKeepers = sharedRenames.length ? exposedBy(target).filter(owner => !movingOwners.has(owner)).sort() : [];
     const sharedTargetReview = targetKeepers.length > 0;
+    const gainedReason = kind === 'event' && sharedTargetReview ? gainedEventReviews[tag] : undefined;
     if (sharedTargetReview && kind === 'css-property') {
       assert.ok(sharedRenames.every(entry => entry.to === target && !entry.polarity), 'Shared CSS target must have one uninverted replacement');
       assert.ok(exposedBy(name).every(owner => movingOwners.has(owner)), 'Shared CSS source ownership needs a separate reviewed recipe');
@@ -155,9 +171,12 @@ export function createMemberMigrationCases(context, ledger) {
       } : tag === 'lr-graph' && kind === 'event' && review ? {
         'lyra-v21': `// lyra-migrate-reviewed: DETAIL_SHAPE_REVIEW:${target}\n${resolved}`,
         'lyra-v22': resolved,
+      } : gainedReason ? {
+        'lyra-v21': `// ${gainedReason}. lyra-migrate-reviewed: NAME_GAINED_OWNER_REVIEW:${target}\n${resolved}`,
+        'lyra-v22': resolved,
       } : undefined,
       resolvedAcknowledgementsByOrigin: {
-        'lyra-v21': Number((sharedTargetReview && kind === 'css-property') || (tag === 'lr-graph' && kind === 'event' && Boolean(review))),
+        'lyra-v21': Number((sharedTargetReview && kind === 'css-property') || Boolean(gainedReason) || (tag === 'lr-graph' && kind === 'event' && Boolean(review))),
         'lyra-v22': 0,
       },
       automatic: Boolean(rule && rule.polarity !== 'inverted' && !sharedTargetReview) };
