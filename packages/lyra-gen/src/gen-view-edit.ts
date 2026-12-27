@@ -92,6 +92,11 @@ function focusableToolbarButtons(toolbar: HTMLElement): HTMLButtonElement[] {
   return [...toolbar.querySelectorAll<HTMLButtonElement>('button')].filter(button => !button.disabled);
 }
 
+function ignoreEditKey(event: KeyboardEvent): boolean {
+  return event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat ||
+    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+}
+
 /** Manages opt-in direct-manipulation toolbars attached to rendered dashboard panels. */
 export class PanelEditController {
   private readonly bars = new Map<string, HTMLElement>();
@@ -247,15 +252,7 @@ export class PanelEditController {
   private onToolbarKeydown(bar: HTMLElement, event: KeyboardEvent): void {
     const ctx = this.currentCtx;
     if (!ctx || bar.dataset['genEditMode'] === 'title') return;
-    if (
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.keyCode === 229 ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey
-    ) return;
+    if (ignoreEditKey(event)) return;
     const buttons = focusableToolbarButtons(bar);
     const current = buttons.indexOf(event.target as HTMLButtonElement);
     if (current < 0) return;
@@ -326,7 +323,7 @@ export class PanelEditController {
       input.addEventListener('input', event => { event.stopPropagation(); });
       input.addEventListener('change', event => { event.stopPropagation(); });
       input.addEventListener('keydown', event => {
-        if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+        if (ignoreEditKey(event)) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           event.stopPropagation();

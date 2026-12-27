@@ -357,13 +357,11 @@ describe('lr-gen-view editable mode', () => {
     expect(view.shadowRoot!.activeElement?.closest('[part="edit-controls"]')).to.not.equal(null);
   });
 
-  it('ignores IME composing, repeat, defaultPrevented, and modified keydown events in edit controls', async () => {
+  it('leaves repeated, modified, composing and already handled keys alone on the panel toolbar', async () => {
     const view = await fixture<LyraGenViewElement>(
       html`<lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView(1)}></lr-gen-view>`,
     );
     await waitUntil(() => view.status === 'ready', 'editable dashboard ready', { timeout: 5000 });
-    const requests: LyraGenPatchRequest[] = [];
-    view.addEventListener('lr-gen-patch-request', event => requests.push(event.detail));
 
     const bBar = controlsFor(view, 'panel-b')!;
     const earlier = bBar.querySelector<HTMLButtonElement>('[part~="edit-move-earlier"]')!;
@@ -374,6 +372,8 @@ describe('lr-gen-view editable mode', () => {
       { key: 'ArrowRight', metaKey: true },
       { key: 'ArrowRight', shiftKey: true },
       { key: 'End', ctrlKey: true },
+      { key: 'End', keyCode: 229 },
+      { key: 'ArrowRight', repeat: true },
       { key: 'ArrowRight', isComposing: true },
     ]) {
       const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
@@ -381,22 +381,46 @@ describe('lr-gen-view editable mode', () => {
       expect(event.defaultPrevented, JSON.stringify(init)).to.equal(false);
       expect(view.shadowRoot!.activeElement === earlier).to.equal(true);
     }
+    const handled = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    handled.preventDefault();
+    earlier.dispatchEvent(handled);
+    expect(view.shadowRoot!.activeElement === earlier).to.equal(true);
+  });
 
-    // Inline title input ignores IME Enter/Escape and repeat Enter.
+  it('keeps the draft on repeated, modified, composing and already handled title keys', async () => {
+    const view = await fixture<LyraGenViewElement>(
+      html`<lr-gen-view editable .catalog=${liveDashboardCatalog} .document=${dashboardView(1)}></lr-gen-view>`,
+    );
+    await waitUntil(() => view.status === 'ready', 'editable dashboard ready', { timeout: 5000 });
+    const requests: LyraGenPatchRequest[] = [];
+    view.addEventListener('lr-gen-patch-request', event => requests.push(event.detail));
+
+    const bBar = controlsFor(view, 'panel-b')!;
     bBar.querySelector<HTMLButtonElement>('[part~="edit-title"]')!.click();
     await waitUntil(() => bBar.querySelector('[part="edit-title-input"]') !== null);
     const input = bBar.querySelector<HTMLInputElement>('[part="edit-title-input"]')!;
     input.value = 'Draft';
-    for (const init of [
-      { key: 'Enter', isComposing: true },
-      { key: 'Escape', isComposing: true },
-      { key: 'Enter', keyCode: 229 },
-      { key: 'Enter', repeat: true },
-    ]) {
-      input.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+    for (const key of ['Enter', 'Escape']) {
+      for (const init of [
+        { isComposing: true },
+        { keyCode: 229 },
+        { repeat: true },
+        { altKey: true },
+        { ctrlKey: true },
+        { metaKey: true },
+        { shiftKey: true },
+      ]) {
+        const event = new KeyboardEvent('keydown', { ...init, key, bubbles: true, cancelable: true });
+        input.dispatchEvent(event);
+        expect(event.defaultPrevented, JSON.stringify({ key, ...init })).to.equal(false);
+      }
+      const handled = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      handled.preventDefault();
+      input.dispatchEvent(handled);
+      expect(bBar.querySelector('[part="edit-title-input"]') === input).to.equal(true);
+      expect(input.value).to.equal('Draft');
+      expect(requests.length).to.equal(0);
     }
-    expect(bBar.querySelector('[part="edit-title-input"]')).to.equal(input);
-    expect(requests.length).to.equal(0);
   });
 
   it('reacts to dynamic ancestor dir="rtl" changes and formats parameterized toolbar labels', async () => {
