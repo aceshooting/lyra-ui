@@ -3,8 +3,9 @@ import { installServerControlSupport } from '../../../internal/server-control-ed
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
-import type { TemplateResult, PropertyValues } from 'lit';
+import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
@@ -97,6 +98,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @csspart bar - Decorative `aria-hidden` bar track of a `barValue` column.
  * @csspart bar-fill - Filled portion of a `barValue` bar.
  * @csspart base - Root wrapper around the `<table>` and footer controls.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart table - The `<table role="grid">` element.
  * @csspart caption - The `<caption>` element; visually hidden under `caption-display="hidden"`.
  * @csspart head - The `<thead>` element; omitted while `without-header-row` is set.
@@ -298,7 +300,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     installServerControlSupport();
   }
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles, srOnly];
 
   static { installDeprecatedAliases(); }
   protected static override deprecatedAliases: LyraDeprecatedAliases = {
@@ -1061,7 +1063,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
 
   override render(): TemplateResult {
-    return renderTableHost(this, {
+    return html`${renderMissingNotice(this)}${renderTableHost(this, {
       view: this.view,
       rowSlots: this.#rowSlots,
       navigation: this.#navigation,
@@ -1093,7 +1095,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       loadingMoreText: () => this.loadingMoreText(),
       filterReady: this.#lifecycle.featureReady('filter'),
       controlsReady: this.#lifecycle.featureReady('controls'),
-    });
+    })}`;
   }
 }
 

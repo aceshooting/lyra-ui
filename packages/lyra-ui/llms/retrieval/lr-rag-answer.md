@@ -58,7 +58,10 @@ the Markdown renderer's housekeeping events stay inside.
 source list. Either slot renders from its assigned content without requiring the corresponding
 `answer` or `sources` data property; a slotted answer remains visible while `loading`.
 
-**CSS parts:** `base`, `answer`, `empty` (an `lr-empty` with a localized idle heading when no answer or evidence exists),
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `answer`, `empty` (an `lr-empty` with a localized idle heading when no answer or evidence exists),
 `loading`, `error` (neutral visible error message), `retry`,
 `grounding`, `citations`, `citation-list`, `sources`, `source-list`, `section-heading`, `limit`
 (localized `role="note"` notice shown when the answer citations or the data-driven sources exceed 500

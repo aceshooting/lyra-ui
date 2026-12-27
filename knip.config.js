@@ -77,6 +77,8 @@ export default {
     'packages/lyra-docs': {
       entry: ['src/index.ts!', 'src/docx/index.ts!', 'src/docx/editor.ts!', 'src/docx/docx-editor.class.ts!',
         'src/xlsx/index.ts!', 'src/xlsx/editor.ts!', 'src/xlsx/xlsx-editor.class.ts!', 'src/**/*.test.ts', 'type-tests/**/*.ts',
+        // scripts/run-browser.mjs spawns the suites that package.json names as its arguments.
+        'scripts/{browser-test,xlsx-browser}.mjs',
         // Vite builds this browser entry in scripts/engine-regressions.mjs.
         'scripts/engine-regression-fixtures/refresh-regressions.mjs'],
       project: ['src/**/*.ts!', '!src/**/*.test.ts!', '!src/**/*-fixtures.ts!', 'scripts/**/*.mjs', 'type-tests/**/*.ts', 'test/**/*.ts'],
@@ -137,7 +139,7 @@ export default {
       entry: ['scripts/{lyra-ui.loader,lyra-docs.entry,lyra-docs-xlsx.entry,lyra-gen.entry,lyra-live.entry,phone-numbers.entry}.mjs!'],
       project: ['scripts/**/*.mjs'],
       // The smoke test's page imports the loader from the server root that the test sets up.
-      ignoreUnresolved: ['/lyra-ui.loader.js'],
+      ignoreUnresolved: ['/lyra-ui.loader.js', '/lyra-ui.loader.js?xml-script'],
       // The build reads these workspace outputs by relative path. Their devDependencies also
       // order recursive builds. Flags are copied as vendor files.
       ignoreDependencies: [
@@ -155,7 +157,6 @@ export default {
     },
     'packages/lyra-translations': {
       project: ['scripts/**/*.mjs'],
-      ignoreDependencies: ['@aceshooting/lyra-ui'],
     },
   },
   // These modules export block expanders, diagnostic-code tables and a schema-cache counter only for

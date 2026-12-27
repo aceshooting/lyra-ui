@@ -497,6 +497,42 @@ test("render reachability follows an annotated module-cached lazy host controlle
   assert.doesNotMatch(surface, /unrelated-module-lazy/);
 });
 
+const siblingLoaderComponent = `
+  import type { HeaderController } from './header.js';
+  import { cached, loadHeader, type HeaderModule } from './loaders.js';
+  export class Example {
+    // @renderController HeaderController
+    private createHeader(mod: HeaderModule) { return new mod.HeaderController(this); }
+    ensure() { return cached ? this.createHeader(cached) : loadHeader().then((mod) => this.createHeader(mod)); }
+  }
+`;
+const siblingLoaders = `
+  export type HeaderModule = typeof import('./header.js');
+  const loaders = { header: (): Promise<HeaderModule> => import('./header.js') };
+  export let cached: HeaderModule | undefined;
+  export function loadHeader() { return loaders.header().then((mod) => (cached = mod)); }
+`;
+const siblingLoaderSurface = (component, loaders) =>
+  renderSurfaceFor("src/example.ts", moduleLazySources(component).set("src/loaders.ts", loaders));
+
+test("render reachability follows a lazy host controller whose loader is in a sibling module", () => {
+  const surface = siblingLoaderSurface(siblingLoaderComponent, siblingLoaders);
+  assert.match(surface, /'module-lazy-owned'/);
+  assert.doesNotMatch(surface, /unrelated-module-lazy/);
+});
+
+for (const [name, component, loaders] of [
+  ["missing annotation", siblingLoaderComponent.replace("// @renderController HeaderController", ""), siblingLoaders],
+  ["uncalled loader", siblingLoaderComponent.replace("loadHeader().then", "later().then"), siblingLoaders],
+  ["another module type", siblingLoaderComponent, siblingLoaders.replace("typeof import('./header.js')", "typeof import('./other.js')")],
+  ["another dynamic import", siblingLoaderComponent, siblingLoaders.replace("=> import('./header.js')", "=> import('./other.js')")],
+  ["uncalled factory", siblingLoaderComponent.replaceAll("this.createHeader(", "noop("), siblingLoaders],
+]) {
+  test(`render reachability rejects a sibling loader with ${name}`, () => {
+    assert.doesNotMatch(siblingLoaderSurface(component, loaders), /'module-lazy-owned'/);
+  });
+}
+
 for (const [name, component] of [
   ["missing annotation", moduleLazyControllerComponent.replace("// @renderController HeaderController", "")],
   ["wrong dynamic import", moduleLazyControllerComponent.replace("import('./header.js')", "import('./other.js')")],

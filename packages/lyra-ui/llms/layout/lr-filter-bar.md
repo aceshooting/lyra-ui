@@ -143,7 +143,10 @@ unless the bar is disabled.
 action) rendered inside `controls`, next to the reset button. Hidden and claiming no layout
 space while nothing is slotted.
 
-**CSS parts:** `base`, `controls`, `field`, `field-<filterId>`, `end`, `filter-control`,
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `controls`, `field`, `field-<filterId>`, `end`, `filter-control`,
 `filter-control-label`, `filter-control-label-group`, `filter-control-field`,
 `filter-control-input`, `filter-control-start`, `filter-control-end`, `filter-control-listbox`,
 `filter-control-option`, `filter-control-tags`, `filter-control-tag`, `filter-control-tag-overflow`,

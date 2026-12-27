@@ -285,6 +285,43 @@ function typeAnnotationName(typeNode) {
   return undefined;
 }
 
+/**
+ * Local names of `typeof import(controller)` aliases that come from a sibling module of loaders. The
+ * sibling must import the controller module itself, and this module must call something it exports.
+ */
+function siblingLoaderTypeAliases(modulePath, program, controllerPath, sources) {
+  const aliases = new Set();
+  const { calls } = unshadowedReferences(program);
+  const imports = new Map();
+  for (const statement of program.body) {
+    if (statement.type !== "ImportDeclaration") continue;
+    const target = resolveSibling(modulePath, statement.source.value, sources);
+    if (!target || target === controllerPath) continue;
+    const entry = imports.get(target) ?? { called: false, names: [] };
+    for (const specifier of statement.specifiers) {
+      if (specifier.type !== "ImportSpecifier") continue;
+      entry.names.push([specifier.imported.name ?? specifier.imported.value, specifier.local.name]);
+      const typeOnly = statement.importKind === "type" || specifier.importKind === "type";
+      if (!typeOnly && calls.has(specifier.local.name)) entry.called = true;
+    }
+    imports.set(target, entry);
+  }
+  for (const [target, { called, names }] of imports) {
+    // The text test keeps the walk from parsing every sibling of every component.
+    if (!called || !sources.get(target).includes("typeof import(")) continue;
+    const sibling = parseSync(target, sources.get(target), { lang: "ts", sourceType: "module" }).program;
+    const isController = (source) => typeof source?.value === "string" &&
+      resolveSibling(target, source.value, sources) === controllerPath;
+    if (!someNode(sibling, (node) => node.type === "ImportExpression" && isController(node.source))) continue;
+    for (const { declaration } of sibling.body.filter((node) => node.type === "ExportNamedDeclaration")) {
+      const query = declaration?.type === "TSTypeAliasDeclaration" ? declaration.typeAnnotation : undefined;
+      if (query?.type !== "TSTypeQuery" || query.exprName?.type !== "TSImportType" || !isController(query.exprName.source)) continue;
+      for (const [imported, local] of names) if (imported === declaration.id.name) aliases.add(local);
+    }
+  }
+  return aliases;
+}
+
 function isCustomElementClass(cls) {
   if (!cls?.superClass) return false;
   let found = false;
@@ -297,14 +334,15 @@ function isCustomElementClass(cls) {
 // Recognize module-cached lazy host controllers:
 // `import type { Ctrl } from './ctrl.js'`, a real `import('./ctrl.js')` in the module, and an
 // invoked class factory method taking `mod: typeof import('./ctrl.js')` (or a type alias of it)
-// that constructs `new mod.Ctrl(this, ...)`.
-function moduleLazyHostController(program, classes, specifier, importedName) {
+// that constructs `new mod.Ctrl(this, ...)`. The import and the type alias may both live in one
+// sibling module of loaders, see `siblingLoaderTypeAliases`.
+function moduleLazyHostController(program, classes, specifier, importedName, siblingAliases) {
   const hasLiteralImport = someNode(
     program,
     (node) => node.type === "ImportExpression" && node.source?.value === specifier
   );
-  if (!hasLiteralImport) return false;
-  const moduleTypeAliases = new Set();
+  if (!hasLiteralImport && siblingAliases.size === 0) return false;
+  const moduleTypeAliases = new Set(siblingAliases);
   for (const statement of program.body) {
     if (
       statement.type === "TSTypeAliasDeclaration" &&
@@ -915,7 +953,8 @@ function moduleEdges(modulePath, source, sources, allowDynamicImports, ancestorR
       }
       const isLazyController = renderControllers.has(localName) && (
         classes.some(node => classLazyHostController(node, statement.source.value, importedName, localName)) ||
-        moduleLazyHostController(parsed.program, classes, statement.source.value, importedName)
+        moduleLazyHostController(parsed.program, classes, statement.source.value, importedName,
+          siblingLoaderTypeAliases(modulePath, parsed.program, target, sources))
       );
       if (typeOnly && !isLazyController) continue;
       const isSuperclass = !typeOnly && superclasses.has(localName);

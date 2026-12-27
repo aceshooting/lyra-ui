@@ -1,4 +1,7 @@
-**CSS parts:** `base`, `table`, `caption`, `head`, `header-cell`, `row`, `bar-cell` (flex wrapper of a
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `table`, `caption`, `head`, `header-cell`, `row`, `bar-cell` (flex wrapper of a
 `barValue` cell's content and bar), `bar-value` (the cell's own content), `bar` (the decorative
 `aria-hidden` bar track), `bar-fill` (the filled portion, sized by the value's share of the column
 maximum), `row-limit` (localized

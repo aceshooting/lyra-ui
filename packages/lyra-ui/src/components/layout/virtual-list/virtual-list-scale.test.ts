@@ -378,3 +378,22 @@ it('unsets the refs of a row with its own key when the row leaves the window', a
   expect(mounted.has(100)).to.equal(true);
   expect(mounted.size).to.equal(el.renderedRows.length);
 });
+
+it('reaches the last row when the content is refreshed before the rows are measured', async () => {
+  const el = await fixture<LyraVirtualList<number>>(html`
+    <lr-virtual-list
+      style="--lr-virtual-list-height: 200px"
+      .source=${{ count: 200, itemAt: (index: number) => index }}
+      .renderItem=${(item: number) => html`<div style="height:101px">${item}</div>`}
+    ></lr-virtual-list>
+  `);
+  await settle(el);
+  el.scrollToIndex(199, { align: 'auto', behavior: 'instant' });
+  el.requestUpdate();
+  await settle(el);
+  await settle(el);
+  const last = el.renderedRows.find((row) => row.dataset['rowIndex'] === '199');
+  expect(last !== undefined).to.equal(true);
+  const view = el.scrollContainer!.getBoundingClientRect();
+  expect(last!.getBoundingClientRect().bottom).to.be.closeTo(view.bottom, 2);
+});

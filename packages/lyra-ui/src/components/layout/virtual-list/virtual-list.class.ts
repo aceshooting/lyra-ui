@@ -653,6 +653,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     }
   }
 
+  /** A position for rows that grew above the view, still to be reached once the list is taller. */
+  #cappedAnchor?: number | undefined;
+
   #anchorScroll(nextScrollTop: number): void {
     this.applyScrollPosition(nextScrollTop);
     this.#containerScrollTop = Math.max(0, nextScrollTop);
@@ -923,12 +926,14 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       const base = this.scrollContainer;
       if (base) this.viewportWidth = contentInlineSize(base);
     }
-    const sequence =
-      contentRefresh ||
+    const replaced =
       (changed.has('items') && !sameSequence(changed.get('items'), this.items)) ||
       (changed.has('source') && !sameSequence(changed.get('source'), this.source));
+    const sequence = contentRefresh || replaced;
+    // A refresh of the same data measures its rows again, so a scroll that has not settled still
+    // needs its correction. That checks the row it aims at.
     if (
-      sequence ||
+      replaced ||
       changed.has('keyFunction') ||
       changed.has('rowHeight') ||
       changed.has('groups') ||
@@ -1064,6 +1069,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (!this.#isCurrentOwnerWork(ownerDocument, ownerGeneration)) return;
     this.#maybeFireLoadMore();
     if (!this.#isCurrentOwnerWork(ownerDocument, ownerGeneration)) return;
+    const cappedAnchor = this.#cappedAnchor;
+    this.#cappedAnchor = undefined;
+    // A pending correction places its own row.
+    if (cappedAnchor !== undefined && !this.pendingScrollCorrection) this.#anchorScroll(cappedAnchor);
     this.maybeCorrectPendingScroll();
   }
 
@@ -1366,7 +1375,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     scrollAdjustment: number,
   ): void {
     if (base && scrollAdjustment !== 0 && !this.#smoothScrollWait.pending) {
-      this.#anchorScroll(oldScrollTop + scrollAdjustment);
+      const target = oldScrollTop + scrollAdjustment;
+      this.#anchorScroll(target);
+      // The browser caps the move at the height before this render, which matters near the end.
+      const reached = this.scrollGeometry.readScrollMetrics()?.rawScrollTop ?? target;
+      this.#cappedAnchor = reached < target - 1 ? target : undefined;
     }
     this.#measurements.offsetsDirty = true;
     this.measurementGeneration += 1;

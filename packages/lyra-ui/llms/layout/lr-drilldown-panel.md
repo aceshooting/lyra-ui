@@ -74,7 +74,10 @@ arrowing across tabs does not request expensive categories until Enter/Space com
 `--lr-drilldown-panel-category-gap` spaces category entries (default `var(--lr-space-s)`).
 `--lr-drilldown-panel-pagination-gap` spaces the page controls (default `var(--lr-space-xs)`).
 
-**Slots:** `runs`. **CSS parts:** `base`, `breadcrumb`, `breadcrumb-item`, `breadcrumb-button`,
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**Slots:** `runs`. **CSS parts:** `load-error`, `base`, `breadcrumb`, `breadcrumb-item`, `breadcrumb-button`,
 `tabs`, `category`, `content`, `evidence-item`, `document-item`, `entity-item`, `pagination`,
 `pagination-summary`, `previous-button`, `next-button`, `limit`, `empty`.
 

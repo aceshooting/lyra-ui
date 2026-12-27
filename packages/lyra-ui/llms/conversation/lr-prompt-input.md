@@ -113,7 +113,10 @@ host can play its own TTS preview (call `preventDefault()`) for catalog entries 
 (custom send/stop action); and `footer`. `start` replaces the default attachment trigger and `end`
 replaces the built-in composer action.
 
-**CSS parts:** `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
 `composer`, `start`, `chips`, `footer`, `limit` (outer suggestion or catalog input-loss notice).
 The composed `<lr-chat-composer>` forwards `composer-base`, `composer-toolbar`, `composer-row`,
 `composer-textarea`, and `composer-action-button` via `exportparts`; `<lr-prompt-queue>` forwards

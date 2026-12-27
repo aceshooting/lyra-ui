@@ -78,7 +78,10 @@ dossier.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {
 
 **Slots:** none.
 
-**CSS parts:** `base` (root, or the empty state's wrapper), `empty` (shown when `entity` is `null`),
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
+**CSS parts:** `load-error`, `base` (root, or the empty state's wrapper), `empty` (shown when `entity` is `null`),
 `header`, `entity-card`, `confidence` (only when `confidence` is set), `tabs`, `neighbor-list`,
 `chunk-inspector`, `provenance-panel`.
 

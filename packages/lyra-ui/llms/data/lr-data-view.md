@@ -64,6 +64,9 @@ The table shell renders on the server. Fitted chart geometry and the default exp
 
 `base` is the composed `lr-widget` and `view` wraps the active view. `table` is the `lr-table`, `chart` the `lr-lite-chart`, `toolbar` the row above a chart holding the `column-picker` (`lr-select`), and `export` the header's `lr-export-button`. The `empty` part exposes custom empty content.
 
+When the code of a part it uses cannot be loaded, the component shows and announces a notice
+(`load-error` part), and its next update tries again.
+
 ### Localization
 
 `dataViewTable`, `dataViewBarChart` and `dataViewPieChart` name the toggles; `dataViewViewChanged` (`Showing {view}`) is the announcement; `dataViewValueColumn` labels the picker; `dataViewOthers` names the grouped slice; `dataViewExportCsv`, `dataViewExportXlsx`, `dataViewExportSvg` and `dataViewExportPng` label the download formats. All are translated in every catalog.

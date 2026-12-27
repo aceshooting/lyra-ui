@@ -542,7 +542,8 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
 
   private focusRepairIndex(pageNumber: number): number | null {
     const count = this.effectivePageCount();
-    if (count <= 0) return null;
+    // A page that a shorter document no longer has is no target: focus stays where it is.
+    if (count <= 0 || pageNumber > count) return null;
     return finiteInteger(pageNumber, count, 1, count) - 1;
   }
 

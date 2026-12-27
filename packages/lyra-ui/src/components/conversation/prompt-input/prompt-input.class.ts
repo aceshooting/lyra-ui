@@ -1,5 +1,6 @@
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -233,6 +234,7 @@ type LyraPromptInputCustomEventName = Exclude<
  * @event lr-preview-change - Voice-preview playback state changed in `<lr-voice-picker>`.
  *   `detail: { voiceId }`.
  * @csspart base - The prompt surface.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart limit - Suggestions or catalog loss at this wrapper's input boundary.
  * @csspart controls - Model, voice, and source controls.
  * @csspart sources - The collapsible source-picker region.
@@ -294,7 +296,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
    *  canonical projection copies its closed row schema once, rather than deep-cloning unknown data. */
   protected static override readonly identityCollectionProperties = Object.freeze(['queue']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** The embedded model, voice and source pickers report their own value commits, requests and
    *  popup lifecycle; this composer re-emits commits as `lr-model-change`, `lr-voice-change` and
@@ -753,7 +755,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   protected override updated(_changed: PropertyValues): void {
     super.updated(_changed);
     this.syncDescription();
-    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'prompt-input');
+    if (this.hasLazyChildrenRendered) ensureLazyChildren(this, 'prompt-input', true);
     this.syncInputLimitAnnouncement();
     const focused = this.focusedBeforeReadOnly;
     this.focusedBeforeReadOnly = undefined;
@@ -1309,6 +1311,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       @blur=${this.onNativeBlur}
       @focusout=${this.onCompositeFocusOut}
     >
+      ${this.hasLazyChildrenRendered ? renderMissingNotice(this) : nothing}
       ${queue.length
         ? html`<lr-prompt-queue .strings=${this.strings}
             part="queue"

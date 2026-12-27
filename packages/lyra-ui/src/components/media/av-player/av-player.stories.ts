@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import '../../lr-av-player.js';
 import '../../../surfaces/glass.css';
 import type { LyraAvCueSource, LyraAvCue, LyraAvPlayer } from './av-player.class.js';
-import { pulseAudio } from '../fixtures/pulse-audio.js';
+import { pulseAudio } from '../audio-player/fixtures/pulse-audio.js';
 import { storyColor } from '../../../../../../.storybook/theme-contract.js';
 
 const meta: Meta = {

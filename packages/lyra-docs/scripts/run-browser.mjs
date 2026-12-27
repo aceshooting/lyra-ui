@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { claimBrowserRun, childBrowserRun } from './lib/browser-output.mjs';
@@ -17,7 +18,7 @@ export async function runBrowserScripts(scripts, { packageRoot, repositoryRoot, 
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const packageRoot = fileURLToPath(new URL('../', import.meta.url));
   process.exitCode = await runBrowserScripts(process.argv.slice(2), { packageRoot, repositoryRoot: resolve(packageRoot, '../..') });
 }

@@ -163,12 +163,12 @@ async function announceMissingChild(host: LazyChildHost, owner: string | LazyChi
   }, LIVE_REGION_SETTLE_MS);
 }
 
-/** Hosts that show a notice for a child that could not be loaded. */
-const missingChildren = new WeakSet<object>();
+/** Hosts that show a notice, with the owners whose child could not be loaded. */
+const missingChildren = new WeakMap<object, Set<string | LazyChildLoaders>>();
 
 /** Whether the last load for a host that passes `notice` to `ensureLazyChildren()` failed. */
 export function hasMissingLazyChildren(host: object): boolean {
-  return missingChildren.has(host);
+  return !!missingChildren.get(host)?.size;
 }
 
 /**
@@ -182,16 +182,19 @@ export function ensureLazyChildren(
   notice = false,
 ): void {
   const settle = (loaded: boolean): void => {
-    if (!notice || loaded === !missingChildren.has(host)) return;
-    if (loaded) missingChildren.delete(host);
-    else missingChildren.add(host);
+    if (!notice) return;
+    let missing = missingChildren.get(host);
+    if (loaded === !missing?.has(owner)) return;
+    if (!missing) missingChildren.set(host, missing = new Set());
+    if (loaded) missing.delete(owner);
+    else missing.add(owner);
     // Named: a plain request asks some hosts to read their data again.
     (host as unknown as { requestUpdate(name?: PropertyKey, oldValue?: unknown): void }).requestUpdate('lazyPartFailures', null);
   };
   const pending = loadLazyChildren(owner, host.renderRoot);
   if (!pending) {
     // Another host may have loaded the child. An update cannot be requested while one runs.
-    if (notice && missingChildren.has(host)) queueMicrotask(() => { settle(true); });
+    if (notice && missingChildren.get(host)?.has(owner)) queueMicrotask(() => { settle(true); });
     return;
   }
   trackLazyChildLoad(host, pending);

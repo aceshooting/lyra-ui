@@ -1,4 +1,5 @@
 import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import type { LyraCursorNavigationState } from '../../../data-sources.js';
 import { setSourcePageScope, sourcePageScope, shareSourcePageQueries } from '../../../internal/source-page-scope.js';
 import type { LibraryDocument, LibraryDocumentSortKey } from './document-library-types.js';
@@ -142,6 +143,7 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * @slot error - Replaces the nested table's built-in failed-load state, including its retry
  *   button, while `error` is set.
  * @csspart base - The root region.
+ * @csspart load-error - Notice that the tag filter could not be loaded; the next update tries again.
  * @csspart toolbar - Wraps the search field and tag filter.
  * @csspart search - The `<lr-input>` search field.
  * @csspart tag-filter - The `<lr-combobox>` tag facet filter. Only rendered while at least one
@@ -216,7 +218,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-filter-change',
@@ -629,7 +631,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.rendersTagFilter) ensureLazyChildren(this, 'document-library');
+    if (this.rendersTagFilter) ensureLazyChildren(this, 'document-library', true);
     if (this.rendersTableContent) this.ensureTableLazyChildren();
     if (this.pageSource.announcementInitialized && !this.providerMode && this.documentsTruncated > 0 &&
       (changed.has('documents') || changed.has('maxDocuments'))) {
@@ -901,6 +903,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.rendersTagFilter = tags.length > 0 || (this.sourceMode && this.tagFilter.length > 0);
     this.rendersTableContent = !tableLoading && (visible.length > 0 || tableError);
     return html`<div part="base" role="region" aria-label=${label}>
+        ${this.rendersTagFilter ? renderMissingNotice(this) : nothing}
         <div part="toolbar">
           <lr-input .strings=${this.strings}
             part="search"

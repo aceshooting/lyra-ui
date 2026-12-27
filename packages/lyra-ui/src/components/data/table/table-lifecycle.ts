@@ -306,7 +306,7 @@ export class TableLifecycle<T, K extends string | number> {
   runUpdatedEffects(changed: PropertyValues): void {
     this.ensureActiveFeatureStyles();
     this.reAdoptFeatureStyles();
-    ensureLazyChildren(this.host, 'table');
+    ensureLazyChildren(this.host, 'table', true);
     if (this.firstUpdateAnnouncementsReady && (changed.has('query') || changed.has('filterText')) && this.host.filterable) {
       const matchCount = this.view.matchingEntries().length;
       this.announcements.announcePolite(

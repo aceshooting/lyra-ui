@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-audio-player.js';
 import type { LyraAudioPlayerItem } from '../../lr-audio-player.js';
-import { pulseAudio } from '../fixtures/pulse-audio.js';
+import { pulseAudio } from './fixtures/pulse-audio.js';
 
 const SAMPLE_PLAYLIST: readonly LyraAudioPlayerItem[] = [
   {

@@ -29,6 +29,7 @@ import type {
   LyraTabGroupEventMap,
 } from '../tab-group/tab-group.class.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_drilldownDocuments, LYRA_DEFAULT_drilldownEmpty, LYRA_DEFAULT_drilldownRuns, LYRA_DEFAULT_drilldownUntitledNode } from '../../../internal/default-strings/layout.generated.js';
@@ -524,6 +525,7 @@ function normalizeCategory(value: unknown): LyraDrilldownCategory | '' {
  * @cssprop [--lr-drilldown-panel-category-gap=var(--lr-space-s)] - Gap between category items.
  * @cssprop [--lr-drilldown-panel-pagination-gap=var(--lr-space-xs)] - Gap between pagination controls.
  * @csspart base - The root wrapper.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart breadcrumb - The nested breadcrumb trail.
  * @csspart breadcrumb-item - One nested breadcrumb item.
  * @csspart breadcrumb-button - A non-current breadcrumb's clickable label.
@@ -564,7 +566,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   private effectivePath: readonly LyraDrilldownNode[] = EMPTY_PATH;
   #pathSource?: WeakRef<object>;
@@ -722,8 +724,8 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'drilldown-panel');
-    ensureLazyChildren(this, DRILLDOWN_CHILDREN);
+    ensureLazyChildren(this, 'drilldown-panel', true);
+    ensureLazyChildren(this, DRILLDOWN_CHILDREN, true);
     const nextLimits = new Map(this.currentLimitAnnouncements());
     if (this.announcementsArmed) {
       for (const [key, text] of nextLimits) {
@@ -1242,7 +1244,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
 
   override render(): TemplateResult {
     return html`<div part="base" tabindex="-1"
-      >${this.renderBreadcrumb()}<div part="content">${this.renderContent()}</div></div
+      >${renderMissingNotice(this)}${this.renderBreadcrumb()}<div part="content">${this.renderContent()}</div></div
     >`;
   }
 }

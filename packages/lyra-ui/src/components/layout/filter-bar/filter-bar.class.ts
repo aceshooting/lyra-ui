@@ -1,6 +1,7 @@
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import type { LyraDateRangePreset } from '../../forms/date-picker/date-picker.class.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -238,6 +239,7 @@ const CONTAINED_CONTROL_EVENTS = [
  *   content into it. The end actions and Reset wrap together and sit on the same bottom edge as the
  *   field frames (the wrapper reserves the same trailing validation spacer).
  * @csspart base - The root `role="group"` wrapper.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart controls - The row holding every filter control, the `end` slot, the reset button, and
  *   the loading status.
  * @csspart field - The wrapper around one filter's composed control and its validation spacer;
@@ -348,7 +350,7 @@ export class LyraFilterBar<
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, srOnly, styles];
+  static override styles = [LyraElement.styles, srOnly, missingNoticeStyles, styles];
   protected static override collectionSupport = eventCollectionSupport;
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-validity-change',
@@ -1085,7 +1087,7 @@ export class LyraFilterBar<
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'filter-bar');
+    ensureLazyChildren(this, 'filter-bar', true);
     // Only value/schema changes or disabling a field with
     // a pending draft can leave text out of sync.
     if (changed.has('value') || changed.has('filters') || changed.has('disabled')) {
@@ -1206,7 +1208,7 @@ export class LyraFilterBar<
       this.localize('retrievalFilterChipLabel', undefined, values);
     // Bind flush to avoid blank lines under inherited preserving white-space.
     return html`<div part="base" role="group" tabindex="-1" aria-label=${accessibleLabel}
-      ><div part="controls"
+      >${renderMissingNotice(this)}<div part="controls"
         >${repeat(this._filters
             // Exclude chip filters before rendering wrappers to avoid empty validation-spacer
             // columns. Unknown types must still fall back to select.

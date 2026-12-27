@@ -12,6 +12,7 @@ import {
   readOwnArrayLength,
 } from '../../../internal/data-descriptors.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -227,6 +228,7 @@ interface ChartExporter {
  * @csspart empty - The custom empty state.
  * @cssprop [--lr-data-view-chart-height=var(--lr-size-16rem)] - Height of a chart when chart-height is unset.
  * @csspart base - The composed `lr-widget` panel.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart view - The wrapper of the active view inside the panel body.
  * @csspart table - The `lr-table` of the table view.
  * @csspart toolbar - The row above a chart holding the value-column picker.
@@ -258,7 +260,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['rows', 'columns']);
@@ -496,7 +498,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'data-view');
+    ensureLazyChildren(this, 'data-view', true);
     const prior = this.priorViewFocus;
     this.priorViewFocus = undefined;
     if (prior && (!prior.isConnected || prior.closest('[hidden]') !== null)) {
@@ -899,7 +901,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     const available = this.availableViews;
     const view: LyraDataViewKind = available.includes(this.view) ? this.view : 'table';
     const views = this.widgetViews(available);
-    return html`<lr-widget
+    return html`${renderMissingNotice(this)}<lr-widget
       part="base"
       .strings=${this.strings}
       .label=${this.label}

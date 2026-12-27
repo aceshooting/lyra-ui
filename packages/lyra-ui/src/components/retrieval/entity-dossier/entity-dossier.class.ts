@@ -4,6 +4,7 @@ export type {} from '../../data/stat/stat.class.js';
 export type {} from '../../layout/tab-group/tab-group.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -150,6 +151,7 @@ export type LyraEntityDossierDisclosureDetail =
  * @event lr-tab-hide - Surfaced unchanged from the embedded tabs for the outgoing tab.
  *   `detail: { name }`.
  * @csspart base - The root wrapper, or the empty state's wrapper when `entity` is `null`.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart header - The wrapper around the entity summary and the confidence stat.
  * @csspart entity-card - The nested `lr-entity-card`.
  * @csspart confidence - The nested confidence `lr-stat`, only rendered when `confidence` is set.
@@ -193,7 +195,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
     'provenance',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** `null` renders the shared `lr-empty` `noData` state in place of the whole dossier. */
   @property({ attribute: false }) entity: Readonly<LyraEntity> | null = null;
@@ -244,7 +246,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'entity-dossier');
+    ensureLazyChildren(this, 'entity-dossier', true);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -296,7 +298,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
       : authored === '' || this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('details');
     if (!this.entity || !isNonBlankIdentity(this.entity.id)) {
       return html`<div part="base" role=${role} aria-label=${label}>
-        <lr-empty part="empty" .strings=${this.strings} heading=${this.localize('noData')}></lr-empty>
+        ${renderMissingNotice(this)}<lr-empty part="empty" .strings=${this.strings} heading=${this.localize('noData')}></lr-empty>
       </div>`;
     }
     const entity = this.entity;
@@ -307,7 +309,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
       : this.accessibleLabel ?? nothing;
 
     return html`<div part="base" role=${role} aria-label=${label}>
-        <div part="header">
+        ${renderMissingNotice(this)}<div part="header">
           <lr-entity-card
             part="entity-card"
             .entity=${entity}

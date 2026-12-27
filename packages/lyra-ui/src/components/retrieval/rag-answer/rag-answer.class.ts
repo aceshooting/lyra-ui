@@ -1,5 +1,6 @@
 export type {} from '../../overlays/empty/empty.class.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -135,6 +136,7 @@ export interface LyraRagAnswerEventMap {
  * @event lr-claim-select - A claim was activated. `detail: { claim }`.
  * @event lr-retry - The retry button was activated after an error.
  * @csspart base - The root answer wrapper.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart answer - The answer content wrapper.
  * @csspart loading - The loading indicator.
  * @csspart error - The neutral, visible caller-supplied error message. New non-empty errors are
@@ -176,7 +178,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     'assessment',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-citation-select',
     'lr-claim-select',
@@ -327,7 +329,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    ensureLazyChildren(this, 'rag-answer');
+    ensureLazyChildren(this, 'rag-answer', true);
     const repair = this.focusRepair;
     this.focusRepair = undefined;
     if (repair) void this.repairAnswerFocus(repair, ++this.focusRepairGeneration);
@@ -523,6 +525,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
       aria-busy=${String(busy)}
       data-state=${state}
     >
+      ${renderMissingNotice(this)}
       ${busy
         ? html`<lr-spinner part="loading" .strings=${this.strings}></lr-spinner>`
         : nothing}

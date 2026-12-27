@@ -1,5 +1,6 @@
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { directive, type ElementPart } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
@@ -370,6 +371,7 @@ export interface LyraWidgetRendererEventMap {
  * @event lr-render-error - `detail: { error }` — the root or one of its nested nodes was structurally unusable.
  * @event lr-widget-state-change - A bound control requested a controlled state update. `detail: { path, value, nodeId, nodeKey, nodePath, prop }`; the caller must apply the next `bindingState` value.
  * @csspart base - The root wrapper (`display: contents` — adds no layout box of its own).
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart row - A built-in `row` node.
  * @csspart col - A built-in `col` node.
  * @csspart text - A built-in `text` node.
@@ -390,7 +392,7 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
     'document',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
   /** Version-two declarative document. Assignment takes a bounded recursively frozen snapshot;
    * mutate a copy and reassign it to update. `null` renders an empty base. A malformed root or
@@ -598,12 +600,12 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.resolved) ensureLazyChildren(this, 'widget-renderer');
+    if (this.resolved) ensureLazyChildren(this, 'widget-renderer', true);
   }
 
   override render(): TemplateResult {
     // Keyed like every nested node, so a root with a different identity gets a fresh element.
-    return html`<div part="base">${this.resolved ? keyed(this.resolved.nodeKey, this.renderChildValue(this.resolved)) : nothing}</div>`;
+    return html`<div part="base">${this.resolved ? renderMissingNotice(this) : nothing}${this.resolved ? keyed(this.resolved.nodeKey, this.renderChildValue(this.resolved)) : nothing}</div>`;
   }
 }
 
