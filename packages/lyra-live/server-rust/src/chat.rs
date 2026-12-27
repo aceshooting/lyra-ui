@@ -377,15 +377,18 @@ struct RecordTrace {
     reply: String,
     reply_utf16: usize,
     calls: Vec<RecordToolCall>,
+    /// Whether a bound cut the reply or left out a call.
+    truncated: bool,
 }
 
 impl RecordTrace {
     fn record(&mut self, event: &WireEvent) {
         match event {
-            WireEvent::Text { text } if self.reply_utf16 < MAX_RECORD_REPLY => {
+            WireEvent::Text { text } => {
                 for ch in text.chars() {
                     let units = ch.len_utf16();
                     if self.reply_utf16 + units > MAX_RECORD_REPLY {
+                        self.truncated = true;
                         self.reply_utf16 = MAX_RECORD_REPLY;
                         break;
                     }
@@ -398,7 +401,11 @@ impl RecordTrace {
                 state: state @ (ToolState::Done | ToolState::Error),
                 input,
                 ..
-            } if self.calls.len() < MAX_RECORD_TOOL_CALLS => {
+            } => {
+                if self.calls.len() >= MAX_RECORD_TOOL_CALLS {
+                    self.truncated = true;
+                    return;
+                }
                 self.calls.push(RecordToolCall {
                     name: name.clone(),
                     input: input.clone().unwrap_or(Json::Null),
@@ -443,11 +450,13 @@ fn turns_left(
 }
 
 /// Fits a record into the history bounds: drop tool inputs, then dashboards, before giving up.
+/// What it drops marks the record `truncated`.
 fn fit_record(record: HistoryRecord) -> Option<HistoryRecord> {
     let strip_inputs = |mut r: HistoryRecord| {
         for call in &mut r.tool_calls {
             call.input = Json::Null;
         }
+        r.truncated = true;
         r
     };
     let first = record.clone();
@@ -666,7 +675,7 @@ async fn run(
         None => None,
         Some(store) => {
             let ok = outcome == Outcome::Ok;
-            let (reply, tool_calls) = if ok {
+            let (reply, tool_calls, cut) = if ok {
                 let mut captured = trace
                     .as_ref()
                     .expect("trace is allocated whenever store is present")
@@ -675,10 +684,20 @@ async fn run(
                 (
                     std::mem::take(&mut captured.reply),
                     std::mem::take(&mut captured.calls),
+                    captured.truncated,
                 )
             } else {
-                (String::new(), Vec::new())
+                (String::new(), Vec::new(), false)
             };
+            let prompt = truncate_utf16(&chat.body.prompt, MAX_RECORD_PROMPT);
+            let accepted = if ok {
+                dashboards.accepted()
+            } else {
+                Vec::new()
+            };
+            let truncated = cut
+                || prompt.len() < chat.body.prompt.len()
+                || accepted.len() > MAX_RECORD_DASHBOARDS;
             let record = HistoryRecord {
                 id: turn_id.clone(),
                 conversation_id: chat.body.conversation_id.clone(),
@@ -686,20 +705,17 @@ async fn run(
                 mode: crate::history::Mode::Hosted,
                 provider: chat.body.provider.clone(),
                 model: chat.body.model.clone(),
-                prompt: truncate_utf16(&chat.body.prompt, MAX_RECORD_PROMPT),
+                prompt,
                 reply,
-                dashboards: if ok {
-                    let all = dashboards.accepted();
-                    all[all.len().saturating_sub(MAX_RECORD_DASHBOARDS)..].to_vec()
-                } else {
-                    Vec::new()
-                },
+                dashboards: accepted[accepted.len().saturating_sub(MAX_RECORD_DASHBOARDS)..]
+                    .to_vec(),
                 tool_calls,
                 usage: turn.usage.clone(),
                 usage_source: "provider".to_owned(),
                 outcome: Some(outcome),
                 error_code: error.map(|code| code.as_str().to_owned()),
                 cost_usd,
+                truncated,
             };
             let persisted = match fit_record(record) {
                 None => false,
@@ -755,6 +771,7 @@ mod tests {
         trace.record(&WireEvent::Text {
             text: "a".repeat(MAX_RECORD_REPLY - 1),
         });
+        assert!(!trace.truncated);
         // Surrogate pair (2 UTF-16 units) exceeds the remaining 1 unit; later single-unit deltas
         // must not sneak past the cut point.
         trace.record(&WireEvent::Text {
@@ -765,6 +782,7 @@ mod tests {
         });
         assert_eq!(trace.reply.encode_utf16().count(), MAX_RECORD_REPLY - 1);
         assert!(!trace.reply.ends_with('z'));
+        assert!(std::mem::take(&mut trace.truncated));
 
         for i in 0..(MAX_RECORD_TOOL_CALLS + 10) {
             trace.record(&WireEvent::Tool {
@@ -775,8 +793,28 @@ mod tests {
                 summary: None,
                 ms: Some(1),
             });
+            assert_eq!(trace.truncated, i >= MAX_RECORD_TOOL_CALLS);
         }
         assert_eq!(trace.calls.len(), MAX_RECORD_TOOL_CALLS);
         assert_eq!(trace.calls.last().unwrap().name, "tool_31");
+    }
+
+    #[test]
+    fn a_record_that_loses_its_tool_inputs_to_the_size_bound_is_truncated() {
+        let fitted = |size: usize| {
+            let call = json!({ "name": "t", "input": "x".repeat(size), "isError": false });
+            let record = json!({
+                "id": "record-0001", "conversationId": "conversation-1",
+                "createdAt": "2026-12-01T10:00:00.000Z", "mode": "hosted", "provider": "p",
+                "model": "m", "prompt": "hi", "reply": "ok", "dashboards": [],
+                "toolCalls": vec![call; 6], "usage": { "input": 1, "output": 1 },
+                "usageSource": "provider",
+            });
+            fit_record(serde_json::from_value(record).unwrap()).unwrap()
+        };
+        let whole = fitted(10);
+        assert!(!whole.truncated && whole.tool_calls[0].input.is_string());
+        let cut = fitted(100_000);
+        assert!(cut.truncated && cut.tool_calls.iter().all(|call| call.input.is_null()));
     }
 }

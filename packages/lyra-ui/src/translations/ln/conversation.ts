@@ -153,7 +153,7 @@ const strings: LyraLocaleStrings = {
   promptQueueInputLimit: 'Balongoli ndambo ya ba prompt na molɔngɔ ya kozela to ba fichier ekangami mpo motango ya kokɔtisa ekómi na ndelo.',
   promptQueueSendNow: 'Tinda sikoyo',
   promptQueueItemRemoved: 'Prompt ya file ya bozeli elongolami. Etikali {count}',
-  selectionToolbarLabel: 'Ba action ya poná',
+  selectionToolbarLabel: 'Ba action ya boponi',
   selectionAsk: 'Tuna',
   selectionQuote: 'Cite',
   selectionCite: 'Pesa référence',

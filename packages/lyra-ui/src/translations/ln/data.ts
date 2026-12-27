@@ -372,7 +372,7 @@ const strings: LyraLocaleStrings = {
   documentLibraryNoMatchesHeading: 'Mokanda oyo eyokani ezali te',
   documentLibrarySearchPlaceholder: 'Luka mikanda',
   documentLibraryFilterByTag: 'Filtrer na tag',
-  documentLibraryClearSelection: 'Longola poná',
+  documentLibraryClearSelection: 'Longola boponi',
   documentLibrarySelectedCount: '{count} eponami',
   documentLibraryCursorNavigation: 'Bituluku ya mikanda',
   documentLibraryCursorRestart: 'Bandá lisusu',

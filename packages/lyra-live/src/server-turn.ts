@@ -76,11 +76,11 @@ function counted(connector: LiveConnector): { connector: LiveConnector; rounds: 
   };
 }
 
-/** Fit a record into the history bounds: keep strictly valid dashboards, drop tool inputs, then dashboards, before giving up. */
+/** Fit a record into the history bounds: keep strictly valid dashboards, drop tool inputs, then dashboards, before giving up. What it drops marks the record `truncated`. */
 function fitRecord(settings: HandlerSettings, record: HistoryRecord): HistoryRecord | undefined {
   const validDashboards = record.dashboards.filter(entry => validateView(entry.view, settings.options.catalog).ok);
-  const filtered = validDashboards.length === record.dashboards.length ? record : { ...record, dashboards: validDashboards };
-  const stripped = { ...filtered, toolCalls: filtered.toolCalls.map(call => ({ ...call, input: null })) };
+  const filtered = validDashboards.length === record.dashboards.length ? record : { ...record, dashboards: validDashboards, truncated: true };
+  const stripped = { ...filtered, toolCalls: filtered.toolCalls.map(call => ({ ...call, input: null })), truncated: true };
   const attempts: HistoryRecord[] = [
     filtered,
     stripped,
@@ -117,6 +117,8 @@ async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: s
   const { store } = settings.options;
   if (store) {
     const ok = report.outcome === 'ok';
+    const truncated = chat.prompt.length > MAX_RECORD_PROMPT || (ok
+      && (trace.reply.length > MAX_RECORD_REPLY || trace.dashboards.length > MAX_RECORD_DASHBOARDS || trace.toolCalls.length > MAX_RECORD_TOOL_CALLS));
     const record = fitRecord(settings, {
       id: turnId,
       conversationId: chat.conversationId,
@@ -133,6 +135,7 @@ async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: s
       outcome: report.outcome,
       ...(report.errorCode === undefined ? {} : { errorCode: report.errorCode }),
       ...(report.costUsd === undefined ? {} : { costUsd: report.costUsd }),
+      ...(truncated ? { truncated } : {}),
     });
     if (!record) return false;
     try {

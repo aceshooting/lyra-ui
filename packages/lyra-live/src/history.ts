@@ -33,6 +33,12 @@ export interface HistoryRecord {
   errorCode?: LiveErrorCode | (string & {});
   /** Host-priced cost of the turn in US dollars, when the host supplies a price function. */
   costUsd?: number;
+  /**
+   * True when the turn was too large for a record, so a part of it was shortened or left out: the
+   * prompt, the reply, dashboards, tool calls or their input. Absent when the record is complete or
+   * was written before the member existed.
+   */
+  truncated?: boolean;
 }
 
 /** One conversation in a listing; stores answer the most recently stored first. */
@@ -209,7 +215,7 @@ function build(input: unknown, catalog: LyraGenCatalog): HistoryRecord {
     usage: usage(input['usage']),
     usageSource,
   };
-  const { outcome, errorCode, costUsd } = input;
+  const { outcome, errorCode, costUsd, truncated } = input;
   if (outcome !== undefined) {
     if (outcome !== 'ok' && outcome !== 'error' && outcome !== 'refusal') return fail('request');
     record.outcome = outcome;
@@ -220,13 +226,17 @@ function build(input: unknown, catalog: LyraGenCatalog): HistoryRecord {
     record.errorCode = errorCode;
   }
   if (costUsd !== undefined) record.costUsd = count(costUsd);
+  if (truncated !== undefined) {
+    if (typeof truncated !== 'boolean') return fail('request');
+    if (truncated) record.truncated = true;
+  }
   return record;
 }
 
 /**
  * Validate and normalize an untrusted record. `outcome` is optional; `errorCode` (lowercase
  * letters, digits and hyphens, at most 48 characters) needs an `error` or `refusal` outcome;
- * `costUsd` is finite and non-negative. Unknown keys are dropped at every level; a count,
+ * `costUsd` is finite and non-negative; `truncated` is a boolean, kept only when true. Unknown keys are dropped at every level; a count,
  * length or serialized-size overflow is `too-large`, anything malformed (including a dashboard
  * that fails `validateView` against `catalog`) is `request`.
  */

@@ -81,6 +81,7 @@ async function configProvider(provider: ResolvedProvider) {
       const tags = modelTags(model.tags);
       return { id: model.id, label: (model.label || model.id).slice(0, MAX_LABEL_LENGTH), ...(efforts.length ? { efforts } : {}), ...(tags.length ? { tags } : {}) };
     }),
+    ...(listed.length < models.length ? { modelsTruncated: true } : {}),
     ...(provider.efforts.length ? { efforts: provider.efforts } : {}),
     ...(provider.defaultModel !== undefined && listed.some(model => model.id === provider.defaultModel) ? { defaultModel: provider.defaultModel } : {}),
     ...(provider.defaultEffort === undefined ? {} : { defaultEffort: provider.defaultEffort }),

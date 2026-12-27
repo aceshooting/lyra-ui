@@ -44,7 +44,11 @@
     "usageSource": { "$ref": "common.schema.json#/$defs/usageSource" },
     "outcome": { "enum": ["ok", "error", "refusal"] },
     "errorCode": { "$ref": "common.schema.json#/$defs/errorCode" },
-    "costUsd": { "type": "number", "minimum": 0 }
+    "costUsd": { "type": "number", "minimum": 0 },
+    "truncated": {
+      "description": "true when the turn was too large for a record, so a part of it was shortened or left out: prompt, reply, dashboards, tool calls or their input. Absent when it is complete or its state is unknown, as in older records.",
+      "type": "boolean"
+    }
   },
   "additionalProperties": false
 }

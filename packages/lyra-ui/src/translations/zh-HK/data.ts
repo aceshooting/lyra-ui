@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   sequenceStripEmpty: '暫無項目',
+  orgChartDottedReportTo: '虛線匯報給 {name}',
 };
 
 registerLyraLocaleDelta('zh-HK', 'zh-TW', strings, { dir: 'ltr' });

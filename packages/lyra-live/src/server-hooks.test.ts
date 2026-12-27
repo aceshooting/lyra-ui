@@ -4,14 +4,22 @@
  * `context` bound, tools-only servers, `/config` defaults and tags, and history-append conflicts.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { afterMs, fakeConnector, settled, textRound, toolRound, unanswered } from '../test/fake-connector.js';
 import { chat, get, goodBoard, harness, lines, post } from '../test/server-fixtures.js';
 import { createHistoryRecord, LiveHistoryConflictError, type HistoryRecord } from './history.js';
+import { validateProtocolValue, type ProtocolSchemaKind } from './protocol.js';
 import { createLiveChatHandler, type LiveTurnReport } from './server.js';
 import { defineTool } from './tools.js';
 import type { JsonValue, LiveMessage } from './types.js';
+
+const schemas = new Map((['common', 'config', 'history-record'] as const).map(name => {
+  const file = `${name}.schema.json`;
+  return [file, JSON.parse(readFileSync(new URL(`../../protocol/${file}`, import.meta.url), 'utf8')) as Record<string, unknown>];
+}));
+const schemaErrors = (kind: ProtocolSchemaKind, value: unknown): string[] => validateProtocolValue(kind, value, schemas);
 
 async function errorOf(response: Response): Promise<unknown> {
   return (await response.json() as { error?: unknown }).error;
@@ -111,6 +119,40 @@ test('done.saved reports whether the hosted record was stored; without a store i
   assert.equal(second['saved'], false);
   const bare = harness([textRound('a')], { store: undefined });
   assert.equal('saved' in (await lines(await bare.handler(post('/chat', chat())))).at(-1)!, false);
+});
+
+test('a hosted record says that a part of the turn was left out, and nothing when it is complete', async () => {
+  const stored = async (rounds: Parameters<typeof harness>[0], limits = {}, prompt = 'Hi', overrides: Parameters<typeof harness>[1] = {}): Promise<HistoryRecord> => {
+    const h = harness(rounds, { tools: [echoTool], limits, ...overrides });
+    assert.equal((await lines(await h.handler(post('/chat', chat({ prompt }))))).at(-1)!['saved'], true);
+    const record = h.store.records[0]!;
+    assert.deepEqual(schemaErrors('history-record', record), []);
+    return record;
+  };
+  const calls = (count: number, text = 'hi') => toolRound(Array.from({ length: count }, (_, i) => ({ id: `c${i}`, name: 'echo', input: { text } })));
+  const many = { maxToolCallsPerRound: 32 };
+  assert.equal('truncated' in await stored([textRound('a'.repeat(65_536))]), false);
+  assert.equal('truncated' in await stored([calls(32), textRound('done')], many), false);
+
+  const long = await stored([textRound('a'.repeat(65_537))]);
+  assert.deepEqual([long.reply.length, long.truncated], [65_536, true]);
+  const busy = await stored([calls(20), calls(20), textRound('done')], many);
+  assert.deepEqual([busy.toolCalls.length, busy.truncated], [32, true]);
+  const asked = await stored([textRound('ok')], { maxPromptChars: 5000 }, 'q'.repeat(4001));
+  assert.deepEqual([asked.prompt.length, asked.truncated], [4000, true]);
+  // The record is over its size bound, so the calls go without their input.
+  const transcripts = { load: async () => undefined, save: async () => undefined };
+  const heavy = await stored([calls(6, 'x'.repeat(100_000)), textRound('done')], {}, 'Hi', { transcripts });
+  assert.deepEqual([heavy.toolCalls.map(call => call.input), heavy.truncated], [Array(6).fill(null), true]);
+});
+
+test('/config says when a provider has more models than it lists', async () => {
+  for (const count of [200, 201]) {
+    const h = harness([], { providers: { fake: { connector: fakeConnector([]), models: Array.from({ length: count }, (_, i) => `model-${i}`), defaultModel: `model-${count - 1}` } } });
+    const config = await (await h.handler(get('/config'))).json() as { providers: { models: unknown[]; modelsTruncated?: boolean }[] };
+    assert.deepEqual(schemaErrors('config', config), []);
+    assert.deepEqual([config.providers[0]!.models.length, config.providers[0]!.modelsTruncated], [200, count > 200 ? true : undefined]);
+  }
 });
 
 test('a refusal category reaches the turn report but never the client', async () => {

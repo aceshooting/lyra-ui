@@ -222,6 +222,9 @@ test('config keeps provider and model defaults, model tags and maxContextBytes; 
     id: 'p', label: 'P', models: [{ id: 'm1', label: 'M1', tags: ['fast'] }, { id: 'm2', label: 'M2' }], efforts: ['low'], defaultModel: 'm2', defaultEffort: 'low', dataLeavesHost: true,
   });
   assert.equal(loaded.limits?.maxContextBytes, 8192);
+  const provider = { id: 'p', label: 'P', models: ['m1'], dataLeavesHost: true };
+  const cut = await setup(() => chunked(''), config({ providers: [true, false, 'yes'].map(modelsTruncated => ({ ...provider, modelsTruncated })) })).transport.config!(new AbortController().signal);
+  assert.deepEqual(cut.providers.map(entry => entry.modelsTruncated), [true, undefined, undefined]);
   const toolsOnly = setup(() => chunked(''), config({ providers: [] }));
   assert.deepEqual((await toolsOnly.transport.config!(new AbortController().signal)).providers, []);
 });

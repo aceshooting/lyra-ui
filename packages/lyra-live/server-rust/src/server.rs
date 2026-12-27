@@ -297,6 +297,7 @@ impl LiveServer {
                 continue;
             };
             let config = &provider.config;
+            let available = models.len();
             let models = bounded_config_models(&models, config.default_model.as_deref());
             let mut entry = Map::new();
             entry.insert("id".into(), json!(config.id));
@@ -334,6 +335,9 @@ impl LiveServer {
                     Json::Object(item)
                 })
                 .collect();
+            if listed.len() < available {
+                entry.insert("modelsTruncated".into(), json!(true));
+            }
             entry.insert("models".into(), Json::Array(listed));
             if !config.efforts.is_empty() {
                 entry.insert("efforts".into(), json!(config.efforts));

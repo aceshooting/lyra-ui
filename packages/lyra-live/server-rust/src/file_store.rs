@@ -659,6 +659,7 @@ mod tests {
             outcome: None,
             error_code: None,
             cost_usd: None,
+            truncated: false,
         }
     }
 

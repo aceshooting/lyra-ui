@@ -409,6 +409,36 @@ async fn an_append_never_joins_a_conversation_of_another_caller() {
 }
 
 #[tokio::test]
+async fn a_record_says_when_a_part_of_its_turn_was_left_out() {
+    let server = with(scripted(vec![answer()]))
+        .store(Arc::new(MemoryStore::new(10)))
+        .build()
+        .unwrap();
+    let body = json!({ "conversationId": "conversation-whole" });
+    events(ask(&server, None, body).await).await;
+    let path = "/history/conversation-whole";
+    let stored = json_of(send(&server, "GET", path, &[], None).await).await;
+    assert_eq!(stored[0]["outcome"], "ok");
+    assert_eq!(stored[0].get("truncated"), None, "a complete turn");
+
+    for (value, status, kept) in [
+        (json!(true), 204, Some(json!(true))),
+        (json!(false), 204, None),
+        (json!("yes"), 400, None),
+    ] {
+        let id = format!("conversation-{status}-{}", kept.is_some());
+        let mut sent = record(&id, "2026-12-18T10:00:00.000Z");
+        sent["truncated"] = value;
+        assert_eq!(append(&server, None, sent).await, status);
+        if status == 204 {
+            let path = format!("/history/{id}");
+            let stored = json_of(send(&server, "GET", &path, &[], None).await).await;
+            assert_eq!(stored[0].get("truncated"), kept.as_ref());
+        }
+    }
+}
+
+#[tokio::test]
 async fn appends_need_authorize_unless_the_host_opens_them() {
     let body = record("conversation-1", "2026-12-01T10:00:00.000Z");
     let anonymous = [("x-anonymous", "1")];
@@ -1038,6 +1068,10 @@ async fn non_bmp_reply_and_overlong_dashboard_title_stay_within_protocol_bounds(
     let done = sent.last().unwrap();
     assert_eq!(done["type"], "done");
     assert_eq!(done["saved"], true);
+    let stored = send(&server, "GET", "/history/conversation-emoji", &[], None).await;
+    let stored = json_of(stored).await;
+    assert_eq!(stored[0]["reply"].as_str().unwrap().len(), 65_535);
+    assert_eq!(stored[0]["truncated"], true);
 
     // A render_dashboard call with a >120-char title must be rejected during validation
     // rather than emitting an overlong dashboard-candidate.

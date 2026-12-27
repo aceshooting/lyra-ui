@@ -862,6 +862,8 @@ const strings: LyraLocaleStrings = {
   liveStepRunning: 'A executar',
   liveToolSteps: 'Ferramentas utilizadas: {tools}',
   liveMetrics: 'Apresentado em {ms} ms',
+  liveTableRowLimit: 'A mostrar {shown} de {total} linhas.',
+  liveTableColumnLimit: 'A mostrar {shown} de {total} colunas de valores.',
   liveProvisional: 'Rascunho: o modelo está a rever este painel.',
   liveChooseFollowUp: 'Escolha a pergunta seguinte',
   liveSettings: 'Definições',

@@ -45,3 +45,5 @@ Tools that need approval, provider addresses and the Rust server are stricter by
 - The Rust file store deletes the oldest conversation only after the new one is written, so a refused one costs no stored conversation.
 - Dashboards that the browser validates get their own revision each when a model renders several in one reply: the server sends the next one after the verdict on the one before.
 - `protocol/approval-decision.schema.json` describes the body of `POST /approval-decision`; `PROTOCOL_SCHEMA_KINDS` lists it.
+- `GET /config` marks a provider with more than the 200 models it lists with `modelsTruncated: true` (`LiveProviderConfig.modelsTruncated`), on both servers.
+- A stored turn that lost a part of its prompt, reply, dashboards, tool calls or their input carries `truncated: true` (`HistoryRecord.truncated`), on both servers. Older records stay valid. A Rust host that builds a `HistoryRecord` sets the new field `truncated`.

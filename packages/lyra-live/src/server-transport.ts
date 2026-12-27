@@ -130,6 +130,7 @@ function parseConfig(body: unknown): LiveTransportConfig {
       id: entry['id'],
       label: isString(entry['label']) ? entry['label'] : entry['id'],
       models: list,
+      ...(entry['modelsTruncated'] === true ? { modelsTruncated: true } : {}),
       ...(efforts ? { efforts } : {}),
       ...(defaultModel ? { defaultModel } : {}),
       ...(defaultEffort ? { defaultEffort } : {}),

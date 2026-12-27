@@ -270,6 +270,7 @@ async fn config_enforces_schema_ceilings_and_builder_rejects_excess_providers_or
     let listed = provider["models"].as_array().unwrap();
     assert_eq!(listed.len(), 200);
     assert_eq!(listed[199]["id"], "model-240");
+    assert_eq!(provider["modelsTruncated"], true);
     assert_eq!(provider["defaultModel"], "model-240");
     assert_eq!(
         provider["label"].as_str().unwrap().encode_utf16().count(),

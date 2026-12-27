@@ -139,8 +139,8 @@ The handler and the browser transport add both tools themselves; tool names `ren
 ## history.js
 
 - `HistoryRecord`: one stored turn (`conversationId`, `mode` `byok` or `hosted`, provider, model,
-  prompt, reply, dashboards, tool calls, usage and its source, `outcome`, `errorCode`, `costUsd`).
-  Failed turns are stored with their prompt only.
+  prompt, reply, dashboards, tool calls, usage and its source, `outcome`, `errorCode`, `costUsd`, `truncated`).
+  Failed turns are stored with their prompt only; `truncated` is `true` when a part of the turn did not fit.
 - `ConversationStore`: `append(record, { owner? })`, `list({ limit, offset, mode? }, scope?)`,
   `read(id, scope?)`, `export(id, scope?)` and `delete(id, scope?)`. `append` may throw
   `LiveHistoryConflictError` to refuse a record (the handler answers 409 `conflict`). List the

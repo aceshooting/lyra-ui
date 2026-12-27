@@ -44,6 +44,8 @@ export interface LiveProviderConfig {
   label: string;
   /** Models the provider offers; empty when they cannot be listed yet (for example before a key is entered). */
   models: LiveModelInfo[];
+  /** Whether the provider has more models than `models` lists; a server sends at most 200. */
+  modelsTruncated?: boolean;
   /** Why `models` is empty, when listing them failed; the element shows it. */
   modelsError?: LiveErrorCode;
   efforts?: LiveEffort[];

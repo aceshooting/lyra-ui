@@ -123,7 +123,7 @@ const strings: LyraLocaleStrings = {
   thoughtFor: 'د {duration} لپاره فکر وشو',
   toolApprovalHeading: 'د {tool} غوښتنه ومنل شي؟',
   toolApprovalGenericTool: 'وسیله',
-  toolApprovalArgsLabel: 'د وسیلې د غوښتنې دلیلونه (JSON)',
+  toolApprovalArgsLabel: 'د وسیلې د غوښتنې پارامیټرونه (JSON)',
   confirmApproved: 'منل شوی',
   confirmDenied: 'رد شوی',
   confirmApprovedAnnounce: 'کړنه ومنل شوه.',

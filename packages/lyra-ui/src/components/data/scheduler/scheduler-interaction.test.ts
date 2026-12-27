@@ -20,6 +20,8 @@ async function mount(events: readonly SchedulerEvent[] = EVENTS, options: { edit
       ?editable=${options.editable ?? false} .events=${events}></lr-scheduler></div>`);
   const el = wrapper.querySelector('lr-scheduler')!;
   await el.updateComplete;
+  // Firefox keeps the scroll position of the test before, where a real mouse cannot reach the header.
+  wrapper.scrollIntoView({ block: 'start' });
   return el;
 }
 

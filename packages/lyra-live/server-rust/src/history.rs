@@ -89,6 +89,10 @@ pub struct HistoryRecord {
     /// The host's price.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
+    /// Whether the turn was too large for a record, so a part of it was shortened or left out.
+    /// `false` also for records written before the member existed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub truncated: bool,
 }
 
 impl<'de> Deserialize<'de> for Outcome {
@@ -715,6 +719,10 @@ pub(crate) fn validate_record(input: &Map<String, Json>) -> Result<HistoryRecord
                 .ok_or(Reject::Request)?,
         ),
     };
+    let truncated = match input.get("truncated") {
+        None => false,
+        Some(value) => value.as_bool().ok_or(Reject::Request)?,
+    };
     let record = HistoryRecord {
         id,
         conversation_id,
@@ -731,6 +739,7 @@ pub(crate) fn validate_record(input: &Map<String, Json>) -> Result<HistoryRecord
         outcome,
         error_code,
         cost_usd,
+        truncated,
     };
     let size = serde_json::to_vec(&record)
         .map_err(|_| Reject::Request)?

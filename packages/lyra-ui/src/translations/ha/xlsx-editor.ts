@@ -36,7 +36,7 @@ const strings: LyraLocaleStrings = {
   xlsxEditorDiscard: 'Yar da canje-canje',
   xlsxEditorKeep: 'Ci gaba da gyara',
   xlsxEditorError: 'Ba a iya buɗe ko adana littafin aiki ba.',
-  xlsxEditorErrorTooLarge: 'Littafin aiki ya yi girma da yawa. Iyakokin su ne {size}, sel {cells} da jeruka {rows} a kowace takarda.',
+  xlsxEditorErrorTooLarge: 'Littafin aiki ya yi girma da yawa. Iyakokin su ne {size}, sel {cells} da layuka {rows} a kowace takarda.',
   xlsxEditorErrorFormat: 'Littattafan aiki na .xlsx, .xlsm, .xltx da .xltm marasa kalmar sirri kaɗai za a iya buɗewa.',
   xlsxEditorErrorInvalid: 'Fayil ɗin ya lalace ko ba littafin aiki ba ne.',
   xlsxEditorErrorFetch: 'Ba a iya sauke littafin aiki ba.',

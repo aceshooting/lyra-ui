@@ -84,7 +84,8 @@ request never consumes one of the caller's turns (the reference handler does).
   `request`.
 - `defaultModel` and `defaultEffort` (optional) name the model and effort the pickers preselect;
   `models` has at most 200 entries: the reference servers send the first 200 of a longer list and keep
-  `defaultModel` among them, so name the models to offer when a provider has more. `defaultModel` is one of the
+  `defaultModel` among them, so name the models to offer when a provider has more. Such a provider
+  carries `modelsTruncated: true`; without it the list is complete. `defaultModel` is one of the
   provider's `models`. `tags` (optional, at most 8 codes matching
   `^[a-z][a-z0-9-]{0,31}$`) are short labels such as `fast`, `recommended` or `vision`; the element
   localizes the tags it knows and hides the others.
@@ -189,6 +190,10 @@ when the turn or call is unknown, finished, already answered or timed out.
 
 Records carry `outcome` (`ok`, `error` or `refusal`) and `errorCode` when the turn failed, so failed
 turns are recorded with their prompt only; `costUsd` appears when the host prices turns.
+`truncated: true` marks a turn that was too large for a record: a part of its prompt, reply, dashboards,
+tool calls or their input was shortened or left out. Records written before the member existed do not
+have it, so its absence does not prove that an old record is complete. Clients MUST accept records
+without it.
 
 ## The chat stream
 

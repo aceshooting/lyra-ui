@@ -19,6 +19,14 @@ test('a well-formed record round-trips', () => {
   assert.deepEqual(result.ok && result.value, record());
 });
 
+test('truncated is an optional boolean that is kept only when true', () => {
+  const kept = check({ truncated: true });
+  assert.equal(kept.ok && kept.value.truncated, true);
+  const complete = check({ truncated: false });
+  assert.deepEqual(complete.ok && complete.value, record());
+  for (const wrong of ['yes', 1, null]) assert.deepEqual(check({ truncated: wrong }), { ok: false, code: 'request' });
+});
+
 test('prompt, reply, dashboard and tool-call bounds pass at the limit and fail one past it', () => {
   assert.ok(check({ prompt: 'a'.repeat(4000) }).ok);
   assert.deepEqual(check({ prompt: 'a'.repeat(4001) }), { ok: false, code: 'too-large' });
