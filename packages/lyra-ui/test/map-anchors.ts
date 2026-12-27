@@ -1,7 +1,7 @@
 import { fixture, html, waitUntil } from '@open-wc/testing';
 import { installMapEnvironment } from './map-environment.js';
 import { deepActiveElementIn } from '../src/internal/active-element.js';
-import { ControlMapEngine, FakeAttributionControl, FakeGeolocateControl } from './map-control-engine.js';
+import { ControlMapEngine, engineBuilt, FakeAttributionControl, FakeGeolocateControl } from './map-control-engine.js';
 import '../src/components/lr-map.js';
 import '../src/components/lr-map-anchor.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../src/components/lr-map.js';
@@ -58,7 +58,7 @@ export async function mountMap(configure: (map: LyraMap) => void = () => undefin
   map.style.inlineSize = '480px'; map.style.blockSize = '320px';
   (map as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: engine, GeolocateControl: FakeGeolocateControl, AttributionControl: FakeAttributionControl });
   configure(map); wrapper.append(map);
-  await waitUntil(() => map.map !== undefined, 'map engine constructed');
+  await engineBuilt(map);
   await map.updateComplete;
   const peer = map.map as unknown as AnchorMapEngine;
   peer.fire('load'); await map.updateComplete; await map.whenStyleReady();

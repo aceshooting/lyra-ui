@@ -65,6 +65,8 @@ describe('lr-map-anchor focus and keyboard', () => {
       const anchor = addAnchor(map, { content: form });
       await placed(anchor);
       await waitUntil(() => deepActive() === search, 'autofocus on the first placement');
+      // The browser handles the autofocus attribute itself too, in its next frame; a click before that loses the focus again.
+      await nextFrame();
       // Leave the anchor through the actual outside input before testing that placement never steals focus.
       const rect = outside.getBoundingClientRect();
       try {

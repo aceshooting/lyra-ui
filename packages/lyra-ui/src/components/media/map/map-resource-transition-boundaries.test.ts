@@ -1,5 +1,6 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
+import { engineBuilt } from '../../../../test/map-control-engine.js';
 import { ControlMapEngine, installMapTestEnv } from '../../../../test/map-test-harness.js';
 import { loadMapOwnedFeatureRuntime } from './map-feature-loader.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
@@ -80,7 +81,7 @@ async function mount(rows: LyraMap['dataLayers']) {
   element.strings = { mapInitializationFailed: 'Map update unavailable' };
   (element as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ Map: TransitionMap });
   wrapper.append(element);
-  await waitUntil(() => element.map !== undefined); await element.updateComplete;
+  await engineBuilt(element); await element.updateComplete;
   const peer = element.map as unknown as TransitionMap;
   peer.fire('load'); await element.whenStyleReady(); await settle(element, peer);
   return { element, peer, wrapper };
@@ -220,7 +221,7 @@ describe('lr-map resource transition ownership', () => {
           expect(lateWrites, boundary).to.deep.equal([]);
           expect(element.map === undefined, boundary).to.equal(true);
           wrapper.append(element);
-          await waitUntil(() => element.map !== undefined, `${boundary} did not reconnect`);
+          await engineBuilt(element);
           const replacement = element.map as unknown as TransitionMap;
           replacement.fire('load'); await element.whenStyleReady(); await settle(element, replacement);
           expect([...replacement.layers.values()].map(value => (value as Layer).type).sort(), boundary).to.deep.equal([...expectedTypes].sort());
@@ -277,7 +278,7 @@ describe('lr-map resource transition ownership', () => {
           expect(element.map === undefined, boundary).to.equal(true);
           expect(element.shadowRoot!.textContent, boundary).not.to.include('Native write unavailable');
           element.remove(); await Promise.resolve(); wrapper.append(element);
-          await waitUntil(() => element.map !== undefined, `${boundary} did not reconnect`);
+          await engineBuilt(element);
           const replacement = element.map as unknown as TransitionMap;
           replacement.fire('load'); await element.whenStyleReady(); await settle(element, replacement);
           expect(layerPresentation(replacement), boundary).to.deep.equal(expected);
@@ -350,7 +351,7 @@ describe('lr-map resource transition ownership', () => {
     await waitUntil(() => element.shadowRoot!.textContent?.includes('Map update unavailable') === true);
     expect(element.shadowRoot!.textContent).not.to.include('Native label paint failed');
     element.remove(); await Promise.resolve(); wrapper.append(element);
-    await waitUntil(() => element.map !== undefined);
+    await engineBuilt(element);
     const recovered = element.map as unknown as TransitionMap;
     recovered.fire('load'); await element.whenStyleReady(); await settle(element, recovered);
     expect(recovered === peer).to.equal(false);
@@ -460,7 +461,7 @@ describe('lr-map resource transition ownership', () => {
     await waitUntil(() => element.shadowRoot!.textContent?.includes('Map update unavailable') === true);
     expect(element.shadowRoot!.textContent).not.to.include('Native bounds unavailable');
     element.remove(); await Promise.resolve(); wrapper.append(element);
-    await waitUntil(() => element.map !== undefined);
+    await engineBuilt(element);
     const recovered = element.map as unknown as TransitionMap;
     recovered.fire('load'); await element.whenStyleReady(); await settle(element, recovered);
     expect(recovered === peer).to.equal(false);
@@ -490,7 +491,7 @@ describe('lr-map resource transition ownership', () => {
     await waitUntil(() => element.shadowRoot!.textContent?.includes('Map update unavailable') === true);
     expect(element.shadowRoot!.textContent).not.to.include('Native label unavailable');
     element.remove(); await Promise.resolve(); wrapper.append(element);
-    await waitUntil(() => element.map !== undefined);
+    await engineBuilt(element);
     const recovered = element.map as unknown as TransitionMap;
     recovered.fire('load'); await element.whenStyleReady(); await settle(element, recovered);
     expect(recovered === peer).to.equal(false);

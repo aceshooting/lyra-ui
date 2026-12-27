@@ -12,6 +12,15 @@ export class FakeMapControl {
 }
 export class FakeGeolocateControl extends FakeMapControl {}
 export class FakeAttributionControl extends FakeMapControl {}
+/** Called once the next scripted engine of any map is constructed. */
+let constructed = new Set<() => void>();
+/**
+ * Waits for the scripted engine of `map` itself, without a time limit of its own: the map first imports
+ * its stylesheets and features, and a busy test server can take longer than a second for them.
+ */
+export async function engineBuilt(map: { readonly map?: unknown }): Promise<void> {
+  while (map.map === undefined) await new Promise<void>(resolve => { constructed.add(resolve); });
+}
 export class ControlMapEngine {
   projected?: { x: number; y: number };
   beforeProject?: () => void;
@@ -86,6 +95,8 @@ export class ControlMapEngine {
   constructor(readonly options: Record<string, unknown>) {
     const center = options['center'] as [number, number]; this.center = { lng: center[0], lat: center[1] };
     this.zoom = options['zoom'] as number; this.bearing = options['bearing'] as number ?? 0; this.pitch = options['pitch'] as number ?? 0;
+    const waiting = constructed; constructed = new Set();
+    for (const resolve of waiting) resolve();
   }
   getBearing() { return this.bearing; }
   getPitch() { return this.pitch; }

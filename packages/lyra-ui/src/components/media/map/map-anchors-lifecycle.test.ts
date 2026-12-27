@@ -8,6 +8,7 @@ import {
   addAnchor, AnchorMapEngine, base, captureCloses, content, deepActive, hidden, isPlaced, mountMap, placed,
   restoreMapEnvironment, stubMapEnvironment, zIndex,
 } from '../../../../test/map-anchors.js';
+import { engineBuilt } from '../../../../test/map-control-engine.js';
 import * as anchorRuntime from './map-anchor-controller.js';
 import { loadMapAnchorRuntime } from './map-feature-loader.js';
 import { setMapFeatureImporter } from '../../../../test/map-feature-loader-fixtures.js';
@@ -74,7 +75,7 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     map.remove();
     const reconnected = addAnchor(map);
     wrapper.append(map);
-    await waitUntil(() => map.map !== undefined, 'engine rebuilt after anchors were added while disconnected');
+    await engineBuilt(map);
     (map.map as unknown as AnchorMapEngine).fire('load'); await map.whenStyleReady(); await placed(reconnected);
     expect(map.shadowRoot!.querySelectorAll('slot[name="anchors"]').length).to.equal(1);
   });
@@ -197,6 +198,8 @@ describe('lr-map-anchor lifecycle and content identity', () => {
 
   it('retains the former owner before the first slot render and permits cleanup to reconnect the anchor', async () => {
     const map = document.createElement('lr-map');
+    // No engine is needed, and the download of the real one would delay the lazy modules of later tests.
+    (map as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => null;
     const anchor = document.createElement('lr-map-anchor');
     const wrapper = await fixture<HTMLElement>(html`<div></div>`);
     const hostReasons: string[] = [];
@@ -232,9 +235,11 @@ describe('lr-map-anchor lifecycle and content identity', () => {
       frameDocument.body.append(frameDocument.adoptNode(map));
       await Promise.resolve();
       expect(disconnects).to.equal(0);
-      await waitUntil(() => map.map !== undefined && map.ownerDocument === frameDocument, 'engine rebuilt in the frame');
+      expect(map.ownerDocument === frameDocument).to.equal(true);
+      // The first move into another document also imports the styles for it.
+      await engineBuilt(map);
       (map.map as unknown as AnchorMapEngine).fire('load'); await map.whenStyleReady();
-      await waitUntil(() => !base(anchor).hidden && base(anchor).style.left !== '', 'placed in the frame', { timeout: 4000 });
+      await placed(anchor);
       frameDocument.dispatchEvent(new frameWindow.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       await anchor.updateComplete;
       expect(log.order).to.deep.equal(['request:escape', 'close:escape']);
