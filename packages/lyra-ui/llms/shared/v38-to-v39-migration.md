@@ -81,6 +81,10 @@ These related changes are easy to miss:
   `open` in `lr-after-show`, and check `event.target` in an `lr-show` listener for the whole page.
 - An `lr-chip-group` that manages the selection stops the `lr-change` of its chips. Listen for the event of the group.
 - Most copy buttons report a failure only as `lr-copy-error`, no longer also as `lr-error`.
+- `lr-color-picker` and `lr-tree-select` close in spite of a canceled `lr-hide` when they are disabled or readonly, or when
+  the popup cannot be placed.
+- `lr-command-palette` closes when you remove it from the page, with the reason `'unmount'`. Set `open` again after you
+  put it back.
 
 ### Convert stored page numbers
 
@@ -258,6 +262,9 @@ editor.diagnostics = [...editor.diagnostics, next];                     // after
 - **`lr-data-grid`**: rows with a formatter are exactly as high as `--row-height`, one pixel less than before.
 - **Selectors for old attribute names.** A property set from code reflects only the new name. Replace
   `lr-input[clearable]` with `lr-input[with-clear]`, and `lr-sheet[modal]` with `lr-sheet:not([non-modal])`.
+- **More attributes in the DOM.** On charts, pickers and some viewers, options such as `loading`, `searchable` and
+  `with-data-table` set from code now write their attribute. Update DOM snapshots, and check that a selector such as
+  `lr-treemap[loading]` may match there too.
 - **Reduced motion.** Shadow parts have no transition at all, so a `::part()` transition of your own does
   nothing and `transitionend` never fires. Do not wait for it:
 
@@ -307,6 +314,8 @@ editor.diagnostics = [...editor.diagnostics, next];                     // after
   registerLyraLocale('fr', { valueInvalid: text });      // before
   registerLyraLocale('fr', { phoneInputInvalid: text }); // after
   ```
+
+  The English texts are now "Enter a valid phone number." and "Enter a valid date and time."
 
 - **Norwegian.** `no` and `nb` are one language tag. If you registered messages for both, merge them under `nb`;
   `createLocaleLoader()` throws when it gets both.

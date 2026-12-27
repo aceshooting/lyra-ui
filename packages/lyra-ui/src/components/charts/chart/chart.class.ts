@@ -605,7 +605,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   axes: LyraChartAxes = 'both';
   /** Plot density on the shared size scale (`s` and smaller use compact cartesian layout).
    * @default 'm' */
-  @property({ reflect: true, converter: requiredSizeConverter })
+  @property({ reflect: true, useDefault: true, converter: requiredSizeConverter })
   size: LyraSize = 'm';
   /** Chart.js index axis (`'y'` renders horizontal bars/lines). */
   @property({ attribute: 'index-axis' }) indexAxis: LyraChartIndexAxis = 'x';

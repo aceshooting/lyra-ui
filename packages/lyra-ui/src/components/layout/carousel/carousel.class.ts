@@ -283,7 +283,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
 
   /** Scroll axis of the slides.
    * @default 'horizontal' */
-  @property({ reflect: true, converter: horizontalOrientationConverter })
+  @property({ reflect: true, useDefault: true, converter: horizontalOrientationConverter })
   orientation: LyraCarouselOrientation = 'horizontal';
   /** Lets a mouse drag scroll the slides.
    * @default false */

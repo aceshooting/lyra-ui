@@ -455,7 +455,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property({ type: Boolean, attribute: 'without-stop' }) withoutStop = false;
   /** Forwarded to the composed composer: `'plain'` removes its border, background and padding.
    * @default 'card' */
-  @property({ reflect: true, converter: frameConverter })
+  @property({ reflect: true, useDefault: true, converter: frameConverter })
   frame: ChatComposerFrame = 'card';
 
   /** Forwarded to the composed composer: `'stacked'` arranges `start` above `end` beside the textarea;
@@ -463,54 +463,31 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
    * @default 'inline' */
   @property({
     reflect: true,
+    useDefault: true,
     attribute: 'actions-layout',
     converter: PROMPT_INPUT_ACTIONS_LAYOUT,
   })
   actionsLayout: ChatComposerActionsLayout = 'inline';
 
-  private _toolbarPlacement: ChatComposerToolbarPlacement = 'above';
   /** Forwarded toolbar position; data-driven model/voice/source controls remain above the composer.
    * @default 'above' */
   @property({
     reflect: true,
+    useDefault: true,
     attribute: 'toolbar-placement',
     converter: PROMPT_INPUT_TOOLBAR_PLACEMENT,
   })
-  get toolbarPlacement(): ChatComposerToolbarPlacement {
-    return this._toolbarPlacement;
-  }
-  set toolbarPlacement(next: ChatComposerToolbarPlacement) {
-    const normalized = PROMPT_INPUT_TOOLBAR_PLACEMENT.normalizeReflected(this, 'toolbar-placement', next);
-    if (this.hasUpdated && !this.hasAttribute('toolbar-placement')) {
-      this.setAttribute('toolbar-placement', normalized);
-    }
-    const previous = this._toolbarPlacement;
-    if (previous === normalized) return;
-    this._toolbarPlacement = normalized;
-    this.requestUpdate('toolbarPlacement', previous);
-  }
+  toolbarPlacement: ChatComposerToolbarPlacement = 'above';
 
-  private _toolbarAlign: ChatComposerToolbarAlign = 'start';
   /** Forwarded toolbar alignment. `'end'` places a bottom-row toolbar beside the end actions.
    * @default 'start' */
   @property({
     reflect: true,
+    useDefault: true,
     attribute: 'toolbar-align',
     converter: PROMPT_INPUT_TOOLBAR_ALIGN,
   })
-  get toolbarAlign(): ChatComposerToolbarAlign {
-    return this._toolbarAlign;
-  }
-  set toolbarAlign(next: ChatComposerToolbarAlign) {
-    const normalized = PROMPT_INPUT_TOOLBAR_ALIGN.normalizeReflected(this, 'toolbar-align', next);
-    if (this.hasUpdated && !this.hasAttribute('toolbar-align')) {
-      this.setAttribute('toolbar-align', normalized);
-    }
-    const previous = this._toolbarAlign;
-    if (previous === normalized) return;
-    this._toolbarAlign = normalized;
-    this.requestUpdate('toolbarAlign', previous);
-  }
+  toolbarAlign: ChatComposerToolbarAlign = 'start';
   /** Minimum visible rows forwarded to the composed composer (default `1`). */
   // numeric-guard-exempt: pass-through to <lr-chat-composer>, which normalizes its row limits.
   @property({ converter: blankNumberConverter(1), attribute: 'min-rows' }) minRows = 1;

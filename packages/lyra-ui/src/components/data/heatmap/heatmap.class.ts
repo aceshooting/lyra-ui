@@ -278,7 +278,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return import('./heatmap-source-view.js');
   }
 
-  /** The failure of a source or of its code, with the action that tries again. */
+  /** @internal The failure of a source or of its code, with the action that tries again. */
   renderSourceError(): TemplateResult {
     return html`<p part="source-error">${this.localize('heatmapSourceError')}</p>
       <button part="source-retry" type="button" @click=${this.retrySource}>${this.localize('retry')}</button>`;
