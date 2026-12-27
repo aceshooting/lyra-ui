@@ -66,7 +66,7 @@ test('elevation presets reference --lr-theme-shadow-color via rgb() channels', (
       const branches = typeof value === 'string' ? [value] : Object.values(value);
       for (const branch of branches) {
         if (branch.includes('--lr-theme-shadow-color')) {
-          assert.match(branch, /rgb\(var\(--lr-theme-shadow-color\)\s*\/\s*0\.\d+\)/, `${presetName}.${token} must compose rgb(var(--lr-theme-shadow-color) / alpha)`);
+          assert.match(branch, /rgb\(var\(--lr-theme-shadow-color, 0 0 0\)\s*\/\s*0\.\d+\)/, `${presetName}.${token} must compose rgb(var(--lr-theme-shadow-color, 0 0 0) / alpha), as tokens-root.css does not define the color`);
         }
       }
     }

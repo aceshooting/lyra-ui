@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { applyLyraStyleScope } from '../theme.js';
+import { applyLyraStyleScope, setLyraStyle } from '../theme.js';
 import { LYRA_SHAPE_PRESETS } from './shape.js';
 import { LYRA_TYPOGRAPHY_PRESETS } from './typography.js';
 import { LYRA_ELEVATION_PRESETS } from './elevation.js';
@@ -35,6 +35,37 @@ describe('optional shape, typography and elevation presets', () => {
     expect(Object.isFrozen(LYRA_ELEVATION_PRESETS.raised['--lr-theme-shadow-m'])).to.equal(true);
     const composed = { ...LYRA_SHAPE_PRESETS.rounded, ...LYRA_ELEVATION_PRESETS.flat };
     expect(Object.isFrozen(composed)).to.equal(false);
+  });
+
+  it('paints the raised shadows of the page without theme.css', async () => {
+    const response = await fetch(new URL('../../styles/tokens-root.css', import.meta.url));
+    const tokens = new CSSStyleSheet();
+    tokens.replaceSync(await response.text());
+    document.adoptedStyleSheets = [tokens];
+    const probe = await fixture<HTMLElement>(html`<div><i></i><i></i></div>`);
+    const [box, reference] = [...probe.children] as HTMLElement[];
+    const root = document.documentElement;
+    const color = '--lr-theme-shadow-color';
+    const painted = (element: HTMLElement, shadow: string): string => {
+      element.style.boxShadow = shadow;
+      return getComputedStyle(element).boxShadow;
+    };
+    try {
+      for (const mode of ['light', 'dark'] as const) for (const channels of ['', '10 20 30']) {
+        root.style.setProperty(color, channels);
+        if (!channels) root.style.removeProperty(color);
+        reference!.style.setProperty(color, channels || '0 0 0');
+        setLyraStyle({ mode, overrides: LYRA_ELEVATION_PRESETS.raised });
+        for (const size of ['xs', 's', 'm', 'l', 'xl'] as const) {
+          const raised = painted(reference!, LYRA_ELEVATION_PRESETS.raised[`--lr-theme-shadow-${size}`][mode]);
+          expect(raised).not.to.equal('none');
+          expect(painted(box!, `var(--lr-shadow-${size})`), `${mode} ${size} ${channels}`).to.equal(raised);
+        }
+      }
+    } finally {
+      setLyraStyle({ mode: 'unset', overrides: null });
+      root.style.removeProperty(color);
+    }
   });
 
   it('keeps mixed-script text inside a narrow allocation with an enlarged type size', async () => {
