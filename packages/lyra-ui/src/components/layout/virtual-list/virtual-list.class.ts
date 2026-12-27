@@ -1545,6 +1545,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
       } else this.#ownScroll.held(index);
       return null;
     }
+    const smooth = behavior === 'smooth' || (behavior !== 'instant' && this.scrollGeometry.smoothByDefault);
+    if (smooth && this.#ownScroll.running) this.scrollGeometry.stopSmoothScroll();
     if (behavior === 'smooth') this.#waitForSmoothScroll();
     else this.#smoothScrollWait.cancel();
     this.applyScrollPosition(target, behavior);

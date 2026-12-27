@@ -7,6 +7,9 @@ const LATE_STEP_PX = 150;
 const LATE_STEP_SHARE = 0.05;
 /** A running smooth scroll moves within this many frames. */
 const STILL_FRAMES = 3;
+/** Rendered frames after a smooth jump replaces another during which leftover motion from the
+ *  old scroll is ignored; only reader input marks the jump as foreign until those frames pass. */
+const REPLACE_GRACE_FRAMES = 3;
 /** The largest share of its way that a smooth scroll covers in a millisecond, measured in WebKit. */
 const SMOOTH_SPEED = 0.007;
 const FRAME_MS = 17;
@@ -28,6 +31,8 @@ interface OwnMove {
   begun: boolean;
   /** Whether it replaced another smooth scroll: Chromium then drops it at times. */
   replaced: boolean;
+  /** Remaining rendered frames during which a replaced smooth jump ignores leftover motion. */
+  grace: number;
   /** The signed distance of a smooth scroll. */
   way: number;
   /** Whether somebody else has scrolled during a smooth scroll: with an input, back, or in a leap. */
@@ -47,6 +52,8 @@ export class OwnScrollWatch {
   #move: OwnMove | undefined;
   /** The last smooth scroll and its scroller, while it may still run. */
   #running: { move: OwnMove; scroller: Element | Window | undefined } | undefined;
+  /** Pending frame callback counting down `move.grace`. */
+  #graceFrame: { view: Window; id: number } | undefined;
   /** Retry cancellation on reconnect in the same frame if the scroller had no range while the list was absent. */
   #left: { scroller: Element | Window; time: number } | undefined;
   /** The scroller when a jump began to wait for a hidden list, with an element after the list. */
@@ -87,6 +94,7 @@ export class OwnScrollWatch {
 
   stop(): void {
     this.clear();
+    this.#cancelGrace();
     this.#running = undefined;
   }
 
@@ -106,7 +114,7 @@ export class OwnScrollWatch {
       // Without the list the scroller can be too short for the place where the jump was: the browser moved it.
       if (top < max - 1 || move.last <= max) this.#look(move, top);
       // At its goal or past it, the jump itself has ended.
-      if (move.left || (move.last - move.goal) * Math.sign(move.way) > -1.5) return;
+      if (move.left || (move.grace > 0 ? Math.abs(move.last - move.goal) <= 1.5 : (move.last - move.goal) * Math.sign(move.way) > -1.5)) return;
       // It can also be too short to move at all.
       if (this.geometry.stopSmoothScroll(scroller)) return;
     }
@@ -165,6 +173,7 @@ export class OwnScrollWatch {
     const native = this.geometry.readNativePosition();
     const previous = this.#move;
     const running = this.#running;
+    this.#cancelGrace();
     this.#move = undefined;
     this.#running = undefined;
     if (!native || !this.#viewport()) return;
@@ -173,17 +182,54 @@ export class OwnScrollWatch {
     const move: OwnMove = {
       goal, origin: this.#origin(native.top), smooth, slack: 0, mark: this.#mark(index),
       last: native.top, still: 0, time: this.#frameTime(), begun: false, replaced: running !== undefined,
-      way: goal - native.top, left: false,
+      grace: 0, way: goal - native.top, left: false,
     };
     // `scroll-behavior: smooth` in a style sheet also applies to a move that asked for nothing else.
     if (!smooth && this.#away(move, native)) move.smooth = true;
-    if (move.smooth) this.#running = { move, scroller: this.geometry.externalScroller ?? this.geometry.container };
-    else if (running !== undefined) {
+    if (move.smooth) {
+      this.#running = { move, scroller: this.geometry.externalScroller ?? this.geometry.container };
+      if (running !== undefined) {
+        move.grace = REPLACE_GRACE_FRAMES;
+        this.#scheduleGrace(move);
+      }
+    } else if (running !== undefined) {
       const rest = running.move.goal - goal;
       move.slack = Math.sign(rest) * Math.max(LATE_STEP_PX, Math.abs(rest) * LATE_STEP_SHARE);
     }
     else if (previous && !correction) move.slack = previous.slack;
     this.#move = move;
+  }
+
+  #cancelGrace(): void {
+    if (!this.#graceFrame) return;
+    this.#graceFrame.view.cancelAnimationFrame(this.#graceFrame.id);
+    this.#graceFrame = undefined;
+  }
+
+  #scheduleGrace(move: OwnMove): void {
+    const view = this.geometry.container?.ownerDocument.defaultView;
+    if (!view) {
+      move.grace = 0;
+      return;
+    }
+    const tick = (): void => {
+      this.#graceFrame = undefined;
+      if (this.#running?.move !== move || move.grace <= 0) return;
+      move.grace -= 1;
+      if (move.grace > 0) {
+        this.#graceFrame = { view, id: view.requestAnimationFrame(tick) };
+        return;
+      }
+      const top = this.geometry.readNativeTop();
+      if (top !== undefined) {
+        move.begun ||= (top - move.last) * Math.sign(move.way) > 1;
+        const remaining = move.goal - top;
+        if (remaining * move.way < 0 || Math.abs(remaining) > Math.abs(move.way)) move.way = remaining;
+        move.last = top;
+        move.time = this.#frameTime();
+      }
+    };
+    this.#graceFrame = { view, id: view.requestAnimationFrame(tick) };
   }
 
   get hasSlack(): boolean { return !!this.#move?.slack; }
@@ -248,6 +294,7 @@ export class OwnScrollWatch {
       move.smooth = false;
       if (index !== undefined) this.#adopt(move, index, native.top);
     }
+    this.#cancelGrace();
     this.#running = undefined;
     return 'own';
   }
@@ -255,9 +302,11 @@ export class OwnScrollWatch {
   #look(move: OwnMove, top: number): void {
     const time = this.#frameTime();
     const step = (top - move.last) * Math.sign(move.way);
-    if (step < -1.5 || step > Math.abs(move.way) * SMOOTH_SPEED * (time - move.time + FRAME_MS) + 1.5) move.left = true;
+    if (move.grace === 0 && (step < -1.5 || step > Math.abs(move.way) * SMOOTH_SPEED * (time - move.time + FRAME_MS) + 1.5)) {
+      move.left = true;
+    }
     if (Math.abs(top - move.last) > 0.01) {
-      move.begun ||= Math.abs(top - move.last) > 1;
+      move.begun ||= (move.grace > 0 ? step : Math.abs(top - move.last)) > 1;
       move.last = top;
       move.still = 0;
     } else if (time !== move.time) move.still += 1;

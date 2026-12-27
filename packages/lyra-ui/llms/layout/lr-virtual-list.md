@@ -243,6 +243,8 @@ target, data replacement, manual scroll intent, or disconnect, so late observati
 newer view back to stale content. A scroll by the page ends a jump too, also with `scroll-behavior: smooth`.
 One case looks like the browser's own step: an instant jump replaces a running smooth one, and in the same task
 the page scrolls towards the old target. Set the position one frame after the instant jump instead.
+A script scroll started during the first three frames after one smooth jump replaces another can likewise be
+stopped if the list leaves the scroller mid-flight; reader input is never stopped.
 `offsetForIndex(index)` returns the logical pixel top of row `index`; under an external
 `scrollElement` that space is unchanged — it
 measures from the top of the list itself, not from the top of the external scroller's content, and

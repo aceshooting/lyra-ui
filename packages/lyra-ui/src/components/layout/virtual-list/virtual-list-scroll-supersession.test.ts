@@ -374,3 +374,169 @@ for (const behavior of ['auto', 'smooth', 'instant'] as const) {
     expect(base.scrollTop).to.be.closeTo(target, 10);
   });
 }
+
+describe('smooth jumps that replace a running smooth jump', () => {
+  const stepFrames = async (count: number): Promise<void> => {
+    for (let index = 0; index < count; index += 1) await nextFrame();
+  };
+
+  interface ReplacedJumpCase {
+    name: string;
+    mode: 'down' | 'up' | 'short' | 'css' | 'repeat' | 'near' | 'rubber' | 'wheel' | 'page';
+    leave: 'remove' | 'switch' | 'keep';
+    isWindow: boolean;
+    rowHeight: 40 | 'auto';
+    dir: 'ltr' | 'rtl';
+  }
+
+  const replacedCases: readonly ReplacedJumpCase[] = [
+    { name: 'reversal down, remove, outer, fixed, ltr', mode: 'down', leave: 'remove', isWindow: false, rowHeight: 40, dir: 'ltr' },
+    { name: 'reversal up, remove, outer, auto, ltr', mode: 'up', leave: 'remove', isWindow: false, rowHeight: 'auto', dir: 'ltr' },
+    { name: 'reversal up, switch scroller, outer, fixed, rtl', mode: 'up', leave: 'switch', isWindow: false, rowHeight: 40, dir: 'rtl' },
+    { name: 'reversal down, switch scroller, window, fixed, ltr', mode: 'down', leave: 'switch', isWindow: true, rowHeight: 40, dir: 'ltr' },
+    { name: 'reversal down, remove, window, auto, rtl', mode: 'down', leave: 'remove', isWindow: true, rowHeight: 'auto', dir: 'rtl' },
+    { name: 'shortened jump, remove, outer, fixed, ltr', mode: 'short', leave: 'remove', isWindow: false, rowHeight: 40, dir: 'ltr' },
+    { name: 'shortened jump, switch scroller, window, fixed, rtl', mode: 'short', leave: 'switch', isWindow: true, rowHeight: 40, dir: 'rtl' },
+    { name: 'CSS smooth reversal, remove, outer, fixed, rtl', mode: 'css', leave: 'remove', isWindow: false, rowHeight: 40, dir: 'rtl' },
+    { name: 'repeated replacement, switch scroller, outer, auto, ltr', mode: 'repeat', leave: 'switch', isWindow: false, rowHeight: 'auto', dir: 'ltr' },
+    { name: 'near-arrival replacement, remove, outer, fixed, ltr', mode: 'near', leave: 'remove', isWindow: false, rowHeight: 40, dir: 'ltr' },
+    { name: 'reversal down stays connected, outer, fixed, ltr', mode: 'down', leave: 'keep', isWindow: false, rowHeight: 40, dir: 'ltr' },
+    { name: 'reversal up stays connected, outer, fixed, rtl', mode: 'up', leave: 'keep', isWindow: false, rowHeight: 40, dir: 'rtl' },
+    { name: 'shortened upward stays connected, outer, fixed, ltr', mode: 'rubber', leave: 'keep', isWindow: false, rowHeight: 40, dir: 'ltr' },
+    { name: 'wheel after replacement continues on remove', mode: 'wheel', leave: 'remove', isWindow: false, rowHeight: 40, dir: 'ltr' },
+    { name: 'page scroll after 4 frames continues on switch scroller (rtl)', mode: 'page', leave: 'switch', isWindow: false, rowHeight: 40, dir: 'rtl' },
+  ];
+
+  for (const spec of replacedCases) {
+    it(`handles replaced smooth jump: ${spec.name}`, async () => {
+      const host = await fixture<HTMLElement>(html`<div></div>`);
+      const outer = document.createElement('div');
+      if (!spec.isWindow) outer.style.cssText = 'height:240px;overflow-y:auto';
+      host.append(outer);
+      const el = document.createElement('lr-virtual-list');
+      el.dir = spec.dir;
+      el.style.setProperty('--lr-virtual-list-height', '240px');
+      el.rowHeight = spec.rowHeight;
+      el.items = Array.from({ length: 400 }, (_, index) => index);
+      el.renderItem = (value: unknown) => html`<div style="height:40px">Row ${value}</div>`;
+      const scroller: Element | Window = spec.isWindow ? window : outer;
+      el.scrollElement = scroller;
+      const tail = document.createElement('div');
+      tail.style.cssText = 'height:22000px;overflow-anchor:none';
+      outer.append(el, tail);
+      const readTop = (): number => Math.round(spec.isWindow ? window.scrollY : outer.scrollTop);
+      const startTop = spec.mode === 'short' ? 0 : spec.mode === 'near' ? 990 : spec.mode === 'up' ? 1600 : 7000;
+      const firstRow = spec.mode === 'up' || spec.mode === 'short' ? 399 : spec.mode === 'near' ? 19 : 9;
+      const behavior: ScrollBehavior = spec.mode === 'css' ? 'auto' : 'smooth';
+      try {
+        await stepFrames(7);
+        scroller.scrollTo({ top: startTop, behavior: 'instant' });
+        await stepFrames(12);
+        const initial = readTop();
+        if (spec.mode === 'css') outer.style.scrollBehavior = 'smooth';
+        el.scrollToIndex(firstRow, { align: 'start', behavior });
+        const minTravel = spec.mode === 'near' ? 170 : spec.mode === 'short' ? 950 : 1050;
+        await waitUntil(() => Math.abs(readTop() - initial) > minTravel, 'first smooth jump is moving', { interval: 4, timeout: 2500 });
+        const before = readTop();
+        const secondRow = spec.mode === 'up'
+          ? 2
+          : spec.mode === 'short'
+            ? Math.floor(before / 40) + 10
+            : spec.mode === 'near'
+              ? 163
+              : spec.mode === 'rubber'
+                ? 130
+                : 275;
+        el.scrollToIndex(secondRow, { align: 'start', behavior });
+        const after = readTop();
+        expect(Math.abs(after - before), 'no synchronous offset when replacing smooth jump').to.be.at.most(1);
+        await stepFrames(4);
+        if (spec.mode === 'repeat') {
+          el.scrollToIndex(7, { align: 'start', behavior });
+          await stepFrames(3);
+        }
+        if (spec.mode === 'page' || spec.mode === 'wheel') {
+          if (spec.mode === 'wheel') outer.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true }));
+          scroller.scrollTo({ top: 300, behavior: 'smooth' });
+          const prior = readTop();
+          await waitUntil(() => readTop() < prior - 80, 'separate smooth scroll has begun', { interval: 4, timeout: 2500 });
+        }
+        if (spec.leave === 'remove') el.remove();
+        else if (spec.leave === 'switch') el.scrollElement = undefined;
+        await stepFrames(3);
+        const stopped = readTop();
+        if (spec.mode === 'page' || spec.mode === 'wheel') {
+          await waitUntil(() => Math.abs(readTop() - 300) <= 2, 'separate smooth scroll reached target', { timeout: 3000 });
+        } else if (spec.leave === 'keep') {
+          const targetTop = Math.round(el.offsetForIndex(secondRow));
+          await waitUntil(() => Math.abs(readTop() - targetTop) <= (spec.isWindow ? 10 : 2), 'replacement jump settled at target', { timeout: 4000 });
+        } else {
+          // wait-reason: a smooth scroll that was not stopped keeps coasting after detachment with no end event.
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          expect(Math.abs(readTop() - stopped), 'no drift after leaving scroller').to.be.at.most(2);
+        }
+      } finally {
+        outer.remove();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    });
+  }
+
+  for (const kind of ['down-to-up', 'up-to-down', 'same-shortened', 'same-extended'] as const) {
+    it(`introduces no visible 1px jerk between two smooth jumps (${kind})`, async () => {
+      const outer = await fixture<HTMLElement>(html`<div style="height:240px;overflow-y:auto"></div>`);
+      const el = document.createElement('lr-virtual-list');
+      el.style.setProperty('--lr-virtual-list-height', '240px');
+      el.rowHeight = 40;
+      el.items = Array.from({ length: 400 }, (_, index) => index);
+      el.renderItem = (value: unknown) => html`<div style="height:40px">Row ${value}</div>`;
+      el.scrollElement = outer;
+      outer.append(el);
+      await el.updateComplete;
+      await stepFrames(6);
+
+      if (kind === 'up-to-down') {
+        outer.scrollTo({ top: 15760, behavior: 'instant' });
+        await stepFrames(6);
+        el.scrollToIndex(0, { align: 'start', behavior: 'smooth' });
+        await waitUntil(() => outer.scrollTop < 14500, 'initial upward jump is moving', { interval: 5, timeout: 3000 });
+      } else if (kind === 'same-extended') {
+        el.scrollToIndex(100, { align: 'start', behavior: 'smooth' });
+        await waitUntil(() => outer.scrollTop > 700, 'initial short jump is moving', { interval: 5, timeout: 3000 });
+      } else {
+        el.scrollToIndex(399, { align: 'end', behavior: 'smooth' });
+        await waitUntil(() => outer.scrollTop > 1000, 'initial downward jump is moving', { interval: 5, timeout: 3000 });
+      }
+
+      const before = outer.scrollTop;
+      const targetRow = kind === 'down-to-up'
+        ? 0
+        : kind === 'same-shortened'
+          ? Math.floor(before / 40) + 35
+          : 399;
+      const align = kind === 'up-to-down' || kind === 'same-extended' ? 'end' : 'start';
+      const targetTop = align === 'end' ? 15760 : targetRow * 40;
+
+      const observed: number[] = [];
+      const onScroll = (): void => { observed.push(outer.scrollTop); };
+      outer.addEventListener('scroll', onScroll);
+      el.scrollToIndex(targetRow, { align, behavior: 'smooth' });
+      const syncAfter = outer.scrollTop;
+      observed.push(syncAfter);
+      for (let frame = 0; frame <= 10; frame += 1) {
+        await nextFrame();
+        observed.push(outer.scrollTop);
+      }
+      outer.removeEventListener('scroll', onScroll);
+
+      expect(Math.abs(syncAfter - before), 'no synchronous 1px offset').to.be.lessThan(0.01);
+      if (kind === 'same-shortened' || kind === 'same-extended') {
+        expect(Math.min(...observed), 'no 1px backward step in scroll events or frames').to.be.at.least(before - 0.01);
+      }
+      if (kind === 'same-shortened') {
+        expect(Math.max(...observed), 'no overshoot past shortened target').to.be.at.most(targetTop + 2);
+      }
+      await waitUntil(() => Math.abs(outer.scrollTop - targetTop) <= 2, 'replacement smooth jump reaches target', { timeout: 4000 });
+    });
+  }
+});
