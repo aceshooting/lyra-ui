@@ -41,6 +41,12 @@ function names(element: LyraDataGrid<Item>): string[] {
   return element.data.map((row) => `${row.name}:${row.qty}`);
 }
 
+/** Gives a paste event its own text. Test pages share the clipboard of the browser, so another page can
+ *  replace the content of a real one between two reads. */
+function carry(event: Event, text: string): void {
+  Object.defineProperty(event, 'clipboardData', { value: { getData: (type: string) => (type === 'text/plain' ? text : '') } });
+}
+
 async function twoGrids(secondEditable: boolean): Promise<[LyraDataGrid<Item>, LyraDataGrid<Item>]> {
   const wrapper = await fixture(html`<div>
     <lr-data-grid label="A" row-key="id" editable cell-selection .columns=${columns} .data=${items()}></lr-data-grid>
@@ -73,8 +79,15 @@ describe('data-grid editing second review', () => {
       await sendKeys({ press: `${modifier}+c` });
       await nextFrame();
       await focusByKeyboard(cell(second, 1, 0));
-      await sendKeys({ press: `${modifier}+v` });
-      await nextFrame();
+      let pastes = 0;
+      const onPaste = (event: Event) => { pastes += 1; carry(event, 'Bolt'); };
+      window.addEventListener('paste', onPaste, { capture: true, once: true });
+      try {
+        await sendKeys({ press: `${modifier}+v` });
+        await waitUntil(() => pastes > 0, 'the key makes the browser paste');
+      } finally {
+        window.removeEventListener('paste', onPaste, true);
+      }
       await second.updateComplete;
       expect(names(first), 'the first grid is untouched').to.deep.equal(['Bolt:3', 'Nut:5', 'Gear:1']);
       expect(names(second)).to.deep.equal(secondEditable ? ['Bolt:3', 'Bolt:5', 'Gear:1'] : ['Bolt:3', 'Nut:5', 'Gear:1']);

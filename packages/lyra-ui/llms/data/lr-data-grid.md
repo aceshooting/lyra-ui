@@ -264,7 +264,9 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
 - Clipboard: with `cell-selection` or `editable`, Ctrl/Cmd+C/X on a data cell copies the range (or
   the active cell) as TSV through the asynchronous clipboard (`lr-copy`/`lr-copy-error`), unless
   rows are selected and there is no cell range, in which case Ctrl/Cmd+C keeps copying the selected
-  rows; a cut clears the editable cells only after the clipboard write succeeds. Native copy/cut
+  rows; a cut clears the editable cells only after the clipboard write succeeds.
+  The write is asynchronous, so code that copies and pastes in the same moment waits for `lr-copy` first;
+  an earlier paste can still read the older clipboard. Native copy/cut
   events (a menu, or an engine's own shortcut handling) write `text/plain` TSV and a `text/html`
   table. Engines aim a clipboard command on a focused, non-editable cell at the page body or the grid
   element, so while `editable` or `cell-selection` is on the grid also listens on its document and

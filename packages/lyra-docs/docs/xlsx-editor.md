@@ -102,6 +102,10 @@ Undo, redo and `setCells()` do not send `lr-cell-edit-request`. Use `lr-change` 
 | Alt+Enter in the formula bar | Line break |
 | Alt+F10 | Move to the toolbar |
 
+The copy and cut keys write to the clipboard asynchronously, so a paste in the same moment can still read the older
+clipboard; a cut sends `lr-cell-edit` with the source `cut` after the write, and a plain copy sends no event, only
+the announcement "Copied!".
+
 Text with a line break is edited in the formula bar, because the field in a cell has one line.
 
 ## Limits
