@@ -279,6 +279,7 @@ describe("anchor-target adoption", () => {
     const { el, doc, gate } = await heldSecondPage(texts, 'text', { anchorTimeoutMs: 1600 });
     const { getPage } = doc;
     doc.getPage = async (pageNumber) => {
+      // wait-reason: the page itself is slow, longer than the 500 ms that a jump gives the row heights
       if (pageNumber === 30) await aTimeout(750);
       return getPage(pageNumber);
     };
@@ -297,6 +298,7 @@ describe("anchor-target adoption", () => {
     await el.updateComplete;
     gate.resolve();
     await waitUntil(() => listShadowRoot(el).querySelectorAll('[part="text-layer"]')[1]!.textContent!.includes('citation'), 'the text arrives');
+    // wait-reason: a jump that is not called off moves some frames after the text; no event tells that none follows
     await aTimeout(100);
     expect(el.page).to.equal(1);
   });
@@ -307,6 +309,7 @@ describe("anchor-target adoption", () => {
     await twoFrames();
     letNewRendersThrough();
     el.zoom = 1.25;
+    // wait-reason: only a jump that waits for the first render reaches this limit
     expect(await Promise.race([jump, aTimeout(1500)])).to.equal(true);
     expect(el.page).to.equal(2);
   });
