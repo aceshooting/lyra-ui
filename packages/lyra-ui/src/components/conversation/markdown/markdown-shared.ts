@@ -603,6 +603,7 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
               maxExpand: 1000,
               strict: 'ignore',
             });
+            // hit-area-exempt: a block formula takes focus only to scroll; it is not a control.
             return `<span part='math' ${token.display ? "data-display='block' tabindex='0'" : "data-display='inline'"}>${mathml}</span>`;
           } catch {
             // throwOnError: false already handles a malformed-TeX render internally (KaTeX's own

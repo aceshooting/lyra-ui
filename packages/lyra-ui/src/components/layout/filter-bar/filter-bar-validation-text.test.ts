@@ -105,7 +105,7 @@ describe("disabled", () => {
         label: "Required",
         required: true,
       } as const;
-      let definition: LyraFilterBarFilterDefinition;
+      let definition: Exclude<LyraFilterBarFilterDefinition, { multiple: true }>;
       switch (type) {
         case 'select':
         case 'combobox':

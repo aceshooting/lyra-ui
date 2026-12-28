@@ -140,7 +140,7 @@ export const mapLayersControlStyles = css`
     span.map-layers-trigger-icon {
       forced-color-adjust: none;
     }
-    .map-layers-swatch {
+    span.map-layers-swatch {
       forced-color-adjust: none;
       border: var(--lr-border-width-thin) solid CanvasText;
     }

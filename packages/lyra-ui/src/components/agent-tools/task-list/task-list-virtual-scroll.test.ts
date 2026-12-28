@@ -38,7 +38,8 @@ describe('lr-task-list virtual rows', () => {
       if (type === 'scroll') removed += 1;
       remove(type, rest[0] as EventListener);
     };
-    el.treeSource = null;
+    // Defined but invalid: only `undefined` keeps the items.
+    el.treeSource = null as unknown as undefined;
     await el.updateComplete;
     expect(removed).to.equal(1);
   });

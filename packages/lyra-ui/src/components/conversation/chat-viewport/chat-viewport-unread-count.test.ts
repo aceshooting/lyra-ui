@@ -101,6 +101,7 @@ it('counts again when a row leaves or joins the transcript by its slot alone', a
   `);
   const pill = (): string => el.shadowRoot!.querySelector('[part="jump-pill"]')?.textContent?.trim() ?? '';
   await waitUntil(() => pill() === '3 new messages');
+  // wait-reason: the count must stay as it is after all queued observer work, before a row leaves by its slot.
   await new Promise((resolve) => setTimeout(resolve, 100));
   const last = [...el.querySelectorAll('p')].at(-1)!;
   last.slot = 'unused';

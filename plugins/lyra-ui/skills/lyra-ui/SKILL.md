@@ -50,11 +50,9 @@ instead of guessing.
 
 - **Register one stable tag path per tag**:
   `import '@aceshooting/lyra-ui/components/lr-combobox.js';`. Root `@aceshooting/lyra-ui`
-  registers nothing; `all.js` registers every tag, so keep it out of production bundles
-  (`references/shared/imports-and-registration.md`).
+  registers nothing; `all.js` registers every tag, so keep it out of production bundles.
 - **Style via tokens and the style API.** Compose look, surface, density, mode and accent via the
-  style API or `data-lr-*`; tune components via documented `--lr-*` tokens
-  (`references/shared/styles-and-tokens.md`, `references/tokens.md`).
+  style API or `data-lr-*`; tune components via documented `--lr-*` tokens.
 - **Component events are `lr-*`-prefixed, bubbling, composed `CustomEvent`s** (style changes such as
   `lr-style-change` reach `window` only) with typed `event.detail`,
   non-cancelable unless documented; native wrappers relay only listed native events.
@@ -64,7 +62,7 @@ instead of guessing.
   ancestor `<fieldset disabled>`.
 - **Localize chrome separately from content** via `.strings` or `registerLyraLocale()`. Locale
   imports register without selecting: use `setLyraLocale()` or inherited `lang`/`locale`, and set
-  `dir` explicitly (`references/shared/localization-and-rtl.md`).
+  `dir` explicitly.
 
 ## Pitfalls (wrong → right)
 

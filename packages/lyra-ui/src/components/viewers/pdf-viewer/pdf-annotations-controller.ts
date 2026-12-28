@@ -26,7 +26,6 @@ import {
   type LyraPdfRect,
   type PdfPageGeometry,
 } from './pdf-annotation-model.js';
-import type { PdfAnnotationStore } from './pdf-annotation-store.js';
 import type { PdfDrawingController } from './pdf-annotation-runtime.js';
 import type { PdfLoadState } from './pdf-page-renderer.js';
 
@@ -130,6 +129,22 @@ export interface PdfAnnotationsHooks {
   readonly emitActivate: (annotationId: string | null) => void;
 }
 
+export type PdfAnnotationOperation =
+  | { readonly action: 'create'; readonly index?: number; readonly annotation: LyraPdfAnnotation }
+  | { readonly action: 'delete'; readonly index?: number; readonly annotation: LyraPdfAnnotation }
+  | { readonly action: 'update'; readonly annotation: LyraPdfAnnotation; readonly previous: LyraPdfAnnotation };
+
+/** What this controller uses of the viewer's annotation store. */
+export interface PdfAnnotationAccess {
+  readonly annotations: readonly LyraPdfAnnotation[];
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  requestAnnotation(operation: PdfAnnotationOperation, source: LyraPdfAnnotationRequestSource, image?: string): boolean;
+  deleteAnnotation(id: string): boolean;
+  undo(): boolean;
+  redo(): boolean;
+}
+
 /** Owns the comment editor, signature dialog, drawing runtime and per-page annotation rendering. */
 export class PdfAnnotationsController implements ReactiveController {
   #annotationsByPageSource?: readonly LyraPdfAnnotation[];
@@ -153,7 +168,7 @@ export class PdfAnnotationsController implements ReactiveController {
   constructor(
     private readonly host: PdfAnnotationsHost,
     private readonly hooks: PdfAnnotationsHooks,
-    private readonly store: PdfAnnotationStore,
+    private readonly store: PdfAnnotationAccess,
   ) {
     host.addController(this);
   }

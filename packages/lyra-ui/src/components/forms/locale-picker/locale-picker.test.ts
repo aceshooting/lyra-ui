@@ -378,7 +378,8 @@ it('refreshes the discovered list after a locale was registered while detached',
   el.remove();
   registerLyraLocale('x-lp-detached', { noData: 'test' });
   parent.appendChild(el);
-  await el.show();
+  (el as unknown as { show(): void }).show();
+  await el.updateComplete;
   expect([...rows(el)].some(row => row.dataset['value'] === 'x-lp-detached')).to.equal(true);
 });
 
@@ -392,7 +393,8 @@ it('keeps search open for a press inside a closed application root and dismisses
   const sibling = document.createElement('button');
   root.append(el, sibling);
   await el.updateComplete;
-  await el.show();
+  (el as unknown as { show(): void }).show();
+  await el.updateComplete;
   const press = (target: HTMLElement) => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
   press(el.input!);
   await el.updateComplete;

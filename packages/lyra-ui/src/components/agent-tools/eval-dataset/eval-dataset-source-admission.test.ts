@@ -96,14 +96,15 @@ it('does not select a row whose source a request listener replaced', async () =>
   const viewer = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .dataSource=${provider()}></lr-eval-dataset>`);
   const grid = viewer.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!;
   await waitUntil(() => grid.rows[0]?.id === 'e0');
+  const selectedId = (): unknown => (viewer as unknown as { selectedId: string | null }).selectedId;
   let selected = 0;
   viewer.addEventListener('lr-example-select', () => { selected += 1; });
   const activate = (): boolean => grid.dispatchEvent(new CustomEvent('lr-row-activate', { detail: { row: grid.rows[0] } }));
   viewer.addEventListener('lr-example-select-request', () => { viewer.dataSource = undefined; }, { once: true });
   activate();
-  expect([selected, viewer.selectedId]).to.deep.equal([0, null]);
+  expect([selected, selectedId()]).to.deep.equal([0, null]);
   viewer.dataSource = provider();
   await waitUntil(() => viewer.sourceTotal === 1 && grid.rows[0]?.id === 'e0');
   activate();
-  expect([selected, viewer.selectedId]).to.deep.equal([1, 'e0']);
+  expect([selected, selectedId()]).to.deep.equal([1, 'e0']);
 });

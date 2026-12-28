@@ -26,6 +26,9 @@ import type {
   DataGridSortingState,
 } from './data-grid-types.js';
 
+/** What `rowKey` accepts: a property path or a function. */
+export type RowKeySource<Row> = string | ((row: Row) => DataGridKey | null | undefined) | null;
+
 export * from './data-grid-types.js';
 
 export const DATA_GRID_APPEARANCE = literalSetConverter<DataGridAppearance>(

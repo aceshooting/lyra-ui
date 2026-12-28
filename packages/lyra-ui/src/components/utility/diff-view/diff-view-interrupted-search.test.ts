@@ -33,6 +33,7 @@ describe('lr-diff-view searches that are interrupted', () => {
     const jumped = jump.scrollToAnchor({ kind: 'line-range', start: 1200 });
     expect(await jumped).to.equal(true);
     expect(await searched).to.equal(1);
+    // wait-reason: a late scroll of the older request must not follow the newer one.
     await new Promise((resolve) => { setTimeout(resolve, 150); });
     expect([shows(jump, 'line 1199'), shows(jump, 'needle')]).to.deep.equal([true, false]);
 
@@ -40,6 +41,7 @@ describe('lr-diff-view searches that are interrupted', () => {
     const older = search.scrollToAnchor({ kind: 'line-range', start: 1200 });
     expect(await search.search('needle')).to.equal(1);
     await older;
+    // wait-reason: a late scroll of the older request must not follow the newer one.
     await new Promise((resolve) => { setTimeout(resolve, 150); });
     expect(shows(search, 'needle')).to.equal(true);
   });

@@ -144,6 +144,7 @@ for (const [name, attribute, button] of [['lr-chip', 'removable', 'remove-button
     it('leaves generated actions out of the text it refers to', async () => {
       const wrapper = await fixture<HTMLElement>(html`<div></div>`);
       const ref = (id: string) => `<span role="img" aria-labelledby="${id}" style="display: inline-block; inline-size: 1em; block-size: 1em"></span>`;
+      // wait-reason: the two chips name each other; the wait also shows that the names stop changing.
       const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
       const names = () => [...wrapper.querySelectorAll(name)].map(actionName);
       wrapper.innerHTML = `<${name} id="first" ${attribute}>Apple ${ref('second')}</${name}><${name} id="second" ${attribute}>Pear ${ref('first')}</${name}>`;

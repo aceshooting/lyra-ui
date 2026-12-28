@@ -80,7 +80,7 @@ export const PIVOT_MAX_CONFIG_ENTRIES = 10_000;
 
 /** @internal The most values one build keeps per measure and record, and per measure and tree member.
  *  Trailing measures past it are left out whole, so every total that is shown stays exact. */
-export const PIVOT_MAX_VALUES = 2 ** 24;
+const PIVOT_MAX_VALUES = 2 ** 24;
 
 const AGGREGATIONS: ReadonlySet<string> = new Set(['sum', 'count', 'avg', 'min', 'max', 'distinct']);
 const FIELD_TYPES: ReadonlySet<string> = new Set(['string', 'number', 'date']);

@@ -511,6 +511,23 @@ export function renderedSubclassCssPartsPlugin() {
   };
 }
 
+/**
+ * The analyzer appends `| undefined` to the written type of every optional member, also to one that
+ * ends in it already. Runs per module, before other plugins copy the types.
+ */
+export function repeatedUndefinedPlugin() {
+  return {
+    name: 'lr-repeated-undefined',
+    moduleLinkPhase({ moduleDoc }) {
+      for (const declaration of moduleDoc.declarations ?? []) {
+        for (const { type } of [...(declaration.members ?? []), ...(declaration.attributes ?? [])]) {
+          if (type?.text) type.text = type.text.replace(/(\|\s*undefined)(?:\s*\|\s*undefined)+$/, '$1');
+        }
+      }
+    },
+  };
+}
+
 export function nativeMemberVocabularyPlugin() {
   return {
     name: 'lr-native-member-vocabulary',

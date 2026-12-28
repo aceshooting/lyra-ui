@@ -218,7 +218,6 @@ export const styles = css`
   .line-highlight-space {
     display: inline-flex;
     align-items: center;
-    box-sizing: border-box;
     visibility: hidden;
     min-block-size: var(--lr-icon-button-size);
     padding-block: var(--lr-size-0-125rem);

@@ -141,6 +141,7 @@ export function tableCellHighlightStyles({
   [part='cell-highlight-action'],
   lr-virtual-list::part(cell-highlight-action) {
     all: unset;
+    /* policy-allow(redundant-box-sizing): 'all: unset' above resets the shared border-box */
     box-sizing: border-box;
     display: block;
     inline-size: 100%;

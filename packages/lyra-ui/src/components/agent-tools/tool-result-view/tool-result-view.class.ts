@@ -352,7 +352,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
               part="fallback-copy"
               .strings=${this.strings}
               .value=${this.result}
-              .detailedErrorOnly=${true}
+              data-detailed-error-only
               @lr-copy=${stopChildEvent}
               @lr-error=${stopChildEvent}
               @lr-toolbar-actions-change=${stopChildEvent}

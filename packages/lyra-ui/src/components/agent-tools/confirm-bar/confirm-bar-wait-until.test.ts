@@ -1,4 +1,4 @@
-import { fixture, expect, html, oneEvent } from '@open-wc/testing';
+import { fixture, expect, html, oneEvent, nextFrame } from '@open-wc/testing';
 import '../../lr-confirm-bar.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import type { LyraConfirmBar } from '../../lr-confirm-bar.js';
@@ -682,7 +682,8 @@ describe('returnFocusTo', () => {
     await el.updateComplete;
     expect(el.pendingAction).to.equal('approve');
     resolveWork();
-    await Promise.all([work]);
+    await work;
+    await nextFrame();
     await el.updateComplete;
     expect(el.toolName).to.equal('replacement');
     expect(el.pendingAction).to.equal(null);

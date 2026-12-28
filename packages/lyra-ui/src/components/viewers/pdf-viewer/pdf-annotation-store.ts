@@ -2,12 +2,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { PDF_ANNOTATION_LIMITS, snapshotPdfAnnotations, type LyraPdfAnnotation } from './pdf-annotation-model.js';
-import type { LyraPdfAnnotationRequestSource, PdfAnnotationsHooks, PdfAnnotationsHost } from './pdf-annotations-controller.js';
-
-type PdfAnnotationOperation =
-  | { readonly action: 'create'; readonly index?: number; readonly annotation: LyraPdfAnnotation }
-  | { readonly action: 'delete'; readonly index?: number; readonly annotation: LyraPdfAnnotation }
-  | { readonly action: 'update'; readonly annotation: LyraPdfAnnotation; readonly previous: LyraPdfAnnotation };
+import type { LyraPdfAnnotationRequestSource, PdfAnnotationAccess, PdfAnnotationOperation, PdfAnnotationsHooks, PdfAnnotationsHost } from './pdf-annotations-controller.js';
 
 function inverseOperation(operation: PdfAnnotationOperation): PdfAnnotationOperation {
   switch (operation.action) {
@@ -18,7 +13,7 @@ function inverseOperation(operation: PdfAnnotationOperation): PdfAnnotationOpera
 }
 
 /** Synchronous edits and history belong to the viewer even before its drawing UI loads. */
-export class PdfAnnotationStore {
+export class PdfAnnotationStore implements PdfAnnotationAccess {
   #items: readonly LyraPdfAnnotation[] = Object.freeze([]);
   #annotationsSource: unknown = this.#items;
   #annotationsDropped = 0;

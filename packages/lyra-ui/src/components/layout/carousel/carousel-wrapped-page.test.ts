@@ -147,7 +147,7 @@ for (const [count, perPage, copied] of [[3, 2, true], [5, 3, true], [3, 2, false
       const before = changes.length;
       await sendWheel({ deltaX });
       await waitUntil(() => changes.length > before, 'the slide changes', { timeout: 4000 });
-      // Long enough for a browser that follows a moved slide to show it.
+      // wait-reason: long enough for a browser that follows a moved slide to show it.
       await aTimeout(400);
       await atRest(el, el.currentSlide, Math.max(0, el.currentSlide + perPage - count));
       expect(covered(el)).to.be.closeTo(1, 0.02);

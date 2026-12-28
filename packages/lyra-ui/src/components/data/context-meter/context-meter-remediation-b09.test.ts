@@ -89,7 +89,7 @@ it('distinguishes the selected segment and tone patterns in forced colors', asyn
 });
 
 it('never reports more than the maximum for very large totals', async () => {
-  for (const total of [1_000_000_000_000_006, Number.MAX_VALUE, 1.23456789012345678e20, 0.1 + 0.2]) {
+  for (const total of [1_000_000_000_000_006, Number.MAX_VALUE, 1.2345678901234568e20, 0.1 + 0.2]) {
     const el = await fixture<LyraContextMeter>(html`<lr-context-meter .total=${total} .segments=${[{ label: 'All', value: total }]}></lr-context-meter>`);
     const meter = el.shadowRoot!.querySelector('[role="meter"]')!;
     const now = Number(meter.getAttribute('aria-valuenow'));

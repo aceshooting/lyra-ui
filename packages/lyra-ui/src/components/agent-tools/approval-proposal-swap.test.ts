@@ -12,6 +12,7 @@ import type { LyraToolTimeline } from '../lr-tool-timeline.js';
 import type { LyraAgentQuestion } from '../lr-agent-question.js';
 
 type Approval = LyraConfirmBar | LyraToolApprovalDialog;
+const detailOf = (event: Event) => (event as CustomEvent<{ waitUntil(promise: Promise<unknown>): void }>).detail;
 const button = (el: Element, part: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
 const focusedPart = (el: Element): string | null => el.shadowRoot!.activeElement?.getAttribute('part') ?? null;
 
@@ -67,7 +68,7 @@ for (const [name, mount, undecided] of mounts) {
         const el = await mount();
         await el.updateComplete;
         el.addEventListener('lr-approve-request', (event) => {
-          if (defer) event.detail.waitUntil(Promise.resolve());
+          if (defer) detailOf(event).waitUntil(Promise.resolve());
           el.args = { path: 'b' };
         }, { once: true });
         button(el, 'approve-button').click();
@@ -81,7 +82,7 @@ for (const [name, mount, undecided] of mounts) {
       const el = await mount();
       await el.updateComplete;
       let settle!: () => void;
-      el.addEventListener('lr-approve-request', (event) => event.detail.waitUntil(new Promise<void>((resolve) => { settle = resolve; })));
+      el.addEventListener('lr-approve-request', (event) => detailOf(event).waitUntil(new Promise<void>((resolve) => { settle = resolve; })));
       button(el, 'approve-button').click();
       expect(el.pendingAction).to.equal('approve');
       settle();

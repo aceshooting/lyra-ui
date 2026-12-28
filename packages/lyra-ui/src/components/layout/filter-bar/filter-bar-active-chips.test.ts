@@ -1028,7 +1028,7 @@ describe("reset()", () => {
       {
         ...(basicFilters[1]! as Extract<
           LyraFilterBarFilterDefinition,
-          { type: 'combobox' }
+          { type: 'combobox'; multiple: true }
         >),
         defaultValue: defaultTags,
       },

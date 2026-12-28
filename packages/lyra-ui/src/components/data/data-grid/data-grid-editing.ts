@@ -1,6 +1,6 @@
 import type { TemplateResult } from 'lit';
 import type { LyraCsvDecimal } from '../../../internal/csv.js';
-import type { DisplayItem, DataDisplayRow } from './data-grid-support.js';
+import type { DisplayItem, DataDisplayRow, RowKeySource } from './data-grid-support.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 // Only this chunk uses these two; importing them here keeps them out of the read-only grid.
 import { formatUngroupedNumber, parseLocaleNumber } from '../../../internal/number-input-locale.js';
@@ -18,7 +18,6 @@ import {
 } from './data-grid-clipboard.js';
 import { editingStyles } from './data-grid-editing.styles.js';
 import type { DataGridEditingKit } from './data-grid-editing-kit.js';
-import type { GridHost } from './data-grid-projection.js';
 import type {
   DataGridCellAddress,
   DataGridCellChange,
@@ -70,7 +69,6 @@ interface Rectangle {
   readonly end: number;
 }
 
-type RowKeySource<Row> = GridHost<Row>['rowKey'];
 
 interface Proposal<Row> {
   readonly rowKey: DataGridKey;

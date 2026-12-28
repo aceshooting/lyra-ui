@@ -44,7 +44,7 @@ export const styles = css`
   }
   [part="base"] {
     --_lr-multi-split-panel-min: 0;
-    --_lr-multi-split-gutters: 0px;
+    --_lr-multi-split-gutters: calc(0px);
     display: flex;
     /* Anchor for the absolutely-positioned 'floating' overlay panel, set inline by updated(). */
     position: relative;

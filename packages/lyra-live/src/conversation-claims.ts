@@ -5,11 +5,13 @@
  */
 import type { LiveOwnerScope } from './history.js';
 import { failure, isRecord, Refusal } from './server-http.js';
-import type { HandlerSettings } from './server-options.js';
 import { askStore } from './time-limit.js';
 
 /** How long a request waits for the one before it: enough for a turn that its reader just stopped. */
 const CLAIM_WAIT_MS = 2000;
+
+/** The running claims of one handler by conversation; each settles when its claim ends. */
+type ConversationClaims = Map<string, Promise<void>>;
 
 /** The right to change one conversation. */
 export interface ConversationClaim {
@@ -19,7 +21,7 @@ export interface ConversationClaim {
   release(): void;
 }
 
-function hold(claims: HandlerSettings['claims'], key: string): ConversationClaim {
+function hold(claims: ConversationClaims, key: string): ConversationClaim {
   let end!: () => void;
   claims.set(key, new Promise(resolve => { end = resolve; }));
   let users = 1;
@@ -52,7 +54,7 @@ const sorted = (_key: string, value: unknown): unknown =>
  * Claim a caller's conversation. Another caller's claim on the same id does not count, so it tells
  * nobody that the conversation exists. Refuses with 429 `rate-limited` while a turn still runs.
  */
-export async function claimConversation(settings: HandlerSettings, id: string, scope: LiveOwnerScope | undefined): Promise<ConversationClaim> {
+export async function claimConversation(settings: { readonly claims: ConversationClaims }, id: string, scope: LiveOwnerScope | undefined): Promise<ConversationClaim> {
   const { claims } = settings;
   const key = JSON.stringify([id, scope?.owner ?? null], sorted);
   try {

@@ -104,7 +104,7 @@ export const styles: CSSResultGroup = [css`
   /* --submenu-offset counts away from the parent row on the side where the submenu really opened.
      Above or below it, a negative offset closes the gap but never covers the row. */
   .submenu-surface[data-side='right'] {
-    translate: var(--_lr-menu-item-submenu-distance, 0px) 0;
+    translate: calc(var(--_lr-menu-item-submenu-distance, 0px)) 0;
   }
   .submenu-surface[data-side='left'] {
     translate: calc(-1 * var(--_lr-menu-item-submenu-distance, 0px)) 0;

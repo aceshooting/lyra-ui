@@ -887,3 +887,26 @@ test('formAssociatedMixinMembersPlugin unwraps cast const FormAssociated bases s
     assert.deepEqual([effective?.readonly, effective?.type?.text], [true, 'boolean'], `${className} projects effectiveDisabled`);
   }
 });
+
+test('an optional member whose type names undefined prints it once', () => {
+  const source = `export class Sample extends LitElement {
+    @property({ type: Number, attribute: 'gap' }) gap?: number | undefined;
+    @property({ attribute: false }) format?: ((value: number) => string)
+      | undefined;
+    @property() label?: string;
+    @property() either: undefined | string;
+  }`;
+  const manifest = create({
+    modules: [ts.createSourceFile('sample.ts', source, ts.ScriptTarget.Latest, true)],
+    plugins: [...litPlugin(), cemConfig.plugins.find(({ name }) => name === 'lr-repeated-undefined')],
+  });
+  const [sample] = manifest.modules[0].declarations;
+  const types = Object.fromEntries(sample.members.map(({ name, type }) => [name, type.text.replace(/\s+/g, ' ')]));
+  assert.deepEqual(types, {
+    gap: 'number | undefined',
+    format: '((value: number) => string) | undefined',
+    label: 'string | undefined',
+    either: 'undefined | string',
+  });
+  assert.equal(sample.attributes.find(({ name }) => name === 'gap').type.text, 'number | undefined');
+});

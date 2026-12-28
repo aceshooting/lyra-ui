@@ -29,6 +29,7 @@ import {
   normalizedGroupBy,
   type DataDisplayRow,
   type DisplayItem,
+  type RowKeySource,
 } from './data-grid-support.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
 
@@ -158,7 +159,7 @@ export interface GridHost<Row> extends LyraElement<LyraDataGridEventMap<Row>> {
   readonly data: readonly Row[];
   readonly columns: readonly DataGridColumn<Row>[];
   readonly childRows: string | ((row: Row) => readonly Row[] | undefined) | null;
-  readonly rowKey: string | ((row: Row) => DataGridKey | null | undefined) | null;
+  readonly rowKey: RowKeySource<Row>;
   readonly rowClass: ((row: Row) => string | null | undefined) | null;
   readonly rowDetail: ((row: Row) => unknown) | null;
   readonly groupBy: string | readonly string[] | null;

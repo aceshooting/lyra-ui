@@ -297,6 +297,7 @@ for (const name of ['lr-select', 'lr-combobox'] as const) {
         await el.show();
         return 'settled';
       };
+      // wait-reason: only a transition that never settles reaches this limit.
       expect(await Promise.race([act(), new Promise((resolve) => setTimeout(resolve, 3000, 'pending'))])).to.equal('settled');
       expect(el.open).to.equal(true);
     } finally {
@@ -323,6 +324,7 @@ describe('select opened before its first render', () => {
       for (const type of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']) el.addEventListener(type, () => seen.push(type));
       document.body.append(el);
       try {
+        // wait-reason: only a transition that never settles reaches this limit.
         const settled = await Promise.race([act(el).then(() => 'settled'), new Promise(resolve => setTimeout(resolve, 3000, 'pending'))]);
         expect(settled).to.equal('settled');
         expect(el.open).to.equal(open);

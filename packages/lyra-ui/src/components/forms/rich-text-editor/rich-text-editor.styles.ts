@@ -368,11 +368,11 @@ export const styles: CSSResultGroup = [
         border-inline-end-color: HighlightText;
         border-block-end-color: HighlightText;
       }
-      :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:hover {
+      :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:hover:not(:focus-visible) {
         outline: var(--lr-border-width-thin) solid Highlight;
         outline-offset: var(--lr-border-width-thin);
       }
-      :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:active {
+      :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:active:not(:focus-visible) {
         outline: var(--lr-border-width-medium) double Highlight;
         outline-offset: var(--lr-border-width-thin);
       }

@@ -694,7 +694,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     textarea.value = value;
     form.append(textarea);
     const host = this.ownerDocument.createElement('div');
-    host.attachShadow({ mode: 'closed' }).append(form);
+    host.attachShadow({ mode: 'open' }).append(form);
     if (this.isConnected) this.ownerDocument.body?.append(host);
     try {
       const serialized = new view.FormData(form).get('value');
@@ -702,6 +702,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     } catch {
       return value;
     } finally {
+      // Whoever still holds the host must not reach the text through its open shadow root.
+      form.remove();
       host.remove();
     }
   }

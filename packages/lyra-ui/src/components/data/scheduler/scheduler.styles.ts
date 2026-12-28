@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { activeFill, focusRingInwardOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingInwardOffset, focusRingOffsetInset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
@@ -226,9 +226,9 @@ export const styles = css`
     [part~='slot']:where(:not([aria-disabled='true'], :focus-visible)):active { outline-color: CanvasText; }
     /* On the Highlight fill of a selected slot, outlines use the text color of the fill and stay inside it. */
     [part~='slot-selected']:where(:not([aria-disabled='true'])):is(:hover, :active, :focus-visible) { outline-color: HighlightText; }
-    [part~='slot-selected']:where(:not([aria-disabled='true'])):focus-visible { outline-offset: calc(-1 * var(--lr-focus-ring-width)); }
-    [part='event-resize-handle']:hover { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
-    [part='event-resize-handle']:active { outline-color: CanvasText; }
+    [part~='slot-selected']:where(:not([aria-disabled='true'])):focus-visible { ${focusRingOffsetInset} }
+    [part='event-resize-handle']:hover:not(:focus-visible) { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
+    [part='event-resize-handle']:active:not(:focus-visible) { outline-color: CanvasText; }
     /* Fills are dropped, so the header buttons show hover and press as an outline too. */
     :is(button[part~='nav'], [part~='day-header'], [part~='all-day-limit']):hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1);

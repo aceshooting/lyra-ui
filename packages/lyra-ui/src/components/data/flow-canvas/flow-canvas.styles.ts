@@ -2,7 +2,7 @@ import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, focusRing, focusRingInset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { css } from 'lit';
-import { forcedColorsHoverOutline } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 
 export const styles = css`
   :host {
@@ -48,7 +48,10 @@ export const styles = css`
   [part='source-navigator'] :where(input, select):where(:hover:not(:disabled)) {
     background: ${hoverFill('var(--lr-color-surface)')};
   }
-  ${forcedColorsHoverOutline("[part='source-navigator'] :is(input, select):not(:disabled)")}
+  [part='source-navigator'] :where(input, select):where(:active:not(:disabled)) {
+    background: ${activeFill('var(--lr-color-surface)')};
+  }
+  ${forcedColorsInteractiveOutline("[part='source-navigator'] :is(input, select):not(:disabled)")}
   ${nativeSelectOption("[part='source-navigator'] select")}
   [part='source-navigator'] :where(input, select):where(:focus-visible) {
     ${focusRing}

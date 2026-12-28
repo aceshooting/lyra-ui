@@ -515,6 +515,6 @@ export const styles: CSSResultGroup = [
   ${forcedColorsInteractiveOutline(`lr-virtual-list::part(pdf-link), lr-virtual-list::part(form-field-signature):not(:disabled),
     [part="toolbar"] button:not(:disabled), [part="comment-editor"] button, .signature-actions button:not([aria-disabled='true']),
     [part~="annotation-tool"]:not([part~="annotation-tool-pressed"], [aria-disabled='true'])`)}
-  ${forcedColorsPart('[part~="annotation-tool-pressed"], [part~="annotation-tool-pressed"]:hover:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:active:not([aria-disabled="true"])')}
+  ${forcedColorsPart('[part~="annotation-tool-pressed"]:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:hover:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:active:not([aria-disabled="true"])')}
 `,
 ];

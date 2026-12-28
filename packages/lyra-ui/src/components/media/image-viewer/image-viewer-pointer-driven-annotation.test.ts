@@ -96,9 +96,9 @@ describe("pointer-driven annotation", () => {
       await stubImageLoad(el);
       const wrapper = stubWrapperRect(el);
       const created: number[] = [];
-      el.addEventListener("lr-annotation-create", (event) =>
-        created.push(event.detail.anchor.rect.width)
-      );
+      el.addEventListener("lr-annotation-create", ({ detail: { anchor } }) => {
+        created.push(anchor.kind === "region" ? anchor.rect.width : Number.NaN);
+      });
       const at = (type: string, clientX: number, clientY: number) =>
         wrapper.dispatchEvent(
           primaryPointerEvent(type, { pointerId: 15, clientX, clientY, bubbles: true })

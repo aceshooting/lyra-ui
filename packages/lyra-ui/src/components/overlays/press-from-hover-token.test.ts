@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { fixture, html, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../test/wtr-mouse.js';
 import { activeFill } from '../../internal/interactive-control.styles.js';
 import '../lr-alert.js';

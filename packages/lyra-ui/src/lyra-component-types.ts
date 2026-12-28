@@ -422,7 +422,7 @@ export type {
   LyraAnimationPreset, LyraAnimationTimingPreset, LyraAttachmentCameraCapture, LyraAttachmentCapability,
   LyraAttachmentChipEventMap, LyraAttachmentFilesCapability, LyraAttachmentFilesDetail,
   LyraAttachmentIdDetail, LyraAttachmentPreviewRequestDetail, LyraAttachmentTriggerEventMap,
-  LyraAttachmentUploadStatus, LyraAudioPlayerErrorCode, LyraAudioPlayerErrorDetail,
+  LyraAttachmentUploadStatus, LyraAudioPlayerEndedTransition, LyraAudioPlayerErrorCode, LyraAudioPlayerErrorDetail,
   LyraAudioPlayerEventMap, LyraAudioPlayerItem, LyraAudioPlayerPreload, LyraAudioPlayerRateChangeDetail,
   LyraAudioPlayerRepeat, LyraAudioPlayerSeekDetail, LyraAudioPlayerTimeChangeDetail,
   LyraAudioPlayerTrackChangeDetail, LyraAudioWaveformErrorSource, LyraAudioWaveformEventMap,

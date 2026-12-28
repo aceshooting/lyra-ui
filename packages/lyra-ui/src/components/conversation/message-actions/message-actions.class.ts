@@ -1065,7 +1065,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
               .tooltip=${this.tooltip}
               .copyLabel=${this.copyLabel}
               .successLabel=${this.successLabel}
-              .detailedErrorOnly=${true}
+              data-detailed-error-only
             ></lr-copy-button>`
           : nothing;
       case 'regenerate':

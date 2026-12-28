@@ -602,13 +602,10 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     reportCopyOutcome({
       announce: ok => this.showStatus(ok ? 'success' : 'error'),
       emit: (name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail) => this.emit(name, detail ?? null),
-      genericError: !this.detailedErrorOnly,
+      // A component that renders this button reports a failure as `lr-copy-error` alone.
+      genericError: !this.hasAttribute('data-detailed-error-only'),
     }, outcome, current);
   }
-
-  /** @internal A component that renders this button reports a failure as `lr-copy-error` alone. No
-   *  initializer, so that a value bound before the element is defined survives its upgrade. */
-  detailedErrorOnly?: boolean;
 
   private async copy(): Promise<void> {
     if (this.disabled) return;

@@ -20,6 +20,7 @@ import {
   formOwnerWriteTypesPlugin,
   nativeMemberVocabularyPlugin,
   renderedSubclassCssPartsPlugin,
+  repeatedUndefinedPlugin,
 } from './scripts/cem/contract-plugins.mjs';
 import { sortManifestPlugin } from './scripts/cem/manifest-sort.mjs';
 import {
@@ -74,6 +75,7 @@ export default {
   litelement: true,
   plugins: [
     emptyNamedReexportsPlugin(),
+    repeatedUndefinedPlugin(),
     defineElementRegistrationPlugin(),
     internalBaseClassCleanupPlugin(),
     formAssociatedMixinMembersPlugin(),

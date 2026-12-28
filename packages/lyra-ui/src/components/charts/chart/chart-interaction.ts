@@ -99,7 +99,7 @@ export class ChartInteraction {
     // Hidden marks stay in the table, but nobody can reach them on the plot.
     const hiddenDatasets = model.effectiveHiddenDatasetIndexes();
     const hiddenDatums = model.isSliceChart() ? model.hiddenDatumIndexes(plan.rowCount) : [];
-    const hidden = `${hiddenDatasets}/${hiddenDatums}`;
+    const hidden = `${hiddenDatasets.join()}/${hiddenDatums.join()}`;
     if (
       memo?.effective === effective && memo.plan === plan &&
       memo.datasets === model.visualSeries &&

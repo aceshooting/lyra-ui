@@ -97,7 +97,7 @@ test('release dispatch forwards token mode only for one exact selected package',
     const run = (vars = {}) => {
       const log = path.join(fixture, `log-${serial++}`);
       const result = spawnSync('bash', ['-c', script], { encoding: 'utf8', env: { ...process.env, PATH: `${fixture}:${process.env.PATH}`,
-        GITHUB_REPOSITORY: 'example/library', GITHUB_STEP_SUMMARY: path.join(fixture, 'summary'), DISPATCH_LOG: log,
+        GITHUB_REPOSITORY: 'example/library', GITHUB_RUN_ATTEMPT: '1', GITHUB_STEP_SUMMARY: path.join(fixture, 'summary'), DISPATCH_LOG: log,
         TOKEN_AUTH_PACKAGE: 'lyra-gen', TAGS: 'lyra-gen@1.0.0', BOOTSTRAP: 'false', ...vars } });
       let calls = ''; try { calls = readFileSync(log, 'utf8'); } catch { /* Rejected dispatches make no call. */ }
       return { ...result, calls };

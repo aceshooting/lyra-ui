@@ -404,7 +404,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
           <lr-copy-button .strings=${this.strings}
             part="copy-button"
             .valueProvider=${this.derivedViews.copyText}
-            .detailedErrorOnly=${true}
+            data-detailed-error-only
             aria-label=${this.localize('contextInspectorCopyLabel')}
           ></lr-copy-button>
           <lr-export-button .strings=${this.strings}

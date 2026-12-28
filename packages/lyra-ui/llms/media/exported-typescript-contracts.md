@@ -85,12 +85,10 @@ These named interfaces and helper signatures are available to typed integrations
   }`
   Import: `@aceshooting/lyra-ui/components/media/drop-zone/drop-zone.class.js`.
   `LyraDropZoneFilesEvent extends CustomEvent<LyraDropZoneFilesDetail> {
-    readonly target: LyraDropZone;
     readonly currentTarget: LyraDropZone;
   }`
-  `lr-files`'s event type on `<lr-drop-zone>`, narrowing `target`/`currentTarget` to `LyraDropZone`
-  so a listener reads them without casting — same convention as `lr-file-input`'s own
-  `LyraFileInputFilesEvent` below.
+  `lr-files`'s event type on `<lr-drop-zone>`. `currentTarget` is the zone while a listener on it
+  runs; `target` can be a file control inside the zone, whose own `lr-files` bubbles through it.
 
 - **`components-media-file-icon-file-type-metadata-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-file-icon.js`.
