@@ -10,12 +10,16 @@ import {
   buildMigrationContract,
   collectFiles,
   migrateFiles,
+  migrateRuleFiles,
   migrateText,
   parseArgs,
+  readExportDeprecations,
+  readRenameLedger,
 } from './migrate-wa.mjs';
 import { buildMigrationRuntime } from './build-migration-runtime.mjs';
 import { MIGRATION_CONTRACT_FILE, encodeMigrationContract } from './packed-migration-contract.mjs';
 import {
+  checkedCompatibilityContext,
   checkedInventory,
   checkedMigrationContract,
   fixture,
@@ -55,6 +59,32 @@ test('directory targets include standalone CSS in the default scan set', () => {
     const report = migrateFiles({ files, inventory, cwd: scratch });
     assert.equal(report.filesChanged, 2);
     assert.equal(fs.readFileSync(stylesheet, 'utf8'), 'lr-widget { color: var(--lr-new-color); }\n');
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('a file that is not UTF-8 is reported and keeps its bytes in every mode', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-encoding-'));
+  try {
+    const files = ['latin.html', 'utf8.html'].map((name) => path.join(scratch, name));
+    const text = '\ufeff<wa-widget old-attribute>M\xfcller</wa-widget><lr-card style="--lr-theme-color-brand: red"></lr-card>\n';
+    const bytes = Buffer.from(text.slice(1), 'latin1');
+    const registration = path.join(scratch, 'registration.ts');
+    fs.writeFileSync(registration, "import '@awesome.me/webawesome/dist/components/widget/widget.js';\n");
+    for (const mode of [{}, { origin: 'lyra-v38' }, { rule: 'theme-scopes' }]) {
+      fs.writeFileSync(files[0], bytes);
+      fs.writeFileSync(files[1], text);
+      const args = { files: [...files, registration], cwd: scratch, collectDiff: true };
+      const report = mode.rule ? migrateRuleFiles({ ...args, ...mode }) : migrateFiles({ ...args, ...mode, inventory: mode.origin ? checkedInventory : inventory,
+        renameLedger: mode.origin ? readRenameLedger() : null, exportDeprecations: mode.origin ? readExportDeprecations() : [], compatibilityContext: mode.origin ? checkedCompatibilityContext : null });
+      assert.ok(fs.readFileSync(files[0]).equals(bytes));
+      assert.deepEqual(report.warnings.filter((entry) => entry.file === 'latin.html').map((entry) => entry.warningCode), ['FILE_ENCODING_REVIEW']);
+      assert.doesNotMatch(report.diff, /latin\.html/);
+      const kept = fs.readFileSync(files[1], 'utf8');
+      assert.ok(kept.startsWith('\ufeff') && kept.includes('M\xfcller'));
+      if (!mode.origin && !mode.rule) assert.match(kept, /<lr-widget/);
+    }
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }

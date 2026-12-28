@@ -238,7 +238,10 @@ test('an unexported declaration moved between internal modules is compared, not 
   assert.notEqual(bump(internalMoveFixture('anchor', 'onAnchor(): void;'),
     internalMoveFixture('anchor-base', 'onAnchor(): void;')), 'major');
   assert.equal(bump(internalMoveFixture('anchor', 'onAnchor(): void;'),
-    internalMoveFixture('anchor-base', 'onAnchor(): void; onMove(): void;')), 'minor');
+    internalMoveFixture('anchor-base', 'onAnchor(): void; onMove?(): void;')), 'minor');
+  // The caller of attach() creates the hooks, so it would have to add a required one.
+  assert.equal(bump(internalMoveFixture('anchor', 'onAnchor(): void;'),
+    internalMoveFixture('anchor-base', 'onAnchor(): void; onMove(): void;')), 'major');
 });
 
 test('a moved internal declaration that lost a member, or a rewiring to a surviving namesake, stays breaking', () => {

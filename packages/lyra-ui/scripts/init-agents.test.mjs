@@ -167,6 +167,37 @@ describe('init-agents agent selection', () => {
     assert.equal(isLink(target), true);
   });
 
+  test('skill directories that are linked to each other keep one working link', async () => {
+    for (const [link, to] of [
+      ['.claude/skills', '../.agents/skills'], ['.claude', '.agents'],
+      ['.agents/skills', '../.claude/skills'], ['.agents', '.claude'],
+    ]) {
+      const { pkg, project } = workspace();
+      mkdirSync(path.dirname(path.join(project, link)), { recursive: true });
+      symlinkSync(to, path.join(project, link), 'dir');
+      const dry = await run(project, pkg, ['--agents', 'claude', '--dry-run']);
+      assert.match(dry.text, new RegExp(String.raw`unchanged\s+\S*[.]claude/skills/lyra-ui \(same directory`, 'u'), link);
+      assert.equal(existsSync(path.join(project, '.agents/skills/lyra-ui')), false, link);
+      mkdirSync(path.join(project, link, '..', to), { recursive: true });
+      for (let index = 0; index < 2; index += 1) {
+        const result = await run(project, pkg, ['--agents', 'claude']);
+        assert.equal(result.code, 0, result.text);
+        for (const directory of ['.agents', '.claude']) {
+          for (const name of SKILLS) assert.match(read(project, directory, 'skills', name, 'SKILL.md'), new RegExp(`name: ${name}`, 'u'), link);
+        }
+      }
+    }
+  });
+
+  test('links resolve from a skill directory that is a link to a deeper place', async () => {
+    const { pkg, project } = workspace();
+    mkdirSync(path.join(project, 'tools/ai/agents'), { recursive: true });
+    symlinkSync('tools/ai/agents', path.join(project, '.agents'), 'dir');
+    const result = await run(project, pkg, ['--agents', 'claude']);
+    assert.equal(result.code, 0, result.text);
+    for (const directory of ['.agents', '.claude']) assert.match(read(project, directory, 'skills/lyra-ui/SKILL.md'), /name: lyra-ui/u);
+  });
+
   test('--dry-run reports and writes nothing', async () => {
     const { pkg, project } = workspace();
     const result = await run(project, pkg, ['--dry-run', '--agents', 'all']);
@@ -484,6 +515,16 @@ describe('init-agents instruction block', () => {
     const result = await run(project, pkg);
     assert.match(result.text, /imports AGENTS\.md/u);
     assert.equal(read(project, 'CLAUDE.md'), '@AGENTS.md\n');
+  });
+
+  test('leaves an instruction file that is not UTF-8 unchanged and reports it', async () => {
+    const { pkg, project } = workspace();
+    const bytes = Buffer.from('# Pr\xfcfung\n', 'latin1');
+    writeFileSync(path.join(project, 'AGENTS.md'), bytes);
+    const result = await run(project, pkg);
+    assert.equal(result.code, 1);
+    assert.match(result.text, /not a UTF-8 file/u);
+    assert.ok(readFileSync(path.join(project, 'AGENTS.md')).equals(bytes));
   });
 
   test('--dry-run leaves existing files untouched', async () => {

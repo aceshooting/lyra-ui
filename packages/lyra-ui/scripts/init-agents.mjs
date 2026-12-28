@@ -19,6 +19,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
+import { decodeUtf8 } from './lib/utf8-text.mjs';
 import { AGENTS, AGENT_IDS, UNIVERSAL_SKILL_DIR, detectCaller } from './agent-registry.mjs';
 
 export const BLOCK_START = '<!-- lyra-ui:start -->';
@@ -376,16 +377,23 @@ export async function runInitAgents(argv, environment = {}) {
   for (const skill of skills) {
     const bundled = path.join(packageRoot, 'skills', skill);
     const canonical = path.join(projectDir, UNIVERSAL_SKILL_DIR, skill);
+    // A relative link resolves from the real parent, which differs where a skill directory is itself a link.
+    const sharedDir = physicalPath(path.dirname(canonical));
     const targets = [
       { target: canonical, label: rel(canonical), canonical: true,
-        linkTarget: path.relative(path.join(physicalDir, UNIVERSAL_SKILL_DIR), path.join(linkSource, 'skills', skill)).split(path.sep).join('/') },
+        linkTarget: path.relative(sharedDir, path.join(linkSource, 'skills', skill)).split(path.sep).join('/') },
       ...ownDirectories.map((agent) => {
         const target = path.join(projectDir, agent.ownSkillDir, skill);
-        return { target, label: rel(target), canonical: false,
-          linkTarget: path.relative(path.dirname(target), canonical).split(path.sep).join('/') };
+        const ownDir = physicalPath(path.dirname(target));
+        return { target, label: rel(target), canonical: false, shared: ownDir === sharedDir,
+          linkTarget: path.relative(ownDir, path.join(sharedDir, skill)).split(path.sep).join('/') };
       }),
     ];
-    for (const entry of targets) {
+    for (const { shared, ...entry } of targets) {
+      if (shared) {
+        report('unchanged', `${entry.label} (same directory as ${UNIVERSAL_SKILL_DIR})`);
+        continue;
+      }
       try {
         installSkill({
           ...entry,
@@ -410,7 +418,12 @@ export async function runInitAgents(argv, environment = {}) {
     try {
       const present = existsSync(target);
       if (!present && name === 'CLAUDE.md') continue;
-      const original = present ? readFileSync(target, 'utf8') : '';
+      const original = present ? decodeUtf8(readFileSync(target)) : '';
+      if (original === null) {
+        failed = true;
+        report('error', `${name}: not a UTF-8 file, left unchanged; convert it to UTF-8 and re-run`);
+        continue;
+      }
       if (name === 'CLAUDE.md' && /^@AGENTS\.md\s*$/mu.test(original)) {
         report('skipped', 'CLAUDE.md (imports AGENTS.md, which carries the block)');
         continue;
@@ -477,6 +490,18 @@ export async function runInitAgents(argv, environment = {}) {
     }
   }
   return code;
+}
+
+/** `realpath` that also follows links to, and names below, a directory that does not exist yet. */
+function physicalPath(target) {
+  try {
+    return realpathSync(target);
+  } catch (error) {
+    if (error.code !== 'ENOENT') return target;
+    const parent = physicalPath(path.dirname(target));
+    const link = lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink() ? readlinkSync(target) : undefined;
+    return link === undefined ? path.join(parent, path.basename(target)) : physicalPath(path.resolve(parent, link));
+  }
 }
 
 function installSkill({ target, bundled, linkTarget, label, canonical, options, explicitMode, ephemeralSource, platform, dry, report }) {

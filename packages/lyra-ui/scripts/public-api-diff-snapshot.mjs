@@ -7,6 +7,7 @@ import {
   normalizeExternalReExports,
   normalizeNamedExports,
   normalizeSubpathDeclarations,
+  inputDeclarationContracts,
 } from './public-api-diff-contracts.mjs';
 import { normalizeFrameworkDeclarations, normalizeTypeParameters } from './public-api-diff-declarations.mjs';
 import { addEntry, addPresence, explicitPartialSource } from './public-api-diff-entries.mjs';
@@ -486,6 +487,8 @@ export function normalizePublicApi({ packageJson, manifest, declarations = {} })
       normalizeFrameworkDeclarations(framework, declarations[framework], entries);
     }
   }
+  // Before the contracts are listed below: it can register further ones.
+  const inputContracts = graph ? inputDeclarationContracts(graph) : {};
   return {
     packageName: packageJson.name,
     version: packageJson.version,
@@ -505,6 +508,8 @@ export function normalizePublicApi({ packageJson, manifest, declarations = {} })
     publicOrigins: Object.fromEntries(
       [...(graph?.publicOrigins ?? [])].sort(([left], [right]) => left.localeCompare(right)),
     ),
+    inputContracts,
+    runtimeForwards: declarations.runtimeForwards ?? {},
     dependencyTopology: Object.fromEntries(
       [...(graph?.directDependencyCache ?? [])]
         .sort(([left], [right]) => left.localeCompare(right))

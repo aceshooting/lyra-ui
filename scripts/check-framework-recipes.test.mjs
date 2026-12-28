@@ -101,3 +101,19 @@ test('validation rejects a Vue property binding that keeps the hyphens in the pr
     await rm(workspace, { recursive: true, force: true });
   }
 });
+
+test('validation rejects a Vue recipe that does not declare lr- tags as custom elements', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'lyra-framework-recipe-test-'));
+  try {
+    for (const framework of FRAMEWORKS) {
+      await cp(new URL(`examples/frameworks/${framework}`, root), join(workspace, framework), {
+        recursive: true,
+        filter: (path) => !path.includes('node_modules'),
+      });
+    }
+    await writeFile(join(workspace, 'vue/vite.config.ts'), "import vue from '@vitejs/plugin-vue';\nexport default { plugins: [vue()] };\n");
+    await assert.rejects(validateFrameworkRecipes(workspace), /isCustomElement/u);
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});

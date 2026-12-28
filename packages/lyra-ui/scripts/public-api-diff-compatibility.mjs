@@ -405,6 +405,7 @@ function changedBump(entry, before, after, baseline, current, ownProperty = () =
   if (entry.semantic === 'dependency-contract-ref') {
     return dependencyContractBump(before, after, baseline, current);
   }
+  if (entry.semantic === 'order') return conditionOrderBump(id, before, after, baseline, current);
   if (entry.semantic === 'parameters' && isParameterWidening(before, after, baseline, current)) return 'minor';
   if (entry.semantic === 'type' && typeof before === 'string' && typeof after === 'string') {
     return typeChangeBump(id, before, after, baseline, current);
@@ -415,6 +416,66 @@ function changedBump(entry, before, after, baseline, current, ownProperty = () =
   if (entry.semantic === 'readonly' && before === true && after === false) return 'minor';
   if (entry.semantic === 'privacy' && before === 'protected' && after === 'public') return 'minor';
   return 'major';
+}
+
+/** A new condition is additive when the previous ones keep their order, TypeScript does not reach it
+ * before `types`, and it serves a file the route already had or every value the route exports. */
+function conditionOrderBump(id, before, after, baseline, current) {
+  if (!sameValue(after.filter((key) => before.includes(key)), before)) return 'major';
+  const [, specifier, parents] = /^package-export:(.*):([^:]*):condition-order$/.exec(id);
+  const added = after.filter((key) => !before.includes(key));
+  if (parents !== 'root' || added.some((key) => after.indexOf(key) < after.indexOf('types'))) return 'major';
+  const route = `subpath-export:${specifier}:`;
+  const values = Object.entries(baseline.entries).filter(([key, entry]) => key.startsWith(route)
+    && entry.semantic === 'export' && entry.value.kind === 'value').map(([key]) => key.slice(route.length))
+    .filter((name) => !name.includes(':'));
+  const files = before.map((key) => baseline.entries[`package-export:${specifier}:${key}`]?.value);
+  return added.every((key) => {
+    const target = current.entries[`package-export:${specifier}:${key}`]?.value;
+    return files.includes(target)
+      // `export *` does not pass on a default export.
+      || (files.includes(current.runtimeForwards?.[target]) && !values.includes('default'))
+      || (values.length > 0 && values.every((name) =>
+        current.entries[`${route}${key}:${name}`]?.value.kind === 'value'));
+  }) ? 'minor' : 'major';
+}
+
+/** Members that an application must now add to the objects it passes in. The contract comparison
+ * calls every new member additive, which holds only for the objects that Lyra creates. */
+function requiredInputMembers(baseline, current) {
+  const changes = [];
+  for (const [identity, contract] of Object.entries(baseline.inputContracts ?? {})) {
+    const target = declarationOrigins.forward.get(identity) ?? identity;
+    const nextContract = current.inputContracts?.[target];
+    if (!nextContract || nextContract === contract) continue;
+    const before = baseline.contracts[contract];
+    const after = current.contracts[nextContract];
+    const members = Object.keys(after).filter((id) => after[id].semantic === 'optional')
+      .map((id) => id.slice(0, -':optional'.length));
+    for (const member of members) {
+      if (before[member] || after[`${member}:optional`].value || /:index:index$/.test(member)) continue;
+      const method = /^(.*:method:)(.*)$/s.exec(member);
+      const opening = method ? findTopLevelOpeningParen(method[2]) : -1;
+      // Another signature of a method that was there is compared as an overload.
+      if (opening > 0 && Object.keys(before).some((id) =>
+        id.startsWith(`${method[1]}${method[2].slice(0, opening + 1)}`))) continue;
+      const parent = members.filter((other) => member.startsWith(`${other}:`))
+        .reduce((longest, other) => (other.length > longest.length ? other : longest), '');
+      // A member inside a new or replaced object is reported with that object.
+      if ((parent && !before[parent])
+        || !sameValue(before[`${parent}:type-kind`]?.value, after[`${parent}:type-kind`]?.value)) continue;
+      changes.push({
+        id: `required-input:${target}${member}`,
+        surface: 'input-type',
+        bump: 'major',
+        kind: 'added',
+        before: null,
+        after: after[`${member}:type`]?.value ?? true,
+        summary: `Added required ${member.slice(1)} to ${declarationPathKey(target)}, which applications create`,
+      });
+    }
+  }
+  return changes;
 }
 
 /** A finite union can keep exactly the same members when its spelling changes. A matching
@@ -497,6 +558,7 @@ export function diffPublicApi(baseline, current) {
       });
     }
   }
+  changes.push(...requiredInputMembers(baseline, current));
   return changes;
 }
 

@@ -14,6 +14,7 @@ import {
   readExportDeprecations,
   readRenameLedger,
 } from './migration-contract.mjs';
+import { decodeUtf8 } from './lib/utf8-text.mjs';
 import { upgradeNotes } from './migration-upgrade-reviews.mjs';
 import { migrateText } from './migration-transforms.mjs';
 import { buildProjectDomFactoryBindings } from './migration-analysis.mjs';
@@ -39,6 +40,12 @@ const RULE_MIGRATORS = Object.freeze({
   [IMMUTABLE_COLLECTION_RULE]: migrateImmutableCollections,
 });
 
+/** A file in another encoding is reported and stays unchanged: writing its decoded text would damage it. */
+const unreadableEntry = (file) => ({
+  file, line: 1, column: 1, action: 'manual-review', target: null, warningCode: 'FILE_ENCODING_REVIEW',
+  message: 'This file is not UTF-8, so it was not checked or changed. Convert it to UTF-8, then run the tool again.',
+});
+
 /**
  * Runs one structural rule over `files`. `theme-scopes` (Lyra 27, RFC 0002) marks elements whose
  * inline style sets a token-layer input as theme scopes, and reports dynamic inputs, repeated
@@ -56,7 +63,11 @@ export function migrateRuleFiles({ files, rule, dryRun = false, reportPath = nul
   const diffs = [];
   let filesChanged = 0;
   for (const file of files) {
-    const original = fs.readFileSync(file, 'utf8');
+    const original = decodeUtf8(fs.readFileSync(file));
+    if (original === null) {
+      warnings.push(unreadableEntry(reportPathName(file, cwd)));
+      continue;
+    }
     const result = RULE_MIGRATORS[rule](original, { file: reportPathName(file, cwd) });
     changes.push(...result.changes);
     warnings.push(...result.warnings);
@@ -323,7 +334,16 @@ export function migrateFiles({
   if (collectDiff) assertDiffable(files, cwd);
   assertSeparateReport(files, reportPath);
   const contract = buildMigrationContract(inventory, { renameLedger, exportDeprecations, lyraVersion, compatibilityContext });
-  const originals = new Map(files.map((file) => [file, fs.readFileSync(file, 'utf8')]));
+  const originals = new Map();
+  const unreadable = [];
+  for (const file of files) {
+    const original = decodeUtf8(fs.readFileSync(file));
+    if (original !== null) originals.set(file, original);
+    else {
+      const { file: name, line, column, ...review } = unreadableEntry(reportPathName(file, cwd));
+      unreadable.push({ file: name, line, column, origin, upstreamTag: null, upstreamMember: null, ...review });
+    }
+  }
   const diffs = [];
   const noteDiff = (file, original, content) => {
     if (collectDiff && content !== original) diffs.push(unifiedDiff(reportPathName(file, cwd), original, content));
@@ -357,7 +377,7 @@ export function migrateFiles({
     }
 
     const changes = [];
-    const warnings = [];
+    const warnings = [...unreadable];
     let filesChanged = 0;
     let acknowledged = 0;
     for (const [file, original] of originals) {
@@ -463,7 +483,7 @@ export function migrateFiles({
   );
 
   const changes = [];
-  const warnings = [];
+  const warnings = [...unreadable];
   let filesChanged = 0;
   for (const [file, original] of originals) {
     const result = migrateText(original, contract, {

@@ -163,6 +163,13 @@ async function validateRecipe(root, framework) {
     'use granular tag-shaped imports instead of the root barrel',
   );
 
+  assertRecipe(
+    framework !== 'vue' ||
+      /isCustomElement:[^\n]*startsWith\('lr-'\)/u.test(await readFile(join(recipe, 'vite.config.ts'), 'utf8')),
+    framework,
+    'declare lr- tags with isCustomElement in vite.config.ts, or Vue warns about each of them',
+  );
+
   return { framework, recipe, runtimeImports: new Set(runtimeImports).size };
 }
 

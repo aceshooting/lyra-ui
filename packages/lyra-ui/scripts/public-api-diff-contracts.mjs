@@ -12,6 +12,7 @@ import {
   resolveTypeDependencies,
   tupleElementAliasType,
 } from './public-api-diff-graph.mjs';
+import { inputDeclarations } from './public-api-diff-inputs.mjs';
 import {
   declarationKind,
   entityNameParts,
@@ -23,6 +24,7 @@ import {
 /** Public routes with competing or unresolved wildcard exports cannot prove one alias authority. */
 function recordPublicOrigin(graph, base, entryFile, name, resolved) {
   graph.publicOrigins.set(base, declarationIdentity(resolved));
+  graph.publicDeclarations.set(declarationIdentity(resolved), resolved);
   if (resolved.records.length !== 1 || resolved.records[0].node.type !== 'TSTypeAliasDeclaration') return;
   const seen = new Set();
   let file = entryFile;
@@ -199,6 +201,13 @@ function declarationContractReference(graph, resolved) {
     );
   }
   return graph.contractIdCache.get(identity);
+}
+
+/** The contract of every declaration that applications create values of, by declaration identity. */
+export function inputDeclarationContracts(graph) {
+  return Object.fromEntries([...inputDeclarations(graph, graph.publicDeclarations.values())]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([identity, resolved]) => [identity, declarationContractReference(graph, resolved)]));
 }
 
 function registerDeclarationContract(graph, identity, contract) {
@@ -503,6 +512,10 @@ function declarationVariants(exportTargets, graph) {
     }
     const fileVariants = [...byFile.values()].sort((left, right) =>
       left.entryFile.localeCompare(right.entryFile));
+    // TypeScript reads a route through `types`, or `default` without one. That variant keeps the
+    // plain name, so a further condition such as `node` adds a variant and renames nothing.
+    const plain = ['types', 'default'].map((condition) =>
+      fileVariants.find(({ conditions }) => conditions.includes(condition))).find(Boolean);
     for (const variant of fileVariants) {
       const canonicalCondition = [...variant.conditions].sort((left, right) => {
         const leftTypes = left.split('.').includes('types') ? 1 : 0;
@@ -511,7 +524,7 @@ function declarationVariants(exportTargets, graph) {
       })[0];
       variants.push({
         ...variant,
-        condition: fileVariants.length > 1 ? canonicalCondition : undefined,
+        condition: variant === plain || fileVariants.length === 1 ? undefined : canonicalCondition,
       });
     }
   }

@@ -13,6 +13,9 @@ Import each rendered element's granular registration.
   (legacy `on:lr-change={…}`). Earlier React uses `ref.addEventListener('lr-change', …)`.
 - [Lit form handlers](events-and-types.md#reading-a-control-in-a-lit-event-handler) use
   `getLyraEventTarget(event, LyraInput)` to narrow delegated native and Lyra events.
+- **Vue** additionally needs `isCustomElement` in its compiler options, otherwise each tag logs
+  "Failed to resolve component" and `v-model` does nothing. With Vite:
+  `vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('lr-') } } })`.
 - **Angular** additionally needs `CUSTOM_ELEMENTS_SCHEMA` in the module/component that uses the tags.
 - In-DOM templates lower-case attribute names; camelCase property names only survive in framework
   templates and JS, never in hand-written HTML attributes.

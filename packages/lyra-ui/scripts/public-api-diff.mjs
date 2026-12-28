@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseSync } from 'oxc-parser';
 import { isMainModule } from './is-main-module.mjs';
 import {
   BUMP_RANK,
@@ -203,6 +204,23 @@ export function publicApiManifestFile(root, packageJson) {
   return manifestFile;
 }
 
+/** The build drops the declaration of a server entry that only repeats its component. For each such
+ * script, the packed file it re-exports, provided that this is its only export. */
+function readRuntimeForwards(root, packageJson, declarations) {
+  const forwards = {};
+  for (const target of Object.values(packageJson.exports ?? {}).flatMap((route) => Object.values(route ?? {}))) {
+    if (typeof target !== 'string' || !target.endsWith('.js')) continue;
+    const file = normalizedFileKey(target);
+    if (declarations.files[file.replace(/\.js$/, '.d.ts')] || !declarations.packageFiles.includes(file)) continue;
+    const { program, errors } = parseSync(file, readFileSync(path.join(root, file), 'utf8'));
+    const [only, ...others] = program.body.filter(({ type }) => type.startsWith('Export'));
+    if (errors.length || others.length || only?.type !== 'ExportAllDeclaration' || only.exported
+      || !only.source.value.startsWith('.')) continue;
+    forwards[target] = `./${path.posix.join(path.posix.dirname(file), only.source.value)}`;
+  }
+  return forwards;
+}
+
 export function readPackageApi(root) {
   const packageJsonFile = path.join(root, 'package.json');
   if (!existsSync(packageJsonFile)) throw new Error(`Missing public API package metadata: ${packageJsonFile}`);
@@ -236,6 +254,7 @@ export function readPackageApi(root) {
     }
   }
   declarations.packageFiles.sort();
+  declarations.runtimeForwards = readRuntimeForwards(root, packageJson, declarations);
   for (const [name, relativeFile] of Object.entries(FRAMEWORK_DECLARATION_FILES)) {
     const file = path.join(root, relativeFile);
     if (existsSync(file)) declarations[name] = readFileSync(file, 'utf8');

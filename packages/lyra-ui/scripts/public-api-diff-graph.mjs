@@ -128,6 +128,7 @@ export function declarationGraph(filesValue) {
     moduleDependencyCache: new Map(),
     directDependencyCache: new Map(),
     publicOrigins: new Map(),
+    publicDeclarations: new Map(),
     publicAliasCandidates: new Map(),
   };
   return graph;
