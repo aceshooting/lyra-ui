@@ -943,6 +943,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private requestChange(proposal: GanttProposal): void {
     const node = rebindSubject([...this.model.nodes.values()], proposal.node);
     this.preview = undefined;
+    // A listener may have ended editing since the last update.
+    if (!this.editable) return;
     if (!node || node.start === undefined) {
       this.announcements.announcePolite(this.localize('ganttCancelled'));
       return;
@@ -1156,8 +1158,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       const progressChanged = placement.progress !== base.progress;
       if (!spatialKind && !progressChanged) { this.cancelPreview(false); return; }
       if (spatialKind) this.requestChange({ ...preview, kind: spatialKind, edge: 'end' });
-      // A listener of the first request may have removed the chart or ended editing.
-      if (progressChanged && this.isConnected && this.editable) this.requestChange({ ...preview, kind: 'progress' });
+      // A listener of the first request may have removed the chart.
+      if (progressChanged && this.isConnected) this.requestChange({ ...preview, kind: 'progress' });
       return;
     }
     const stepResult = stepGanttGrabbedPlacement({

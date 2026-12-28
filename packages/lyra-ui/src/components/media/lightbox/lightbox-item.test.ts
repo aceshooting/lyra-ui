@@ -1167,6 +1167,63 @@ describe('lr-lightbox state of the shown slide', () => {
     await el.close();
   });
 
+  it('keeps the toolbar and the zoomed state with the frame when min-zoom is above 1', async () => {
+    const el = await zoomedGallery();
+    const settled = async (name: string, zoom: number, label: boolean, zoomed: boolean): Promise<void> => {
+      await el.updateComplete;
+      await frameOf(el).updateComplete;
+      await el.updateComplete;
+      expect([frameOf(el).zoom, zoomLabel(el) === 'Zoom in', el.matches(':state(zoomed)')], name).to.deep.equal([zoom, label, zoomed]);
+    };
+    el.minZoom = 2;
+    await settled('new bound', 2, true, true);
+    el.next();
+    await settled('next slide', 2, true, true);
+    const button = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="zoom-button"]')!;
+    button().click();
+    await settled('zoomed in', 2.25, false, true);
+    button().click();
+    await settled('zoomed out', 2, true, true);
+    el.withoutZoom = true;
+    await el.updateComplete;
+    await frameOf(el).updateComplete;
+    expect([frameOf(el).zoom, el.matches(':state(zoomed)')]).to.deep.equal([1, false]);
+    el.withoutZoom = false;
+    await settled('zoom allowed again', 2, true, true);
+    await el.close();
+    expect(el.matches(':state(zoomed)')).to.equal(false);
+    await el.show();
+    await settled('opened again', 2, true, true);
+    await el.close();
+  });
+
+  it('swipes on from slides that cannot zoom when min-zoom is above 1', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-lightbox label="x" min-zoom="2">
+      <lr-lightbox-item src=${svg('red')} alt="Red"></lr-lightbox-item>
+      <lr-lightbox-item alt="Text"><template><p>Text</p></template></lr-lightbox-item>
+      <lr-lightbox-item type="video" src=${clip} alt="Clip"></lr-lightbox-item>
+      <lr-lightbox-item src=${svg('blue')} alt="Blue"></lr-lightbox-item>
+    </lr-lightbox></div>`);
+    const el = wrapper.querySelector<LyraLightbox>('lr-lightbox')!;
+    const state = async (): Promise<unknown[]> => {
+      await el.updateComplete;
+      await frameOf(el).updateComplete;
+      await el.updateComplete;
+      return [el.index, el.matches(':state(zoomed)')];
+    };
+    await el.show();
+    expect(await state()).to.deep.equal([0, true]);
+    el.next();
+    expect(await state()).to.deep.equal([1, false]);
+    for (const next of [[2, false], [3, true]]) {
+      touch(stage(el), 'pointerdown', 200);
+      touch(stage(el), 'pointerup', 100);
+      expect(await state()).to.deep.equal(next);
+    }
+    expect(frameOf(el).zoom).to.equal(2);
+    await el.close();
+  });
+
   it('shows caption text that is edited in place', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div><lr-lightbox label="x">
       <lr-lightbox-item src=${svg('red')} alt="Red"><span slot="caption">Before</span></lr-lightbox-item>

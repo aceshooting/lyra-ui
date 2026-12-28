@@ -578,11 +578,11 @@ it('preserves literal native ring tooltip text and segment updates', async () =>
 });
 
 /**
- * Regression: a near-zero-ratio segment's own inter-segment separator border could equal or
+ * Regression: a near-zero-ratio segment's own inter-segment seam could equal or
  * exceed its computed flex-basis width, leaving nothing but a surface-colored hairline where its
  * tone should be visible.
  */
-it('floors a near-zero-ratio segment width so its tone stays visible past the separator border', async () => {
+it('floors a near-zero-ratio segment width so its tone stays visible past the seam', async () => {
   const el = (await fixture(html`
     <lr-context-meter
       style="inline-size: 400px"
@@ -596,9 +596,9 @@ it('floors a near-zero-ratio segment width so its tone stays visible past the se
   const segments = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="segment"]');
   expect(segments.length).to.equal(2);
   const tiny = segments[1]!;
-  const borderWidthPx = parseFloat(getComputedStyle(tiny).borderInlineStartWidth || '0');
-  const tinyRect = tiny.getBoundingClientRect();
-  expect(tinyRect.width).to.be.greaterThan(borderWidthPx);
+  const seamWidth = parseFloat(getComputedStyle(tiny, '::before').inlineSize);
+  expect(seamWidth).to.be.greaterThan(0);
+  expect(tiny.getBoundingClientRect().width).to.be.greaterThan(seamWidth);
 });
 
 describe('track and seam cssprops', () => {
@@ -628,11 +628,11 @@ describe('track and seam cssprops', () => {
     `)) as LyraContextMeter;
     const seam = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="segment"]')[1]!;
     const probe = document.createElement('span');
-    probe.setAttribute('style', 'border-inline-start: 1px solid var(--lr-color-surface)');
+    probe.setAttribute('style', 'background: var(--lr-color-surface)');
     el.shadowRoot!.append(probe);
-    const expected = getComputedStyle(probe).borderInlineStartColor;
+    const expected = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    expect(getComputedStyle(seam).borderInlineStartColor).to.equal(expected);
+    expect(getComputedStyle(seam, '::before').backgroundColor).to.equal(expected);
   });
 
   it('lets an ancestor retheme the track size, radius, background and segment seam color', async () => {
@@ -650,7 +650,7 @@ describe('track and seam cssprops', () => {
     expect(getComputedStyle(track).blockSize).to.equal('16px');
     expect(getComputedStyle(track).borderRadius).to.equal('2px');
     expect(getComputedStyle(track).backgroundColor).to.equal('rgb(1, 2, 3)');
-    expect(getComputedStyle(seam).borderInlineStartColor).to.equal('rgb(4, 5, 6)');
+    expect(getComputedStyle(seam, '::before').backgroundColor).to.equal('rgb(4, 5, 6)');
   });
 });
 

@@ -525,10 +525,10 @@ describe('lr-context-meter interactive mode', () => {
 });
 
 describe('lr-context-meter band widths and forced colors', () => {
-  const mount = async (values: number[], attrs = ''): Promise<LyraContextMeter> => {
+  const mount = async (values: number[], attrs = '', total = values.reduce((sum, value) => sum + value, 0)): Promise<LyraContextMeter> => {
     const host = await fixture<HTMLDivElement>(`<div style="inline-size:120px"><lr-context-meter ${attrs}></lr-context-meter></div>`);
     const el = host.querySelector('lr-context-meter')!;
-    el.total = values.reduce((sum, value) => sum + value, 0);
+    el.total = total;
     el.segments = values.map((value, index) => ({ label: `S${index}`, value, tone: 'brand' }));
     await el.updateComplete;
     return el;
@@ -550,6 +550,41 @@ describe('lr-context-meter band widths and forced colors', () => {
       });
     }
   }
+
+  it('shows the large band behind many tiny ones, also in forced colors', async () => {
+    const values = [...new Array<number>(63).fill(1), 10_000];
+    const measure = async (): Promise<void> => {
+      for (const attrs of ['', 'interactive']) {
+        const el = await mount(values, attrs);
+        const track = el.shadowRoot!.querySelector('[part="track"]')!.getBoundingClientRect();
+        const last = segments(el).at(-1)!.getBoundingClientRect();
+        expect(last.right, attrs).to.be.at.most(track.right + 0.5);
+        expect(last.width, attrs).to.be.at.least(track.width / 2 - 0.5);
+      }
+    };
+    await measure();
+    if (!(await enterForcedColors())) return;
+    try { await measure(); } finally { await setForcedColors('none'); }
+  });
+
+  it('paints no more than the used share of the track, but always a visible band', async () => {
+    const used = (el: LyraContextMeter): number[] => {
+      const track = el.shadowRoot!.querySelector('[part="track"]')!.getBoundingClientRect();
+      return [segments(el).at(-1)!.getBoundingClientRect().right - track.left, track.width];
+    };
+    for (const [name, values, total] of [
+      ['many tiny bands', new Array<number>(100).fill(1), 10_000],
+      ['one tiny band', [1], 100_000],
+      ['a large band before many tiny ones', [5000, ...new Array<number>(63).fill(1)], 10_126],
+      ['an ordinary meter', [30, 20], 100],
+    ] as const) {
+      const el = await mount([...values], '', total);
+      el.parentElement!.style.inlineSize = '200px';
+      const [painted, width] = used(el);
+      const share = width! * values.reduce((sum, value) => sum + value, 0) / total;
+      expect(painted, name).to.be.closeTo(Math.max(share, 2), 0.6);
+    }
+  });
 
   it('keeps toned bands, arcs and a selected legend row in system colors', async () => {
     if (!(await enterForcedColors())) return;

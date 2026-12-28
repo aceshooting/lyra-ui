@@ -491,3 +491,30 @@ for (const [name, change] of [
     expect(requests).to.equal(0);
   });
 }
+
+it('requests no change when a listener ends editing during the drop itself', async () => {
+  for (const drop of ['pointerup', 'keydown'] as const) {
+    const el = await mountGantt(editable());
+    let requests = 0;
+    el.addEventListener('lr-task-move-request', () => { requests++; });
+    const target = bar(el, 'spec')!;
+    const point = center(target);
+    const key = (name: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true, cancelable: true }));
+    if (drop === 'pointerup') {
+      pointer(target, 'pointerdown', point.x, point.y);
+      pointer(target, 'pointermove', point.x + Math.round(unitPx(el) * 2), point.y);
+    } else {
+      target.focus();
+      key(' ');
+      key('ArrowRight');
+    }
+    await el.updateComplete;
+    expect(bar(el, 'spec')!.dataset['preview'], drop).to.equal('true');
+    el.addEventListener(drop, () => { el.editable = false; }, { capture: true, once: true });
+    if (drop === 'pointerup') pointer(target, 'pointerup', point.x + Math.round(unitPx(el) * 2), point.y);
+    else key('Enter');
+    await el.updateComplete;
+    expect(requests, drop).to.equal(0);
+    expect(bar(el, 'spec')!.dataset['preview'], drop).to.not.equal('true');
+  }
+});

@@ -425,7 +425,7 @@ it('skips non-positive band bounds on logarithmic scales and breaks runs on non-
   expect(pixelAt(el, brokenX, midY).slice(0, 3)).not.to.deep.equal([255, 0, 0]);
 });
 
-for (const stack of [undefined, 'a']) it(`counts no band in the stack totals (stack ${stack})`, async () => {
+for (const stack of [undefined, 'a', 'lr-band-1']) it(`counts no band in the stack totals (stack ${stack})`, async () => {
   const group = stack === undefined ? {} : { stack };
   const el = await mount([{ label: 'Line', data: [3, 3, 3, 3], ...group }, { ...BAND, ...group }], { stacked: true, stackTotals: true });
   const model = (el as unknown as { model: { computeStackTotals(axis: 'y', stack?: string): (number | null)[] } }).model;

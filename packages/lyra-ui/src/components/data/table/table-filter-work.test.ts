@@ -271,18 +271,39 @@ describe('search text reuse by row mutability', () => {
     // A toJSON() replaces the fields around it, so only its own result counts.
     const readable = { toJSON: () => 'ok', get broken(): never { throw new Error('unreadable'); } };
     const unreadable = { toJSON(): never { throw new Error('unreadable'); } };
+    // JSON passes the name of the member, also for an array item and a direct field.
+    const keyed = (expected: string) => ({ toJSON(key: string): string { if (key !== expected) throw new Error(key); return 'ok'; } });
+    const keyedData = { child: keyed('child'), list: [keyed('0')] };
     const el = await table([
       { id: 'hit', name: 'needle', data: nested },
       { id: 'cyc', name: 'needle', data: cyclic },
       { id: 'bad', name: 'needle', data: throwingNested },
       { id: 'own', name: 'needle', data: { list: [readable] } },
       { id: 'own-first', data: { list: [readable] }, name: 'needle' },
+      { id: 'keyed', name: 'needle', data: keyedData },
+      { id: 'keyed-first', data: keyedData, name: 'needle' },
+      { id: 'field', name: 'needle', data: keyed('data') },
+      { id: 'field-first', data: keyed('data'), name: 'needle' },
       { id: 'throws', name: 'needle', data: unreadable },
       { id: 'throws-first', data: unreadable, name: 'needle' },
     ]);
     el.query = 'needle';
     await el.updateComplete;
-    expect(el.viewRows.map(row => row.id)).to.deep.equal(['hit', 'cyc', 'own', 'own-first']);
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['hit', 'cyc', 'own', 'own-first', 'keyed', 'keyed-first', 'field', 'field-first']);
+    // Its text is searched, never the name around it.
+    el.query = '"data":"ok"';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['field', 'field-first']);
+  });
+
+  it('matches the name of a field only when JSON writes the field', async () => {
+    const el = await table([
+      { id: 'left-out', name: 'A', data: { toJSON: () => undefined } },
+      { id: 'written', name: 'B', data: { toJSON: () => 1 } },
+    ]);
+    el.query = 'data';
+    await el.updateComplete;
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['written']);
   });
 
   it('evicts cold cellStyle verdicts in LRU order without flushing hot entries past the cache cap', async () => {

@@ -266,8 +266,8 @@ export class ChartPaint {
       showLine: false,
       pointRadius: 0,
       backgroundColor: Array.isArray(background) ? background[0] : background,
-      // Bands never accumulate into line stacks, whatever `stack` says.
-      stack: `lr-band-${index}`,
+      // Bands never accumulate into line stacks, whatever `stack` says. The NUL keeps the name apart from authored ones.
+      stack: `\0lr-band-${index}`,
       ...(rowIndexes ? { [CHART_BAND_BREAK_KEY]: sampledBandBreaks(lower, rowIndexes) } : {}),
       [CHART_BAND_LOWER_KEY]: rowIndexes ? rowIndexes.map(row => lower[row] ?? null) : lower,
       ...(series.bandOpacity !== undefined ? { [CHART_BAND_OPACITY_KEY]: series.bandOpacity } : {}),

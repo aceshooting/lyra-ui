@@ -122,8 +122,6 @@ const CAPTION_HALF = Math.floor((RADIUS - STROKE / 2) / Math.SQRT2);
 const CAPTION_ORIGIN = CENTER - CAPTION_HALF;
 const CAPTION_SIZE = CAPTION_HALF * 2;
 const MAX_CONTEXT_METER_SEGMENTS = 10_000;
-/** Above this many visible bands their minimum widths alone could fill a narrow track. */
-const MAX_FLOORED_BANDS = 64;
 /** Forced-colours dash patterns (viewBox units) that tell the status tones apart once every arc
  *  paints in the same system colour. Bar bands carry the same distinction as border styles. */
 function forcedColorsArcPattern(tone: unknown): readonly number[] | undefined {
@@ -672,7 +670,10 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     return html`
       <div part="base">
         ${this.label ? html`<div part="label" aria-hidden="true">${this.label}</div>` : nothing}
-        <div part="track" ?data-dense=${ratios.filter(({ ratio }) => ratio > 0).length > MAX_FLOORED_BANDS}
+        <div part="track" style=${styleMap({
+          '--_lr-cm-bands': String(ratios.filter(({ ratio }) => ratio > 0).length),
+          '--_lr-cm-used': ratios.reduce((sum, { ratio }) => sum + ratio, 0).toFixed(6),
+        })}
           aria-hidden=${this.interactive ? nothing : 'true'}>
           ${ratios.map(({ segment, value, ratio }, index) => {
             const title = this.segmentTitle(segment, value, ratio);

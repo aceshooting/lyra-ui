@@ -1327,11 +1327,12 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       this.goTo(index);
       return;
     }
-    // The list changed after these rows were rendered: only an id still names the clicked track.
+    // The list changed after these rows were rendered: only an id that is unique in both still names the clicked track.
     const id = this.renderedItems[index]?.id;
     if (id === undefined) return;
-    const matches = this.items.flatMap((item, position) => (item.id === id ? [position] : []));
-    if (matches.length === 1) this.goTo(matches[0]!);
+    const [rendered, current] = [this.renderedItems, this.items].map((list) =>
+      list.flatMap((item, position) => (item.id === id ? [position] : [])));
+    if (rendered!.length === 1 && current!.length === 1) this.goTo(current![0]!);
   };
 
   private readonly onPlaylistKeyDown = (event: KeyboardEvent): void => {

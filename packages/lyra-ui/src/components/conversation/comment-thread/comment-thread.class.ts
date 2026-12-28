@@ -737,7 +737,13 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   }
 
   private renderReactions(comment: NormalizedComment): TemplateResult | typeof nothing {
-    if (comment.reactions.length === 0) return nothing;
+    const notice = comment.reactionsTruncated
+      ? html`<p class="limit-notice">${this.localize('treeLimit', undefined, {
+          count: this.formatLocaleNumber(MAX_REACTIONS_PER_COMMENT),
+        })}</p>`
+      : nothing;
+    // The entries within the limit can all be unusable.
+    if (comment.reactions.length === 0) return notice;
     return html`<div
       part="reactions"
       role="group"
@@ -757,11 +763,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
         ?disabled=${this.disabled || this.readonly}
         @click=${() => this.onReactionClick(comment.id, reaction)}
       ><span class="reaction-emoji" aria-hidden="true">${reaction.emoji}</span><span class="reaction-count">${reactionCount}</span></button>`;
-    })}</div>${comment.reactionsTruncated
-      ? html`<p class="limit-notice">${this.localize('treeLimit', undefined, {
-          count: this.formatLocaleNumber(MAX_REACTIONS_PER_COMMENT),
-        })}</p>`
-      : nothing}`;
+    })}</div>${notice}`;
   }
 
   private renderComment(

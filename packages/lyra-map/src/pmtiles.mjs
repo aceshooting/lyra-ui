@@ -369,7 +369,8 @@ function finalizeTileJson(candidate, policy, maxTileJsonBytes) {
   // The copy is bounded, so it comes before the check of each tile address.
   const clean = copyTileJsonData(candidate);
   // Never offer a zoom that this handler refuses; a map then enlarges the tiles of the last one.
-  if (!(clean.maxzoom <= policy.maxZoom) && policy.maxZoom < MAX_PMTILES_ZOOM) clean.maxzoom = policy.maxZoom;
+  // A list without maxzoom stays without one while every zoom level is allowed.
+  if (clean.maxzoom === undefined ? policy.maxZoom < MAX_PMTILES_ZOOM : !(clean.maxzoom <= policy.maxZoom)) clean.maxzoom = policy.maxZoom;
   if (clean.minzoom > clean.maxzoom) fail('invalid-response', 'The archive has no zoom level up to maxZoom.');
   const serialized = JSON.stringify(clean);
   if (serialized.length > maxTileJsonBytes || textEncoder.encode(serialized).byteLength > maxTileJsonBytes) {

@@ -508,7 +508,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   private readonly motion = new LightboxMotionController(this, {
     getDirection: () => this.effectiveDirection,
     getImageCount: () => this.imageCount(),
-    getZoomLevel: () => this.zoomLevel,
+    getZoomLevel: () => this.shownZoom,
     hasNeighbor: (forward) => this.hasNeighbor(forward),
     navigate: (forward) => {
       if (forward) this.next();
@@ -606,8 +606,18 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     return !this.withoutZoom && type !== 'video' && type !== 'custom';
   }
 
+  /** The zoom of the shown slide. The frame behind a video or custom slide keeps bounds of its own. */
+  private get shownZoom(): number {
+    return this.canZoom() ? this.zoomLevel : 1;
+  }
+
+  /** The zoom of a slide that nobody has zoomed: 1, or the bound nearest to it. */
+  private get restingZoom(): number {
+    return this.open && !this.withoutZoom ? normalizeImageZoom(1, this.minZoom, this.maxZoom) : 1;
+  }
+
   private toggleZoom = (): void => {
-    if (this.zoomLevel > 1) this.frameEl?.resetZoom();
+    if (this.zoomLevel > this.restingZoom) this.frameEl?.resetZoom();
     else this.zoomIn();
   };
 
@@ -876,11 +886,11 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if ((changed.has('index') || changed.has('open') || changed.has('zoomLevel')) && this.motion.isSwiping) {
       this.motion.releaseDrag(false);
     }
-    // Clamping the frame to one zoom level emits no zoom change, so turning zoom off or closing resets it here.
-    const zoomTurnedOff = (changed.has('withoutZoom') && this.withoutZoom) || !this.open;
-    if ((changed.has('index') || changed.has('imageSource') || zoomTurnedOff) && this.zoomLevel !== 1) this.zoomLevel = 1;
-    // The frame also clamps to new bounds without an event.
-    else if (changed.has('minZoom') || changed.has('maxZoom')) this.zoomLevel = normalizeImageZoom(this.zoomLevel, this.minZoom, this.maxZoom);
+    // The frame reports no zoom change when it clamps to its bounds, so each reset and new bound is followed here.
+    if (!this.open || changed.has('open') || changed.has('index') || changed.has('imageSource')) this.zoomLevel = this.restingZoom;
+    else if (changed.has('minZoom') || changed.has('maxZoom') || changed.has('withoutZoom')) {
+      this.zoomLevel = this.withoutZoom ? 1 : normalizeImageZoom(this.zoomLevel, this.minZoom, this.maxZoom);
+    }
     if (this.sourceBindingCurrent && (changed.has('itemsVersion') || changed.has('images') || changed.has('index') || changed.has('imageSource') || changed.has('sourceState'))) {
       const index = changed.has('index') ? undefined : this.index;
       const intent = this.navigationIntent + 1;
@@ -890,7 +900,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       }
     }
     // An edited caption leaves the frame, and so its zoom, alone; another slide resets both.
-    if (changed.has('itemsVersion') && this.shownSlide() !== this.lastShownSlide) this.zoomLevel = 1;
+    if (changed.has('itemsVersion') && this.shownSlide() !== this.lastShownSlide) this.zoomLevel = this.restingZoom;
     if (this.sourceBindingCurrent && this.imageSource !== undefined) {
       this.sourceController.select(this.currentIndex());
       const count = this.sourceController.count;
@@ -1030,7 +1040,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     }
     this.syncActiveItem();
     setCustomState(this.lightboxInternals, 'open', this.open);
-    setCustomState(this.lightboxInternals, 'zoomed', this.zoomLevel > 1);
+    setCustomState(this.lightboxInternals, 'zoomed', this.shownZoom > 1);
     const intent = this.pendingIndexChange;
     this.pendingIndexChange = undefined;
     if (intent === this.navigationIntent) {
@@ -1310,7 +1320,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
           total: formatter.format(count),
         })
         : '';
-    const zoomed = this.zoomLevel > 1;
+    // Compared with the resting zoom, so the button always has something to do.
+    const zoomed = this.zoomLevel > this.restingZoom;
     // The toolbar zoom toggle belongs to the slotted-item viewer; data mode keeps its original
     // chrome (the embedded pan-zoom controls) so existing galleries gain no new button.
     const showZoom = this.itemMode && !this.withoutZoom && !isVideo && !isCustom && count > 0;

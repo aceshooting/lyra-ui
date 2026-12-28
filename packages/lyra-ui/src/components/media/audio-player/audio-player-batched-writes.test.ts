@@ -17,6 +17,8 @@ const rows = (el: LyraAudioPlayer): HTMLButtonElement[] => [...el.shadowRoot!.qu
 
 for (const method of ['play', 'toggle'] as const) {
   it(`${method}() right after connecting starts the audio in the same task`, async () => {
+    // The first player of a page may wait for the shared styles.
+    await fixture(html`<lr-audio-player></lr-audio-player>`);
     const parent = await fixture<HTMLElement>(html`<div></div>`);
     const original = HTMLMediaElement.prototype.play;
     const played: string[] = [];
@@ -81,6 +83,15 @@ it('ignores a stale row without an id', async () => {
   const plain = (...names: string[]): LyraAudioPlayerItem[] => names.map((title) => ({ src: clip(), title }));
   const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player preload="none" .items=${plain('a', 'b')}></lr-audio-player>`);
   el.addEventListener('click', () => { el.items = plain('x', 'a', 'b'); }, { capture: true, once: true });
+  rows(el)[1]!.click();
+  await el.updateComplete;
+  expect(el.activeIndex).to.equal(0);
+});
+
+it('ignores a stale row whose id named two tracks', async () => {
+  const [a, b, c] = tracks('a', 'x', 'x');
+  const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player preload="none" .items=${[a!, b!, c!]}></lr-audio-player>`);
+  el.addEventListener('click', () => { el.items = [a!, c!]; }, { capture: true, once: true });
   rows(el)[1]!.click();
   await el.updateComplete;
   expect(el.activeIndex).to.equal(0);

@@ -771,49 +771,10 @@ function needsJsonStringEscape(text: string): boolean {
   return false;
 }
 
-/** Verifies a nested container can be traversed without throwing accessors, avoiding
- *  `JSON.stringify` string allocations once a row has already matched. */
-function validateNestedReadable(
-  root: object,
-  value: object,
-  seen: Set<object> | undefined,
-): Set<object> | undefined {
-  if (value === root || seen?.has(value)) return seen;
-  let tracker = seen;
-  const stack: object[] = [value];
-  while (stack.length > 0) {
-    const current = stack.pop()!;
-    if (current === root || tracker?.has(current)) continue;
-    const proto = Object.getPrototypeOf(current) as object | null;
-    if (proto === Date.prototype && !Object.hasOwn(current, 'toJSON')) continue;
-    // JSON reads what toJSON() returns, never the object's own fields.
-    if (typeof (current as { toJSON?: unknown }).toJSON === 'function') {
-      tracker = serializeNestedValue(root, current, tracker).seen;
-      continue;
-    }
-    let tracked = false;
-    const visit = (item: unknown): void => {
-      if (typeof item !== 'object' || item === null) return;
-      if (!tracked) {
-        tracker ??= new Set<object>();
-        tracker.add(current);
-        tracked = true;
-      }
-      if (item !== root && !tracker!.has(item)) stack.push(item);
-    };
-    if (Array.isArray(current)) {
-      for (let index = 0; index < current.length; index += 1) visit(current[index]);
-    } else {
-      for (const prop in current) {
-        if (Object.hasOwn(current, prop)) visit((current as Record<string, unknown>)[prop]);
-      }
-    }
-  }
-  return tracker;
-}
-
+/** The JSON text of `value` as the member `key` of its container: a `toJSON()` receives that key. */
 function serializeNestedValue(
   root: object,
+  key: string,
   value: unknown,
   seen: Set<object> | undefined,
 ): { readonly text: string; readonly seen: Set<object> | undefined } {
@@ -828,7 +789,9 @@ function serializeNestedValue(
     }
     return nested;
   };
-  return { text: JSON.stringify(value, replace) ?? '', seen: tracker };
+  // `{"key":text}`, or `{}` for a value that JSON leaves out.
+  const member = JSON.stringify({ [key]: value }, replace);
+  return { text: member.slice(JSON.stringify(key).length + 2, -1), seen: tracker };
 }
 
 function isPlainRecordWithoutToJson(value: unknown): value is Record<string, unknown> {
@@ -886,7 +849,7 @@ export function createFilterStringifier(): (row: unknown) => string {
           } else if (type === 'bigint') {
             encoded = `"${(value as bigint).toString()}"`;
           } else {
-            const nested = serializeNestedValue(row, value, seen);
+            const nested = serializeNestedValue(row, key, value, seen);
             seen = nested.seen;
             if (nested.text === '') continue;
             encoded = nested.text;
@@ -970,6 +933,14 @@ export function createRowFilterMatcher(
   const trueMatches = 'true'.includes(normalizedNeedle);
   const falseMatches = 'false'.includes(normalizedNeedle);
   const keyMatches = new Map<string, boolean>();
+  const nameMatches = (key: string): boolean => {
+    let hit = keyMatches.get(key);
+    if (hit === undefined) {
+      hit = foldSearchText(key, locale).includes(normalizedNeedle);
+      keyMatches.set(key, hit);
+    }
+    return hit;
+  };
   return (row) => {
     if (hasJsonPunctuation) return foldSearchText(stringify(row), locale).includes(normalizedNeedle);
     try {
@@ -985,34 +956,16 @@ export function createRowFilterMatcher(
         const type = typeof value;
         if (type === 'function' || type === 'symbol') continue;
         if (type === 'object' && value !== null) {
-          if (!matched) {
-            let keyHit = keyMatches.get(key);
-            if (keyHit === undefined) {
-              keyHit = foldSearchText(key, locale).includes(normalizedNeedle);
-              keyMatches.set(key, keyHit);
-            }
-            if (keyHit) {
-              matched = true;
-              seen = validateNestedReadable(row, value, seen);
-              continue;
-            }
-            const nested = serializeNestedValue(row, value, seen);
-            seen = nested.seen;
-            if (nested.text !== '' && foldSearchText(nested.text, locale).includes(normalizedNeedle)) {
-              matched = true;
-            }
-            continue;
+          // Serialized after a match too: a row that JSON cannot read never matches.
+          const nested = serializeNestedValue(row, key, value, seen);
+          seen = nested.seen;
+          if (!matched && nested.text !== '') {
+            matched = nameMatches(key) || foldSearchText(nested.text, locale).includes(normalizedNeedle);
           }
-          seen = validateNestedReadable(row, value, seen);
           continue;
         }
         if (matched) continue;
-        let keyHit = keyMatches.get(key);
-        if (keyHit === undefined) {
-          keyHit = foldSearchText(key, locale).includes(normalizedNeedle);
-          keyMatches.set(key, keyHit);
-        }
-        if (keyHit) {
+        if (nameMatches(key)) {
           matched = true;
           continue;
         }

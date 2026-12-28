@@ -70,34 +70,45 @@ export const styles = css`
        stays visually distinct from not counted at all. */
     background: var(--_lr-cm-track-bg);
   }
+  /* The unused remainder keeps its size, so bands widened to their floor take the room from the
+     other bands. Only the floor of a single band may reach into it. No transition: it would squeeze
+     the bands of a meter that gets its first data. */
+  [part='track']::after {
+    content: '';
+    flex: 0 0 min(100% * (1 - var(--_lr-cm-used)), 100% - var(--lr-border-width-thin) * 2);
+  }
   [part~='segment'] {
     display: block;
+    position: relative;
     /* Shrinks, so the floors below never push the last band out of the track. */
     flex: 0 1 auto;
-    /* A near-zero-ratio segment's own inter-segment separator border (below) can equal or exceed
-       its computed flex-basis width, leaving nothing but surface-colored hairline where its tone
-       should be. Floor it at twice the separator's own width so the tone always has visible fill
-       past the border, derived from the same border-width token rather than a new literal. */
-    min-inline-size: calc(var(--lr-border-width-thin) * 2);
+    /* A near-zero-ratio segment stays visible: twice the seam's width, so its tone shows past the
+       seam. All floors together take at most half of the used share, or the floor of one band, so
+       many tiny bands neither push a large one out of the track nor claim more than is used. */
+    min-inline-size: min(
+      var(--lr-border-width-thin) * 2,
+      max(50% * var(--_lr-cm-used), var(--lr-border-width-thin) * 2) / var(--_lr-cm-bands)
+    );
     block-size: 100%;
     background: var(--lr-color-border);
     transition: flex-basis var(--lr-transition-base);
   }
   /* A hairline seam between adjacent segments, painted in the surface color rather than as real
      gap spacing, so two adjacent same-tone segments (e.g. two 'neutral' entries) read as separate
-     quantities instead of one block. The logical property keeps it RTL-correct without extra
-     math. */
-  :where([part~='segment']:not([data-empty])) ~ [part~='segment']:not([data-empty]) {
-    border-inline-start: var(--lr-border-width-thin) solid
-      var(--lr-context-meter-segment-seam-color, var(--lr-color-surface));
+     quantities instead of one block. It lies over the band's start and so adds no width, and it
+     leaves the first hairline of a narrower band to the tone. */
+  :where([part~='segment']:not([data-empty])) ~ [part~='segment']:not([data-empty])::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: clamp(0px, 100% - var(--lr-border-width-thin), var(--lr-border-width-thin));
+    background: var(--lr-context-meter-segment-seam-color, var(--lr-color-surface));
   }
 
-  /* A zero band stands for nothing, and past a certain number of bands their floors alone would fill
-     the track: neither paints a floor or a seam. */
-  [part~='segment'][data-empty],
-  [part='track'][data-dense] > [part~='segment'] {
+  /* A zero band stands for nothing. */
+  [part~='segment'][data-empty] {
     min-inline-size: 0;
-    border: 0;
   }
 
   /* --- legend --------------------------------------------------------- */
@@ -390,9 +401,12 @@ export const styles = css`
     [part='legend-swatch'][data-tone='danger'] {
       border-style: double;
     }
-    [part~='segment'][data-empty],
-    [part='track'][data-dense] > [part~='segment'] {
-      border-width: 0;
+    /* The seam separates the bands; side borders would add width. */
+    [part='track'] > [part~='segment'] {
+      border-inline-width: 0;
+    }
+    [part='track'] > [part~='segment']::before {
+      background: Canvas;
     }
     :host([shape='ring']) [part~='segment'][data-tone] {
       fill: none;

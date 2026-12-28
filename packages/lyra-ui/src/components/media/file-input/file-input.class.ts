@@ -128,7 +128,7 @@ export interface LyraFileInputFilesDetail {
 }
 
 /** `lr-files`' event type, narrowing `target`/`currentTarget` to `LyraFileInput` so a listener
- *  reads them without casting. */
+ *  reads them without casting. As for every event, `currentTarget` is `null` after an `await`. */
 export interface LyraFileInputFilesEvent extends CustomEvent<LyraFileInputFilesDetail> {
   readonly target: LyraFileInput;
   readonly currentTarget: LyraFileInput;

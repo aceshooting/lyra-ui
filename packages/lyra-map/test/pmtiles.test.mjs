@@ -377,6 +377,14 @@ test('protocol handler serves TileJSON from getHeader/getMetadata or getTileJson
     else assert.equal((await answer).data.maxzoom, expected);
   }
 
+  for (const maxZoom of [undefined, 30]) for (const [maxzoom, expected] of [[31, 30], [30, 30], [undefined, undefined]]) {
+    const handler = createPmtilesProtocolHandler({ allowedOrigins: ['https://tiles.example.com'], maxZoom, getArchive: () => ({
+      async getZxy() { return null; },
+      async getTileJson() { return { maxzoom, tiles: ['pmtiles://https://tiles.example.com/a.pmtiles/{z}/{x}/{y}'] }; }
+    }) });
+    assert.equal((await handler({ url: 'pmtiles://https://tiles.example.com/a.pmtiles' })).data.maxzoom, expected);
+  }
+
   // Minimal header without metadata, bounds or center uses safe defaults.
   const minimal = createPmtilesProtocolHandler({
     allowedOrigins: ['https://tiles.example.com'],

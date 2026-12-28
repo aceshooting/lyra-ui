@@ -860,12 +860,16 @@ it('says so when a comment has more reactions than are shown', async () => {
   const comment = (id: string, count: number): LyraComment => ({
     id, author: 'Ada', body: 'Hi', reactions: Array.from({ length: count }, (_, index) => ({ emoji: String.fromCodePoint(0x1f400 + index), count: 1 })),
   });
+  const long = comment('unusable', 65);
+  const unusable = { ...long, reactions: long.reactions!.map((reaction, index) => (index < 64 ? { ...reaction, emoji: ' ' } : reaction)) };
   const el = await fixture<LyraCommentThread>(html`
-    <lr-comment-thread .comments=${[comment('full', 64), comment('over', 65)]}></lr-comment-thread>
+    <lr-comment-thread .comments=${[comment('full', 64), comment('over', 65), unusable]}></lr-comment-thread>
   `);
   const shown = [...el.shadowRoot!.querySelectorAll('[part="comment"]')].map((row) => [
     row.querySelectorAll('[part="reaction"]').length, row.querySelector('.limit-notice')?.textContent ?? null,
   ]);
-  expect(shown).to.deep.equal([[64, null], [64, 'Only the first 64 items are shown.']]);
+  expect(shown).to.deep.equal([
+    [64, null], [64, 'Only the first 64 items are shown.'], [0, 'Only the first 64 items are shown.'],
+  ]);
   await expect(el).to.be.accessible();
 });

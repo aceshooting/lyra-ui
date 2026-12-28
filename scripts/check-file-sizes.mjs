@@ -21,7 +21,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
-import { commentBytes } from '../packages/lyra-ui/scripts/lib/ast.mjs';
+import { commentBytes, parseModule } from '../packages/lyra-ui/scripts/lib/ast.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const baselinePath = join(root, 'scripts/file-size-baseline.json');
@@ -117,7 +117,7 @@ export function measureFileSizes(repositoryRoot = root) {
 
 const SOURCE_MODULE = /^packages\/[^/]+\/src\/.*\.(?:ts|mjs)$/u;
 const NOT_A_SMALL_MODULE = /(?:\.d\.ts|\.(?:test|stories|worker)\.(?:ts|mjs)|(?:^|\/)index\.(?:ts|mjs))$/u;
-const IMPORT = /(?:\bfrom|\bimport)\s*(\(?)\s*(?:\/\*[^*]*\*\/\s*)?['"](\.{1,2}\/[^'"]+)['"]/gu;
+const IMPORT = /(?:\bfrom|\bimport)\s*(\(?)\s*['"](\.{1,2}\/[^'"]+)['"]/gu;
 const SINGLE_REEXPORT_STMT = /^export\s+(?:type\s+)?(?:\*|\{[^}]*\})\s+from\s+['"][^'"]+['"]$/u;
 
 /** True when comment-stripped `source` is solely one `export ... from '...'` re-export shim. */
@@ -131,6 +131,17 @@ export function isSingleTargetReexport(source) {
   return statements.length === 1 && SINGLE_REEXPORT_STMT.test(statements[0]);
 }
 
+/** A module's code; an import in a comment loads nothing. */
+function withoutComments(file, source) {
+  let code = '';
+  let from = 0;
+  for (const { start, end } of parseModule(file, source).comments) {
+    code += source.slice(from, start);
+    from = end;
+  }
+  return code + source.slice(from);
+}
+
 /**
  * Tiny source modules that nothing needs to be separate.
  * @param {Record<string, string>} sources repo-relative path -> text of every module under a package's src
@@ -141,7 +152,7 @@ export function smallModuleFindings(sources, isPublicEntry, exceptions = SMALL_M
   const separate = new Set();
   for (const [file, source] of Object.entries(sources)) {
     if (/\.(?:test|stories)\.(?:ts|mjs)$/u.test(file)) continue;
-    for (const [, lazy, specifier] of source.matchAll(IMPORT)) {
+    for (const [, lazy, specifier] of withoutComments(file, source).matchAll(IMPORT)) {
       const target = posix.normalize(posix.join(posix.dirname(file), specifier)).replace(/\.js$/u, '.ts');
       if (lazy) separate.add(target);
       importers.set(target, (importers.get(target) ?? new Set()).add(file));

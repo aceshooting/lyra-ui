@@ -86,6 +86,15 @@ test('orphaned tiny modules and tested single-target re-export shims are flagged
   assert.equal(orphan.length, 1);
   assert.match(orphan[0], /dead\.ts: .* zero shipped importers/u);
 
+  // An import in a comment loads nothing; a comment inside a real one changes nothing.
+  for (const [importer, count] of [
+    ["// import('./dead.js');\n", 1],
+    ["/* import { X } from './dead.js'; */\n", 1],
+    ["const load = () => import(/* @vite-ignore */ './dead.js');\n", 0],
+  ]) {
+    assert.equal(smallModuleFindings({ [at('dead.ts')]: 'export const X = 1;\n', [at('index.ts')]: importer }, isPublic, {}).length, count, importer);
+  }
+
   // A pure single-target re-export shim is NOT exempted by a sibling test.
   assert.equal(isSingleTargetReexport("export * from './canonical.js';\n"), true);
   assert.equal(isSingleTargetReexport("export { a } from './a.js';\nexport { b } from './b.js';\n"), false);
