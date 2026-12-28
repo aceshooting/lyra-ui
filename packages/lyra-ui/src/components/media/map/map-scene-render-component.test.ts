@@ -140,7 +140,7 @@ describe('lr-map scene renderer connection', () => {
 
   it('discards color resolution that reenters with a newer accepted scene', async () => {
     const { element, peer } = await env.mount(element => {
-      element.style.setProperty('--scene-reentry-color', 'rgb(10, 20, 30)');
+      element.style.setProperty('--scene-reentry-color', 'rgb(10 20 30 / 100%)'); // A plain opaque color needs no probe.
       element.scene = { objects: [{ ...sceneMarker('A'), color: 'var(--scene-reentry-color)' }] };
     });
     const bridge = await env.bridge(peer), original = window.getComputedStyle; let armed = true, reentered = false;

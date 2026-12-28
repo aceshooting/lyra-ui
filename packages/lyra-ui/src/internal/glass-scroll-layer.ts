@@ -1,7 +1,21 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
+import type { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import { requestLayoutPass } from './layout-pass.js';
+import { loadWhileNeeded } from './lyra-element-chunk-fallback.js';
 import { getRootNodeOf, shadowRootHostOf } from './safe-dom-read.js';
+
+// Only a visible surface without glass follows its style scopes, so the first load leaves this out.
+let subscribe: typeof subscribeInheritedAttributes | undefined;
+const waiting = /* @__PURE__ */ new Set<() => void>();
+const loadSubscribe = /* @__PURE__ */ loadWhileNeeded(
+  () => import('./inherited-attribute-hub.js'),
+  () => waiting.size > 0,
+  (hub) => {
+    subscribe = hub.subscribeInheritedAttributes;
+    // Each on its own: one that throws, in a closed window for example, must not stop the others.
+    for (const start of waiting) queueMicrotask(start);
+  },
+);
 
 /** Keeps a decorative sticky layer aligned with its public scrollport without measuring on scroll. */
 export class GlassScrollLayer implements ReactiveController {
@@ -86,14 +100,28 @@ export class GlassScrollLayer implements ReactiveController {
     this.#detachActiveTracking();
     view.addEventListener('lr-style-change', this.#handleStyleChange);
     const releases = [() => view.removeEventListener('lr-style-change', this.#handleStyleChange)];
-    for (let node: Element | null = this.#host; node;) {
-      const root = getRootNodeOf(node);
-      const release = subscribeInheritedAttributes(root, view.MutationObserver, {
-        attributes: ['data-lr-surface'],
-        changed: () => { this.#scheduleMeasure(); return false; },
-      });
-      if (release) releases.push(release);
-      node = shadowRootHostOf(root);
+    const followScopes = (): void => {
+      for (let node: Element | null = this.#host; node;) {
+        const root = getRootNodeOf(node);
+        const release = subscribe!(root, view.MutationObserver, {
+          attributes: ['data-lr-surface'],
+          changed: () => { this.#scheduleMeasure(); return false; },
+        });
+        if (release) releases.push(release);
+        node = shadowRootHostOf(root);
+      }
+    };
+    if (subscribe) followScopes();
+    else {
+      const start = (): void => {
+        if (!waiting.delete(start)) return;
+        followScopes();
+        // A scope may have changed while the code loaded.
+        this.#scheduleMeasure();
+      };
+      waiting.add(start);
+      releases.push(() => waiting.delete(start));
+      loadSubscribe();
     }
     this.#releaseSolid = () => {
       this.#releaseSolid = undefined;

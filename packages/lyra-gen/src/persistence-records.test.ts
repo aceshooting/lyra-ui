@@ -169,6 +169,6 @@ test('a class page with a removed record and no cursor lists after the documente
     return page.cursor === undefined ? { records } : { records, cursor: page.cursor };
   };
   const adapter = { list: async () => convert(new Page(rows)) } as unknown as DashboardHostAdapter;
-  const listed = await new DashboardStore({ adapter, catalog, authorize: () => true }).list(context);
+  const listed = await new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'x' }).list(context);
   assert.deepEqual(listed, { items: [metadata] });
 });

@@ -453,7 +453,7 @@ function requiredInputMembers(baseline, current) {
     const members = Object.keys(after).filter((id) => after[id].semantic === 'optional')
       .map((id) => id.slice(0, -':optional'.length));
     for (const member of members) {
-      if (before[member] || after[`${member}:optional`].value || /:index:index$/.test(member)) continue;
+      if (before[member] || after[`${member}:optional`].value || member.endsWith(':index:index')) continue;
       const method = /^(.*:method:)(.*)$/s.exec(member);
       const opening = method ? findTopLevelOpeningParen(method[2]) : -1;
       // Another signature of a method that was there is compared as an overload.

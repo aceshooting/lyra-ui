@@ -13,6 +13,10 @@ const TOKENS = [
   'font: 16px serif',
 ].join('; ');
 
+/** The same colours in a notation that only a probe resolves; an opaque hex value needs none. */
+const probed = (style: string): string => style.replace(/#([\da-f]{2})([\da-f]{2})([\da-f]{2})/gu,
+  (_, ...channels: string[]) => `rgb(${channels.slice(0, 3).map((channel) => parseInt(channel, 16)).join(' ')} / 100%)`);
+
 const created: Element[] = [];
 
 function engineHost(style = TOKENS, doc: Document = document): HTMLElement {
@@ -72,15 +76,22 @@ describe('resolveEngineStyle', () => {
     ]);
   });
 
-  it('returns the same style until an input changes and probes only colours it has not resolved', () => {
+  it('probes no opaque hex colour', () => {
     const host = engineHost();
+    const probes = probeCounter(host);
+    resolveEngineStyle(host);
+    expect(probes()).to.equal(0);
+  });
+
+  it('returns the same style until an input changes and probes only colours it has not resolved', () => {
+    const host = engineHost(probed(TOKENS));
     const probes = probeCounter(host);
     const first = resolveEngineStyle(host);
     expect(probes()).to.equal(13);
     expect(resolveEngineStyle(host) === first).to.equal(true);
     expect(probes()).to.equal(0);
 
-    host.style.setProperty('--lr-color-brand', '#00ff00');
+    host.style.setProperty('--lr-color-brand', probed('#00ff00'));
     const second = resolveEngineStyle(host);
     expect(second === first).to.equal(false);
     expect(second.accent).to.equal('rgb(0, 255, 0)');
@@ -94,7 +105,7 @@ describe('resolveEngineStyle', () => {
 
   it('probes a colour value shared by several tokens once', () => {
     const shared = TOKENS.replace(/--lr-color-chart-(\d): #0\d0\d0\d/gu, '--lr-color-chart-$1: #abcdef');
-    const host = engineHost(shared);
+    const host = engineHost(probed(shared));
     const probes = probeCounter(host);
     const style = resolveEngineStyle(host);
     expect(probes()).to.equal(6);
