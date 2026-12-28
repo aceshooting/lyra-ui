@@ -49,8 +49,14 @@ export function ssrFixturePlugin() {
     name: 'lyra-ssr-fixture',
     async executeCommand({ command, payload }) {
       if (command === SSR_WARM_COMMAND) {
-        await start();
-        return true;
+        // The test runner gives up on a command after 20 seconds. Answer before that, so the browser can ask again.
+        let timer;
+        const waiting = new Promise((resolve) => { timer = setTimeout(resolve, 10_000, false); });
+        try {
+          return await Promise.race([start().then(() => true), waiting]);
+        } finally {
+          clearTimeout(timer);
+        }
       }
       if (command !== SSR_RENDER_COMMAND) return;
       if (!payload || typeof payload !== 'object' || payload.template?.kind !== 'template') {

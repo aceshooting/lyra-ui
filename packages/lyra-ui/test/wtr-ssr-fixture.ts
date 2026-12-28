@@ -290,11 +290,12 @@ export function ssrFixtureCleanup(): void {
 if (typeof afterEach === 'function') afterEach(ssrFixtureCleanup);
 
 // The first render loads the server's complete registration graph once per run (seconds); pay it
-// in a root hook with its own budget so no individual test's timeout absorbs it.
+// in a root hook with its own budget so no individual test's timeout absorbs it. The server answers
+// `false` while it still loads; a renderer that never gets ready fails at the budget of this hook.
 if (typeof before === 'function') {
   before(async function warmServerRenderer(this: Mocha.Context) {
     this.timeout(120_000);
-    await executeServerCommand('lyra-ssr-warm');
+    while (!(await executeServerCommand('lyra-ssr-warm')));
   });
 }
 

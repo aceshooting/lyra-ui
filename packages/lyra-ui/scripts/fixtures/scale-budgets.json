@@ -1,7 +1,8 @@
 {
   "$comment": "Deterministic scale counter ceilings. Regenerate from a complete Chromium scale run; increases require --allow-higher and review.",
   "$notes": {
-    "million generated indexed tasks|spans/keyReads": "Two counts are correct on the same code: 154 or 182 in lr-task-list, 158 or 186 in lr-span-waterfall and lr-trace-tree. When the first rows are measured before the test reveals a row, lr-virtual-list mounts the rows that now fit and renders them once more. The ceilings are the higher counts plus the margin."
+    "million generated indexed tasks|spans/keyReads": "Two counts are correct on the same code: 154 or 182 in lr-task-list, 158 or 186 in lr-span-waterfall and lr-trace-tree. When the first rows are measured before the test reveals a row, lr-virtual-list mounts the rows that now fit and renders them once more. The ceilings are the higher counts plus the margin.",
+    "1000000 allocated records End source navigation/keyReads": "Two counts are correct on the same code, in lr-file-tree and lr-tree: 60 with 12 mounted rows, or 64 with 14 on a busy machine. The ceilings are the higher counts plus the margin."
   },
   "margin": 0.1,
   "measuredAt": "2026-12-26T19:53:23.199Z",
@@ -499,7 +500,7 @@
         "projections": 0
       },
       "1000000 allocated records End source navigation": {
-        "keyReads": 63,
+        "keyReads": 71,
         "mountedRows": 16,
         "reads": 31
       },
@@ -1559,9 +1560,9 @@
     },
     "lr-tree": {
       "1000000 allocated records End source navigation": {
-        "keyReads": 63,
-        "mountedRows": 14,
-        "reads": 29
+        "keyReads": 71,
+        "mountedRows": 16,
+        "reads": 31
       },
       "1000000 deep logical rows reveal final key": {
         "childrenReads": 0,
