@@ -408,6 +408,62 @@ async function runSuite(page, check) {
     await until(page, () => textOf(page, 'edit-error'), 'read-only Delete shows refusal', 'This workbook is read-only.');
   });
 
+  await check('a save leaves a field that has focus alone', async () => {
+    await mount(page);
+    const save = () => editor(page).evaluate(async el => (await el.save()).ok), input = cell(page, 'B3').locator('input');
+    await select(page, 'B3');
+    await page.keyboard.press('1');
+    await input.waitFor();
+    await page.keyboard.press('2');
+    assert.equal(await save(), true);
+    assert.equal(await value(page, 'B3'), 1.005, 'the open text is not saved');
+    await page.keyboard.press('3');
+    await page.keyboard.press('4');
+    assert.equal(await input.inputValue(), '1234');
+    await page.keyboard.press('Enter');
+    await until(page, () => value(page, 'B3'), 'the whole text is applied', 1234);
+
+    await select(page, 'D5');
+    await field(page).fill('=SUM(B2');
+    assert.equal(await save(), true);
+    await field(page).pressSequentially(':B3)');
+    await field(page).press('Enter');
+    await until(page, () => value(page, 'D5'), 'the formula is finished after the save', { formula: 'SUM(B2:B3)' });
+  });
+
+  await check('text entered while a save runs is applied when focus leaves the field', async () => {
+    await mount(page);
+    await select(page, 'D5');
+    const result = await editor(page).evaluate(async el => {
+      const bar = el.shadowRoot.querySelector('[part="formula-input"]');
+      el.setCells([{ sheet: 0, row: 4, column: 3, value: 5 }]);
+      await el.updateComplete;
+      const saving = el.save(), { activity } = el.snapshot();
+      bar.value = '77';
+      bar.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      bar.dispatchEvent(new FocusEvent('blur'));
+      const saved = await saving;
+      return [activity, saved.ok, el.acknowledgeSaved(saved.value).code, el.snapshot().dirty];
+    });
+    assert.deepEqual(result, ['saving', true, 'stale-save', true]);
+    assert.equal(await value(page, 'D5'), 77);
+  });
+
+  await check('setting active-sheet applies open text to the sheet it was typed in', async () => {
+    const show = sheet => editor(page).evaluate(async (el, sheet) => { el.activeSheet = sheet; await el.updateComplete; return el.activeSheet; }, sheet);
+    await mount(page);
+    await select(page, 'B3');
+    await field(page).fill('41');
+    assert.equal(await show(1), 1);
+    assert.deepEqual([await value(page, 'B3'), await value(page, 'B3', 1)], [41, null]);
+    await show(0);
+    await select(page, 'B3');
+    await page.keyboard.press('F2');
+    await cell(page, 'B3').locator('input').fill('42');
+    await show(1);
+    assert.equal(await value(page, 'B3'), 42);
+  });
+
   await check('forced-colors error border cue and empty aria-label fallback', async () => {
     await mount(page, { attributes: { 'aria-label': '   ', label: 'Budget' } });
     assert.equal(await part(page, 'base').getAttribute('aria-label'), 'Budget');

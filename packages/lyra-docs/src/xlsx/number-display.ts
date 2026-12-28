@@ -199,6 +199,8 @@ export class NumberDisplay {
   readonly digits: readonly string[];
   /** The order of day, month and year in a short date. */
   readonly dateOrder: readonly ('day' | 'month' | 'year')[];
+  /** Whether a short date is written with dots. */
+  readonly dottedDates: boolean;
 
   constructor(readonly locale: string, private readonly date1904: boolean) {
     const parts = numberFormat(locale, { minimumFractionDigits: 1 }).formatToParts(-1_234_567.8);
@@ -206,7 +208,8 @@ export class NumberDisplay {
     this.decimal = value('decimal', '.'); this.group = value('group', ''); this.minus = value('minusSign', '-');
     const digit = numberFormat(locale, { useGrouping: false });
     this.digits = Array.from({ length: 10 }, (_, index) => digit.format(index));
-    const order = this.shortDate().formatToParts(0).flatMap(part => part.type === 'day' || part.type === 'month' || part.type === 'year' ? [part.type] : []);
+    const date = this.shortDate().formatToParts(0), order = date.flatMap(part => part.type === 'day' || part.type === 'month' || part.type === 'year' ? [part.type] : []);
+    this.dottedDates = date.some(part => part.type === 'literal' && part.value.includes('.'));
     this.dateOrder = order.length === 3 ? order : ['year', 'month', 'day'];
   }
   /** What a cell with this format shows for a number. */

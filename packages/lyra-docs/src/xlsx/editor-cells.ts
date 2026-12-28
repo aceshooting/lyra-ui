@@ -8,6 +8,7 @@ import { ownDataRecord } from '../shared/own-data-record.js';
 import { xlsxCellName } from './address.js';
 import { storedErrors } from './cell-input.js';
 import type { Localize } from './editor-chrome.js';
+import { shiftFormula } from './formula-tokens.js';
 import {
   copyTextForCell, hasActiveTextSelection, parseHtmlTable, parseTsv, sameCellValue, serializeHtmlTable, serializeTsv, writeClipboardText,
 } from './editor-clipboard.js';
@@ -55,6 +56,19 @@ export interface CellsHost {
   readonly requestEdit: (detail: XlsxCellEditDetail) => boolean;
 }
 
+/** The cells last copied or cut here, with the sheet row and column of each. */
+interface CopiedCells {
+  readonly tsv: string;
+  /** Undefined for a hidden formula. */
+  readonly values: readonly (readonly (XlsxCellValue | undefined)[])[];
+  readonly texts: readonly (readonly string[])[];
+  readonly rows: readonly number[];
+  readonly columns: readonly number[];
+  readonly cut: boolean;
+}
+/** One cell of a paste, a cut or a clear: typed text, a value, or the reason why it cannot be changed. */
+type BatchEntry = GridPosition & { readonly text?: string; readonly value?: XlsxCellValue; readonly refusal?: XlsxRefusalCode };
+
 const announceDelay = 250;
 const isComposing = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
 
@@ -75,7 +89,7 @@ export class EditorCells {
   private revealing = 0;
   private followed: ShadowRoot | null = null;
   private cutToken = 0;
-  private clipboard: { readonly tsv: string; readonly values: readonly (readonly (XlsxCellValue | undefined)[])[]; readonly texts: readonly (readonly string[])[] } | null = null;
+  private clipboard: CopiedCells | null = null;
   private announceTimer: { readonly view: Window; readonly id: number } | null = null;
   private clickTimer: { readonly view: Window; readonly id: number } | null = null;
 
@@ -182,6 +196,16 @@ export class EditorCells {
     if (grid?.editingCell && !grid.stopEditing()) grid.stopEditing({ cancel: true });
     if (!this.element.isConnected || this.host.session !== session) return;
     this.commitDraft(true);
+  }
+  /**
+   * Apply open text before a save, but leave a field that has focus as it is: somebody may be typing. Text that is refused
+   * stays in its field, so a save never drops any.
+   */
+  settleForSave(): void {
+    const { session } = this.host, { grid } = this;
+    if (grid?.editingCell && !grid.shadowRoot?.activeElement?.matches('[part~="cell-editor"]')) grid.stopEditing();
+    if (!this.element.isConnected || this.host.session !== session) return;
+    if (this.element.shadowRoot?.activeElement?.getAttribute('part') !== 'formula-input') this.commitDraft(false);
   }
 
   // ---- Formula bar -----------------------------------------------------------------------------
@@ -423,7 +447,7 @@ export class EditorCells {
     session: XlsxSession,
     view: SheetView,
     revision: XlsxRevision,
-    entries: readonly (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[],
+    entries: readonly BatchEntry[],
   ): void {
     if (!this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return; }
     if (entries.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
@@ -431,7 +455,7 @@ export class EditorCells {
     const accepted: XlsxCellChange[] = [], rejected: XlsxRefusalCode[] = [];
     for (const entry of entries) {
       const { row, column } = entry;
-      const { reason } = session.can({ sheet, row, column });
+      const reason = session.can({ sheet, row, column }).reason ?? entry.refusal;
       if (reason) { rejected.push(reason); continue; }
       let nextValue: XlsxCellValue;
       if (entry.text !== undefined) {
@@ -475,11 +499,7 @@ export class EditorCells {
     this.applyBatch(source, session, view, revision, entries);
   }
 
-  private buildCopyData(view: SheetView, rows: readonly number[], columns: readonly number[]): {
-    readonly tsv: string;
-    readonly values: readonly (readonly (XlsxCellValue | undefined)[])[];
-    readonly texts: readonly (readonly string[])[];
-  } {
+  private buildCopyData(view: SheetView, rows: readonly number[], columns: readonly number[], cut: boolean): CopiedCells {
     const texts: string[][] = [], values: (XlsxCellValue | undefined)[][] = [];
     for (const row of rows) {
       const textRow: string[] = [], valueRow: (XlsxCellValue | undefined)[] = [];
@@ -491,20 +511,24 @@ export class EditorCells {
       texts.push(textRow);
       values.push(valueRow);
     }
-    return { tsv: serializeTsv(texts), values, texts };
+    return { tsv: serializeTsv(texts), values, texts, rows, columns, cut };
   }
 
   private pasteEntries(
     view: SheetView,
     textRows: readonly (readonly string[])[],
-    valueRows?: readonly (readonly (XlsxCellValue | undefined)[])[],
-  ): (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[] | XlsxRefusalCode {
+    copied?: CopiedCells,
+  ): BatchEntry[] | XlsxRefusalCode {
     if (!textRows.length || !textRows.some(row => row.length > 0)) return [];
-    const entries: (GridPosition & { readonly text?: string; readonly value?: XlsxCellValue })[] = [];
+    const entries: BatchEntry[] = [];
     const selection = this.selection;
-    const makeEntry = (row: number, column: number, r: number, c: number) => {
-      const internal = valueRows?.[r]?.[c];
-      return internal !== undefined ? { row, column, value: internal } : { row, column, text: textRows[r]![c]! };
+    const makeEntry = (row: number, column: number, r: number, c: number): BatchEntry => {
+      const internal = copied?.values[r]?.[c];
+      if (!copied || internal === undefined) return { row, column, text: textRows[r]![c]! };
+      if (copied.cut || !internal || typeof internal !== 'object' || !('formula' in internal)) return { row, column, value: internal };
+      // The references of a copied formula follow it, as in a spreadsheet program. One that would leave the sheet has no text.
+      const formula = shiftFormula(internal.formula, row - copied.rows[r]!, column - copied.columns[c]!);
+      return formula === null ? { row, column, refusal: 'invalid-option' } : { row, column, value: { formula } };
     };
     if (textRows.length === 1 && textRows[0]!.length === 1) {
       const { rows, columns } = view.selectedPositions(selection);
@@ -530,9 +554,9 @@ export class EditorCells {
     view: SheetView,
     revision: XlsxRevision,
     textRows: readonly (readonly string[])[],
-    valueRows?: readonly (readonly (XlsxCellValue | undefined)[])[],
+    copied?: CopiedCells,
   ): void {
-    const entries = this.pasteEntries(view, textRows, valueRows);
+    const entries = this.pasteEntries(view, textRows, copied);
     if (typeof entries === 'string') this.refuse(this.host.refusalText(entries));
     else this.applyBatch('paste', session, view, revision, entries);
   }
@@ -562,7 +586,7 @@ export class EditorCells {
       const text = event.clipboardData.getData('text/plain');
       if (text !== '') {
         if (this.clipboard && text === this.clipboard.tsv) {
-          this.paste(session, view, revision, this.clipboard.texts, this.clipboard.values);
+          this.paste(session, view, revision, this.clipboard.texts, this.clipboard);
           return;
         }
         const parsed = parseTsv(text, XLSX_LIMITS.edits + 1);
@@ -591,8 +615,7 @@ export class EditorCells {
       this.refuse(this.host.refusalText('resource-limit'));
       return;
     }
-    const copied = this.buildCopyData(view, rows, columns);
-    this.clipboard = { tsv: copied.tsv, values: copied.values, texts: copied.texts };
+    const copied = this.clipboard = this.buildCopyData(view, rows, columns, cut);
     event.clipboardData.setData('text/plain', copied.tsv);
     event.clipboardData.setData('text/html', serializeHtmlTable(copied.texts));
     event.preventDefault();
@@ -623,8 +646,7 @@ export class EditorCells {
         const { rows, columns } = view.selectedPositions(this.selection);
         if (!rows.length || !columns.length) return;
         if (rows.length * columns.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
-        const copied = this.buildCopyData(view, rows, columns);
-        this.clipboard = { tsv: copied.tsv, values: copied.values, texts: copied.texts };
+        const copied = this.clipboard = this.buildCopyData(view, rows, columns, cut);
         const cutToken = ++this.cutToken;
         const writing = writeClipboardText(this.element.ownerDocument, copied.tsv);
         if (cut) {

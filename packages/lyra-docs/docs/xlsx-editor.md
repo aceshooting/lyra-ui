@@ -65,6 +65,11 @@ returns nothing.
 - `setCells(edits, { expectedRevision })`, `undo()`, `redo()`
 - `selectRange(range)`, `focusEditor()`
 
+`save()` and `exportBytes()` never touch a field that has focus: text that is still being typed stays open and is not in the
+file, so a save on a timer or with a keyboard shortcut contains the last applied contents. Text whose field has lost focus
+is in the file. Edits stay possible while a save runs. They are not part of it, and
+`acknowledgeSaved()` then returns `stale-save`: the workbook still counts as changed.
+
 `setCells()` changes all of the given cells or none, as one step to undo. A string is always text; write a
 formula as `{ formula: 'SUM(A1:A3)' }` and a date as `{ date: '2026-01-31' }`. Rows, columns and sheets
 count from zero.
@@ -107,6 +112,10 @@ Undo, redo and `setCells()` do not send `lr-cell-edit-request`. Use `lr-change` 
 The copy and cut keys write to the clipboard asynchronously, so a paste in the same moment can still read the older
 clipboard; a cut sends `lr-cell-edit` with the source `cut` after the write, and a plain copy sends no event, only
 the announcement "Copied!".
+
+The references of a copied formula follow it to the cell where it is pasted, except the parts with `$`. A cell whose
+reference would leave the sheet is refused. A cut formula keeps its text. A date typed or pasted with dots, such as
+`25.12.2026`, is read as a date only where the locale writes dates with dots; `2026-12-25` works everywhere.
 
 Text with a line break is edited in the formula bar, because the field in a cell has one line.
 

@@ -176,11 +176,7 @@ export class SheetView {
     this.cells.set(key, read);
     return read;
   }
-  /** A save in progress does not close an open cell editor. */
-  editable(row: number, column: number): boolean {
-    const { refusal } = this.read(row, column);
-    return refusal === null || refusal === 'busy';
-  }
+  editable(row: number, column: number): boolean { return this.read(row, column).refusal === null; }
   private complaint(row: number, column: number, text: string): string | undefined {
     const { reason } = this.session.can({ sheet: this.sheet.index, row, column });
     if (reason) return this.texts.refusal(reason);

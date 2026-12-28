@@ -107,11 +107,13 @@ export class InternalXlsxSession implements XlsxSession {
     }
   }
   private gate(): XlsxRefusalCode | null {
-    return this.status === 'destroyed' ? 'destroyed' : this.saving ? 'busy' : this.state ? null : 'not-ready';
+    return this.status === 'destroyed' ? 'destroyed' : this.state ? null : 'not-ready';
   }
+  private saveGate(): XlsxRefusalCode | null { return this.gate() ?? (this.saving ? 'busy' : null); }
+  /** Edits stay possible while a save runs, because the save works on a copy of the changes. */
   private editGate(): XlsxRefusalCode | null { return this.gate() ?? (this.readOnly ? 'read-only' : this.state!.model.readOnlyReason); }
   private command(command: XlsxCommand): XlsxAvailability {
-    const reason = command === 'save' ? this.gate() : this.editGate() ??
+    const reason = command === 'save' ? this.saveGate() : this.editGate() ??
       (command === 'undo' ? this.undoSteps.length ? null : 'nothing-to-undo' : this.redoSteps.length ? null : 'nothing-to-redo');
     return reason ? disabled(reason) : enabled;
   }
@@ -169,7 +171,6 @@ export class InternalXlsxSession implements XlsxSession {
       return place && typeof text === 'string' ? state.interpret(place.sheet, place.row, place.column, text) : refused('invalid-option');
     });
   }
-  /** Reading stays possible while a save runs, because the save works on a copy of the changes. */
   private reading<T>(read: (state: WorkbookState) => XlsxResult<T>): XlsxResult<T> {
     if (this.status === 'destroyed') return refused('destroyed');
     if (!this.state) return refused('not-ready');
@@ -244,7 +245,7 @@ export class InternalXlsxSession implements XlsxSession {
     return result.ok ? ok(result.value.bytes) : result;
   }
   private async serialize(options: XlsxSerializationOptions, keepReceipt: boolean): Promise<XlsxResult<XlsxSaveReceipt>> {
-    const gate = this.gate();
+    const gate = this.saveGate();
     if (gate) return refused(gate);
     const checked = operationOptions(options, ['signal', 'expectedRevision']);
     if (!checked) return refused('invalid-option');
@@ -264,7 +265,8 @@ export class InternalXlsxSession implements XlsxSession {
     } catch (error) { result = refused(codeOf(error, 'save-failed')); }
     if (destroyed()) return refused('destroyed');
     this.saving = false;
-    if (keepReceipt && result.ok) this.receipt = result.value;
+    // A receipt for a revision that was edited meanwhile can never be acknowledged.
+    if (keepReceipt && result.ok && this.isCurrent(revision)) this.receipt = result.value;
     this.publish();
     return destroyed() ? refused('destroyed') : result;
   }

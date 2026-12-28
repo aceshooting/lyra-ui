@@ -227,7 +227,7 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   assert.equal(priv.ownsClipboard(clipboardEvent('copy', {}, [{}])), false);
   h.setGridFocused(true);
 
-  // Copy formula cell C1, then paste onto D2 via matching internal TSV -> preserves formula value through applyBatch.
+  // Copy formula cell C1, then paste onto D2 via matching internal TSV -> the formula follows its cell.
   h.cells.selectRange({ sheet: 0, startRow: 0, startColumn: 2, endRow: 0, endColumn: 2 });
   const copyEv = clipboardEvent('copy', {}, [h.grid]);
   priv.onClipboardEvent(copyEv);
@@ -241,7 +241,7 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   assert.equal(pasteInternal.defaultPrevented, true);
   const c2 = session.readCells({ sheet: 0, startRow: 1, startColumn: 2, endRow: 1, endColumn: 2 });
   assert.ok(c2.ok);
-  assert.deepEqual(c2.value.cells[0]?.value, { formula: 'A1+B1' });
+  assert.deepEqual(c2.value.cells[0]?.value, { formula: 'A2+B2' });
 
   // Invalid formula object in applyBatch is refused.
   priv.applyBatch('paste', session, h.cells.view!, session.snapshot().revision!, [
@@ -748,7 +748,7 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
 
   // onClipboardEvent: single-cell internal paste, plain text paste, and HTML paste
   // onto an oversized range (> XLSX_LIMITS.edits) refuse resource-limit.
-  priv.clipboard = { tsv: '1', values: [[1]], texts: [['1']] };
+  priv.clipboard = { tsv: '1', values: [[1]], texts: [['1']], rows: [0], columns: [0], cut: false };
   priv.range = { sheet: 0, startRow: 0, startColumn: 0, endRow: 499, endColumn: 25 };
   for (const text of ['1', '9']) assert.equal(reason(() => priv.onClipboardEvent(clipboardEvent('paste', { 'text/plain': text }, [h.grid]))), 'refused:resource-limit');
   const oneCellHtml = clipboardEvent('paste', { 'text/plain': '', 'text/html': 'ONE_CELL' }, [h.grid]);
@@ -869,6 +869,30 @@ test('EditorCells covers edge guards across applied, commitChanges, propose, sel
   assert.deepEqual([deadCopy.defaultPrevented, deadCopy.store.size, keysTaken], [false, 0, 0]);
 
   session.destroy();
+});
+
+test('the references of a copied formula follow it, and those of a cut formula stay', async () => {
+  const session = await openSession(workbook({ sheets: [row(2, formula('C2', 'A1+$B$1', 3) + formula('D2', 'C2*2', 6))] })), h = makeCellsHarness(session);
+  const { onClipboardEvent } = h.cells as unknown as { onClipboardEvent(event: ClipboardEvent): void };
+  const at = (startRow: number, startColumn: number, endRow = startRow, endColumn = startColumn) => ({ sheet: 0, startRow, startColumn, endRow, endColumn });
+  const move = (type: 'copy' | 'cut', from: ReturnType<typeof at>, to: ReturnType<typeof at>) => {
+    h.cells.selectRange(from);
+    const taken = clipboardEvent(type, {}, [h.grid]);
+    onClipboardEvent(taken);
+    h.cells.selectRange(to);
+    onClipboardEvent(clipboardEvent('paste', { 'text/plain': taken.store.get('text/plain')! }, [h.grid]));
+    const read = session.readCells(to);
+    assert.ok(read.ok);
+    return read.value.cells.map(({ value }) => value && typeof value === 'object' && 'formula' in value ? value.formula : value);
+  };
+  assert.deepEqual(move('copy', at(1, 2), at(2, 2, 4, 2)), ['A2+$B$1', 'A3+$B$1', 'A4+$B$1']);
+  assert.deepEqual(move('copy', at(1, 2, 1, 3), at(6, 4, 6, 5)), ['C6+$B$1', 'E7*2']);
+  assert.deepEqual(move('copy', at(6, 5), at(7, 5)), ['E8*2']);
+  h.cells.editError = null;
+  // No cell is above A1, so only the second formula can be pasted.
+  assert.deepEqual(move('copy', at(1, 2, 1, 3), at(0, 2, 0, 3)), ['C1*2']);
+  assert.equal(h.cells.editError, 'refused:invalid-option');
+  assert.deepEqual(move('cut', at(1, 2), at(9, 2)), ['A1+$B$1']);
 });
 
 test('the view grows past hidden rows and columns, and only within the limits', async () => {

@@ -226,7 +226,10 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
       if (changed.has('readonly')) session.setReadOnly(this.readonly);
       session.setLocale(this.effectiveLocale);
     }
-    this.cells?.syncView();
+    const { cells } = this;
+    // Open text belongs to the sheet that is still shown.
+    if (cells?.view && cells.view.sheet.index !== this.activeSheet) cells.settle();
+    cells?.syncView();
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -261,7 +264,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     if (next === previous) return;
     this.currentSnapshot = next;
     const current = () => this.isConnected && this.session === session && this.currentSnapshot === next;
-    if (previous && (next.locale !== previous.locale || next.readOnly !== previous.readOnly || next.activity !== previous.activity)) this.cells?.refresh();
+    if (previous && (next.locale !== previous.locale || next.readOnly !== previous.readOnly)) this.cells?.refresh();
     this.emit('lr-change', { snapshot: next });
     // A listener that changed the state again has had the rest told for the newer state.
     if (!current()) return;
@@ -500,17 +503,19 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
 
   /**
    * Save the workbook. The bytes go to the application, in the result and in `lr-save`; the workbook counts as changed
-   * until `acknowledgeSaved()` confirms that they were stored. Text in an open cell or formula field is applied first.
+   * until `acknowledgeSaved()` confirms that they were stored. Text in a cell or formula field that
+   * has focus is not part of the save and stays open. An edit made while the save runs is not part of it either, and the
+   * receipt can then not be acknowledged.
    */
   async save(options: XlsxSerializationOptions = {}): Promise<XlsxResult<XlsxSaveReceipt>> {
     return this.serialize(session => session.save(options), receipt => { this.emit('lr-save', { receipt }); });
   }
-  /** The bytes of a saved copy. An earlier receipt of `save()` stays valid. */
+  /** The bytes of a saved copy, with the same contents as `save()`. An earlier receipt of `save()` stays valid. */
   exportBytes(options: XlsxSerializationOptions = {}): Promise<XlsxResult<Uint8Array>> {
     return this.serialize(session => session.exportBytes(options));
   }
   private async serialize<T>(write: (session: XlsxSession) => Promise<XlsxResult<T>>, onSaved?: (value: T) => void): Promise<XlsxResult<T>> {
-    this.cells?.settle();
+    this.cells?.settleForSave();
     const { session } = this;
     if (!this.isConnected || !session) return refused('not-ready');
     const result = await write(session);
@@ -707,7 +712,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
 
   private renderStatus(): TemplateResult {
     const { currentSnapshot: snapshot, cells } = this, view = cells?.view ?? null, shown = view && cells ? view.read(cells.active.row, cells.active.column) : undefined;
-    const note = shown?.refusal && shown.refusal !== 'busy' ? this.refusalText(shown.refusal) : shown?.cell?.formulaHidden ? this.text('xlsxEditorFormulaHidden')
+    const note = shown?.refusal ? this.refusalText(shown.refusal) : shown?.cell?.formulaHidden ? this.text('xlsxEditorFormulaHidden')
       : shown?.cell?.stale ? this.text('xlsxEditorStale') : '';
     return staticHtml`<div part="status">
       ${snapshot ? staticHtml`<span part="filename">${this.filename || this.text('xlsxEditorUntitled')}</span>` : nothing}

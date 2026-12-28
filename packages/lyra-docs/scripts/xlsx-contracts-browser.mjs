@@ -147,7 +147,8 @@ export function contractSuites({ id, mount, editor, part, textOf, field, cell, s
         await cell(page, 'B3').locator('input').fill('=SUM(B2');
         assert.equal(await editor(page).evaluate(async element => (await element.save()).ok), true);
         assert.equal(await value(page, 'B3'), 1.005);
-        await until(page, () => cell(page, 'B3').locator('input').count(), 'the open cell is closed', 0);
+        assert.equal(await cell(page, 'B3').locator('input').inputValue(), '=SUM(B2', 'the open cell keeps its text');
+        await page.keyboard.press('Escape');
       });
 
       await check('keys that cannot change a cell say why, or do nothing', async () => {

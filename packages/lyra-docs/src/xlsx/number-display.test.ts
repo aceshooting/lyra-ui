@@ -43,7 +43,7 @@ test('decimal text is scaled without rounding', () => {
 
 test('typed text becomes the value a spreadsheet program would store', () => {
   const cases: Record<string, unknown> = {
-    '': null, 'abc': 'abc', '12': 12, ' 12 ': 12, '-1.5': -1.5, '−2': -2, '+3': 3, '.5': 0.5, '5.': 5, '1,234.5': 1234.5, '1,23': '1,23', '12,34,567': 1234567, '1e3': 1000, '1E-2': 0.01, '1e999': '1e999', '50%': 0.5, '7 %': 0.07, '-0': 0, '1.2.3': '1.2.3', '.': '.', '-': '-',
+    '': null, 'abc': 'abc', '12': 12, ' 12 ': 12, '-1.5': -1.5, '−2': -2, '+3': 3, '.5': 0.5, '5.': 5, '1,234.5': 1234.5, '1,23': '1,23', '12,34,567': 1234567, '1e3': 1000, '1E-2': 0.01, '1e999': '1e999', '50%': 0.5, '7 %': 0.07, '-0': 0, '1.2.3': '1.2.3', '2.1.12': '2.1.12', '25.12.2026': '25.12.2026', '.': '.', '-': '-',
     'true': true, 'FALSE': false, '#n/a': { error: '#N/A' }, '#nope': '#nope', '\'12': '12', '\'': '', '=1+1': { formula: '1+1' }, '=': '=', '=1+': 'invalid-formula', '=RTD(1)': 'unsafe-formula', '1234567890123456': '1234567890123456', '007': 7, '0000000000000000012': 12,
     '2026-12-25': { date: '2026-12-25' }, '2026-2-3 4:05': { date: '2026-02-03T04:05' }, '2026-02-03T04:05:06': { date: '2026-02-03T04:05:06' }, '2026-02-30': '2026-02-30', '12/25/2026': { date: '2026-12-25' }, '1/2/29': { date: '2029-01-02' }, '1/2/30': { date: '1930-01-02' }, '25/12/2026': '25/12/2026',
     '1/2': '1/2', '1/2/345': '1/2/345', '10:30': '10:30', 'a\r\nb\rc': 'a\nb\nc', ['9'.repeat(70)]: '9'.repeat(70), 'x\ny': 'x\ny', '\u200e12': 12,
@@ -58,6 +58,7 @@ test('typed text becomes the value a spreadsheet program would store', () => {
 test('typed text follows the locale', () => {
   assert.deepEqual([read('1.234,5', 'General', 'de'), read('1,5', 'General', 'de'), read('1.5', 'General', 'de'), read('25.12.2026', 'General', 'de'), read('25.12.26', 'General', 'de')], [1234.5, 1.5, '1.5', { date: '2026-12-25' }, { date: '2026-12-25' }]);
   assert.deepEqual([read('1 234,5', 'General', 'fr'), read('1\u202f234', 'General', 'fr'), read('1\'234.5', 'General', 'de-CH'), read('2026. 12. 25.', 'General', 'ko')], [1234.5, 1234, 1234.5, { date: '2026-12-25' }]);
+  assert.deepEqual(['en-GB', 'fr', 'de', 'fi'].map(locale => read('2.1.12', 'General', locale)), ['2.1.12', '2.1.12', { date: '2012-01-02' }, { date: '2012-01-02' }]);
   const arabic = new NumberDisplay('ar-EG', false);
   assert.equal(read(new Intl.NumberFormat('ar-EG').format(1234.5), 'General', 'ar-EG'), 1234.5);
   assert.equal(arabic.digits.length, 10);

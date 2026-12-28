@@ -100,7 +100,7 @@ function readNumber(typed: string, format: NumberFormat, { decimal, group }: Num
   return Number.isFinite(value) ? value || 0 : undefined;
 }
 
-function readDate(typed: string, { dateOrder }: NumberDisplay): string | null {
+function readDate(typed: string, { dateOrder, dottedDates }: NumberDisplay): string | null {
   const two = (part: string | undefined) => (part ?? '').padStart(2, '0');
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[Tt ](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(typed);
   if (iso) {
@@ -108,7 +108,8 @@ function readDate(typed: string, { dateOrder }: NumberDisplay): string | null {
     return `${iso[1]}-${two(iso[2])}-${two(iso[3])}${time}`;
   }
   const local = /^(\d{1,4})\s*([./-])\s*(\d{1,2})\s*\2\s*(\d{1,4})\.?$/.exec(typed);
-  if (!local) return null;
+  // Elsewhere a text with two dots is a version or a chapter, as spreadsheet programs read it.
+  if (!local || (local[2] === '.' && !dottedDates)) return null;
   const parts = [local[1]!, local[3]!, local[4]!], part = (field: 'day' | 'month' | 'year') => parts[dateOrder.indexOf(field)]!;
   const year = part('year');
   if (part('day').length > 2 || part('month').length > 2 || (year.length !== 4 && year.length !== 2)) return null;

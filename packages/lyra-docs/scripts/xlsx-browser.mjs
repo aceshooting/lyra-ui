@@ -389,7 +389,9 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
       await heard(page, 'Workbook ready');
       await select(page, 'B3');
       await page.keyboard.type('12');
-      // Saving applies the text of the open cell.
+      // A save leaves out text that is still being typed.
+      await page.keyboard.press('Enter');
+      await select(page, 'B3');
       const saved = await editor(page).evaluate(async element => { const result = await element.save(); window.__receipt = result.value; return result.ok ? [...result.value.bytes] : result.code; });
       assert.ok(Array.isArray(saved), String(saved));
       const before = zipParts(bytes), after = zipParts(saved), sheet = 'xl/worksheets/sheet1.xml';

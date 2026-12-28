@@ -51,12 +51,24 @@ test('opening and saving stop when aborted or destroyed', async () => {
   const saving = await openSession(large);
   commit(saving, edit('A1', 5));
   const stop = new AbortController(), first = saving.save({ signal: stop.signal });
-  assert.deepEqual([saving.snapshot().activity, setCells(saving, edit('A1', 6)), await saving.save(), cellAt(saving, 'A1')!.value], ['saving', { ok: false, code: 'busy', index: null }, { ok: false, code: 'busy' }, 5]);
+  assert.deepEqual([saving.snapshot().activity, saving.can('save'), await saving.save()], ['saving', { enabled: false, reason: 'busy' }, { ok: false, code: 'busy' }]);
   stop.abort();
   assert.deepEqual([await first, await saving.save({ signal: AbortSignal.abort() }), saving.snapshot().activity], [{ ok: false, code: 'aborted' }, { ok: false, code: 'aborted' }, null]);
   const last = saving.save();
   saving.destroy();
   assert.deepEqual(await last, { ok: false, code: 'destroyed' });
+});
+
+test('edits made while a save runs are kept and are not part of it', async () => {
+  const session = await openSession(book());
+  commit(session, edit('A1', 5));
+  const saving = session.save();
+  commit(session, edit('A1', 6));
+  assert.deepEqual([session.undo().ok, session.redo().ok, session.snapshot().activity], [true, true, 'saving']);
+  const saved = await saving;
+  assert(saved.ok);
+  assert.equal(cellAt(await openSession(saved.value.bytes), 'A1')!.value, 5);
+  assert.deepEqual([cellAt(session, 'A1')!.value, session.acknowledgeSaved(saved.value), session.snapshot().dirty], [6, { ok: false, code: 'stale-save' }, true]);
 });
 
 test('the opened bytes are a copy', async () => {
