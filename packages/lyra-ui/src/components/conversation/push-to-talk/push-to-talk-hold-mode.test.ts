@@ -785,3 +785,42 @@ it('does not start a hold when a focus listener disables the trigger', async () 
     restore();
   }
 });
+
+it('starts no recording when the trigger loses focus right after the permission was granted', async () => {
+  const capture = stubControlledCaptures();
+  try {
+    const el = await fixture<LyraPushToTalk>(html`<lr-push-to-talk></lr-push-to-talk>`);
+    let starts = 0;
+    el.addEventListener('lr-record-start', () => starts++);
+    trigger(el).dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
+    await el.updateComplete;
+    capture.resolve(0);
+    el.blur();
+    await waitUntil(() => el.state === 'idle');
+    expect(starts).to.equal(0);
+    expect(el.stream).to.equal(null);
+  } finally {
+    capture.restore();
+  }
+});
+
+it('hands a pending permission to a press that follows a blur in the same task', async () => {
+  const capture = stubControlledCaptures();
+  try {
+    const el = await fixture<LyraPushToTalk>(html`<lr-push-to-talk></lr-push-to-talk>`);
+    trigger(el).dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
+    await el.updateComplete;
+    el.blur();
+    trigger(el).dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2 }));
+    const started = oneEvent(el, 'lr-record-start');
+    capture.resolve(0);
+    await started;
+    expect(capture.requestCount()).to.equal(1);
+    const stopped = oneEvent(el, 'lr-record-stop');
+    trigger(el).dispatchEvent(new PointerEvent('pointerup', { pointerId: 2 }));
+    await stopped;
+    expect(el.state).to.equal('idle');
+  } finally {
+    capture.restore();
+  }
+});

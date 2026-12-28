@@ -115,8 +115,9 @@ describe("owner-window capture runtime", () => {
       Blob: typeof Blob;
     };
 
-    const originalGetUserMedia =
-      frameWindow.navigator.mediaDevices.getUserMedia;
+    // Held until the restore: WebKit drops an unreferenced MediaDevices wrapper and the stub with it.
+    const devices = frameWindow.navigator.mediaDevices;
+    const originalGetUserMedia = devices.getUserMedia;
     const originalMediaRecorder = runtime.MediaRecorder;
     const originalAudioContext = runtime.AudioContext;
     const originalSetTimeout = frameWindow.setTimeout;
@@ -188,10 +189,10 @@ describe("owner-window capture runtime", () => {
     }
 
     try {
-      frameWindow.navigator.mediaDevices.getUserMedia = (async () => {
+      devices.getUserMedia = (async () => {
         getUserMediaCalls++;
         return stream as unknown as MediaStream;
-      }) as typeof frameWindow.navigator.mediaDevices.getUserMedia;
+      }) as typeof devices.getUserMedia;
       runtime.MediaRecorder =
         OwnerMediaRecorder as unknown as typeof MediaRecorder;
       runtime.AudioContext =
@@ -295,7 +296,7 @@ describe("owner-window capture runtime", () => {
       }).to.not.throw();
     } finally {
       el.remove();
-      frameWindow.navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+      devices.getUserMedia = originalGetUserMedia;
       runtime.MediaRecorder = originalMediaRecorder;
       runtime.AudioContext = originalAudioContext;
       frameWindow.setTimeout = originalSetTimeout;
@@ -312,14 +313,16 @@ describe("owner-window capture runtime", () => {
   });
 
   it("discards a stale permission result when adoption changes owners before getUserMedia resolves", async () => {
-    const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+    // Held until the restore: WebKit drops an unreferenced MediaDevices wrapper and the stub with it.
+    const devices = navigator.mediaDevices;
+    const originalGetUserMedia = devices.getUserMedia;
     const originalMediaRecorder = window.MediaRecorder;
     const stream = new FakeStream();
     let resolvePermission!: (stream: MediaStream) => void;
-    navigator.mediaDevices.getUserMedia = (() =>
+    devices.getUserMedia = (() =>
       new Promise<MediaStream>((resolve) => {
         resolvePermission = resolve;
-      })) as typeof navigator.mediaDevices.getUserMedia;
+      })) as typeof devices.getUserMedia;
     window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
 
     const iframe = document.createElement("iframe");
@@ -362,7 +365,7 @@ describe("owner-window capture runtime", () => {
       expect(cancellations).to.equal(0);
     } finally {
       el?.remove();
-      navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+      devices.getUserMedia = originalGetUserMedia;
       window.MediaRecorder = originalMediaRecorder;
       frameRuntime.MediaRecorder = originalFrameRecorder;
       iframe.remove();
@@ -558,14 +561,15 @@ describe("owner-window capture runtime", () => {
     const runtime = frameWindow as unknown as Window & {
       MediaRecorder: typeof MediaRecorder;
     };
-    const originalGetUserMedia =
-      frameWindow.navigator.mediaDevices.getUserMedia;
+    // Held until the restore: WebKit drops an unreferenced MediaDevices wrapper and the stub with it.
+    const devices = frameWindow.navigator.mediaDevices;
+    const originalGetUserMedia = devices.getUserMedia;
     const originalMediaRecorder = runtime.MediaRecorder;
     runtime.MediaRecorder =
       FakeMediaRecorder as unknown as typeof MediaRecorder;
-    frameWindow.navigator.mediaDevices.getUserMedia = (async () => {
+    devices.getUserMedia = (async () => {
       throw new frameWindow.DOMException("denied", "NotAllowedError");
-    }) as typeof frameWindow.navigator.mediaDevices.getUserMedia;
+    }) as typeof devices.getUserMedia;
     try {
       frameDocument.adoptNode(el);
       frameDocument.body.append(el);
@@ -574,7 +578,7 @@ describe("owner-window capture runtime", () => {
       expect(el.state).to.equal("denied");
     } finally {
       el.remove();
-      frameWindow.navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+      devices.getUserMedia = originalGetUserMedia;
       runtime.MediaRecorder = originalMediaRecorder;
       iframe.remove();
     }

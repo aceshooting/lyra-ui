@@ -88,18 +88,20 @@ interface Capture {
 }
 
 function stubCaptures(recorder: unknown, owner: Window = window): Capture {
-  const originalGetUserMedia = owner.navigator.mediaDevices.getUserMedia;
+  // Held until the restore: WebKit drops an unreferenced MediaDevices wrapper and the stub with it.
+  const devices = owner.navigator.mediaDevices;
+  const originalGetUserMedia = devices.getUserMedia;
   const runtime = owner as unknown as { MediaRecorder: unknown };
   const originalRecorder = runtime.MediaRecorder;
   const requests: Array<{ stream: CoverageStream; resolve: (stream: MediaStream) => void }> = [];
-  owner.navigator.mediaDevices.getUserMedia = (() =>
+  devices.getUserMedia = (() =>
     new Promise<MediaStream>((resolve) => {
       requests.push({ stream: new CoverageStream(), resolve });
-    })) as typeof navigator.mediaDevices.getUserMedia;
+    })) as typeof devices.getUserMedia;
   runtime.MediaRecorder = recorder;
   return {
     restore: () => {
-      owner.navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+      devices.getUserMedia = originalGetUserMedia;
       runtime.MediaRecorder = originalRecorder;
     },
     requestCount: () => requests.length,

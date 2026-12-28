@@ -950,13 +950,17 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     e.preventDefault();
     // Preventing the compatibility mousedown also suppresses its focus transfer. Keep
     // Escape on the trigger, and let focus handlers retire or supersede this press.
+    // A press that waits for the recorder of the previous document takes no focus: it has to
+    // outlive another move of the element, which would blur the trigger and end the hold.
     const button = e.currentTarget as HTMLButtonElement;
-    const generation = this.lifecycleGeneration;
-    const sequence = this.intentSequence;
-    button.focus({ preventScroll: true });
-    if (this.disabled || this.mode !== 'hold' || this.holdGesture || !button.isConnected ||
-        button.disabled || this.shadowRoot?.activeElement !== button ||
-        generation !== this.lifecycleGeneration || sequence !== this.intentSequence) return;
+    if (!this.activeCapture || this.isCurrentRealm(this.activeCapture.owner)) {
+      const generation = this.lifecycleGeneration;
+      const sequence = this.intentSequence;
+      button.focus({ preventScroll: true });
+      if (this.disabled || this.mode !== 'hold' || this.holdGesture || !button.isConnected ||
+          button.disabled || this.shadowRoot?.activeElement !== button ||
+          generation !== this.lifecycleGeneration || sequence !== this.intentSequence) return;
+    }
     const intent = this.createIntent('hold', {
       source: 'pointer',
       pointerId: e.pointerId,

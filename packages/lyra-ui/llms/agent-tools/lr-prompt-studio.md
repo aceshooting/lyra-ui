@@ -42,20 +42,21 @@ readonly PromptStudioMessage[]; variables?: readonly PromptStudioVariable[]; cre
 `PromptStudioState = { messages, variables }`; `PromptStudioWrap = 'hard' | 'soft' | 'off'`; and
 `PromptStudioMessageReorderDetail = { messages, messageId, fromIndex, toIndex }`.
 
-**Events:** cancelable `lr-change-request` (`{ messages, variables }`, the complete proposed next state,
-fired before it is applied — prevent it to keep the current state unchanged), noncancelable
-`lr-change` with the accepted complete state after both arrays have been updated, `lr-run`, `lr-save`
-(both carry complete messages/variables); `lr-version-select` (`{ version }`); and cancelable
-`lr-message-reorder-request` (`{ messages, messageId, fromIndex, toIndex }`) before an accepted move
-updates the component and emits `lr-change`. Prevent `lr-message-reorder-request` to keep the
-current order; the listener may persist `detail.messages` and assign it back when ready. Once the
-move request is accepted, the general `lr-change-request` follows by design, so a single handler can
-validate every edit including reorders. Only acceptance updates the arrays and emits `lr-change`.
+**Events:**
 
-The host relays bubbling, composed `focus` and `blur` events when focus enters a message role selector,
-message textarea or variable input from outside the studio, or leaves one of those fields for a place
-outside it. Moving between two fields inside the studio emits neither relay. Listen for `lr-change`
-to save each accepted edit, including edits made while focus remains inside the studio.
+- `lr-change-request` is a cancelable proposal for the complete next state `{ messages, variables }`.
+  Cancel it to keep the current state. One handler can validate all edits, including reorders.
+- `lr-change` carries the complete accepted state after both arrays update. This event is
+  noncancelable. Listen for it to save edits even while focus stays inside the studio.
+- `lr-message-reorder-request` is cancelable and carries `{ messages, messageId, fromIndex, toIndex }`.
+  Cancel it to keep the current order. A listener can persist `detail.messages` and assign it back later.
+  If the move proceeds, the studio sends `lr-change-request` next. Both requests must be accepted
+  before the studio updates the arrays and emits `lr-change`.
+- `lr-run` and `lr-save` each carry the complete `{ messages, variables }` state.
+- `lr-version-select` carries `{ version }`.
+- `focus` and `blur` bubble and are composed. The host relays them when focus enters a message role
+  selector, message textarea or variable input from outside the studio, or leaves one of those
+  fields for a place outside it. Moving between fields inside the studio emits neither relay.
 
 **Headings and malformed rows:** `heading-level` defaults to `none`; `heading` is used verbatim including `''` (omission localizes “Prompt studio”), and the Variables and Preview titles sit one level below `heading-level` (no heading semantics under `none`). A `null` variable row, or one without a string `name`/`value`, is skipped instead of blanking the studio.
 
