@@ -8,7 +8,7 @@ type Tree = HTMLElement & { updateComplete: Promise<boolean> };
 async function servedTree(attributes: { selection: string; pointer: boolean }): Promise<Tree> {
   const served = await ssrStaticDocument(html`<lr-tree label="Outline" selection=${attributes.selection} ?pointer-reorderable=${attributes.pointer}>
     <lr-tree-item id="a">Alpha <b>one</b><lr-tree-item id="a1" selected>First <b>one</b></lr-tree-item><lr-tree-item id="a2">Second</lr-tree-item></lr-tree-item>
-    <lr-tree-item id="b">Bravo</lr-tree-item>
+    <lr-tree-item id="b">Bravo <lr-tree label="Inner"><lr-tree-item id="c">Inner</lr-tree-item></lr-tree></lr-tree-item>
   </lr-tree>`);
   const markup = served.body.getHTML({ shadowRoots: [...served.querySelectorAll('*')].flatMap((node) => node.shadowRoot ?? []) });
   const parse = (Document as unknown as { parseHTMLUnsafe(html: string): Document }).parseHTMLUnsafe;
@@ -43,6 +43,7 @@ for (const attributes of [{ selection: 'single', pointer: false }, { selection: 
       await tree.updateComplete;
       await waitUntil(() => shown('a1') === expanded, `the first child is ${expanded ? 'shown' : 'hidden'}`);
     }
+    expect(shown('c'), 'a tree inside a label keeps its items').to.equal(true);
     expect(ids.map((id, index) => part(get(id), 'row') === rows[index]), 'the served rows are kept').to.deep.equal([true, true, true, true]);
     expect(ids.map(position)).to.deep.equal(['1/1/2', '2/1/2', '2/2/2', '1/2/2']);
     await waitUntil(() => part(get('a2'), 'row')!.style.getPropertyValue('--lr-tree-depth') === '1', 'the nested items are indented');
@@ -60,6 +61,9 @@ for (const attributes of [{ selection: 'single', pointer: false }, { selection: 
 for (const [name, template, chevron] of [
   ['closed folder', html`<lr-tree-item label="Folder"><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>`, true],
   ['open folder', html`<lr-tree-item label="Folder" expanded><lr-tree-item label="Child"></lr-tree-item></lr-tree-item>`, true],
+  ['slotted label', html`<lr-tree-item label="Fallback" lazy><b>Folder</b></lr-tree-item>`, true],
+  ['open folder with a slotted label', html`<lr-tree-item expanded><b>Folder</b><lr-tree-item><b>Child</b></lr-tree-item></lr-tree-item>`, true],
+  ['open lazy folder without a label', html`<lr-tree-item expanded lazy></lr-tree-item>`, true],
   ['lazy folder', html`<lr-tree-item label="Folder" lazy></lr-tree-item>`, true],
   ['folder with its own icon', html`<lr-tree-item label="Folder" lazy><i slot="collapse-icon">+</i></lr-tree-item>`, false],
 ] as const) {
@@ -67,5 +71,33 @@ for (const [name, template, chevron] of [
     const item = await ssrFixture<Item>(template);
     await waitUntil(() => part(item, 'toggle')!.hidden === false && part(item, 'toggle')!.hasAttribute('data-chevron') === chevron, 'the toggle is right');
     expect(part(item, 'group') !== null).to.equal(item.expanded);
+    const slotted = item.querySelector(':scope > b');
+    if (slotted) expect(slotted.getClientRects().length).to.be.greaterThan(0);
+    expect(part(item, 'label')!.querySelector('slot') !== null, 'a label slot only for a slotted label').to.equal(slotted !== null);
   });
 }
+
+// No script runs in this document: what it shows is what a visitor sees before hydration.
+describe('a served tree before its script runs', () => {
+  for (const expanded of [false, true]) {
+    it(`shows the labels of ${expanded ? 'an open folder and its' : 'a closed folder without its'} children`, async () => {
+      const served = await ssrStaticDocument(html`<lr-tree label="Outline">
+        <lr-tree-item ?expanded=${expanded}><b>Slotted</b>
+          <lr-tree-item><b>Child</b></lr-tree-item>
+        </lr-tree-item>
+        <lr-tree-item label="Attribute" ?expanded=${expanded}>
+          <lr-tree-item><b>Child</b></lr-tree-item>
+        </lr-tree-item>
+      </lr-tree>`);
+      const [first, second] = [...served.querySelectorAll('lr-tree > lr-tree-item')];
+      const box = (element: Element): boolean => element.getClientRects().length > 0;
+      expect(box(first!.querySelector(':scope > b')!), 'the slotted label').to.equal(true);
+      expect(part(second!, 'label')!.textContent!.trim()).to.equal('Attribute');
+      for (const folder of [first!, second!]) {
+        const child = folder.querySelector('lr-tree-item')!;
+        expect(box(child.querySelector('b')!), 'the child').to.equal(expanded);
+        if (expanded) expect(child.getBoundingClientRect().top).to.be.at.least(part(folder, 'row')!.getBoundingClientRect().bottom - 1);
+      }
+    });
+  }
+});

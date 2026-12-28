@@ -31,6 +31,7 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { attributeOf, childrenOf, localNameOf, nodeTypeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { serverSlotOwner } from '../../../internal/server-ancestor.js';
 import { cascadeUpdateComplete } from './update-cascade.js';
 import { styles } from './tree-item.styles.js';
 import {
@@ -865,6 +866,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!this.item) {
+      // A server parent cannot reach its nested items, so each one takes its slot itself.
+      if (typeof Node === 'undefined' && serverSlotOwner(this, tag('tree-item'))) this.setAttribute('slot', CHILDREN_SLOT);
       const observer = this.ensureLabelTextObserver();
       if (this.hasUpdated && changed.size > 0 && [...changed.keys()].every(key =>
         key === 'selected' || key === 'expanded' || key === 'disabled' || key === '_loading' || key === '_collapsing',
@@ -1445,16 +1448,18 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     // `role="group"`, which is what makes a mechanically renamed `wa-tree-item`/`sl-tree-item`
     // subtree render at all.
     if (!item) {
+      // Until the light DOM is known, a `label` stands for itself and its absence for a slotted one.
+      const labelSlot = this.slottedLabel || (!this.label && this.renderSlotPresence(false));
       return html`<div part="base tree-item">
         <div part=${this.itemPartNames()}>
           ${this.renderRow({
             icon: nothing,
-            label: this.slottedLabel ? html`<slot @slotchange=${this.handleLabelSlotChange}></slot>` : this.label,
+            label: labelSlot ? html`<slot @slotchange=${this.handleLabelSlotChange}></slot>` : this.label,
             description: nothing,
             badges: nothing,
           })}
         </div>
-        ${(this.expanded || this._collapsing) && this.slottedChildren
+        ${(this.expanded || this._collapsing) && this.renderSlotPresence(this.slottedChildren)
           ? html`<div part="group" role="group">
               <div part="children" ?data-collapsing=${this._collapsing}><slot name=${CHILDREN_SLOT}></slot></div>
             </div>`
