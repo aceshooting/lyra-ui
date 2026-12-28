@@ -1,5 +1,6 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { countCalls } from '../../../../test/scale-budgets.js';
 import { probeTimers } from '../../../../test/timer-probe.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, waitUntil, oneEvent } from '@open-wc/testing';
@@ -43,6 +44,23 @@ expectLocaleFallback('ar-u-nu-arab', [
   'nodePaletteDragHint',
   'clear',
 ]);
+it('filters from the search field without collecting the old row elements for focus repair', async () => {
+  const el = await fixture<LyraNodePalette>(html`<lr-node-palette .items=${items}></lr-node-palette>`);
+  const input = el.shadowRoot!.querySelector('input')!;
+  await focusByKeyboard(input);
+  const probe = countCalls(el as unknown as { itemElements(): HTMLElement[] }, 'itemElements');
+  try {
+    input.value = 'API';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="item"]').length).to.equal(1);
+    expect(el.shadowRoot!.activeElement === input).to.equal(true);
+    expect(probe.calls).to.equal(0);
+  } finally {
+    probe.restore();
+  }
+});
+
 it('defaults to empty items and an unset label', async () => {
   const el = (await fixture(
     html`<lr-node-palette></lr-node-palette>`

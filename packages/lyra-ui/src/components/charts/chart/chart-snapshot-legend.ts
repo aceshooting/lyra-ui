@@ -1,5 +1,6 @@
 import { getSegmenter } from '../../../internal/intl-cache.js';
 import { isolateCanvasText } from './chart-bidi.js';
+import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { createForcedColorPattern, FORCED_COLOR_ENCODINGS } from './chart-forced-colors.js';
 
 const pixels = (value: string): number => Number.parseFloat(value) || 0;
@@ -111,13 +112,17 @@ export function appendSnapshotLegend(host: HTMLElement, plot: HTMLCanvasElement)
     const outline = swatch.hasAttribute('data-band') ? paint.getPropertyValue('--_lr-chart-swatch-color').trim() : paint.borderTopColor;
     const border = swatch.hasAttribute('data-band') ? pixels(paint.getPropertyValue('--lr-border-width-thin')) || 1 : pixels(paint.borderTopWidth);
     const hidden = item.getAttribute('aria-pressed') === 'false';
+    // The key of a dashed line is a CSS gradient, which no computed color describes.
+    const dashed = swatch.hasAttribute('data-dash')
+      ? resolveCanvasColor(swatch, paint.getPropertyValue('--_lr-chart-swatch-color').trim(), button.color) : undefined;
     row.items.push({ width, paint(ctx, inline, middle) {
       const leading = (rtl ? plot.width - inline : inline) + (rtl ? -1 : 1) * ((width - labelOffset - textWidth - pixels(button.paddingInlineEnd)) / 2);
       const x = rtl ? leading - pad - swatchWidth : leading + pad;
       const y = middle - swatchHeight / 2;
-      ctx.fillStyle = fill;
+      ctx.fillStyle = dashed ?? fill;
       ctx.beginPath();
-      ctx.roundRect(x, y, swatchWidth, swatchHeight, Math.max(0, pixels(paint.borderTopLeftRadius)));
+      if (dashed) for (let offset = 0; offset < swatchWidth; offset += 6) ctx.rect(x + offset, y, Math.min(4, swatchWidth - offset), swatchHeight);
+      else ctx.roundRect(x, y, swatchWidth, swatchHeight, Math.max(0, pixels(paint.borderTopLeftRadius)));
       ctx.fill();
       if (border > 0) { ctx.strokeStyle = outline; ctx.lineWidth = border; ctx.stroke(); }
       ctx.fillStyle = button.color;

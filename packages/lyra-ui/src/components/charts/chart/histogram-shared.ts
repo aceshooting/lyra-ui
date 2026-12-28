@@ -586,12 +586,15 @@ export class HistogramDistributionCache {
 /** @internal Shared legend-visibility request forwarding for both histogram variants. */
 export function forwardHistogramLegendRequest(
   event: CustomEvent<LyraChartLegendVisibilityChangeDetail>,
+  /** The element itself: a listener can change what is read again after the request. */
   host: {
     readonly isConnected: boolean;
-    readonly hiddenDatasets: readonly number[] | undefined;
+    readonly hiddenDatasets?: readonly number[] | undefined;
     readonly datasets: readonly LyraChartSeries[];
-    readonly datasetKeys: readonly unknown[] | undefined;
-    readonly hiddenDatasetKeys: readonly unknown[] | undefined;
+    readonly datasetKeys?: readonly unknown[] | undefined;
+    readonly hiddenDatasetKeys?: readonly unknown[] | undefined;
+  },
+  hooks: {
     readonly proposal: (detail: LyraChartLegendVisibilityChangeDetail) => LyraChartLegendVisibilityChangeDetail;
     readonly emit: (detail: LyraChartLegendVisibilityChangeDetail) => CustomEvent;
     readonly active?: () => boolean;
@@ -602,15 +605,15 @@ export function forwardHistogramLegendRequest(
   const datasets = host.datasets;
   const keys = host.datasetKeys;
   const hiddenKeys = host.hiddenDatasetKeys;
-  const detail = host.proposal(event.detail);
-  const proposal = host.emit(detail);
+  const detail = hooks.proposal(event.detail);
+  const proposal = hooks.emit(detail);
   if (
     proposal.defaultPrevented ||
     host.hiddenDatasets !== previous ||
     host.datasets !== datasets ||
     host.datasetKeys !== keys ||
     host.hiddenDatasetKeys !== hiddenKeys ||
-    (host.active && !host.active()) ||
+    (hooks.active && !hooks.active()) ||
     !host.isConnected
   ) {
     event.preventDefault();

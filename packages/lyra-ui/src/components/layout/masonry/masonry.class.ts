@@ -21,10 +21,10 @@ import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import {
   DEFAULT_MASONRY_MIN_COLUMN_WIDTH,
+  computeMasonryLayout,
   normalizeMasonryColumns,
   resolveMasonryColumnCount,
   resolveMasonryColumnWidth,
-  solveMasonryLayout,
   type LyraMasonryColumns,
   type LyraMasonryItemPlacement,
   type LyraMasonryLayoutInput,
@@ -54,12 +54,14 @@ export type {
 
 /** @deprecated Use {@link LyraMasonryColumns}. */
 export type MasonryColumns = LyraMasonryColumns;
-/** @deprecated Use {@link LyraMasonryItemPlacement}. */
-export type MasonryItemPlacement = LyraMasonryItemPlacement;
-/** @deprecated Use {@link LyraMasonryLayoutInput}. */
-export type MasonryLayoutInput = LyraMasonryLayoutInput;
-/** @deprecated Use {@link LyraMasonryLayoutResult}. */
-export type MasonryLayoutResult = LyraMasonryLayoutResult;
+export type {
+  /** @deprecated Use {@link LyraMasonryItemPlacement}. */
+  LyraMasonryItemPlacement as MasonryItemPlacement,
+  /** @deprecated Use {@link LyraMasonryLayoutInput}. */
+  LyraMasonryLayoutInput as MasonryLayoutInput,
+  /** @deprecated Use {@link LyraMasonryLayoutResult}. */
+  LyraMasonryLayoutResult as MasonryLayoutResult,
+};
 /** @deprecated Use {@link LyraMasonryPacking}. */
 export type MasonryPacking = LyraMasonryPacking;
 
@@ -622,7 +624,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
     }
 
     // Phase 4 (Pure Computation): zero DOM access, flat typed buffers.
-    const layout = solveMasonryLayout({
+    const layout = computeMasonryLayout({
       containerWidth,
       columns: colCount,
       minColumnWidth: effectiveMinWidth,
@@ -631,7 +633,7 @@ export class LyraMasonry extends LyraElement<LyraMasonryEventMap> {
       packing: this.packing,
       itemHeights: heights,
       rtl,
-    }, heights.length);
+    });
 
     // Phase 5 (Batch Write): apply GPU-composited transforms and total block-size.
     const stride = layout.columnWidth + columnGap;

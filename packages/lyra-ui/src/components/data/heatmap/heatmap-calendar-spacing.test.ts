@@ -53,7 +53,12 @@ const DEFAULT_GEOMETRY: LyraHeatmapCalendarGeometry = {
 describe('lr-heatmap calendar cell spacing', () => {
   it('keeps the original calendar geometry and pixels while the spacing controls are unset', async () => {
     const el = await calendar();
-    expect([el.cellGapX, el.cellGapY, el.cellRadius]).to.deep.equal([1, 1, 0]);
+    expect([el.cellGapX, el.cellGapY, el.cellRadius]).to.deep.equal([undefined, undefined, undefined]);
+    // Writing back what was read keeps the painted spacing.
+    const { cellGapX, cellGapY, cellRadius } = el;
+    Object.assign(el, { cellGapX, cellGapY, cellRadius });
+    await el.updateComplete;
+    draw(el);
     expect(el.calendarGeometry).to.deep.equal(DEFAULT_GEOMETRY);
     expect(canvasSize(el)).to.deep.equal([28 + 3 * 13, 16 + 7 * 13]);
     // Original 2px separators between columns and rows, square corners.
@@ -80,6 +85,7 @@ describe('lr-heatmap calendar cell spacing', () => {
     expect(el.calendarGeometry).to.include({ cellGapX: 5, cellRadius: 3 });
     el.removeAttribute('cell-gap-x');
     el.removeAttribute('cell-radius');
+    expect([el.cellGapX, el.cellRadius]).to.deep.equal([undefined, undefined]);
     await el.updateComplete;
     draw(el);
     expect(el.calendarGeometry).to.deep.equal(DEFAULT_GEOMETRY);

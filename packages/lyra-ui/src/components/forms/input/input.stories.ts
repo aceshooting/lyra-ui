@@ -229,7 +229,7 @@ export const Sizes: Story = {
   `,
 };
 
-/** Compact action-bearing rows grow to the shared hit floor; large tiers keep their ladder height. */
+/** A clear action keeps every tier at its ladder height: its hit target overhangs the row. */
 export const ActionBearingSizes: Story = {
   render: () => html`
     <div style="display: grid; gap: var(--lr-space-s); max-inline-size: var(--lr-size-24rem)">

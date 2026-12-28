@@ -4,13 +4,6 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-charts-chart-box-plot-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/charts/chart/box-plot.class.js`.
-  `LyraBoxPlotPointDetail {
-    datasetIndex: number;
-    index: number;
-    label: string | undefined;
-    value: LyraBoxPlotSummary | null;
-  }`
-  Import: `@aceshooting/lyra-ui/components/charts/chart/box-plot.class.js`.
   `LyraBoxPlotSeries {
     readonly label: string;
     readonly data: readonly LyraBoxPlotSummary[];
@@ -373,8 +366,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly decimal?: LyraCsvDecimalOption;
     readonly lineEnding?: string;
     readonly standalone?: boolean | undefined;
-  }` — `lr-data-view`'s `exportData()` options: the inherited CSV fields shape CSV text, and
-  `standalone: true` returns the chart's `exportStandaloneSvg()` form instead of its raw SVG.
+  }` — `exportData()` options of `lr-lite-chart` and `lr-data-view`: the inherited CSV fields shape
+  CSV text. SVG is a standalone document by default; `standalone: false` returns the rendered markup.
   The same module exports the shared `LyraChartSnapshotOptions` interface.
   `LyraLiteChartCategoryActivateDetail {
     readonly index: number;

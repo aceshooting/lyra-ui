@@ -16,6 +16,7 @@ import {
   releaseNextSteps,
   releasedPackages,
   releasePreparationSteps,
+  stepHasScript,
 } from './release-prepare.mjs';
 import { validateCompanionPeerBumps, validateUnreleasedSources } from './changeset-release-plan.mjs';
 
@@ -445,6 +446,18 @@ test('release preparation runs every per-package generator in dependency order',
     'build',
     'component-quality',
   ]);
+});
+
+test('release preparation skips only optional scripts that the package does not declare', () => {
+  const packages = [{ name: '@aceshooting/lyra-ide', scripts: { build: 'x' } }];
+  const optional = (name, script) => stepHasScript(['--filter', name, '--if-present', 'run', script], packages);
+  assert.equal(optional('@aceshooting/lyra-ide', 'build'), true);
+  assert.equal(optional('@aceshooting/lyra-ide', 'manifest'), false);
+  assert.throws(() => optional('@aceshooting/typo', 'build'), /unknown package/u);
+  assert.equal(stepHasScript(['--filter', '@aceshooting/lyra-ide', 'run', 'manifest'], packages), true, 'a required script still fails in pnpm');
+  assert.equal(stepHasScript(['scripts/update-readme-status.mjs'], packages), true);
+  const ui = releasePreparationSteps(['@aceshooting/lyra-ui']).filter(([, args]) => args.includes('@aceshooting/lyra-ui') && args.includes('--if-present'));
+  assert.deepEqual(ui.filter(([, args]) => !stepHasScript(args)), [], 'lyra-ui declares every generator');
 });
 
 test('release preparation regenerates the component inventory after the bump stamps deprecation versions', () => {

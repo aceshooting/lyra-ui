@@ -325,7 +325,8 @@ fn round_failure(round: &Round) -> Option<Failure> {
         StopReason::MaxTokens if silent || !round.calls.is_empty() => {
             Some(ErrorCode::TooLong.into())
         }
-        StopReason::Other if silent => Some(ErrorCode::ProviderStream.into()),
+        // Tools were announced but no call arrived.
+        StopReason::Other | StopReason::ToolUse if silent => Some(ErrorCode::ProviderStream.into()),
         _ => None,
     }
 }

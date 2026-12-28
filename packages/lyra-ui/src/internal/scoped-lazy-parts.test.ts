@@ -4,6 +4,7 @@ import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
 import { createScopedRegistry, supportsScopedRegistries, type LyraScopedAcceptedConstructor } from '../utilities/scoped-registry.js';
 import { LyraMarkdown } from '../components/conversation/markdown/markdown.class.js';
 import { LyraMessageParts } from '../components/conversation/message-parts/message-parts.class.js';
+import { LyraButton } from '../components/forms/button/button.class.js';
 import { LyraIconButton } from '../components/forms/icon-button/icon-button.class.js';
 import { LyraMenuItem } from '../components/layout/menu/menu-item.class.js';
 import { LyraMenu } from '../components/layout/menu/menu.class.js';
@@ -22,6 +23,8 @@ import { LyraTreeItem } from '../components/data/tree/tree-item.class.js';
 import { LyraToast } from '../components/overlays/toast/toast.class.js';
 import { LyraToastItem } from '../components/overlays/toast/toast-item.class.js';
 import { LyraDiffView } from '../components/utility/diff-view/diff-view.class.js';
+import { LyraSegmented } from '../components/layout/segmented/segmented.class.js';
+import { LyraStylePanel } from '../components/utility/style-panel/style-panel.class.js';
 import { LyraJsonViewer } from '../components/utility/json-viewer/json-viewer.class.js';
 
 type Definitions = Readonly<Record<string, LyraScopedAcceptedConstructor>>;
@@ -63,6 +66,14 @@ describe('parts that load on first use, in a scoped registry', () => {
     expect(el.shadowRoot!.querySelectorAll('lr-thinking-panel').length).to.equal(1);
     expect(el.shadowRoot!.querySelectorAll('span[aria-busy], .source').length).to.equal(0);
     expect(errors.length).to.equal(0);
+  }));
+
+  it('focuses the first control of the style panel at once', () => inScope<LyraStylePanel>({
+    'lr-style-panel': LyraStylePanel, 'lr-segmented': LyraSegmented, 'lr-button': LyraButton,
+  }, 'lr-style-panel', { axes: 'mode' }, async (el) => {
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="mode"]')?.shadowRoot?.querySelector('[role="radio"], button'), 'the mode control');
+    el.focus();
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('mode');
   }));
 
   it('windows a long JSON document with the list of the scope', () => inScope<LyraJsonViewer>({

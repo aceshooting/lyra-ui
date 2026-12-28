@@ -894,3 +894,24 @@ describe('lr-app-rail header suppression, peek radius, and forced-colors cues', 
     }
   });
 });
+
+it('announces the mode it shows when forceMode replaces the breakpoint mode before the first render', async () => {
+  const saved = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('960px'), media: query,
+    addEventListener: () => {}, removeEventListener: () => {},
+  } as unknown as MediaQueryList)) as typeof window.matchMedia;
+  const el = document.createElement('lr-app-rail');
+  const modes: string[] = [];
+  el.addEventListener('lr-mode-change', event => modes.push(event.detail.mode));
+  try {
+    document.body.append(el);
+    expect(el.mode).to.equal('icon-only');
+    el.forceMode = 'full';
+    await el.updateComplete;
+    expect([el.mode, el.getAttribute('mode'), modes.at(-1)]).to.deep.equal(['full', 'full', 'full']);
+  } finally {
+    el.remove();
+    window.matchMedia = saved;
+  }
+});

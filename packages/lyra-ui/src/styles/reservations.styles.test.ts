@@ -28,6 +28,15 @@ describe('reservationStyles', () => {
     ).to.be.closeTo(280, 2);
   });
 
+  it('leaves an undefined element of another library alone, whatever utility classes it has', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const root = host.attachShadow({ mode: 'open' });
+    root.adoptedStyleSheets = [reservationStyles.styleSheet!];
+    root.innerHTML = '<p>Text <vendor-chip class="lr-text-quiet">chip</vendor-chip> <lr-tree></lr-tree></p>';
+    const display = (name: string) => getComputedStyle(root.querySelector(name)!).display;
+    expect([display('vendor-chip'), display('lr-tree')]).to.deep.equal(['inline', 'block']);
+  });
+
   it('is inert for a defined element inside the same shadow root', async () => {
     const host = await fixture<HTMLElement>(html`<div></div>`);
     const root = host.attachShadow({ mode: 'open' });

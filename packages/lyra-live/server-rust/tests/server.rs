@@ -1229,3 +1229,20 @@ async fn file_store_skips_corrupt_files_in_list_and_blocks_mixed_modes_atomicall
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn a_refused_turn_does_not_move_its_conversation_in_the_list() {
+    let memory = Arc::new(MemoryStore::new(10));
+    let server = answering()
+        .store(memory.clone())
+        .transcripts(memory)
+        .build()
+        .unwrap();
+    for _ in 0..2 {
+        events(ask(&server, None, json!({})).await).await;
+    }
+    let before = listed(&server, None).await;
+    let body = json!({ "conversationId": before[1], "model": "unknown" });
+    assert_eq!(ask(&server, None, body).await.status(), 400);
+    assert_eq!(listed(&server, None).await, before);
+}

@@ -217,6 +217,15 @@ describe('lr-video coverage gap-filling', () => {
       await aTimeout(0);
       parent.append(el);
       await waitUntil(() => calls === 2, 'reconnecting did not reload thumbnails');
+      el.remove();
+      await aTimeout(0);
+      el.thumbnails = 'https://example.test/changed.vtt';
+      await el.updateComplete;
+      await aTimeout(0);
+      expect(calls).to.equal(2);
+      parent.append(el);
+      await aTimeout(0);
+      expect(calls, 'a deferred URL change and reconnect start one request').to.equal(3);
     } finally {
       window.fetch = originalFetch;
     }

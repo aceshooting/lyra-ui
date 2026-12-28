@@ -283,3 +283,32 @@ describe('lr-timeline scale and collision regression', () => {
     expect(rect(b!).left).to.be.greaterThan(rect(a!).left + 4);
   });
 });
+
+describe('lr-timeline tokens on parts', () => {
+  for (const [orientation, padding, margin] of [
+    ['vertical', 'padding-block-end', 'margin-block-start'], ['horizontal', 'padding-inline-end', 'margin-inline-start'],
+  ] as const) {
+    it(`reads sizes, gaps and variant colors where a ${orientation} item paints them`, async () => {
+      const host = await fixture<HTMLElement>(html`<div></div>`);
+      host.innerHTML = `<style>
+          .tokens::part(marker) { --lr-timeline-marker-size: 24px; --lr-timeline-icon-marker-size: 36px; --lr-timeline-marker-neutral-color: rgb(1, 2, 3); --lr-timeline-marker-brand-color: rgb(4, 5, 6); }
+          .tokens::part(content) { --lr-timeline-gap: 41px; }
+          .tokens::part(rail) { --lr-timeline-connector-gap: 7px; }
+          lr-timeline::part(base) { --lr-timeline-gap: 33px; }
+        </style><lr-timeline orientation="${orientation}">
+        <lr-timeline-item class="tokens">Plain</lr-timeline-item>
+        <lr-timeline-item class="tokens" variant="brand"><i slot="icon">*</i>Icon</lr-timeline-item>
+        <lr-timeline-item>Default</lr-timeline-item></lr-timeline>`;
+      const el = host.querySelector('lr-timeline')!;
+      for (const item of items(el)) await item.updateComplete;
+      await twoFrames();
+      const [plain, icon, other] = items(el);
+      const style = (item: LyraTimelineItem, selector: string, name: string) => getComputedStyle(parts(item, selector)).getPropertyValue(name);
+      expect([style(plain!, '[part="marker"]', 'inline-size'), style(icon!, '[part="marker"]', 'inline-size')]).to.deep.equal(['24px', '36px']);
+      expect(style(plain!, '[part="marker"]', 'background-color')).to.equal('rgb(1, 2, 3)');
+      expect(style(icon!, '[part="marker"]', 'color')).to.equal('rgb(4, 5, 6)');
+      expect([style(plain!, '[part="content"]', padding), style(other!, '[part="content"]', padding)]).to.deep.equal(['41px', '33px']);
+      expect(style(plain!, '[part~="rail"]', margin)).to.equal('7px');
+    });
+  }
+});

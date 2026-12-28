@@ -43,6 +43,14 @@ describe('lr-live-chat layout', () => {
   before(loadDeferredParts);
   afterEach(() => createKeyStorage({ namespace: NAMESPACE }).forget('openai'));
 
+  it('takes the composer radius on the composer part', async () => {
+    const root = await fixture<HTMLElement>(html`<div><style>.themed::part(composer) { --lr-live-chat-composer-radius: 7px; }</style>
+      <lr-live-chat class="themed" .transport=${fakeTransport({ turns: [] })}></lr-live-chat></div>`);
+    const element = root.querySelector<LyraLiveChatElement>('lr-live-chat')!;
+    await waitFor(element, '[part~="composer"]');
+    expect(getComputedStyle(shadow(element, '[part~="composer"]')!).getPropertyValue('--lr-chat-composer-radius').trim()).to.equal('7px');
+  });
+
   it('puts the mode switch in the top row beside New conversation and switches modes', async () => {
     const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .modes=${['scripted', 'server']} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns: [] })}></lr-live-chat>`);
     await waitFor(element, '[part~="header"] [data-control="mode"]');

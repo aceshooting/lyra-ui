@@ -225,6 +225,98 @@ test('shadowDom axe remains tied to its exact populated instance', () => {
   assert.deepEqual(evaluate([component('lr-a')], [], source).failures, []);
 });
 
+test('a direct fixture and its helpers qualify the root alone, even after show()', () => {
+  const markup = '<lr-group><lr-tab>General</lr-tab><lr-page>Body</lr-page></lr-group>';
+  for (const expression of ['fixture(html`' + markup + '`)', 'fixture(group())', 'mount()']) {
+    const source = `const group = () => html\`${markup}\`;
+      const mount = () => fixture(html\`${markup}\`);
+      it('shows the tab', async () => {
+        const el = await ${expression};
+        el.show('general');
+        await expect(el).to.be.accessible();
+      });`;
+    assert.equal(axeEvidenceForTag({ source, tag: 'lr-group' }).length, 1, expression);
+    for (const tag of ['lr-tab', 'lr-page']) assert.deepEqual(axeEvidenceForTag({ source, tag }), [], expression);
+  }
+});
+
+test('markup text cannot name an unrelated fixture helper', () => {
+  const source = `const input = () => html\`<lr-input value="A"></lr-input>\`;
+    it('checks a number', async () => {
+      const el = await fixture(html\`<lr-number-input value="5"></lr-number-input>\`);
+      await expect(el).to.be.accessible();
+    });`;
+  assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-input' }), []);
+  assert.equal(axeEvidenceForTag({ source, tag: 'lr-number-input' }).length, 1);
+});
+
+test('a helper that returns a queried child preserves its own markup', () => {
+  for (const [result, binding] of [
+    ["return wrapper.querySelector('lr-a');", 'el'],
+    ['return child;', 'el'],
+    ['return { child, wrapper };', '{ child }'],
+    ["return { other: wrapper.querySelector('lr-b'), child: wrapper.querySelector('lr-a') };", '{ child }'],
+  ]) {
+    const source = `async function setup() {
+      const wrapper = await fixture(html\`<div><lr-b open>Other</lr-b><lr-a>Content</lr-a></div>\`);
+      const child = wrapper.querySelector('lr-a')!;
+      ${result}
+    }
+    it('checks one child', async () => {
+      const ${binding} = await setup();
+      await expect(${binding === 'el' ? 'el' : 'child'}).to.be.accessible();
+    });`;
+    assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-a' }).map((entry) => entry.state), ['populated'], result);
+    assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-b' }), [], result);
+  }
+});
+
+test('returned elements keep their own setup mutations and ignore helper defaults', () => {
+  for (const [factory, state] of [
+    [`const setup = (text = '<span>Other</span>') => fixture('<lr-a>Content</lr-a>');`, 'populated'],
+    [`async function setup() {
+      const wrapper = await fixture('<div><lr-a></lr-a></div>');
+      const node = wrapper.querySelector('lr-a');
+      node.src = 'icon.svg';
+      return node;
+    }`, 'populated'],
+    [`async function setup() {
+      const wrapper = await fixture('<div></div>');
+      const node = document.createElement('lr-a');
+      node.setAttribute('src', 'shape.obj');
+      wrapper.append(node);
+      return node;
+    }`, 'populated'],
+    [`async function setup() {
+      const wrapper = await fixture('<div><lr-a></lr-a></div>');
+      const node = wrapper.querySelector('lr-a');
+      wrapper.src = 'icon.svg';
+      return node;
+    }`, 'default'],
+  ]) {
+    const source = `${factory}
+    it('checks one element', async () => {
+      const el = await setup();
+      await expect(el).to.be.accessible();
+    });`;
+    assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-a' }).map((entry) => entry.state), [state], factory);
+  }
+});
+
+test('only an omitted template argument can prove the default fixture', () => {
+  for (const [argument, expected] of [['', ['populated']], ["'<lr-b>Replacement</lr-b>'", []]]) {
+    const source = `async function setup(markup = html\`<lr-a>Content</lr-a>\`) {
+      const el = await fixture<LyraA>(markup);
+      return el;
+    }
+    it('checks one element', async () => {
+      const el = await setup(${argument});
+      await expect(el).to.be.accessible();
+    });`;
+    assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-a' }).map((entry) => entry.state), expected, argument);
+  }
+});
+
 test('a wrapper query proves the exact child instance instead of qualifying the wrapper', () => {
   const source = `it('is accessible with content', async () => {
     const wrapper = await fixture(html\`<div><lr-a>Content</lr-a></div>\`);
@@ -232,6 +324,30 @@ test('a wrapper query proves the exact child instance instead of qualifying the 
     await expect(el).to.be.accessible();
   });`;
   assert.deepEqual(evaluate([component('lr-a')], [], source).failures, []);
+});
+
+test('a selected child keeps its own nested content without qualifying a sibling or descendant', () => {
+  const source = `it('is accessible', async () => {
+    const wrapper = await fixture(html\`<div><lr-a id="empty"></lr-a>
+      <lr-a id="full"><lr-b>Clip</lr-b></lr-a></div>\`);
+    await expect(wrapper.querySelector('#full')).to.be.accessible();
+    await expect(wrapper.querySelector('#empty')).to.be.accessible();
+  });`;
+  const states = (tag) => axeEvidenceForTag({ source, tag }).map(({ state }) => state);
+  assert.deepEqual(states('lr-a'), ['populated', 'default']);
+  assert.deepEqual(states('lr-b'), []);
+});
+
+test('quoted values and expression bodies in a fixture do not supply sibling elements', () => {
+  for (const binding of ['value="<lr-b>Text</lr-b>"', ".trace=${'at <lr-b> (file:1)'}", '.value=${render<Item>(item)}']) {
+    const source = `it('is accessible', async () => {
+      const wrapper = await fixture(html\`<div><lr-a ${binding}></lr-a></div>\`);
+      await expect(wrapper.querySelector('lr-a')).to.be.accessible();
+      await expect(wrapper.querySelector('lr-b')).to.be.accessible();
+    });`;
+    assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-a' }).map(({ state }) => state), ['populated'], binding);
+    assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-b' }), [], binding);
+  }
 });
 
 test('a wrapper query for another element does not qualify a tag beside or below it', () => {
@@ -282,6 +398,11 @@ test('a class, id or attribute selector credits only the first element that carr
       await expect(target).to.be.accessible();
     });`, file: 'x.test.ts', tag,
   }).length);
+  const rows = '<lr-a class="row">A</lr-a><lr-b class="row active" id="second" name="user">B</lr-b>';
+  for (const selector of ['.row.active', '.active.row', '.row#second', 'lr-b.row[name="user"]']) {
+    assert.deepEqual(selected(selector, rows), ['lr-b'], selector);
+  }
+  for (const selector of ['lr-a.active', '.row:unknown', '.row[missing]']) assert.deepEqual(selected(selector, rows), []);
   assert.deepEqual(selected('lr-b', '<lr-a></lr-a><lr-b></lr-b>'), ['lr-b']);
   assert.deepEqual(selected('.row', '<lr-a id="row"></lr-a><lr-b class="row"></lr-b>'), ['lr-b'], 'an id is not a class');
   assert.deepEqual(selected('#row', '<lr-a class="row"></lr-a><lr-b id="row"></lr-b>'), ['lr-b'], 'a class is not an id');
@@ -464,4 +585,62 @@ test('real chart-style same-instance evidence reports the populated state', () =
     target: 'el',
     state: 'populated',
   }]);
+});
+
+test('only active accessibility cases supply evidence', () => {
+  const active = "it('accessible', async () => { const el = await fixture('<lr-a>Text</lr-a>'); await expect(el).to.be.accessible(); });";
+  for (const source of [active.replace('it(', 'it.skip('), active.replace('it(', 'test.skip('),
+    `describe.skip('pending', () => { ${active} });`]) {
+    assert.equal(evaluate([component('lr-a')], [], source).failures.length, 1);
+    assert.deepEqual(evaluate([component('lr-a')], [], source + active).failures, []);
+  }
+});
+
+test('each assertion uses only the target state reached before it', () => {
+  const states = (body, markup = '') => axeEvidenceForTag({
+    source: `it('is accessible', async () => {
+      const el = await fixture(html\`<lr-a ${markup}></lr-a>\`);
+      const other = await fixture('<lr-a></lr-a>');
+      ${body}
+      await expect(el).to.be.accessible();
+    });`, file: 'x.test.ts', tag: 'lr-a',
+  }).map(({ state }) => state);
+  for (const action of ['other.open = true;', 'other.setAttribute("open", "");', 'other.show();',
+    'el.open = false;', 'el.open === true;', 'const sample = "el.open = true";']) {
+    assert.deepEqual(states(action), ['default'], action);
+  }
+  for (const markup of ['.open=${false}', '?open=${false}']) assert.deepEqual(states('', markup), ['default']);
+  assert.deepEqual(states('', 'aria-label="Tap to open menu"'), ['default']);
+  assert.deepEqual(states('el.open = false;', 'open'), ['default']);
+  assert.deepEqual(states('el.show(); el.hide();'), ['default']);
+  assert.deepEqual(states('el.setAttribute("open", "");'), ['open']);
+  assert.deepEqual(states('await expect(el).to.be.accessible(); el.open = true;'), ['default', 'open']);
+});
+
+test('wrapper state belongs to the selected instance, even among identical tag names', () => {
+  for (const expression of ['target', 'wrapper.querySelector(".row.active")']) {
+    const source = `it('is accessible', async () => {
+      const wrapper = await fixture(html\`<div><lr-b open>Text</lr-b><lr-a class="row">Text</lr-a>
+        <lr-a class="row active"></lr-a><lr-a .items=\${[1]}></lr-a></div>\`);
+      const target = wrapper.querySelector(".row.active");
+      await expect(${expression}).to.be.accessible();
+    });`;
+    assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-a' }).map(({ state }) => state), ['default']);
+  }
+});
+
+test('a fixture helper must populate its returned instance', () => {
+  for (const [receiver, state] of [['node', 'populated'], ['other', 'default']]) {
+    const source = `async function setup() {
+      const node = await fixture('<lr-a></lr-a>');
+      const other = await fixture('<lr-a></lr-a>');
+      ${receiver}.items = [1];
+      return node;
+    }
+    it('is accessible', async () => {
+      const el = await setup();
+      await expect(el).to.be.accessible();
+    });`;
+    assert.deepEqual(axeEvidenceForTag({ source, tag: 'lr-a' }).map((entry) => entry.state), [state]);
+  }
 });

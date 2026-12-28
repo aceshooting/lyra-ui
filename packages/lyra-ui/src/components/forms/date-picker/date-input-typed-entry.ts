@@ -120,7 +120,7 @@ export class DateInputTypedEntry {
     return false;
   }
 
-  /** Clear the value (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */
+  /** Clear the value (`input`, `lr-input`, `change`, `lr-change`, `lr-clear`); inert while blank, disabled or readonly. */
   clear(): void {
     if (!this.host.value || this.hooks.isDisabled() || this.host.readonly) return;
     // Clearing counts as interaction so required errors appear before blur.
@@ -270,11 +270,14 @@ export class DateInputTypedEntry {
     if (this.hooks.isDisabled() || this.host.readonly) return;
     const picker = event.target as LyraDatePicker;
     const previousValue = this.previousCalendarValue ?? this.host.value;
+    // The picker sends `input` first; a listener that wrote another value then has cleared this record.
+    if (this.previousCalendarValue !== undefined) {
+      this.typedDraft = null;
+      this.hooks.replaceValue(picker.value);
+      this.hooks.setAppliedPreset(picker.appliedPreset);
+    }
     this.previousCalendarValue = undefined;
-    this.typedDraft = null;
-    this.hooks.replaceValue(picker.value);
-    this.hooks.setAppliedPreset(picker.appliedPreset);
-    const value = this.host.value;
+    const { value } = picker;
     relayNativeEvent(this.host, event);
     this.hooks.emitChange({ value, previousValue });
     // Picker change finalizes a single date or the second range endpoint.

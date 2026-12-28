@@ -145,8 +145,7 @@ export const MultipleSelection: Story = {
   `,
 };
 
-/** Invalid duplicate data ids remain visible for diagnosis, but only their first depth-first
- * occurrence owns the public identity; later rows fail closed as disabled. */
+/** In `data`, the first valid row with an id wins; later rows with the same id are left out. */
 export const InvalidDuplicateIds: Story = {
   render: () => html`
     <lr-tree

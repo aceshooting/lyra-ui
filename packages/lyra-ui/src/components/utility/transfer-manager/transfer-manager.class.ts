@@ -24,7 +24,7 @@ import type { LyraPaginationChangeDetail } from '../../data/pagination/paginatio
 import { rowFocusTarget, safeAction, staticFocusTarget, TransferRowFocusController } from './transfer-manager-focus.js';
 import {
   canTransferRowAction, eligibleTransferIds, isTransferRowActionEnabled, normalizeTransfers, sampleTransfers, totalTransferMetrics,
-  transferMetrics, type LyraTransfer, type LyraTransferCustomAction, type LyraTransferCustomActionDetail,
+  transferMetrics, wholeProgress, type LyraTransfer, type LyraTransferCustomAction, type LyraTransferCustomActionDetail,
   type TransferBulkAction, type TransferMetrics, type TransferSample,
 } from './transfer-manager-metrics.js';
 import { styles } from './transfer-manager.styles.js';
@@ -388,8 +388,8 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     for (const row of this.rows) {
       if (row.announce === false) continue;
       const before = previous.get(row.id);
-      // A finished row whose own status text changes reads differently, so it is announced again.
-      if (before?.status === row.status && (row.statusText === undefined || before.statusText === row.statusText)) continue;
+      // A finished row whose own status text changes or goes away reads differently, so it is announced again.
+      if (before?.status === row.status && before.statusText === row.statusText) continue;
       const politeness = row.status === 'error' ? 'assertive'
         : row.status === 'done' || (row.announce && before) ? 'polite' : undefined;
       if (!politeness) continue;
@@ -638,9 +638,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     // Failed and cancelled rows leave the aggregate, so a queue of only those has no percentage.
     const measured = this.hasMeasuredRows;
     if (this.collapsed) this.renderedRowIds = [];
-    const percent = this.summary.progress === undefined || !measured ? undefined
-      // Round down so an unfinished queue never reads 100 %.
-      : this.formatLocaleNumber(Math.floor(this.summary.progress) / 100, { style: 'percent', maximumFractionDigits: 0 });
+    const whole = measured ? wholeProgress(this.summary) : undefined;
+    const percent = whole === undefined ? undefined
+      : this.formatLocaleNumber(whole / 100, { style: 'percent', maximumFractionDigits: 0 });
     const action = this.collapsed ? this.localize('expand') : this.localize('collapse');
     return html`<section part="base" aria-label=${label}><div part="header"><button part="disclosure" type="button" aria-expanded=${String(!this.collapsed)}
       aria-controls="panel" aria-description=${action}

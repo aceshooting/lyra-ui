@@ -1144,8 +1144,9 @@ particular country. Representative language mappings also include `lb` (Luxembou
   }`
   Selection identifies the admitted hotspot and its row in the viewer's current hotspot data.
 
-- **`components-media-session-contracts`** — Opt-in Media Session API configuration shared by `<lr-av-player>`, `<lr-video>`, and `<lr-video-playlist>`.
-  Import types from `@aceshooting/lyra-ui/components/lr-av-player.js`,
+- **`components-media-session-contracts`** — Opt-in Media Session API configuration shared by `<lr-audio-player>`, `<lr-av-player>`, `<lr-video>`, and `<lr-video-playlist>`.
+  Import types from `@aceshooting/lyra-ui/components/lr-audio-player.js`,
+  `@aceshooting/lyra-ui/components/lr-av-player.js`,
   `@aceshooting/lyra-ui/components/lr-video.js`, or
   `@aceshooting/lyra-ui/components/lr-video-playlist.js`.
   `LyraMediaSessionArtwork {

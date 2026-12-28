@@ -1,9 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import '../../lr-toggle-group.js';
-import '../../lr-toggle.js';
-import type { LyraToggleGroup } from './toggle-group.class.js';
-import type { LyraToggle } from '../toggle/toggle.class.js';
+import { LyraToggleGroup } from '../../lr-toggle-group.js';
+import { LyraToggle } from '../../lr-toggle.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../../../utilities/scoped-registry.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const control = (toggle: LyraToggle): HTMLButtonElement | null =>
@@ -15,6 +14,27 @@ const zeroStops = (group: LyraToggleGroup): string[] =>
     .map((toggle) => toggle.value);
 
 describe('lr-toggle-group non-toggle content', () => {
+  it('waits once for the missing scoped definition even when the page already defines toggles', async function () {
+    if (!supportsScopedRegistries()) this.skip();
+    const scope = createScopedRegistry({ 'lr-toggle-group': LyraToggleGroup });
+    const root = scope.attachShadow(await fixture<HTMLElement>(html`<div></div>`));
+    const waits: string[] = [];
+    const whenDefined = scope.registry.whenDefined.bind(scope.registry);
+    scope.registry.whenDefined = (name) => {
+      waits.push(name);
+      return whenDefined(name);
+    };
+    root.innerHTML = '<lr-toggle-group label="Format"><lr-toggle value="a">A</lr-toggle><lr-toggle value="b">B</lr-toggle></lr-toggle-group>';
+    const group = root.querySelector<LyraToggleGroup>('lr-toggle-group')!;
+    group.value = ['b'];
+    // Resolve before yielding to a new task, even if a page-registry retry loop regresses.
+    await group.updateComplete;
+    scope.define('lr-toggle', LyraToggle);
+    await whenDefined('lr-toggle');
+    expect(waits).to.deep.equal(['lr-toggle']);
+    expect([...group.value]).to.deep.equal(['b']);
+  });
+
   it('ignores keyboard and pointer interaction on a non-toggle child', async () => {
     const group = await fixture<LyraToggleGroup>(html`<lr-toggle-group label="Format">
       <lr-toggle value="a">A</lr-toggle>

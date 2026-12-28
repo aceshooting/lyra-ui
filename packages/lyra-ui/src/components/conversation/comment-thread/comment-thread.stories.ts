@@ -66,6 +66,18 @@ export const Resolved: StoryObj = {
   `,
 };
 
+/** Asks before a comment is deleted; "Cancel" keeps it. */
+export const ConfirmDelete: StoryObj = {
+  render: () => html`
+    <lr-comment-thread
+      .comments=${sampleComments.map((comment) => ({ ...comment, deletable: true }))}
+      @lr-comment-delete-request=${(event: Event) => {
+        if (!window.confirm('Delete this comment?')) event.preventDefault();
+      }}
+    ></lr-comment-thread>
+  `,
+};
+
 export const Empty: StoryObj = {
   render: () => html`
     <lr-comment-thread placeholder="Start a review thread…"></lr-comment-thread>

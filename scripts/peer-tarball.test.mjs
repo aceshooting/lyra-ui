@@ -155,6 +155,7 @@ test('rejects portable tar ambiguities, collisions, malformed boundaries, and he
     [{ name: 'package/dist/caf\u00e9.js', body: 'a' }, { name: 'package/dist/cafe\u0301.js', body: 'b' }],
     [{ name: 'package/dist/file', body: 'a' }, { name: 'package/dist/file/child.js', body: 'b' }],
     [{ name: 'package/dist/file/child.js', body: 'a' }, { name: 'package/dist/file', body: 'b' }],
+    [{ name: 'package/dist/deep/er/child.js', body: 'a' }, { name: 'package/dist/Deep', body: 'b' }],
     [{ name: 'package/dist/name.', body: 'a' }],
     [{ name: 'package/dist/name ', body: 'a' }],
     [{ name: 'package/CON', body: 'a' }],
@@ -477,6 +478,15 @@ test('binds npm and pnpm consumer locks to the exact loopback URL and SHA-512 ta
       description,
     );
   };
+  const lyraSnapshot = `  ${quoteYamlKey(contextualSnapshotKey)}:`;
+  const snapshotStart = realisticPnpmLock.indexOf(`${lyraSnapshot}\n    optionalDependencies:`);
+  assert.ok(snapshotStart > 0);
+  assert.throws(() => verifyPnpmConsumerTarballLock(
+    `${realisticPnpmLock.slice(0, snapshotStart)}${lyraSnapshot} {}\n${realisticPnpmLock.slice(realisticPnpmLock.indexOf('\n\n', snapshotStart) + 1)}`,
+    tarballUrl,
+    stagedWithManifest,
+    { authority: authorityFixture(), profile: { versions: profileVersions } },
+  ), /records none of the profile peers/u);
   for (const [name, version] of Object.entries(profileVersions)) {
     const resolution = peerLockResolution(name, version, profileVersions);
     const importerBlock = [

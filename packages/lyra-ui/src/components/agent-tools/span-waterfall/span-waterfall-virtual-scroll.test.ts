@@ -96,3 +96,18 @@ describe('lr-span-waterfall virtual rows', () => {
     expect(rows(el)).to.be.lessThan(100);
   });
 });
+
+it('fills a scroll box that is tall, already scrolled or resized before any scroll event', async () => {
+  const box = await fixture<HTMLElement>(html`<div style="block-size: 2400px; overflow: auto"></div>`);
+  const el = document.createElement('lr-span-waterfall') as LyraSpanWaterfall;
+  el.maxNodes = 5_000;
+  el.spans = spans(1_500);
+  box.append(el);
+  const filled = (): boolean => {
+    const bottom = box.getBoundingClientRect().top + box.clientHeight;
+    return [...el.shadowRoot!.querySelectorAll('[part="row"]')].some((row) => row.getBoundingClientRect().bottom >= bottom);
+  };
+  await waitUntil(filled, 'the tall box is filled');
+  box.style.blockSize = '4000px';
+  await waitUntil(filled, 'the enlarged box is filled');
+});

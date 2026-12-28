@@ -7,6 +7,7 @@
  */
 import { validateView } from '@aceshooting/lyra-gen/runtime.js';
 import type { LiveConnector } from './connector.js';
+import { claimConversation, type ConversationClaim } from './conversation-claims.js';
 import { renderDashboardTool, type DashboardToolResult } from './dashboard-tools.js';
 import { validateHistoryRecord, type HistoryRecord, type LiveOwner, type LiveOwnerScope } from './history.js';
 import { runAgentTurn } from './loop.js';
@@ -106,12 +107,14 @@ export interface TurnExtras {
   /** The caller's scope for `transcripts`, with an `identify` hook. */
   scope?: LiveOwnerScope;
   serverTools?: boolean;
+  /** The claim on a stateful conversation; given back when the turn is stored. */
+  claim?: ConversationClaim;
   /** The limiter's release; called once when the stream ends. */
   release?: () => void;
 }
 
 /** Store the turn's record; true when stored. Host failures here never reach the client. */
-async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: string, trace: TurnTrace, report: LiveTurnReport): Promise<boolean> {
+async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: string, trace: TurnTrace, report: LiveTurnReport, claimed: (work: Promise<void>) => Promise<void>): Promise<boolean> {
   const { store } = settings.options;
   if (store) {
     const ok = report.outcome === 'ok';
@@ -137,7 +140,7 @@ async function storeTurn(settings: HandlerSettings, chat: ChatRequest, turnId: s
     });
     if (!record) return false;
     try {
-      await askStore(() => store.append(record, report.owner === undefined ? {} : { owner: report.owner }));
+      await askStore(() => claimed(store.append(record, report.owner === undefined ? {} : { owner: report.owner })));
       return true;
     } catch {
       // Reported to the client as done.saved false; the cause is the host's to observe.
@@ -174,6 +177,8 @@ function reportTurn(settings: HandlerSettings, report: LiveTurnReport): void {
 /** The NDJSON body of one turn: `start`, the loop's events (plus `dashboard`), then `done` or `error`. */
 export function turnStream(settings: HandlerSettings, request: Request, chat: ChatRequest, extras: TurnExtras = {}): ReadableStream<Uint8Array> {
   const { context, owner, scope } = extras;
+  let { claim } = extras;
+  const claimed = <T>(work: Promise<T>): Promise<T> => claim?.during(work) ?? work;
   const abort = new AbortController();
   let timedOut = false;
   let open = true;
@@ -231,11 +236,13 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
         if (transcripts && chat.isNew) {
           // The client keeps the id from `start`, so it must load even when this first turn fails or is stopped.
           try {
-            await askStore(() => transcripts.save(chat.conversationId, { history: [], revision: 0 }, scope));
+            await askStore(() => claimed(transcripts.save(chat.conversationId, { history: [], revision: 0 }, scope)));
           } catch {
             // The save at the end of the turn decides whether a failing store ends it. It uses a new id, as
             // this empty save may still arrive and would replace the finished conversation.
             chat.conversationId = crypto.randomUUID();
+            claim?.release();
+            claim = await claimConversation(settings, chat.conversationId, scope);
           }
         }
         emit({ type: 'start', conversationId: chat.conversationId, turnId });
@@ -332,7 +339,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
         if (done && !fitsLine(encodeNdjson(done))) fail('too-large');
         if (done && transcripts) {
           try {
-            await askStore(() => transcripts.save(chat.conversationId, { history: result.history, revision }, scope));
+            await askStore(() => claimed(transcripts.save(chat.conversationId, { history: result.history, revision }, scope)));
           } catch {
             fail('failed');
           }
@@ -353,7 +360,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           ...(result.refusalCategory === undefined ? {} : { refusalCategory: result.refusalCategory }),
         };
         // Stored before done, so done.saved is true only for a record the store accepted.
-        const saved = await storeTurn(settings, chat, turnId, trace, report);
+        const saved = await storeTurn(settings, chat, turnId, trace, report, claimed);
         if (done) emit({ ...done, ...(store ? { saved } : {}) });
         reportTurn(settings, report);
       };
@@ -362,6 +369,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
         .finally(() => {
           clearTimeout(timer);
           clearTimeout(idle);
+          claim?.release();
           extras.release?.();
           request.signal.removeEventListener('abort', stop);
           if (open) {

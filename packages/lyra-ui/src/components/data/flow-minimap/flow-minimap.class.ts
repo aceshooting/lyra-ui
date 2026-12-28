@@ -621,7 +621,7 @@ export class LyraFlowMinimap extends LyraElement {
     const dx = e.clientX - drag.startClientX, dy = e.clientY - drag.startClientY;
     const dxContent = drag.inverse.a * dx + drag.inverse.c * dy;
     const dyContent = drag.inverse.b * dx + drag.inverse.d * dy;
-    if (dxContent === 0 && dyContent === 0) return;
+    if (!drag.moved && dxContent === 0 && dyContent === 0) return;
     drag.moved = true;
     drag.latestViewport = {
       x: drag.startViewport.x - dxContent * drag.startViewport.zoom,

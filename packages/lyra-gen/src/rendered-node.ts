@@ -60,13 +60,15 @@ export function assignProperties(record: RenderedNode): void {
     if (span === 2 || span === 'full') element.dataset['genPanelSpan'] = String(span);
     else delete element.dataset['genPanelSpan'];
   }
+  const initial = definition.initialProperties;
+  const initialChanged = initial?.some(name => Object.hasOwn(values, name)
+    ? !(record.initialApplied?.has(name) && jsonEqual(record.initialApplied.get(name), values[name]))
+    : assigned.has(name));
   for (const name of assigned) if (!Object.hasOwn(values, name)) {
     target[elementProperty(definition, name)] = defaults.get(name);
     assigned.delete(name);
     record.initialApplied?.delete(name);
   }
-  const initial = definition.initialProperties;
-  const initialChanged = initial?.some(name => Object.hasOwn(values, name) && !(record.initialApplied?.has(name) && jsonEqual(record.initialApplied.get(name), values[name])));
   const kept = record.readerChanged;
   if (kept?.size && [...kept].some(([name, { binding, authored }]) => Object.hasOwn(node.bindings ?? {}, binding) || !Object.hasOwn(values, name) || !jsonEqual(authored, values[name]))) kept.clear();
   for (const [name, value] of Object.entries(values)) {

@@ -1179,7 +1179,7 @@
       "themeInput": "--lr-theme-duration-icon"
     },
     "--lr-easing-emphasized": {
-      "type": "dimension",
+      "type": "string",
       "group": "motion",
       "scope": "shared",
       "description": "Canonical shared component token for easing emphasized.",
@@ -5884,7 +5884,7 @@
       }
     },
     "--lr-theme-easing-emphasized": {
-      "type": "dimension",
+      "type": "string",
       "group": "motion",
       "scope": "theme-input",
       "description": "Application theme input for --lr-easing-emphasized.",

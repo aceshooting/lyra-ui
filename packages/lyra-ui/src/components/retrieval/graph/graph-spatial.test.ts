@@ -8,6 +8,7 @@ import {
   panGraphCamera,
   type SpatialWorldNode,
 } from './graph-spatial.js';
+import { graphWebglCamera } from './graph-spatial-model.js';
 
 const camera = { yaw: 0, pitch: 0, distance: 300, target: { x: 0, y: 0, z: 0 } };
 const viewport = { width: 600, height: 400 };
@@ -16,6 +17,16 @@ const node = (id: string, z: number): SpatialWorldNode => ({
 });
 
 describe('graph perspective geometry', () => {
+  it('moves a tilted scene with the pointer when it pans', () => {
+    const size = { width: 400, height: 300 };
+    for (const normalize of [undefined, graphWebglCamera]) for (const yaw of [0, 0.7, -2]) for (const pitch of [0, Math.PI / 4, 1.2, -1.2]) {
+      const start = { yaw, pitch, distance: 500, target: { x: 10, y: -20, z: 30 } };
+      const moved = projectSpatialPoint(start.target, panGraphCamera(start, 30, 40, size, normalize), size)!;
+      expect(moved.x, `x at ${yaw}, ${pitch}`).to.be.closeTo(size.width / 2 + 30, 1e-6);
+      expect(moved.y, `y at ${yaw}, ${pitch}`).to.be.closeTo(size.height / 2 + 40, 1e-6);
+    }
+  });
+
   it('projects real z coordinates with perspective scaling', () => {
     const near = projectSpatialPoint({ x: 40, y: 0, z: 100 }, camera, viewport)!;
     const far = projectSpatialPoint({ x: 40, y: 0, z: -100 }, camera, viewport)!;

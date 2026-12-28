@@ -65,3 +65,14 @@ test('a node keeps its previous result while its own surface asks again, and nev
   await show('a', 'us');
   assert.deepEqual(shown(), ['pending', undefined]);
 });
+
+test('two nodes share a call when only the order of their parameters differs', async () => {
+  const pair = createCatalog({ ...catalog, queries: { sum: { params: { type: 'object', properties: { a: { type: 'integer' }, b: { type: 'object', properties: { x: { type: 'integer' }, y: { type: 'integer' } } } } } } } });
+  const asked: JsonValue[] = [];
+  const runs = new QueryRuns(() => limits, () => {});
+  runs.sync(view({ one: { name: 'sum', params: { a: 1, b: { x: 1, y: 2 } } }, two: { name: 'sum', params: { b: { y: 2, x: 1 }, a: 1 } }, three: { name: 'sum', params: { a: 1, b: { x: 2, y: 1 } } } }), {}, pair, limits,
+    (request => { asked.push(request.params); return {}; }));
+  await new Promise(resolve => { setImmediate(resolve); });
+  assert.deepEqual(asked, [{ a: 1, b: { x: 1, y: 2 } }, { a: 1, b: { x: 2, y: 1 } }]);
+  assert.equal(runs.get('one')?.call, runs.get('two')?.call);
+});

@@ -16,7 +16,8 @@ export const styles = css`
        container already reverses its visual child order under dir="rtl". */
     --_lr-timeline-item-direction: row; /* vertical (default): marker beside content */
     --_lr-timeline-item-track-direction: column; /* opposite axis, for [part='track'] */
-    --_lr-timeline-item-gap-block-end: var(--lr-timeline-gap, var(--lr-space-l));
+    /* 1 on the axis that holds the gap; the item multiplies it by --lr-timeline-gap where it paints. */
+    --_lr-timeline-item-gap-block-end: 1;
     --_lr-timeline-item-gap-inline-end: 0;
     /* Set by some layouts only; a timeline inside an item must not inherit them. */
     --_lr-timeline-item-opposite-basis: initial;
@@ -50,11 +51,11 @@ export const styles = css`
     --_lr-timeline-item-direction: column; /* marker above content */
     --_lr-timeline-item-track-direction: row;
     --_lr-timeline-item-gap-block-end: 0;
-    --_lr-timeline-item-gap-inline-end: var(--lr-timeline-gap, var(--lr-space-l));
+    --_lr-timeline-item-gap-inline-end: 1;
     --_lr-timeline-item-opposite-basis: auto; /* the opposite content sits above the marker */
     --_lr-timeline-item-opposite-align: start;
     --_lr-timeline-item-rail-gap-block: 0;
-    --_lr-timeline-item-rail-gap-inline: var(--lr-timeline-connector-gap, var(--lr-size-0-35em));
+    --_lr-timeline-item-rail-gap-inline: 1;
     --_lr-timeline-item-max-inline-size: none;
   }
 

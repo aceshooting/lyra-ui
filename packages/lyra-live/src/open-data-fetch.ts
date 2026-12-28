@@ -1,8 +1,8 @@
 /**
  * The guarded fetch behind the keyless open-data tools. Every request goes to an allowlisted
  * HTTPS host with a timeout, no redirects and a byte ceiling checked on `content-length` and again
- * while streaming. A network failure, 429 or 5xx is retried once after 400 ms. Responses are
- * untrusted data, and error messages never include a response body.
+ * while streaming. A network failure, also one during the transfer, 429 or 5xx is retried once after
+ * 400 ms. Responses are untrusted data, and error messages never include a response body.
  */
 import { LiveToolError } from './tools.js';
 import { readBoundedResponseText } from './utf8.js';
@@ -61,14 +61,6 @@ function discard(response: Response): void {
   void response.body?.cancel().catch(() => undefined);
 }
 
-async function readBounded(response: Response, host: string, maxBytes: number): Promise<string> {
-  const result = await readBoundedResponseText(response, maxBytes);
-  if (result.ok) return result.text;
-  if (result.reason === 'too-large') throw new OpenDataError(`${host} response is too large.`);
-  if (result.reason === 'no-body') throw new OpenDataError(`${host} sent no body.`);
-  throw new OpenDataError(`${host} did not respond in time.`);
-}
-
 /**
  * GET `url` and return the body text, applying the same rules as {@link safeJsonFetch}. `accept`
  * is the request's accept header.
@@ -77,35 +69,39 @@ export async function safeTextFetch(url: string, accept: string, o: SafeFetchOpt
   const parsed = checkUrl(url, o.allowedHosts);
   const host = parsed.hostname;
   const send = o.fetch ?? globalThis.fetch;
-  let response: Response | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) await sleep(RETRY_DELAY_MS, o.signal);
     if (o.signal.aborted) throw new OpenDataError(`${host} request was cancelled.`);
+    const limit = AbortSignal.timeout(o.timeoutMs);
+    let timedOut: boolean;
     try {
-      response = await send(parsed.href, {
+      const response = await send(parsed.href, {
         // A redirect then fails as a non-OK answer, with status 0 in a browser; many edge runtimes throw on `error`.
         redirect: 'manual',
         credentials: 'omit',
-        signal: AbortSignal.any([o.signal, AbortSignal.timeout(o.timeoutMs)]),
+        signal: AbortSignal.any([o.signal, limit]),
         headers: { accept },
       });
-    } catch (error) {
-      response = undefined;
-      if (attempt || o.signal.aborted) {
-        const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError') && !o.signal.aborted;
-        throw new OpenDataError(timedOut ? `${host} did not respond in time.` : `${host} could not be reached.`);
+      if (!response.ok) {
+        discard(response);
+        if (!attempt && (response.status === 429 || response.status >= 500)) continue;
+        throw new OpenDataError(response.status === 0 ? `${host} answered with a redirect.` : `${host} answered HTTP ${response.status}.`);
       }
-      continue;
+      const result = await readBoundedResponseText(response, o.maxBytes);
+      if (result.ok) return result.text;
+      if (result.reason === 'too-large') throw new OpenDataError(`${host} response is too large.`);
+      if (result.reason === 'no-body') throw new OpenDataError(`${host} sent no body.`);
+      // The transfer broke off, or took too long.
+      timedOut = limit.aborted;
+    } catch (error) {
+      if (error instanceof OpenDataError) throw error;
+      timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     }
-    if (response.ok || (response.status !== 429 && response.status < 500) || attempt) break;
-    discard(response);
+    if (attempt || o.signal.aborted) {
+      throw new OpenDataError(timedOut && !o.signal.aborted ? `${host} did not respond in time.` : `${host} could not be reached.`);
+    }
   }
-  if (!response) throw new OpenDataError(`${host} could not be reached.`);
-  if (!response.ok) {
-    discard(response);
-    throw new OpenDataError(response.status === 0 ? `${host} answered with a redirect.` : `${host} answered HTTP ${response.status}.`);
-  }
-  return readBounded(response, host, o.maxBytes);
+  throw new OpenDataError(`${host} could not be reached.`);
 }
 
 /**

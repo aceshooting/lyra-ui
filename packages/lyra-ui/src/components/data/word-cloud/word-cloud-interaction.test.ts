@@ -5,7 +5,7 @@ import { fixture, expect, html, oneEvent } from '@open-wc/testing';
 import '../../lr-word-cloud.js';
 import type { LyraWordCloud } from '../../lr-word-cloud.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { keydown, mountWordCloud, svgEl, WORDS } from '../../../../test/word-cloud-fixtures.js';
 
 function sinkElement(doc: Document = document): HTMLElement | null {
@@ -611,5 +611,29 @@ it('does not throw when keyboard focus reaches the SVG with no matching ordered 
     expect(errors).to.have.length(0);
   } finally {
     window.removeEventListener('error', onError);
+  }
+});
+
+it('does not activate a word that replaced the pressed one before the release', async () => {
+  const el = await mountWordCloud();
+  const activated: string[] = [];
+  el.addEventListener('lr-word-activate', (event) => { activated.push(event.detail.text); });
+  const press = async (text: string, during: () => Promise<unknown>): Promise<void> => {
+    const { clientX, clientY } = wordClientPoint(el, text);
+    await sendMouse({ type: 'move', position: [clientX, clientY] });
+    await sendMouse({ type: 'down' });
+    await during();
+    await sendMouse({ type: 'up' });
+    await el.updateComplete;
+  };
+  try {
+    await press('alpha', async () => {});
+    expect(activated).to.deep.equal(['alpha']);
+    await press('alpha', async () => { el.words = [{ text: 'other', weight: 10 }]; await el.updateComplete; });
+    expect(activated).to.deep.equal(['alpha']);
+    await press('other', async () => {});
+    expect(activated).to.deep.equal(['alpha', 'other']);
+  } finally {
+    await resetMouse();
   }
 });

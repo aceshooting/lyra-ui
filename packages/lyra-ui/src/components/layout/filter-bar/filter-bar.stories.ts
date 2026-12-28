@@ -195,7 +195,7 @@ export const ForeignFalseBuiltInValue: Story = {
 export const ResetWithDefaults: Story = {
   render: () => {
     const filters: LyraFilterBarFilterDefinition[] = [
-      { ...dashboardFilters[0]!, defaultValue: 'open' },
+      { ...dashboardFilters[0]!, defaultValue: 'open' } as LyraFilterBarFilterDefinition,
       dashboardFilters[1]!,
     ];
     return html`
@@ -217,8 +217,8 @@ export const ResetWithDefaults: Story = {
 export const ChangedOnlyResetGating: Story = {
   render: () => {
     const filters: LyraFilterBarFilterDefinition[] = [
-      { ...dashboardFilters[0]!, defaultValue: 'open' },
-      { ...dashboardFilters[1]!, defaultValue: ['ada', 'grace'] },
+      { ...dashboardFilters[0]!, defaultValue: 'open' } as LyraFilterBarFilterDefinition,
+      { ...dashboardFilters[1]!, defaultValue: ['ada', 'grace'] } as LyraFilterBarFilterDefinition,
     ];
     const value = { status: 'open', owners: ['ada', 'grace'] };
     return html`

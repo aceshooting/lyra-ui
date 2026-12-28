@@ -23,7 +23,7 @@ export interface LyraHydrationPlugin {
   generateBundle(
     this: { warn(message: string): void },
     options: unknown,
-    bundle: Record<string, { type: 'asset' } | { type: 'chunk'; fileName: string; moduleIds: string[]; imports: string[] }>,
+    bundle: Record<string, { type: 'asset' } | { type: 'chunk'; fileName: string; moduleIds: string[]; imports: string[]; dynamicImports: string[] }>,
   ): void;
 }
 

@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-flow-canvas.js';
+import { nodes, makeDropEvent } from '../../../../test/flow-canvas-fixtures.js';
 import type { LyraGraphSource } from '../../../data-sources.js';
 import type { FlowEdge, FlowNode, LyraFlowCanvas } from '../../lr-flow-canvas.js';
 import { setFlowAutoLayoutLoaderForTest } from './flow-layout-coordinator.js';
@@ -17,6 +18,63 @@ describe('flow canvas code that cannot be loaded', () => {
   afterEach(() => {
     setFlowAutoLayoutLoaderForTest();
     setFlowLazyBridgeLoadersForTest();
+  });
+
+  it('keeps the editable viewport hidden while the list loads and recovers after failure', async () => {
+    let reject!: () => void;
+    let attempts = 0;
+    setFlowLazyBridgeLoadersForTest({
+      list: () => {
+        attempts++;
+        return new Promise((_, fail) => { reject = () => fail(new Error('unavailable')); });
+      },
+    });
+    const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas connectable .nodes=${nodes}></lr-flow-canvas>`);
+    el.strings = { graphSourceSceneError: 'List unavailable' };
+    el.presentation = 'list';
+    const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+    await waitUntil(() => attempts === 1);
+    const hiddenWhilePending = viewport.hidden;
+    reject();
+    await waitUntil(() => status(el) !== null);
+    expect(hiddenWhilePending).to.equal(true);
+    expect(viewport.hidden).to.equal(true);
+    expect(status(el)!.textContent).to.contain('List unavailable');
+    await waitUntil(() => announced('List unavailable') === 1);
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(attempts).to.equal(1);
+
+    setFlowLazyBridgeLoadersForTest();
+    status(el)!.querySelector('button')!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="list"] [part="node-control"]').length).to.equal(2);
+    expect(status(el) === null).to.equal(true);
+  });
+
+  it('reports an editing load failure once and restores palette drops on retry', async () => {
+    const count = { attempts: 0 };
+    setFlowLazyBridgeLoadersForTest({ editing: failing(count) });
+    const el = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas droppable nodes-draggable .nodes=${nodes}
+        .strings=${{ graphSourceSceneError: 'Editing unavailable' }}></lr-flow-canvas>
+    `);
+    await waitUntil(() => status(el) !== null);
+    expect(status(el)!.textContent).to.contain('Editing unavailable');
+    await waitUntil(() => announced('Editing unavailable') === 1);
+    el.shadowRoot!.querySelector('[part="node"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(count.attempts).to.equal(1);
+
+    setFlowLazyBridgeLoadersForTest();
+    status(el)!.querySelector('button')!.click();
+    await el.updateComplete;
+    expect(status(el) === null).to.equal(true);
+    let added = 0;
+    el.addEventListener('lr-node-add', () => added++);
+    el.shadowRoot!.querySelector('[part="viewport"]')!.dispatchEvent(makeDropEvent('task', 10, 10));
+    expect(added).to.equal(1);
   });
 
   it('frames the placed nodes, says that the view could not be loaded and retries', async () => {

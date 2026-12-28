@@ -337,7 +337,7 @@ other, so the WCAG 2.5.8 pointer target can never be shrunk by a thinner or thic
 `--lr-multi-split-divider-color` (default `var(--lr-color-border)`),
 `--lr-multi-split-divider-hover-color` (default `var(--lr-color-brand)`), and
 `--lr-multi-split-divider-active-color` (default
-`color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))`)
+`color-mix(in oklab, var(--lr-multi-split-divider-hover-color, var(--lr-color-brand)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`)
 theme the divider hairline's resting/hover/pressed color; the active color is only reachable while a
 resize gesture is pressed (pointer capture holds `:active` for the whole gesture).
 `--lr-multi-split-floating-panel-inline-size` overrides the `'floating'` collapse state's overlay

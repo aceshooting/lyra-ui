@@ -2,6 +2,8 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-chart.js';
 import '../../lr-doughnut-chart.js';
 import '../../lr-lite-chart.js';
+import type { LyraChart } from './chart.class.js';
+import type { LyraSpatialChartSource } from '../../../utilities/data-spatial.js';
 
 const TOKENS = [
   '--lr-chart-legend-gap: 7px',
@@ -98,5 +100,35 @@ describe('chart legend justify and item line height tokens', () => {
     };
     expect(layout(await mount(THEMED))).to.deep.equal({ justify: 'space-between', lineHeight: '23px' });
     expect(layout(await mount('line-height: 15px'))).to.deep.equal({ justify: 'center', lineHeight: '15px' });
+  });
+});
+
+describe('chart legend swatch colors', () => {
+  const swatches = (el: LyraChart) => [...el.shadowRoot!.querySelectorAll('[part="legend-swatch"]')].map(swatch => getComputedStyle(swatch).backgroundColor);
+  const hooks = '--fill-color-1: rgb(1, 0, 0); --fill-color-2: rgb(2, 0, 0); --border-color-1: rgb(3, 0, 0); --border-color-2: rgb(4, 0, 0)';
+
+  for (const [type, expected] of [
+    ['bar', ['rgb(1, 0, 0)', 'rgb(2, 0, 0)', 'rgb(9, 9, 9)']],
+    ['line', ['rgb(3, 0, 0)', 'rgb(4, 0, 0)', 'rgb(9, 9, 9)']],
+  ] as const) {
+    it(`match the plotted ${type} series that --fill-color-N and --border-color-N theme`, async () => {
+      const el = await fixture<LyraChart>(html`<lr-chart type=${type} without-animation style=${hooks} .labels=${['A']}
+        .datasets=${[{ label: 'One', data: [1] }, { label: 'Two', data: [2] }, { label: 'Own', data: [3], color: 'rgb(9, 9, 9)' }]}></lr-chart>`);
+      await waitUntil(() => swatches(el).length === 3, 'legend renders', { timeout: 5000 });
+      expect(swatches(el)).to.deep.equal(expected);
+    });
+  }
+
+  it('use the authored color of a spatial series', async () => {
+    const bounds = { minX: 0, maxX: 10, minY: 0, maxY: 10 };
+    const points = ['a', 'b'].map((id, sourceIndex) => ({ id, seriesId: id, sourceIndex, x: 5, y: 5 }));
+    const source: LyraSpatialChartSource = {
+      kind: 'spatial', revision: 1, count: 2, bounds,
+      series: [{ id: 'a', label: 'A', color: 'rgb(5, 0, 0)' }, { id: 'b', label: 'B', color: 'rgb(6, 0, 0)' }],
+      getPoint: id => points.find(point => point.id === id), query: () => ({ matchedCount: 2, points, bins: [{ bounds, count: 2 }] }),
+    } as LyraSpatialChartSource;
+    const el = await fixture<LyraChart>(html`<lr-chart type="scatter" without-animation style="inline-size:400px" .preparedData=${source}></lr-chart>`);
+    await waitUntil(() => swatches(el).length === 2, 'legend renders', { timeout: 5000 });
+    expect(swatches(el)).to.deep.equal(['rgb(5, 0, 0)', 'rgb(6, 0, 0)']);
   });
 });

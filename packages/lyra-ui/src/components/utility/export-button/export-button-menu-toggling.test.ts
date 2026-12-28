@@ -52,3 +52,20 @@ it('refuses to open a menu when there is only one format to choose', async () =>
   await el.updateComplete;
   expect([el.open, events]).to.deep.equal([false, []]);
 });
+
+for (const open of [true, false]) {
+  it(`announces nothing when a menu that is ${open ? 'open' : 'closed'} is toggled back at once`, async () => {
+    const el = await renderMenuButton();
+    el.open = open;
+    await el.updateComplete;
+    const events: string[] = [];
+    for (const name of ['lr-show', 'lr-hide']) {
+      el.addEventListener(name, (event) => { events.push(name); event.preventDefault(); });
+    }
+    el.open = !open;
+    el.open = open;
+    await el.updateComplete;
+    await el.updateComplete;
+    expect([events, el.open, el.hasAttribute('open')]).to.deep.equal([[], open, open]);
+  });
+}

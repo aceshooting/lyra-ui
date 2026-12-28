@@ -7,7 +7,7 @@ import type { LyraTerminal } from './terminal.class.js';
 const meta: Meta = {
   title: 'Terminal',
   component: 'lr-terminal',
-  parameters: { docs: { description: { component: 'A search with no matches clears earlier rendered match markers. Removing the content attribute clears output and preserves the normal null property readback.' } } },
+  parameters: { docs: { description: { component: 'A search with no matches clears earlier rendered match markers. Removing the content attribute clears output, and the property reads an empty string again.' } } },
 };
 export default meta;
 type Story = StoryObj;
@@ -80,14 +80,15 @@ export const SurfaceAndInteractionTokens: Story = {
     docs: {
       description: {
         story:
-          'The terminal surface also supplies inverse ANSI text with no explicit background. Hover and press the toolbar or a regular output line to inspect the independently inherited interaction hooks.',
+          'The terminal surface also supplies inverse ANSI text with no explicit background. Hover and press a toolbar button or the highlighted line to inspect the independently inherited interaction hooks. Only a highlighted line without a `tone` uses the line tokens.',
       },
     },
   },
   render: () => html`
     <lr-terminal
       style="max-width:40rem;--lr-terminal-surface-color:var(--lr-color-surface);--lr-terminal-toolbar-button-hover-bg:var(--lr-color-success-quiet);--lr-terminal-toolbar-button-active-bg:var(--lr-color-success);--lr-terminal-line-hover-bg:var(--lr-color-warning-quiet);--lr-terminal-line-active-bg:var(--lr-color-warning)"
-      .content=${'\x1b[7mInverse ANSI fallback uses the terminal surface.\x1b[0m\nHover or press this ordinary output line.'}
+      .content=${'\x1b[7mInverse ANSI fallback uses the terminal surface.\x1b[0m\nHover or press this highlighted line.'}
+      .highlights=${[{ id: 'interactive', anchor: { kind: 'line-range', start: 2, end: 2 } }]}
       downloadable
     ></lr-terminal>
   `,

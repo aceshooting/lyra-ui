@@ -308,6 +308,77 @@ describe('FormErrorSummaryController', () => {
     controller.disconnect();
   });
 
+  it('clears after the first of two resets when only the second is canceled', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><input aria-label="Keep" required /></form>`);
+    const controller = new FormErrorSummaryController(form);
+    controller.connect();
+    form.checkValidity();
+    let resets = 0;
+    form.addEventListener('reset', (event) => { if (++resets === 2) event.preventDefault(); });
+    form.reset();
+    form.reset();
+    expect(controller.count).to.equal(0);
+    controller.disconnect();
+  });
+
+  for (const canceled of [false, true]) {
+    it(`${canceled ? 'keeps' : 'clears'} errors when a listener of a ${canceled ? 'canceled' : 'valid'} reset disconnects`, async () => {
+      const form = await fixture<HTMLFormElement>(html`<form><input aria-label="Keep" required /></form>`);
+      const controller = new FormErrorSummaryController(form);
+      controller.connect();
+      form.checkValidity();
+      form.addEventListener('reset', (event) => {
+        if (canceled) event.preventDefault();
+        controller.disconnect();
+      });
+      form.reset();
+      expect(controller.count).to.equal(canceled ? 1 : 0);
+      controller.connect();
+      expect(controller.count).to.equal(canceled ? 1 : 0);
+      controller.disconnect();
+    });
+  }
+
+  it('keeps errors when a later listener or an ancestor cancels the reset', async () => {
+    for (const later of ['form', 'ancestor', 'none']) {
+      const root = await fixture<HTMLElement>(html`<div><form><input aria-label="Keep" required /><button type="reset">Reset</button></form></div>`);
+      const form = root.querySelector('form')!;
+      const counts: number[] = [];
+      const controller = new FormErrorSummaryController(form, { onChange: (errors) => counts.push(errors.length) });
+      controller.connect();
+      form.checkValidity();
+      const target = later === 'form' ? form : root;
+      if (later !== 'none') target.addEventListener('reset', (event) => event.preventDefault());
+      const expected = later === 'none' ? 0 : 1;
+      form.reset();
+      expect(controller.count, `${later}: read at once`).to.equal(expected);
+      form.checkValidity();
+      expect(controller.count, `${later}: a newer error stays`).to.equal(1);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(controller.count).to.equal(1);
+      counts.length = 0;
+      root.querySelector('button')!.click();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(counts, `${later}: reported without a read`).to.deep.equal(later === 'none' ? [0] : []);
+      controller.disconnect();
+    }
+  });
+
+  it('leaves a field of another form alone', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <form><input form="other-form" aria-label="Other" required /></form><form id="other-form"></form>
+    </div>`);
+    const [outer, other] = [...root.querySelectorAll('form')];
+    const controller = new FormErrorSummaryController(outer!, { suppressNativeValidation: true });
+    controller.connect();
+    let prevented = false;
+    root.addEventListener('invalid', (event) => queueMicrotask(() => { prevented = event.defaultPrevented; }), true);
+    other!.checkValidity();
+    await Promise.resolve();
+    expect([controller.count, prevented]).to.deep.equal([0, false]);
+    controller.disconnect();
+  });
+
   it('optionally suppresses native validation UI when suppressNativeValidation is true', async () => {
     const form = await fixture<HTMLFormElement>(html`
       <form>

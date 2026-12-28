@@ -196,6 +196,11 @@ export class VirtualListGroupsController {
       return 0;
     }
     const view = this.host.ownerDocument.defaultView;
+    // The rendered band has the final value: its own font size and a value set on its part count.
+    const band = this.stickyElement?.isConnected
+      ? parseFloat(view?.getComputedStyle(this.stickyElement).insetBlockStart ?? '')
+      : NaN;
+    if (Number.isFinite(band)) return Math.max(0, band);
     const value = view
       ?.getComputedStyle(this.host)
       .getPropertyValue('--lr-virtual-list-sticky-header-offset')

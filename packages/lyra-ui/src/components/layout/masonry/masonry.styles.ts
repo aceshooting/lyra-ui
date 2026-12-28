@@ -4,6 +4,11 @@ import { blockHost } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   :host {
     ${blockHost}
+    /* A masonry inside another one does not take over its layout values. */
+    --_lr-masonry-gap: initial;
+    --_lr-masonry-columns: initial;
+    --_lr-masonry-height: initial;
+    --_lr-masonry-intrinsic-inline-size: initial;
   }
 
   /* Before client measurement (including SSR Declarative Shadow DOM), fall back to a responsive

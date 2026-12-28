@@ -12,6 +12,35 @@ describe('lr-time-input reduced motion, disconnect buffer reset, bitmask grid, w
     await setReducedMotion('no-preference');
   });
 
+  it('revalidates a dirty time immediately when the default shifts the step grid', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-time-input step="3600" value="09:00"></lr-time-input></form>`);
+    const el = form.querySelector('lr-time-input')!;
+    el.value = '10:00';
+    await el.updateComplete;
+    el.defaultValue = '09:30';
+    expect(form.checkValidity()).to.equal(false);
+    await el.updateComplete;
+    expect(form.checkValidity()).to.equal(false);
+    el.defaultValue = '09:00';
+    expect(form.checkValidity()).to.equal(true);
+    expect(el.value).to.equal('10:00');
+  });
+
+  for (const [min, step] of [['09:00:30', 60], ['09:00', 90]] as const) {
+    it(`offers reachable seconds from a blank grid starting at ${min} with step ${step}`, async () => {
+      const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" min=${min} step=${step}></lr-time-input>`);
+      await el.show();
+      for (const [column, value] of [['hour', 10], ['minute', 16], ['second', 30]]) {
+        const option = el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-column="${column}"][data-value="${value}"]`);
+        expect(option !== null, String(column)).to.equal(true);
+        option!.click();
+        await el.updateComplete;
+      }
+      expect(el.value).to.equal('10:16:30');
+      expect(el.validity.valid).to.equal(true);
+    });
+  }
+
   it('prevents --show-duration from bypassing prefers-reduced-motion: reduce when popup opens', async () => {
     await setReducedMotion('reduce');
     const el = await fixture<LyraTimeInput>(html`

@@ -342,7 +342,7 @@ test('protocol handler serves TileJSON from getHeader/getMetadata or getTileJson
   assert.deepEqual(response.data, {
     tilejson: '3.0.0',
     scheme: 'xyz',
-    tiles: ['pmtiles://https://tiles.example.com/world.pmtiles/{z}/{x}/{y}?v=2'],
+    tiles: ['pmtiles://https://tiles.example.com/world.pmtiles//{z}/{x}/{y}?v=2'],
     minzoom: 1,
     maxzoom: 12,
     bounds: [-10, 40, 20, 60],
@@ -353,6 +353,29 @@ test('protocol handler serves TileJSON from getHeader/getMetadata or getTileJson
     version: '1.0.0',
     vector_layers: [{ id: 'roads' }]
   });
+
+  // A tile address leads back to the archive that the header came from.
+  for (const archive of ['world.pmtiles', 'world.pmtiles/', 'world.pmtiles/?v=2', '']) {
+    const keys = [];
+    const handler = createPmtilesProtocolHandler({ allowedOrigins: ['https://tiles.example.com'], getArchive(url) {
+      keys.push(url);
+      return { async getZxy() { return null; }, async getHeader() { return {}; } };
+    } });
+    const { data } = await handler({ url: `pmtiles://https://tiles.example.com/${archive}` });
+    assert.equal(parsePmtilesUrl(data.tiles[0].replace('{z}/{x}/{y}', '1/0/0'), { allowedOrigins: ['https://tiles.example.com'] }).archiveUrl, keys[0], archive);
+  }
+
+  // No zoom level is offered that the tile policy refuses.
+  for (const [zooms, expected] of [[{ minZoom: 1, maxZoom: 12 }, 5], [{ minZoom: 0, maxZoom: 4 }, 4], [{}, 5], [{ minZoom: 6, maxZoom: 12 }]]) for (const custom of [false, true]) {
+    const handler = createPmtilesProtocolHandler({ allowedOrigins: ['https://tiles.example.com'], maxZoom: 5, getArchive: () => ({
+      async getZxy() { return null; },
+      ...(custom ? { async getTileJson() { return { minzoom: zooms.minZoom, maxzoom: zooms.maxZoom, tiles: ['pmtiles://https://tiles.example.com/a.pmtiles/{z}/{x}/{y}'] }; } }
+        : { async getHeader() { return zooms; } })
+    }) });
+    const answer = handler({ url: 'pmtiles://https://tiles.example.com/a.pmtiles' });
+    if (expected === undefined) await assert.rejects(answer, { code: 'invalid-response' });
+    else assert.equal((await answer).data.maxzoom, expected);
+  }
 
   // Minimal header without metadata, bounds or center uses safe defaults.
   const minimal = createPmtilesProtocolHandler({

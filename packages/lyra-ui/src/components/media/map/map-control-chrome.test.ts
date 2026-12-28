@@ -464,6 +464,12 @@ describe('lr-map public native control chrome', () => {
     try {
       await hoverUntilMatched(zoomIn, 'zoom-in never hovered');
       await waitUntil(() => getComputedStyle(zoomIn).backgroundColor === 'rgb(1, 2, 3)', 'the hover token paints');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(zoomIn).backgroundColor !== 'rgb(1, 2, 3)', 'a press changes the fill');
+      const pressed = getComputedStyle(zoomIn).backgroundColor;
+      element.style.setProperty('--lr-map-control-hover-bg', 'rgb(250, 200, 200)');
+      await waitUntil(() => getComputedStyle(zoomIn).backgroundColor !== pressed, 'the press mixes from the hover token');
+      await sendMouse({ type: 'up' });
       element.style.removeProperty('--lr-map-control-hover-bg');
       expect(getComputedStyle(zoomIn).backgroundColor, 'the action token does not reach native controls').not.to.equal('rgb(9, 9, 9)');
     } finally {
@@ -479,6 +485,15 @@ describe('lr-map public native control chrome', () => {
       expect(getComputedStyle(zoomOut).outlineStyle).to.equal('solid');
       await waitUntil(() => getComputedStyle(zoomOut).backgroundColor !== getComputedStyle(zoomIn).backgroundColor,
         'the pressed control takes a system fill');
+      const icon = getComputedStyle(query(zoomIn, '.maplibregl-ctrl-icon'), '::before');
+      expect(icon.backgroundColor, 'the masked icon stays visible').not.to.equal(getComputedStyle(zoomIn).backgroundColor);
+      await focusByKeyboard(zoomOut);
+      const focused = getComputedStyle(zoomOut);
+      expect(focused.outlineColor, 'the ring is the text color of the fill').to.equal(focused.color);
+      expect(parseFloat(focused.outlineOffset)).to.be.lessThan(0);
+      const fill = focused.backgroundColor;
+      (zoomOut as HTMLButtonElement).disabled = true;
+      await waitUntil(() => getComputedStyle(zoomOut).backgroundColor !== fill, 'a disabled pressed control loses the fill');
     } finally {
       await setForcedColors('none');
     }

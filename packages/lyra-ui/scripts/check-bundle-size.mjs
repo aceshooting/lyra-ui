@@ -499,9 +499,10 @@ if (exclusionClaimsOnly) {
     if (componentEntries.length === 0) {
       throw new Error("dist/components contains no lr-<tag>.js registration entries; run the build first");
     }
+    const measuredGzipBytes = new Map(measured.map(({ entry, gzipBytes }) => [entry, gzipBytes]));
     const componentGzipBytes = [];
     for (const entry of componentEntries) {
-      componentGzipBytes.push(gzipBytesOf(await bundleEntry(entry)));
+      componentGzipBytes.push(measuredGzipBytes.get(entry) ?? gzipBytesOf(await bundleEntry(entry)));
     }
     const avgComponentGzipKb = componentGzipBytes.length
       ? Number(

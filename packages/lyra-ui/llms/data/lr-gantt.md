@@ -69,7 +69,7 @@ with `LyraGanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress'
   uses `--lr-gantt-table-inline-size`. The splitter writes it.
 - `withoutTable`, `withoutHeader`, `withoutDependencies`, `withoutTodayMarker`,
   `withoutNonWorkingDays: boolean = false` (attributes `without-table`, `without-header`,
-  `without-dependencies`, `without-today-marker`, `without-non-working-days`). Without the table,
+  `without-dependencies`, `without-today-marker`, `without-non-working-days`; all reflected). Without the table,
   titles stay available to assistive technology as row headers.
 - `accessibleLabel: string = ''` (attribute `aria-label`) — a host `aria-label` wins, else the
   localized "Gantt chart".

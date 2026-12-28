@@ -98,7 +98,7 @@ export const AutoSubmitAndClear: StoryObj = {
         @click=${(event: Event) =>
           (event.currentTarget as HTMLButtonElement).form?.querySelector('lr-otp-input')?.clear()}
       >
-        Clear and focus
+        Clear
       </button>
     </form>
   `,

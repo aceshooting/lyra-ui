@@ -1,5 +1,5 @@
 import { jsonEqual } from './json-admission.js';
-import { utf8Bytes } from './json-bytes.js';
+import { Utf8ByteCounter, utf8Bytes } from './json-bytes.js';
 import type { JsonValue, LyraGenNode, LyraGenView } from './types.js';
 
 /** Exact provider identifiers are supplied by the host; this package maintains no model aliases. */
@@ -92,6 +92,7 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
   const started = performance.now();
   let output = '';
   let outputBytes = 0;
+  const received = new Utf8ByteCounter();
   let firstChunkMs: number | null = null;
   let usage: EvaluationUsage = { inputTokens: null, outputTokens: null, costUsd: null };
   const finish = (status: EvaluationStatus, error: string | null): EvaluationReport => ({
@@ -132,8 +133,9 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
       const chunk = next.value;
       if (!chunk || typeof chunk.text !== 'string') return finish('provider-error', 'invalid-provider-chunk');
       if (firstChunkMs === null) firstChunkMs = performance.now() - started;
-      const bytes = utf8Bytes(chunk.text);
-      if (outputBytes + bytes > budget.maxOutputBytes) return finish('budget-exceeded', 'output-bytes');
+      // Counted over the whole stream: a chunk can end inside a character.
+      const bytes = received.add(chunk.text);
+      if (bytes > budget.maxOutputBytes) return finish('budget-exceeded', 'output-bytes');
       if (chunk.usage) {
         if (typeof chunk.usage !== 'object' || Array.isArray(chunk.usage) || Object.keys(chunk.usage).some(key => !['inputTokens', 'outputTokens', 'costUsd'].includes(key))) {
           return finish('provider-error', 'invalid-provider-usage');
@@ -161,7 +163,7 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
         }
       }
       output += chunk.text;
-      outputBytes += bytes;
+      outputBytes = bytes;
     }
     return finish('complete', null);
   } catch {
@@ -197,7 +199,10 @@ export async function evaluateLineup(options: Omit<EvaluateModelOptions, 'model'
     const report = await evaluateModel({ ...options, model, provider, budget: { ...options.budget, maxCostUsd: Math.max(0, total - spent) / 1e9 } });
     reports.push(report);
     if (report.status !== 'budget-exceeded' || report.error !== 'request-budget') {
-      spent += nano(report.usage.costUsd ?? options.budget.maxCostUsdPerCall);
+      // The cost reported before a call broke off is a lower bound, so such a call uses up its reservation.
+      const { costUsd } = report.usage;
+      const reserved = options.budget.maxCostUsdPerCall;
+      spent += nano(report.status === 'complete' ? costUsd ?? reserved : Math.max(costUsd ?? 0, reserved));
     }
   }
   return reports;

@@ -662,3 +662,34 @@ it('suppresses repeated Enter and Space highlight activation while still prevent
   expect(normalEnter.defaultPrevented).to.equal(true);
   expect(activations).to.equal(1);
 });
+
+it('replaces the buffer also when the source is the one it was given last', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal></lr-terminal>`);
+  el.write('first');
+  el.replace('');
+  expect(el.getPlainText()).to.equal('');
+  el.replace('a');
+  el.write('b');
+  el.replace('a');
+  expect(el.getPlainText()).to.equal('a');
+});
+
+it('overwrites text in the middle of a line that holds astral characters', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal></lr-terminal>`);
+  el.write('\u{1f600}\u{1f600}cd\b\b\bx\u{1f601}');
+  expect(el.getPlainText()).to.equal('\u{1f600}x\u{1f601}d');
+});
+
+it('gives each line to the first highlight that covers it, around lines already taken', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal .content=${'1\n2\n3\n4\n5'}></lr-terminal>`);
+  const highlight = (id: string, start: number, end: number): LyraHighlight => ({ id, anchor: { kind: 'line-range', start, end } });
+  el.highlights = [highlight('middle', 3, 3), highlight('low', 1, 2), highlight('all', 1, 5), highlight('late', 4, 5)];
+  await el.updateComplete;
+  const active: string[] = [];
+  el.addEventListener('lr-highlight-activate', (event) => active.push((event as CustomEvent<{ highlightId: string }>).detail.highlightId));
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  await waitUntil(() => list.shadowRoot!.querySelector('[data-line-number="5"]') !== null);
+  for (const line of [1, 2, 3, 4, 5]) list.shadowRoot!.querySelector<HTMLElement>(`[data-line-number="${line}"]`)!.click();
+  // The first line a highlight wins is its one button.
+  expect(active).to.deep.equal(['low', 'middle', 'all']);
+});

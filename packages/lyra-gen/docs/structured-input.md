@@ -124,7 +124,9 @@ const checked = validateView(view, catalog);
 
 `output: 'root'` makes `buildCatalogPrompt()` ask for the root node only (`buildCatalogPrompt(catalog,
 { output: 'root' })`), exports `{ root, ...extraProperties }` over the same node definitions
-(`exportCatalogRootSchema()`), and applies to `createOpenAiTool()` and `createAiSdkTool()` too. Pass
+(`exportCatalogRootSchema()`), and applies to `createOpenAiTool()` and `createAiSdkTool()` too. The
+tool description names the extra fields; a prompt you build yourself takes them as `rootFields: ['title']`
+(`'title?'` for an optional one). Pass
 `description` to keep the prompt in a cached system message instead of the tool description. The default
 `output: 'view'` is unchanged.
 

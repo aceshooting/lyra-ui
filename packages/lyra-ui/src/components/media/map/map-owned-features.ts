@@ -86,6 +86,17 @@ export function overlayPaintText(overlays: unknown): string {
   } catch { return ''; }
 }
 
+function imageUsage(images: ReadonlyMap<string, CachedImage>) {
+  let encodedBytes = 0, decodedPixels = 0, backingPixels = 0;
+  for (const { image } of images.values()) {
+    // Older injected preparers without accounting are conservatively charged a whole batch.
+    encodedBytes += image.encodedBytes ?? MAP_IMAGE_LIMITS.totalBytes;
+    decodedPixels += image.decodedPixels ?? MAP_IMAGE_LIMITS.totalPixels;
+    backingPixels += image.width * image.height;
+  }
+  return { count: images.size, encodedBytes, decodedPixels, backingPixels };
+}
+
 /** Image fetching, sanitizing and rasterizing load only once admitted images need preparing. */
 const prepareOnDemand: typeof prepareMapImages = async (value, context, services) =>
   (loadMapImageRuntime.loaded ?? await loadMapImageRuntime()).prepareMapImages(value,
@@ -133,18 +144,11 @@ export class MapOwnedFeatures {
   }
 
   /** Installs, replaces or removes the lazy `imageProvider` for one live engine. */
-  configureImageProvider(map: MapLibreMapCapability | undefined, provider: unknown, owner: Element): void {
+  configureImageProvider(map: MapLibreMapCapability | undefined, provider: unknown, owner: Element, onBudgetExceeded?: () => void): void {
     this.#provider.configure(map, provider, {
-      owner, prepare: this.prepareImages,
-      ownedIds: () => new Set(this.#cache.keys()),
-      ownedUsage: () => {
-        let encodedBytes = 0, decodedPixels = 0;
-        for (const entry of this.#cache.values()) {
-          encodedBytes += entry.image.encodedBytes ?? MAP_IMAGE_LIMITS.totalBytes;
-          decodedPixels += entry.image.decodedPixels ?? MAP_IMAGE_LIMITS.totalPixels;
-        }
-        return { count: this.#cache.size, encodedBytes, decodedPixels };
-      },
+      owner, prepare: this.prepareImages, onBudgetExceeded,
+      ownedIds: () => this.#cache,
+      ownedUsage: () => imageUsage(this.#cache),
     });
   }
 
@@ -216,6 +220,11 @@ export class MapOwnedFeatures {
         return true;
       });
       if (changed.length > 0) {
+        // Reserve known backing sizes before a concurrent provider can spend them.
+        const usage = imageUsage(desired);
+        usage.count += changed.length;
+        for (const entry of changed) usage.backingPixels += entry.width * entry.height;
+        if (!imageUpdate.budget(usage)) failed();
         const prepared = await this.prepareImages(changed, { owner: context.owner, signal: controller.signal, isCurrent: current });
         if (prepared.ok) created.push(...prepared.images);
         check();
@@ -226,12 +235,7 @@ export class MapOwnedFeatures {
           desired.set(descriptor.id, { descriptor, image });
         }
       }
-      // Older injected preparers without accounting are conservatively charged a whole batch.
-      const encodedBytes = [...desired.values()].reduce((total, entry) => total + (entry.image.encodedBytes ?? MAP_IMAGE_LIMITS.totalBytes), 0);
-      const decodedPixels = [...desired.values()].reduce((total, entry) => total + (entry.image.decodedPixels ?? MAP_IMAGE_LIMITS.totalPixels), 0);
-      if (!Number.isFinite(encodedBytes) || encodedBytes < 0 || encodedBytes > MAP_IMAGE_LIMITS.totalBytes ||
-        !Number.isFinite(decodedPixels) || decodedPixels < 0 || decodedPixels > MAP_IMAGE_LIMITS.totalPixels ||
-        !imageUpdate.budget({ count: desired.size, encodedBytes, decodedPixels })) failed();
+      if (!imageUpdate.budget(imageUsage(desired))) failed();
       check();
       const desiredImages = images.images.map(descriptor => desired.get(descriptor.id)!.image);
       const committed = this.#committedResources;

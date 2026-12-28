@@ -385,6 +385,7 @@ export class DocxTextRuntime {
       this.paintedSearchMatchesRef === this.searchState.matches
       && start === this.paintedSearchWindowStart
       && end === this.paintedSearchWindowEnd
+      && this.paintedSearchMarksByMatch.has(centre)
       && this.arePaintedSearchMarksLive(root)
     ) {
       if (this.paintedSearchActiveMatchIndex !== this.searchState.activeIndex) {
@@ -410,8 +411,13 @@ export class DocxTextRuntime {
       codeUnits: TEXT_QUOTE_LIMITS.maxCorpusCodeUnits,
       marks: MAX_DOCX_PAINTED_SEARCH_MATCHES,
     };
-    const window: Array<{ index: number; match: TextQuoteMatch }> = [];
+    // A single match can span many text nodes. Give the active range first use of the
+    // shared paint budget, then wrap the rest from the end of the document as usual.
+    const window: Array<{ index: number; match: TextQuoteMatch }> = [
+      { index: centre, match: this.searchState.matches.at(centre)! },
+    ];
     for (let i = end - 1; i >= start; i--) {
+      if (i === centre) continue;
       const match = this.searchState.matches.at(i)!;
       window.push({ index: i, match });
     }

@@ -10,7 +10,10 @@ export interface MapExportAttributionPeer {
 export interface MapExportAttributionContext {
   readonly document: Document;
   readonly customAttribution?: unknown;
-  /** `'declared'` lists custom credits first, then source credits, as the attribution control does.
+  /** The markup the control shows for each custom credit; its length places the credit. */
+  readonly customMarkup?: readonly string[];
+  /** `'declared'` lists custom credits first, then source credits; otherwise the shortest markup comes
+   *  first. Both as the attribution control does.
    *  Every credit is sanitized before credits are compared by their text, in either order. */
   readonly attributionOrder?: 'declared';
   readonly signal?: AbortSignal;
@@ -63,16 +66,17 @@ export async function collectMapExportAttribution(peer: MapExportAttributionPeer
       credit(read(resolved, 'attribution'));
     }
     const custom = context.customAttribution; check();
-    const sourceCredits = credits;
-    if (context.attributionOrder === 'declared') credits = [];
+    const sourceCredits = credits, markup = new Map<string, number>();
+    credits = [];
     if (Array.isArray(custom)) {
       const length = read(custom, 'length');
       if (typeof length !== 'number' || length > MAX_SOURCES) return fail();
-      for (let i = 0; i < length; i++) { const value = read(custom, String(i)); if (value === undefined) return fail(); credit(value); }
+      for (let i = 0; i < length; i++) { const value = read(custom, String(i)); if (value === undefined) return fail(); credit(value); markup.set(value as string, context.customMarkup?.[i]?.length ?? (value as string).length); }
     } else credit(custom);
+    credits = [...credits, ...sourceCredits.filter(value => !credits.includes(value))];
     // Raw markup is never parsed here: ordering only concatenates, and duplicates are dropped by
     // their sanitized text below.
-    if (context.attributionOrder === 'declared') credits = [...credits, ...sourceCredits.filter(value => !credits.includes(value))];
+    if (context.attributionOrder !== 'declared') credits.sort((a, b) => (markup.get(a) ?? a.length) - (markup.get(b) ?? b.length));
     const output: string[] = [];
     let sanitizer: HtmlSanitizer | null | undefined;
     for (const value of credits) {

@@ -368,10 +368,10 @@ export function projectMapLabelOptions(value: unknown): CanonicalMapLabel | unde
     const placement = authoredPlacement === undefined ? 'point' : authoredPlacement;
     if (placement !== 'point' && placement !== 'line') return undefined;
     const anchor = own(input, 'anchor');
-    if (Object.hasOwn(input, 'anchor') && (typeof anchor !== 'string' ||
+    if (anchor !== undefined && (typeof anchor !== 'string' ||
       !['center', 'left', 'right', 'top', 'bottom', 'top-left', 'top-right', 'bottom-left', 'bottom-right'].includes(anchor))) return undefined;
     const offsetInput = own(input, 'offset');
-    const offset = Object.hasOwn(input, 'offset') ? dense(offsetInput, 2) : undefined;
+    const offset = offsetInput === undefined ? undefined : dense(offsetInput, 2);
     if (offset && (offset.length !== 2 || offset.some(value => typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 16))) return undefined;
     const size = numeric(own(input, 'size'), 12, 1, 128);
     const fonts = own(input, 'font');

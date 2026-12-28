@@ -249,6 +249,7 @@ export class PdfSearch {
     // before the unloaded/empty branches so locale-fold expansion still reports inexact rejection.
     invalidateLyraLocaleCache(this.host);
     const generation = ++this.#generation;
+    if (query !== this.state.query && this.state.dirty) this.state.reset();
     this.state.query = query;
     this.clearSearchPaint();
     if (!boundedViewerSearchQuery(query, this.pages.locale()).accepted) {
@@ -454,7 +455,9 @@ export class PdfSearch {
       const range = materialized[position];
       if (range) ranges.push({ matchIndex, match, range });
     }
-    ranges.sort((a, b) => b.match.start - a.match.start);
+    // Reserve the shared mark budget for the active match, even on a page of split runs.
+    ranges.sort((a, b) => Number(b.matchIndex === centre) - Number(a.matchIndex === centre)
+      || b.match.start - a.match.start);
     const budget: TextMarkPaintBudget = {
       traversalNodes: TEXT_QUOTE_LIMITS.maxTraversalNodes,
       codeUnits: TEXT_QUOTE_LIMITS.maxCorpusCodeUnits,

@@ -215,18 +215,13 @@ export const ExplicitCopyDelimiter: Story = {
       const output = wrapper?.querySelector<HTMLOutputElement>("output");
       if (!grid || !output) return;
 
-      const preview = grid.getDataAsCsv({
-        columnIds: ["name", "score"],
-        includeHeaders: false,
-        delimiter: ";",
-      });
       const cleanup = (): void => {
         grid.removeEventListener("lr-copy", onCopy);
         grid.removeEventListener("lr-copy-error", onCopyError);
       };
-      const onCopy = (): void => {
+      const onCopy = (copied: CustomEvent<{ readonly text: string }>): void => {
         cleanup();
-        output.textContent = `Clipboard write fulfilled:\n${preview}`;
+        output.textContent = `Clipboard write fulfilled:\n${copied.detail.text}`;
       };
       const onCopyError = (): void => {
         cleanup();

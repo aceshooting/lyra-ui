@@ -18,6 +18,21 @@ describe('chart CSV model replacement during formatting', () => {
     expect(chart.exportData('csv')).to.equal('label,After\r\nC,new');
   });
 
+  it('finishes a scatter export with the points and labels it started with', () => {
+    const chart = new LyraLiteChart();
+    chart.type = 'scatter';
+    chart.formatter = ({ value }) => {
+      chart.labels = ['8', '9'];
+      chart.datasets = [{ label: 'B', data: [], points: [{ x: 3, y: 30 }, { x: 4, y: 40 }] }];
+      return String(value);
+    };
+    chart.datasets = [{ label: 'A', data: [], points: [{ x: 1, y: 10 }, { x: 2, y: 20 }] }];
+    expect(chart.exportData('csv')).to.equal('series,label,x,y\r\nA,,1,10\r\nA,,2,20');
+    chart.labels = ['5', '6'];
+    chart.datasets = [{ label: 'C', data: [50, 60] }];
+    expect(chart.exportData('csv')).to.equal('series,label,x,y\r\nC,,5,50\r\nC,,6,60');
+  });
+
   it('retains the prepared sample labels and column layout across a nested export', async () => {
     const chart = new LyraLiteChart();
     chart.type = 'line';

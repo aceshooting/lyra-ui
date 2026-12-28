@@ -121,3 +121,15 @@ test('a schema.pattern diagnostic carries a hint naming the pattern', () => {
   const hint = schemaHint('schema.pattern', code, '');
   assert.equal(hint, 'Expected a string of exactly 3 characters matching the pattern ^[A-Z]{3}$.');
 });
+
+test('a count written with many leading zeros still counts', () => {
+  const count = `{${'0'.repeat(64)}2}`;
+  const schema: LyraGenSchema = { type: 'string', pattern: `^a${count}$` };
+  assert.deepEqual(['aa', 'a', `a${count}`].map(value => validateSchema(value, schema).ok), [true, false, false]);
+});
+
+test('catalog creation checks patterns below properties that are named like annotations', () => {
+  const make = (name: string) => () => createCatalog({ id: 'p', version: '1', components: { text: { tag: 'p', properties: {} } }, actions: { go: { payload: { type: 'object', properties: { [name]: { type: 'string', pattern: '[' } } } } } });
+  for (const name of ['default', 'enum', 'properties', 'value']) assert.throws(make(name), /Invalid pattern action go/u, name);
+  assert.doesNotThrow(() => createCatalog({ id: 'p', version: '1', components: { text: { tag: 'p', properties: {} } }, actions: { go: { payload: { type: 'object', properties: { value: { type: 'object', properties: {}, default: { type: 'string', pattern: '[' } } } } } } } as never));
+});

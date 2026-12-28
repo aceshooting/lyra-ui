@@ -137,3 +137,17 @@ describeVirtualizedTreeToggleContract<LyraJsonViewer>({
   rowSelector: '[part="row"]',
   heights: [28, 34],
 });
+
+it('lets go of the rows of cleared data and reuses them while the data stays', async () => {
+  const data = Array.from({ length: 5000 }, (_, index) => index);
+  const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer max-height="20rem" max-nodes="50000" .data=${data}></lr-json-viewer>`);
+  const cache = () => (el as unknown as { virtualProjectionCache?: { projection: object | null } }).virtualProjectionCache;
+  const rows = cache()!.projection;
+  expect(rows !== null).to.equal(true);
+  el.copyable = true;
+  await el.updateComplete;
+  expect(cache()!.projection === rows).to.equal(true);
+  el.data = null;
+  await el.updateComplete;
+  expect(cache() === undefined).to.equal(true);
+});

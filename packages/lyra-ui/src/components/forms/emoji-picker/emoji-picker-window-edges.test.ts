@@ -1,5 +1,8 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-emoji-picker.js';
+import '../../../translations/tr/forms.js';
+import '../../../translations/tr/shared.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraEmojiPicker } from '../../lr-emoji-picker.js';
 import { groups, manyEmojis } from '../../../../test/emoji-picker-fixtures.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
@@ -19,6 +22,59 @@ async function windowed(): Promise<LyraEmojiPicker> {
 }
 
 describe('lr-emoji-picker windowed grid at its edges', () => {
+  it('clears stale built-in rows and retries a failed locale reload', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-emoji-picker');
+    let attempts = 0;
+    Reflect.set(el, 'loadGroups', async () => {
+      if (++attempts === 2) throw new Error('unavailable');
+      return groups;
+    });
+    el.locale = 'en';
+    host.append(el);
+    await waitUntil(() => el.groups.length > 0);
+    el.locale = 'tr';
+    await waitUntil(() => attempts === 2);
+    await el.updateComplete;
+    expect(el.groups.length).to.equal(0);
+    const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="load-retry"]');
+    expect(retry !== null).to.equal(true);
+    retry!.click();
+    await waitUntil(() => el.groups.length > 0);
+    expect(attempts).to.equal(3);
+  });
+
+  for (const empty of [false, true]) {
+    it(`respects external focus after a replacement with ${empty ? 'no' : 'some'} options`, async () => {
+      const host = await fixture<HTMLDivElement>(html`<div><lr-emoji-picker .groups=${groups}></lr-emoji-picker><button>Next</button></div>`);
+      const el = host.querySelector('lr-emoji-picker')!;
+      const outside = host.querySelector('button')!;
+      await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="emoji"]')!);
+      el.groups = empty ? [] : groups.slice(1);
+      // The application moves focus synchronously before the queued render.
+      outside.focus();
+      await el.updateComplete;
+      expect(document.activeElement === outside).to.equal(true);
+    });
+  }
+
+  it('keeps a resolving active option and keyboard selection after locale-specific filtering', async () => {
+    const data = [{ key: 'letters', label: 'Letters', emojis: [{ emoji: '😀', name: 'i' }, { emoji: '😂', name: 'I' }] }];
+    const el = await fixture<LyraEmojiPicker>(html`<lr-emoji-picker locale="en" .groups=${data}></lr-emoji-picker>`);
+    search(el).value = 'i';
+    search(el).dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    key(el, 'ArrowDown');
+    expect(active(el)).to.match(/-1$/);
+    el.locale = 'tr';
+    await el.updateComplete;
+    const stops = el.shadowRoot!.querySelectorAll('[part="emoji"][tabindex="0"]');
+    expect(stops.length).to.equal(1);
+    expect(active(el)).to.equal(stops[0]!.id);
+    key(el, 'Enter');
+    expect(el.value).to.equal('😀');
+  });
+
   it('stays on the first and last row when an arrow would leave the grid', async () => {
     const el = await windowed();
     key(el, 'ArrowDown');
@@ -109,6 +165,11 @@ describe('lr-emoji-picker windowed grid at its edges', () => {
     await nextFrame();
     await hydrated.updateComplete;
     expect(rows(hydrated)).to.be.greaterThan(0);
+    const stops = hydrated.shadowRoot!.querySelectorAll('[part="emoji"][tabindex="0"]');
+    expect(stops.length).to.equal(1);
+    expect(stops[0]!.id).to.equal(active(hydrated));
+    expect(stops[0]!.getAttribute('data-index')).to.equal('0');
+    expect(grid.scrollTop).to.be.greaterThan(0);
     key(hydrated, 'ArrowDown');
     hydrated.style.width = '240px';
     await nextFrame();

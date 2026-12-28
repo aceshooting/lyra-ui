@@ -1,6 +1,7 @@
 import { createScopedElement, type ScopedHostCreationScope } from '../internal/definition-registry.js';
 import { tag } from '../internal/prefix.js';
 import type { LyraElement } from '../internal/lyra-element.js';
+import { localNameOf, nodeTypeOf, querySelectorAllOf } from '../internal/safe-dom-read.js';
 
 /** Read by `isRegisteredLyraElement()` (internal/prefix.ts), which tells library roots from application ones. */
 const SCOPED_LYRA_DEFINITION = Symbol.for('@aceshooting/lyra-ui.scoped-definition.v1');
@@ -87,15 +88,20 @@ export function createScopedRegistry<Definitions extends Readonly<Record<string,
   /** Clones a template into this scope. `onMissing` hears of an absent library element, which then
    *  stays undefined; everything else that is absent throws. */
   function cloneNode<T extends Node>(node: T, deep: boolean, onMissing?: (name: string) => void): T {
-    const elements: Element[] = [];
-    if (node.nodeType === 1) elements.push(node as unknown as Element);
-    if (deep && 'querySelectorAll' in node) elements.push(...(node as unknown as ParentNode).querySelectorAll('*'));
-    for (const { localName } of elements) {
-      if (!localName.includes('-') || registry.get(localName)) continue;
+    const check = (element: Element): void => {
+      // A form with a field named `localName` answers with that field.
+      const localName = localNameOf(element);
+      if (!localName.includes('-') || registry.get(localName)) return;
       if (!onMissing || !localName.startsWith(tag(''))) {
         throw new Error(`Missing scoped definition for ${localName}. Include its class in this registry.`);
       }
       onMissing(localName);
+    };
+    const isElement = nodeTypeOf(node) === 1;
+    if (isElement) check(node as unknown as Element);
+    if (deep && isElement) for (const element of querySelectorAllOf(node, '*')) check(element);
+    else if (deep && 'querySelectorAll' in node) {
+      for (const element of (node as unknown as ParentNode).querySelectorAll('*')) check(element);
     }
     // A node of the page that a render puts into the clone would be adopted by the scope's document,
     // where Firefox and WebKit take its registry away for good. So the clone moves first.

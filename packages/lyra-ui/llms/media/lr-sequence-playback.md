@@ -193,9 +193,9 @@ playback.valueFormatter = index => frames[index];
   to `<= 1` while playing (the play button and slider would otherwise both become disabled with no
   way to stop it — both are `?disabled` whenever `itemCount <= 1`, not just the button).
 - `intervalMs` is live-reactive mid-playback: ticking is a self-rescheduling `setTimeout` (not one
-  long-lived `setInterval`), so `intervalMs` is re-read fresh before every tick — changing
-  `interval-ms` while `playing` takes effect on the very next step instead of only after a
-  pause/play cycle.
+  long-lived `setInterval`), so `intervalMs` is re-read fresh before every tick. The step that is
+  already waiting keeps its delay; a changed `interval-ms` applies from the step after it. Call
+  `pause()` and `play()` to apply it at once.
 - `itemCount` and `currentIndex` are normalized to finite non-negative integer counts, with
   `currentIndex` clamped into `[0, itemCount)`; fractional, negative, `NaN`, infinite, and oversized
   values cannot poison end conditions or the slider.

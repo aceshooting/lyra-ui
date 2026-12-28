@@ -329,6 +329,17 @@ describe('PDF lazy bridges', () => {
     expect(painted).to.deep.equal([2]);
   });
 
+  it('keeps edits and undo history when the drawing UI loads', async () => {
+    const { host, bridge } = await createAnnotationsHarness();
+    host.annotate = true;
+    bridge.annotations = [{ id: 'a', kind: 'note', page: 1, point: [10, 10] }];
+    bridge.ensureLoaded();
+    expect(bridge.deleteAnnotation('a')).to.equal(true);
+    await waitUntil(() => bridge.runtime !== undefined);
+    expect(bridge.undo()).to.equal(true);
+    expect(bridge.annotations.map(entry => entry.id)).to.deep.equal(['a']);
+  });
+
   it('covers PdfAnnotationsBridge pre-load accessors, dialogs, load failures, and post-load delegation', async () => {
     setPdfLazyBridgeLoadersForTest({
       annotations: () => Promise.reject(new Error('annotations chunk missing')),

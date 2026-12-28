@@ -102,6 +102,10 @@ export const styles = css`
     scroll-snap-type: none;
   }
 
+  [part~="scroll-container"][data-placing] {
+    scroll-snap-type: none;
+  }
+
   .scroll-hint-probe {
     position: absolute;
     inline-size: var(--scroll-hint, 0);
@@ -136,6 +140,34 @@ export const styles = css`
 
   .loop-clones {
     display: contents;
+  }
+
+  /* A looping page that runs past the last slide shows the first slides themselves, one round
+     further along the track, and their copies stand in their own place. The exchange itself is
+     never animated, whatever transition the slide has. */
+  .loop-clones > *,
+  [part="track"] > ::slotted([data-carousel-placing]) {
+    transition: none !important;
+  }
+
+  [part="track"] > ::slotted([data-carousel-wrapped]) {
+    translate: calc(var(--_lr-carousel-round) * (100% + var(--slide-gap, var(--lr-space-m))));
+  }
+
+  [data-orientation="vertical"] [part="track"] > ::slotted([data-carousel-wrapped]) {
+    translate: 0 calc(var(--_lr-carousel-round) * (100% + var(--slide-gap, var(--lr-space-m))));
+  }
+
+  .loop-clones > [data-copy-state="exchanged"] {
+    translate: calc(var(--_lr-carousel-round) * (-100% - var(--slide-gap, var(--lr-space-m))));
+  }
+
+  [data-orientation="vertical"] .loop-clones > [data-copy-state="exchanged"] {
+    translate: 0 calc(var(--_lr-carousel-round) * (-100% - var(--slide-gap, var(--lr-space-m))));
+  }
+
+  .loop-clones > [data-copy-state="hidden"] {
+    visibility: hidden;
   }
 
   [part="track"] > ::slotted(*),

@@ -135,15 +135,15 @@ export function fittedGraphCamera(nodes: readonly SpatialWorldNode[], viewport: 
 }
 
 /** Move the orbit target along the camera's right/down basis, leaving its facing unchanged. */
-export function panGraphCamera(camera: LyraGraphCamera, dx: number, dy: number, viewport: SpatialViewport): LyraGraphCamera {
+export function panGraphCamera(camera: LyraGraphCamera, dx: number, dy: number, viewport: SpatialViewport, normalize = normalizeGraphCamera): LyraGraphCamera {
   const units = 2 * camera.distance * Math.tan(FIELD_OF_VIEW / 2) / viewport.height;
   const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw), sp = Math.sin(camera.pitch), cp = Math.cos(camera.pitch);
-  return normalizeGraphCamera({
+  return normalize({
     ...camera,
     target: {
-      x: camera.target.x - units * (cy * dx + sy * sp * dy),
+      x: camera.target.x - units * (cy * dx - sy * sp * dy),
       y: camera.target.y - units * cp * dy,
-      z: camera.target.z - units * (-sy * dx + cy * sp * dy),
+      z: camera.target.z - units * (-sy * dx - cy * sp * dy),
     },
   }, camera);
 }

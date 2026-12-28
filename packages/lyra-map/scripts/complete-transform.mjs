@@ -437,7 +437,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code += `\nlet projectionReady;export async function prepareProjection(name){if(name==='mercator')return;return projectionReady??=(Promise.all([${loaders}]).catch(e=>{projectionReady=undefined;throw e;}));}`;
     }
     if (rel === 'ui/map.ts') {
-      code = `import {prepareReplacement,prepareMapFeatures,beginPreparation,addPreparedFeatures} from ${serializeJavaScript(
+      code = `import {prepareReplacement,prepareMapFeatures,beginPreparation,addPreparedFeatures,snapshotStyle} from ${serializeJavaScript(
         prepareId
       )};\n${code}`;
       code = replace(
@@ -452,6 +452,19 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
     prepareFeatures(requirements,options={}) {return prepareMapFeatures(this,requirements,options);}
     _updateStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {
         const prevMeta=this._modularPendingMeta;this._modularPendingMeta=undefined;
+        if(style&&options?.transformStyle&&!options.modularRestore&&this.style&&!this.style._loaded){
+            // The transform needs the style that still loads. The map keeps the address of that style, and a newer setStyle() drops this one.
+            this._diffStyleRequest?.abort();this._diffStyleRequest=null;
+            try{style=snapshotStyle(style);}catch(error){this.fire(new ErrorEvent(ensureError(error)));return this;}
+            const intent=this._modularStyleIntent,url=this._styleUrl,font=this._localIdeographFontFamily;
+            if(prevMeta){this._styleUrl=prevMeta.url;this._localIdeographFontFamily=prevMeta.font;}
+            this.style.once('style.load',()=>{
+                if(this._modularStyleIntent!==intent)return;
+                this._modularPendingMeta={url:this._styleUrl,font:this._localIdeographFontFamily};this._styleUrl=url;this._localIdeographFontFamily=font;
+                this._updateStyle(style,options);
+            });
+            return this;
+        }
         if(!style||!this.style?._loaded||options?.modularRestore)return this._commitStyle(style,options);
         const nextUrl=this._styleUrl,nextFont=this._localIdeographFontFamily;
         if(prevMeta){this._styleUrl=prevMeta.url;this._localIdeographFontFamily=prevMeta.font;}
@@ -468,6 +481,9 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
     }
     _commitStyle(style: StyleSpecification | string | null, options?: StyleSwapOptions & StyleOptions): this {`
       );
+      // Removing the style needs no transform, so it does not wait for a style that may never load.
+      code = replace(code, 'if (options.transformStyle && this.style && !this.style._loaded) {', 'if (style && options.transformStyle && this.style && !this.style._loaded) {');
+      code = replace(code, 'const previousStyle = this.style && options.transformStyle ?', 'const previousStyle = style && this.style && options.transformStyle ?');
       // A snapshot rebuild (context restoration, worker restart) reinstalls images and fires the
       // restored event right after setStyle, so the replacement style must exist synchronously.
       // Its features are already prepared; Style._load still admits them before committing.
@@ -579,7 +595,7 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
       code = replace(
         code,
         'let nextState = options.transformStyle ? options.transformStyle(previousStyle, json) : json;',
-        'const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        const superseded=()=>generation!==this._modularGeneration||this.map.style!==this;\n        const intent=this.map._modularStyleIntent;\n        let nextState = options.transformStyle && !options.modularPrepared ? options.transformStyle(previousStyle, json) : json;\n        // A setStyle() call made by the transform replaces this style, also while its own URL still loads.\n        if(superseded()||this.map._modularStyleIntent!==intent)return;\n        if(!options.modularPrepared)nextState=snapshotStyle(nextState);\n        if(options.validate && validateStyleAndEmit(this,nextState))return;\n        if(!options.modularPrepared)await prepareTransaction(this,nextState,preparation);\n        if(superseded())return;'
+        'const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        const superseded=()=>generation!==this._modularGeneration||this.map.style!==this;\n        const intent=this.map._modularStyleIntent;\n        let nextState = options.transformStyle && !options.modularPrepared ? options.transformStyle(previousStyle, json) : json;\n        // A setStyle() call made by the transform replaces this style, also while its own URL still loads.\n        if(superseded()||this.map._modularStyleIntent!==intent)return;\n        if(!options.modularPrepared&&nextState!==this._modularSnapshot)nextState=snapshotStyle(nextState);\n        this._modularSnapshot=undefined;\n        if(options.validate && validateStyleAndEmit(this,nextState))return;\n        if(!options.modularPrepared)await prepareTransaction(this,nextState,preparation);\n        if(superseded())return;'
       );
       code = replace(
         code,
@@ -606,6 +622,13 @@ export function createActors(workers: ActorTarget[], mapId: string | number, err
         '}).catch(() => {}); // ignore abort',
         '}).catch(error => { if (!isAbortError(error)) this.fire(new ErrorEvent(ensureError(error))); }); // report non-abort preparation failures'
       );
+      // The style loads in the next frame, so the caller may change its object before that.
+      code = replace(
+        code,
+        '        this._setDefinition(json, options);\n',
+        '        let refused;\n        if(!options.modularPrepared)try{json=snapshotStyle(json);if(!options.transformStyle)this._modularSnapshot=json;}catch(error){refused={error};}\n        this._setDefinition(json, options);\n'
+      );
+      code = replace(code, '            options.validate = options.validate !== false;\n', '            if(refused)throw refused.error;\n            options.validate = options.validate !== false;\n');
       code = `import {isAbortError} from '../util/abort_error.ts';\n${code}`;
       code = replace(
         code,

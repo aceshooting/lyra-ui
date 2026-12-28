@@ -201,6 +201,15 @@ export function loadToolRenderer(def: ToolRendererDefinition): Promise<DirectToo
 }
 
 /**
+ * Identifies the loads made since the last `clearToolRenderers()`, which starts a new object.
+ *
+ * @internal
+ */
+export function toolRendererLoads(): object {
+  return toolRendererState.loadCache;
+}
+
+/**
  * Empties the module-level default registry and forgets every cached `load()` result, so later
  * lookups and loads start fresh. Meant for test isolation and hot-module reload; mounted views keep
  * the renderer they already resolved until their next resolve.

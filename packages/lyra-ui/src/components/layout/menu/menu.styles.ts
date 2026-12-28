@@ -98,9 +98,22 @@ export const styles: CSSResultGroup = [css`
     visibility: hidden;
     opacity: 0;
     transform: translateY(var(--lr-size-neg-0-25rem));
-    translate: var(--_lr-menu-item-submenu-translation, 0) 0;
     transition: var(--_lr-motion-animation, opacity var(--lr-transition-fast),
       transform var(--lr-transition-fast), visibility var(--lr-transition-fast));
+  }
+  /* --submenu-offset counts away from the parent row on the side where the submenu really opened.
+     Above or below it, a negative offset closes the gap but never covers the row. */
+  .submenu-surface[data-side='right'] {
+    translate: var(--_lr-menu-item-submenu-distance, 0px) 0;
+  }
+  .submenu-surface[data-side='left'] {
+    translate: calc(-1 * var(--_lr-menu-item-submenu-distance, 0px)) 0;
+  }
+  .submenu-surface[data-side='bottom'] {
+    translate: 0 max(calc(-1 * var(--lr-size-4px)), var(--_lr-menu-item-submenu-distance, 0px));
+  }
+  .submenu-surface[data-side='top'] {
+    translate: 0 min(var(--lr-size-4px), calc(-1 * var(--_lr-menu-item-submenu-distance, 0px)));
   }
   .submenu-surface.open {
     visibility: visible;

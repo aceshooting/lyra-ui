@@ -9,7 +9,7 @@ import { canonicalSeriesPoints } from './chart-input-projection.js';
 import { normalizeScatterColorScale, scatterColorDomain, scatterColorPosition, scatterColorSteps, type LyraScatterColorScale, type ScatterColorDomain } from './scatter-color-scale.js';
 import { styles as scatterStyles } from './scatter-chart.styles.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
@@ -183,7 +183,7 @@ export class LyraScatterChart extends LyraChart {
   /** Names the color variable in the color bar, tooltip, table and announcements. Omitted uses the
    *  localized name; an explicit empty string shows point values without a name, while the color bar
    *  keeps its localized accessible name. */
-  @property({ attribute: 'color-label' }) colorLabel: string | undefined;
+  @property({ attribute: 'color-label', converter: optionalStringConverter }) colorLabel: string | undefined;
 
   /** Point ids drawn with the solid selected ring. Matches `LyraChartPoint.id` exactly. */
   @property({ attribute: false }) selectedPoints: readonly LyraScatterPointId[] = [];
@@ -240,7 +240,8 @@ export class LyraScatterChart extends LyraChart {
   }
 
   get #colorName(): string {
-    return this.colorLabel === undefined ? this.localize('scatterColorScale') : this.colorLabel.trim();
+    // Removing the attribute leaves null.
+    return this.colorLabel?.trim() ?? this.localize('scatterColorScale');
   }
 
   #selectedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };

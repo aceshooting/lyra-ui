@@ -1,6 +1,6 @@
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
 import { containerHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
@@ -41,6 +41,7 @@ export const styles = css`
   [part='node-trigger']:where([aria-pressed='true']):hover { background: ${hoverFill('var(--_lr-schema-trigger-selected-bg)')}; }
   [part='node-trigger']:where([aria-pressed='true']):active { background: ${activeFill('var(--_lr-schema-trigger-selected-bg)')}; }
   ${forcedColorsPart("[part='node-trigger'][aria-pressed='true']")}
+  ${forcedColorsInteractiveOutline("[part='node-trigger']:not([aria-pressed='true'])")}
   [part='node-trigger']:focus-visible { ${focusRing} }
   [part='name'] { min-inline-size: 0; overflow-wrap: break-word; }
   [part='description'], [part='issue'] { margin: var(--lr-space-2xs) var(--lr-space-xs); font-size: var(--lr-font-size-sm); overflow-wrap: break-word; }

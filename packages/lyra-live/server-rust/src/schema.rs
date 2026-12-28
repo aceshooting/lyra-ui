@@ -2,7 +2,7 @@
 //! `properties`, `required`, `additionalProperties: false`, `items`, primitive `enum`, length,
 //! item and numeric bounds, and `anyOf`. Other keywords (`description`, `title`) are ignored.
 
-use serde_json::Map;
+use serde_json::{Map, Number};
 
 use crate::types::Json;
 
@@ -41,6 +41,26 @@ fn type_matches(value: &Json, name: &str) -> bool {
     }
 }
 
+/// The integer a number stands for, however it is written: `1` and `1.0` are the same.
+fn integer(number: &Number) -> Option<i128> {
+    let whole = |n: &f64| n.fract() == 0.0 && n.abs() < 1e30;
+    let exact = number.as_i64().map(i128::from);
+    exact
+        .or_else(|| number.as_u64().map(i128::from))
+        .or_else(|| number.as_f64().filter(whole).map(|n| n as i128))
+}
+
+/// Whether two JSON values are equal, numbers by their value.
+fn same_value(a: &Json, b: &Json) -> bool {
+    match (a, b) {
+        (Json::Number(a), Json::Number(b)) => match (integer(a), integer(b)) {
+            (None, None) => a.as_f64() == b.as_f64(),
+            (a, b) => a == b,
+        },
+        _ => a == b,
+    }
+}
+
 fn bound(schema: &Map<String, Json>, key: &str) -> Option<f64> {
     schema.get(key).and_then(Json::as_f64)
 }
@@ -74,7 +94,7 @@ fn check(value: &Json, schema: &Json, path: &str) -> Result<(), Failure> {
         _ => {}
     }
     if let Some(options) = schema.get("enum").and_then(Json::as_array)
-        && !options.contains(value)
+        && !options.iter().any(|option| same_value(option, value))
     {
         return fail(path, "is not one of the allowed values");
     }
@@ -258,5 +278,18 @@ mod tests {
         let date = json!({ "type": "string", "pattern": "^\\d{4}$" });
         assert!(validate(&json!("2026"), &date).is_ok());
         assert!(validate(&json!("٢٠٢٦"), &date).is_err());
+    }
+
+    #[test]
+    fn enum_numbers_are_compared_by_value() {
+        let schema = json!({ "enum": [1, 2.0, 0.5, 9_007_199_254_740_993_u64, "3"] });
+        for value in ["1", "1.0", "1e0", "2", "0.5", "9007199254740993"] {
+            let value = serde_json::from_str(value).unwrap();
+            assert!(validate(&value, &schema).is_ok(), "{value}");
+        }
+        for value in ["1.5", "3", "9007199254740992", "\"1\"", "true"] {
+            let value = serde_json::from_str(value).unwrap();
+            assert!(validate(&value, &schema).is_err(), "{value}");
+        }
     }
 }

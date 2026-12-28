@@ -63,9 +63,15 @@ test('treats a missing grouping as unstacked and stacks only bar charts', () => 
   const bar = chartXml('column');
   assert.equal(parseDocxChart(bar.replace('<c:grouping val="clustered"/>', ''))?.stacked, false);
   assert.equal(parseDocxChart(bar.replace('<c:grouping val="clustered"/>', '<c:grouping/>'))?.stacked, false);
-  assert.equal(parseDocxChart(bar.replace('val="clustered"', 'val="percentStacked"'))?.stacked, true);
+  assert.equal(parseDocxChart(bar.replace('val="clustered"', 'val="stacked"'))?.stacked, true);
   const line = parseDocxChart(chartXml('line').replace('val="standard"', 'val="stacked"'));
   assert.deepEqual([line?.type, line?.stacked], ['line', false]);
+});
+
+test('keeps the placeholder for a percentage stack, whose raw values would show wrong proportions', () => {
+  for (const [kind, grouping] of [['column', 'clustered'], ['line', 'standard']] as const) {
+    assert.equal(parseDocxChart(chartXml(kind).replace(`val="${grouping}"`, 'val="percentStacked"')), null, kind);
+  }
 });
 
 test('titles a single series after itself unless the chart suppresses its automatic title', () => {

@@ -29,7 +29,30 @@ async function contents(page, bytes) {
 }
 
 /** Verify an outline move through the mounted public API, saved OOXML and native history. */
-export async function runBlockMoves(page, check, { saveEditor }) {
+export async function runBlockMoves(page, check, { createEditor, saveEditor }) {
+  await check('a move to the end is previewed in the order that it leaves', async () => {
+    const id = 'operations-block-move-end', editor = page.locator('#' + id);
+    await createEditor(page, id);
+    await editor.locator('.docx-pages').click();
+    await page.keyboard.insertText('A');
+    await page.keyboard.press('Enter');
+    await page.keyboard.insertText('B');
+    await editor.getByText('B', { exact: true }).first().waitFor();
+    const report = await editor.evaluate(async element => {
+      const read = () => element.readFragment().value, { revision: expectedRevision, blockCount: before, blocks } = read();
+      const steps = [{ edit: { type: 'move-blocks', start: 0, end: 1, before } }];
+      const preview = element.previewEdits(steps, { expectedRevision });
+      const applied = await element.applyEdits(steps, { expectedRevision });
+      const lines = value => value.map(block => block.text || `[${block.kind}]`);
+      return { kinds: blocks.map(block => block.kind), applied: applied.ok, after: lines(read().blocks),
+        previewed: preview.value.changes[0].after.split('\n').map(line => line.replace(/^\d+\. /u, '')) };
+    });
+    // The preview leaves out the blocks that stay where they are, such as the section properties.
+    assert.deepEqual([report.kinds, report.applied, report.after, report.previewed],
+      [['paragraph', 'paragraph', 'other'], true, ['B', 'A', '[other]'], ['B', 'A']]);
+    await editor.evaluate(element => element.remove());
+  });
+
   await check('rich body blocks move once at their original indices and retain their undo history', async () => {
     const id = 'operations-block-move';
     const bytes = richSection(await page.evaluate(() => window.__docxTest.fixture('basic-editing')));

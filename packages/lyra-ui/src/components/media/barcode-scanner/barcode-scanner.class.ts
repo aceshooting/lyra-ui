@@ -123,9 +123,8 @@ function uploadImageGlyph(): SVGTemplateResult {
  * fallback stays available whenever camera hardware is absent or permission is denied (unless
  * suppressed with `without-file-fallback`).
  *
- * Every active `MediaStreamTrack`, `requestAnimationFrame` handle, timer, in-flight decode
- * `AbortController`, and temporary `ObjectURL` is unconditionally released on `pause()`, `stop()`,
- * error, and `disconnectedCallback()`.
+ * `pause()`, `stop()`, an error and disconnection release the camera tracks, timers and pending live
+ * decodes. An image scan continues through `pause()`; `stop()` and disconnection cancel it.
  *
  * @customElement lr-barcode-scanner
  * @slot overlay - Optional custom overlay layered inside the viewfinder above the video feed.
@@ -370,7 +369,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
 
   /** Active camera `deviceId`, or `''` when no camera session is active. */
   get activeDeviceId(): string {
-    return this.currentDeviceId;
+    // Kept without a session, to reopen the same camera.
+    return this.activeStream ? this.currentDeviceId : '';
   }
 
   /** Most recent decoded barcode detection, or `null` before detection or after `stop()`. */
@@ -413,8 +413,6 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.teardownResources(true);
     this.scannerState = 'idle';
     this.currentErrorCode = null;
-    this.isTorchEnabled = false;
-    this.isTorchSupported = false;
     this.availableDevices = EMPTY_DEVICES;
     this.currentDeviceId = '';
     this.latestDetection = null;
@@ -517,8 +515,6 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.teardownResources(true);
     this.active = false;
     this.paused = false;
-    this.isTorchEnabled = false;
-    this.isTorchSupported = false;
     this.currentErrorCode = null;
     this.noBarcodeFoundNotice = false;
     this.latestDetection = null;
@@ -533,8 +529,6 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     }
     this.teardownResources(false);
     this.paused = true;
-    this.isTorchEnabled = false;
-    this.isTorchSupported = false;
     this.setScannerState('paused');
     // A listener of the state change may have stopped or resumed the scanner.
     if ((this.scannerState as LyraBarcodeScannerState) === 'paused') this.announce('polite', this.localize('barcodeScannerPaused'));
@@ -699,8 +693,6 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     this.lastSyncedFacing = this.facing;
     this.currentErrorCode = null;
     this.noBarcodeFoundNotice = false;
-    this.isTorchEnabled = false;
-    this.isTorchSupported = false;
 
     const mediaDevices = ownerWin.navigator?.mediaDevices;
     if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
@@ -799,8 +791,6 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     const onEnded = (): void => {
       this.teardownResources(false);
       this.active = false;
-      this.isTorchEnabled = false;
-      this.isTorchSupported = false;
       this.currentDeviceId = '';
       this.reportError('camera-error', undefined, true);
     };
@@ -899,7 +889,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
         return;
       }
       this.active = false;
-      this.teardownCameraHandles();
+      this.teardownResources(false);
       this.reportError('decode-failed', error, true);
       return;
     } finally {
@@ -961,6 +951,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
 
   private publishDetection(detection: LyraBarcodeScannerDetection): void {
     this.latestDetection = detection;
+    this.noBarcodeFoundNotice = false;
     this.emit('lr-detect', detection);
     this.announce(
       'polite',
@@ -1022,6 +1013,8 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
     stopMediaStream(this.activeStream);
     this.activeStream = null;
     this.activeVideoTrack = null;
+    this.isTorchEnabled = false;
+    this.isTorchSupported = false;
     this.streamBoundToVideo = false;
     const video = this.renderRoot?.querySelector<HTMLVideoElement>('[part="video"]');
     if (video) {
@@ -1280,6 +1273,7 @@ export class LyraBarcodeScanner extends LyraElement<LyraBarcodeScannerEventMap> 
             type="file"
             accept="image/*"
             hidden
+            @input=${(event: Event) => event.stopPropagation()}
             @change=${this.handleFileChange}
           />`
         : nothing}<slot name="controls"></slot></div>${this.currentErrorCode !== null

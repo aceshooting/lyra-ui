@@ -37,7 +37,8 @@ export function checkFlagsPackage(repoRoot = defaultRepoRoot) {
   assert.equal(manifest.scripts?.prepack, 'pnpm run generate && node ../lyra-ui/scripts/packed-manifest.mjs strip');
   assert.equal(manifest.scripts?.postpack, 'node ../lyra-ui/scripts/packed-manifest.mjs restore');
 
-  const expected = { './flags/*': './flags/*', './package.json': './package.json' };
+  // webpack and Node match an entry with the query in place, so `./flags/*.svg` would refuse `fr.svg?url`.
+  const expected = { './flags/*.js': null, './flags/*.d.ts': null, './flags/*': './flags/*', './package.json': './package.json' };
   for (const [subpath, stem] of Object.entries(ENTRIES)) expected[subpath] = { types: `./${stem}.d.ts`, default: `./${stem}.js` };
   assert.deepEqual(manifest.exports, expected, 'Every entry names its own module and declaration');
 

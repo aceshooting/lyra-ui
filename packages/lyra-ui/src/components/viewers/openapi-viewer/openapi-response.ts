@@ -99,8 +99,8 @@ export async function readAnswer(response: Response, status: number, options: Re
   let streamed = '';
   const take = (chunk: Uint8Array): void => {
     const kept = Math.min(chunk.byteLength, keepLimit - size);
-    overflow = kept < chunk.byteLength || ++reads >= MAX_RESOURCE_STREAM_CHUNKS;
     size += kept;
+    overflow = kept < chunk.byteLength || (streaming && size === keepLimit) || ++reads >= MAX_RESOURCE_STREAM_CHUNKS;
     if (streaming) {
       streamed += decoder.decode(chunk.subarray(0, kept), { stream: true });
       onProgress({ status, headers, text: streamed, truncated: overflow, size });

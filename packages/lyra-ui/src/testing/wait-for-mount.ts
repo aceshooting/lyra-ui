@@ -1,4 +1,4 @@
-import { registryForRoot, type LyraDefinitionRoot } from '../internal/definition-registry.js';
+import { ownRegistry, registryForRoot, type LyraDefinitionRoot } from '../internal/definition-registry.js';
 import { tag } from '../internal/prefix.js';
 import type { LyraToastItem } from '../components/overlays/toast/toast-item.class.js';
 
@@ -51,10 +51,13 @@ export interface WaitForLyraElementOptions<T extends Element> {
   timeoutMs?: number | undefined;
 }
 
-function isUpgraded(element: Element, registry: CustomElementRegistry | undefined): boolean {
-  if (!registry || !element.localName.includes('-')) return false;
-  const ctor = registry.get(element.localName);
-  return ctor !== undefined && element instanceof ctor;
+function isUpgraded(element: Element, registries: Iterable<CustomElementRegistry>): boolean {
+  if (!element.localName.includes('-')) return false;
+  for (const registry of registries) {
+    const ctor = registry.get(element.localName);
+    if (ctor !== undefined && element instanceof ctor) return true;
+  }
+  return false;
 }
 
 /**
@@ -85,12 +88,15 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
   const registry =
     registryForRoot(root as LyraDefinitionRoot) ??
     (typeof customElements === 'undefined' ? undefined : customElements);
+  /** An element created elsewhere keeps its own registry inside a root that has another one. */
+  const registriesOf = (element: Element): Set<CustomElementRegistry> =>
+    new Set([registry, ownRegistry(element)].filter((entry) => entry !== undefined));
   const ownerDoc = root.nodeType === 9 ? (root as Document) : root.ownerDocument;
   const Observer = ownerDoc?.defaultView?.MutationObserver ?? MutationObserver;
 
   const findCandidate = (): T | undefined => {
     for (const element of root.querySelectorAll(selector)) {
-      if (isUpgraded(element, registry) && (!match || match(element as T))) return element as T;
+      if (isUpgraded(element, registriesOf(element)) && (!match || match(element as T))) return element as T;
     }
     return undefined;
   };
@@ -99,7 +105,7 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
     let settled = false;
     let observer: MutationObserver | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const watching = new Set<string>();
+    const watching = new Map<CustomElementRegistry, Set<string>>();
 
     const cleanup = (): void => {
       observer?.disconnect();
@@ -129,20 +135,22 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
         settle(found);
         return;
       }
-      if (!registry) return;
       for (const element of root.querySelectorAll(selector)) {
         const localName = element.localName;
-        if (!localName.includes('-') || watching.has(localName)) continue;
-        if (registry.get(localName) !== undefined) continue;
-        watching.add(localName);
-        let pending: Promise<CustomElementConstructor>;
-        try {
-          pending = registry.whenDefined(localName);
-        } catch {
-          continue;
+        if (!localName.includes('-')) continue;
+        for (const candidate of registriesOf(element)) {
+          const names = watching.get(candidate) ?? new Set<string>();
+          if (names.has(localName) || candidate.get(localName) !== undefined) continue;
+          watching.set(candidate, names.add(localName));
+          let pending: Promise<CustomElementConstructor>;
+          try {
+            pending = candidate.whenDefined(localName);
+          } catch {
+            continue;
+          }
+          // Only a rejected whenDefined() is ignored; a failing scan settles the wait itself.
+          void pending.then(scan, () => {});
         }
-        // Only a rejected whenDefined() is ignored; a failing scan settles the wait itself.
-        void pending.then(scan, () => {});
       }
     };
     const scan = (): void => {

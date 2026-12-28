@@ -274,6 +274,8 @@ export class LiteChartPlot {
   bandRanges: ReturnType<typeof resolveCategoryBands> = [];
   syncPlot = { y: 0, height: 0 };
   syncCategoryPositions = new Map<number, number>();
+  /** The categories on the canvas, which has no mark elements to find them by. */
+  canvasCategories?: { readonly start: number; readonly end: number; readonly x: (index: number) => number };
 
   /** Built-in accessible names of points, cleared when the locale or the strings change. */
   readonly pointTitles = new Map<string, string>();
@@ -513,6 +515,15 @@ export class LiteChartPlot {
     if (nearest !== undefined) this.controls.sync.publish(this.model.labelText(nearest), nearest);
   }
 
+  /** Publishes the category of a canvas mark, or clears it. Returns false outside a sync group. */
+  publishCanvasIndex(index: number | undefined): boolean {
+    const { sync } = this.controls;
+    if (!sync.enabled || !this.canvasCategories) return false;
+    if (index === undefined) sync.clear();
+    else sync.publish(this.model.labelText(index), index);
+    return true;
+  }
+
   publishSyncMark(mark: InteractiveMark): void {
     this.controls.sync.publish(mark.label, mark.index);
   }
@@ -606,8 +617,13 @@ export class LiteChartPlot {
   syncPresentation(label: string, sourceIndex?: number): ChartSyncPresentation | undefined {
     const { host, model } = this;
     const svgEl = this.controls.svg();
-    const marks = model.interactiveMarks();
+    const canvas = this.canvasCategories;
+    const marks: InteractiveMark[] = canvas ? [] : model.interactiveMarks();
     let index = sourceIndex ?? undefined;
+    if (canvas && index === undefined) {
+      const found = model.labels.indexOf(label, canvas.start);
+      if (found >= 0 && found <= canvas.end) index = found;
+    }
     if (index === undefined) {
       for (const mark of marks) {
         if (mark.label === label && (index === undefined || mark.index < index)) index = mark.index;
@@ -628,12 +644,20 @@ export class LiteChartPlot {
       }
     }
     if (index === undefined || model.labels[index] !== label) return undefined;
+    if (canvas) {
+      for (const datasetIndex of model.recordSample().seriesIndexes) {
+        const value = model.boundOnly(datasetIndex) ? undefined : model.seriesValueAt(datasetIndex, index);
+        if (typeof value === 'number' && Number.isFinite(value) && !(value === 0 && model.skipsZeroBars)) {
+          marks.push({ datasetIndex, index, label, value });
+        }
+      }
+    }
     const matched = marks.filter((mark): mark is InteractiveMark & { value: number } =>
       mark.index === index && mark.value !== null);
     const context = this.bandContext(index);
     const categoryGap = svgEl.querySelector<SVGRectElement>(`[part="category-gap"][data-index="${index}"]`);
     const gaps = Array.from(gapMarks).filter(gap => Number(gap.dataset['index']) === index);
-    const target = categoryGap ?? gaps[0] ?? (matched.length ? svgEl.querySelector<SVGGraphicsElement>(
+    const target = categoryGap ?? gaps[0] ?? (matched.length && canvas ? svgEl : matched.length ? svgEl.querySelector<SVGGraphicsElement>(
       `[data-dataset-index="${matched[0]!.datasetIndex}"][data-index="${index}"]`,
     ) : context.length && this.syncCategoryPositions.has(index) ? svgEl : undefined);
     const container = host.renderRoot.querySelector<HTMLElement>('[part="base"]');
@@ -643,7 +667,7 @@ export class LiteChartPlot {
     if (!matrix) return undefined;
     const presentation = {
       container,
-      x: matrix.a * (this.syncCategoryPositions.get(index) ?? 0) + matrix.e - bounds.left + container.scrollLeft,
+      x: matrix.a * (this.syncCategoryPositions.get(index) ?? canvas?.x(index) ?? 0) + matrix.e - bounds.left + container.scrollLeft,
       top: matrix.d * this.syncPlot.y + matrix.f - bounds.top + container.scrollTop,
       height: Math.abs(matrix.d * this.syncPlot.height),
     };
@@ -670,6 +694,7 @@ export class LiteChartPlot {
     const inner = model.type === 'doughnut' ? outer * 0.58 : 0;
     const marks = model.interactiveMarks();
     this.syncCategoryPositions.clear();
+    this.canvasCategories = undefined;
     this.bandRanges = [];
     this.syncPlot = { y: cy - outer, height: 2 * outer };
     if (!marks.length) {

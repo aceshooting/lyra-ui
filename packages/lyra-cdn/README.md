@@ -76,8 +76,10 @@ They share the loader's chunks, so a page still has one Lit and one element regi
   watch that the frame runs itself continues, and each of the two uses its own options. When both
   watch with `events: true`, the frame's document gets each loading event twice, once from each
   watch. WebKit runs no module scripts in an XHTML or SVG frame and cannot check `integrity` there,
-  so with that attribute the call fails with a message. `null`, the `contentDocument` of a frame of
-  another origin, gives an empty list. Give elements in a frame objects of that frame:
+  so with that attribute the call fails with a message; without it, the loader adds an inline script to
+  such a frame, and a frame whose policy refuses inline scripts must accept the `nonce` of the
+  loader's tag. `null`, the `contentDocument` of a frame of
+  another origin, gives an empty list and changes no watch. Give elements in a frame objects of that frame:
   `<lr-gen-view>` accepts only plain JSON of its own window, so pass
   `frame.contentWindow.JSON.parse(JSON.stringify(value))`.
 - `data-lyra-cloak-timeout="2000"`: maximum time in milliseconds before the loader clears cloak
@@ -88,7 +90,8 @@ They share the loader's chunks, so a page still has one Lit and one element regi
 
 Link `dist/utilities.css` and add `class="lr-cloak"` to hide a container while any descendant is
 undefined. The sheet also reveals the container after `--lr-cloak-timeout` (3s by default).
-The loader starts on `DOMContentLoaded`, injects no styles or inline script, and clears both the
+The loader starts on `DOMContentLoaded`, injects no styles, adds an inline script only to an XHTML or
+SVG frame in WebKit (see above), and clears both the
 class and attribute markers after the first scan settles. The attribute alone needs an application
 stylesheet to hide content. Pages with a strict `Content-Security-Policy` need no `'unsafe-inline'`
 for `script-src` or `style-src`; when loading PDF.js or MapLibre workers from a cross-origin CDN,

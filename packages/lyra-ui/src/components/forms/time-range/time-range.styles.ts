@@ -26,18 +26,6 @@ export const styles: CSSResultGroup = [
       var(--lr-size-1-5rem) *
         var(--_lr-time-range-scale)
     );
-    /* Set by lr-date-picker only; not inherited from one around this control. */
-    --_lr-preset-selected-pressed-bg: initial;
-    --_lr-preset-selected-pressed-image: initial;
-    --_lr-preset-selected-pressed-border-color: initial;
-    --_lr-preset-hover-bg: var(--lr-time-range-preset-hover-bg);
-    --_lr-preset-pressed-base: var(--lr-color-surface);
-    --_lr-preset-hover-border-color: var(--lr-time-range-preset-hover-border-color);
-    --_lr-preset-pressed-bg: var(--lr-time-range-preset-pressed-bg);
-    --_lr-preset-pressed-border-color: var(--lr-time-range-preset-pressed-border-color);
-    --_lr-preset-selected-bg: var(--lr-time-range-preset-selected-bg);
-    --_lr-preset-selected-border-color: var(--lr-time-range-preset-selected-border-color);
-    --_lr-preset-selected-color: var(--lr-time-range-preset-selected-color);
     --_lr-time-range-preset-gap: var(--lr-space-xs);
     --_lr-time-range-preset-radius: var(--lr-radius);
     --_lr-time-range-preset-padding: calc(
@@ -98,6 +86,14 @@ export const styles: CSSResultGroup = [
 `,
   formControlPresetButton,
   css`  [part="preset-button"] {
+    --_lr-preset-hover-bg: var(--lr-time-range-preset-hover-bg);
+    --_lr-preset-pressed-base: var(--lr-color-surface);
+    --_lr-preset-hover-border-color: var(--lr-time-range-preset-hover-border-color);
+    --_lr-preset-pressed-bg: var(--lr-time-range-preset-pressed-bg);
+    --_lr-preset-pressed-border-color: var(--lr-time-range-preset-pressed-border-color);
+    --_lr-preset-selected-bg: var(--lr-time-range-preset-selected-bg);
+    --_lr-preset-selected-border-color: var(--lr-time-range-preset-selected-border-color);
+    --_lr-preset-selected-color: var(--lr-time-range-preset-selected-color);
     display: inline-flex;
     align-items: center;
     /* Floors, not fixed sizes, per --lr-icon-button-size's contract. m/l/xl already clear 24px from
@@ -151,29 +147,16 @@ export const styles: CSSResultGroup = [
       var(--lr-time-range-handle-border-color, var(--lr-color-surface));
     /* Resting chrome, not an overlay: a knob riding on its own track, matching lr-slider's thumb. */
     box-shadow: var(--lr-shadow-s);
-    transform: translateX(-50%);
+    /* Shifted by the same share of its own size as its place on the track: flush with the edge at both
+       ends, centered in the middle, and always moving in the direction of the value. */
+    transform: translateX(calc(-1 * var(--_lr-time-range-at)));
     cursor: grab;
     touch-action: none;
     transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
-  [part^="handle"][data-at-domain-start] {
-    transform: translateX(0);
-  }
-  [part^="handle"][data-at-domain-end] {
-    transform: translateX(-100%);
-  }
-  /* [part^='handle'] is placed with a logical inset-inline-start percentage (set inline in
-     render()), anchored to the box's start edge -- the physical right edge under :dir(rtl). The
-     translateX(-50%) above assumes an LTR left anchor, so it must flip sign or the dot sits a full
-     handle-width off its true position. */
+  /* inset-inline-start starts at the physical right edge under :dir(rtl), so the shift flips sign. */
   :host(:dir(rtl)) [part^="handle"] {
-    transform: translateX(50%);
-  }
-  :host(:dir(rtl)) [part^="handle"][data-at-domain-start] {
-    transform: translateX(0);
-  }
-  :host(:dir(rtl)) [part^="handle"][data-at-domain-end] {
-    transform: translateX(100%);
+    transform: translateX(var(--_lr-time-range-at));
   }
   /* The dot's base size is var(--lr-size-14px), literal only at the default m tier; elsewhere it
      scales with --lr-time-range-size-scale, 7px at 2xs to 19.6px at xl -- always well under the
@@ -188,34 +171,15 @@ export const styles: CSSResultGroup = [
     content: "";
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-start: 50%;
+    /* The same share again, so the hit area never leaves the control. */
+    inset-inline-start: var(--_lr-time-range-at);
     inline-size: var(--_lr-time-range-hit);
     block-size: var(--_lr-time-range-hit);
-    transform: translate(-50%, -50%);
+    transform: translate(calc(-1 * var(--_lr-time-range-at)), -50%);
     border-radius: 50%;
   }
-  [part^="handle"][data-at-domain-start]::before {
-    inset-inline-start: 0;
-    transform: translate(0, -50%);
-  }
-  [part^="handle"][data-at-domain-end]::before {
-    inset-inline-start: 100%;
-    transform: translate(-100%, -50%);
-  }
-  /* Same logical-inset versus physical-transform mismatch as the handle: this hit-area is centered
-     on inset-inline-start: 50%, so its translate must flip sign under RTL or the drag zone detaches
-     from the visible handle. */
-  :host(:dir(rtl))
-    [part^="handle"]:not([data-at-domain-start]):not(
-      [data-at-domain-end]
-    )::before {
-    transform: translate(50%, -50%);
-  }
-  :host(:dir(rtl)) [part^="handle"][data-at-domain-start]::before {
-    transform: translate(0, -50%);
-  }
-  :host(:dir(rtl)) [part^="handle"][data-at-domain-end]::before {
-    transform: translate(100%, -50%);
+  :host(:dir(rtl)) [part^="handle"]::before {
+    transform: translate(var(--_lr-time-range-at), -50%);
   }
   [part^="handle"]:focus-visible {
     ${focusRing}

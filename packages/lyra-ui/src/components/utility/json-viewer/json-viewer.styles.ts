@@ -149,8 +149,8 @@ export const styles = css`
     color: 'var(--lr-color-text-quiet)',
     hoverBackground: `var(--lr-json-viewer-toggle-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)').cssText})`,
     hoverColor: 'var(--lr-json-viewer-toggle-hover-color, var(--lr-color-brand))',
-    activeBackground: `var(--lr-json-viewer-toggle-active-bg, ${activeFill('var(--lr-json-viewer-toggle-hover-bg, var(--lr-color-brand-quiet))').cssText})`,
-    activeColor: 'var(--lr-json-viewer-toggle-active-color, var(--lr-color-brand))',
+    activeBackground: `var(--lr-json-viewer-toggle-active-bg, ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-json-viewer-toggle-hover-bg, var(--lr-color-brand-quiet)))').cssText})`,
+    activeColor: 'var(--lr-json-viewer-toggle-active-color, var(--lr-icon-button-hover-color, var(--lr-json-viewer-toggle-hover-color, var(--lr-color-brand))))',
   })}
   [part="toggle"] { /* policy-allow(cross-root-part): row-projection="light" */
     /* Compact glyph, while the interactive box keeps the shared minimum target size even in deeply
@@ -256,8 +256,8 @@ export const styles = css`
     color: 'var(--lr-color-text-quiet)',
     hoverBackground: `var(--lr-json-viewer-copy-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)').cssText})`,
     hoverColor: 'var(--lr-json-viewer-copy-hover-color, var(--lr-color-brand))',
-    activeBackground: `var(--lr-json-viewer-copy-active-bg, ${activeFill('var(--lr-json-viewer-copy-hover-bg, var(--lr-color-brand-quiet))').cssText})`,
-    activeColor: 'var(--lr-json-viewer-copy-active-color, var(--lr-color-brand))',
+    activeBackground: `var(--lr-json-viewer-copy-active-bg, ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-json-viewer-copy-hover-bg, var(--lr-color-brand-quiet)))').cssText})`,
+    activeColor: 'var(--lr-json-viewer-copy-active-color, var(--lr-icon-button-hover-color, var(--lr-json-viewer-copy-hover-color, var(--lr-color-brand))))',
   })}
   [part="copy-button"] { /* policy-allow(cross-root-part): row-projection="light" */
     flex: 0 0 auto;

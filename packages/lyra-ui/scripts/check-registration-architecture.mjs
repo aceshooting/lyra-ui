@@ -92,6 +92,7 @@ export function inventoryBrowserRegistrationSpecifiers(inventory) {
 }
 
 export function inventoryAllRegistrationSpecifiers(inventory) {
+  const staticImports = new Map();
   inventoryRootRegistrationSets(inventory);
   const seen = new Set();
   return inventory.components
@@ -108,7 +109,7 @@ export function inventoryAllRegistrationSpecifiers(inventory) {
         `${component.tag}: duplicate inventory registrationModule ${component.registrationModule}`,
       );
       seen.add(component.registrationModule);
-      return ssrRegistrationSpecifier(component);
+      return ssrRegistrationSpecifier(component, undefined, staticImports);
     });
 }
 
@@ -746,22 +747,11 @@ function moduleSpecifiers(source) {
   for (const statement of program.body) {
     if (statement.type === 'ImportDeclaration') {
       const specifier = literalValue(statement.source);
-      const hasRuntimeBindings =
-        statement.importKind !== 'type' &&
-        (
-          statement.specifiers.length === 0 ||
-          statement.specifiers.some((binding) => binding.importKind !== 'type')
-        );
-      if (specifier?.startsWith('.') && hasRuntimeBindings) eager.push(specifier);
+      // verbatimModuleSyntax keeps the import of an all inline-type list; only `import type` disappears.
+      if (specifier?.startsWith('.') && statement.importKind !== 'type') eager.push(specifier);
     } else if (statement.type === 'ExportNamedDeclaration' && statement.source) {
       const specifier = literalValue(statement.source);
-      const hasRuntimeBindings =
-        statement.exportKind !== 'type' &&
-        (
-          statement.specifiers.length === 0 ||
-          statement.specifiers.some((binding) => binding.exportKind !== 'type')
-        );
-      if (specifier?.startsWith('.') && hasRuntimeBindings) eager.push(specifier);
+      if (specifier?.startsWith('.') && statement.exportKind !== 'type') eager.push(specifier);
     } else if (statement.type === 'ExportAllDeclaration') {
       const specifier = literalValue(statement.source);
       if (specifier?.startsWith('.') && statement.exportKind !== 'type') eager.push(specifier);

@@ -471,7 +471,7 @@ function formatBinaryCell(slice: Uint8Array, col: LeafColumn): string {
 function formatInt32Cell(value: number, col: LeafColumn): string {
   if (col.logicalKind === 'date' || col.convertedType === CONVERTED_DATE) {
     const iso = formatTimestampMs(value * DAY_MS);
-    return iso ? iso.slice(0, 10) : String(value);
+    return iso ? iso.slice(0, iso.indexOf('T')) : String(value);
   }
   if (col.logicalKind === 'decimal' || col.convertedType === CONVERTED_DECIMAL) {
     return formatScaledDecimal(BigInt(value), col.scale ?? 0);

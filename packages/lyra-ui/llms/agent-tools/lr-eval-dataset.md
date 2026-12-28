@@ -107,7 +107,7 @@ and retries on the next update.
 `base`, `toolbar`, `search`, `search-input` (the composed `lr-input type="search"`),
 `search-input-field` (its native `<input>`), `search-clear` (its clear button, rendered only while the field has text), `tag-filter`,
 `grid`, `add-button`, `remove-button`, `limit` (shown for examples beyond the snapshot
-cap or distinct tags beyond the 500-facet ceiling), `import` (the internal `compact` `lr-file-input`; its
+cap or distinct tags beyond the 500-facet ceiling), `import` (the internal `lr-file-input`; its
 dropzone text and accessible name are the localized `evalDatasetImportLabel`), `export`.
 
 **Themeable custom properties:** the built-in search field is a composed `lr-input`, so it is themed through the shared `--lr-input-*` and `--lr-form-control-*` tokens.

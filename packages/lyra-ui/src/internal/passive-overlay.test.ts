@@ -57,6 +57,27 @@ it('replaces the open popup of the same host and leaves the stack while suspende
   expect(escapes()).to.equal(0);
 });
 
+it('leaves the press that closes a popup, and the focus, to the overlay below', async () => {
+  const opener = await fixture<HTMLButtonElement>(html`<button>Opener</button>`);
+  const outside = await fixture<HTMLElement>(html`<p>Outside</p>`);
+  opener.focus();
+  const { host, panel } = await popup();
+  let backdrops = 0;
+  const modal = activateOverlayStack({
+    host, panel: () => panel, onEscape: () => undefined, onBackdrop: () => { backdrops += 1; }, modal: true, trapFocus: true,
+  });
+  modal.focusInitial();
+  const pressed = await tooltip();
+  outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, button: 0 }));
+  pressed.handle.deactivate();
+  expect([modal.dismissBackdrop(), backdrops]).to.deep.equal([true, 1]);
+  outside.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, button: 0 }));
+  const above = await tooltip();
+  modal.deactivate();
+  expect(document.activeElement === opener).to.equal(true);
+  above.handle.deactivate({ restoreFocus: false });
+});
+
 it('shares the stack with an overlay that opens later and traps the focus', async () => {
   const passive = await tooltip();
   const { host, panel, inside } = await popup();

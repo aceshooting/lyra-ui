@@ -1020,6 +1020,20 @@ it('maps hoist and sync into positioning and exposes an immediate reposition met
   expect(() => el.reposition()).not.to.throw();
 });
 
+it('matches a synchronized width to a trigger wider than the default popup maximum', async () => {
+  const el = await fixture<LyraDropdown>(html`
+    <lr-dropdown sync="width">
+      <button slot="trigger" style="inline-size: 500px">Actions</button>
+      <lr-dropdown-item>Rename</lr-dropdown-item>
+    </lr-dropdown>
+  `);
+  await el.show();
+  const width = () => Math.round(el.shadowRoot!.querySelector('[part~="popup"]')!.getBoundingClientRect().width);
+  await waitUntil(() => width() === 500, `the popup is ${width()}px wide`);
+  el.style.setProperty('--max-width', '400px');
+  await waitUntil(() => width() === 400, 'an own maximum still counts');
+});
+
 it('positions a hoisted popup directly under its trigger under a backdrop-filter ancestor', async () => {
   // Regression test for the shared positioner (src/internal/positioner.ts): in WebKit,
   // `backdrop-filter` establishes a containing block for a `position: fixed` descendant, and

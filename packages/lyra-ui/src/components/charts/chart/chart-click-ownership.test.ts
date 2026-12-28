@@ -94,3 +94,29 @@ it('preserves a valid click when native hit testing changes only chart presentat
     expect(element.exportData('csv')).to.include('Original,4');
   } finally { chart.getElementsAtEventForMode = query; }
 });
+
+it('discards a click on marks from before a pending data change, also after streaming in place', async () => {
+  const element = await fixture<LyraChart>(html`<lr-chart without-animation .labels=${['Original']}
+    .datasets=${[{ label: 'Series', data: [4] }]}></lr-chart>`);
+  await waitUntil(() => element.chart !== undefined, 'initial chart is drawn');
+  const chart = element.chart as unknown as Chart;
+  const query = chart.getElementsAtEventForMode;
+  const values: unknown[] = [];
+  element.addEventListener('lr-datum-activate', event => values.push(event.detail.value));
+  chart.getElementsAtEventForMode = () => [{ datasetIndex: 0, index: 0 }] as ReturnType<Chart['getElementsAtEventForMode']>;
+  try {
+    element.datasets = [{ label: 'Series', data: [9] }];
+    click(chart);
+    expect(values).to.deep.equal([]);
+    await element.updateComplete;
+    click(chart);
+    expect(values).to.deep.equal([9]);
+    for (const value of [10, 11, 12]) {
+      element.appendData(String(value), [value], 5);
+      await waitUntil(() => (chart.data.datasets[0]!.data as unknown[]).includes(value));
+      await element.updateComplete;
+      click(chart);
+    }
+    expect(values).to.deep.equal([9, 9, 9, 9]);
+  } finally { chart.getElementsAtEventForMode = query; }
+});

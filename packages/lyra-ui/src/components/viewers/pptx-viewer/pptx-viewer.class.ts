@@ -52,7 +52,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { canExitFullscreen, canFullscreenInRealm, rejectNotSupported } from '../../../internal/media-controller.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -303,7 +303,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   @property({ converter: declaredDefaultConverter('') }) name = '';
   /** Accessible-name override for the viewer region. Omitting it falls back to `name`, then a
    *  localized default; an explicit empty string clears it. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** One-based current slide for page-addressed integrations; assignments navigate when ready. */
   @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
   /** A CSS `max-height` that caps the scrollable renderer output container; invalid values are ignored. */

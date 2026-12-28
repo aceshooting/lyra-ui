@@ -109,6 +109,12 @@ function alignPropertyAccess(before, after) {
   return { before: align(before), after: align(after) };
 }
 
+/** A member from an interface has no `declaration` entry, because a class may override it with a
+ * field or an accessor. Its absence is compatible while the member itself is still there. */
+function lacksDeclarationOnly(id, entry, other) {
+  return entry.semantic === 'declaration' && Boolean(other[id.slice(0, -':declaration'.length)]);
+}
+
 // One invocation can reach the same declaration through hundreds of exports. Reset between
 // comparisons so callers may mutate snapshots between runs without retaining a stale result.
 let declarationBumpCache = new WeakMap();
@@ -145,8 +151,11 @@ function declarationContractBump(before, after, baseline, current, identity) {
     const afterEntry = after?.[id];
     if ((!reviewedDeclaration || scopedReview) && beforeEntry && !sameValue(beforeEntry.value, afterEntry?.value)
       && isReviewedMemberChange(id, before, after)) continue;
-    if (!beforeEntry) bump = maxBump(bump, 'minor');
+    if (!beforeEntry) {
+      if (!lacksDeclarationOnly(id, afterEntry, before)) bump = maxBump(bump, 'minor');
+    }
     else if (!afterEntry) {
+      if (lacksDeclarationOnly(id, beforeEntry, after)) continue;
       if (isFrameworkMap && isFrameworkFirstEventMap(id, before, after)) {
         bump = maxBump(bump, 'minor');
         continue;
@@ -273,6 +282,11 @@ function dependencyTopologyBump(identity, baseline, current) {
     const afterSet = new Set(afterEdges.map((edge) => JSON.stringify(edge)));
     const lost = beforeEdges.filter(([reference, target]) =>
       !afterSet.has(JSON.stringify([reference, translated(target)])));
+    if (!lost.length) {
+      bump = afterEdges.length > beforeEdges.length ? 'minor' : 'none';
+      dependencyTopologyBumps.set(identity, bump);
+      return bump;
+    }
     // A dropped edge is explained when nothing else now answers to the target's name (a
     // same-named replacement is a rewiring and stays breaking) and the target is either a deleted
     // internal declaration or one that still exists, e.g. now reached through a base class.
@@ -282,7 +296,7 @@ function dependencyTopologyBump(identity, baseline, current) {
     // re-pointing at an existing declaration, however it is spelled, is a rewiring.
     const beforeSet = new Set(beforeEdges.map(([reference, target]) => JSON.stringify([reference, translated(target)])));
     const relocatedTargets = new Set(declarationOrigins.forward.values());
-    const rewired = lost.length > 0 && afterEdges.some((edge) => !beforeSet.has(JSON.stringify(edge))
+    const rewired = afterEdges.some((edge) => !beforeSet.has(JSON.stringify(edge))
       && (Object.hasOwn(baseline.dependencyTopology, edge[1]) || relocatedTargets.has(edge[1])));
     const afterPaths = new Set(afterEdges.map(([, target]) => declarationPathKey(target)));
     if (!rewired && lost.every(([, target]) => !afterPaths.has(declarationPathKey(target))
@@ -443,6 +457,7 @@ export function diffPublicApi(baseline, current) {
     const beforeEntry = aligned.before[id];
     const afterEntry = currentEntries[id];
     if (!beforeEntry) {
+      if (lacksDeclarationOnly(id, afterEntry, aligned.before)) continue;
       changes.push({
         id,
         surface: afterEntry.surface,
@@ -455,6 +470,7 @@ export function diffPublicApi(baseline, current) {
       continue;
     }
     if (!afterEntry) {
+      if (lacksDeclarationOnly(id, beforeEntry, currentEntries)) continue;
       changes.push({
         id,
         surface: beforeEntry.surface,

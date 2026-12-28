@@ -73,6 +73,7 @@ export const styles = css`
       border-color: CanvasText;
     }
     [part='base']:disabled {
+      opacity: 1;
       border-color: GrayText;
       color: GrayText;
     }

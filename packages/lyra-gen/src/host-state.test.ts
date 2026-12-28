@@ -38,6 +38,19 @@ test('host-state properties leave prompts, role references, artifacts and model-
   assert.ok(!buildRefinementPrompt(catalog, view({ label: 'Rows' }), 'Rename it').includes('loading'));
 });
 
+test('a refinement prompt shows a stored view without the state the host set', () => {
+  const stored = { ...view({ label: 'Rows', loading: true }), root: { id: 'g', type: 'grid', props: { label: 'Rows', loading: true }, liveReads: { error: '/broken' },
+    children: [{ id: 'inner', type: 'grid', props: { error: true, label: 'Inner' } }] } } as LyraGenView;
+  for (const nodeId of [undefined, 'g']) {
+    const options = nodeId === undefined ? {} : { nodeId };
+    const prompt = buildRefinementPrompt(catalog, stored, 'Rename it', options);
+    assert.doesNotMatch(prompt, /"loading"|"error"|broken|liveReads":/u);
+    assert.ok(prompt.includes('"label":"Inner"'), prompt);
+    const full = buildRefinementPrompt(catalog, stored, 'Rename it', { ...options, includeHostState: true });
+    assert.ok(full.includes('"loading":true') && full.includes('"liveReads":{"error":"/broken"}'));
+  }
+});
+
 test('includeHostState opts back in everywhere', () => {
   assert.match(buildCatalogPrompt(catalog, { profile: 'signature', includeHostState: true }), /grid\(.*error:bool.*loading:bool/u);
   assert.ok(buildCatalogPrompt(catalog, { includeHostState: true }).includes('"loading"'));

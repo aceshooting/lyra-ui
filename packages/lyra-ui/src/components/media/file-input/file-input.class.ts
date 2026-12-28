@@ -26,7 +26,7 @@ import { observeValidatorAttributes, runFormValidators } from '../../../internal
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { DropSessionController, fileRelativePath, isFileLike, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
-import { falseDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
@@ -83,7 +83,8 @@ const fileInputFormValueAdapter: FormValueAdapter<readonly File[]> = {
   toFormValue: () => null,
 };
 
-/** Most entries a programmatic `files` write is read for; later entries are ignored. */
+/** Most files the control holds. A programmatic `files` write is read this far; a selection rejects
+ *  the files past it. */
 const MAX_ASSIGNED_FILES = 10_000;
 
 /**
@@ -495,11 +496,11 @@ export class LyraFileInput extends FormAssociated<
   /** Message announced after an accepted selection; `{count}` is replaced by the number of
    * accepted files. `undefined` uses the localized singular/plural default; every supplied
    * string, including `''` and the former English default, is caller-owned. */
-  @property({ attribute: 'accepted-message' }) acceptedMessage?: string;
+  @property({ attribute: 'accepted-message', converter: optionalStringConverter }) acceptedMessage?: string;
   /** Message announced after rejected files; `{count}` is replaced by the number of rejected
    * files. `undefined` uses the localized singular/plural default; every supplied string,
    * including `''` and the former English default, is caller-owned. */
-  @property({ attribute: 'rejected-message' }) rejectedMessage?: string;
+  @property({ attribute: 'rejected-message', converter: optionalStringConverter }) rejectedMessage?: string;
   /** Suppresses both selection-outcome announcements -- the polite accepted/rejected summary and
    *  the assertive rejection reasons -- for an application that validates further and announces
    *  the outcome itself. Defaults to `false`. The `lr-files` detail, the selected files, the
@@ -951,6 +952,7 @@ export class LyraFileInput extends FormAssociated<
       this.nonRetaining || !multiple ? [] : this._files,
       isPreview,
       mimeTypeFilter(this.allowedMimeTypes, this.forbiddenMimeTypes),
+      this.nonRetaining ? Infinity : MAX_ASSIGNED_FILES,
     );
   }
 
@@ -1033,6 +1035,10 @@ export class LyraFileInput extends FormAssociated<
     const files = readFileList(e.clipboardData?.files, this.ownerDocument?.defaultView);
     if (files.length) { e.preventDefault(); this.emitFiles(files); }
   };
+
+  /** The picker's own `input` crosses the shadow boundary before `files` holds the selection;
+   *  `emitFiles()` dispatches the host's `input` afterwards. */
+  private stopNativeInput = (e: Event): void => e.stopPropagation();
 
   private onInputChange = (e: Event): void => {
     // The native picker's composed `change` is an implementation detail. Publish exactly one
@@ -1245,6 +1251,7 @@ export class LyraFileInput extends FormAssociated<
         ?multiple=${this.effectiveMultiple}
         ?webkitdirectory=${this.directory}
         ?disabled=${this.effectiveDisabled}
+        @input=${this.stopNativeInput}
         @change=${this.onInputChange}
       />`;
   }

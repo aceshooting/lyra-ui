@@ -39,7 +39,7 @@ import type { ToolTimelineEntry, ToolTimelineApprovalDetail } from '../../agent-
 import type { LyraToolTimeline } from '../../agent-tools/tool-timeline/tool-timeline.class.js';
 export type { ToolTimelineEntry } from '../../agent-tools/tool-timeline/tool-timeline.class.js';
 import { styles } from './agent-workspace.styles.js';
-import { autocorrectConverter, trueDefaultBooleanConverter, blankNumberConverter, spellcheckFromAttributeConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, trueDefaultBooleanConverter, blankNumberConverter, spellcheckFromAttributeConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { AutocorrectState } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
@@ -67,7 +67,8 @@ const toolIdentity = (entry: ToolTimelineEntry): unknown => {
   const id = entry.id;
   if (typeof id !== 'string' || id.trim() === '') return undefined;
   const sourceKey = entry.sourceKey;
-  return `${typeof sourceKey === 'string' ? sourceKey : ''}\u0000${id}`;
+  // The same key as in the timeline, so that no call is dropped which it would show.
+  return JSON.stringify([typeof sourceKey === 'string' && sourceKey.trim() ? sourceKey : null, id]);
 };
 
 const NO_MESSAGES: readonly ChatMessage[] = Object.freeze([]);
@@ -258,7 +259,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   @property({ attribute: false }) fenceRenderers?: MarkdownFenceRenderers;
 
   /** Accessible name and visible heading for the workspace. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Outline level of the workspace title. Details use the next level, up to six. */
   @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
@@ -340,7 +341,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   }
 
   /** Placeholder for the built-in composer. */
-  @property({ attribute: 'composer-placeholder' }) composerPlaceholder?: string;
+  @property({ attribute: 'composer-placeholder', converter: optionalStringConverter }) composerPlaceholder?: string;
 
   /** Minimum visible rows of the built-in composer (default 1). */
   @property({ converter: blankNumberConverter(1), attribute: 'composer-min-rows' }) composerMinRows = 1;

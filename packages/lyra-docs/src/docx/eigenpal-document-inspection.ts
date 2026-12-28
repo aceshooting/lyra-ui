@@ -227,7 +227,8 @@ function blockText(block: unknown, budget: FragmentBudget): { text: string; text
   let text = '', pending = '', trailing = 0, truncated = false, exhausted = false;
   const append = (value: string) => { if (!value) return; if (text) text += pending; pending = ''; trailing = 0; text += value; };
   while (stack.length) {
-    if (text.length > cap) { truncated = true; break; }
+    // The delimiter after a cell or row only counts once more text follows it.
+    if (text.length - trailing > cap) { truncated = true; break; }
     const frame = stack.at(-1)!;
     if ('exit' in frame) {
       stack.pop();
@@ -573,10 +574,12 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
         const clampedStart = Math.max(0, start), clampedEnd = Math.min(blocks.length, end);
         const budget: FragmentBudget = { nodes: fragmentLimits.nodes, text: fragmentLimits.blocks * excerptText };
         const items: Readonly<{ index: number; kind: DocxFragmentBlockKind; excerpt: string }>[] = [];
-        for (let index = clampedStart; index < clampedEnd && items.length < fragmentLimits.blocks; index++) {
+        const count = Math.min(clampedEnd - clampedStart, fragmentLimits.blocks), share = Math.floor(fragmentLimits.nodes / fragmentLimits.blocks);
+        for (let index = clampedStart; items.length < count; index++) {
           const block = blocks[index]!, name = elementName(block);
           const kind: DocxFragmentBlockKind = name === wordName('p') ? 'paragraph' : name === wordName('tbl') ? 'table' : 'other';
-          const blockNodes = Math.min(budget.nodes, 2000);
+          // Every block that is still to come keeps its share of the nodes.
+          const blockNodes = Math.min(budget.nodes - share * (count - items.length - 1), 2000);
           const blockTextCap = Math.min(budget.text, excerptText);
           const sliceBudget: FragmentBudget = { nodes: blockNodes, text: blockTextCap };
           const content = blockTextCap > 0 && blockNodes > 0 ? blockText(block, sliceBudget) : { text: '' };

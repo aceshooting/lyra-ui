@@ -156,8 +156,9 @@ overrides apply, and **`SubmitEvent.submitter` is that native button, not the ho
 set, `requestSubmit()` has a `null` submitter. Presence, including an explicitly empty string,
 selects the transient path; string attributes are copied verbatim. Link mode ignores all of this.
 
-While it is the form's default button (the first submit control), Enter in a native single-line
-`<input>` of that form submits through it, following the platform's implicit-submission rules: a
+While it is the form's default button (the first submit control; a button in link mode is none),
+Enter in a native single-line `<input>` of that form, also one associated from outside through its
+`form` attribute, submits through it, following the platform's implicit-submission rules: a
 disabled default button blocks the submission, an enabled one applies its `name`/`value` and `form*`
 overrides, and several native fields no longer leave Enter inert.
 

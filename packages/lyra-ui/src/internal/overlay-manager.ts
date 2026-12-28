@@ -47,7 +47,7 @@ export interface OverlayActivationOptions {
   /** Dismisses the overlay with its component-specific backdrop reason/event. */
   onBackdrop?: (() => void) | undefined;
   /** Optional component-specific initial target, such as an intentionally safe default action. */
-  preferredInitialFocus?: ((markAvailable: (target: HTMLElement) => void) => HTMLElement | null) | undefined;
+  preferredInitialFocus?: (() => HTMLElement | null) | undefined;
   /** One-shot veto immediately before the manager's first automatic focus movement. */
   beforeInitialFocus?: (() => boolean) | undefined;
   /** Override the captured focus-return target with a fixed element or post-cleanup resolver. */
@@ -70,6 +70,12 @@ export interface OverlayActivationOptions {
    *  target the host only re-shows afterward, or `undefined` to skip it. A pass still pending for
    *  the host is abandoned by every activation and deactivation. */
   deferredReturn?: (() => DeferredFocusReturnPass | undefined) | undefined;
+}
+
+/** What the components of this library can add to the options of {@link activateOverlay}. */
+interface OwnedOverlayActivationOptions extends OverlayActivationOptions {
+  /** Asked before `preferredInitialFocus`, for a target that the caller has just found focusable. */
+  availableInitialFocus?: (() => HTMLElement | null) | undefined;
 }
 
 export interface OverlayDeactivateOptions {
@@ -243,11 +249,11 @@ function movesStackHost(ancestors: ReadonlySet<Node>, record: MutationRecord): b
   if (ancestors.size === 0) return false;
   for (let index = 0; index < record.addedNodes.length; index++) {
     const node = record.addedNodes[index]!;
-    if (node.nodeType === 1 && ancestors.has(node)) return true;
+    if (nodeTypeOf(node) === 1 && ancestors.has(node)) return true;
   }
   for (let index = 0; index < record.removedNodes.length; index++) {
     const node = record.removedNodes[index]!;
-    if (node.nodeType === 1 && ancestors.has(node)) return true;
+    if (nodeTypeOf(node) === 1 && ancestors.has(node)) return true;
   }
   return false;
 }
@@ -589,7 +595,10 @@ function inertOutsideAllowedPaths(
 ): void {
   for (const [parent, children] of allowed) {
     state.allowedParents.add(parent);
-    if ((parent as Element).localName === 'slot') {
+    // A slot lists what other slots forward to it, so an allowed slot also covers what it holds.
+    // The pass over that slot makes everything else in it inert.
+    const forwarded = (parent as Element).localName === 'slot' ? [...children] : [];
+    if (forwarded.length > 0) {
       // A slot's children are its assigned nodes: a sibling appended to the light-DOM host that
       // distributes them is recorded against that host, so watch it too.
       for (const child of children) {
@@ -599,7 +608,8 @@ function inertOutsideAllowedPaths(
     }
     if (isShadowRootNode(parent)) observeMutationRoot(state, parent);
     for (const child of composedChildren(parent)) {
-      if (!children.has(child)) inertElement(state, child, desired);
+      if (children.has(child) || forwarded.some((slot) => composedContains(slot, child))) continue;
+      inertElement(state, child, desired);
     }
   }
 }
@@ -619,7 +629,7 @@ function onFocusReturn(this: OverlayActivationOptions, landed: boolean): void {
  * Adds an overlay to the document stack. Modal entries load inerting, rendered-state tracking, and
  * optional scroll locking; `modal: false` retains the historical API while using the lean adapter.
  */
-export function activateOverlay(options: OverlayActivationOptions): OverlayHandle {
+export function activateOverlay(options: OwnedOverlayActivationOptions): OverlayHandle {
   if (
     options.modal === false &&
     options.trapFocus === false &&
@@ -634,6 +644,8 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
   let releaseScrollLock: (() => void) | undefined;
   let renderedStateSlot: RenderedStateSlot | undefined;
   let explicitlySuspended = false;
+  // The caller may reuse and change its object while this overlay is suspended.
+  const { host, lockScroll } = options;
   let { scrollbarWidth } = options;
   const coreHandle = activateOverlayStack({
     ...options,
@@ -643,7 +655,7 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
     trapFocus: options.trapFocus !== false,
     onRegistered: (doc) => {
       if (modal) releaseModalState = retainModalState(doc);
-      if (options.lockScroll) releaseScrollLock = acquireScrollLock(doc, scrollbarWidth);
+      if (lockScroll) releaseScrollLock = acquireScrollLock(doc, scrollbarWidth);
       scrollbarWidth = undefined;
     },
     onUnregistered: (_doc, deferResourceRelease) => {
@@ -700,7 +712,7 @@ export function activateOverlay(options: OverlayActivationOptions): OverlayHandl
       if (!slot.active) return;
       if (!slot.controller) {
         slot.controller = new Ctor(
-          options.host,
+          host,
           () => slot.panel(),
           (rendered) => {
             if (!slot.active) return;

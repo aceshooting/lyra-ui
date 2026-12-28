@@ -49,6 +49,31 @@ const SAMPLE_TREE: LyraFlameNode = {
 };
 
 describe('flame-graph-model', () => {
+  it('keeps keyboard navigation on a visible row when a tiny zoom target rounds to zero width', () => {
+    const tree = buildFlameTree({
+      name: 'root', value: 1, children: [
+        { name: 'large', value: 1 },
+        { id: 'tiny', name: 'tiny', value: 1e-20 },
+      ],
+    }).tree!;
+    const view = buildFlameZoomView(tree, 'tiny', '');
+    for (const key of ['Home', 'End']) {
+      expect(navigateFlameTree(tree, view, view.focusIndex, key, 'flame', false)).to.equal(tree.rootIndex);
+    }
+    expect(view.focusEnd).to.be.greaterThan(view.focusStart);
+  });
+
+  it('reserves explicit IDs before generating defaults or resolving duplicates', () => {
+    const tree = buildFlameTree({
+      name: 'root', value: 3, children: [
+        { name: 'first', id: 'frame-0', value: 1 },
+        { name: 'second', id: 'frame-0', value: 1 },
+        { name: 'third', id: 'frame-1', value: 1 },
+      ],
+    }).tree!;
+    expect(tree.frames.map(frame => frame.id)).to.deep.equal(['frame-2', 'frame-0', 'frame-3', 'frame-1']);
+  });
+
   it('normalizes mode values through flameGraphModeConverter', () => {
     expect(flameGraphModeConverter.normalize('flame')).to.equal('flame');
     expect(flameGraphModeConverter.normalize('icicle')).to.equal('icicle');

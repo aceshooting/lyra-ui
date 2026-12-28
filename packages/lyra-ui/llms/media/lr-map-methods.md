@@ -196,8 +196,8 @@ mapEl.addEventListener('lr-map-move', () => {
 
 **Viewport-scoped data without the engine handle.** `lr-map-view-change` fires once per settled
 camera with the visible `bounds` (inside `cameraPadding`), for gestures, fits and camera commands
-alike, so a layer that fetches the visible area needs no `moveend` listener on `.map`. Debounce it
-and abort the superseded request:
+alike, so a layer that fetches the visible area needs no `moveend` listener on `.map`. Abort the
+superseded request at once and debounce the new one:
 
 ```ts
 import type { LyraMap, LyraMapBounds } from '@aceshooting/lyra-ui/components/media/map/map.class.js';
@@ -208,17 +208,19 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 async function loadViewport(bounds: LyraMapBounds, zoom: number, signal: AbortSignal): Promise<void> {
   const [[west, south], [east, north]] = bounds;
   const response = await fetch(`/api/sites?bbox=${west},${south},${east},${north}&zoom=${zoom}`, { signal });
-  viewportMap.dataLayers = [{ sourceId: 'sites', geojson: await response.json() }];
+  if (!response.ok) throw new Error(`Sites request failed: ${response.status}`);
+  const geojson = await response.json();
+  if (!signal.aborted) viewportMap.dataLayers = [{ sourceId: 'sites', geojson }];
 }
 viewportMap.addEventListener('lr-map-view-change', (event) => {
   const { bounds, zoom } = event.detail;
-  if (!bounds) return;
   clearTimeout(timer);
+  pending?.abort();
+  if (!bounds) return;
+  const { signal } = (pending = new AbortController());
   timer = setTimeout(() => {
-    pending?.abort();
-    pending = new AbortController();
-    loadViewport(bounds, zoom, pending.signal).catch((error: unknown) => {
-      if ((error as { name?: unknown }).name !== 'AbortError') throw error;
+    loadViewport(bounds, zoom, signal).catch((error: unknown) => {
+      if (!signal.aborted) console.error('Could not load the sites', error); // or show it to the reader
     });
   }, 250);
 });

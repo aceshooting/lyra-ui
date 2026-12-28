@@ -128,7 +128,7 @@ origin-aware migration emits those tokens.
   trigger, not a deliberate programmatic call); while active it removes every DOM interaction/ARIA
   owner. Close it with `hide()` or `open = false`. Non-finite coordinates or dimensions are a no-op.
 
-**Events:** `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable), `lr-after-hide` — the
+**Events:** `lr-show` (cancelable), `lr-after-show`, `lr-hide` (cancelable unless disabled), `lr-after-hide` — the
 same four-event contract, timing and veto semantics `<lr-popover>` documents
 (`llms/components/lr-popover.md`).
 A vetoed `lr-show` leaves the tooltip closed whether the delay
@@ -221,8 +221,8 @@ description when the trigger takes focus. In `label` mode the content is always 
 The content scan follows the live composed assignment through forwarding slots. Reassignment,
 external descendant text/actionability changes, and relevant composed-ancestor visibility changes
 update both the hidden description proxy and popup role; when a forwarding slot becomes genuinely
-unassigned, its own fallback content is restored. This classification also runs while the popup is
-closed, without treating the popup's internal closed-state visibility as consumer-hidden content.
+unassigned, its own fallback content is restored. Content read while the popup is still closed does
+not count as hidden by the consumer.
 Image alternatives and `aria-labelledby` references contribute their accessible text; referenced
 targets outside the tooltip subtree are observed too, so a sibling label's live text mutation
 updates the proxy. Text, actionability, and observer enrollment share bounded, cycle-safe composed

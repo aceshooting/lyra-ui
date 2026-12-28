@@ -30,7 +30,15 @@ describe('lr-agent-eval-dashboard', () => {
     const cards = [...el.shadowRoot!.querySelectorAll('[part="metric"]')].map((card) => card.getAttribute('data-metric-id'));
     expect(cards.length).to.equal(101);
     expect(cards.at(-1)).to.equal('m140');
+    expect(el.shadowRoot!.querySelector('[part="metrics-limit"]')?.textContent?.trim()).to.equal('Evaluation dashboard: 101 of 150');
+    el.metricId = 'm1';
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[part="metrics-limit"]')?.textContent?.trim()).to.equal('Only the first 100 items are shown.');
+    el.metrics = metrics.slice(0, 101);
+    el.metricId = 'm100';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="metric"]').length).to.equal(101);
+    expect(el.shadowRoot!.querySelector('[part="metrics-limit"]') === null, 'every metric has its card').to.equal(true);
     el.metrics = metrics.slice(0, 3);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part="metric"]').length).to.equal(3);

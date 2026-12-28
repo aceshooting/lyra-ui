@@ -3,7 +3,7 @@ import { property, query } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { FocusReturnTarget } from '../../../internal/deferred-focus-return.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { helpIcon } from '../../../internal/icons.js';
 import { isBuiltInIconName } from '../../../internal/builtin-icons.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
@@ -17,6 +17,10 @@ import { deferClick } from '../../../internal/deferred-click.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+type HelpRequest =
+  | { open: true; options: { returnFocusTo?: FocusReturnTarget | null | undefined } | undefined }
+  | { open: false; options: { focusTrigger?: boolean | undefined } | undefined };
 
 export interface LyraHelpEventMap {
   'lr-show': CustomEvent<null>;
@@ -68,7 +72,7 @@ function iconResolves(icon: string, library: string | undefined): boolean {
  *   from assistive technology and inert; name the trigger with `label`.
  * @event lr-show - The explanation popover is about to open. Cancelable — `preventDefault()` keeps it closed.
  * @event lr-after-show - The explanation popover is open and its transition has finished.
- * @event lr-hide - The explanation popover is about to close. Cancelable — `preventDefault()` keeps it open.
+ * @event lr-hide - The explanation popover is about to close. Cancelable unless `disabled` — `preventDefault()` keeps it open.
  * @event lr-after-hide - The explanation popover is closed and its transition has finished.
  * @method show - `show(options?: { returnFocusTo?: FocusReturnTarget | null }): Promise<void>` —
  *   programmatically open the explanation popover and resolve after `lr-after-show`.
@@ -140,7 +144,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
 
   /** Icon library that resolves `icon`, forwarded to the trigger. Unset uses the default
    *  library. */
-  @property() library?: string;
+  @property({ converter: optionalStringConverter }) library?: string;
 
   /**
    * Shows the open explanation in the browser top layer wherever the native Popover API exists,
@@ -167,6 +171,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
     const old = this._disabled;
     this._disabled = normalized;
     this.requestUpdate('disabled', old);
+    if (normalized && this.queued?.open) this.queued = undefined;
     if (this.popoverEl?.hasUpdated) {
       this.popoverEl.disabled = normalized;
       this.syncOpenFromPopover();
@@ -176,8 +181,9 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
     }
   }
 
-  /** The latest request. One that waits for the first render runs only while it is still the latest. */
-  private latestRequest?: boolean;
+  /** The latest request made before the popover rendered. A newer one replaces it with its options. */
+  private queued?: HelpRequest;
+  private queueRun?: Promise<void>;
   private _open = false;
   /** Whether the explanation popover is open. Assigning it runs the full `lr-show`/`lr-hide` lifecycle.
    * @default false */
@@ -188,7 +194,7 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   }
   set open(next: boolean) {
     const normalized = Boolean(next) && !this._disabled;
-    this.latestRequest = normalized;
+    if (this.queued?.open !== normalized) this.queued = undefined;
     if (normalized === this.open) {
       // A refused attribute write leaves no property change for Lit to reflect.
       if (next && !normalized) this.toggleAttribute('open', false);
@@ -223,7 +229,6 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   override disconnectedCallback(): void {
     this.stopLibrarySubscription?.();
     this.stopLibrarySubscription = undefined;
-    this.latestRequest = undefined;
     super.disconnectedCallback();
   }
 
@@ -238,69 +243,55 @@ export class LyraHelp extends LyraElement<LyraHelpEventMap> {
   /** Programmatically open the explanation popover and resolve after `lr-after-show`. */
   show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     if (this._disabled) return Promise.resolve();
-    this.latestRequest = true;
-    const popover = this.popoverEl;
-    if (popover?.hasUpdated) {
-      const pending = popover.show(options);
-      this.syncOpenFromPopover();
-      return pending.then(() => {
-        this.syncOpenFromPopover();
-      });
-    }
-    return this.showAfterRender(options);
-  }
-
-  private async showAfterRender(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
-    if (this._disabled) return;
-    if (!this.popoverEl) await this.updateComplete;
-    const popover = this.popoverEl;
-    if (!this.isConnected || this._disabled || !popover) return;
-    await popover.updateComplete;
-    if (!this.isConnected || this._disabled || this.latestRequest === false) return;
-    const pending = popover.show(options);
-    this.syncOpenFromPopover();
-    await pending;
-    this.syncOpenFromPopover();
+    return this.popoverEl?.hasUpdated ? this.runRequest({ open: true, options }) : this.enqueue({ open: true, options });
   }
 
   /** Programmatically close the explanation popover and resolve after `lr-after-hide`. */
   hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
-    this.latestRequest = false;
-    const popover = this.popoverEl;
-    if (popover?.hasUpdated) {
-      const pending = popover.hide(options);
-      this.syncOpenFromPopover();
-      return pending.then(() => {
-        this.syncOpenFromPopover();
-      });
+    if (this.popoverEl?.hasUpdated) return this.runRequest({ open: false, options });
+    if (!this.popoverEl && !this.isConnected) {
+      this.queued = undefined;
+      if (this._open) {
+        this._open = false;
+        this.requestUpdate('open', true);
+      }
+      return Promise.resolve();
     }
-    return this.hideAfterRender(options);
+    return this.enqueue({ open: false, options });
   }
 
-  private async hideAfterRender(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
-    if (!this.popoverEl) {
-      if (!this.isConnected) {
-        if (this._open) {
-          this._open = false;
-          this.requestUpdate('open', true);
-        }
-        return;
-      }
-      await this.updateComplete;
-    }
-    const popover = this.popoverEl;
-    if (!popover) return;
-    await popover.updateComplete;
-    if (this.latestRequest) return;
-    const pending = popover.hide(options);
+  private async runRequest(request: HelpRequest): Promise<void> {
+    this.queued = undefined;
+    const popover = this.popoverEl!;
+    const pending = request.open ? popover.show(request.options) : popover.hide(request.options);
     this.syncOpenFromPopover();
     await pending;
     this.syncOpenFromPopover();
   }
 
+  /** Every request that waits for the first render settles with the latest one. */
+  private enqueue(request: HelpRequest): Promise<void> {
+    this.queued = request;
+    return (this.queueRun ??= this.runQueue());
+  }
+
+  private async runQueue(): Promise<void> {
+    try {
+      if (!this.popoverEl) await this.updateComplete;
+      await this.popoverEl?.updateComplete;
+    } finally {
+      this.queueRun = undefined;
+    }
+    const request = this.queued;
+    this.queued = undefined;
+    if (!request || !this.popoverEl || (request.open && (!this.isConnected || this._disabled))) return;
+    await this.runRequest(request);
+  }
+
   /** Programmatically toggle the explanation popover open or closed. */
   toggle(): Promise<void> {
-    return this.open ? this.hide() : this.show();
+    // A request that waits for the first render is the state to turn around.
+    return (this.queued?.open ?? this.open) ? this.hide() : this.show();
   }
 
   private syncOpenFromPopover(): void {

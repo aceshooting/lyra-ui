@@ -92,4 +92,24 @@ describe('divider storage and reset', () => {
     expect(split.position).to.equal(60);
     expect(localStorage.getItem(key)).to.equal('{"version":1,"primary":null,"value":105}');
   });
+
+  for (const gesture of ['Enter', 'ArrowRight']) {
+    it(`leaves a position that an lr-resize listener writes on ${gesture} unreported and unstored`, async () => {
+      const split = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} default-position="30"
+        style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+      split.position = 60;
+      const events: string[] = [];
+      for (const type of ['lr-resize-change', 'lr-reset'] as const) split.addEventListener(type, () => events.push(type));
+      split.addEventListener('lr-resize', () => { split.position = 80; }, { once: true });
+      keydown(split, gesture);
+      expect(split.position).to.be.closeTo(80, 0.01);
+      expect(events).to.deep.equal([]);
+      expect(localStorage.getItem(key)).to.equal(null);
+      // Writing back the accepted position changes nothing.
+      split.addEventListener('lr-resize', (event) => { split.position = event.detail.position; }, { once: true });
+      keydown(split, gesture);
+      expect(events).to.deep.equal(gesture === 'Enter' ? ['lr-resize-change', 'lr-reset'] : ['lr-resize-change']);
+      expect(localStorage.getItem(key)).not.to.equal(null);
+    });
+  }
 });

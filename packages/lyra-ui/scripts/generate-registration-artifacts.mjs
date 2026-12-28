@@ -33,6 +33,7 @@ export function deriveRegistrationArtifacts(inventory) {
   const seenTags = new Set();
   const seenModules = new Set();
   const rootTags = [];
+  const staticImports = new Map();
   const allComponents = [];
   const optionalTags = [];
 
@@ -63,7 +64,7 @@ export function deriveRegistrationArtifacts(inventory) {
       tag: component.tag,
       registrationModule: component.registrationModule,
       specifier: registrationSpecifier(component.registrationModule, './'),
-      ssrSpecifier: ssrRegistrationSpecifier(component),
+      ssrSpecifier: ssrRegistrationSpecifier(component, undefined, staticImports),
     };
     allComponents.push(entry);
 

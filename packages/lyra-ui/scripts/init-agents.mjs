@@ -277,17 +277,23 @@ function isInstalled(projectDir) {
   }
 }
 
+/** Offsets of `marker` where it is a line of its own, unlike a mention inside a sentence. */
+function markerLines(text, marker) {
+  return [...text.matchAll(new RegExp(`^([ \\t]*)${marker}[ \\t]*\\r?$`, 'gmu'))].map((match) => match.index + match[1].length);
+}
+
 /** Replaces the marked block, or appends it; never alters text outside the markers. */
 export function applyInstructionBlock(original) {
   const eol = original.includes('\r\n') ? '\r\n' : '\n';
   const block = INSTRUCTION_BLOCK.replaceAll('\n', eol);
-  const start = original.indexOf(BLOCK_START);
-  if (start !== -1) {
-    const endMarker = original.indexOf(BLOCK_END, start);
-    if (endMarker === -1) return { error: `${BLOCK_START} has no matching ${BLOCK_END}` };
-    const end = endMarker + BLOCK_END.length;
-    return { text: original.slice(0, start) + block + original.slice(end) };
+  const start = markerLines(original, BLOCK_START);
+  const end = markerLines(original, BLOCK_END);
+  // Exactly one pair of marker lines is a block of ours. Anything else could hold the project's own text.
+  if (start.length > 1 || end.length > 1) return { error: `${BLOCK_START} or ${BLOCK_END} is on more than one line` };
+  if (start.length === 1 && end[0] > start[0]) {
+    return { text: original.slice(0, start[0]) + block + original.slice(end[0] + BLOCK_END.length) };
   }
+  if (original.includes(BLOCK_START)) return { error: `${BLOCK_START} has no matching ${BLOCK_END}` };
   if (original.includes(BLOCK_END)) return { error: `${BLOCK_END} without ${BLOCK_START}` };
   if (original.trim() === '') return { text: block + eol };
   const separator = original.endsWith(eol + eol) ? '' : original.endsWith(eol) ? eol : eol + eol;

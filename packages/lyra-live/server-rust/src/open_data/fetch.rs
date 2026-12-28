@@ -222,14 +222,23 @@ async fn attempt(
     Ok(response)
 }
 
+/// Why a body was not read to its end.
+enum ReadError {
+    /// Final: another attempt would end the same way.
+    Refused(OpenDataError),
+    Broken(TransportError),
+}
+
 async fn read_bounded(
     mut response: HttpResponse,
     host: &str,
     max_bytes: u64,
     deadline: Instant,
     cancel: &CancellationToken,
-) -> Result<String, OpenDataError> {
-    let too_large = || OpenDataError::new(format!("{host} response is too large."));
+) -> Result<String, ReadError> {
+    let refused =
+        |problem: &str| ReadError::Refused(OpenDataError::new(format!("{host} {problem}")));
+    let too_large = || refused("response is too large.");
     if response
         .content_length
         .is_some_and(|declared| declared > max_bytes)
@@ -237,18 +246,18 @@ async fn read_bounded(
         return Err(too_large());
     }
     if matches!(response.status, 204 | 205) {
-        return Err(OpenDataError::new(format!("{host} sent no body.")));
+        return Err(refused("sent no body."));
     }
-    let late = || OpenDataError::new(format!("{host} did not respond in time."));
-    let cancelled = || OpenDataError::new(format!("{host} request was cancelled."));
     let mut bytes: Vec<u8> = Vec::new();
     loop {
         let chunk = tokio::select! {
-            chunk = tokio::time::timeout_at(deadline, response.body.next()) => chunk.map_err(|_| late())?,
-            () = cancel.cancelled() => return Err(cancelled()),
+            chunk = tokio::time::timeout_at(deadline, response.body.next()) => {
+                chunk.map_err(|_| ReadError::Broken(TransportError::Timeout))?
+            }
+            () = cancel.cancelled() => return Err(refused("request was cancelled.")),
         };
         let Some(chunk) = chunk else { break };
-        let chunk = chunk.map_err(|_| late())?;
+        let chunk = chunk.map_err(ReadError::Broken)?;
         if (bytes.len() + chunk.len()) as u64 > max_bytes {
             return Err(too_large());
         }
@@ -277,7 +286,6 @@ pub async fn safe_text_fetch(
         None => default_http().ok_or_else(unreachable)?,
     };
     let cancel = &options.cancel;
-    let mut outcome = None;
     for retry in [false, true] {
         if retry {
             tokio::select! {
@@ -289,44 +297,40 @@ pub async fn safe_text_fetch(
             return Err(OpenDataError::new(format!("{host} request was cancelled.")));
         }
         let deadline = Instant::now() + options.timeout;
-        match attempt(http.as_ref(), url, accept, deadline, cancel).await {
-            Err(error) => {
-                if retry || cancel.is_cancelled() {
-                    let timed_out = error == TransportError::Timeout && !cancel.is_cancelled();
-                    return Err(if timed_out {
-                        OpenDataError::new(format!("{host} did not respond in time."))
-                    } else {
-                        unreachable()
-                    });
+        let error = match attempt(http.as_ref(), url, accept, deadline, cancel).await {
+            Err(error) => error,
+            Ok(response) if (200..300).contains(&response.status) => {
+                match read_bounded(response, &host, options.max_bytes, deadline, cancel).await {
+                    Ok(text) => return Ok(text),
+                    Err(ReadError::Refused(error)) => return Err(error),
+                    Err(ReadError::Broken(error)) => error,
                 }
             }
-            Ok(response) => {
-                let status = response.status;
-                let retryable = status == 429 || status >= 500;
-                if (200..300).contains(&status) || !retryable || retry {
-                    outcome = Some((response, deadline));
-                    break;
+            // The failed upstream body and socket are released before the wait for the retry.
+            Ok(HttpResponse { status, .. }) => {
+                if !retry && (status == 429 || status >= 500) {
+                    continue;
                 }
-                // Release the failed upstream body/socket before sleeping for the retry.
-                drop(response);
+                return Err(OpenDataError::new(format!(
+                    "{host} answered HTTP {status}."
+                )));
             }
+        };
+        if retry || cancel.is_cancelled() {
+            let timed_out = error == TransportError::Timeout && !cancel.is_cancelled();
+            return Err(if timed_out {
+                OpenDataError::new(format!("{host} did not respond in time."))
+            } else {
+                unreachable()
+            });
         }
     }
-    let Some((response, deadline)) = outcome else {
-        return Err(unreachable());
-    };
-    if !(200..300).contains(&response.status) {
-        return Err(OpenDataError::new(format!(
-            "{host} answered HTTP {}.",
-            response.status
-        )));
-    }
-    read_bounded(response, &host, options.max_bytes, deadline, cancel).await
+    Err(unreachable())
 }
 
 /// GETs `url` as JSON. Refuses non-https URLs, hosts outside `allowed_hosts`, redirects, bodies
 /// over `max_bytes` (declared or streamed) and attempts slower than `timeout`; retries once on a
-/// network failure, 429 or 5xx.
+/// network failure, also one during the transfer, 429 or 5xx.
 ///
 /// # Errors
 ///
@@ -531,6 +535,31 @@ mod tests {
             fails(slow).await,
             "api.worldbank.org did not respond in time."
         );
+    }
+
+    #[tokio::test]
+    async fn a_transfer_that_breaks_off_is_retried_once() {
+        let broken = || HttpResponse {
+            status: 200,
+            content_length: None,
+            body: Box::pin(stream::iter([Err(TransportError::Unreachable)])),
+        };
+        let attempts = AtomicUsize::new(0);
+        let flaky = FakeHttp::new(move |_| {
+            Ok(if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                broken()
+            } else {
+                HttpResponse::new(200, r#"{"ok":1}"#)
+            })
+        });
+        let value = safe_json_fetch(URL, &options(Arc::clone(&flaky))).await;
+        assert_eq!(value, Ok(serde_json::json!({ "ok": 1 })));
+        let down = FakeHttp::new(move |_| Ok(broken()));
+        assert_eq!(
+            fails(Arc::clone(&down)).await,
+            "api.worldbank.org could not be reached."
+        );
+        assert_eq!((flaky.count(), down.count()), (2, 2));
     }
 
     #[tokio::test]

@@ -1,5 +1,4 @@
 import { css } from 'lit';
-import { activeFill } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -13,13 +12,8 @@ export const styles = css`
        composing parent supplies. */
     --_lr-message-actions-button-bg: transparent;
     --_lr-message-actions-button-bg-hover: var(--lr-color-surface-raised);
-    /* Reads the PUBLIC hover token (not this component's own -bg-hover default) so that an
-       ancestor override of just the hover tier still shapes the press mix -- a cross-reference to a
-       DIFFERENT public token than the one being defined here, so it introduces no loop. */
-    --_lr-message-actions-button-bg-active: ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-color-surface-raised))')};
     --_lr-message-actions-button-color: var(--lr-color-text-quiet);
     --_lr-message-actions-button-color-hover: var(--lr-color-text);
-    --_lr-message-actions-button-color-active: var(--lr-icon-button-hover-color, var(--lr-color-text));
     --_lr-message-actions-button-radius: var(--lr-radius);
   }
   :host([reveal-on-interaction]) {
@@ -51,10 +45,8 @@ export const styles = css`
   [part~='edit-button'] {
     --_lr-icon-button-background-default: var(--_lr-message-actions-button-bg);
     --_lr-icon-button-background-hover-default: var(--_lr-message-actions-button-bg-hover);
-    --_lr-icon-button-background-active-default: var(--_lr-message-actions-button-bg-active);
     --_lr-icon-button-color-default: var(--_lr-message-actions-button-color);
     --_lr-icon-button-color-hover-default: var(--_lr-message-actions-button-color-hover);
-    --_lr-icon-button-color-active-default: var(--_lr-message-actions-button-color-active);
     --_lr-icon-button-radius-default: var(--_lr-message-actions-button-radius);
   }
 `;

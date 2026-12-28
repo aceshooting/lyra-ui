@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { countCalls } from '../../../../test/scale-budgets.js';
 import { nothing, render } from 'lit';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-flow-canvas.js';
 import '../../lr-flow-node.js';
 import '../../lr-flow-run-status.js';
@@ -399,4 +400,19 @@ it('does not nudge a disabled node from a keyboard move', async () => {
       new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true, composed: true, cancelable: true }));
   }
   expect(moves).to.equal(1);
+});
+
+it('shows a hover fill on the search field and the lists of the source navigator', async () => {
+  const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas .graphSource=${twoNodeSource()} style="width:600px;height:400px"></lr-flow-canvas>`);
+  const find = (tag: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="source-navigator"] ${tag}:not(:disabled)`);
+  await waitUntil(() => find('select') !== null && find('input') !== null, 'the navigator is rendered');
+  for (const tag of ['select', 'input']) {
+    const rest = getComputedStyle(find(tag)!).backgroundColor;
+    try {
+      await hoverUntilMatched(find(tag)!, `the ${tag} is hovered`);
+      await waitUntil(() => getComputedStyle(find(tag)!).backgroundColor !== rest, `the ${tag} changes its fill`);
+    } finally {
+      await resetMouse();
+    }
+  }
 });

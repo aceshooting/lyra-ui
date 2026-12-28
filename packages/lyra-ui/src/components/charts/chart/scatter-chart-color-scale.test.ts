@@ -57,6 +57,15 @@ describe('lr-scatter-chart color scale', () => {
     expect(String(afterLabel?.({ raw: points[1] }) ?? '')).to.equal('');
   });
 
+  it('names the scale by its default again after color-label is removed', async () => {
+    const el = await scatter('color-scale="sequential" color-label="Load"');
+    const name = (): string => part(el, 'color-legend')!.getAttribute('aria-label')!;
+    expect(name()).to.contain('Load');
+    el.removeAttribute('color-label');
+    await el.updateComplete;
+    expect(name()).to.contain('Color scale');
+  });
+
   it('colors each point from the live sequential tokens over the automatic domain', async () => {
     const el = await scatter('color-scale="sequential"');
     expect(pointColors(el)).to.deep.equal(['rgb(0, 0, 0)', 'rgb(100, 100, 100)', 'rgb(200, 200, 200)']);
@@ -299,6 +308,12 @@ it('shows point colour values without a name for an explicitly empty color label
   expect(part(el, 'color-legend')!.getAttribute('aria-label')).to.equal('Color scale: 0 to 10');
   expect(tableCells(el).join('|')).to.not.contain('Color scale');
   el.colorLabel = undefined;
+  await el.updateComplete;
+  expect(tableCells(el).join('|')).to.contain('Color scale');
+  el.setAttribute('color-label', 'Cost');
+  await el.updateComplete;
+  expect(tableCells(el).join('|')).to.contain('Cost');
+  el.removeAttribute('color-label');
   await el.updateComplete;
   expect(tableCells(el).join('|')).to.contain('Color scale');
 });

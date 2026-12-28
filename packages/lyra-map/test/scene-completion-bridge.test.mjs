@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { hasNativeFrameDemand } from '../src/scene/native-frame-authority.mjs';
 import { completionBridgeFixture, flushCompletion } from './fixtures/scene-completion-bridge.mjs';
@@ -43,6 +44,55 @@ test('completion port queues watches, subscribers and frame requests before lazy
   h.bridge.completion.watchTarget('anchor')();
   h.bridge.completion.subscribeCompletedFrames(() => {})();
   h.bridge.completion.requestFrame();
+});
+
+// The bridge keeps the completion code once it has loaded, so these need a bridge module of their own.
+test('calls before the completion code has loaded have its limits', async () => {
+  const h = completionBridgeFixture(await import('../src/scene/bridge.mjs?limits')), { completion } = h.mount();
+  const releases = Array.from({ length: 2000 }, (_, index) => completion.watchTarget(`target ${index}`));
+  assert.throws(() => completion.watchTarget('one more'), TypeError);
+  completion.watchTarget('target 7')();
+  releases[7]();
+  completion.watchTarget('one more');
+  const cancel = Array.from({ length: 2000 }, () => completion.subscribeCompletedFrames(() => {}));
+  assert.throws(() => completion.subscribeCompletedFrames(() => {}), TypeError);
+  cancel[0]();
+  completion.subscribeCompletedFrames(() => {});
+  await flushCompletion();
+  assert.deepEqual(h.errors, []);
+  assert.throws(() => completion.watchTarget('target 7'), TypeError, 'the queue was handed over in full');
+  h.close();
+});
+
+test('a failed load of the completion code is reported once and leaves an inert port', async () => {
+  const hooks = registerHooks({ resolve(specifier, context, next) {
+    if (specifier === './completion-runtime.mjs' && context.parentURL?.endsWith('?offline')) throw new Error('offline');
+    return next(specifier, context);
+  } });
+  try {
+    const h = completionBridgeFixture(await import('../src/scene/bridge.mjs?offline')), { completion } = h.mount();
+    const release = completion.watchTarget('anchor');
+    completion.requestFrame();
+    await flushCompletion();
+    assert.deepEqual(h.errors, ['engine']);
+    release();
+    for (let index = 0; index < 2001; index++) completion.watchTarget(`target ${index}`);
+    completion.subscribeCompletedFrames(() => assert.fail('called'))();
+    completion.requestFrame();
+    await h.render();
+    assert.deepEqual(h.errors, ['engine']);
+    h.close();
+  } finally { hooks.deregister(); }
+});
+
+test('a bridge that its host ends while completion attaches keeps no subscription', async () => {
+  const h = completionBridgeFixture(await import('../src/scene/bridge.mjs?ended'));
+  let subscribed = 0;
+  h.completion.subscribeInput = () => { subscribed++; h.controller.abort(); return () => { subscribed--; }; };
+  h.mount().completion.watchTarget('anchor');
+  await flushCompletion();
+  assert.equal(subscribed, 0);
+  assert.deepEqual(h.errors, []);
 });
 
 test('completion opt in shares the owned marker renderer and activates only watched demand', async () => {

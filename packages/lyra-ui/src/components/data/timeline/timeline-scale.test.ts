@@ -263,7 +263,7 @@ it('defers off-screen relative-time nodes and skips vertical scroll-overflow lay
   expect(items[210]!.shadowRoot!.querySelector('lr-relative-time')).to.not.equal(null);
 });
 
-it('deduplicates cluster marker geometry reads and bounds vertical overhang measurements on large timelines', async () => {
+it('deduplicates cluster marker geometry reads and vertical overhang reads on large timelines', async () => {
   const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time" collision="cluster" style="--lr-timeline-time-extent: 800px">
     ${Array.from({ length: 260 }, (_, index) => html`<lr-timeline-item .timestamp=${Math.floor(index / 6) * 1000}>Event ${index}</lr-timeline-item>`)}
   </lr-timeline>`);
@@ -300,7 +300,7 @@ it('deduplicates cluster marker geometry reads and bounds vertical overhang meas
     markers.forEach((marker, index) => { marker.getBoundingClientRect = originals[index]!; });
   }
 
-  // Unclustering restores hidden items' shadow DOM and bounds vertical overhang measurements to trailing candidates.
+  // Unclustering restores hidden items' shadow DOM; the vertical overhang reads every item once and then its cache.
   el.collision = 'overlap';
   await el.updateComplete;
   await twoFrames();
@@ -317,14 +317,18 @@ it('deduplicates cluster marker geometry reads and bounds vertical overhang meas
     probe.invalidateTimeGeometry();
     probe.scheduleTimeExtentMeasurement();
     await twoFrames();
-    expect(itemRectReads, 'vertical time overhang samples trailing boundary items only').to.be.at.most(20);
+    expect(itemRectReads, 'vertical time overhang reads each item once').to.be.at.most(items.length);
+    itemRectReads = 0;
+    probe.scheduleTimeExtentMeasurement();
+    await twoFrames();
+    expect(itemRectReads, 'unchanged items are not read again').to.equal(0);
     const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
     expect(Number.parseFloat(base.style.getPropertyValue('--_lr-timeline-trailing-extent'))).to.be.at.least(0);
   } finally {
     items.forEach((item, index) => { item.getBoundingClientRect = itemOriginals[index]!; });
   }
 
-  // Horizontal stacked large timeline also samples bounded high-lane candidates and updates content height.
+  // A large horizontal stack updates the content height.
   el.orientation = 'horizontal';
   el.collision = 'stack';
   await el.updateComplete;
@@ -350,3 +354,17 @@ it('clears stale scroll-overflow attributes when switching from horizontal to ve
   expect(base.hasAttribute('data-scroll-end')).to.equal(false);
   expect(base.getAttribute('tabindex')).to.equal('-1');
 });
+
+for (const collision of ['overlap', 'stack'] as const) {
+  it(`fits the one tall item of a long horizontal timeline with collision="${collision}"`, async () => {
+    const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time" orientation="horizontal" collision=${collision}>
+      ${Array.from({ length: 129 }, (_, index) => html`<lr-timeline-item .timestamp=${index * 1000} style="height: ${index === 96 ? 300 : 40}px"></lr-timeline-item>`)}
+    </lr-timeline>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    const tall = el.children[96] as HTMLElement;
+    const fits = () => Math.abs(base.clientHeight - tall.offsetTop - tall.offsetHeight) < 40;
+    await waitUntil(() => tall.offsetHeight === 300 && fits(), 'the tall item is clipped');
+    tall.style.height = '500px';
+    await waitUntil(() => tall.offsetHeight === 500 && fits(), 'the timeline did not grow with its item');
+  });
+}

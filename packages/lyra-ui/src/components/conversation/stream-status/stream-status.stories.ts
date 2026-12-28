@@ -12,7 +12,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'A streaming-connection status indicator with heartbeat-aware stall detection. The host owns `connectionState` for `idle`/`connecting`/`streaming`; the readonly `phase` adds the component-owned `stalled` result. Call `recordActivity()` for real content (never keep-alive pings), or `markStalled()` for an explicit semantic stall.',
+          'A streaming-connection status indicator with heartbeat-aware stall detection. The host owns `connectionState` for `idle`/`connecting`/`streaming`/`interrupted`; the readonly `phase` adds the component-owned `stalled` result. Call `recordActivity()` for real content (never keep-alive pings), or `markStalled()` for an explicit semantic stall.',
       },
     },
   },

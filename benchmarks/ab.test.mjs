@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  DEFAULT_FAIL_ABOVE_PERCENT, WORKLOADS, assertBaseline, assertDriverVersion, evaluateAb, judgeWorkload, parseArguments, renderSummary, splitFlags,
+  DEFAULT_FAIL_ABOVE_PERCENT, WORKLOADS, assertBaseline, assertDriverVersion, evaluateAb, judgeWorkload, parseArguments, prepareOutputDirectory, renderSummary, splitFlags,
   summarizeResult, tachometerConfig, tachometerInvocation, workloadPage,
 } from './ab.mjs';
 
@@ -173,4 +173,21 @@ test('rejects an unrecognized browser version before installing or launching a d
   for (const version of ['', '159', 'Chrome 159.0.8154', 'untrusted 159.0.8154.6', 'Chromium 159.0.8154.6 extra', 'Chromium 159.0.8154.6\nother command']) {
     assert.throws(() => tachometerInvocation(version, '/work/ab', {}), /Cannot read Chromium version/u, version);
   }
+});
+
+test('clears its own scratch directory only, and refuses a blank path or an empty workload list', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-ab-output-'));
+  try {
+    const kept = join(root, 'notes.txt');
+    writeFileSync(kept, 'mine');
+    assert.throws(() => prepareOutputDirectory(root), /is not empty/u);
+    assert.equal(readFileSync(kept, 'utf8'), 'mine');
+    prepareOutputDirectory(join(root, 'new'));
+    prepareOutputDirectory(join(root, 'new'));
+    prepareOutputDirectory(root, root);
+    assert.equal(existsSync(kept), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+  for (const flag of ['--output-dir', '--summary', '--browser-binary']) assert.throws(() => parseArguments([`${flag}=`]), /needs a path/u, flag);
+  assert.throws(() => parseArguments(['--workloads=,']), /at least one workload/u);
+  assert.equal(evaluateAb({ rows: [] }).exitCode, 1);
 });

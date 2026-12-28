@@ -3,7 +3,7 @@ export type {} from '../../overlays/badge/badge.class.js';
 export type {} from '../../overlays/chip/chip.class.js';
 export type {} from '../../forms/button/button.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
@@ -189,7 +189,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
 
   /** Semantic level of the title heading, matching the other retrieval panels; `none` keeps the
    *  visible title without heading semantics. Unset, the host `aria-level` (or level 3) applies. */
-  @property({ attribute: 'heading-level' }) headingLevel?: LyraHeadingLevel;
+  @property({ attribute: 'heading-level', converter: optionalStringConverter }) headingLevel?: LyraHeadingLevel;
 
   /** `null` renders the shared `lr-empty` `noData` state. */
   @property({ attribute: false }) entity: Readonly<LyraEntity> | null = null;

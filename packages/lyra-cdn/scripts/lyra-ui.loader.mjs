@@ -288,9 +288,12 @@ function optionalPeers(script) {
   return peers.length > 0 ? peers : 'all';
 }
 
+/** A copy of `options`, which the caller may change while a frame loads. The core refuses an invalid peer list. */
 function resolveScanOptions(script, options) {
-  if (options?.optionalPeers !== undefined) return options;
-  return { ...options, optionalPeers: optionalPeers(script) };
+  let peers = options?.optionalPeers;
+  if (peers === undefined) peers = optionalPeers(script);
+  else if (Array.isArray(peers) || (typeof peers?.has === 'function' && typeof peers[Symbol.iterator] === 'function')) peers = [...peers];
+  return { ...options, optionalPeers: peers };
 }
 
 /**
@@ -472,34 +475,45 @@ function watchForParent(root, options) {
  * same-origin frame is scanned by a copy of this module inside that frame.
  */
 export async function start(root, options) {
-  stop();
-  const script = ownScript();
   const doc = documentOf(root);
   if (!doc) return [];
+  stop();
+  const script = ownScript();
   const scan = resolveScanOptions(script, options);
   if (inOtherWindow(doc)) {
     let stopped = false;
-    const ended = new Promise((resolve) => { watchedFrame = { stop() { stopped = true; resolve(); } }; });
-    const starting = watchedFrame;
-    let frame;
+    let watching;
+    let discovered;
+    let end;
+    const ended = new Promise((resolve) => { end = resolve; });
+    // One handle from the first moment: a listener may call `stop()` or `start()` while the watch begins.
+    const handle = { stop() { stopped = true; end(); watching?.stop(); } };
+    watchedFrame = handle;
     try {
-      frame = await Promise.race([loaderOf(doc, () => stopped), ended]);
+      const frame = await Promise.race([loaderOf(doc, () => stopped), ended]);
+      if (!frame || stopped) return [];
+      watching = frame.watch(root, scan);
+      if (stopped) watching.stop();
+      discovered = await whilePresent(doc, () => watching.found);
+      return [...(discovered ?? [])];
     } finally {
-      if (watchedFrame === starting) watchedFrame = undefined;
+      if (!discovered) {
+        handle.stop();
+        if (watchedFrame === handle) watchedFrame = undefined;
+      }
     }
-    if (!frame || stopped) return [];
-    const watching = frame.watch(root, scan);
-    watchedFrame = watching;
-    const discovered = await whilePresent(doc, () => watching.found);
-    if (!discovered) {
-      watching.stop();
-      if (watchedFrame === watching) watchedFrame = undefined;
-    }
-    return [...(discovered ?? [])];
   }
   registerIntegrations(script, doc);
-  const [discovered] = await Promise.all([startCore(root, scan), watchDocumentLocale(doc)]);
-  return discovered;
+  // Before the scan, whose listeners may call `stop()` or `start()`.
+  const catalog = watchDocumentLocale(doc);
+  const locale = localeWatch;
+  try {
+    const [discovered] = await Promise.all([startCore(root, scan), catalog]);
+    return discovered;
+  } catch (error) {
+    if (localeWatch === locale) stopLocale();
+    throw error;
+  }
 }
 
 /**

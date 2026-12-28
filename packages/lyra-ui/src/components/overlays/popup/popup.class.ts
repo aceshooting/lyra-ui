@@ -84,7 +84,7 @@ export interface LyraPopupEventMap {
 /**
  * `<lr-popup>` — the low-level anchored-positioning primitive.
  *
- * It positions its `popup` slot against an anchor and keeps the two aligned through scroll,
+ * It positions its default slot against an anchor and keeps the two aligned through scroll,
  * resize and layout change. That is *all* it does: no dismiss behaviour, no focus management, no
  * ARIA relationship, no trigger semantics. Those are policy, and policy belongs to the components
  * built on the same positioner — `<lr-popover>`, `<lr-dropdown>` and `<lr-tooltip>` each layer their own.
@@ -97,7 +97,7 @@ export interface LyraPopupEventMap {
  * distance/padding, and opt-in flip/shift. `auto-size` narrows an always-on measurement rather
  * than switching one on: this element publishes the available space as
    * `--lr-positioner-available-inline-size`/`--lr-positioner-available-block-size` and caps the
- * popup with them, so `auto-size` re-measures the named axes against `auto-size-boundary` and
+ * popup with them, so `auto-size` re-measures the named axes against `autoSizeBoundary` and
  * `auto-size-padding` instead of the shared `padding`.
  *
  * @customElement lr-popup
@@ -199,11 +199,11 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
   /** Padding kept clear inside the shift boundary, in pixels. */
   @property({ converter: blankNumberConverter(0), attribute: 'shift-padding' }) shiftPadding = 0;
 
-  /** Viewport padding kept clear by `shift` and by the available-size measurement. */
+  /** Padding kept clear by the available-size measurement; `shift` uses `shift-padding`. */
   @property({ converter: blankNumberConverter(0) }) padding = 0;
 
   /**
-   * Re-measures the available space on the named axes against `auto-size-boundary` and
+   * Re-measures the available space on the named axes against `autoSizeBoundary` and
    * `auto-size-padding` rather than the shared `padding`. The popup is capped by that measurement
    * either way — this narrows or widens the cap, it does not introduce one.
    */

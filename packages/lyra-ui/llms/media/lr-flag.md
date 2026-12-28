@@ -87,7 +87,7 @@ assertive announcement, and a one-time development-only `console.warn` naming th
 Also exported from the package root:
 `languageToCountry(language: string): string | undefined` and the `LANGUAGE_TO_COUNTRY` lookup
 table (region subtag wins, e.g. `en-US` → `us`; plain `en` → `gb`; override the table per-app if you
-need different defaults). Only the table's own entries are eligible for base-language fallback;
+need different defaults; a language without an entry reads as `undefined`). Only the table's own entries are eligible for base-language fallback;
 inherited object members such as `constructor` resolve to `undefined`. A region-less tag whose
 script subtag implies a different likely region than its bare language takes that region instead of
 the table default, so Traditional and Simplified Chinese never share a flag: `zh-Hant` → `tw` while
@@ -168,7 +168,7 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
   `@aceshooting/lyra-ui/components/media/flag/flag-peer.js`; `all.js`
   registers the component without importing the optional flag asset graph. Requires the optional
   peer `@aceshooting/lyra-flags` to actually render an image; without it the component still shows a
-  decorative `<lr-skeleton shape="rect" announce="false">` placeholder while resolving. The
+  decorative loading placeholder while resolving. The
   host exposes `aria-busy="true"`, and ordinary sr-only text preserves the localized `loading`
   label without creating a shadow live region. The resolved image is a native `loading="lazy"`
   image: while the browser defers it off-screen, the host reads `aria-busy="false"` but `loading`

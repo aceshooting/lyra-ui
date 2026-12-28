@@ -565,6 +565,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   }
 
   private _appliedPreset?: LyraDateRangePreset;
+  private renderedPresets: ReturnType<typeof canonicalDateRangePresets> = [];
 
   /**
    * The preset whose button produced the current `value`, or `undefined` when the range was picked
@@ -706,8 +707,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
       pickViewItem: (d) => this.pickViewItem(d),
       onViewItemFocus: (d) => this.onViewItemFocus(d),
       applyPresetIndex: (i) => {
-        const p = canonicalDateRangePresets(this.presets)[i];
-        if (p) applyDateRangePreset(this.presetApplyHost(), p);
+        // The label on the button is the preset that was rendered; one replaced since then is not applied.
+        const p = this.renderedPresets[i];
+        if (p && p.source === canonicalDateRangePresets(this.presets)[i]?.source) applyDateRangePreset(this.presetApplyHost(), p);
       },
     }));
     return root;
@@ -1405,6 +1407,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     const presets = canonicalDateRangePresets(this.presets);
     if (this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day' || presets.length === 0)
       return nothing;
+    this.renderedPresets = presets;
     const presetHost = this.presetApplyHost();
     return renderDatePickerPresets({
       presets,

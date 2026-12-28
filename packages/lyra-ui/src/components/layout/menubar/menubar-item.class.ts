@@ -8,6 +8,7 @@ import { collectInitialSlotAssignment } from '../../../internal/initial-slot-col
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import {
   submenuPanelController,
@@ -284,8 +285,11 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     this.cancelPendingFocusout();
     this.setInert(true);
     if (candidate && !(submenuPanelController in candidate)) {
-      void this.ownerDocument.defaultView?.customElements.whenDefined(tag('menu')).then(() => {
-        if (this.isConnected && generation === this.generation) this.syncMenu();
+      const pending: Element = candidate;
+      // The menu upgrades with its own registry. A definition that leaves it without a controller, as
+      // one of another library copy does, must not be retried: that would never end.
+      void ownRegistry(pending)?.whenDefined(pending.localName).then(() => {
+        if (this.isConnected && generation === this.generation && submenuPanelController in pending) this.syncMenu();
       });
     } else if (candidate) {
       this.panel = candidate;

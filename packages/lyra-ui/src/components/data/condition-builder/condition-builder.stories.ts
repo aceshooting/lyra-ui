@@ -111,7 +111,7 @@ export const NonFiniteNumberModel: Story = {
 };
 
 /** Type-specific field constraints flow to the existing composed controls: ISO date bounds to
- * `lr-date-input`, finite numeric bounds and positive finite step to `lr-input`. */
+ * `lr-date-input`, finite numeric bounds and positive finite step to `lr-number-input`. */
 export const ConstrainedFields: Story = {
   render: () => html`
     <lr-condition-builder

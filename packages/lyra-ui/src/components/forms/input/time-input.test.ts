@@ -164,6 +164,20 @@ describe('lr-time-input draft, validity and overlay integrity', () => {
     expect(columns[0]!.querySelectorAll('[role="option"]').length, 'every whole second lies on a 1/3 s grid').to.equal(24);
   });
 
+  it('offers seconds for a step of a day or more only when the grid base has them', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24"></lr-time-input>`);
+    const columns = async (step: number, min: string): Promise<number> => {
+      el.step = step;
+      el.min = min;
+      await el.updateComplete;
+      return el.shadowRoot!.querySelectorAll('[part="column"]').length;
+    };
+    await el.show();
+    expect([
+      await columns(86_401, ''), await columns(86_401, '09:00:30'), await columns(86_399, ''),
+    ]).to.deep.equal([2, 3, 3]);
+  });
+
   it('fills the columns directly, without scanning the day, for a sub-second step whose remainder rounds just under the step', async () => {
     const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24"></lr-time-input>`);
     // 1000 % 0.1 is 0.0999..., not 0: every whole second is still on the 0.1 ms grid.

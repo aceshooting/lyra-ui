@@ -67,6 +67,9 @@ describe('accentsEqual', () => {
     expect(accentsEqual({ brand: '#e63950' }, shared)).to.equal(false);
     expect(accentsEqual({ brand: '#e63950' }, { brand: '#34d399' })).to.equal(false);
     expect(accentsEqual({ brand: '#e63950' }, { success: '#e63950' })).to.equal(false);
+    const pair = { brand: { light: '#123456', dark: '#abcdef' } };
+    expect(accentsEqual(pair, { success: '#123456' })).to.equal(false);
+    expect(accentsEqual({ success: '#123456' }, pair)).to.equal(false);
   });
 
   it('compares per-mode role values branch by branch, with an absent branch equal to null', () => {

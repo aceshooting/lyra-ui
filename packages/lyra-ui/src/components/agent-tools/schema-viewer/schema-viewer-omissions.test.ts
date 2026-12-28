@@ -199,13 +199,15 @@ describe('lr-json-schema-viewer names what it does not show', () => {
         shut: { type: 'string', $ref: '#/$defs/no' },
         open: { description: 'Free', $ref: '#/$defs/any' },
         narrowed: { minimum: 1, $ref: '#/$defs/any' },
+        chained: { $ref: '#/$defs/limited' },
         not: { type: 'string' },
       },
-      required: ['not'], not: false, anyOf: [], $defs: { no: false, any: true },
+      required: ['not'], not: false, anyOf: [], $defs: { no: false, any: true, limited: { minimum: 1, $ref: '#/$defs/any' } },
     });
     expect(types(el, '/properties/shut')).to.deep.equal(['Type: string', 'No value allowed']);
     expect(types(el, '/properties/open')).to.deep.equal(['Any value allowed']);
     expect(types(el, '/properties/narrowed'), 'a node with its own limits accepts less').to.deep.equal([]);
+    expect(types(el, '/properties/chained'), 'so does a reference that passes such limits').to.deep.equal([]);
     expect(rows(el)).to.deep.equal(['not: false', 'anyOf: []']);
     const property = nodeAt(el, '/properties/not').querySelector('button')!;
     expect(plain(property)).to.equal('properties/not Type: string Required');

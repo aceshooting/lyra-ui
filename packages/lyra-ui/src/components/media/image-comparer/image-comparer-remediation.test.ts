@@ -148,3 +148,25 @@ it('leaves a key that an earlier listener handled or that belongs to composition
   expect(press({ isComposing: true })).to.equal(before);
   expect(press({})).to.equal(before + 1);
 });
+
+it('holds a fractional position in the range, moves whole steps from it, and rounds pointer edits', async () => {
+  const el = await comparer();
+  const input = rangeOf(el);
+  el.position = 25.75;
+  await el.updateComplete;
+  expect(input.value).to.equal('25.75');
+  await focusByKeyboard(input);
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+  await el.updateComplete;
+  expect([el.position, input.value]).to.deep.equal([26.75, '26.75']);
+  const values: number[] = [];
+  el.addEventListener('lr-input', (event) => values.push(event.detail.value));
+  el.addEventListener('lr-change', (event) => values.push(event.detail.value));
+  for (const type of ['input', 'change']) {
+    input.value = '40.4';
+    input.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+    await el.updateComplete;
+  }
+  expect(values).to.deep.equal([40, 40]);
+  expect([el.position, input.value]).to.deep.equal([40, '40']);
+});

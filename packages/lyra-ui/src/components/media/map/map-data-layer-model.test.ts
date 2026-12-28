@@ -301,7 +301,7 @@ describe('map row bounds and physical label placement', () => {
     expect(layer['layout']).to.include({ 'text-anchor': 'top' });
     expect((layer['layout'] as Record<string, unknown>)['text-offset']).to.deep.equal([0, 1.25]);
     expect(Object.isFrozen((layer['layout'] as Record<string, unknown>)['text-offset'])).to.equal(true);
-    const plain = projectMapLabelOptions({ field: 'name' });
+    const plain = projectMapLabelOptions({ field: 'name', anchor: undefined, offset: undefined });
     if (!plain) throw new Error('Expected label');
     const layout = buildMapLabelLayer('label', 'source', plain, value => value ?? '#000')['layout'] as object;
     expect(Object.hasOwn(layout, 'text-anchor')).to.equal(false);

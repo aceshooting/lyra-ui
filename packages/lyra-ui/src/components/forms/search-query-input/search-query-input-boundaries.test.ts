@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-search-query-input.js';
 import type { LyraSearchQueryInput } from '../../lr-search-query-input.js';
+import { parseSearchQuery, serializeSearchQuery } from './search-query-parser.js';
 
 const facets = [{ key: 'STATUS', label: 'Status', options: [{ value: 'open', label: 'Open' }] }];
 
@@ -77,5 +78,34 @@ describe('query changes while the search field has focus', () => {
       expect(events).to.deep.equal(['change', 'blur']);
       expect(field.shadowRoot!.querySelectorAll('[part="token"]').length).to.equal(1);
     });
+  }
+});
+
+it('keeps a key that is too long to be a facet as text in the value', async () => {
+  for (const [length, kind] of [[128, 'facet'], [129, 'text']] as const) {
+    const query = `${'W'.repeat(length)}:x`;
+    const tokens = parseSearchQuery(query);
+    expect(tokens.map((token) => token.kind), String(length)).to.deep.equal([kind]);
+    expect(serializeSearchQuery(tokens)).to.equal(query);
+  }
+  const form = await fixture<HTMLFormElement>(html`<form><lr-search-query-input name="q" label="Search"></lr-search-query-input></form>`);
+  const el = form.querySelector('lr-search-query-input') as LyraSearchQueryInput;
+  const query = `${'W'.repeat(129)}:x`;
+  el.setRangeText(query);
+  await el.updateComplete;
+  expect(el.value).to.equal(query);
+  expect(new FormData(form).get('q')).to.equal(query);
+});
+
+it('keeps value and remove button of a token visible beside a long key, and the key beside a long value', async () => {
+  for (const [query, whole] of [[`${'W'.repeat(100)}:x`, 'token-value'], [`ab:${'W'.repeat(100)}`, 'token-key']] as const) {
+    const el = await fixture<LyraSearchQueryInput>(html`<lr-search-query-input label="Search" style="inline-size: 320px; font: 16px monospace" .value=${query}></lr-search-query-input>`);
+    await el.updateComplete;
+    const part = (name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+    const chip = part('token').getBoundingClientRect();
+    expect(chip.right, 'chip in the field').to.be.at.most(el.getBoundingClientRect().right);
+    expect(part('token-remove').getBoundingClientRect().right, 'button in the chip').to.be.at.most(chip.right);
+    expect(part(whole).scrollWidth, `${whole} is whole`).to.be.at.most(part(whole).clientWidth);
+    expect(part(whole).clientWidth).to.be.greaterThan(5);
   }
 });

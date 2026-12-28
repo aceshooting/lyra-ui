@@ -3,7 +3,7 @@ import { hasRealContent } from './a11y.js';
 import { changesForwardedSlot, defaultLabelForwardingSlots, isDefaultLabelNode } from './default-label-forwarding.js';
 import { SEED_FIRST_RENDER_STATE } from './lyra-element.js';
 import { OwnedMutationObserver } from './owned-observer.js';
-import { parentNodeOf } from './safe-dom-read.js';
+import { childNodesOf, flattenedAssignedNodesOf, parentNodeOf } from './safe-dom-read.js';
 
 const CONTENT_CHANGES: MutationObserverInit = { childList: true, characterData: true, subtree: true };
 
@@ -79,7 +79,7 @@ export class CheckedControlLabelController implements ReactiveController {
     if (!this.host.firstElementChild) return;
     // What a forwarding slot projects lives outside the host's own subtree.
     for (const slot of this.host.querySelectorAll('slot')) {
-      for (const node of slot.assignedNodes({ flatten: true })) this.observer.observe(node, CONTENT_CHANGES);
+      for (const node of flattenedAssignedNodesOf(slot) ?? []) this.observer.observe(node, CONTENT_CHANGES);
     }
   }
 
@@ -122,11 +122,9 @@ export class CheckedControlLabelController implements ReactiveController {
       : Array.from(this.host.childNodes)
           .filter(node => isDefaultLabelNode(node))
           .flatMap(node => {
-            if (node.nodeType !== 1 || (node as Element).localName !== 'slot') return [node];
-            const forwarding = node as HTMLSlotElement;
-            return forwarding.assignedNodes().length > 0
-              ? forwarding.assignedNodes({ flatten: true })
-              : Array.from(forwarding.childNodes);
+            const assigned = node.nodeType === 1 ? flattenedAssignedNodesOf(node as Element) : null;
+            if (!assigned) return [node];
+            return assigned.length > 0 ? assigned : Array.from(childNodesOf(node));
           });
     this.presentValue = hasRealContent(nodes);
     this.options.changed(this.presentValue);

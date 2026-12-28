@@ -73,3 +73,13 @@ describe('<lr-breadcrumb-item> coarse-pointer touch floor and forced colors', ()
     }
   });
 });
+
+it('keeps the 24px minimum target when a theme makes icon buttons smaller', async () => {
+  const el = await fixture<HTMLElement>(html`<lr-breadcrumb style="--lr-icon-button-size: 12px; font-size: 8px">
+    <lr-breadcrumb-item href="/">A</lr-breadcrumb-item><lr-breadcrumb-item>B</lr-breadcrumb-item></lr-breadcrumb>`);
+  for (const item of el.querySelectorAll<LyraBreadcrumbItem>('lr-breadcrumb-item')) {
+    await item.updateComplete;
+    const box = item.shadowRoot!.querySelector('[part="base"]')!.getBoundingClientRect();
+    expect(Math.min(box.width, box.height)).to.be.at.least(24);
+  }
+});

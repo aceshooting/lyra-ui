@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { callerFormatted } from '../../../internal/caller-format.js';
@@ -170,52 +171,27 @@ function renderRowActions(
 ): TemplateResult | typeof nothing {
   const source = sourceThread(thread);
   const { rowActions, labels } = options;
-  const hasPin = rowActions.includes('pin');
-  const hasArchive = rowActions.includes('archive');
-  const hasDelete = rowActions.includes('delete');
   const customActions = callerFormatted(options.renderActions, [source], () => nothing);
   const hasCustom = hasRenderedContent(customActions);
-  if (!hasPin && !hasArchive && !hasDelete && !hasCustom) return nothing;
+  if (!rowActions.length && !hasCustom) return nothing;
   return html`
     <span slot="actions" part="row-actions">
-      ${hasPin
-        ? html`<button
-            type="button"
-            part="row-action"
-            aria-label=${rowActionLabel(
-              labels,
-              thread,
-              thread.pinned ? labels.unpinAction() : labels.pinAction(),
-            )}
-            @click=${() => options.onPin(thread)}
-          >
-            ${pinIcon()}
-          </button>`
-        : nothing}
-      ${hasArchive
-        ? html`<button
-            type="button"
-            part="row-action"
-            aria-label=${rowActionLabel(
-              labels,
-              thread,
-              thread.archived ? labels.unarchiveAction() : labels.archiveAction(),
-            )}
-            @click=${() => options.onArchive(thread)}
-          >
-            ${archiveIcon()}
-          </button>`
-        : nothing}
-      ${hasDelete
-        ? html`<button
-            type="button"
-            part="row-action"
-            aria-label=${rowActionLabel(labels, thread, labels.deleteAction())}
-            @click=${() => options.onDelete(thread)}
-          >
-            ${trashIcon()}
-          </button>`
-        : nothing}
+      ${repeat(rowActions, action => action, action => {
+        const label = action === 'pin'
+          ? thread.pinned ? labels.unpinAction() : labels.pinAction()
+          : action === 'archive'
+            ? thread.archived ? labels.unarchiveAction() : labels.archiveAction()
+            : labels.deleteAction();
+        const activate = action === 'pin' ? options.onPin : action === 'archive' ? options.onArchive : options.onDelete;
+        return html`<button
+          type="button"
+          part="row-action"
+          aria-label=${rowActionLabel(labels, thread, label)}
+          @click=${() => activate(thread)}
+        >
+          ${action === 'pin' ? pinIcon() : action === 'archive' ? archiveIcon() : trashIcon()}
+        </button>`;
+      })}
       ${hasCustom ? customActions : nothing}
     </span>
   `;

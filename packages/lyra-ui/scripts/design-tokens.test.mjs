@@ -33,6 +33,9 @@ assert.deepEqual(validateCanonicalTokens(source), []);
 assert.equal(source.schemaVersion, 1);
 assert.equal(source.valueNamedTokenPolicy.frozenCount, 88);
 assert.ok(Object.keys(source.tokens).length >= 300, 'the canonical source must cover every shared token');
+for (const [name, token] of Object.entries(source.tokens)) {
+  if (/^--lr-(?:theme-)?easing-/u.test(name)) assert.equal(token.type, 'string', `${name} is a timing function, not a length`);
+}
 assert.deepEqual(verifyRuntimeTokenParity(source, packageDir), []);
 assert.equal(
   source.tokens['--lr-color-surface-overlay'].values.dark,

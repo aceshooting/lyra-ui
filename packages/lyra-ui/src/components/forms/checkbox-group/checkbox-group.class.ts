@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
@@ -237,7 +237,7 @@ export class LyraCheckboxGroup extends FormAssociated(
   static override styles = [LyraElement.styles, sizes, srOnly, styles];
 
   static override properties = {
-    size: { reflect: true },
+    size: { reflect: true, converter: optionalStringConverter },
     orientation: { reflect: true, converter: declaredDefaultConverter<CheckboxGroupOrientation>('vertical') },
     value: { attribute: false, noAccessor: true },
   };
@@ -356,6 +356,7 @@ export class LyraCheckboxGroup extends FormAssociated(
     const requested = projected ? [...projected] : [];
     // Children may not have upgraded yet -- a template binding runs before slotted content is
     // assigned. Defer exactly like a form restore does, and let the slotchange pass apply it.
+    this.pendingRestoreValues = undefined;
     this.pendingValues = this.boxes.length > 0 && this.applyValues(requested) ? undefined : requested;
     noteWrite(this, 'value', () => { this.value = requested; });
   }
@@ -446,7 +447,8 @@ export class LyraCheckboxGroup extends FormAssociated(
 
   private cachedBoxes?: LyraCheckbox[];
 
-  /** The owned checkboxes, shared by the child-driven syncs of one task; DOM changes drop it. */
+  /** The owned checkboxes, shared by the child-driven syncs of one task. An option that leaves the
+   *  document drops the list at once, other DOM changes with their mutation record. */
   private syncBoxes(): LyraCheckbox[] {
     if (!this.cachedBoxes) {
       this.cachedBoxes = this.boxes;
@@ -482,14 +484,14 @@ export class LyraCheckboxGroup extends FormAssociated(
     }
   }
 
-  private sync(): void {
+  private sync(boxes = this.boxes): void {
     const next: string[] = [];
     const data = new FormData();
     // Children sharing a `value` (the default `'on'` makes that the easy mistake) produce
     // indistinguishable FormData entries. The content attribute is read too, so an un-upgraded child
     // still counts.
     const seen = new Set<string>();
-    for (const box of this.syncBoxes()) {
+    for (const box of boxes) {
       const value = optionValue(box);
       if (seen.has(value)) devWarnOnce(DUPLICATE_VALUE_WARNING_KEY, DUPLICATE_VALUE_WARNING);
       seen.add(value);
@@ -547,7 +549,7 @@ export class LyraCheckboxGroup extends FormAssociated(
       // A direct `checked` write supersedes the pending assignment, like a user toggle does.
       if (applied.checked !== checkbox.checked) this.pendingValues = undefined;
     }
-    this.sync();
+    this.sync(this.syncBoxes());
   }
 
   private isOwnedCheckbox(target: EventTarget | null): target is LyraCheckbox {
@@ -648,6 +650,7 @@ export class LyraCheckboxGroup extends FormAssociated(
       // does not render the group, so the group renders once when a newly owned option is ready.
       let rendered = box.hasUpdated;
       const controller: ReactiveController = {
+        hostDisconnected: () => { this.cachedBoxes = undefined; },
         hostUpdated: () => {
           if (!this.isConnected || !this.ownsCheckbox(box)) return;
           this.scheduleSync();
@@ -701,9 +704,10 @@ export class LyraCheckboxGroup extends FormAssociated(
     const remaining = new Map<string, number>();
     for (const value of values) remaining.set(value, (remaining.get(value) ?? 0) + 1);
     let unmatched = values.length;
+    const boxes = this.boxes;
     this.suppressCheckboxSync = true;
     try {
-      for (const box of this.boxes) {
+      for (const box of boxes) {
         const value = optionValue(box);
         const count = remaining.get(value) ?? 0;
         box.checked = count > 0;
@@ -716,7 +720,7 @@ export class LyraCheckboxGroup extends FormAssociated(
     } finally {
       this.suppressCheckboxSync = false;
     }
-    this.sync();
+    this.sync(boxes);
     return unmatched === 0;
   }
 
@@ -822,17 +826,13 @@ export class LyraCheckboxGroup extends FormAssociated(
     return resolveValidityAnchor(first) ?? first ?? null;
   }
   override checkValidity(): boolean {
-    return this.checkValidityWith(() => {
-      this.cachedBoxes = undefined;
-      this.sync();
-    });
+    return this.checkValidityWith(() => this.sync());
   }
   override reportValidity(): boolean {
     const wasInteracted = this.hasInteracted;
     return this.reportValidityWith(() => {
       // A barred group is not validated, so reporting it does not mark it interacted.
       if (!this.validationBarred) this.setInteracted(true);
-      this.cachedBoxes = undefined;
       this.sync();
       if (!wasInteracted && this.hasInteracted) this.requestUpdate();
     });

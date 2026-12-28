@@ -382,7 +382,8 @@ export const styles = css`
   }
   /* Only a tab that is not the current one has the hover fill, so only its press steps from it;
      the selected tab keeps pressing from its own selected fill above. */
-  :where([part="tab"]:not(:is([aria-selected="true"], [aria-current="page"]), [aria-disabled="true"])):active {
+  :where([part="tab"]:not(:is([aria-selected="true"], [aria-current="page"]), [aria-disabled="true"])):active,
+  ${servedTab(`${SERVED_IDLE}:active`)} {
     background: var(
       --lr-tab-group-active-bg,
       ${activeFill('var(--lr-tab-group-tab-hover-bg, var(--_lr-tab-group-tab-resting-bg))')}

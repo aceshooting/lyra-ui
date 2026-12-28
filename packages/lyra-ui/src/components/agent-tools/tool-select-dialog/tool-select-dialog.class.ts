@@ -35,7 +35,7 @@ import {
 import { styles } from './tool-select-dialog.styles.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
-import { trueDefaultSpellcheckConverter as spellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { trueDefaultSpellcheckConverter as spellcheckConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { getPlainNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { closeIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -115,6 +115,10 @@ interface CanonicalTool {
   readonly icon?: string;
   readonly disabled?: boolean;
   readonly disabledReason?: string;
+}
+
+function toolCategory(tool: CanonicalTool): ToolCategoryKey {
+  return tool.category?.trim() || UNCATEGORIZED;
 }
 
 function requiredToolString(record: object, key: string): string | undefined {
@@ -393,7 +397,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   /** The dialog's visible heading and accessible name. Omission uses the localized default; any
    *  supplied string, including `"Select tools"` or an empty string, remains literal; a blank one
    *  still names the dialog with the localized default. */
-  @property() label?: string | undefined;
+  @property({ converter: optionalStringConverter }) label?: string | undefined;
 
   /** Accessible name for the dialog. A non-empty host `aria-label` takes precedence over a
    *  direct property value; without either, the visible heading names the dialog. */
@@ -402,7 +406,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   /** Search placeholder. Omission uses the localized default; supplied text remains literal even
    *  when it matches the former English default or is empty. An empty/whitespace-only placeholder
    *  leaves the field visually empty while its accessible name falls back to the localized default. */
-  @property({ attribute: 'search-placeholder' }) searchPlaceholder?: string | undefined;
+  @property({ attribute: 'search-placeholder', converter: optionalStringConverter }) searchPlaceholder?: string | undefined;
   /** Native editing-assistance and virtual-keyboard hints forwarded to the search input. */
   @property({ converter: declaredDefaultConverter('') }) autocomplete = '';
   @property({ converter: spellcheckConverter }) override spellcheck = true;
@@ -446,6 +450,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   private overlay?: OverlayHandle;
   private hasOpened = false;
   private canonicalToolsCache?: readonly CanonicalTool[];
+  private canonicalToolsSource?: readonly ToolSelectDialogTool[];
   private canonicalSelectedToolIdsCache?: readonly string[];
   private canonicalSelectedToolIdsSource?: readonly string[];
   private readonly titleId = nextId('tool-select-dialog-title');
@@ -480,6 +485,10 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     if (changed.has('tools')) {
       this.canonicalToolsCache = undefined;
       this.renderedToolLimit = MAX_RENDERED_TOOLS;
+      if (this.categoryIds.size > 0) {
+        const categories = new Set(this.canonicalTools.map(toolCategory));
+        for (const category of this.categoryIds.keys()) if (!categories.has(category)) this.categoryIds.delete(category);
+      }
     }
     if (changed.has('selectedToolIds')) {
       this.canonicalSelectedToolIdsCache = undefined;
@@ -695,7 +704,8 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
 
   private requestTool(tool: CanonicalTool, checked: boolean): boolean {
     // Defensive: a row in either state renders its checkbox `disabled`, which asks nothing at all.
-    if (tool.disabled || this.useDefaults) return false;
+    // Until the next render the rows belong to a catalog that `tools` has already replaced.
+    if (tool.disabled || this.useDefaults || this.canonicalToolsSource !== this.tools) return false;
     const selected = this.canonicalSelectedToolIds;
     const index = selected.indexOf(tool.id);
     // A change detail is itself an immutable, bounded public collection. Keep the existing
@@ -734,7 +744,10 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   }
 
   private get canonicalTools(): readonly CanonicalTool[] {
-    if (!this.canonicalToolsCache) this.canonicalToolsCache = projectCanonicalTools(this.tools);
+    if (!this.canonicalToolsCache) {
+      this.canonicalToolsSource = this.tools;
+      this.canonicalToolsCache = projectCanonicalTools(this.canonicalToolsSource);
+    }
     return this.canonicalToolsCache;
   }
 
@@ -778,7 +791,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     const names = q && !filter ? this.searchNames(tools, locale) : [];
     const descriptions = q && !filter ? this.searchDescriptions(tools, locale) : [];
     for (const [index, tool] of tools.entries()) {
-      const category = tool.category?.trim() || UNCATEGORIZED;
+      const category = toolCategory(tool);
       let bucket = byCategory.get(category);
       if (!bucket) {
         bucket = [];

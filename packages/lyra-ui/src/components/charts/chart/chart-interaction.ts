@@ -96,47 +96,57 @@ export class ChartInteraction {
     const effective = model.effectiveData();
     const plan = model.dataTableSample(effective);
     const memo = this.#chartDatumsMemo;
+    // Hidden marks stay in the table, but nobody can reach them on the plot.
+    const hiddenDatasets = model.effectiveHiddenDatasetIndexes();
+    const hiddenDatums = model.isSliceChart() ? model.hiddenDatumIndexes(plan.rowCount) : [];
+    const hidden = `${hiddenDatasets}/${hiddenDatums}`;
     if (
       memo?.effective === effective && memo.plan === plan &&
       memo.datasets === model.visualSeries &&
-      memo.rows === model.visualRows
+      memo.rows === model.visualRows && memo.hidden === hidden
     )
       return memo.value;
-    const datasetIndexes = model.visualSeries ?? model.dataTableSample(effective).seriesIndexes;
+    const hiddenSeries = new Set(hiddenDatasets), hiddenRows = new Set(hiddenDatums);
+    const datasetIndexes = (model.visualSeries ?? plan.seriesIndexes).filter(index => !hiddenSeries.has(index));
     const datasets = datasetIndexes.map((index) => effective.datasets[index]);
-    let rowIndexes = plan.window?.sample ?? model.visualRows;
-    if (!rowIndexes) {
-      rowIndexes = model.dataTableSample(effective).rowIndexes;
-    }
-    const labels = rowIndexes.map((index) => effective.labels[index]);
+    const rowIndexes = (plan.window?.sample ?? model.visualRows ?? plan.rowIndexes).filter(index => !hiddenRows.has(index));
     // rowIndexes already maps the visual sample. Translate local positions only once.
     const rowCount = rowIndexes.length;
     const sample = model.prepared ? { rowIndexes: Array.from({ length: rowCount }, (_, index) => index), seriesIndexes: Array.from({ length: datasets.length }, (_, index) => index) } : sampleChartTableIndexes(rowCount, datasets.length);
-    const datums: ChartDatum[] = [];
-    sample.seriesIndexes.forEach((datasetIndex) => {
-      const dataset = datasets[datasetIndex];
-      if (!dataset || chartDatasetValue(dataset, 'legend') === false) return;
-      const values = chartDatasetValues(dataset);
-      sample.rowIndexes.forEach((localIndex) => {
-        const sourceIndex = rowIndexes[localIndex]!;
-        const value = values[sourceIndex];
-        if (value == null) return;
-        if (typeof value === 'number' && !Number.isFinite(value)) return;
-        datums.push({
-          datasetIndex: datasetIndexes[datasetIndex]!,
-          index: sourceIndex,
-          label: normalizedChartPoint(value)?.label ?? (labelText(labels[localIndex]) || undefined),
-          value,
-        });
-      });
-    });
+    const datums = this.#collectDatums(effective,
+      sample.seriesIndexes.map(index => datasetIndexes[index]!), sample.rowIndexes.map(index => rowIndexes[index]!));
+    // Showing or hiding a mark keeps the cursor on its datum.
+    const cursor = memo?.effective === effective && memo.plan === plan ? memo.value[this.keyboardDatumIndex] : undefined;
+    if (cursor) this.keyboardDatumIndex = Math.max(0, datums.findIndex((datum) =>
+      datum.datasetIndex === cursor.datasetIndex && datum.index === cursor.index));
     this.#chartDatumsMemo = {
       plan,
       effective,
+      hidden,
       datasets: model.visualSeries,
       rows: model.visualRows,
       value: datums,
     };
+    return datums;
+  }
+
+  #collectDatums(effective: EffectiveChartData, datasetIndexes: readonly number[], rowIndexes: readonly number[]): ChartDatum[] {
+    const datums: ChartDatum[] = [];
+    for (const datasetIndex of datasetIndexes) {
+      const dataset = effective.datasets[datasetIndex];
+      if (!dataset || chartDatasetValue(dataset, 'legend') === false) continue;
+      const values = chartDatasetValues(dataset);
+      for (const index of rowIndexes) {
+        const value = values[index];
+        if (value == null || (typeof value === 'number' && !Number.isFinite(value))) continue;
+        datums.push({
+          datasetIndex,
+          index,
+          label: normalizedChartPoint(value)?.label ?? (labelText(effective.labels[index]) || undefined),
+          value,
+        });
+      }
+    }
     return datums;
   }
 
@@ -217,6 +227,7 @@ export class ChartInteraction {
   #chartDatumsMemo?: {
     plan: ReturnType<ChartModel['dataTableSample']>;
     effective: EffectiveChartData;
+    hidden: string;
     datasets: readonly number[] | undefined;
     rows: readonly number[] | undefined;
     value: ChartDatum[];
@@ -236,16 +247,27 @@ export class ChartInteraction {
   readonly #visualPositions = new WeakMap<readonly number[], Map<number, number>>();
 
   #syncDatumIndex?: {
-    datums: ChartDatum[];
+    plan: ReturnType<ChartModel['dataTableSample']>;
+    effective: EffectiveChartData;
+    datasets: readonly number[] | undefined;
+    rows: readonly number[] | undefined;
     byAddress: Map<string, ChartDatum>;
     byCategory: Map<number, ChartDatum[]>;
     labelCategories: Map<string, number[]>;
   };
 
-  // Index immutable data but check geometry and visibility live.
+  // Index every drawn mark, also those that the keyboard sample leaves out. Geometry and visibility
+  // are checked live.
   #indexedSyncDatums() {
-    const datums = this.chartDatums();
-    if (this.#syncDatumIndex?.datums === datums) return this.#syncDatumIndex;
+    const { model } = this;
+    const effective = model.effectiveData();
+    const plan = model.dataTableSample(effective);
+    const datasets = model.visualSeries, rows = model.visualRows;
+    const memo = this.#syncDatumIndex;
+    if (memo?.effective === effective && memo.plan === plan && memo.datasets === datasets && memo.rows === rows) return memo;
+    const datums = this.#collectDatums(effective,
+      datasets ?? effective.datasets.map((_dataset, index) => index),
+      plan.window?.sample ?? rows ?? Array.from({ length: plan.rowCount }, (_, index) => index));
     const byAddress = new Map<string, ChartDatum>();
     const byCategory = new Map<number, ChartDatum[]>();
     for (const datum of datums) {
@@ -257,7 +279,7 @@ export class ChartInteraction {
       }
       category.push(datum);
     }
-    const labels = this.model.effectiveData().labels;
+    const labels = effective.labels;
     const labelCategories = new Map<string, number[]>();
     for (const index of [...byCategory.keys()].sort((a, b) => a - b)) {
       const label = labels[index];
@@ -269,7 +291,7 @@ export class ChartInteraction {
       }
       categories.push(index);
     }
-    return this.#syncDatumIndex = { datums, byAddress, byCategory, labelCategories };
+    return this.#syncDatumIndex = { plan, effective, datasets, rows, byAddress, byCategory, labelCategories };
   }
 
   #syncDatumIsEligible(datum: ChartDatum): boolean {

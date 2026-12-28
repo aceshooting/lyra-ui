@@ -92,7 +92,7 @@ const limit = (value = 0, fallback = 1): number | null =>
   value === 0 || value === Infinity ? null : finiteRange(value > 0 ? value : NaN, fallback, 1);
 
 /** Sorts a batch into accepted and rejected files, counting `retained` files and the held totals
- *  against the limits. `isPreview` marks dragenter items, which have no name or size yet. */
+ *  against the limits; `capacity` is the most files the control can hold. `isPreview` marks dragenter items, which have no name or size yet. */
 export function classifyFiles(
   options: Partial<FileIntakeLimits>,
   fileList: File[],
@@ -100,6 +100,7 @@ export function classifyFiles(
   retained: readonly File[] = [],
   isPreview = false,
   typeAllowed: (file: File) => boolean = () => true,
+  capacity = Infinity,
 ): FileIntakeResult {
   const limits = {
     maxFiles: limit(options.maxFiles, DEFAULT_MAX_FILES),
@@ -126,7 +127,9 @@ export function classifyFiles(
       ? 'type'
       : maxFileSize !== null && file.size > maxFileSize
         ? 'size'
-        : tracker.evaluate(file, limits);
+        : retained.length + files.length >= capacity
+          ? 'maxFiles'
+          : tracker.evaluate(file, limits);
     if (reason) rejected.push({ file, reason });
     else files.push(file);
   }

@@ -507,6 +507,16 @@ export class GraphSvgRuntime {
                       ? (e: MouseEvent) => this.actions.onLinkClick(l, e)
                       : nothing
                   }
+                  @mouseenter=${
+                    interactive
+                      ? (e: MouseEvent) => this.actions.onLinkEnter(l, e)
+                      : nothing
+                  }
+                  @mouseleave=${
+                    interactive
+                      ? (e: MouseEvent) => this.actions.onLinkLeave(l, e)
+                      : nothing
+                  }
                 ></line>`;
               const lineEl = svg`<line
                   part="link"
@@ -528,7 +538,9 @@ export class GraphSvgRuntime {
                       : nothing
                   }
                   aria-current=${interactive ? this.scene.paintedCurrent('link', this.scene.linkKey(l)) : nothing}
-                  ?data-selected=${this.scene.isSelected('link', this.scene.linkKey(l))}
+                  ?data-selected=${
+                    this.scene.safeLinkWidth(l) > 0 && this.scene.isSelected('link', this.scene.linkKey(l))
+                  }
                   ?data-dimmed=${this.scene.isDimmed('link', this.scene.linkKey(l))}
                   stroke-width=${this.scene.safeLinkWidth(l)}
                   stroke-dasharray=${dash ?? nothing}
@@ -610,6 +622,8 @@ export class GraphSvgRuntime {
                 y2=${n.y ?? 0}
                 @click=${(e: MouseEvent) => this.actions.onNodeClick(n, e)}
                 @dblclick=${(e: MouseEvent) => this.actions.onNodeDblClick(n, e)}
+                @mouseenter=${(e: MouseEvent) => this.actions.onNodeEnter(n, e)}
+                @mouseleave=${(e: MouseEvent) => this.actions.onNodeLeave(n, e)}
               ></line>`;
               const shapeEl =
                 shape === 'circle'

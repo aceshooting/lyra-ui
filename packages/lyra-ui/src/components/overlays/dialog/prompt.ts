@@ -126,8 +126,8 @@ export async function prompt(options: PromptOptions): Promise<string | null> {
     field.setAttribute(FIELD_ATTRIBUTE, '');
     dialog.append(field);
 
-    // The value the accepted submission validated, so a late edit during the exit animation can
-    // never change what the promise resolves with.
+    // The value the accepted submission validated. An edit while the dialog closes, by a listener
+    // or during the exit animation, never changes what the promise resolves with.
     let accepted: string | null = null;
     const submit = (): void => {
       if (!dialog.open) return;
@@ -146,7 +146,6 @@ export async function prompt(options: PromptOptions): Promise<string | null> {
     };
 
     field.addEventListener('lr-input', () => {
-      accepted = null;
       if (field.errorText) field.errorText = '';
     });
     field.addEventListener('keydown', (event) => {

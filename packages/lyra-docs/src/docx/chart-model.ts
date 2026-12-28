@@ -89,6 +89,9 @@ export function parseDocxChart(xml: string): DocxChartModel | null {
   // A plot that combines chart kinds keeps the placeholder too: only one of its groups could be painted.
   const [group, ...others] = plot?.children.filter(entry => entry.uri === C && entry.name.endsWith('Chart')) ?? [];
   if (!group || others.length || !(BAR.has(group.name) || LINE.has(group.name))) return null;
+  const grouping = child(group, C, 'grouping')?.attributes['val'] ?? '';
+  // The painter has no percentage axis: the raw values would show wrong proportions.
+  if (grouping === 'percentStacked') return null;
   const series = children(group, C, 'ser');
   // A chart over a limit keeps the placeholder: a part of its data would look like the whole.
   if (!series.length || series.length > LIMITS.series) return null;
@@ -111,14 +114,13 @@ export function parseDocxChart(xml: string): DocxChartModel | null {
     return Number.isFinite(number) ? number : null;
   })) }));
   if (data.every(entry => entry.data.every(value => value === null))) return null;
-  const grouping = child(group, C, 'grouping')?.attributes['val'] ?? '';
   const title = child(chart, C, 'title');
   // Rich text runs first; a title linked to a cell keeps its cached value in `c:strRef`.
   const titleRuns = descendants(title, A, 't').map(run => run.text).join('') ||
     descendants(child(child(child(title, C, 'tx'), C, 'strRef'), C, 'strCache'), C, 'v')[0]?.text || '';
   return Object.freeze({
     type: BAR.has(group.name) ? 'bar' : 'line',
-    stacked: BAR.has(group.name) && (grouping === 'stacked' || grouping === 'percentStacked'),
+    stacked: BAR.has(group.name) && grouping === 'stacked',
     title: clip(titleRuns || (data.length === 1 && child(chart, C, 'autoTitleDeleted')?.attributes['val'] !== '1' ? data[0]!.label : '')),
     labels: Object.freeze(labels),
     series: Object.freeze(data),

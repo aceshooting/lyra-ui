@@ -195,8 +195,10 @@ export const styles: CSSResultGroup = [css`
     [part='array-remove']:where(:active:not(:disabled)) {
       border-color: Highlight;
     }
+    input.control:disabled,
     [part='array-add']:disabled,
     [part='array-remove']:disabled {
+      opacity: 1;
       border-color: GrayText;
       color: GrayText;
     }

@@ -39,8 +39,8 @@ also shows the selected country's `<lr-flag>`.
 
 Public `--lr-phone-input-*` theme inputs stay undeclared on the host, so an ancestor theme wrapper
 can override size and pill fallbacks; a value set directly on the element still wins.
-The size tier sets a nominal row height. The wrapper grows to accommodate the native country
-selector's hit target, just as an input row accommodates its clear button, stepper or time picker.
+The size tier sets a minimum row height. The wrapper grows to accommodate the native country
+selector's hit target, so a small tier can be taller than a plain input of the same size.
 
 **Types:**
 
@@ -106,8 +106,7 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
   contain elements.
 - `size: LyraSize = 'm'` (reflected — the shared control ladder, so both `2xs`/`xs`/`s`/`m`/`l`/`xl`
   and `small`/`medium`/`large` are accepted; scales input padding, font size, and wrapper
-  min-height; `size="s"` shares its outer control height with `lr-input`, `lr-select`, and
-  `lr-combobox` without part overrides)
+  min-height, on the same minimum heights as `lr-input`, `lr-select` and `lr-combobox`)
 - `pill: boolean = false` (reflected) — rounds the field's corners to a full pill, mirroring
   `lr-input`'s own `pill`. It changes the private radius default to `--lr-radius-pill`, and the
   country trigger's leading corners follow; an inherited or direct `--lr-phone-input-radius`

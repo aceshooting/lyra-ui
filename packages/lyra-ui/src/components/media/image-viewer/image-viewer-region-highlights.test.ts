@@ -944,3 +944,15 @@ describe("annotation", () => {
     expect(computed.backgroundColor).to.equal("rgb(4, 5, 6)");
   });
 });
+
+it('keeps the projection when an anchor assigned while detached is applied after the reconnect', async () => {
+  const page = await fixture<HTMLElement>(html`<div><lr-image-viewer src=${LOADABLE_PNG} projection="equirectangular"></lr-image-viewer></div>`);
+  const el = page.querySelector('lr-image-viewer')!;
+  el.remove();
+  el.anchor = { kind: 'region', rect: { x: 10, y: 10, width: 40, height: 40 } };
+  await el.updateComplete;
+  const result = oneEvent(el, 'lr-anchor-result');
+  page.append(el);
+  const { detail } = await result;
+  expect([detail.found, el.projection]).to.deep.equal([true, 'equirectangular']);
+});

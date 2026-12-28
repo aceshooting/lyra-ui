@@ -258,13 +258,15 @@ export class MultiSplitSizingEngine {
     return leading >= 0 && trailing < count ? [leading, trailing] : null;
   }
 
+  /** Whether this divider separates the pane that is now a rail or a drawer from its neighbor. */
+  isBesideCollapsedPane(index: number): boolean {
+    return this.hooks.collapseActive() &&
+      index === (this.hooks.collapsingIndex() === 0 ? 0 : this.hooks.panelCount() - 2);
+  }
+
   /** The divider adjacent to a rail or drawer has no resizable pair. */
   isDividerDisabled(index: number, pair?: [number, number] | null): boolean {
-    if (this.host.disabled) return true;
-    if (this.hooks.collapseActive()) {
-      const adjacent = this.hooks.collapsingIndex() === 0 ? 0 : this.hooks.panelCount() - 2;
-      if (index === adjacent) return true;
-    }
+    if (this.host.disabled || this.isBesideCollapsedPane(index)) return true;
     return (pair === undefined ? this.dividerPair(index) : pair) === null;
   }
 

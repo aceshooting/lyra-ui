@@ -1,14 +1,15 @@
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
-import { attributeOf, getRootNodeOf, matchesOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, getRootNodeOf, matchesOf, nodeTypeOf } from '../../../internal/safe-dom-read.js';
+import { isSlotElement } from '../../../internal/slot-content.js';
 import { labelledByReferences } from '../../../internal/visible-text.js';
 import { idReferenceRecordsMatter } from '../../../internal/id-reference-records.js';
 
 export const DIALOG_HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
-const HEADING_ATTRIBUTES = ['aria-label', 'aria-labelledby', 'aria-hidden', 'hidden', 'inert', 'class', 'style', 'slot'];
+const HEADING_ATTRIBUTES = ['aria-label', 'aria-labelledby', 'aria-hidden', 'hidden', 'inert', 'class', 'style', 'slot', 'role'];
 
 /**
- * Watches a dialog's direct light-DOM children, first unslotted heading subtree, and any
- * `aria-labelledby` / `ariaLabelledByElements` references. Retains its lightweight child-slot
+ * Watches a dialog's direct light-DOM children, content forwarded into its `label` slot, first
+ * unslotted heading subtree, and any `aria-labelledby` / `ariaLabelledByElements` references. Retains its lightweight child-slot
  * observer across one macrotask turn on close so rapid open/close churn avoids reallocating a
  * `MutationObserver` while idle closed dialogs keep zero active observers.
  */
@@ -16,7 +17,7 @@ export class DialogHeadingObserver {
   private readonly observer: OwnedMutationObserver;
   private references?: OwnedMutationObserver;
   private hadHeading = false;
-  private observedChildren?: Element[];
+  private observedChildren?: readonly Element[];
   private idleCancel?: () => void;
 
   constructor(
@@ -34,15 +35,16 @@ export class DialogHeadingObserver {
     this.arm();
   }
 
-  private sameObservedChildren(): boolean {
-    const previous = this.observedChildren;
-    if (!previous) return false;
-    const current = this.host.children;
-    if (previous.length !== current.length) return false;
-    for (let index = 0; index < previous.length; index += 1) {
-      if (previous[index] !== current[index]) return false;
+  /** The direct children, and the elements that a direct `<slot>` child forwards into `label`. */
+  private candidates(): Element[] {
+    const elements: Element[] = [];
+    for (const child of this.host.children) {
+      elements.push(child);
+      if (attributeOf(child, 'slot') === 'label' && isSlotElement(child)) {
+        elements.push(...child.assignedElements({ flatten: true }));
+      }
     }
-    return true;
+    return elements;
   }
 
   private cancelIdle(): void {
@@ -69,22 +71,28 @@ export class DialogHeadingObserver {
       this.idleCancel = () => timerHost.clearTimeout(id);
       return;
     }
-    if (this.observer.active && this.sameObservedChildren()) {
+    const candidates = this.candidates();
+    const previous = this.observedChildren;
+    if (
+      this.observer.active &&
+      previous?.length === candidates.length &&
+      previous.every((element, index) => element === candidates[index])
+    ) {
       return;
     }
     this.reset();
     const observer = this.observer;
     observer.observe(this.host, { childList: true });
     let heading: HTMLElement | undefined;
-    const children: Element[] = [];
+    for (const candidate of candidates) {
+      observer.observe(candidate, { attributes: true, attributeFilter: ['slot', 'role'] });
+    }
     for (const child of this.host.children) {
-      children.push(child);
-      observer.observe(child, { attributes: true, attributeFilter: ['slot'] });
       if (!heading && attributeOf(child, 'slot') === null && matchesOf(child, DIALOG_HEADING_SELECTOR)) {
         heading = child as HTMLElement;
       }
     }
-    this.observedChildren = children;
+    this.observedChildren = candidates;
     this.hadHeading = heading !== undefined;
     if (!heading) return;
     observer.observe(heading, {
@@ -133,7 +141,8 @@ export class DialogHeadingObserver {
 /**
  * Reusable owner-realm `ResizeObserver` for a dialog's `[part="body"]` and default-slotted
  * children. Disconnects targets on close while keeping the native observer instance for reuse
- * across open/close toggles, and disposes completely on disconnect or document adoption.
+ * across open/close toggles, and disposes completely on disconnect or document adoption. Text
+ * assigned directly to the slot has no box to resize, so its edits are observed as well.
  */
 export class DialogBodyOverflowObserver {
   private observer?: ResizeObserver;
@@ -142,13 +151,24 @@ export class DialogBodyOverflowObserver {
   private observedBody?: HTMLElement;
   private observedSlots: Element[] = [];
   private observedNodes: Node[] = [];
+  private readonly text: OwnedMutationObserver;
 
   constructor(
     private readonly host: HTMLElement,
     private readonly isOpen: () => boolean,
     private readonly onResize: () => void,
-    private readonly onUnavailable: () => void,
-  ) {}
+    private readonly requestCheck: () => void,
+  ) {
+    this.text = new OwnedMutationObserver(host, () => this.requestCheck());
+  }
+
+  private observeText(nodes: Node[]): void {
+    this.observedNodes = nodes;
+    this.text.clear();
+    for (const node of nodes) {
+      if (nodeTypeOf(node) === 3) this.text.observe(node, { characterData: true });
+    }
+  }
 
   private ensure(): ResizeObserver | undefined {
     const doc = this.host.ownerDocument;
@@ -186,25 +206,26 @@ export class DialogBodyOverflowObserver {
       const sameNodes =
         nodes.length === this.observedNodes.length &&
         nodes.every((node, index) => node === this.observedNodes[index]);
-      this.observedNodes = nodes;
-      return sameNodes ? 'unchanged' : 'nodes-changed';
+      if (sameNodes) return 'unchanged';
+      this.observeText(nodes);
+      return 'nodes-changed';
     }
     this.reset();
     const observer = this.ensure();
+    this.observeText(nodes);
     if (!observer) {
-      this.observedNodes = nodes;
-      this.onUnavailable();
+      this.requestCheck();
       return 'rearmed';
     }
     this.observedBody = body;
     this.observedSlots = slots;
-    this.observedNodes = nodes;
     observer.observe(body);
     for (const element of slots) observer.observe(element);
     return 'rearmed';
   }
 
   reset(): void {
+    this.text.clear();
     if (this.observedBody) this.observer?.disconnect();
     this.observedBody = undefined;
     this.observedSlots = [];
@@ -212,6 +233,7 @@ export class DialogBodyOverflowObserver {
   }
 
   dispose(): void {
+    this.text.clear();
     const ro = this.observer;
     this.observer = undefined;
     this.observerCtor = undefined;

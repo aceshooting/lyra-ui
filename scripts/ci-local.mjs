@@ -634,6 +634,10 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
   const platformPages = bigHost ? 4 : 2;
   const idleSeconds = Number(environment.CI_LOCAL_IDLE_SECONDS) || DEFAULT_IDLE_SECONDS;
   const jobs = validateJobs(selectJobs(await ciJobs({ coveragePages, firefoxShards, platformPages }), options.only));
+  if (jobs.length === 0) {
+    console.error('ci-local: --only names no job; run with --list to see the job ids.');
+    return 2;
+  }
   const ranks = criticalPathRanks(jobs);
   if (options.list) {
     for (const job of [...jobs].sort((left, right) => ranks.get(right.id) - ranks.get(left.id))) {

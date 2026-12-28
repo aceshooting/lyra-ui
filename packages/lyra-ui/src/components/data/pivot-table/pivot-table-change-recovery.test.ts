@@ -105,6 +105,64 @@ describe('lr-pivot-table focus after the host changes its layout', () => {
   });
 });
 
+describe('lr-pivot-table keeps what a change does not concern', () => {
+  const notes = (el: LyraPivotTable): string[] => [...root(el).querySelectorAll('[part="limit"]')].map((note) => note.textContent!);
+
+  it('keeps a sort that a request listener wrote while its measure is removed', async () => {
+    const el = await mount({ measures: [sum, count], sort: { measure: 'rev', direction: 'asc' } });
+    const sort = { measure: 'n', direction: 'desc' } as const;
+    let changes = 0;
+    el.addEventListener('lr-pivot-config-request', () => { el.sort = sort; });
+    el.addEventListener('lr-pivot-sort-change', () => { changes += 1; });
+    key(chip(el, 'v:rev'), { key: 'Delete' });
+    await el.updateComplete;
+    expect(ids(el, 'values')).to.deep.equal(['v:n']);
+    expect(el.sort).to.deep.equal(sort);
+    expect(changes).to.equal(0);
+  });
+
+  it('keeps the id of a measure whose class defines it as a getter', async () => {
+    class Measure { field = 'revenue'; aggregation = 'sum' as const; note = 'kept'; get id(): string { return 'mine'; } }
+    const el = await mount({ measures: [new Measure()] });
+    const select = root(el).querySelector<HTMLSelectElement>('select[part="aggregation"]')!;
+    select.value = 'avg';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.measures).to.deep.equal([{ id: 'mine', field: 'revenue', aggregation: 'avg', note: 'kept' }]);
+    expect(ids(el, 'values')).to.deep.equal(['v:mine']);
+  });
+
+  it('says that a group stays open when no further collapsed key fits', async () => {
+    const el = await mount({ withBuilder: false, collapsedKeys: Array.from({ length: 10_000 }, (_, index) => `old-${index}`) });
+    let events = 0;
+    for (const name of ['lr-pivot-toggle-request', 'lr-pivot-toggle']) el.addEventListener(name, () => { events += 1; });
+    toggles(el)[0]!.click();
+    await el.updateComplete;
+    expect([events, el.collapsedKeys.length, toggles(el)[0]!.getAttribute('aria-expanded')]).to.deep.equal([0, 10_000, 'true']);
+    await waitUntil(() => sinkTexts().includes('The change to North was not applied.'));
+  });
+
+  it('shows the record limit also when no record is left', async () => {
+    const sparse: unknown[] = [];
+    sparse[100_000] = data[0];
+    const el = await mount({ data: sparse as typeof data });
+    expect(root(el).querySelectorAll('[part="empty"]')).to.have.length(1);
+    expect(notes(el)).to.deep.equal(['Only the first 100,000 records are summarized.']);
+  });
+
+  it('keeps measures past the work limit in the builder and in its proposals', async () => {
+    const sparse: unknown[] = [...data];
+    sparse.length = 100_000;
+    const measures = Array.from({ length: 170 }, (_, index): LyraPivotMeasure => ({ id: `n${index}`, aggregation: 'count' }));
+    const el = await mount({ data: sparse as typeof data, columns: [], measures });
+    expect(notes(el)).to.deep.equal(['Showing 167 of 170 value columns.']);
+    expect(ids(el, 'values')).to.have.length(170);
+    const seen = requests(el);
+    key(chip(el, 'v:n0'), { key: 'Delete' });
+    expect(seen[0]!.measures.map((measure) => measure.id)).to.deep.equal(measures.slice(1).map((measure) => measure.id));
+  });
+});
+
 describe('lr-pivot-table keys it leaves alone', () => {
   it('ignores unbound keys on a toggle, keys on a sort button and a held arrow key', async () => {
     const el = await mount({ withBuilder: false });

@@ -74,6 +74,9 @@ function project(polygon: ChoroplethPolygon, mercator: boolean): Polygon | undef
     }
     if (align) for (const p of projected) p[0] += align;
     area += (rings.length ? -1 : 1) * Math.abs(twiceArea);
+    // One nonzero path draws the whole region: outer rings turn one way and holes the other, so a hole
+    // empties only its own polygon and overlapping polygons stay filled.
+    if ((twiceArea > 0) === (rings.length === 0)) projected.reverse();
     rings.push(projected);
   }
   return rings.length && area > 0 ? { rings, center, area } : undefined;
@@ -99,7 +102,7 @@ function alignPolygons(polygons: Polygon[]): void {
   }
 }
 
-/** Find a filled horizontal interval using the same even-odd rule as the rendered path. */
+/** Find a filled horizontal interval of one polygon; its holes count by the even-odd rule. */
 function interior(polygon: Polygon): [number, number, number] | undefined {
   let low = Infinity;
   let high = -Infinity;

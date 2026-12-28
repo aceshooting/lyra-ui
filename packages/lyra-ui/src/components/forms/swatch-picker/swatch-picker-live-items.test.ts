@@ -5,6 +5,46 @@ import type { LyraSwatchPicker, SwatchPickerItem } from './swatch-picker.class.j
 
 const green = { value: 'green', color: 'rgb(0, 128, 0)', label: 'Green' };
 
+for (const type of ['click', 'keydown']) {
+  it(`ignores a removed swatch when a capture listener replaces the palette during ${type}`, async () => {
+    const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker .items=${[green]} aria-label="Palette"></lr-swatch-picker>`);
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="swatch"]')!;
+    await focusByKeyboard(button);
+    const events: string[] = [];
+    for (const name of ['lr-change-request', 'lr-change', 'lr-activate']) el.addEventListener(name, () => events.push(name));
+    el.addEventListener(type, () => { el.items = [{ value: 'blue', color: 'blue', label: 'Blue' }]; }, { capture: true });
+    if (type === 'click') button.click();
+    else button.dispatchEvent(new KeyboardEvent(type, { key: 'ArrowRight', bubbles: true, composed: true }));
+    expect(el.items[0]?.value).to.equal('blue');
+    expect(el.value).to.equal(null);
+    expect(events).to.deep.equal([]);
+  });
+}
+
+it('activates the rendered occurrence when duplicate values reorder before rendering', async () => {
+  const lime = { ...green, color: 'lime', label: 'Lime' };
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker .items=${[green, lime]} aria-label="Palette"></lr-swatch-picker>`);
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="swatch"]')!;
+  el.items = [lime, green];
+  button.click();
+  await el.updateComplete;
+  expect(el.value).to.equal('green');
+  expect(button.getAttribute('aria-checked')).to.equal('true');
+});
+
+it('starts arrow navigation at the surviving focused occurrence during a reorder', async () => {
+  const blue = { value: 'blue', color: 'blue', label: 'Blue' };
+  const red = { value: 'red', color: 'red', label: 'Red' };
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker .items=${[green, blue, red]} aria-label="Palette"></lr-swatch-picker>`);
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="swatch"]')!;
+  await focusByKeyboard(button);
+  el.items = [red, green, blue];
+  button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  expect(el.value).to.equal('blue');
+  await el.updateComplete;
+  await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('data-value') === 'blue');
+});
+
 it('contains throwing item indices and fields while retaining a usable later swatch', async () => {
   const badField = { value: 'bad', get color(): string { throw new Error('unavailable color'); }, label: 'Bad' };
   const items: SwatchPickerItem[] = [green, badField, green];

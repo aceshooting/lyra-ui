@@ -193,8 +193,8 @@ export interface DataGridColumn<Row = Record<string, unknown>> {
   /** Converts editor or pasted text to the cell value, replacing the editor type's conversion. */
   readonly parseValue?: ((text: string, row: Row) => unknown) | undefined;
   /** Returns the row that holds `value`; defaults to an immutable write at `field`. Runs after the
-   *  edit request is accepted, on a shallow copy of the row: mutating the copy's own properties (and
-   *  returning nothing) is fine, but nested objects are shared with the caller's row. */
+   *  edit request is accepted, on a shallow copy of the row: a setter may write the copy's own
+   *  properties and return that copy, but nested objects are shared with the caller's row. */
   readonly valueSetter?: ((row: Row, value: unknown) => Row) | undefined;
   /** `false` rejects with the localized `valueInvalid` text; a string rejects with that message. */
   readonly validate?: ((value: unknown, row: Row) => boolean | string | null | undefined) | undefined;
@@ -234,6 +234,8 @@ export interface DataGridStateFilter {
 export interface DataGridRequest {
   readonly sort: DataGridSortingState;
   readonly filters: readonly DataGridFilter[];
+  readonly query: string;
+  /** @deprecated Use `query`. */
   readonly search: string;
   /** One-based page index. */
   readonly page: number;
@@ -262,8 +264,13 @@ export interface DataGridColumnState {
 
 /** Serializable view state returned by `getState()`. */
 export interface DataGridState extends DataGridColumnState {
+  /** Number of the state format, written by `getState()` and ignored by `setState()`. A state without
+   *  it was saved by version 38 or earlier, where `page` counts from 0; format 2 counts from 1. */
+  readonly formatVersion?: number;
   readonly sort?: DataGridSortingState;
   readonly filters?: readonly DataGridStateFilter[];
+  readonly query?: string;
+  /** @deprecated Use `query`, which wins when both are set. */
   readonly search?: string;
   readonly selectedRowKeys?: readonly DataGridKey[];
   readonly expandedRowKeys?: readonly DataGridKey[];
@@ -362,7 +369,7 @@ export interface DataGridPageDetail {
 
 export interface DataGridRowDetail<Row = Record<string, unknown>> {
   readonly rowKey: DataGridKey;
-  /** Mirrored compatibility alias for `rowKey`. */
+  /** @deprecated Use `rowKey`. */
   readonly key: DataGridKey;
   readonly row: Row;
 }
@@ -417,7 +424,7 @@ export interface LyraDataGridEventMap<Row = Record<string, unknown>> {
   'lr-activate': CustomEvent<Readonly<{ value: number }>>;
   'lr-before-page-change': CustomEvent<DataGridPageDetail>;
   'lr-row-select-request': CustomEvent<Readonly<{ selectedRowKeys: readonly DataGridKey[] }>>;
-  'lr-row-expand-request': CustomEvent<Readonly<{ row: Row; rowKey: DataGridKey; expanded: boolean }>>;
+  'lr-row-expand-request': CustomEvent<Readonly<DataGridRowDetail<Row> & { expanded: boolean }>>;
   'lr-page-change': CustomEvent<DataGridPageDetail>;
   'lr-row-collapse': CustomEvent<DataGridRowDetail<Row>>;
   'lr-row-expand': CustomEvent<DataGridRowDetail<Row>>;

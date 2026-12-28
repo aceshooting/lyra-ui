@@ -257,3 +257,28 @@ it('preserves a controlled spatial viewport when zoomable is disabled', async ()
   expect(details).to.deep.equal([]);
   expect(chart.viewport).to.deep.equal(viewport);
 });
+
+it('refines a horizontal category zoom on the y axis from original rows', async () => {
+  const labels = Array.from({ length: 100 }, (_, index) => String(index));
+  const chart = await fixture<HTMLElementTagNameMap['lr-bar-chart']>(html`<lr-bar-chart zoomable with-data-table index-axis="y"
+    zoom-axis="y" max-records="10" .labels=${labels} .datasets=${[{ label: 'Count', data: labels.map(Number) }]}></lr-bar-chart>`);
+  await waitUntil(() => typeof chart.chart?.zoomScale === 'function');
+  const peer = chart.chart as Peer & { scales: { y: { min: number; max: number } } };
+  const overview = [...peer.data.labels!];
+  const [start, end] = [Number(overview[3]), Number(overview[4])];
+  expect(end - start).to.be.greaterThan(1);
+  const details: unknown[] = [];
+  chart.addEventListener('lr-zoom', event => details.push((event as CustomEvent).detail));
+  peer.zoomScale!('y', { min: 3, max: 4 }, 'none');
+  peer.options.plugins.zoom.zoom.onZoomComplete({ chart: peer });
+  await chart.updateComplete;
+  expect(details).to.deep.equal([{ zoomed: true, range: { startIndex: start, endIndex: end } }]);
+  const shown = peer.data.labels!.slice(peer.scales.y.min, peer.scales.y.max + 1);
+  expect([shown[0], shown.at(-1)]).to.deep.equal([String(start), String(end)]);
+  expect(shown.length).to.be.greaterThan(2);
+  expect([...chart.shadowRoot!.querySelectorAll('tbody th')].map(cell => cell.textContent!.trim())).to.deep.equal(shown);
+  chart.resetZoom();
+  await chart.updateComplete;
+  expect(peer.data.labels).to.deep.equal(overview);
+  expect([peer.scales.y.min, peer.scales.y.max]).to.deep.equal([0, overview.length - 1]);
+});

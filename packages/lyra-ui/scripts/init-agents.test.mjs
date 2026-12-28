@@ -455,6 +455,18 @@ describe('init-agents instruction block', () => {
     assert.equal(applyInstructionBlock('x\n\n').text, `x\n\n${INSTRUCTION_BLOCK}\n`);
   });
 
+  test('keeps instructions that mention a marker, and refuses a second marker line', () => {
+    const mention = `Generated instructions begin at \`${BLOCK_START}\`.\nAlways keep a copy of the original project data.\n\n`;
+    const managed = `${mention}${BLOCK_START}\nold text\n${BLOCK_END}\n`;
+    for (const text of [managed, managed.replaceAll('\n', '\r\n')]) {
+      const next = applyInstructionBlock(text).text;
+      assert.ok(next.startsWith(text.slice(0, text.indexOf('old text')).split(BLOCK_START).slice(0, 2).join(BLOCK_START)));
+      assert.equal(applyInstructionBlock(next).text, next);
+    }
+    assert.match(applyInstructionBlock(`${BLOCK_START}\nmine\n${managed}`).error, /more than one line/u);
+    assert.match(applyInstructionBlock(`${BLOCK_END}\nmine\n${BLOCK_START}\n`).error, /no matching/u);
+  });
+
   test('refuses to edit a file with a broken marker pair', async () => {
     const { pkg, project } = workspace();
     const broken = `# Mine\n${BLOCK_START}\nunterminated\n`;

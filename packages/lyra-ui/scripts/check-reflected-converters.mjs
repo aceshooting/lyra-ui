@@ -5,7 +5,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
 import { lineAtOffset, parseProgram, visitAst } from './lib/ast.mjs';
-import { parseCheckerCliOptions, resolvePackageSourceRoots } from './lib/checker-cli.mjs';
+import { parseCheckerCliOptions, requireScannedFiles, resolvePackageSourceRoots } from './lib/checker-cli.mjs';
 import { walk } from './lib/fs-walk.mjs';
 
 // Reflected non-boolean closed-set properties (`@property({ reflect: true })`) should normalize
@@ -355,10 +355,10 @@ export function analyzeReflectedConverters({
 } = {}) {
   const absolutePackageDir = path.resolve(packageDir);
   const roots = resolvePackageSourceRoots(absolutePackageDir);
-  const files = roots
+  const files = requireScannedFiles(roots
     .flatMap((root) => walk(root))
     .filter((file) => file.endsWith('.ts') && !/\.(?:test|stories|styles|d)\.ts$/.test(file))
-    .sort();
+    .sort(), absolutePackageDir);
 
   const baseline = baselinePath && fs.existsSync(baselinePath)
     ? new Set(JSON.parse(fs.readFileSync(baselinePath, 'utf8')))

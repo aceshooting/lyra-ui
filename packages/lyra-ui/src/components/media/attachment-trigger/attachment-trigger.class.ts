@@ -18,7 +18,7 @@ import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.j
 import { styles } from './attachment-trigger.styles.js';
 import type { LyraMenu, MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../../overlays/overlay/dropdown.class.js';
-import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { classifyFiles, EMPTY_MIME_TYPES, mimeTypeFilter, snapshotMimeTypes } from '../../../internal/file-accept.js';
 import type { LyraFileInputRejectedFile } from '../file-input/file-input.class.js';
@@ -255,7 +255,7 @@ export interface LyraAttachmentTriggerEventMap {
  *   because the painted surface sits one shadow boundary deeper than `trigger`.
  * @csspart menu-trigger-control - The multi-capability action's own native `<button>`, forwarded
  *   for the same reason.
- * @csspart menu - The `<lr-dropdown>` shell. Only rendered when `capabilities.length > 1`.
+ * @csspart menu - The `<lr-dropdown>` shell. Only rendered when `capabilities.length > 1`, after the first opening.
  * @csspart menu-trigger - The multi-capability button slotted into `<lr-dropdown>`'s `trigger` slot. Only rendered when `capabilities.length > 1`.
  * @csspart expand-icon - The disclosure chevron inside the multi-capability trigger button. Only rendered when `capabilities.length > 1`.
  * @csspart error - The notice that the capability menu could not be loaded.
@@ -315,7 +315,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
    *  user's hover tooltip, distinct from the accessible-name (`aria-label`) role.
    *  Applies to both the single-capability `[part=trigger]` button and the multi-capability
    *  `[part=menu-trigger]` button. Unset (the default): no `title` attribute. */
-  @property({ attribute: 'trigger-title' }) triggerTitle?: string;
+  @property({ attribute: 'trigger-title', converter: optionalStringConverter }) triggerTitle?: string;
 
   /** Opt-in system-camera capture for the `camera` capability: `'environment'` (rear camera) or
    *  `'user'` (front camera), the native `<input capture>` values. On an engine that supports
@@ -324,7 +324,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
    *  as `lr-files` with `capability: 'camera'` (non-image picks move to `rejected`). Elsewhere it
    *  keeps firing `lr-camera-request`. Unset (the default) or any other value: `camera` only fires
    *  `lr-camera-request`, unchanged. */
-  @property({ attribute: 'camera-capture' }) cameraCapture?: LyraAttachmentCameraCapture;
+  @property({ attribute: 'camera-capture', converter: optionalStringConverter }) cameraCapture?: LyraAttachmentCameraCapture;
 
   /** Largest accepted file size in bytes; larger picks are listed in `rejected` with reason
    *  `'size'`. `0` (the default) disables the check; an invalid override falls back to 25 MiB. */
@@ -744,6 +744,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
         aria-hidden="true"
         ?multiple=${this.multiple}
         ?disabled=${this.disabled}
+        @input=${(event: Event) => event.stopPropagation()}
         @change=${this.onInputChange}
       />`;
   }

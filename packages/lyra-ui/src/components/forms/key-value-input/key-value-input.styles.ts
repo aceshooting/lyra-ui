@@ -66,6 +66,10 @@ export const styles: CSSResultGroup = [
   :host(:disabled) [part='base'] {
     ${disabledControl}
   }
+  /* Dimmed once, by the frame; a control that is unavailable by itself keeps its own dimming. */
+  :host(:disabled) [part='base'] :is(input, button):disabled {
+    opacity: 1;
+  }
 
   [part='rows'] {
     display: flex;
@@ -275,6 +279,14 @@ export const styles: CSSResultGroup = [
   ${forcedColorsPart("[part='secret-button'][aria-pressed='true']:not(:disabled)")}
 
   @media (forced-colors: active) {
+    :host(:disabled) [part='base'] {
+      border-color: GrayText;
+      opacity: 1;
+    }
+    [part='base'] :is(input, button):disabled {
+      color: GrayText;
+      opacity: 1;
+    }
     [part='secret-button'][aria-pressed='true']:where(:not(:disabled)):hover,
     [part='secret-button'][aria-pressed='true']:where(:not(:disabled)):active {
       forced-color-adjust: none;

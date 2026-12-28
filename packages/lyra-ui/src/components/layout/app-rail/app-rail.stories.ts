@@ -451,8 +451,8 @@ export const LayoutOnlyPersistence: Story = {
         label="Primary"
         resizable
         storage-key="storybook-layout-only"
+        collapsible
         persist="width preferred-mode"
-        preferred-mode="full"
         style="block-size:100%;"
       >
         <span slot="header" style="padding:0.5rem; font-weight:600;">Acme</span>

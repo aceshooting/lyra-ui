@@ -603,7 +603,7 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
               maxExpand: 1000,
               strict: 'ignore',
             });
-            return `<span part='math' data-display='${token.display ? 'block' : 'inline'}'>${mathml}</span>`;
+            return `<span part='math' ${token.display ? "data-display='block' tabindex='0'" : "data-display='inline'"}>${mathml}</span>`;
           } catch {
             // throwOnError: false already handles a malformed-TeX render internally (KaTeX's own
             // inline error form); this catch only guards against an unexpected non-KaTeX failure,

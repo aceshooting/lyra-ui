@@ -375,3 +375,53 @@ test('every --origin profile documented in plugins/lyra-ui and authored migratio
   }
   assert.ok(referencedOrigins.has('lyra-v38'), 'expected plugin/docs references to include lyra-v38');
 });
+
+test('the report never replaces a scanned file, whatever name it is given', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-report-'));
+  try {
+    const source = path.join(scratch, 'src', 'report.ts');
+    const text = 'export const count = 1;\n';
+    fs.mkdirSync(path.dirname(source));
+    fs.writeFileSync(source, text);
+    fs.symlinkSync(source, path.join(scratch, 'linked.json'));
+    fs.linkSync(source, path.join(scratch, 'hard.json'));
+    const invoke = (...args) => spawnSync(process.execPath, [packagedCli(), ...args], { cwd: scratch, encoding: 'utf8' });
+    for (const mode of [['--rule=immutable-collections', '--check'], ['--origin=lyra-v38', '--check'], []]) {
+      for (const report of ['src/report.ts', 'linked.json', 'hard.json']) {
+        const result = invoke(...mode, `--report=${report}`, 'src');
+        assert.equal(result.status, 1, `${mode} ${report}`);
+        assert.match(result.stderr, /--report would overwrite the scanned file/);
+        assert.equal(fs.readFileSync(source, 'utf8'), text);
+      }
+    }
+    fs.writeFileSync(path.join(scratch, 'report.json'), 'an earlier report');
+    assert.equal(invoke('--check', '--report=report.json', 'src').status, 0);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(scratch, 'report.json'), 'utf8')).filesScanned, 1);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('directory targets include .mts and .cts, and a pattern opens no directory below its depth', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-depth-'));
+  const readdir = fs.readdirSync;
+  try {
+    for (const file of ['a.mts', 'b.cts', 'c.ts', 'one/d.ts', 'one/two/e.ts']) {
+      fs.mkdirSync(path.dirname(path.join(scratch, file)), { recursive: true });
+      fs.writeFileSync(path.join(scratch, file), '');
+    }
+    const { extensions } = parseArgs(['src']);
+    const found = (target) => collectFiles([path.join(scratch, target)], extensions).map((file) => path.relative(scratch, file).split(path.sep).join('/'));
+    assert.deepEqual(found('.'), ['a.mts', 'b.cts', 'c.ts', 'one/d.ts', 'one/two/e.ts']);
+    const opened = [];
+    fs.readdirSync = (directory, options) => { opened.push(path.relative(scratch, directory)); return readdir(directory, options); };
+    assert.deepEqual(found('*.ts'), ['c.ts']);
+    assert.deepEqual(opened.splice(0), ['']);
+    assert.deepEqual(found('*/*.ts'), ['one/d.ts']);
+    assert.deepEqual(opened.splice(0), ['', 'one']);
+    assert.deepEqual(found('**/*.ts'), ['c.ts', 'one/d.ts', 'one/two/e.ts']);
+  } finally {
+    fs.readdirSync = readdir;
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});

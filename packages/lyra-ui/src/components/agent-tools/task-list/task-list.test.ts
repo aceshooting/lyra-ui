@@ -108,6 +108,9 @@ it('renders one nested [part="item"] row per child, at depth 1, inside [part="it
   expect(childRows.length).to.equal(2);
   expect(childRows[0]!.dataset['depth']).to.equal('1');
   expect(childRows[0]!.dataset['id']).to.equal('child-1');
+  const animation = (row: HTMLElement) => getComputedStyle(row.querySelector(':scope > [part="status-icon"] svg')!).animationName;
+  expect(animation(parentRow)).to.equal('lr-task-list-spin');
+  expect(childRows.map(animation), 'a finished or waiting child does not spin with its parent').to.deep.equal(['none', 'none']);
 });
 
 it('drops malformed top-level and child identities while retaining valid neighboring tasks', async () => {

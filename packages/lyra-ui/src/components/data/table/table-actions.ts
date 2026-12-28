@@ -5,7 +5,6 @@ import { trimKeySetToLimit } from './table-collection.js';
 import type { TableNavigation } from './table-navigation.js';
 import {
   encodeKey,
-  keySet,
   storedKeyList,
   type LyraTableEventMap,
   type TableColumn,
@@ -64,7 +63,6 @@ export class TableActions<T, K extends string | number> {
   ) {}
 
   commitSelectedKeys(next: Set<string | number>): void {
-    if (next.size > this.host.maxRows) next = keySet(next, this.host.maxRows);
     const previous = this.hooks.getSelectedKeys();
     this.hooks.markCollectionRebind('selectedRowKeys', next, previous);
     this.hooks.setSelectedKeys(next);
@@ -194,7 +192,7 @@ export class TableActions<T, K extends string | number> {
         if (this.hooks.multipleSelectionLimit() === 0) return;
         next.add(selectedKey);
       }
-      this.commitSelectedKeys(trimKeySetToLimit(next, this.hooks.multipleSelectionLimit()));
+      this.commitSelectedKeys(trimKeySetToLimit(next, Math.min(this.host.maxRows, this.hooks.multipleSelectionLimit())));
       const rowKeys = this.hooks.asKeyList(storedKeyList(this.hooks.getSelectedKeys()));
       this.hooks.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
     }
@@ -226,11 +224,11 @@ export class TableActions<T, K extends string | number> {
           return;
         }
         const current = this.hooks.getExpandedKeys();
-        let next =
+        const next =
           this.host.expansionMode === 'single' ? new Set<string | number>() : new Set(current);
         if (expanded) next.add(key);
         else next.delete(key);
-        if (next.size > this.host.maxRows) next = keySet(next, this.host.maxRows);
+        trimKeySetToLimit(next, this.host.maxRows);
         const displaced = [...current].filter((other) => other !== key && !next.has(other));
         this.hooks.markCollectionRebind('expandedRowKeys', next, current);
         this.hooks.setExpandedKeys(next);

@@ -1,6 +1,5 @@
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
 import { html, nothing, svg, type TemplateResult, type PropertyValues } from 'lit';
-import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
 import { prepareSparklineSeries, type PreparedChartSeries } from '../../../internal/chart-prepared-series.js';
 import type { LyraPreparedSeriesData } from '../../../utilities/data-preparation.js';
@@ -79,23 +78,6 @@ function scanValues(values: object, length: number, visit: (value: number, index
     return;
   }
   if (length <= MAX_DENSE_SCAN) {
-    let plainProto = false;
-    try { plainProto = Array.isArray(values) && Object.getPrototypeOf(values) === Array.prototype; }
-    catch { plainProto = false; }
-    if (plainProto) {
-      const arr = values as readonly unknown[];
-      let index = 0;
-      try {
-        for (; index < length; index++) {
-          const entry = arr[index];
-          if (typeof entry === 'number') visit(entry, index);
-        }
-        return;
-      } catch {
-        for (index += 1; index < length; index++) visit(ownSample(values, String(index)), index);
-        return;
-      }
-    }
     for (let index = 0; index < length; index++) visit(ownSample(values, String(index)), index);
     return;
   }
@@ -163,39 +145,25 @@ function sampleValues(data: string, values: unknown): SparklineSample {
         };
       }
     } else if (array) {
-      let plainProto = false;
-      try { plainProto = Array.isArray(array) && Object.getPrototypeOf(array) === Array.prototype; }
-      catch { plainProto = false; }
-      if (plainProto) {
-        const arr = array as readonly unknown[];
-        // Rendering reads the copy, so a list that fails on a later read cannot break it.
-        const copy: number[] = [];
-        let min = Number.POSITIVE_INFINITY;
-        let max = Number.NEGATIVE_INFINITY;
-        let allFinite = true;
-        try {
-          for (let i = 0; i < length; i++) {
-            const entry = arr[i];
-            if (typeof entry !== 'number' || !Number.isFinite(entry)) {
-              allFinite = false;
-              break;
-            }
-            if (entry < min) min = entry;
-            if (entry > max) max = entry;
-            copy.push(entry);
-          }
-        } catch {
-          allFinite = false;
-        }
-        if (allFinite) {
-          return {
-            values: copy,
-            positions: undefined,
-            count: length,
-            min: length ? min : 0,
-            max: length ? max : 0,
-          };
-        }
+      // Rendering reads the copy, so a list that fails on a later read cannot break it.
+      const copy: number[] = [];
+      let min = Number.POSITIVE_INFINITY;
+      let max = Number.NEGATIVE_INFINITY;
+      while (copy.length < length) {
+        const entry = ownSample(array, String(copy.length));
+        if (!Number.isFinite(entry)) break;
+        if (entry < min) min = entry;
+        if (entry > max) max = entry;
+        copy.push(entry);
+      }
+      if (copy.length === length) {
+        return {
+          values: copy,
+          positions: undefined,
+          count: length,
+          min: length ? min : 0,
+          max: length ? max : 0,
+        };
       }
     }
   }
@@ -393,7 +361,8 @@ function normalizeCurve(value: unknown): LyraSparklineCurve {
  * @csspart fill - The filled area rendered by `fill-style="solid"` and `fill-style="gradient"`.
  * @csspart line - The stroked trend path.
  * @csspart status - The visible localized invalid-prepared-input message.
- * @csspart bar - Each rectangle rendered by the additive `mark="bar"` mode.
+ * @csspart bar - The bars of the additive `mark="bar"` mode: one rectangle per sample, or a single
+ *   path that draws all of them from 65 samples on. `fill` works on both, `rx` only on rectangles.
  * @cssprop --lr-sparkline-fill-color - Scoped area fill color. Takes precedence over the mirrored fill token.
  * @cssprop --lr-sparkline-line-color - Scoped trend line color. Takes precedence over the mirrored line token.
  * @cssprop --lr-sparkline-line-width - Scoped trend line width. Takes precedence over the mirrored width token.
@@ -599,12 +568,8 @@ export class LyraSparkline extends LyraElement {
   }
 
   #gradientId?: string;
-  #gradientFillStyle?: Readonly<Record<string, string>>;
   #resolvedGradientId(): string {
     return (this.#gradientId ??= nextId('sparkline-gradient'));
-  }
-  #resolvedGradientStyle(): Readonly<Record<string, string>> {
-    return (this.#gradientFillStyle ??= { fill: `url(#${this.#resolvedGradientId()})` });
   }
 
   private valuesMemo?: { data: string; values: readonly number[]; result: readonly number[]; positions: readonly number[] | undefined; count: number; min: number; max: number };
@@ -880,7 +845,7 @@ export class LyraSparkline extends LyraElement {
     }
     if (showFill && fillStyle === 'gradient') {
       const id = this.#resolvedGradientId();
-      return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><defs><linearGradient id=${id} x1="0" y1="0" x2="0" y2="1"><stop class="gradient-start" offset="0%"></stop><stop class="gradient-end" offset="100%"></stop></linearGradient></defs><path part="fill" d=${paths.fillPath} style=${styleMap(this.#resolvedGradientStyle())}></path><path part="line" d=${paths.path}></path></svg>`;
+      return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><defs><linearGradient id=${id} x1="0" y1="0" x2="0" y2="1"><stop class="gradient-start" offset="0%"></stop><stop class="gradient-end" offset="100%"></stop></linearGradient><mask id=${`${id}-mask`} maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill=${`url(#${id})`}></rect></mask></defs><path part="fill" d=${paths.fillPath} mask=${`url(#${id}-mask)`}></path><path part="line" d=${paths.path}></path></svg>`;
     }
     if (showFill) {
       return html`<svg part="sparkline" viewBox="0 0 ${VIEW} ${VIEW}" preserveAspectRatio="none" role=${name ? 'img' : nothing} aria-label=${name || nothing}><path part="fill" d=${paths.fillPath}></path><path part="line" d=${paths.path}></path></svg>`;

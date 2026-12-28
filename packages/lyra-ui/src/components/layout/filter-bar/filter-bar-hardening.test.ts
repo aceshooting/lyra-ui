@@ -189,6 +189,57 @@ describe('lr-filter-bar definition snapshotting', () => {
   });
 });
 
+describe('lr-filter-bar defaults and callbacks of its schema', () => {
+  it('ignores a default whose shape the control of the filter cannot show', async () => {
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar></lr-filter-bar>`);
+    const text = { filterId: 'q', label: 'Query', type: 'text' };
+    const menu = { filterId: 'q', label: 'Query', type: 'checkbox-menu', options: OPTIONS };
+    const combobox = { filterId: 'q', label: 'Query', type: 'combobox', options: OPTIONS };
+    const cases: [object, unknown, unknown][] = [
+      [text, ['a'], undefined], [text, true, undefined], [text, 'a', 'a'],
+      [menu, 'a', undefined], [menu, ['a'], ['a']],
+      [combobox, ['a'], undefined], [combobox, 'a', 'a'],
+      [{ ...combobox, multiple: true }, 'a', undefined], [{ ...combobox, multiple: true }, ['a'], ['a']],
+      [{ filterId: 'q', label: 'Query', type: 'chip' }, ['a'], ['a']],
+    ];
+    for (const [definition, defaultValue, expected] of cases) {
+      el.filters = [{ ...definition, required: true, defaultValue }] as unknown as LyraFilterBarFilterDefinition[];
+      el.reset();
+      expect(el.value['q'], JSON.stringify([definition, defaultValue])).to.deep.equal(expected);
+      expect(el.checkValidity()).to.equal(expected !== undefined);
+    }
+  });
+
+  it('lets no callback of a replaced schema touch a newer pending edit', async () => {
+    const inputs: ((event: Event) => void)[] = [];
+    let focusout!: () => void;
+    const reads: string[] = [];
+    const schema = (answer: string): LyraFilterBarFilterDefinition[] => [{
+      filterId: 'q', label: 'Query', type: 'custom', debounce: 1000,
+      custom: {
+        adapter: { valueFromEvent: () => { reads.push(answer); return answer; }, clearValue: '' },
+        render: (context) => {
+          if (!inputs.includes(context.onInput)) inputs.push(context.onInput);
+          focusout = context.onFocusout;
+          return html`<span></span>`;
+        },
+      },
+    }];
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${schema('old')}></lr-filter-bar>`);
+    const stale = inputs.at(-1)!;
+    el.filters = schema('new');
+    await el.updateComplete;
+    const fresh = inputs.at(-1)!;
+    for (const order of [[fresh, stale], [stale, fresh]]) {
+      el.value = {};
+      for (const send of order) send(new Event('input'));
+      focusout();
+      expect(el.value).to.deep.equal({ q: 'new' });
+    }
+    expect(reads).to.deep.equal(['new', 'new']);
+  });
+});
+
 describe('lr-filter-bar focus repair across updates', () => {
   const filters: LyraFilterBarFilterDefinition[] = [
     { filterId: 'first', label: 'First', type: 'select', options: OPTIONS },

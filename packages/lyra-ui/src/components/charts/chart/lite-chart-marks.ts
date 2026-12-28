@@ -370,7 +370,8 @@ export function renderLines(
       let bands: Array<TemplateResult | typeof nothing> | undefined;
       if (Array.isArray(host.timeComparison.bands)) {
         const rawBands = host.timeComparison.bands;
-        const limit = Math.min(rawBands.length, recordSample.seriesIndexes.length);
+        // Counted over all series, so hiding one cannot push a band of two others past the limit.
+        const limit = Math.min(rawBands.length, prepared.series.length);
         const buildBandPath = plot.preparedModule()?.timeBandPath;
         bands = [];
         for (let index = 0; index < limit; index += 1) {

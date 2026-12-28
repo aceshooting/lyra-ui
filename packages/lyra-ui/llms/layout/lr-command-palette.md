@@ -25,9 +25,8 @@ original command object.
 `commands` admits the first 10,000 input positions; invalid or duplicate records inside that prefix
 do not extend the admission window. In the open dialog, `part="limit"` shows the localized
 `commandPaletteInputLimit` notice when the original assignment lost entries. This is independent
-of the search-result count and the virtual result window. Rebinding the retained snapshot
-preserves the notice while refreshing live command records; a fresh input below the limit clears
-it. Initial mounting and reconnecting are quiet. Later changed input loss is politely announced
+of the search-result count and the virtual result window. Assigning the retained snapshot again
+changes nothing; a new array updates the commands, and clears the notice when it is below the limit. Initial mounting and reconnecting are quiet. Later changed input loss is politely announced
 while open; changes made while closed remain quiet, and the notice appears on the next opening.
 
 **Properties:**
@@ -76,7 +75,7 @@ href?, target?, rel?, shortcut?, keywords?: readonly string[], disabled?, icon?,
   Omitting it reads back `null` and uses the localized `commandPaletteLabel` default; an
   explicitly empty value is used as-is. Whitespace alone uses the localized default. The search
   combobox also has its own name and announces its active listbox option.
-- `loading: boolean = false` — with `manual-filter`, replaces the results with a localized busy
+- `loading: boolean = false` (reflected) — with `manual-filter`, replaces the results with a localized busy
   status (`aria-busy` on the list) while the host fetches them. Takes priority over `error`.
 - `error: boolean = false` — with `manual-filter`, replaces the results with a localized failure
   status and a `retry-button` that emits `lr-retry-request`.

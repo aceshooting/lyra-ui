@@ -296,6 +296,19 @@ it('exposes slotted cards as list items while preserving author roles on removal
   expect(card.hasAttribute('role')).to.be.false;
 });
 
+it('leaves a role alone that the author writes just before the list is removed', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-source-list><div>One</div><div>Two</div></lr-source-list></div>`);
+  const el = wrapper.querySelector('lr-source-list')!;
+  const [first, second] = [el.children[0]!, el.children[1]!];
+  await waitUntil(() => first.getAttribute('role') === 'listitem');
+  first.setAttribute('role', 'group');
+  el.remove();
+  expect([first.getAttribute('role'), second.getAttribute('role')]).to.deep.equal(['group', null]);
+  wrapper.append(el);
+  await el.updateComplete;
+  expect([first.getAttribute('role'), second.getAttribute('role')]).to.deep.equal(['group', null]);
+});
+
 it('preserves native and author-defined interactive roles in the default slot', async () => {
   const el = (await fixture(html`
     <lr-source-list expanded>

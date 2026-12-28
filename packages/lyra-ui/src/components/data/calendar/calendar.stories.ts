@@ -50,9 +50,8 @@ export const NarrowAllocation: Story = {
 };
 
 /** `firstDayOfWeek` defaults to `'auto'`, deriving the week start from the effective locale (a
- * French locale is Monday-first) -- and still accepts an explicit override, either a bare `0`-`6`
- * index or one of the shared weekday-name tokens (`'auto'`, then `'sun'` through `'sat'`) that
- * `lr-date-picker`/`lr-date-input` already accept, to pin the week start independent of locale. */
+ * French locale is Monday-first) -- and still accepts an explicit override, one of the
+ * weekday names `'sun'` through `'sat'`, to pin the week start independent of locale. */
 export const LocalizedWeekStart: Story = {
   parameters: {
     docs: {

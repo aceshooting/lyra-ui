@@ -70,6 +70,20 @@
       "rationale": "Components with a close action share the name without-close."
     },
     {
+      "tag": "lr-drilldown-panel",
+      "kind": "property",
+      "name": "withoutFocusButton",
+      "attribute": "without-focus-button",
+      "since": "unreleased",
+      "replacement": {
+        "kind": "property",
+        "name": "withoutFocus",
+        "usage": "without-focus"
+      },
+      "removalNotBefore": "41.0.0",
+      "rationale": "Action-hiding booleans omit the redundant -button suffix."
+    },
+    {
       "tag": "lr-section-nav",
       "kind": "property",
       "name": "openDetails",

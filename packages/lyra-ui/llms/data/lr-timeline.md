@@ -162,8 +162,8 @@ entirely when empty).
 
 **CSS parts:** timeline `base` — the `role="list"` flex container (no separate `list` part; an
 `<ol>` while `ordered`). Item:
-`cluster` — the native count button rendered while that item represents a cluster, with a 40px
-minimum action surface; `cluster-count` — its painted count pill; `base`, `opposite` (wrapper
+`cluster` — the native count button rendered while that item represents a cluster, with a
+`--lr-icon-button-size` minimum action surface; `cluster-count` — its painted count pill; `base`, `opposite` (wrapper
 around the `opposite` slot, sized by `--lr-timeline-opposite-size`, default `30%`), `track`
 (marker + rail spine, always the opposite axis from `base`), `marker`
 (`aria-hidden="true"`, decorative — except inside an `ordered` timeline, where it is the exposed

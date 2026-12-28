@@ -88,8 +88,13 @@ export const styles: CSSResultGroup = [
     [part='body'][data-virtualized] {
       overflow-y: hidden;
     }
-    lr-virtual-list {
+    /* On the parts too, so a token set through ::part() counts there. */
+    lr-virtual-list,
+    lr-virtual-list::part(entry),
+    lr-virtual-list::part(entry-text) {
       --lr-virtual-list-row-link-color: var(--lr-activity-feed-entry-text-link-color, var(--lr-color-brand));
+    }
+    lr-virtual-list {
       display: block;
       inline-size: 100%;
       /* The body's border-box cap includes its divider, so the list takes the cap less that border. */

@@ -65,6 +65,25 @@ describe('<lr-scheduler> collapsed layout', () => {
     expect(check()).to.equal('id:standup');
   });
 
+  it('keeps a visible slot tab stop when an event key shows another day', async () => {
+    const el = await mount(EVENTS, { editable: true, width: '320px' });
+    const press = async (target: Element, key: string) => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+      await el.updateComplete;
+    };
+    const headers = root(el).querySelectorAll<HTMLButtonElement>('[part~="day-header"]');
+    await waitUntil(() => headers[1]!.hasAttribute('aria-pressed'));
+    headers[1]!.click();
+    await el.updateComplete;
+    await press(tabStops(el, '[part~="slot"]')[0]!, 'ArrowDown');
+    const selected = countEvents(el, ['lr-date-select']);
+    await press(eventButton(el, 'standup'), 'ArrowRight');
+    const [slot, ...rest] = tabStops(el, '[part~="slot"]');
+    expect(rest).to.have.length(0);
+    expect([slot!.dataset['day'], slot!.dataset['slot'], visible(slot!)]).to.deep.equal([headers[2]!.dataset['day'], '1', true]);
+    expect(selected).to.have.length(0);
+  });
+
   it('exposes aria-pressed on the day headers only while collapsed', async () => {
     const wide = await mount();
     expect(root(wide).querySelector('[part~="day-header"]')!.hasAttribute('aria-pressed')).to.equal(false);
@@ -387,11 +406,16 @@ describe('<lr-scheduler> forced colors', () => {
       await sendKeys({ press: 'Shift+ArrowDown' });
       await el.updateComplete;
       const probe = document.createElement('span');
-      probe.style.backgroundColor = 'Highlight';
+      probe.style.cssText = 'forced-color-adjust: none; background-color: Highlight; color: HighlightText';
       document.body.append(probe);
-      const highlight = getComputedStyle(probe).backgroundColor;
+      const { backgroundColor: highlight, color: highlightText } = getComputedStyle(probe);
       probe.remove();
       expect(getComputedStyle(root(el).querySelector('[part~="slot-selected"]')!).backgroundColor).to.equal(highlight);
+      const focused = root(el).querySelector<HTMLElement>('[part~="slot-selected"]:focus-visible')!;
+      expect(getComputedStyle(focused).outlineStyle).to.equal('solid');
+      expect(getComputedStyle(focused).outlineColor).to.equal(highlightText);
+      expect(getComputedStyle(focused).outlineColor).not.to.equal(highlight);
+      expect(parseFloat(getComputedStyle(focused).outlineOffset)).to.be.lessThan(0);
     } finally {
       await setForcedColors('none').catch(() => undefined);
     }

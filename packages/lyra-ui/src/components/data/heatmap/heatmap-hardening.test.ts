@@ -582,12 +582,53 @@ describe('lr-heatmap hardening: matrix source', () => {
       await sourceReady(el);
       await waitUntil(() => part(el, '[part="source-exact-window"] [part="cell"]') !== null, 'exact window renders');
       const width = Number.parseFloat(part<HTMLCanvasElement>(el, '[part="canvas"]')!.style.width);
-      expect(strokes.some(([x, y]) => Math.abs(x! - width * 3 / 4) < 0.01 && Math.abs(y! - width * 2 / 4) < 0.01)).to.equal(true);
+      expect(strokes.some(([x, y]) => Math.abs(x! - width * 3 / 4 - 3.5) < 0.01 && Math.abs(y! - width * 2 / 4 - 3.5) < 0.01)).to.equal(true);
       const exact = part(el, '[part="source-exact-window"]')!;
       expect(exact.getAttribute('aria-multiselectable')).to.equal('true');
       expect(getComputedStyle(exact.querySelector('[part="cell"]')!).touchAction).to.equal('auto');
     } finally {
       CanvasRenderingContext2D.prototype.strokeRect = strokeRect;
+    }
+  });
+
+  for (const size of [4, 40]) {
+    it(`keeps the cursor apart from a selected cell on a ${size} by ${size} overview`, async () => {
+      const { source } = matrixSource(size, size);
+      const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px"
+        .selectedCell=${{ row: 1, col: 1 }} .matrixSource=${source}></lr-heatmap>`);
+      await sourceReady(el);
+      controllerOf(el).cursor = await controllerOf(el).exact(1, 1);
+      const strokes: number[][] = [];
+      const context = part<HTMLCanvasElement>(el, '[part="canvas"]')!.getContext('2d')!;
+      const strokeRect = context.strokeRect.bind(context);
+      context.strokeRect = (x, y, w, h) => { strokes.push([x, y]); strokeRect(x, y, w, h); };
+      el.refreshTheme();
+      await waitUntil(() => strokes.length >= 2, 'both rings are painted');
+      const [selected, cursor] = strokes.slice(-2);
+      expect(Math.abs(selected![0]! - cursor![0]!)).to.be.at.least(3);
+      expect(Math.abs(selected![1]! - cursor![1]!)).to.be.at.least(3);
+    });
+  }
+
+  it('outlines overview cells without data under forced colors', async function () {
+    const { source } = matrixSource(4, 4);
+    const query = source.query.bind(source);
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .matrixSource=${{
+      ...source,
+      query: async (request: Parameters<typeof query>[0]) => (await query(request)).map((tile, index) =>
+        index === 0 ? { ...tile, validCount: 0, min: null, max: null, sum: 0 } : tile),
+    }}></lr-heatmap>`);
+    await sourceReady(el);
+    const context = part<HTMLCanvasElement>(el, '[part="canvas"]')!.getContext('2d')!;
+    const strokes: number[][] = [];
+    context.strokeRect = (x, y) => { strokes.push([x, y]); };
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      el.refreshTheme();
+      await waitUntil(() => strokes.some(([x, y]) => x === 0.5 && y === 0.5));
+    } finally {
+      await setForcedColors('none');
     }
   });
 
@@ -897,11 +938,12 @@ describe('lr-heatmap hardening: matrix source rendering cost', () => {
     await el.updateComplete;
     expect(sizes).to.deep.equal([]);
     // The reused bitmap starts from a clean context: the previous cursor ring is gone.
-    const pixel = () => [...canvas.getContext('2d')!.getImageData(Math.round(canvas.width * 0.75), Math.round(canvas.height * 0.625), 1, 1).data];
-    const marked = pixel();
+    const quarter = canvas.width / 4;
+    const cell = () => canvas.getContext('2d')!.getImageData(2 * quarter, 2 * quarter, quarter, quarter).data.join();
+    const marked = cell();
     expect(await el.revealSourceCell(0, 0)).to.equal(true);
     await el.updateComplete;
-    expect(pixel()).to.not.deep.equal(marked);
+    expect(cell() !== marked, 'the ring of cell 2, 2 is gone').to.equal(true);
     expect(sizes).to.deep.equal([]);
   });
 

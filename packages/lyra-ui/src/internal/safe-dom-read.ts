@@ -46,6 +46,7 @@ const elementProto = () => (typeof Element === 'undefined' ? undefined : Element
 const textProto = () => (typeof Text === 'undefined' ? undefined : Text.prototype);
 const shadowRootProto = () => (typeof ShadowRoot === 'undefined' ? undefined : ShadowRoot.prototype);
 const slotProto = () => (typeof HTMLSlotElement === 'undefined' ? undefined : HTMLSlotElement.prototype);
+const htmlProto = () => (typeof HTMLElement === 'undefined' ? undefined : HTMLElement.prototype);
 const formProto = () => (typeof HTMLFormElement === 'undefined' ? undefined : HTMLFormElement.prototype);
 
 // Marked pure, so that a bundle keeps only the reads it uses.
@@ -57,8 +58,11 @@ export const ownerDocumentOf = /* @__PURE__ */ getter<Document | null>(nodeProto
 export const childNodesOf = /* @__PURE__ */ getter(nodeProto, 'childNodes', NONE as NodeListOf<ChildNode>);
 export const firstChildOf = /* @__PURE__ */ getter<ChildNode | null>(nodeProto, 'firstChild');
 export const nextSiblingOf = /* @__PURE__ */ getter<ChildNode | null>(nodeProto, 'nextSibling');
+export const nextElementSiblingOf = /* @__PURE__ */ getter<Element | null>(elementProto, 'nextElementSibling');
+export const previousElementSiblingOf = /* @__PURE__ */ getter<Element | null>(elementProto, 'previousElementSibling');
 export const textContentOf = /* @__PURE__ */ getter<string | null>(nodeProto, 'textContent');
 export const getRootNodeOf = /* @__PURE__ */ method<[GetRootNodeOptions?], Node>(nodeProto, 'getRootNode');
+export const containsOf = /* @__PURE__ */ method<[Node | null], boolean>(nodeProto, 'contains');
 export const childrenOf = /* @__PURE__ */ getter(elementProto, 'children', NONE as HTMLCollection);
 export const firstElementChildOf = /* @__PURE__ */ getter<Element | null>(elementProto, 'firstElementChild');
 export const localNameOf = /* @__PURE__ */ getter<string>(elementProto, 'localName');
@@ -70,12 +74,15 @@ export const closestOf = /* @__PURE__ */ method<[string], Element | null>(elemen
 export const matchesOf = /* @__PURE__ */ method<[string], boolean>(elementProto, 'matches');
 export const querySelectorOf = /* @__PURE__ */ method<[string], Element | null>(elementProto, 'querySelector');
 export const querySelectorAllOf = /* @__PURE__ */ method<[string], NodeListOf<Element>>(elementProto, 'querySelectorAll');
+export const elementsByTagNameOf = /* @__PURE__ */ method<[string], HTMLCollectionOf<Element>>(elementProto, 'getElementsByTagName');
 export const toggleAttributeOf = /* @__PURE__ */ method<[string, boolean?], boolean>(elementProto, 'toggleAttribute');
 export const appendOf = /* @__PURE__ */ method<Array<Node | string>, void>(elementProto, 'append');
 const elementAssignedSlotOf = /* @__PURE__ */ getter<HTMLSlotElement | null>(elementProto, 'assignedSlot');
 const textAssignedSlotOf = /* @__PURE__ */ getter<HTMLSlotElement | null>(textProto, 'assignedSlot');
 const rawShadowRootHostOf = /* @__PURE__ */ getter<Element>(shadowRootProto, 'host');
 const assignedNodesOf = /* @__PURE__ */ method<[AssignedNodesOptions], Node[]>(slotProto, 'assignedNodes');
+/** The inline style of an HTML element. */
+export const htmlStyleOf = /* @__PURE__ */ getter<CSSStyleDeclaration | undefined>(htmlProto, 'style');
 export const formElementsOf = /* @__PURE__ */ getter<HTMLFormControlsCollection>(formProto, 'elements');
 const nativeRequestSubmit = /* @__PURE__ */ method<[HTMLElement?], void>(formProto, 'requestSubmit');
 export const resetForm = /* @__PURE__ */ method<[], void>(formProto, 'reset');
@@ -102,6 +109,9 @@ export const shadowRootHostOf = (node: Node | null | undefined): Element | null 
     return null;
   }
 };
+
+/** The box of an element, for a `<form>` with a control named `getBoundingClientRect`. */
+export const boundingRectOf = (element: Element): DOMRect => Element.prototype.getBoundingClientRect.call(element);
 
 /** The slot an element or text node is assigned to, read through the prototype getter so a
  *  `<form>` control named `assignedSlot` cannot shadow it. */

@@ -276,3 +276,23 @@ describe('per-tier min-height and exact-height hatch', () => {
     await expect(iconOnly).to.be.accessible();
   });
 });
+
+it('keeps the targets of stacked chips apart below the shared target size', async () => {
+  for (const [kind, part] of [['toggleable', 'toggle-button'], ['removable', 'remove-button']] as const) {
+    const column = await fixture<HTMLElement>(html`
+      <div style="display:flex;flex-direction:column;align-items:flex-start;--lr-chip-height:18px;--lr-icon-button-size:36px;--lr-chip-padding-block:0;--lr-chip-border-width:0px">
+        <lr-chip>One</lr-chip><lr-chip>Two</lr-chip>
+      </div>
+    `);
+    const chips = Array.from(column.querySelectorAll('lr-chip')) as LyraChip[];
+    for (const chip of chips) chip[kind] = true;
+    await Promise.all(chips.map(chip => chip.updateComplete));
+    const rect = (chip: LyraChip, name: string) => chip.shadowRoot!.querySelector(`[part="${name}"]`)!.getBoundingClientRect();
+    const [first, second] = chips.map(chip => rect(chip, part)) as [DOMRect, DOMRect];
+    const pill = rect(chips[0]!, 'base');
+    expect(pill.height, `${kind} painted height`).to.equal(18);
+    expect(first.height, `${kind} target`).to.be.at.least(36);
+    expect(first.bottom, `${kind} targets`).to.be.at.most(second.top + 0.5);
+    expect(first.top + first.height / 2, `${kind} centre`).to.be.closeTo(pill.top + pill.height / 2, 0.5);
+  }
+});

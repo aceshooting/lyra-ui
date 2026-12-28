@@ -271,7 +271,8 @@ function projectCommand(candidate: unknown): CanonicalCommand | undefined {
     const shortcutValue = shortcut === MISSING_OWN_DATA_DESCRIPTOR ? undefined : shortcut.value;
     const keywordsValue = keywords === MISSING_OWN_DATA_DESCRIPTOR ? undefined : keywords.value;
     const disabledValue = disabled === MISSING_OWN_DATA_DESCRIPTOR ? undefined : disabled.value;
-    const rawIcon = icon === MISSING_OWN_DATA_DESCRIPTOR
+    // A nested boolean is a binding of a template; as the whole icon it renders nothing useful.
+    const rawIcon = icon === MISSING_OWN_DATA_DESCRIPTOR || typeof icon.value === 'boolean'
       ? undefined
       : projectIconValue(icon.value, { remaining: MAX_COMMAND_ICON_VALUES }, 0);
     // An icon is decorative (aria-hidden): an unrenderable one is dropped, the command is kept.
@@ -985,12 +986,14 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
 
   private select(command: CanonicalCommand): boolean {
     if (!this.selectionStillCurrent(command)) return false;
+    // A listener or `onSelect` can close this palette and open it again, for example for a submenu.
+    const openings = this.openings;
     this.emit('lr-select', { command: command.source });
-    if (!this.selectionStillCurrent(command)) return false;
+    if (openings !== this.openings || !this.selectionStillCurrent(command)) return false;
     try {
       command.onSelect?.();
     } finally {
-      if (this.isConnected && this.open) this.close('select');
+      if (this.isConnected && this.open && openings === this.openings) this.close('select');
     }
     return true;
   }
@@ -1242,7 +1245,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         if (event.defaultPrevented || (command.href && isModifiedLinkClick(event))) return;
         if (!this.select(command)) event.preventDefault();
       }}
-    >${command.icon
+    >${command.icon || command.icon === 0
         ? html`<span part="icon" aria-hidden="true" inert
             >${command.icon as TemplateResult}</span
           >`

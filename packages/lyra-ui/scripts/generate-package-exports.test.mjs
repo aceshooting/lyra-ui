@@ -575,7 +575,7 @@ for (const route of loaderRoutes) {
 
 const derived = deriveExplicitComponentExports(inventory, { helperModules });
 assert.equal(derived['./components/charts/beta/beta.js'], undefined, 'components never gain a per-directory registration route');
-assert.equal(derived['./components/charts'], './dist/components/charts/index.js', 'registration-free family barrels remain public');
+assert.equal(derived['./components/charts'].default, './dist/components/charts/index.js', 'registration-free family barrels remain public');
 assert.equal(derived['./components/charts/beta/beta.class.js'], './dist/components/charts/beta/beta.class.js');
 assert.deepEqual(Object.keys(derived), [...Object.keys(derived)].sort());
 assert.equal(
@@ -587,7 +587,11 @@ assert.deepEqual(
   derived['./components/lr-alpha.js'],
   { types: './dist/components/lr-alpha.d.ts', default: './dist/components/lr-alpha.js' }
 );
-assert.equal(derived['./components/forms'], './dist/components/forms/index.js');
+assert.deepEqual(derived['./components/forms'], {
+  types: './dist/components/forms/index.d.ts',
+  node: './dist/ssr/family-forms.js',
+  default: './dist/components/forms/index.js',
+}, 'a family whose entries defer children of another family has a server entry');
 assert.equal(
   derived['./components/charts/beta/public-helper.js'],
   './dist/components/charts/beta/public-helper.js'
@@ -610,7 +614,7 @@ assert.deepEqual(
   'tag-shaped registration routes remain canonical'
 );
 assert.equal(
-  cleanedDerived['./components/forms'],
+  cleanedDerived['./components/forms'].default,
   './dist/components/forms/index.js',
   'registration-free family barrels remain available'
 );

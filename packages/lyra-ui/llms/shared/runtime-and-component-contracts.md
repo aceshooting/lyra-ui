@@ -361,6 +361,7 @@
   `StyleModeColorInput = LyraAccentBackground | { readonly light?: string | null | undefined; readonly dark?: string | null | undefined }`
   `StyleAccentInput = LyraAccent | { readonly [role in LyraThemeSemanticRole]?: StyleModeColorInput }`
   `StyleTokenInputs = LyraThemeTokens | { readonly [name: LyraThemeTokenName]: Exclude<StyleModeColorInput, null> }`
+  (the three `Style…` names above are not exported; use for example `LyraStyleChoices['accent']`)
   `applyLyraStyleScope(element: Element, choices: LyraStyleScopeChoices | null): void`
   `defineLyraLook<const Look extends LyraLook>(look: Look): Readonly<Look>`
   `getLyraStyle(): Readonly<LyraStyle>`
@@ -699,5 +700,4 @@ Native `focus` and `blur` bridges preserve `FocusEvent.relatedTarget` and bubble
 once on command-palette, conversation-item, thread-list, message-feedback, known-date, table,
 eval-dataset, prompt-studio, tool-approval-dialog, tool-param-form and tool-select-dialog.
 Read native focus properties instead of custom `detail`. For value changes, use `lr-input`
-and `lr-change` for typed `{ value }` details. Known-date also keeps its native-event detail
-compatibility fields.
+and `lr-change` for typed `{ value }` details.

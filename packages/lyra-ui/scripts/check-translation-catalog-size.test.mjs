@@ -210,3 +210,7 @@ try {
 console.log('check-translation-catalog-size.test.mjs: all assertions passed');
 
 assert.equal(registrationIdentifier("registerLyraLocaleDelta('de-CH', 'de', strings, { dir: 'ltr' });"), 'strings');
+
+const owners = { keyToFamilies: new Map([['onlyHelper', new Set(['shared'])], ['both', new Set(['forms', 'data'])], ['field', new Set(['forms'])]]) };
+assert.deepEqual(familyKeys(owners, 'shared'), ['both', 'onlyHelper']);
+assert.deepEqual(familyKeys(owners, 'forms'), ['field']);

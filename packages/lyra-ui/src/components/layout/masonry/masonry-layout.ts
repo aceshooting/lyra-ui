@@ -22,7 +22,7 @@ export const DEFAULT_MASONRY_MIN_COLUMN_WIDTH = 240;
 const MAX_MASONRY_DIMENSION = 1_000_000;
 
 /** Upper bound on processed item count so huge sparse or hostile arrays cannot hang the thread. */
-const MAX_MASONRY_ITEMS = 10_000;
+const MAX_MASONRY_HOLES = 10_000;
 
 /**
  * Column placement strategy for `<lr-masonry>`:
@@ -156,14 +156,10 @@ export function resolveMasonryColumnWidth(
 /**
  * Pure O(N * C) masonry layout solver using flat typed column buffers.
  * Computes exact column widths, `(x, y)` coordinates (mirrored under RTL), and total block height.
- * Places at most the first 10,000 heights, so an untrusted sparse array cannot hang the page.
+ * Reads own data fields of a plain object only. Places every height of a dense array and stops at the
+ * 10,000th missing entry of a sparse one, so an untrusted length cannot hang the page.
  */
 export function computeMasonryLayout(input: MasonryLayoutInput): MasonryLayoutResult {
-  return solveMasonryLayout(input, MAX_MASONRY_ITEMS);
-}
-
-/** @internal The solver without a fixed ceiling, for heights measured from real elements. */
-export function solveMasonryLayout(input: MasonryLayoutInput, maxItems: number): MasonryLayoutResult {
   if (!isPlainDataRecord(input)) {
     return { columns: MIN_MASONRY_COLUMNS, columnWidth: 0, height: 0, items: [] };
   }
@@ -195,8 +191,7 @@ export function solveMasonryLayout(input: MasonryLayoutInput, maxItems: number):
     safeColumnGap,
   );
   const columnWidth = resolveMasonryColumnWidth(safeWidth, columns, safeColumnGap);
-  const rawCount = isRuntimeArray(rawItemHeights) ? readOwnArrayLength(rawItemHeights) : undefined;
-  const count = rawCount === undefined ? 0 : Math.min(rawCount, maxItems);
+  const count = (isRuntimeArray(rawItemHeights) ? readOwnArrayLength(rawItemHeights) : undefined) ?? 0;
 
   if (count === 0) {
     return { columns, columnWidth, height: 0, items: [] };
@@ -205,10 +200,12 @@ export function solveMasonryLayout(input: MasonryLayoutInput, maxItems: number):
   const columnHeights = new Float64Array(columns);
   const columnCounts = new Uint32Array(columns);
   const stride = columnWidth + safeColumnGap;
-  const items = new Array<LyraMasonryItemPlacement>(count);
+  const items: LyraMasonryItemPlacement[] = [];
+  let holes = 0;
 
   for (let index = 0; index < count; index += 1) {
     const descriptor = getOwnDataDescriptor(rawItemHeights as object, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR && ++holes === MAX_MASONRY_HOLES) break;
     const rawHeight =
       descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
         ? 0
@@ -234,7 +231,7 @@ export function solveMasonryLayout(input: MasonryLayoutInput, maxItems: number):
     columnCounts[column] = columnCounts[column]! + 1;
 
     const x = rtl ? (columns - 1 - column) * stride : column * stride;
-    items[index] = { index, column, x, y, width: columnWidth, height };
+    items.push({ index, column, x, y, width: columnWidth, height });
   }
 
   let height = 0;

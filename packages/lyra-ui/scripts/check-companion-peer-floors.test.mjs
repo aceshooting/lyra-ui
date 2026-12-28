@@ -91,6 +91,9 @@ test('range floors, subpaths and export patterns', () => {
   assert.equal(exportsSubpath(released, './flags/fr.svg'), true);
   assert.equal(exportsSubpath(released, './compact/bulk'), false);
   assert.equal(exportsSubpath({ exports: { '.': './a.js', './hidden': null } }, './hidden'), false);
+  const closed = { exports: { './flags/*': './flags/*', './flags/*.js': null } };
+  assert.equal(exportsSubpath(closed, './flags/fr.svg'), true);
+  assert.equal(exportsSubpath(closed, './flags/generated.js'), false);
   assert.equal(exportsSubpath({ exports: './index.js' }, './x'), false);
 });
 

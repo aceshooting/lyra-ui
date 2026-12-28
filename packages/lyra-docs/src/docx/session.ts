@@ -475,6 +475,7 @@ class InternalDocxSession implements DocxSession {
     if (!this.owned()) return refused('destroyed');
     if (this.operation) return refused('busy');
     if (this.status !== 'idle') return refused('already-open');
+    if (signal?.aborted()) return refused('aborted');
     const operation = this.begin(signal);
     this.status = 'opening'; this.publish();
     if (!this.owned() || !this.current(operation)) return refused('destroyed');
@@ -936,7 +937,7 @@ class InternalDocxSession implements DocxSession {
       const report = engine.fragment?.({ ...(token ? { token } : { start }), maxBlocks, maxText }) ?? refused('unsupported');
       if (!report.ok) return report;
       for (const [id, target] of this.fragmentTargets) if (!equalRevision(target.revision, revision)) this.fragmentTargets.delete(id);
-      if (this.fragmentTargets.size + report.value.blocks.length > DOCX_FRAGMENT_LIMITS.ids) this.fragmentTargets.clear();
+      if (this.fragmentTargets.size + report.value.blocks.filter(block => block.token).length > DOCX_FRAGMENT_LIMITS.ids) this.fragmentTargets.clear();
       const blocks = report.value.blocks.map(block => {
         const id = block.token ? randomId() : null;
         if (id) this.fragmentTargets.set(id, { token: block.token!, revision });

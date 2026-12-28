@@ -64,9 +64,8 @@ function deferredChildTags(tag, packageDir = defaultPackageDir) {
 /** Rendered in the browser only, so a server registers nothing for them. */
 const CLIENT_RENDER_TAGS = new Set(['lr-dock-panel', 'lr-tree']);
 const STATIC_SPECIFIER = /^(?:import|export)\s+(?!type\b)(?:[^'";]*?\bfrom\s*)?'(\.{1,2}\/[^']+)\.js'/gm;
-const staticImports = new Map();
 
-function staticImportsOf(packageDir, module) {
+function staticImportsOf(packageDir, module, staticImports) {
   const key = join(packageDir, module);
   if (!staticImports.has(key)) {
     staticImports.set(key, [...sourceOf(packageDir, module).matchAll(STATIC_SPECIFIER)].map((match) => `${join(dirname(module), match[1])}.ts`));
@@ -74,27 +73,46 @@ function staticImportsOf(packageDir, module) {
   return staticImports.get(key);
 }
 
-/** The other entries that `tag`'s browser entry loads statically and that defer children of their own.
- *  A relative import gets their browser entry in Node too, so the wrapper has to add their wrappers. */
-function staticDeferringTags(tag, packageDir = defaultPackageDir) {
-  const entry = `${COMPONENTS}/${tag}.ts`;
-  const visited = new Set([entry]);
-  for (const module of visited) for (const imported of staticImportsOf(packageDir, module)) visited.add(imported);
-  return [...visited]
-    .map((module) => /^src\/components\/(lr-[a-z0-9-]+)\.ts$/.exec(module)?.[1])
-    .filter((other) => other !== undefined && other !== tag && !CLIENT_RENDER_TAGS.has(other) &&
-      (hasAuthoredServerWrapper(other, packageDir) || deferredChildTags(other, packageDir).length > 0));
+/** The tags whose browser entry `module` loads statically, its own included. */
+function staticEntryTags(module, packageDir, staticImports = new Map()) {
+  const visited = new Set([module]);
+  for (const reached of visited) for (const imported of staticImportsOf(packageDir, reached, staticImports)) visited.add(imported);
+  return [...visited].map((reached) => /^src\/components\/(lr-[a-z0-9-]+)\.ts$/.exec(reached)?.[1]).filter(Boolean);
 }
 
+/** The entries that `module` loads statically and that defer children of their own. A relative import
+ *  gets their browser entry in Node too, so the wrapper has to add their wrappers. */
+function deferringTagsOf(module, packageDir, staticImports) {
+  return staticEntryTags(module, packageDir, staticImports).filter((tag) => !CLIENT_RENDER_TAGS.has(tag) &&
+    (hasAuthoredServerWrapper(tag, packageDir) || deferredChildTags(tag, packageDir).length > 0));
+}
+
+const staticDeferringTags = (tag, packageDir, staticImports) =>
+  deferringTagsOf(`${COMPONENTS}/${tag}.ts`, packageDir, staticImports).filter((other) => other !== tag);
+
 /** Every tag a server import of `tag` registers besides those its browser entry registers at once. */
-export function serverPreloadTags(tag, packageDir = defaultPackageDir) {
+export function serverPreloadTags(tag, packageDir = defaultPackageDir, staticImports = new Map()) {
   if (CLIENT_RENDER_TAGS.has(tag)) return [];
-  return [...new Set([tag, ...staticDeferringTags(tag, packageDir)].flatMap((owner) => deferredChildTags(owner, packageDir)))];
+  return [...new Set([tag, ...staticDeferringTags(tag, packageDir, staticImports)].flatMap((owner) => deferredChildTags(owner, packageDir)))];
 }
 
 /** The tags whose server registration the wrapper of `tag` imports. */
-function wrapperImports(tag, packageDir) {
-  return [...new Set([...deferredChildTags(tag, packageDir), ...staticDeferringTags(tag, packageDir)])];
+function wrapperImports(tag, packageDir, staticImports) {
+  return [...new Set([...deferredChildTags(tag, packageDir), ...staticDeferringTags(tag, packageDir, staticImports)])];
+}
+
+const familyIndex = (family) => `${COMPONENTS}/${family}/index.ts`;
+
+/** Every child that a server import of a family barrel has to register besides the barrel's own entries. */
+export function familyPreloadTags(family, packageDir = defaultPackageDir, staticImports = new Map()) {
+  const own = new Set(staticEntryTags(familyIndex(family), packageDir, staticImports));
+  return [...new Set(deferringTagsOf(familyIndex(family), packageDir, staticImports).flatMap((tag) => serverPreloadTags(tag, packageDir, staticImports)))]
+    .filter((tag) => !own.has(tag));
+}
+
+/** The server entry of a family barrel, for a family whose own entries leave a deferred child out. */
+export function ssrFamilyRegistration(family, packageDir = defaultPackageDir, staticImports = new Map()) {
+  return familyPreloadTags(family, packageDir, staticImports).length > 0 ? `src/ssr/family-${family}.ts` : undefined;
 }
 
 const wrapperPath = (tag) => `src/ssr/${tag.slice(3)}.ts`;
@@ -105,30 +123,41 @@ function hasAuthoredServerWrapper(tag, packageDir = defaultPackageDir) {
   return source !== '' && !source.startsWith(GENERATED_MARK) && sourceOf(packageDir, `${COMPONENTS}/${tag}.ts`) !== '';
 }
 
-export function ssrComponentRegistration(tag, packageDir = defaultPackageDir) {
+export function ssrComponentRegistration(tag, packageDir = defaultPackageDir, staticImports = new Map()) {
   if (CLIENT_RENDER_TAGS.has(tag)) return undefined;
-  return hasAuthoredServerWrapper(tag, packageDir) || wrapperImports(tag, packageDir).length > 0
+  return hasAuthoredServerWrapper(tag, packageDir) || wrapperImports(tag, packageDir, staticImports).length > 0
     ? wrapperPath(tag)
     : undefined;
 }
 
-export function ssrRegistrationSpecifier(component, packageDir = defaultPackageDir) {
-  const wrapper = ssrComponentRegistration(component.tag, packageDir);
+export function ssrRegistrationSpecifier(component, packageDir = defaultPackageDir, staticImports = new Map()) {
+  const wrapper = ssrComponentRegistration(component.tag, packageDir, staticImports);
   return wrapper
     ? `./${wrapper.slice('src/ssr/'.length).replace(/\.ts$/, '.js')}`
     : `../${component.registrationModule.slice('src/'.length).replace(/\.ts$/, '.js')}`;
 }
 
+/** The component families: every directory of `src/components` with a barrel. */
+export function familiesOf(packageDir = defaultPackageDir) {
+  const directory = join(packageDir, COMPONENTS);
+  return readdirSync(directory).filter((name) => existsSync(join(directory, name, 'index.ts'))).sort();
+}
+
 /** Path -> source of every wrapper that only registers deferred children. Hand-written wrappers are checked. */
 function renderServerWrappers(tags, packageDir = defaultPackageDir) {
+  // Reuse static edges across these roots only. A later pass may read edited sources.
+  const staticImports = new Map();
   const wrappers = new Map();
   const variants = Object.keys(VARIANT_ENTRIES).filter((name) => tags.includes(VARIANT_ENTRIES[name]));
   for (const tag of [...tags, ...variants]) {
-    const wrapper = ssrComponentRegistration(tag, packageDir);
-    if (!wrapper) continue;
-    const children = wrapperImports(tag, packageDir).map((child) =>
-      ssrRegistrationSpecifier({ tag: child, registrationModule: `src/components/${child}.ts` }, packageDir));
-    if (hasAuthoredServerWrapper(tag, packageDir)) {
+    if (CLIENT_RENDER_TAGS.has(tag)) continue;
+    const wrapper = wrapperPath(tag);
+    const authored = hasAuthoredServerWrapper(tag, packageDir);
+    const imports = wrapperImports(tag, packageDir, staticImports);
+    if (!authored && !imports.length) continue;
+    const children = imports.map((child) =>
+      ssrRegistrationSpecifier({ tag: child, registrationModule: `src/components/${child}.ts` }, packageDir, staticImports));
+    if (authored) {
       const source = sourceOf(packageDir, wrapper);
       const missing = children.filter((specifier) => !source.includes(`import '${specifier}';`));
       if (missing.length > 0) throw new Error(`${wrapper} must import the server registrations ${tag} needs: ${missing.join(', ')}`);
@@ -140,6 +169,18 @@ function renderServerWrappers(tags, packageDir = defaultPackageDir) {
       ...children.map((specifier) => `import '${specifier}';`),
       '',
       `export * from '../components/${tag}.js';`,
+      '',
+    ].join('\n'));
+  }
+  for (const family of familiesOf(packageDir)) {
+    const wrapper = ssrFamilyRegistration(family, packageDir, staticImports);
+    if (!wrapper) continue;
+    wrappers.set(wrapper, [
+      `${GENERATED_MARK}${family}/index.ts. Run \`pnpm registrations\` to refresh.`,
+      '// The server entries of this family, which register the children that a browser loads on first use.',
+      ...deferringTagsOf(familyIndex(family), packageDir, staticImports).map((tag) => `import './${tag.slice(3)}.js';`),
+      '',
+      `export * from '../components/${family}/index.js';`,
       '',
     ].join('\n'));
   }

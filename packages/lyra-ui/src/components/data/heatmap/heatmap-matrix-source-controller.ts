@@ -136,9 +136,14 @@ export class HeatmapMatrixSourceController {
   private repaintQueued = false;
   fail(): void { if (this.error) return; this.invalidate(); this.error = true; this.repaint(); }
   /** A failed query or read: every published record of the failed request goes with it, so the
-   *  error state never renders beside stale tiles, a stale exact window or a busy indicator. */
+   *  error state never renders beside stale tiles, a stale exact window or a busy indicator. A tile
+   *  reply still on its way is part of that request and no longer clears the error. */
   private failRequest(): void {
+    const epoch = this.requests.epoch;
     this.cancelExact();
+    if (epoch === this.requests.epoch) this.requests.invalidate('tiles');
+    // An abort listener of the provider may already have bound another source.
+    if (epoch !== this.requests.epoch) return;
     this.tiles = []; this.cells = []; this.cursor = null; this.selected = null;
     this.loading = false; this.error = true;
     this.repaint();

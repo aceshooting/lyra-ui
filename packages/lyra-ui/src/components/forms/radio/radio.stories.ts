@@ -101,11 +101,11 @@ export const StandaloneNarrow: StoryObj = {
 export const LabelIndent: StoryObj = {
   name: 'Aligning per-option hint text',
   render: () => html`
-    <lr-radio-group label="Export format" name="format-indent">
+    <lr-radio-group label="Export format" name="format-indent" style="--lr-radio-label-indent: 2.5rem">
       <div>
         <lr-radio value="json">JSON</lr-radio>
         <p
-          style="margin: 0.25rem 0 0; padding-inline-start: var(--lr-radio-label-indent, 2.075rem); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm);"
+          style="margin: 0.25rem 0 0; padding-inline-start: var(--lr-radio-label-indent); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm);"
         >
           Nested objects preserved; largest file size.
         </p>
@@ -113,7 +113,7 @@ export const LabelIndent: StoryObj = {
       <div>
         <lr-radio value="csv">CSV</lr-radio>
         <p
-          style="margin: 0.25rem 0 0; padding-inline-start: var(--lr-radio-label-indent, 2.075rem); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm);"
+          style="margin: 0.25rem 0 0; padding-inline-start: var(--lr-radio-label-indent); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm);"
         >
           Flat rows only; opens directly in a spreadsheet.
         </p>

@@ -1,5 +1,5 @@
 import { anchoredPopupReveal, anchoredPopupOpen } from '../../../internal/overlay-surface.styles.js';
-import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInsetFocus, forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingInsetOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css, type CSSResultGroup } from 'lit';
@@ -214,6 +214,11 @@ export const styles: CSSResultGroup = [css`
   [part='expand-button']:disabled {
     ${disabledControl}
   }
+  /* The disabled row is dimmed as a whole; only a readonly one leaves this to the buttons. */
+  :host(:disabled) [part='clear-button']:disabled,
+  :host(:disabled) [part='expand-button']:disabled {
+    opacity: 1;
+  }
   [part='expand-icon'] {
     display: inline-flex;
     transform: rotate(90deg);
@@ -353,6 +358,7 @@ export const styles: CSSResultGroup = [css`
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
+  ${forcedColorsInsetFocus("[part~='column-item-selected']")}
   [part='now-button'] {
     inline-size: 100%;
     min-block-size: var(--lr-icon-button-size);

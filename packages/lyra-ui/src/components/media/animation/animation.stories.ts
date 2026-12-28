@@ -40,10 +40,10 @@ export const PlayOnVisibleThresholds: Story = {
     docs: {
       description: {
         story:
-          '`threshold` is a property-only bounded readonly snapshot. This animation starts when its content crosses either retained intersection threshold.',
+          '`threshold` is a property-only bounded readonly snapshot. This animation starts once, as soon as the content first intersects the viewport; the thresholds do not set a minimum visible part.',
       },
       source: {
-        code: `<lr-animation name="fade-in" play-on-visible iterations="1">
+        code: `<lr-animation name="fade-in" play-on-visible iterations="1" .threshold=\${[0.25, 0.75]}>
   <p>Content animated after entering the viewport.</p>
 </lr-animation>`,
       },

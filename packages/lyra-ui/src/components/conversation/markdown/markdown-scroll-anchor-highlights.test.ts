@@ -133,6 +133,8 @@ describe("getHeadingTree / heading-anchors", () => {
     const tree = el.getHeadingTree();
     tree.push({ id: "injected", label: "Injected", level: 1 });
     expect(el.getHeadingTree()).to.have.length(1);
+    tree[0]!.id = "elsewhere";
+    expect(el.getHeadingTree()[0]!.id).to.equal("title");
   });
 });
 

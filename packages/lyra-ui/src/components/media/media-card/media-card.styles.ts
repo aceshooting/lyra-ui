@@ -149,6 +149,9 @@ export const styles = css`
   div[part="base"] {
     position: relative;
     display: inline-block;
+    /* The frame clips, so it stays large enough for the open button at its inset. */
+    min-inline-size: calc(var(--lr-icon-button-size) + 2 * var(--lr-space-s));
+    min-block-size: calc(var(--lr-icon-button-size) + 2 * var(--lr-space-s));
   }
   [part="open-button"] {
     position: absolute;

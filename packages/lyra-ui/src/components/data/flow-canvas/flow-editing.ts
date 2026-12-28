@@ -5,6 +5,7 @@ import { moveFlowEdges, type DragEdgeRef } from './flow-drag-edges.js';
 import { nextId } from '../../../internal/a11y.js';
 import { armClickSuppression, consumeSuppressedClick, isCaptureHandover, isDragDistance, isReleasedMouse, releasePointer } from '../../../internal/pointer-capture.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
+import { attributeOf, safeNodeType } from '../../../internal/safe-dom-read.js';
 import { isHtmlElement, isElementNode } from '../../../internal/dom-guards.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { composedParentElement } from '../../../internal/active-element.js';
@@ -18,7 +19,7 @@ import type { FlowModelIndex } from './flow-model-index.js';
 
 /** Realm-neutral, because an adopted canvas receives another document's nodes as `relatedTarget`. */
 function isNode(value: EventTarget | null): value is Node {
-  return typeof (value as Node | null)?.nodeType === 'number';
+  return safeNodeType(value) !== undefined;
 }
 
 export interface FlowEditingHost extends HTMLElement {
@@ -120,7 +121,7 @@ export class FlowEditing {
   startedOnAction(event: Event, boundary: EventTarget | null): boolean {
     for (const entry of event.composedPath()) {
       if (entry === boundary) break;
-      if ((entry as Node).nodeType === 1 && isActionableElement(entry as Element)) return true;
+      if (isElementNode(entry) && isActionableElement(entry)) return true;
     }
     return containsNestedInteractive(event, boundary);
   }
@@ -281,15 +282,15 @@ export class FlowEditing {
 
   #nodeIdIn(path: EventTarget[]): string | null {
     for (const el of path) {
-      if (isHtmlElement(el) && el.getAttribute('part') === 'node' && el.dataset['nodeId']) {
-        return el.dataset['nodeId'];
-      }
+      if (!isHtmlElement(el) || attributeOf(el, 'part') !== 'node') continue;
+      const id = attributeOf(el, 'data-node-id');
+      return id && this.options.nodeWrappers.get(id) === el ? id : null;
     }
     return null;
   }
 
   #handleIn(path: readonly EventTarget[], kind: 'input' | 'output'): HTMLElement | undefined {
-    for (const el of path) if (isHtmlElement(el) && el.dataset['handleKind'] === kind) return el;
+    for (const el of path) if (isHtmlElement(el) && attributeOf(el, 'data-handle-kind') === kind) return el;
     return undefined;
   }
 
@@ -300,7 +301,7 @@ export class FlowEditing {
     const handleEl = this.#handleIn(path, 'output');
     if (!handleEl) return;
     const nodeId = this.#nodeIdIn(path);
-    const handleId = handleEl.dataset['handleId'];
+    const handleId = attributeOf(handleEl, 'data-handle-id');
     if (!nodeId || !handleId) return;
     e.stopPropagation();
     this.startConnectGesture(nodeId, handleId, e);
@@ -399,7 +400,7 @@ export class FlowEditing {
       return;
     }
     const handleEl = this.#handleIn(path, 'input');
-    this.options.connect(state.sourceId, targetNodeId, state.sourceHandle, handleEl?.dataset['handleId'] ?? 'in');
+    this.options.connect(state.sourceId, targetNodeId, state.sourceHandle, (handleEl && attributeOf(handleEl, 'data-handle-id')) ?? 'in');
   };
 
   /** Ends the gesture without committing -- pointercancel/lostpointercapture mean the pointer

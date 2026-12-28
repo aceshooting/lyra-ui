@@ -92,6 +92,24 @@ async function settleDirectChildReconciliation(el: LyraFlowCanvas): Promise<void
 }
 
 describe('direct authored-card leases', () => {
+  it('leases and restores forms whose named controls mask DOM methods', async () => {
+    const canvas = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas .nodes=${[{ id: 'A' }, { id: 'B' }]}>
+        <form slot="top-start"><input name="getAttribute" /></form>
+        <form node-id="A"><input name="getAttribute" /><input name="removeAttribute" /></form>
+        <form node-id="B" slot="original"><input name="setAttribute" /><input name="parentNode" /></form>
+      </lr-flow-canvas>
+    `);
+    const slots = () => [...canvas.children].map(child => child.slot);
+    expect(slots()).to.deep.equal(['top-start', 'node-A', 'node-B']);
+    canvas.children[2]!.removeAttribute('node-id');
+    await settleDirectChildReconciliation(canvas);
+    expect(slots()).to.deep.equal(['top-start', 'node-A', 'original']);
+    Element.prototype.removeAttribute.call(canvas.children[1]!, 'node-id');
+    await settleDirectChildReconciliation(canvas);
+    expect(slots()).to.deep.equal(['top-start', '', 'original']);
+  });
+
   // These cards are unmatched on purpose; the warning itself is asserted in flow-canvas.test.ts.
   before(() => expectDevWarning('lyra-flow-canvas-unmatched-authored-card'));
 

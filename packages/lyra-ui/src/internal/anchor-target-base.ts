@@ -175,6 +175,8 @@ export function DocumentAnchorTargetBase(
     /** The generation of a jump that another move ended, until a newer jump or a new source replaces it. */
     private yieldedAnchor?: number;
     protected anchorAssignment: 'waiting' | 'replaced' | undefined;
+    /** The generation of an anchor applied while detached. Its jump waits for the connection. */
+    private detachedAnchor?: number;
     private anchorRetryHandle?: number;
     private anchorRetryOwner?: Window;
     private anchorRetryResolve?: () => void;
@@ -205,10 +207,16 @@ export function DocumentAnchorTargetBase(
           // scrollToAnchor() to surface its own localized error (lr-ebook-viewer) still needs the
           // throw to reach its own catch.
           void this.scrollToAnchor(this.anchor).catch(() => undefined);
+          if (!this.isConnected) this.detachedAnchor = this.anchorGeneration;
         } else if (changed.get('anchor') != null) {
           this.cancelPendingAnchor();
         }
       }
+    }
+
+    override connectedCallback(): void {
+      super.connectedCallback();
+      if (this.detachedAnchor === this.anchorGeneration) this.cancelAnchorRetry();
     }
 
     override disconnectedCallback(): void {
@@ -365,9 +373,15 @@ export function DocumentAnchorTargetBase(
     }
 
     private async resolveWithRetry(anchor: LyraAnchor, generation: number): Promise<boolean> {
-      const deadline = Date.now() + this.anchorTimeoutMs;
+      let deadline = Date.now() + this.anchorTimeoutMs;
       for (;;) {
         if (generation !== this.anchorGeneration) return false;
+        if (generation === this.detachedAnchor && !this.isConnected) {
+          // A detached viewer has nothing to scroll. The connection or a newer request ends the wait.
+          await new Promise<void>((resolve) => { this.anchorRetryResolve = resolve; });
+          deadline = Date.now() + this.anchorTimeoutMs;
+          continue;
+        }
         // An assignment that waits for its update has replaced this jump; that update ends the wait.
         const ok = this.anchorAssignment !== 'waiting' && await this.applyAnchor(anchor);
         if (generation !== this.anchorGeneration) return false;

@@ -8,7 +8,7 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `levels: readonly LyraLogLevel[] = []` (attribute: false; active severity filter; empty array shows all levels)
 - `query: string = ''` (attribute `query`; case-insensitive substring or safe regex when `regex` is set)
 - `search: string = ''` (attribute `search`, deprecated) — deprecated alias of `query`.
-- `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`. A pattern may hold up to 256 characters and one open-ended quantifier (`+`, `*` or `{n,}`), so `user=\w+` works and `user=\w+ status=\d+` does not; bound the others, as in `user=\w{1,40} status=\d+`. Lookaround, a repeated group that itself repeats, alternates or nests a group, and a pattern that can split the same text in too many ways, such as `a{0,99}a+!`, are rejected too. A search that takes longer than one second over the retained entries falls back in the same way)
+- `regex: boolean = false` (attribute `regex`, reflected; invalid or ReDoS-risk regex patterns fail closed to literal substring matching and show `[part="regex-warning"]`. A pattern may hold up to 256 characters and one open-ended quantifier (`+`, `*` or `{n,}`), so `user=\w+` works and `user=\w+ status=\d+` does not; bound the others, as in `user=\w{1,40} status=\d+`. Lookaround, a repeated group that itself repeats, alternates or nests a group, and a pattern that can split the same text in too many ways, such as `a{0,99}a+!`, are rejected too. A search that takes longer than one second over the retained entries falls back in the same way. A regular expression reads the first 4,096 characters of each message and source; a plain search reads all of them)
 - `follow: boolean = false` (attribute `follow`, reflected; sticks to the newest log entry on append and pauses automatically when the user scrolls away from the bottom, surfacing `[part="jump-to-latest"]`)
 - `wrap: boolean = false` (attribute `wrap`, reflected; wraps long log lines instead of scrolling horizontally)
 - `withoutTimestamps: boolean = false` (attribute `without-timestamps`; leaves out the locale-formatted timestamps)
@@ -20,8 +20,8 @@ A peer-free, virtualized structured log viewer for observability feeds, CI pipel
 - `maxFieldDepth: number = 6` (attribute `max-field-depth`; levels of nested values shown in the details below the first, clamped to `0..12`; a deeper value is shown as `{…}` or `[…]`)
 - `maxFieldRows: number = 200` (attribute `max-field-rows`; rows shown in the details of one entry, clamped to `1..5,000`)
 - `withoutExport: boolean = false` (attribute `without-export`; leaves out the export control; `exportJsonl()` stays available to the application)
-- `withoutCopy: boolean = false` (attribute `without-copy`; leaves out the copy button of every entry)
-- `withoutToolbar: boolean = false` (attribute `without-toolbar`; leaves out search, level filters, wrap, follow and export controls; the matching properties keep working, and Escape does not clear a `query` the application set)
+- `withoutCopy: boolean = false` (attribute `without-copy`, reflected; leaves out the copy button of every entry)
+- `withoutToolbar: boolean = false` (attribute `without-toolbar`, reflected; leaves out search, level filters, wrap, follow and export controls; the matching properties keep working, and Escape does not clear a `query` the application set)
 - `label?: string` (attribute `label`; accessible region label; host `aria-label` wins)
 - `emptyLabel?: string` (attribute `empty-label`; custom empty-state copy)
 

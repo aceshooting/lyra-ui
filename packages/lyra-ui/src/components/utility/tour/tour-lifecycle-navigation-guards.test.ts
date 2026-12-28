@@ -8,6 +8,7 @@ import '../../lr-popover.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { TourComposedFocusTarget, makeSteps, targetButtons, focusedDescriptor, waitFor } from '../../../../test/tour-fixtures.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
@@ -33,6 +34,77 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(overlayActive(), 'no invisible modal overlay').to.equal(false);
     expect(tour.open).to.equal(true);
+  });
+
+  it('reports a tour that was open before its steps arrived like any other', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-tour open></lr-tour>${targetButtons(1)}</div>`);
+    const tour = wrapper.querySelector<LyraTour>('lr-tour')!;
+    const events: string[] = [];
+    for (const name of ['lr-after-show', 'lr-after-hide']) tour.addEventListener(name, () => events.push(name));
+    tour.steps = makeSteps(1);
+    await tour.updateComplete;
+    tour.distance = 20;
+    await tour.updateComplete;
+    expect(events).to.deep.equal(['lr-after-show']);
+    tour.end();
+    await tour.updateComplete;
+    expect(events).to.deep.equal(['lr-after-show', 'lr-after-hide']);
+  });
+
+  it('stays closed when a show listener takes the steps away', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-tour .steps=${makeSteps(1)}></lr-tour>${targetButtons(1)}</div>`);
+    const tour = wrapper.querySelector<LyraTour>('lr-tour')!;
+    tour.addEventListener('lr-show', () => { tour.steps = []; }, { once: true });
+    tour.open = true;
+    await tour.updateComplete;
+    expect([tour.open, tour.hasAttribute('open')]).to.deep.equal([false, false]);
+  });
+
+  for (const [name, act, expected] of [
+    ['moves on', (tour: LyraTour) => tour.goToStep(2), ['0-2']],
+    ['ends the tour', (tour: LyraTour) => tour.end(), ['lr-after-hide']],
+  ] as const) {
+    it(`reports each step and state once when a missing-target listener ${name}`, async () => {
+      const steps = makeSteps(3, (index) => (index === 1 ? { target: '#tour-target-not-there' } : {}));
+      const wrapper = await fixture<HTMLElement>(html`<div><lr-tour open .steps=${steps}></lr-tour>${targetButtons(3)}</div>`);
+      const tour = wrapper.querySelector<LyraTour>('lr-tour')!;
+      await tour.updateComplete;
+      const events: string[] = [];
+      tour.addEventListener('lr-tour-target-missing', () => act(tour), { once: true });
+      tour.addEventListener('lr-tour-step-activate', (event) => events.push(`${event.detail.previousIndex}-${event.detail.index}`));
+      for (const type of ['lr-after-show', 'lr-after-hide']) tour.addEventListener(type, () => events.push(type));
+      await captureReentrantUpdateWarning('lr-tour', async () => {
+        tour.goToStep(1);
+        await tour.updateComplete;
+        await new Promise((resolve) => { setTimeout(resolve, 50); });
+      });
+      if (name === 'moves on') {
+        expect(events.length, events.join()).to.equal(1);
+        expect(events[0]).to.match(/-2$/);
+      } else expect(events).to.deep.equal(expected);
+    });
+  }
+
+  it('reports neither show nor hide when a missing first target ends the tour', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-tour></lr-tour>${targetButtons(1)}</div>`);
+    const tour = wrapper.querySelector<LyraTour>('lr-tour')!;
+    const events: string[] = [];
+    for (const type of ['lr-after-show', 'lr-after-hide']) tour.addEventListener(type, () => events.push(type));
+    tour.addEventListener('lr-tour-target-missing', () => tour.end(), { once: true });
+    const settle = () => captureReentrantUpdateWarning('lr-tour', async () => {
+      await tour.updateComplete;
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    });
+    tour.steps = makeSteps(1, () => ({ target: '#tour-target-not-there' }));
+    tour.start();
+    await settle();
+    expect([tour.open, events]).to.deep.equal([false, []]);
+    tour.steps = makeSteps(1);
+    tour.start();
+    await settle();
+    tour.end();
+    await settle();
+    expect(events).to.deep.equal(['lr-after-show', 'lr-after-hide']);
   });
 
   it('restores a reparented open tour once however many synchronous moves preceded it', async () => {

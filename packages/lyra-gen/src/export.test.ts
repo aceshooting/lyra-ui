@@ -226,6 +226,7 @@ test('createCatalogExportPolicy exports full dashboard boards, panel spans, runn
   // Reject invalid or lr-prefixed elementTag.
   assert.equal(exportLyraTemplate(boardDoc, overlay, createCatalogExportPolicy(overlay, { elementTag: 'lr-reserved' })).ok, false);
   assert.equal(exportLyraTemplate(boardDoc, overlay, createCatalogExportPolicy(overlay, { elementTag: 'notcustom' })).ok, false);
+  for (const elementTag of ['font-face', 'annotation-xml', 'missing-glyph']) assert.equal(exportLyraTemplate(boardDoc, overlay, createCatalogExportPolicy(overlay, { elementTag })).ok, false, elementTag);
 
   // All 7 new roles export cleanly in both Lit and standalone HTML modes.
   for (const role of ['pivot-table', 'kanban', 'gantt', 'scheduler', 'time-strip', 'data-view', 'openapi-viewer']) {

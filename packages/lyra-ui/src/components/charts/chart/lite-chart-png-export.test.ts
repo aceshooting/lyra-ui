@@ -159,6 +159,15 @@ describe('lr-lite-chart PNG export', () => {
     expect(text.calls.some(call => call.text.includes('Revenue'))).to.equal(true);
   });
 
+  it('keeps the key of a dashed line in the legend', async () => {
+    const el = await chart(html`<lr-lite-chart type="line" with-legend style="inline-size:320px"
+      .labels=${['A', 'B']} .datasets=${[{ label: 'Plan', data: [3, 7], dash: true, color: 'rgb(225, 21, 64)' }]}></lr-lite-chart>`);
+    const { height } = await imagePixels(await el.snapshotPng());
+    const keyed = await imagePixels(await el.snapshotPng({ includeLegend: true }));
+    const legend = { ...keyed, rgba: keyed.rgba.slice(height * keyed.width * 4) };
+    expect(contains(legend, 225, 21, 64)).to.equal(true);
+  });
+
   for (const dir of ['ltr', 'rtl'] as const) {
     it(`paints axis text where the ${dir} view renders it, each label in its own reading direction and font`, async () => {
       const wrapper = await fixture<HTMLDivElement>(html`<div dir=${dir}>

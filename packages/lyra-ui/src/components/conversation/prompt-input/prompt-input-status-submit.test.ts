@@ -816,7 +816,57 @@ it('keeps a value that a native change listener sets', async () => {
   await sendKeys({ type: 'typed' });
   const changed = oneEvent(el, 'lr-change');
   el.blur();
-  await changed;
+  expect((await changed).detail.value, 'the event reports the edit').to.equal('typed');
   await el.updateComplete;
   expect(el.value).to.equal('corrected');
 });
+
+it('reports the typed text in lr-input when a native input listener replaces it', async () => {
+  const el = await fixture<LyraPromptInput>(html`<lr-prompt-input></lr-prompt-input>`);
+  el.addEventListener('input', () => { el.value = 'corrected'; });
+  const details: string[] = [];
+  el.addEventListener('lr-input', event => details.push(event.detail.value));
+  await focusByKeyboard(el);
+  await sendKeys({ type: 'x' });
+  await el.updateComplete;
+  expect(details).to.deep.equal(['x']);
+  expect([el.value, el.input!.value]).to.deep.equal(['corrected', 'corrected']);
+});
+
+it('applies range and selection calls to a value set in the same task', async () => {
+  const el = await fixture<LyraPromptInput>(html`<lr-prompt-input value="old"></lr-prompt-input>`);
+  el.value = 'new';
+  el.setRangeText('!', 3, 3);
+  expect(el.value).to.equal('new!');
+  el.value = 'longer text';
+  el.setSelectionRange(7, 11);
+  await el.updateComplete;
+  expect([el.selectionStart, el.selectionEnd, el.input!.value]).to.deep.equal([7, 11, 'longer text']);
+});
+
+for (const slot of ['toolbar', 'start', 'chips', 'end']) {
+  it(`keeps the draft when the application's own field in the ${slot} slot is edited`, async () => {
+    const el = await fixture<LyraPromptInput>(html`<lr-prompt-input value="unsent draft">
+      <lr-chat-composer slot=${slot}></lr-chat-composer><input slot=${slot} aria-label="Plain">
+    </lr-prompt-input>`);
+    const field = el.querySelector<LyraChatComposer>('lr-chat-composer')!;
+    const plain = el.querySelector('input')!;
+    await field.updateComplete;
+    const heard: string[] = [];
+    for (const type of ['input', 'change', 'lr-input', 'lr-change', 'lr-submit'] as const) {
+      el.addEventListener(type, event => heard.push(`${type} ${(event.target as Element).localName}`));
+    }
+    field.input!.value = 'x';
+    for (const type of ['input', 'change']) {
+      field.input!.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+      plain.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+    }
+    field.shadowRoot!.querySelector<HTMLButtonElement>('[part="action-button"]')!.click();
+    await el.updateComplete;
+    expect([el.value, el.input!.value]).to.deep.equal(['unsent draft', 'unsent draft']);
+    expect(heard).to.deep.equal([
+      'input lr-chat-composer', 'lr-input lr-chat-composer', 'input input',
+      'change lr-chat-composer', 'lr-change lr-chat-composer', 'change input', 'lr-submit lr-chat-composer',
+    ]);
+  });
+}

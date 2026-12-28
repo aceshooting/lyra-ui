@@ -2,7 +2,8 @@
 
 > Detail behind the "Optional peers and remote content" digest in [AGENTS.md](../../AGENTS.md).
 
-Every viewer follows all of this. Skipping any of it reopens an SSRF/XSS/DoS/race surface that no
+Every viewer follows all of this, except that `lr-include` renders no failure message: it keeps its
+content and emits `lr-include-error`, and the author supplies the fallback. Skipping any of it reopens an SSRF/XSS/DoS/race surface that no
 automated gate catches.
 
 - **Fetching and injecting a consumer-supplied `src`:** (1) gate the URL through `safeFetchUrlFor(this, url)`

@@ -36,7 +36,7 @@ test('an alias shared by several roles reports the ambiguity instead of guessing
 
 test('unknown names and bad budgets still throw', () => {
   for (const missing of ['nope', '', '__proto__', 'constructor']) assert.throws(() => describeCatalogRole(catalog, missing), RangeError, missing);
-  assert.throws(() => describeCatalogRole(catalog, 'donut', { maxCharacters: 1 }), RangeError);
+  for (const type of ['donut', 'bar']) assert.throws(() => describeCatalogRole(catalog, type, { maxCharacters: 1 }), RangeError, type);
   assert.throws(() => describeCatalogRole(catalog, 'gauge', { maxCharacters: 0 }), RangeError);
 });
 

@@ -66,7 +66,7 @@ function mixQuad(a: RgbaQuad, b: RgbaQuad, t: number): RgbaQuad {
   ];
 }
 
-function ringColor(cs: CSSStyleDeclaration, state: RingState, forced?: ForcedColorsCanvasPalette): string {
+export function ringColor(cs: CSSStyleDeclaration, state: RingState, forced?: ForcedColorsCanvasPalette): string {
   if (forced) return state === 'selected' ? forced.canvasText : forced.highlight;
   if (state === 'annotation') return readToken(cs, 'annotation-color', FALLBACK_ANNOTATION_COLOR);
   if (state === 'selected') return readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
@@ -381,6 +381,21 @@ export class HeatmapPainter {
       ctx.roundRect(x, y, shape.w, shape.h, shape.radius);
       ctx.clip();
     }
+    this.strokeRing(ctx, x, y, width, height, state, color, shape?.custom ? shape.radius : 0);
+    if (shape?.custom) ctx.restore();
+  }
+
+  /** One dashed ring inside the box. Each state has its own inset and dash, so rings stay apart. */
+  strokeRing(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    state: RingState,
+    color: string,
+    radius = 0,
+  ): void {
     const requestedInset =
       state === 'annotation' ? 0.5 : state === 'selected' ? 3.5 : 6.5;
     const inset = Math.min(
@@ -394,13 +409,12 @@ export class HeatmapPainter {
     ctx.setLineDash?.(
       state === 'annotation' ? [] : state === 'selected' ? [4, 2] : [1, 2]
     );
-    if (shape?.custom && shape.radius > 0) {
+    if (radius > 0) {
       ctx.beginPath();
-      ctx.roundRect(x + inset, y + inset, w, h, Math.max(0, shape.radius - inset));
+      ctx.roundRect(x + inset, y + inset, w, h, Math.max(0, radius - inset));
       ctx.stroke();
     } else ctx.strokeRect(x + inset, y + inset, w, h);
     ctx.setLineDash?.([]);
-    if (shape?.custom) ctx.restore();
   }
 
   /** Resolves a safe caller-supplied ramp color in this element's live token scope; canvas cannot read `var()`. */
@@ -652,7 +666,7 @@ export class HeatmapPainter {
     }
   }
 
-  private fillContext(bucketCount: number, cs: CSSStyleDeclaration, mode: 'matrix' | 'calendar') {
+  fillContext(bucketCount: number, cs: CSSStyleDeclaration, mode: 'matrix' | 'calendar') {
     const [lo, hi] = this.cells.range ?? [0, 1];
     const forced = this.forcedColorsPalette();
     return {
@@ -688,7 +702,7 @@ export class HeatmapPainter {
     return mixRgb(ramp.loRgb, ramp.hiRgb, this.cells.rampAlpha(value, lo, hi));
   }
 
-  private strokeForcedNoDataEdge(
+  strokeForcedNoDataEdge(
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,

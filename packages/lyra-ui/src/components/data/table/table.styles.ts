@@ -40,6 +40,10 @@ export const styles: CSSResultGroup = [css`
     --_lr-table-heat-tint-hi-default: var(--lr-color-brand);
     --_lr-table-resize-min-width-default: var(--lr-size-3rem);
     --_lr-table-resize-handle-opacity-default: 0.12;
+    /* Set on rows and cells; a table inside a cell must not inherit them. */
+    --_lr-table-row-bg: initial;
+    --_lr-table-cell-bg: initial;
+    --_lr-table-header-bg: initial;
   }
   tbody:where([inert]) {
     opacity: var(--lr-opacity-disabled);
@@ -231,11 +235,11 @@ export const styles: CSSResultGroup = [css`
       opacity: 1;
     }
   }
-  /* :where() zeroes the attribute qualifiers to (0,1,0), matching the :hover rule below -- at
+  /* :where() zeroes the state qualifiers to (0,1,0), matching the resting rule above -- at
      (0,3,0) a consumer's own ::part(header-cell) cursor override ((0,1,1)) would lose without
      !important. */
-  :where([part='header-cell'][aria-sort]:not([aria-sort='none'])),
-  :where([part='header-cell'][data-sortable]) {
+  [part='header-cell']:where([aria-sort]:not([aria-sort='none'])),
+  [part='header-cell']:where([data-sortable]) {
     cursor: pointer;
   }
   /* Inline var() fallbacks, not :host declarations -- as in the selected-row rule below: a :host

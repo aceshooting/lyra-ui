@@ -262,7 +262,7 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
       left < x + labelWidth && x < left + width && Math.abs(top - y) < height
     );
     if (fits) labels.push([x, y, labelWidth]);
-    return svg`<path class="region-shape" d=${path} fill-rule="evenodd" aria-hidden="true"
+    return svg`<path class="region-shape" d=${path} fill-rule="nonzero" aria-hidden="true"
       ?data-missing=${region.value === null}
       style=${styleMap({
         '--_lr-choropleth-fill': fill,

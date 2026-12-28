@@ -1,15 +1,16 @@
 export type {} from '../../overlays/badge/badge.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 export type {} from '../citation-badge/citation-badge.class.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { boundedAccessibleContext } from '../../../internal/accessible-name.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { property } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import type {
   Citation,
   CitationSelectEventDetail,
@@ -44,8 +45,8 @@ import {
 } from '../retrieval-semantic-owner.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_claimEvidenceClaimsLimit, LYRA_DEFAULT_claimEvidenceConfidence, LYRA_DEFAULT_claimEvidenceContradicted, LYRA_DEFAULT_claimEvidenceEmpty, LYRA_DEFAULT_claimEvidenceLabel, LYRA_DEFAULT_claimEvidencePartiallySupported, LYRA_DEFAULT_claimEvidenceSupported, LYRA_DEFAULT_claimEvidenceUnsupported, LYRA_DEFAULT_groundingSummaryCitationsLimit } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_statusUnknown } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_claimEvidenceClaimsLimit, LYRA_DEFAULT_claimEvidenceConfidence, LYRA_DEFAULT_claimEvidenceContradicted, LYRA_DEFAULT_claimEvidenceEmpty, LYRA_DEFAULT_claimEvidenceLabel, LYRA_DEFAULT_claimEvidencePartiallySupported, LYRA_DEFAULT_claimEvidenceSupported, LYRA_DEFAULT_claimEvidenceUnsupported, LYRA_DEFAULT_groundingSummaryCitationsLimit, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMore, LYRA_DEFAULT_statusUnknown } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraClaimEvidenceEventMap {
@@ -77,9 +78,9 @@ const STATUS_VARIANT: Record<DisplayClaimStatus, BadgeVariant> = {
 const MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS = MAX_RENDERED_CLAIMS;
 
 /** Caps the badges of one claim, so that many claims with many citations stay usable. The selected
- *  claim shows up to the second number. */
+ *  claim, and one that the user expanded, shows up to the second number. */
 const MAX_RENDERED_CLAIM_CITATIONS = 20;
-const MAX_RENDERED_SELECTED_CLAIM_CITATIONS = 500;
+const MAX_RENDERED_EXPANDED_CLAIM_CITATIONS = 500;
 
 /** The shared descriptor-safe claim projection; its `source` is retained only for the public
  *  selection-event identity. */
@@ -127,7 +128,8 @@ function normalizedClaimStatus(status: unknown): DisplayClaimStatus {
  * At most 500 claims render as `[part="claim"]` rows; a `claims` array past that length renders a
  * localized `[part="limit"]` notice after the list rather than mounting an unbounded number of rows.
  * A claim shows its first 20 citations, the selected claim its first 500; a claim with more ends its
- * evidence with a localized `[part="limit"]` notice.
+ * evidence with a localized `[part="limit"]` notice. The "Show more" button of a claim that is not
+ * selected shows up to 500 of its citations too.
  * A nested badge's `lr-citation-activate` and `lr-citation-open` (double-click, or Space) are
  * contained and translated to `lr-citation-select` and `lr-citation-open`, each with the complete
  * citation record.
@@ -152,6 +154,8 @@ function normalizedClaimStatus(status: unknown): DisplayClaimStatus {
  * @csspart evidence - Resolved evidence citations for one claim.
  * @csspart limit - Localized notice shown when `claims` exceeds the 500-claim render ceiling,
  *   and inside `evidence` when a claim has more citations than it shows.
+ * @csspart evidence-toggle - The button that shows more or fewer citations of a claim that is not
+ *   selected and has more than 20.
  * @csspart empty - The empty state.
  * @cssprop [--lr-claim-evidence-compact-padding=var(--lr-space-xs)] - `[part="claim-trigger"]`
  * padding while `size` is `s` or smaller.
@@ -174,6 +178,10 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
     claimEvidenceSupported: LYRA_DEFAULT_claimEvidenceSupported,
     claimEvidenceUnsupported: LYRA_DEFAULT_claimEvidenceUnsupported,
     groundingSummaryCitationsLimit: LYRA_DEFAULT_groundingSummaryCitationsLimit,
+    retrievalShowLessWithContext: LYRA_DEFAULT_retrievalShowLessWithContext,
+    retrievalShowMoreWithContext: LYRA_DEFAULT_retrievalShowMoreWithContext,
+    showLess: LYRA_DEFAULT_showLess,
+    showMore: LYRA_DEFAULT_showMore,
     statusUnknown: LYRA_DEFAULT_statusUnknown,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -218,7 +226,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
   /** Fallback name for the claim-and-evidence region; omitting it falls back to the localized
    *  default and an explicit empty string clears it. A non-empty host `aria-label` makes the host
    *  the sole overall owner; an explicitly empty host label stays empty on the region. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the claim-trigger
    * padding and column gap for dense evidence lists -- same convention as `lr-source-card`'s and
@@ -236,6 +244,9 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
    *  so the dense `size` tiers still tighten it under `plain`.
    * @default 'card' */
   @property({ reflect: true, converter: frameConverter }) frame: LyraFrame = 'card';
+
+  /** Ids of the claims whose citations the user expanded. */
+  @state() private expandedClaimIds: ReadonlySet<string> = new Set();
 
   /** Whether focus was inside this component when the current update began. */
   private focusBeforeUpdate = false;
@@ -346,6 +357,12 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
     return resolved;
   }
 
+  private toggleCitations(claimId: string): void {
+    const next = new Set(this.expandedClaimIds);
+    if (!next.delete(claimId)) next.add(claimId);
+    this.expandedClaimIds = next;
+  }
+
   private renderClaim(
     claim: CanonicalClaim,
     byId: ReadonlyMap<string, ResolvedCitation>,
@@ -353,7 +370,8 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
   ): TemplateResult {
     const selected = claim.id === this.selectedClaimId;
     const citations = this.resolvedCitations(claim, byId);
-    const citationLimit = selected ? MAX_RENDERED_SELECTED_CLAIM_CITATIONS : MAX_RENDERED_CLAIM_CITATIONS;
+    const expanded = this.expandedClaimIds.has(claim.id);
+    const citationLimit = selected || expanded ? MAX_RENDERED_EXPANDED_CLAIM_CITATIONS : MAX_RENDERED_CLAIM_CITATIONS;
     const status = normalizedClaimStatus(claim.status);
     if (status === 'unknown') devWarnOnce(
       'lr-claim-evidence:unknown-status',
@@ -405,6 +423,19 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
                   ? html`<p part="limit" role="note">${this.localize('groundingSummaryCitationsLimit', undefined, {
                       count: this.formatLocaleNumber(citationLimit),
                     })}</p>`
+                  : nothing}
+                ${!selected && citations.length > MAX_RENDERED_CLAIM_CITATIONS
+                  ? html`<button
+                      part="evidence-toggle"
+                      type="button"
+                      aria-expanded=${expanded ? 'true' : 'false'}
+                      aria-label=${this.localize(
+                        expanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext',
+                        undefined,
+                        { label: boundedAccessibleContext(claim.text) }
+                      )}
+                      @click=${() => this.toggleCitations(claim.id)}
+                    >${this.localize(expanded ? 'showLess' : 'showMore')}</button>`
                   : nothing}
               </div>
             `

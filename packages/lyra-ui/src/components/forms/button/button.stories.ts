@@ -441,18 +441,18 @@ export const GapAndRadiusTokens: Story = {
         story:
           "`--lr-button-gap` (icon/label gap) and `--lr-button-radius` (corner radius) are retunable " +
           "without a `::part(base)` rule, matching `--lr-button-padding-block/-inline`/" +
-          "`--lr-button-font-size`. Neither private default varies by `size` tier, and an inherited or direct public value remains authoritative.",
+          "`--lr-button-font-size`. The default gap is the same in every `size`; the default radius is smaller in the compact tiers. An inherited or direct public value wins.",
       },
     },
   },
   render: () => html`
     <div style="display: flex; align-items: center; gap: 0.5rem;">
-      <lr-button variant="brand">Default</lr-button>
+      <lr-button variant="brand"><span slot="start" aria-hidden="true">★</span>Default</lr-button>
       <lr-button
         variant="brand"
         style="--lr-button-gap: 0.75rem; --lr-button-radius: 999px;"
       >
-        Pill, wide gap
+        <span slot="start" aria-hidden="true">★</span>Pill, wide gap
       </lr-button>
       <lr-button variant="brand" style="--lr-button-radius: 0;"
         >Square corners</lr-button

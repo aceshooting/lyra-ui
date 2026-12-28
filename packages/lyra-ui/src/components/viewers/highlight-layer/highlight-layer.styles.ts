@@ -1,5 +1,6 @@
 import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 
 export const styles = css`
@@ -140,6 +141,7 @@ export const styles = css`
     outline: var(--lr-border-width-thick) solid var(--lr-highlight-layer-accent-outline, var(--lr-color-brand));
     outline-offset: calc(-1 * var(--lr-border-width-thick));
   }
+  ${forcedColorsInteractiveOutline("[part='highlight-action']:not([aria-current='true'])")}
   [part='rect']:where([data-flash]) {
     background: var(
       --lr-highlight-layer-flash-bg,

@@ -619,3 +619,16 @@ it('cancels pending keyboard focus movement across a same-turn disconnect and re
   expect(document.activeElement === outside).to.equal(true);
   expect(el.shadowRoot!.activeElement === null).to.equal(true);
 });
+
+it('keeps one tab stop when another locale filters out the active row', async () => {
+  const el = await fixture<LyraSourcePicker>(html`<lr-source-picker locale="en" .sources=${[
+    { id: 'dotless', label: 'I' }, { id: 'dotted', label: 'i' },
+  ]}></lr-source-picker>`);
+  (el as unknown as { query: string }).query = 'i';
+  await el.updateComplete;
+  const stops = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="treeitem"]')].map((row) => row.tabIndex);
+  expect(stops()).to.deep.equal([0, -1]);
+  el.locale = 'tr';
+  await el.updateComplete;
+  expect(stops()).to.deep.equal([0]);
+});

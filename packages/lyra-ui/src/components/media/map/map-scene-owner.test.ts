@@ -457,6 +457,7 @@ describe('map scene owner render publication', () => {
       expect(after.state.registryRevision).to.equal(before.state.registryRevision);
       expect(after.state.viewport!.allocationRevision).to.be.greaterThan(before.state.viewport!.allocationRevision);
       expect(after.input.presentationRevision).to.be.greaterThan(before.input.presentationRevision);
+      expect(after.input.markers === before.input.markers).to.equal(true);
       expect(after.input.markers[0]!.rgba).to.deep.equal(before.input.markers[0]!.rgba);
       expect(publicationCoherent(after)).to.equal(true);
     } finally { release?.(); h.close(); }

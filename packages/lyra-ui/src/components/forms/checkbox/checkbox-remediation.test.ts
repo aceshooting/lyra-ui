@@ -1,5 +1,6 @@
-import { expect, fixture, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraCheckbox } from '../../lr-checkbox.js';
 import '../../lr-checkbox.js';
 import '../../lr-checkbox-group.js';
@@ -160,3 +161,23 @@ describe('lr-checkbox request listener mutations', () => {
     });
   }
 });
+
+for (const checked of [false, true]) {
+  it(`keeps the invalid edge of a ${checked ? 'checked' : 'unchecked'} checkbox under the pointer`, async () => {
+    const el = await fixture<LyraCheckbox>(html`<lr-checkbox ?checked=${checked}
+      style="--lr-transition-interactive: none; --lr-checkbox-hover-border-color: rgb(4, 5, 6); --lr-checkbox-active-border-color: rgb(4, 5, 6); --lr-checkbox-invalid-border-color: rgb(1, 2, 3)">Terms</lr-checkbox>`);
+    const box = el.shadowRoot!.querySelector<HTMLElement>('[part~="box"]')!;
+    const edge = (): string => getComputedStyle(box).borderTopColor;
+    try {
+      await hoverUntilMatched(box, 'the box was never hovered');
+      expect(edge(), 'valid').to.equal('rgb(4, 5, 6)');
+      el.toggleAttribute('data-invalid', true);
+      expect(edge(), 'hover').to.equal('rgb(1, 2, 3)');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => box.matches(':active'), 'the box was never pressed');
+      expect(edge(), 'press').to.equal('rgb(1, 2, 3)');
+    } finally {
+      await resetMouse();
+    }
+  });
+}

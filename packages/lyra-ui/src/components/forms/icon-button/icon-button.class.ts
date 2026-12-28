@@ -3,6 +3,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { accessibilityElementState, hasAuthoredExclusion, isAccessibilityVisibilityHidden, type AccessibilityElementState } from '../../../internal/accessibility-exposure.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -13,10 +14,10 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeActionLinkHref, safeDownloadHref } from '../../../internal/safe-url.js';
 import { cloneSafeSvg } from '../../../internal/safe-svg.js';
-import { attributeOf, firstChildOf, flattenedAssignedNodesOf, hasAttributeOf, localNameOf, nextSiblingOf, nodeTypeOf, shadowRootOf, textContentOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, firstChildOf, flattenedAssignedNodesOf, localNameOf, nextSiblingOf, nodeTypeOf, shadowRootOf, textContentOf } from '../../../internal/safe-dom-read.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { finiteCount, finiteNumber, positiveInteger } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraIconFlip } from '../../utility/icon/icon.class.js';
@@ -56,18 +57,26 @@ const UNRENDERED_NAME_TAGS = new Set(['style', 'script', 'template', 'noscript',
 const MAX_NAME_DEPTH = 256;
 const MAX_NAME_NODES = 10_000;
 
-/** Whether slotted nodes already carry an accessible name: visible text, `aria-label` or `alt`.
- *  A `<slot>` met inside a nested shadow root is read through its flattened assignment, so text a
- *  slotted custom element renders from its own light DOM counts. The walk is iterative and bounded,
+/** Whether nodes slotted into `host` already carry an accessible name: exposed text, `aria-label` or
+ *  `alt`. A `<slot>` met inside a nested shadow root is read through its flattened assignment, so text
+ *  a slotted custom element renders from its own light DOM counts. The walk is iterative and bounded,
  *  and reads every node through brand-checked prototype accessors, so hostile nesting or a slotted
  *  `<form>` whose controls shadow DOM properties can neither overflow the stack nor throw. */
-function namesControl(nodes: Iterable<Node>): boolean {
-  const stack: Array<{ nodes: Iterator<Node>; depth: number }> = [{ nodes: nodes[Symbol.iterator](), depth: 0 }];
+function namesControl(host: Element, nodes: Iterable<Node>): boolean {
+  const stack: Array<{ nodes: Iterator<Node>; element?: Element; state?: AccessibilityElementState }> =
+    [{ nodes: nodes[Symbol.iterator]() }];
   let budget = MAX_NAME_NODES;
+  // Computed styles are read only where a name was found, so an ordinary icon costs none.
+  const exposed = (): boolean => {
+    for (const frame of stack) {
+      if (frame.element && (frame.state ??= accessibilityElementState(frame.element)).subtreeExcluded) return false;
+    }
+    // Content that only inherits `visibility: hidden` from the host shows again together with it.
+    return !stack[stack.length - 1]!.state?.visibilityHidden || isAccessibilityVisibilityHidden(host);
+  };
   try {
     while (stack.length > 0) {
-      const frame = stack[stack.length - 1]!;
-      const next = frame.nodes.next();
+      const next = stack[stack.length - 1]!.nodes.next();
       if (next.done) {
         stack.pop();
         continue;
@@ -76,15 +85,15 @@ function namesControl(nodes: Iterable<Node>): boolean {
       const node = next.value;
       const type = nodeTypeOf(node);
       if (type === 3) {
-        if (textContentOf(node)?.trim()) return true;
+        if (textContentOf(node)?.trim() && exposed()) return true;
         continue;
       }
       if (type !== 1) continue;
-      const name = localNameOf(node);
-      if (UNRENDERED_NAME_TAGS.has(name) || hasAttributeOf(node, 'hidden') || attributeOf(node, 'aria-hidden') === 'true') continue;
-      if (attributeOf(node, 'aria-label')?.trim() || attributeOf(node, 'alt')?.trim()) return true;
-      if (frame.depth + 1 >= MAX_NAME_DEPTH) continue;
-      stack.push({ nodes: childrenOf(node, name), depth: frame.depth + 1 });
+      const element = node as Element;
+      const name = localNameOf(element);
+      if (UNRENDERED_NAME_TAGS.has(name) || hasAuthoredExclusion(element)) continue;
+      stack.push({ nodes: stack.length < MAX_NAME_DEPTH ? childrenOf(element, name) : [][Symbol.iterator](), element });
+      if ((attributeOf(element, 'aria-label')?.trim() || attributeOf(element, 'alt')?.trim()) && exposed()) return true;
     }
   } catch {
     // A node whose reads throw (a partial DOM) names nothing.
@@ -317,16 +326,16 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   /** Raw SVG path data for the nested icon's 24 × 24 viewBox. Follows `lr-icon` source precedence. */
   @property({ useDefault: true }) path = '';
   /** Icon-library name forwarded to the nested `<lr-icon>`. */
-  @property() library?: string;
+  @property({ converter: optionalStringConverter }) library?: string;
   /** Remote SVG URL forwarded to the nested `<lr-icon>` and handled by its guarded loader. */
-  @property() src?: string;
+  @property({ converter: optionalStringConverter }) src?: string;
   /** Mirrors the glyph with `<lr-icon>`'s `flip` semantics: `x`/`horizontal`, `y`/`vertical` and
    *  `both` are physical axes; `rtl` mirrors on the x axis only under a right-to-left direction, so
    *  a directional chevron follows reading order. Forwarded to the nested `<lr-icon>` for an
    *  nested glyph, and applied to the wrapper around slotted custom icon content (an `<svg>`,
    *  an `<lr-icon>`, bare geometry), so each is transformed exactly once. Unset by default: no
    *  mirroring. */
-  @property() flip?: LyraIconFlip;
+  @property({ converter: optionalStringConverter }) flip?: LyraIconFlip;
   /** Clockwise rotation in degrees, composed with `flip`. Forwarded to the nested `<lr-icon>`'s
    *  `rotate` for the nested glyph, and applied to the wrapper around slotted custom icon
    *  content. Defaults to `0` (no transform). */
@@ -354,9 +363,9 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Safe link URL (`http:`/`https:`/`blob:`/`mailto:`/`tel:`/`sms:`/relative). When valid, the
    *  native root is an anchor rather than a button; `download` drops the three handoff schemes. */
-  @property() href?: string;
+  @property({ converter: optionalStringConverter }) href?: string;
   /** Native anchor target. A non-empty target always derives a safe `rel`. */
-  @property() target?: string;
+  @property({ converter: optionalStringConverter }) target?: string;
   /** Author relationship tokens for the rendered anchor, e.g. `nofollow me license` -- mirrors
    *  `sl-icon-button`'s own `rel`, so values a migrating consumer already relies
    *  on survive a `wa-`/`sl-` -> `lr-` rename instead of being silently dropped. Two rules are
@@ -365,9 +374,9 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
    *  `target` is set. With no `target` there is no new browsing context to protect, so a same-tab
    *  link renders exactly the author's tokens. Deliberately left with no default, matching
    *  `<lr-button>`'s own `rel`. */
-  @property() rel?: string;
+  @property({ converter: optionalStringConverter }) rel?: string;
   /** Native anchor download filename; also selects the stricter download URL allowlist. */
-  @property() download?: string;
+  @property({ converter: optionalStringConverter }) download?: string;
   @query('[part~="button"]') private baseEl?: HTMLButtonElement | HTMLAnchorElement;
   // The default slot carrying icon/geometry content -- read once from `firstUpdated()` in
   // addition to its own `@slotchange` listener; see `collectInitialSlotAssignment`'s doc.
@@ -447,7 +456,9 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   private onSlotChangeFromSlot(slot: HTMLSlotElement): void {
     const assigned = slot.assignedNodes({ flatten: true });
     this.hasBareGeometry = assigned.some((node) => node.nodeType === 1 && needsSvgNamespaceFallback(node as Element));
-    this.contentNamed = namesControl(assigned);
+    this.contentNamed = namesControl(this, assigned);
+    // Other geometry in a fallback that stays mounted changes no state, so no render copies it.
+    this.syncFallbackGeometry();
   }
 
   override connectedCallback(): void {
@@ -510,7 +521,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
         finiteCount(this.badge) !== finiteCount(changed.get('badge'));
     }
     this.seedFirstRenderState(() => {
-      this.contentNamed = namesControl(this.childNodes);
+      this.contentNamed = namesControl(this, this.childNodes);
     });
   }
 

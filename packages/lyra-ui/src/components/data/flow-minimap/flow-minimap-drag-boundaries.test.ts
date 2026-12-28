@@ -35,6 +35,22 @@ describe('lr-flow-minimap viewport drag boundaries', () => {
     window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, clientX: 30, clientY: 20 }));
   });
 
+  it('restores the original viewport when a drag returns to the press point', async () => {
+    const { canvas, hit } = await mounted();
+    await waitUntil(() => {
+      const viewport = hit.ownerSVGElement!.querySelector('[part="viewport"]');
+      return Number(viewport?.getAttribute('x')) === -canvas.viewport.x / canvas.viewport.zoom;
+    }, 'the minimap reflects the current canvas viewport');
+    const start = { ...canvas.viewport };
+    const press = { pointerId: 13, clientX: 20, clientY: 20, bubbles: true };
+    hit.dispatchEvent(new PointerEvent('pointerdown', press));
+    window.dispatchEvent(new PointerEvent('pointermove', { ...press, clientX: 50 }));
+    expect(canvas.viewport.x).not.to.equal(start.x);
+    window.dispatchEvent(new PointerEvent('pointermove', press));
+    window.dispatchEvent(new PointerEvent('pointerup', press));
+    expect(canvas.viewport).to.deep.equal(start);
+  });
+
   it('does not touch the canvas viewport for a pointermove with no displacement', async () => {
     const { canvas, hit } = await mounted();
     const start = { ...canvas.viewport };

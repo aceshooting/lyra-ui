@@ -43,7 +43,11 @@ export const styles: CSSResultGroup = [
   [part~='form-control'],
   [part~='input-wrapper'],
   [part~='input'],
-  [part~='suggestions'] {
+  [part~='suggestions'],
+  [part~='form-control-label'],
+  [part~='clear-button'],
+  [part~='token-label'],
+  [part~='token-editor'] {
     --_lr-token-input-resolved-gap: var(--lr-token-input-gap, var(--_lr-token-input-gap));
     --_lr-token-input-resolved-radius: var(--lr-token-input-radius, var(--_lr-token-input-radius));
     --_lr-token-input-placeholder: var(--lr-token-input-placeholder-color, var(--lr-color-text-quiet));

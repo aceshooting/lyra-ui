@@ -416,3 +416,36 @@ it('formats a span across midnight in the runtime zone and keeps doing so past t
 it('maps a point over a column without height to the start of the range', () => {
   expect(schedulerPointAt([{ day: 3, left: 0, right: 10, top: 0, height: 0 }], 5, 5, [60, 120])).to.deep.equal({ day: 3, minute: 60 });
 });
+
+it('gives a short event its own length, and one slot only to an event without a length', async () => {
+  const cases: [string, string | undefined, number][] = [
+    ['2026-10-20T09:00Z', '2026-10-20T09:10Z', 10],
+    ['2026-10-20T09:15Z', '2026-10-20T09:20Z', 5],
+    ['2026-10-21T09:00Z', undefined, 30],
+    ['2026-10-22T09:00Z', '2026-10-22T08:00Z', 30],
+    // The clocks go back in between: the end reads earlier than the start.
+    ['2026-10-25T02:50+02:00', '2026-10-25T02:10+01:00', 20],
+  ];
+  const el = await mount({ timeZone: 'Europe/Paris', viewDate: '2026-10-20',
+    events: cases.map(([date, end], index) => ({ id: `e${index}`, date, ...(end && { end }), title: 'Call' })) });
+  cases.forEach(([date, , minutes], index) => {
+    const { style } = eventButton(el, `id:e${index}`);
+    expect(Number(style.getPropertyValue('--_lr-scheduler-length')) * 30, date).to.be.closeTo(minutes, 0.001);
+    expect(style.getPropertyValue('--_lr-scheduler-columns'), date).to.equal('');
+  });
+  expect(eventButton(el, 'id:e0').querySelector('[part="event-time"]')!.textContent!.replace(/\s/gu, ' ')).to.equal('11:00 – 11:10 AM');
+});
+
+it('forgets a press on an event when editing is turned off before the release', async () => {
+  const el = await mount({ editable: true });
+  const at = columnPoint(el, 3, 14.25);
+  pointer(eventButton(el, 'id:thu'), 'pointerdown', ...at);
+  el.editable = false;
+  await el.updateComplete;
+  pointer(eventButton(el, 'id:thu'), 'pointerup', ...at);
+  el.editable = true;
+  await el.updateComplete;
+  pointer(root(el).querySelectorAll('[part="day-column"]')[0]!, 'pointerdown', ...columnPoint(el, 0, 3.1), 8);
+  await el.updateComplete;
+  expect(root(el).querySelectorAll('[part~="event-preview"]')).to.have.length(1);
+});

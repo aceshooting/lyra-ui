@@ -195,12 +195,12 @@ export function markCentring(source) {
   return dropInterpolations(out, (expression) => recipe.test(expression), (expression) => `${expression.match(recipe)[2]} { ${MARKER} }`);
 }
 
-function partUsesCentring(styleSources, partName) {
+function partUsesCentring(styleSources, partName, value) {
   for (const css of styleSources) {
     for (const block of parseRuleBlocks(css)) {
       if (!block.body.includes(MARKER)) continue;
       const selectors = splitTopLevel(block.selector, /,/g);
-      if (selectors.some((selector) => partSelectorMatches(lastCompound(selector), partName))) return true;
+      if (selectors.some((selector) => partSelectorMatches(lastCompound(selector), partName, value))) return true;
     }
   }
   return false;
@@ -240,7 +240,7 @@ export function checkIconCentringFixture(rawSource, rawStyleSources, relPath = '
     }
     controls.push({ file: relPath, line, part: shown });
     for (const group of partNames) {
-      if (group.some((partName) => partUsesCentring(styleSources, partName))) continue;
+      if (group.some((partName) => partUsesCentring(styleSources, partName, group.join(' ')))) continue;
       errors.push(`${relPath}:${line}: <${tag.tagName} part="${group.join(' ')}"> renders only a glyph but no rule for its part takes iconCentring (src/internal/icon-centring.styles.ts)`);
     }
   }

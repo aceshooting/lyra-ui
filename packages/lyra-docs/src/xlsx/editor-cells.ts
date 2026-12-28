@@ -477,7 +477,6 @@ export class EditorCells {
 
   private buildCopyData(view: SheetView, rows: readonly number[], columns: readonly number[]): {
     readonly tsv: string;
-    readonly html: string;
     readonly values: readonly (readonly (XlsxCellValue | undefined)[])[];
     readonly texts: readonly (readonly string[])[];
   } {
@@ -492,7 +491,7 @@ export class EditorCells {
       texts.push(textRow);
       values.push(valueRow);
     }
-    return { tsv: serializeTsv(texts), html: serializeHtmlTable(texts), values, texts };
+    return { tsv: serializeTsv(texts), values, texts };
   }
 
   private pasteEntries(
@@ -595,7 +594,7 @@ export class EditorCells {
     const copied = this.buildCopyData(view, rows, columns);
     this.clipboard = { tsv: copied.tsv, values: copied.values, texts: copied.texts };
     event.clipboardData.setData('text/plain', copied.tsv);
-    event.clipboardData.setData('text/html', copied.html);
+    event.clipboardData.setData('text/html', serializeHtmlTable(copied.texts));
     event.preventDefault();
     if (cut) this.clearPositions('cut', session, view, revision, rows, columns);
     else this.announceCopy(true);

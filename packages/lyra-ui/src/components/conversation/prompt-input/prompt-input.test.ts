@@ -750,7 +750,9 @@ it("restores the caret after a mention insert when a controlled host echoes the 
   const popover = el.shadowRoot!.querySelector("lr-mention-popover") as LyraMentionPopover;
   await popover.updateComplete;
 
+  let caretInListener: number | null = null;
   el.addEventListener("lr-input", (event) => {
+    caretInListener = el.selectionStart;
     el.value = (event as CustomEvent<{ value: string }>).detail.value;
   }, { once: true });
   popover.dispatchEvent(
@@ -766,6 +768,7 @@ it("restores the caret after a mention insert when a controlled host echoes the 
 
   expect(el.value).to.equal("Hello @Ada  world");
   expect(composer.selectionStart).to.equal(11);
+  expect(caretInListener, "a listener already finds the caret behind the insertion").to.equal(11);
 });
 
 it("keeps its composed queue and source collections stable while the prompt changes", async () => {

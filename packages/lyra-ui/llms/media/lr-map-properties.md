@@ -5,7 +5,7 @@
   peer. A missing selected engine shows a localized fallback; it never selects another engine.
   Later changes take effect after disconnect/reconnect. Native compatibility includes the full
   engine payload and is a separate opt-in from the modular default.
-- `center: [number, number] = [0, 0]`
+- `center: readonly [number, number] = [0, 0]`
 - `zoom: number = 2` — `center` and `zoom` are the declarative camera. Assigning either moves the
   map without emitting anything. When the camera settles after a user gesture, `fitBounds()` or a
   camera command (`flyTo()`/`easeTo()`/`jumpTo()`), the

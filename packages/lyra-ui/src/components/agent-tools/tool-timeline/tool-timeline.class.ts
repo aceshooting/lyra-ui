@@ -8,7 +8,7 @@ import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { sameApprovalArgs } from '../../../internal/approval-args.js';
+import { sameApprovalArgs, sameProposal } from '../../../internal/approval-args.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { registerForRoot, scopeOf } from '../../../internal/definition-registry.js';
 import { formatTimeOfDay, getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
@@ -35,11 +35,13 @@ import {
 } from '../tool-redaction.js';
 import { tag } from '../../../internal/prefix.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_toolCall, LYRA_DEFAULT_toolCallBlockHeaderDenied, LYRA_DEFAULT_toolCallBlockHeaderError, LYRA_DEFAULT_toolCallBlockHeaderIncomplete, LYRA_DEFAULT_toolCallBlockHeaderPending, LYRA_DEFAULT_toolCallBlockHeaderRunning, LYRA_DEFAULT_toolCallBlockHeaderSuccess, LYRA_DEFAULT_toolTimelineDetailsFor, LYRA_DEFAULT_toolTimelineInputLimit, LYRA_DEFAULT_toolTimelineLimit, LYRA_DEFAULT_toolTimelineLoadError } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 /**
  * One entry in a `<lr-tool-timeline>`. Extends `ToolInvocation` (`src/ai/types.ts`) with the
@@ -161,13 +163,19 @@ const ENTRY_FIELDS = [
   'startedAt', 'endedAt', 'retryCount', 'redactedFields', 'needsApproval', 'approved',
 ] as const;
 
-/** The last projection of each source record, keyed by the field values it was built from. A
- * newly assigned array re-reads every record, since a record may have changed in place, but an
- * unchanged record keeps its canonical identity and every cache keyed on it. */
+/** The last projection of each source record, keyed by the field values and redaction paths it was
+ * built from. A newly assigned array re-reads every record and its path list, since either may have
+ * changed in place, but an unchanged record keeps its canonical identity and every cache keyed on it. */
 const projections = new WeakMap<object, {
   readonly values: readonly unknown[];
-  readonly entry: CanonicalToolTimelineEntry | undefined;
+  readonly entry: CanonicalToolTimelineEntry;
 }>();
+
+const REDACTED_FIELDS_INDEX = ENTRY_FIELDS.indexOf('redactedFields');
+
+function sameValues(left: readonly unknown[], right: readonly unknown[]): boolean {
+  return left.length === right.length && left.every((value, index) => Object.is(value, right[index]));
+}
 
 function projectToolTimelineEntry(value: unknown): CanonicalToolTimelineEntry | undefined {
   try {
@@ -178,26 +186,31 @@ function projectToolTimelineEntry(value: unknown): CanonicalToolTimelineEntry | 
       if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
       values.push(descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value);
     }
+    const paths = values[REDACTED_FIELDS_INDEX];
+    const redactedFields = paths === undefined ? EMPTY_REDACTION_PATHS : projectedRedactionFields(paths);
+    if (redactedFields === undefined) return undefined;
     const previous = projections.get(value);
-    if (previous && previous.values.every((field, index) => Object.is(field, values[index]))) return previous.entry;
-    const entry = buildToolTimelineEntry(value as ToolTimelineEntry, values);
-    projections.set(value, { values, entry });
+    if (previous && sameValues(previous.values, values) && sameValues(previous.entry.redactedFields, redactedFields)) {
+      return previous.entry;
+    }
+    const entry = buildToolTimelineEntry(value as ToolTimelineEntry, values, redactedFields);
+    if (entry) projections.set(value, { values, entry });
     return entry;
   } catch {
     return undefined;
   }
 }
 
-function buildToolTimelineEntry(source: ToolTimelineEntry, values: readonly unknown[]): CanonicalToolTimelineEntry | undefined {
+function buildToolTimelineEntry(
+  source: ToolTimelineEntry,
+  values: readonly unknown[],
+  redactedFields: readonly unknown[],
+): CanonicalToolTimelineEntry | undefined {
   const [
     id, name, displayName, args, status, result, error, sourceKey, icon,
-    startedAt, endedAt, retryCount, redactedFieldsValue, needsApproval, approved,
+    startedAt, endedAt, retryCount, , needsApproval, approved,
   ] = values;
   if (typeof id !== 'string' || id.trim().length === 0) return undefined;
-  const redactedFields = redactedFieldsValue === undefined
-    ? EMPTY_REDACTION_PATHS
-    : projectedRedactionFields(redactedFieldsValue);
-  if (redactedFields === undefined) return undefined;
   return Object.freeze({
     source,
     id,
@@ -216,6 +229,10 @@ function buildToolTimelineEntry(source: ToolTimelineEntry, values: readonly unkn
     ...(typeof needsApproval === 'boolean' ? { needsApproval } : {}),
     ...(typeof approved === 'boolean' ? { approved } : {}),
   });
+}
+
+function awaitsApproval(entry: CanonicalToolTimelineEntry | undefined): boolean {
+  return entry?.needsApproval === true && entry.approved === undefined;
 }
 
 function entrySourceKey(entry: CanonicalToolTimelineEntry): string | undefined {
@@ -446,7 +463,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   /** Overrides the localized summary of distinct displayed tool names in grouped mode. Omitted, the
    * summary is localized; an explicit empty string shows no summary text, and the group keeps its
    * status as accessible text. */
-  @property({ attribute: 'group-summary' }) groupSummary?: string;
+  @property({ attribute: 'group-summary', converter: optionalStringConverter }) groupSummary?: string;
 
   /** Overrides the default `hour:minute` rendering of every entry's `startedAt`.
    * A formatter that throws, or returns `null`/`undefined`, falls back to the default. */
@@ -505,7 +522,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.projectionTruncated;
     this.inputPreviouslyTruncated = publicCollectionTruncation(this, 'entries') !== undefined;
-    if (this.projectedEntriesCache.some(entry => entry.needsApproval)) this.ensureSurface('approval');
+    if (this.projectedEntriesCache.some(awaitsApproval)) this.ensureSurface('approval');
     if (this.openedEntryIds.size > 0) this.ensureSurface('result');
   }
 
@@ -582,11 +599,11 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const previousReview = this.reviewingEntry;
     this.rebuildProjection();
     const projected = this.projectedEntriesCache;
-    if (projected.some(entry => entry.needsApproval)) this.ensureSurface('approval');
+    if (projected.some(awaitsApproval)) this.ensureSurface('approval');
     const identities = new Set(projected.map(entryIdentity));
     if (this.reviewingEntryKey !== undefined) {
       const still = projected.find((entry) => entryIdentity(entry) === this.reviewingEntryKey);
-      if (!still || !(still.needsApproval && still.approved === undefined)) {
+      if (!awaitsApproval(still)) {
         this.reviewingEntryKey = undefined;
         this.reviewedArgs = undefined;
         if (previousReview) this.emitReviewClose(previousReview, 'request-invalidated');
@@ -613,7 +630,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   private rebuildProjection(): void {
     const canonical = this.canonicalEntries();
     const entries = [...canonical.values()];
-    const projected = entries.slice(-MAX_RENDERED_ENTRIES);
+    let projected = entries.slice(-MAX_RENDERED_ENTRIES);
     const projectedIndex = new Map(projected.map((entry, index) => [entryIdentity(entry), index]));
     const reservedKeys = new Set(this.openedEntryIds);
     if (this.reviewingEntryKey !== undefined) reservedKeys.add(this.reviewingEntryKey);
@@ -630,6 +647,11 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       projected[replacement] = entry;
       projectedIndex.set(key, replacement);
       replacement++;
+    }
+    if (displacedReserved.size > 0) {
+      // Entries with equal or no timestamps keep the input order, however they were opened.
+      const kept = new Set(projected);
+      projected = entries.filter((entry) => kept.has(entry));
     }
     this.projectedEntriesCache = projected;
     this.projectionTruncated = canonical.size > projected.length;
@@ -665,7 +687,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
 
   private onChipSelect(entry: CanonicalToolTimelineEntry, event: Event): void {
     event.stopPropagation();
-    if (entry.needsApproval && entry.approved === undefined) {
+    if (awaitsApproval(entry)) {
       if (this.disabled) return;
       this.ensureSurface('approval', true);
       const key = entryIdentity(entry);
@@ -694,8 +716,15 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
    *  time control returns, and `this.projectedEntriesCache` is not rebuilt until the next `willUpdate`
    *  pass, so it cannot be trusted here either. */
   private entryStillNeedsApproval(key: string): boolean {
-    const entry = this.canonicalEntries().get(key);
-    return entry?.needsApproval === true && entry.approved === undefined;
+    return awaitsApproval(this.canonicalEntries().get(key));
+  }
+
+  /** Whether the live `entries` still hold the proposal the dialog shows for `entry`. */
+  private entryStillProposed(entry: CanonicalToolTimelineEntry): boolean {
+    const key = entryIdentity(entry);
+    const live = this.canonicalEntries().get(key);
+    return live !== undefined && this.entryStillNeedsApproval(key)
+      && sameProposal({ identity: [entry.name], args: entry.args }, { identity: [live.name], args: live.args });
   }
 
   private reviewedArgs?: { readonly key: string; readonly args: unknown };
@@ -717,7 +746,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   private onDialogDecision = (event: CustomEvent<{args?: unknown; waitUntil: ApprovalWaitUntil}>): void => {
     event.stopPropagation();
     const entry = this.reviewingEntry;
-    if (!entry || this.decisionDispatching || this.disabled) {
+    if (!entry || this.decisionDispatching || this.disabled || !this.entryStillProposed(entry)) {
       event.preventDefault();
       return;
     }
@@ -827,7 +856,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const durationMs = this.durationFor(entry);
     const retryCount = finiteCount(entry.retryCount ?? 0);
     const { redactedFields } = entry;
-    const pendingApproval = entry.needsApproval === true && entry.approved === undefined;
+    const pendingApproval = awaitsApproval(entry);
     const detailsOpened = this.openedEntryIds.has(entryIdentity(entry));
 
     return html`
@@ -926,7 +955,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       ${this.projectionTruncated
         ? html`<p part="limit" role="note">${this.projectionLimitText()}</p>`
         : nothing}
-      ${this.loadingSurfaces.get('approval') === 'failed' && entries.some(entry => entry.needsApproval)
+      ${this.loadingSurfaces.get('approval') === 'failed' && entries.some(awaitsApproval)
         ? this.loadError() : nothing}
       <lr-tool-approval-dialog
         part="approval-dialog"

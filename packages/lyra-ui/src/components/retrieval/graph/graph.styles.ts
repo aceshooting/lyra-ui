@@ -315,7 +315,13 @@ export const styles = css`
   [part="link"]:hover {
     stroke: ${hoverFill('var(--lr-graph-edge-color, var(--lr-color-border))')};
   }
+  [data-hit-area="link"]:hover + [part="link"] {
+    stroke: ${hoverFill('var(--lr-graph-edge-color, var(--lr-color-border))')};
+  }
   [part="link"]:active {
+    stroke: ${activeFill('var(--lr-graph-edge-color, var(--lr-color-border))')};
+  }
+  [data-hit-area="link"]:active + [part="link"] {
     stroke: ${activeFill('var(--lr-graph-edge-color, var(--lr-color-border))')};
   }
   [part="arrowhead"] {
@@ -339,7 +345,13 @@ export const styles = css`
   [part="node"]:hover {
     fill: ${hoverFill('var(--lr-graph-node-fill, var(--lr-color-brand))')};
   }
+  [data-hit-area="node"]:hover + [part="node"] {
+    fill: ${hoverFill('var(--lr-graph-node-fill, var(--lr-color-brand))')};
+  }
   [part="node"]:active {
+    fill: ${activeFill('var(--lr-graph-node-fill, var(--lr-color-brand))')};
+  }
+  [data-hit-area="node"]:active + [part="node"] {
     fill: ${activeFill('var(--lr-graph-node-fill, var(--lr-color-brand))')};
   }
   [part="node"]:focus-visible {
@@ -387,6 +399,10 @@ export const styles = css`
     font-size: var(--lr-font-size-md-sm);
     text-align: center;
   }
+  /* Decoration over the node: the node and its hit area below take the pointer. */
+  [part="expand-indicator"] {
+    pointer-events: none;
+  }
   [part="expand-indicator"] circle {
     fill: var(--lr-color-surface);
     stroke: var(--lr-color-border-strong);
@@ -414,7 +430,13 @@ export const styles = css`
   [part="link"][data-selected]:hover {
     stroke: ${hoverFill('var(--lr-graph-selected-color, var(--lr-color-success))')} !important;
   }
+  [data-hit-area="link"]:hover + [part="link"][data-selected] {
+    stroke: ${hoverFill('var(--lr-graph-selected-color, var(--lr-color-success))')} !important;
+  }
   [part="link"][data-selected]:active {
+    stroke: ${activeFill('var(--lr-graph-selected-color, var(--lr-color-success))')} !important;
+  }
+  [data-hit-area="link"]:active + [part="link"][data-selected] {
     stroke: ${activeFill('var(--lr-graph-selected-color, var(--lr-color-success))')} !important;
   }
   [part="node"][data-dimmed] {

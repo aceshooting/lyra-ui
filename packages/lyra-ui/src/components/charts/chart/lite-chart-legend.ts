@@ -168,6 +168,9 @@ function buildCartesianLegendGroups(
           const value = stream.valueAt(datasetIndex, i);
           if (value !== null) sum = finiteAdd(sum, value);
         }
+      } else if (model.type === 'scatter') {
+        const count = model.seriesLength(datasetIndex);
+        for (let i = 0; i < count; i += 1) sum = finiteAdd(sum, model.scatterPointAt(datasetIndex, i)?.y ?? 0);
       } else {
         const data = model.datasets[datasetIndex]!.data;
         for (let i = 0; i < data.length; i += 1) {
@@ -232,13 +235,14 @@ export function renderLiteChartLegend(
     prepared?.kind === 'series' &&
     Array.isArray(host.timeComparison.bands)
   ) {
-    for (const band of host.timeComparison.bands) {
+    // The same bands as in the plot: a hidden series takes its bands along.
+    for (const band of host.timeComparison.bands.slice(0, prepared.series.length)) {
       if (!band || !('legend' in band) || band.legend !== true) continue;
       const label = normalizeLabel(band.label);
       if (!label) continue;
       const lowIndex = prepared.series.findIndex((entry) => entry.id === band.lower);
       const highIndex = prepared.series.findIndex((entry) => entry.id === band.upper);
-      if (lowIndex < 0 || highIndex < 0) continue;
+      if (lowIndex < 0 || highIndex < 0 || hidden.has(lowIndex) || hidden.has(highIndex)) continue;
       const lowSeries = model.datasets[lowIndex];
       if (!lowSeries) continue;
       const color = model.colorFor(lowIndex, lowSeries);

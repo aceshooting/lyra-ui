@@ -290,6 +290,7 @@ export function projectLyraSpans(
     model.projections.clear();
     model.projections.set(count, base);
   }
+  if (!base.truncated) return base;
   if (model.reservation?.active === activeSpanId && model.reservation.limit === count) {
     return model.reservation.projection;
   }

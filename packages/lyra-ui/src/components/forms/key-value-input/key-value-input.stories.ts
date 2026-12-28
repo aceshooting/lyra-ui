@@ -95,7 +95,7 @@ export const NarrowContainer: Story = {
         label="MCP server environment"
         allow-disable
         allow-secret
-        allow-reorder
+        reorderable
         .entries=${ENV_ENTRIES}
       ></lr-key-value-input>
     </div>

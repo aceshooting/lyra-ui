@@ -24,6 +24,24 @@ async function failure(promise: Promise<Blob>, code: string) {
 }
 
 describe('map image export owner boundaries', () => {
+  it('checks origin cleanliness with just one pixel when no strip or visibility check needs the bitmap', async () => {
+    const item = setup(), create = item.services.createCanvas;
+    const reads: number[] = [];
+    item.services.createCanvas = () => {
+      const canvas = create(), context = canvas.getContext('2d')!;
+      const read = context.getImageData.bind(context);
+      context.getImageData = (x, y, width, height) => {
+        reads.push(width * height);
+        if (reads.length === 2) throw new DOMException('Tainted', 'SecurityError');
+        return read(x, y, width, height);
+      };
+      return canvas;
+    };
+    expect((await exportMapImage({ attribution: false }, item.services)).type).to.equal('image/png');
+    await failure(exportMapImage({ attribution: false }, item.services), 'capture-failed');
+    expect(reads).to.deep.equal([1, 1]);
+  });
+
   it('rejects non-record and unknown options before readiness, then releases the export slot for a valid request', async () => {
     const item = setup();
     for (const options of [null, [], new Date(), { extra: true }, { type: 'image/png', attribution: true, extra: 1 }]) {

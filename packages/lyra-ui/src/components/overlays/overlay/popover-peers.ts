@@ -130,7 +130,8 @@ export class PopoverPeerController {
         return false;
       }
     }
-    return true;
+    // A listener of a closing peer may have opened another one, which was there first.
+    return !this.peers().some((peer) => peer !== this && peer.hooks.open() && !this.hasPopoverAncestor(peer.host));
   }
 
   /** Reconciles initially open public popovers after connection without inventing a show/hide

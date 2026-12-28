@@ -25,6 +25,7 @@ async function site({ linked = false } = {}) {
     'one.js': `import '@aceshooting/lyra-ui/hydration.js';\nimport './element.js';\nimport 'dependency';\n${lazy}`,
     'two.js': `import './element.js';\nimport 'dependency';\n${lazy}`,
     'late.js': `import './element.js';\nimport '@aceshooting/lyra-ui/hydration.js';\n${lazy}`,
+    'directive.js': "import { live } from 'lit/directives/live.js';\nimport 'dependency';\nglobalThis.live = live;\n",
     'lazy.js': "import { html } from 'lit';\nglobalThis.lazy = html`lazy`;\n",
     'element.js': "import { LitElement } from 'lit';\ncustomElements.define('x-element', class extends LitElement {});\n",
     'node_modules/dependency/package.json': '{"name":"dependency","type":"module","main":"index.js"}',
@@ -153,9 +154,13 @@ test('Vite finds the support from a linked checkout', async () => {
 
 test('Vite warns when Lit is external, not when another package or path only looks like Lit', async () => {
   for (const external of [['lit'], [/^lit/]]) {
-    const { warnings } = await viteBuild({ rolldownOptions: { external } });
-    assert.match(warnings.join('\n'), /hydration\.js is in this build but Lit is not/);
+    // A page that never imports hydration.js needs the warning just as much.
+    for (const input of [app.input('one', 'two'), app.input('two')]) {
+      const { warnings } = await viteBuild({ input, rolldownOptions: { external } });
+      assert.match(warnings.join('\n'), /Lit is not in this build/);
+    }
   }
+  assert.deepEqual((await viteBuild({ input: app.input('directive'), rolldownOptions: { external: ['dependency', /^lit/] } })).warnings, []);
   assert.deepEqual((await viteBuild({ rolldownOptions: { external: ['dependency', /^@lit\/reactive-element/] } })).warnings, []);
 });
 

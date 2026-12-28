@@ -203,3 +203,44 @@ it('keeps physical left/right physical in RTL and resolves logical start/end in 
   expect(cellStyles('start').cellText, 'RTL start resolves to physical right').to.equal('right');
   expect(cellStyles('end').cellText, 'RTL end resolves to physical left').to.equal('left');
 });
+
+for (const count of [3, 120]) {
+  it(`refreshes the cells that depend on a patched field in a grid of ${count} rows`, async () => {
+    const data = Array.from({ length: count }, (_, index): Row => ({ id: `r${index}`, team: `Team ${index}`, value: index }));
+    const columns: DataGridColumn<Row>[] = [
+      { id: 'value', field: 'value', label: 'N', width: 60 },
+      { id: 'team', field: 'team', label: 'Team', width: 100, align: 'start',
+        cellAlign: (row) => (row.value > 50 ? 'end' : undefined), cellTitle: (row) => `${row.team}: ${row.value}` },
+      { id: 'half', label: 'Half', width: 60, value: (row) => row.value / 2 },
+      { id: 'text', field: 'team', label: 'Text', width: 100, formatter: (value, row) => `${String(value)}/${row.value}` },
+      { id: 'again', field: 'value', label: 'Again', width: 60 },
+    ];
+    const grid = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid label="Dependent" style="inline-size: 500px; --max-height: 240px"
+      .rowKey=${'id'} .columns=${columns} .data=${data}></lr-data-grid>`);
+    await grid.updateComplete;
+    const cell = (id: string) => grid.shadowRoot!.querySelector<HTMLElement>(`[data-row-position="0"][data-column-id="${id}"]`)!;
+    const texts = () => columns.map(({ id }) => cell(id!).textContent!.trim());
+    expect(texts()).to.deep.equal(['0', 'Team 0', '0', 'Team 0/0', '0']);
+    expect(grid.updateCells([{ rowKey: 'r0', columnId: 'value', value: 90 }])).to.equal(1);
+    await grid.updateComplete;
+    expect(texts()).to.deep.equal(['90', 'Team 0', '45', 'Team 0/90', '90']);
+    expect([cell('team').dataset['align'], cell('team').title]).to.deep.equal(['end', 'Team 0: 90']);
+  });
+}
+
+it('sorts again and updates the row class when a patched field feeds them', async () => {
+  const grid = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid label="Derived" .rowKey=${'id'} .data=${rows}
+    .rowClass=${(row: Row) => (row.value > 5 ? 'high' : 'low')}
+    .columns=${[{ field: 'id' }, { field: 'value' }, { id: 'twice', value: (row: Row) => row.value * 2 }]}></lr-data-grid>`);
+  await grid.updateComplete;
+  const row = () => grid.shadowRoot!.querySelector('[data-row-position="0"][data-column-id="id"]')!.closest('[role="row"]')!;
+  expect(row().classList.contains('high')).to.equal(false);
+  grid.updateCells([{ rowKey: 'a', columnId: 'value', value: 9 }]);
+  await grid.updateComplete;
+  expect(row().classList.contains('high')).to.equal(true);
+  grid.sort = [{ id: 'twice', desc: false }];
+  await grid.updateComplete;
+  grid.updateCells([{ rowKey: 'b', columnId: 'value', value: 20 }]);
+  await grid.updateComplete;
+  expect(grid.getProcessedRows().map(({ id }) => id)).to.deep.equal(['c', 'a', 'b']);
+});

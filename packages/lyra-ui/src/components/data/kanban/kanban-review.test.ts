@@ -303,3 +303,16 @@ describe('lr-kanban review regressions', () => {
     expect(doneList.classList.contains('large')).to.equal(false);
   });
 });
+
+it('shows the lanes that fit into 10,000 cells with a notice, and moves no card', async () => {
+  // Not displayed: the cell count is under test, not its layout.
+  const el = await board(html`<lr-kanban style="display: none" .columns=${columns}
+    .lanes=${Array.from({ length: 4000 }, (_, index) => ({ id: `l${index}`, label: `Lane ${index}` }))}
+    .cards=${[{ id: 'a', column: 'todo', lane: 'l0', label: 'Shown' }, { id: 'z', column: 'todo', lane: 'l3999', label: 'Left out' }]}></lr-kanban>`);
+  expect(root(el).querySelectorAll('[data-cell]').length).to.equal(9999);
+  expect(root(el).querySelector('[part="limit"]')?.textContent).to.equal('Only the first 3,333 items are shown.');
+  card(el, 'a')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+  await el.updateComplete;
+  expect(card(el, 'a')!.hasAttribute('data-grabbed')).to.equal(false);
+  expect(el.cards.length).to.equal(2);
+}).timeout(20_000);

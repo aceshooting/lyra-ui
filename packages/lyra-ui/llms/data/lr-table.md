@@ -20,7 +20,8 @@ outside the table takes precedence.
 
 **TypeScript:** In `LyraTable<T, K extends string | number = string | number>`, `K` types
 the `rowKey` return, selected and expanded key sets, and event-detail keys.
-For example, `LyraTable<Row, number>` exposes a numeric `event.detail.rowKey`.
+For example, `LyraTable<Row, number>` exposes a numeric `event.detail.rowKey`. Set `rowKey` whenever
+`K` is narrower than `number`: without it the keys are row indices, which are numbers.
 
 **Properties:**
 

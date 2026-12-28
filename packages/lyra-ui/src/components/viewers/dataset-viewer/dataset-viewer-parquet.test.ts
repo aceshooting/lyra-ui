@@ -391,7 +391,7 @@ describe('parquet-reader unit tests', () => {
     const namePage = makeDataPageV1(dictData, encodeSnappyLiteral(dictData), 3, 8);
 
     // 2. GZIP INT32 DATE column
-    const datesRaw = concatBytes([i32le(0), i32le(19723), i32le(19724)]);
+    const datesRaw = concatBytes([i32le(0), i32le(19723), i32le(2_932_897)]);
     const datePage = makeDataPageV1(datesRaw, await encodeGzip(datesRaw), 3, 0);
 
     // 3. Uncompressed INT64 TIMESTAMP_MILLIS, INT64 DECIMAL, FLOAT, DOUBLE, BOOLEAN RLE, INT96, FIXED_LEN UUID + DECIMAL
@@ -471,6 +471,7 @@ describe('parquet-reader unit tests', () => {
     expect(result.rows[2]!['label']).to.equal('Beta');
     expect(result.rows[0]!['day']).to.equal('1970-01-01');
     expect(result.rows[1]!['day']).to.equal('2024-01-01');
+    expect(result.rows[2]!['day']).to.equal('+010000-01-01');
     expect(result.rows[1]!['ts']).to.equal('2024-01-01T00:00:00.000Z');
     expect(result.rows[0]!['amount']).to.equal('-123.45');
     expect(result.rows[1]!['amount']).to.equal('0.00');

@@ -40,6 +40,7 @@ export const styles = composeStyleGroup(
     /* On the parts too, so a token set through ::part() counts there. */
     :host,
     [part~='base'],
+    [part='plot-canvas'],
     [part='loading'] {
       --_lr-chart-resolved-height: var(--lr-chart-height, var(--_lr-chart-height, var(--lr-size-280px)));
     }

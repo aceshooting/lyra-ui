@@ -459,7 +459,7 @@ export function resolveDashboardPlacement(
   const policy = normalizeLyraDashboardCollisionPolicy(policyInput);
   const spatialIndex = createDashboardSpatialIndex(layout, columns);
   const current = spatialIndex.byId.get(candidateCellId);
-  if (!current) {
+  if (!current || current.locked) {
     return Object.freeze({
       accepted: false,
       layout,

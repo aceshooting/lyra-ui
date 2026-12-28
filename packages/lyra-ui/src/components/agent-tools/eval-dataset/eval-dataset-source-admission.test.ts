@@ -87,3 +87,23 @@ it('accepts the exact combined text budget with absent optional output and tags'
   expect(grid.rows[0]?.tags).to.deep.equal([]);
   expect(grid.error).to.equal(false);
 });
+
+it('does not select a row whose source a request listener replaced', async () => {
+  const provider = (): EvalDatasetSource => ({
+    revision: 1, query: async () => ({ total: 1, rows: [{ key: 'e0', order: 0, value: example() }], tags: facets }),
+    lookup: async () => [], locate: async () => null,
+  });
+  const viewer = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .dataSource=${provider()}></lr-eval-dataset>`);
+  const grid = viewer.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!;
+  await waitUntil(() => grid.rows[0]?.id === 'e0');
+  let selected = 0;
+  viewer.addEventListener('lr-example-select', () => { selected += 1; });
+  const activate = (): boolean => grid.dispatchEvent(new CustomEvent('lr-row-activate', { detail: { row: grid.rows[0] } }));
+  viewer.addEventListener('lr-example-select-request', () => { viewer.dataSource = undefined; }, { once: true });
+  activate();
+  expect([selected, viewer.selectedId]).to.deep.equal([0, null]);
+  viewer.dataSource = provider();
+  await waitUntil(() => viewer.sourceTotal === 1 && grid.rows[0]?.id === 'e0');
+  activate();
+  expect([selected, viewer.selectedId]).to.deep.equal([1, 'e0']);
+});

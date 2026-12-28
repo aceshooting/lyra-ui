@@ -235,6 +235,14 @@ export class AvCueSourceController {
     this.schedule();
   }
 
+  /** Forgets the active cue and the running request: they belong to a replaced media source. */
+  resetActive(): void {
+    this.interval = undefined;
+    this.active = undefined;
+    this.desired = undefined;
+    this.requests.invalidate('active');
+  }
+
   private schedule(): void {
     if (this.scheduled) return;
     this.scheduled = true;
@@ -247,11 +255,21 @@ export class AvCueSourceController {
     if (!request || !this.current(request.binding)) return;
     this.running = request;
     const lease = this.requests.begin('active', this.options.locale());
-    const current = () => this.desired === request && this.current(request.binding) && !!lease?.isCurrent();
-    void Promise.resolve().then(() => current() ? request.binding.source.activeAt(request.time, lease!.context) : undefined).then(raw => {
-      if (!current()) return;
+    /** The intent this reply answers: playback may have moved on within the interval of the reply. */
+    let intent = request;
+    let asked = false;
+    const live = () => this.desired?.binding === request.binding && this.current(request.binding) && !!lease?.isCurrent();
+    const current = () => this.desired === intent && live();
+    void Promise.resolve().then(() => {
+      if (!current()) return undefined;
+      asked = true;
+      return request.binding.source.activeAt(request.time, lease!.context);
+    }).then(raw => {
+      if (!asked || !live()) return;
       const answer = captureActiveCue(raw, request.binding.source.count, request.time);
-      if (!current()) return;
+      const latest = this.desired;
+      if (!latest || !live() || latest.time < answer.validFrom || latest.time >= answer.validUntil) return;
+      intent = latest;
       if (answer.index !== null && answer.cue !== null) this.checkRecord(answer.index, answer.cue);
       if (!current()) return;
       this.interval = answer;
@@ -269,7 +287,7 @@ export class AvCueSourceController {
       this.options.activeChanged(null, -1);
       if (current()) this.options.changed();
     }).finally(() => {
-      if (this.desired === request) this.desired = undefined;
+      if (this.desired === intent) this.desired = undefined;
       if (this.running === request) this.running = undefined;
       this.schedule();
     });

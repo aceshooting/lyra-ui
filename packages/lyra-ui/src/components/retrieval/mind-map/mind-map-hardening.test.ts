@@ -99,3 +99,54 @@ describe('mind-map hardening', () => {
       'ArrowDown from the pinned row moves the source tab stop', { timeout: 5000 });
   });
 });
+
+it('keeps expansion and focus on the implicit hub separate from a real topic with its old id', async () => {
+  const roots = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }];
+  const el = await fixture<LyraMindMap>(html`<lr-mind-map .topics=${roots}></lr-mind-map>`);
+  const svg = el.shadowRoot!.querySelector<SVGSVGElement>('[part="svg"]')!;
+  const ids = () => [...svg.querySelectorAll('[part="node"]')].map(node => node.getAttribute('data-id'));
+  await focusByKeyboard(svg);
+  const enter = () => svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  enter();
+  await el.updateComplete;
+  expect(ids()).to.deep.equal(['__hub__']);
+  el.topics = [{ id: '__hub__', label: 'Real', children: roots }];
+  await el.updateComplete;
+  expect(ids()).to.deep.equal(['__hub__', 'a', 'b']);
+  el.topics = [{ id: '__hub__', label: 'Real' }, ...roots];
+  await el.updateComplete;
+  expect(ids()).to.deep.equal(['___hub__']);
+  enter();
+  await el.updateComplete;
+  expect(ids()).to.deep.equal(['___hub__', '__hub__', 'a', 'b']);
+  el.topics = roots;
+  await el.updateComplete;
+  el.topics = [{ id: '__hub__', label: 'Real' }, ...roots];
+  await el.updateComplete;
+  enter();
+  await el.updateComplete;
+  expect(ids()).to.deep.equal(['___hub__']);
+});
+
+it('clears stale SVG descriptions after a topic is renamed, removed or the map emptied', async () => {
+  const el = await fixture<LyraMindMap>(html`<lr-mind-map .topics=${topics}></lr-mind-map>`);
+  const description = () => el.shadowRoot!.getElementById('mind-map-live')!.textContent!.trim();
+  for (const replacement of [
+    [{ id: 'child', label: 'Renamed' }],
+    [{ id: 'other', label: 'Unrelated' }],
+    [],
+  ]) {
+    el.topics = [...topics];
+    await el.updateComplete;
+    el.shadowRoot!.querySelector('[data-id="child"]')!.dispatchEvent(new MouseEvent('click'));
+    await el.updateComplete;
+    expect(description()).to.include('Child');
+    el.topics = replacement;
+    await el.updateComplete;
+    if (!replacement.length) {
+      el.topics = topics;
+      await el.updateComplete;
+    }
+    expect(description()).not.to.include('Child');
+  }
+});

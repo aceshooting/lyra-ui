@@ -70,6 +70,9 @@ export const HEATMAP_REDRAW_PROPERTIES: readonly string[] = [
   'axisSelection',
   'selectionPreview',
   'legendStops',
+  // Both can move the canvas into another wrapper, which renders a new, blank one.
+  'legendPlacement',
+  'withoutLegend',
   'accessibleCells',
   'locale',
   'stickyLabels',

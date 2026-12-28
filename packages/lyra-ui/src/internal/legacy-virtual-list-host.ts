@@ -62,6 +62,10 @@ export class LegacyVirtualListHost implements ReactiveController {
   #page = false;
   /** Loaded once such rows exist. */
   #window?: PageWindow;
+  /** One request for its module; a failed one is repeated after a reconnect or a new `with-windowing`. */
+  #windowModule?: Promise<typeof import('./page-window.js')>;
+  /** The load of the list element ended while the host was away. */
+  #owesUpdate = false;
   #following?: Promise<void>;
 
   constructor(
@@ -72,7 +76,12 @@ export class LegacyVirtualListHost implements ReactiveController {
   }
 
   hostConnected(): void {
-    if (this.#page) this.host.requestUpdate();
+    if (!this.#window) this.#windowModule = undefined;
+    if (!this.#page && !this.#owesUpdate && !this.#failed) return;
+    // A list element that failed to load is asked for once more.
+    this.#failed = undefined;
+    this.#owesUpdate = false;
+    this.host.requestUpdate();
   }
 
   hostDisconnected(): void {
@@ -81,7 +90,7 @@ export class LegacyVirtualListHost implements ReactiveController {
 
   async #follow(list: LegacyVirtualListElement): Promise<void> {
     list.scrollElement ??= this.host.ownerDocument.defaultView;
-    const { PageWindow } = await import('./page-window.js');
+    const { PageWindow } = await (this.#windowModule ??= import('./page-window.js'));
     if (this.#list !== list || !this.#page || !this.host.isConnected) return;
     this.#window ??= new PageWindow(this.host);
     this.#window.follow(list);
@@ -102,7 +111,7 @@ export class LegacyVirtualListHost implements ReactiveController {
   }
 
   /** Whether the list element failed to load for this content, so the host renders all of it
-   *  without a list. Other content, or a list that another component loaded, is virtualized again. */
+   *  without a list. Other content, a reconnect, or a list that another component loaded, is virtualized again. */
   unavailableFor(content: unknown): boolean {
     if (missingInScope(this.host.renderRoot, [tag('virtual-list')]).length > 0) return true;
     return this.#failed !== undefined && Object.is(this.#failed.content, content) && !this.#defined;
@@ -119,13 +128,18 @@ export class LegacyVirtualListHost implements ReactiveController {
     }
     const load = registration.then(() => {
       if (this.#load === load) this.#load = undefined;
-      if (this.host.isConnected) this.host.requestUpdate();
+      this.#refresh();
     }, () => {
       if (this.#load === load) this.#load = undefined;
       this.#failed = { content };
-      if (this.host.isConnected) this.host.requestUpdate();
+      this.#refresh();
     });
     this.#load = load;
+  }
+
+  #refresh(): void {
+    if (this.host.isConnected) this.host.requestUpdate();
+    else this.#owesUpdate = true;
   }
 
   /** Active vertical scrollport for the legacy virtual list. */
@@ -190,6 +204,9 @@ export class LegacyVirtualListHost implements ReactiveController {
     const page = active && windowing && (!bounded || (scroller !== undefined && scroller !== this.#base && scroller !== this.host));
     if (page) viewport = { ...UNBOUNDED_VIEWPORT, bounded: !this.#window?.printing };
     this.#page = page;
+    if (!page && !this.#window) this.#windowModule = undefined;
+    // Turned off and on again, virtualization asks for a list element that failed to load once more.
+    if (!viewport.bounded) this.#failed = undefined;
     this.#scroller = viewport.scroller;
     this.syncScroller();
     return viewport;

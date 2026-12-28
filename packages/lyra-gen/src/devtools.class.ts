@@ -80,7 +80,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
 
   /** The generated view to inspect. */
   @property({ attribute: false }) target?: LyraGenViewElement;
-  /** Event log capacity; older entries are evicted first. */
+  /** Event log capacity, at most 100,000; older entries are evicted first. */
   @property({ attribute: false }) logCapacity = DEVTOOLS_EVENT_CAPACITY;
   private _tab: LyraGenDevtoolsTab = 'tree';
   /** The visible tab. */

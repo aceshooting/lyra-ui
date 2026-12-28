@@ -21,6 +21,7 @@ import {
   isConnectedOf,
   localNameOf,
   matchesOf,
+  nodeTypeOf,
   ownerDocumentOf,
   parentElementOf,
   shadowRootOf,
@@ -456,7 +457,7 @@ export function captureComposedFocusRepair(
   const activeElement = activeFocusFromHost(owner);
   if (!activeElement || !composedContains(owner, activeElement)) return null;
   const resolved = typeof candidate === 'function' ? candidate() : candidate;
-  if (!resolved || resolved.ownerDocument !== owner.ownerDocument) return null;
+  if (!resolved || ownerDocumentOf(resolved) !== owner.ownerDocument) return null;
   return { activeElement, candidate: resolved, document: owner.ownerDocument, owner };
 }
 
@@ -494,7 +495,7 @@ export function applyComposedFocusRepair(
   const lostWithBranch = current === null || current === ownerDocument.body || current === ownerDocument.documentElement;
   if (current !== snapshot.activeElement && !composedContains(owner, current) && !lostWithBranch) return false;
   return focusFirstAvailable(
-    candidates.filter((candidate) => candidate.ownerDocument === ownerDocument),
+    candidates.filter((candidate) => ownerDocumentOf(candidate) === ownerDocument),
     options,
   );
 }
@@ -511,7 +512,7 @@ export function repairUnavailableControlFocus(
     current !== ownerDocument.documentElement) return false;
 
   for (const candidate of fallbacks) {
-    if (!candidate?.isConnected || candidate.ownerDocument !== ownerDocument ||
+    if (!candidate || !isConnectedOf(candidate) || ownerDocumentOf(candidate) !== ownerDocument ||
       matchesOf(candidate, ':disabled')) continue;
     let branch: Element | null = candidate;
     for (let depth = 0; branch && depth <= DEFAULT_FOCUS_MAX_DEPTH; depth++) {
@@ -831,7 +832,7 @@ function traverseComposedElements(
         foundAssigned: work.foundAssigned || assigned,
         index: work.index + 1,
       });
-      if (node?.nodeType === 1 && assigned) {
+      if (node && assigned && nodeTypeOf(node) === 1) {
         schedule(node as Element, work.depth, work.ancestorsAvailable, work.scope, true);
       }
       continue;

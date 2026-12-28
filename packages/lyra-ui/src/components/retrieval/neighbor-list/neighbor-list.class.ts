@@ -73,7 +73,7 @@ import {
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
 import { requireOwnDataValue } from '../../../internal/data-descriptors.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_neighborExpand, LYRA_DEFAULT_neighborGroupHeader, LYRA_DEFAULT_neighborListEmpty, LYRA_DEFAULT_neighborListLabel, LYRA_DEFAULT_neighborRowLabel, LYRA_DEFAULT_neighborSourceChoose, LYRA_DEFAULT_neighborSourceError, LYRA_DEFAULT_neighborSourceSummary } from '../../../internal/default-strings/retrieval.generated.js';
@@ -208,7 +208,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
   /** Accessible name for the stable group when the host has no `aria-label`; falls back to the
    *  localized `neighborListLabel` default when omitted. An explicitly empty host label stays
    *  empty, and so does an explicitly empty `label`. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   private _graphSource?: NeighborListSource;
   /** Full node-neighborhood provider. Wins over rows while defined. Reassign (even the same
@@ -456,10 +456,15 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
       ? firstByRetrievalIdentity(this.rows, relationshipKey)
       : firstByRetrievalIdentity(this.rows, (row) => row?.node?.id)).map(renderableRow);
     if (!this.groupByRelation) return rows;
-    // Array.prototype.sort is spec-guaranteed stable (ES2019+) -- rows sharing a relation keep
-    // their original relative order.
-    const compare = getCollator(this.effectiveLocale).compare;
-    return rows.sort((a, b) => compare(a.relation, b.relation));
+    // Distinct spellings can compare equal. Sort the exact keys stably so each
+    // group stays contiguous and ties retain their first-seen order.
+    const groups = new Map<string, LyraNeighborRow[]>();
+    for (const row of rows) {
+      const group = groups.get(row.relation);
+      if (group) group.push(row);
+      else groups.set(row.relation, [row]);
+    }
+    return [...groups.keys()].sort(getCollator(this.effectiveLocale).compare).flatMap(key => groups.get(key)!);
   }
 
   private computeGroups(
@@ -684,14 +689,14 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${String(state.pending)}
       >${renderMissingNotice(this)}${status ? html`<p part="source-status">${status}</p>` : nothing}${failed ? html`<button part="source-retry" type="button" @click=${() => { if (current() && this.sourcePages.state === state && (this.sourceError || Boolean(state.error))) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: numberFormat.format(rows.length), total: numberFormat.format(total) })}</p>` : nothing}${rows.length ? html`<div role="list">${repeat(rows, (row) => `${this.sourceEpoch}:${row.key}`, (row, index) => {
-        const visible = row.value.label || row.value.id;
+        const visible = isNonBlankIdentity(row.value.label) ? row.value.label : row.value.id;
         const custom = normalizeLabel(row.value.accessibleLabel);
         const name = custom === undefined ? visible
           : custom.toLocaleLowerCase(this.effectiveLocale).includes(visible.toLocaleLowerCase(this.effectiveLocale)) ? custom
           : labelWithVisibleText(visible, custom);
         return html`<div part="row" role="listitem"><button part="node-label" data-row=${index} tabindex=${this.rowTabIndex(index, false, rows.length)}
           @focus=${this.onRowFocus} @keydown=${onRowKey} type="button" data-source-key=${row.key} aria-label=${name}
-          @click=${() => { if (valid() && rows.includes(row)) this.emit('lr-entity-select', { entityId: row.value.id }); }}>${row.value.label || row.value.id}</button
+          @click=${() => { if (valid() && rows.includes(row)) this.emit('lr-entity-select', { entityId: row.value.id }); }}>${visible}</button
           >${this.expandable ? html`<button part="expand-button" data-row=${index} tabindex=${this.rowTabIndex(index, true, rows.length)}
             @focus=${this.onRowFocus} @keydown=${onRowKey} type="button" aria-label=${this.localize('neighborExpand', undefined, { label: name })}
             @click=${() => { if (valid() && this.expandable && rows.includes(row)) this.emit('lr-node-expand', { nodeId: row.value.id }); }}>${expandIcon()}</button>` : nothing}</div>`;

@@ -406,7 +406,7 @@ void main() {
     return;
   }
   // A negative first length names the item of a pattern in the table after the edges.
-  vec2 dash = dangling ? vec2(4.0, 3.0)
+  vec2 dash = dangling ? vec2(4.0)
     : (flags & 4) != 0 ? vec2(-float(uItemCount + (flags >> 3)), 1.0)
     : vec2(float((flags >> 3) & 255), float((flags >> 11) & 255));
   #endif
@@ -418,7 +418,7 @@ void main() {
   vec4 nTgt = fetchTexel(uNodeTex, tgtIdx, 0);
 
   vec3 a = nSrc.xyz;
-  vec3 b = dangling ? (a + vec3(14.0, 14.0, 0.0)) : nTgt.xyz;
+  vec3 b = dangling ? (a + vec3(28.0, -28.0, 0.0)) : nTgt.xyz;
   #ifdef LISTED
   pathLoop = srcIdx == tgtIdx && !dangling;
   #else
@@ -545,7 +545,7 @@ void main() {
     : max(nTgt.w, 0.0);
   float effectiveLenPx = arrow ? max(edgeLenPx - tgtRadiusPx, 1.0) : edgeLenPx;
 
-  float strokePx = focused ? widthPx + 2.0 : selected ? max(widthPx, 3.0) : widthPx;
+  float strokePx = focused || selected || hovered ? widthPx + 2.0 : widthPx;
   float arrowLenPx = arrow ? max(7.0, strokePx * 3.0) : 0.0;
   float halfWidthPx = max(strokePx * 0.5, arrow ? arrowLenPx * 0.45 : 0.75);
 
@@ -654,11 +654,11 @@ uniform int uNodeCount;
 #ifdef FORCED_COLORS
 uniform vec4 uForeground;
 #endif
-uniform vec4 uAccent;
 uniform float uDimmedOpacity;
 uniform int uBatchSize;
 uniform int uItemCount;
 uniform int uHoverIndex;
+uniform int uFocusIndex;
 
 flat out vec4 vColor;
 
@@ -671,7 +671,11 @@ void main() {
     return;
   }
   vec4 e0 = fetchTexel(uEdgeTex, id, 0);
-  if (e0.z <= 0.0) {
+  vec4 e1 = fetchTexel(uEdgeTex, id, 1);
+  int state = int(e1.w + 0.5);
+  int item = uNodeCount + id;
+  // Selected, hovered and focused edges are wider than a line and drawn as ribbons.
+  if (e0.z <= 0.0 || (state & 5) != 0 || item == uHoverIndex || item == uFocusIndex) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
@@ -696,19 +700,11 @@ void main() {
   }
   vec4 clipEnd = aRib.x < 0.5 ? clipA : clipB;
   gl_Position = vec4(clipEnd.xy, clipEnd.z + 0.0002 * clipEnd.w, clipEnd.w);
-  vec4 e1 = fetchTexel(uEdgeTex, id, 1);
-  int state = int(e1.w + 0.5);
-  bool selected = (state & 1) != 0;
-  bool dimmed = (state & 2) != 0;
-  bool hovered = (state & 4) != 0 || (uNodeCount + id) == uHoverIndex;
   #ifdef FORCED_COLORS
-  vec3 rgb = (selected || hovered) ? uAccent.rgb : uForeground.rgb;
-  float alpha = e1.y;
+  vColor = vec4(uForeground.rgb, e1.y);
   #else
-  vec3 rgb = (selected || hovered) ? uAccent.rgb : unpackRgb24(e1.x);
-  float alpha = (dimmed && !selected && !hovered) ? e1.y * uDimmedOpacity : e1.y;
+  vColor = vec4(unpackRgb24(e1.x), (state & 2) != 0 ? e1.y * uDimmedOpacity : e1.y);
   #endif
-  vColor = vec4(rgb, alpha);
 }
 `;
 
@@ -768,11 +764,11 @@ export interface Gl2EdgeLineUniforms {
   readonly uViewProj: WebGLUniformLocation | null;
   readonly uNodeCount: WebGLUniformLocation | null;
   readonly uForeground: WebGLUniformLocation | null;
-  readonly uAccent: WebGLUniformLocation | null;
   readonly uDimmedOpacity: WebGLUniformLocation | null;
   readonly uBatchSize: WebGLUniformLocation | null;
   readonly uItemCount: WebGLUniformLocation | null;
   readonly uHoverIndex: WebGLUniformLocation | null;
+  readonly uFocusIndex: WebGLUniformLocation | null;
 }
 
 interface CompiledGl2Program {
@@ -953,10 +949,10 @@ export function compileGl2EdgeLineProgram(
     uViewProj: loc('uViewProj'),
     uNodeCount: loc('uNodeCount'),
     uForeground: forcedColors ? loc('uForeground') : null,
-    uAccent: loc('uAccent'),
     uDimmedOpacity: forcedColors ? null : loc('uDimmedOpacity'),
     uBatchSize: loc('uBatchSize'),
     uItemCount: loc('uItemCount'),
     uHoverIndex: loc('uHoverIndex'),
+    uFocusIndex: loc('uFocusIndex'),
   }));
 }

@@ -190,7 +190,8 @@ export class EditorDocumentPanels {
     const recover = () => this.tools.recoverLostFocus(focusTargets, () => this.documentPanel === 'review' && generation === this.panelGeneration);
     if (!result.ok) { this.doc.reportEditRefusal(result.code); recover(); return; }
     this.doc.clearEditError();
-    this.reviewText = '';
+    // Only the comment that was sent is done; other actions, and text typed since, leave the draft.
+    if (typeof action !== 'string' && (action.type === 'add-comment' || action.type === 'reply-comment') && this.reviewText === action.text) this.reviewText = '';
     recover();
     // Public execution already refreshed the report, including changes with an unchanged snapshot.
   }

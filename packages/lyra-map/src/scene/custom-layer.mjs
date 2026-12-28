@@ -76,7 +76,7 @@ export function createSceneLayer(map, layer, host) {
   if (!canvas || typeof canvas.addEventListener !== 'function' || typeof canvas.removeEventListener !== 'function') fail();
   const nativeId = `scene-layer-${++sequence}`, owner = new AbortController(), roots = new Map(), listeners = [];
   let disposed = false, lost = false, awaitingStyle = false, waiting = false, failed = false, visible = true;
-  let viewRevision = 1, requestRevision = 0, request, instance, layout, interaction = Object.freeze({});
+  let viewRevision = 1, requestRevision = 0, request, instance, instanceSignal, layout, interaction = Object.freeze({});
 
   function notify(state, code) {
     if (disposed) return;
@@ -109,7 +109,7 @@ export function createSceneLayer(map, layer, host) {
     return { width: canvas.width / requested, height: canvas.height / requested, ratio: requested };
   }
   /** A native removal the layer did not request (a style swap without invalidation) retires the instance. */
-  const installed = () => { try { return map.getLayer(nativeId) !== undefined; } catch { return false; } };
+  const installed = () => { try { return !instanceSignal?.aborted && map.getLayer(nativeId) !== undefined; } catch { return false; } };
   /** Only a completed lookup establishes absence. */
   const absent = layerId => { try { return map.getLayer(layerId) === undefined; } catch { return false; } };
   const lifetime = createLayerLifetime(map, {
@@ -157,7 +157,7 @@ export function createSceneLayer(map, layer, host) {
       create(context) {
         const result = create(context);
         if (request === value) {
-          instance = result;
+          instance = result; instanceSignal = context.signal;
           if (typeof result?.setInteraction === 'function' && (interaction.hoveredId !== undefined || interaction.focusedId !== undefined)) {
             try { result.setInteraction(interaction); } catch { /* Isolate layer interaction callbacks. */ }
           }

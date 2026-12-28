@@ -1,5 +1,7 @@
-import { expect, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
+import '../../lr-chart.js';
+import type { LyraChart } from './chart.class.js';
 import { ChartSyncController } from './chart-sync.js';
 
 interface Stage { readonly host: HTMLElement; readonly container: HTMLElement; readonly mark: HTMLElement }
@@ -111,4 +113,27 @@ describe('chart synchronization boundaries', () => {
     blur(other.host);
     expect(cued(owner)).to.equal(0);
   });
+});
+
+it('shares every bar that sampling="none" draws, in both directions', async () => {
+  const [full, plain] = await Promise.all([2, 1000].map(async (maxRecords) => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="bar" sampling="none" without-animation sync-group="all-marks" max-records=${maxRecords}
+      style="inline-size:320px;block-size:200px" .labels=${['A', 'B', 'C']} .datasets=${[{ label: 'S', data: [1, 2, 3] }]}></lr-chart>`);
+    const internals = el as unknown as { chartSync: { enabled: boolean } };
+    await waitUntil(() => el.chart !== undefined && internals.chartSync.enabled, 'chart joins its group', { timeout: 5000 });
+    return el;
+  }));
+  const cue = (el: LyraChart) => el.shadowRoot!.querySelector('[part="sync-crosshair"]') !== null;
+  for (const [source, peer] of [[full!, plain!], [plain!, full!]] as const) {
+    const chart = source.chart as unknown as { getElementsAtEventForMode(): unknown };
+    const query = chart.getElementsAtEventForMode;
+    chart.getElementsAtEventForMode = () => [{ datasetIndex: 0, index: 1 }];
+    const { onSyncPointerMove } = (source as unknown as { interaction: { onSyncPointerMove(event: PointerEvent): void } }).interaction;
+    try {
+      onSyncPointerMove(new PointerEvent('pointermove'));
+      await waitUntil(() => cue(source) && cue(peer), 'both charts mark the category');
+    } finally { chart.getElementsAtEventForMode = query; }
+    (source as unknown as { chartSync: { clear(): void } }).chartSync.clear();
+    await waitUntil(() => !cue(source) && !cue(peer), 'the mark is gone');
+  }
 });

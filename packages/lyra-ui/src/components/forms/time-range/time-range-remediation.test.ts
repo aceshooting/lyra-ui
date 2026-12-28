@@ -131,7 +131,6 @@ it('time-range keeps a non-finite end at the domain end instead of left of its s
   const el = await fixture<LyraTimeRange>(html`<lr-time-range min="0" max="100" start="80" end="not-a-number"></lr-time-range>`);
   const part = (name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
   expect(part('handle-end').style.insetInlineStart).to.equal('100%');
-  expect(part('handle-end').hasAttribute('data-at-domain-end')).to.equal(true);
   expect(part('range').style.inlineSize).to.equal('20%');
 });
 
@@ -211,3 +210,37 @@ it('time-range paints track, range and handles with system colours under forced 
     await setForcedColors('none');
   }
 });
+
+for (const dir of ['ltr', 'rtl']) {
+  it(`time-range moves each handle with its value and keeps the hit area inside (${dir})`, async () => {
+    const el = await fixture<LyraTimeRange>(html`<lr-time-range dir=${dir} style="inline-size: 320px; --lr-transition-interactive: none" min="0" max="100" start="0" end="100"></lr-time-range>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const measure = (name: string): { center: number; before: number; after: number } => {
+      const handle = el.shadowRoot!.querySelector<HTMLElement>(`[part="handle-${name}"]`)!;
+      const box = handle.getBoundingClientRect();
+      const track = base.getBoundingClientRect();
+      const hit = getComputedStyle(handle, '::before');
+      const size = parseFloat(hit.width);
+      const offset = parseFloat(hit.left) + new DOMMatrix(hit.transform).e + handle.clientLeft;
+      const left = box.left + offset - track.left;
+      const right = track.right - (box.left + offset + size);
+      const center = box.left + box.width / 2 - track.left;
+      return dir === 'rtl' ? { center: track.width - center, before: right, after: left } : { center, before: left, after: right };
+    };
+    for (const [name, values] of [['start', [0, 1, 2, 50, 99, 100]], ['end', [100, 99, 98, 50, 1, 0]]] as const) {
+      el.start = 0; el.end = 100;
+      const centers: number[] = [];
+      for (const value of values) {
+        if (name === 'start') el.start = value; else el.end = value;
+        await el.updateComplete;
+        const { center, before, after } = measure(name);
+        centers.push(center);
+        expect(Math.min(before, after), `${name} ${value}: hit area`).to.be.at.least(-0.5);
+      }
+      const ordered = [...centers].sort((a, b) => (name === 'start' ? a - b : b - a));
+      expect(centers, name).to.deep.equal(ordered);
+      expect(Math.abs(centers[1]! - centers[0]!), `${name}: first step`).to.be.closeTo(3.06, 0.3);
+      expect(centers[3], `${name}: middle`).to.be.closeTo(160, 0.5);
+    }
+  });
+}

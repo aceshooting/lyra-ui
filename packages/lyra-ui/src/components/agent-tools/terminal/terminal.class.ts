@@ -24,6 +24,7 @@ import {
   readOwnDataValue,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import {
   snapshotLyraHighlightAnchorKind,
   snapshotLyraHighlights,
@@ -133,9 +134,9 @@ function readLineRangeAnchor(
   return { start, end: start };
 }
 
-/** Resolves a scalar column without allocating a character array. */
-function columnOffset(text: string, column: number): number {
-  let offset = 0;
+/** Resolves a scalar column, counted from the offset `from`, without allocating a character array. */
+function columnOffset(text: string, column: number, from = 0): number {
+  let offset = from;
   for (let index = 0; index < column && offset < text.length; index++) offset += text.codePointAt(offset)! > 0xffff ? 2 : 1;
   return offset;
 }
@@ -362,21 +363,18 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Accessible name for the nested `role="log"`; a non-empty host `aria-label` is forwarded,
    *  while an empty value falls back to the localized terminal-purpose label. */
   @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';
-  private _highlights: readonly LyraHighlight[] = snapshotLyraHighlights([]);
-  /** Last caller-assigned array: a parent re-committing the same binding is not a change. */
-  private lastHighlightsInput: unknown = this._highlights;
+  // Keeps the newest assignment when reading an older one runs a computed `id`.
+  private readonly highlightsStore = new SnapshotProperty<readonly LyraHighlight[]>(
+    snapshotLyraHighlights([]), snapshotLyraHighlights,
+  );
   /** Line-range highlights keyed by stable id. Empty/blank ids and highlights with a missing,
    *  malformed, or non-discriminated anchor are omitted (`snapshotLyraHighlights`) before
    *  duplicates normalize first-wins for range ownership, activation, and anchor lookup.
    * @default [] */
   @property({ attribute: false })
-  get highlights(): readonly LyraHighlight[] { return this._highlights; }
+  get highlights(): readonly LyraHighlight[] { return this.highlightsStore.read(); }
   set highlights(value: readonly LyraHighlight[]) {
-    if (value === this._highlights || value === this.lastHighlightsInput) return;
-    this.lastHighlightsInput = value;
-    const previous = this._highlights;
-    this._highlights = snapshotLyraHighlights(value);
-    this.requestUpdate('highlights', previous);
+    this.highlightsStore.assign(this, 'highlights', value);
   }
   /** Id of the highlight currently marked active; set when a highlight is activated. */
   @property({ attribute: false }) activeHighlightId: string | null = null;
@@ -466,6 +464,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** `false` once `recomputeSearchMatches()` hits `MAX_SEARCH_MATCHES` -- marks `searchMatches`
    *  as a truthful lower bound rather than the true total. */
   private searchMatchCountExact = true;
+  private searchMatchLocale = '';
   private searchActiveIndex = -1;
 
   override connectedCallback(): void {
@@ -596,7 +595,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
       line.columns = this.column;
     }
     const start = this.column === line.columns ? line.text.length : columnOffset(line.text, this.column);
-    const end = this.column + accepted >= line.columns ? line.text.length : columnOffset(line.text, this.column + accepted);
+    const end = this.column + accepted >= line.columns ? line.text.length : columnOffset(line.text, accepted, start);
     replaceLineText(line, start, end, text.slice(0, offset), styles);
     line.columns = Math.max(line.columns, this.column + accepted);
     this.retainedCellCount += line.text.length - before;
@@ -689,11 +688,14 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    *  commit-order primitive for code that mixes replacement with same-turn `write()`/`clear()`. */
   replace(content: string): void {
     this.content = typeof content === 'string' ? content : String(content);
-    this.commitPendingContent();
+    this.commitContent();
   }
 
   private commitPendingContent(): void {
-    if (this.appliedContent === this.content) return;
+    if (this.appliedContent !== this.content) this.commitContent();
+  }
+
+  private commitContent(): void {
     const previousSearch = this.searchState();
     this.cancelPendingAnnouncement();
     this.resetBuffer();
@@ -757,9 +759,14 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.scanSearchMatches(0);
   }
 
-  /** Re-scans only the lines a write touched; a capped previous scan needs a full one. */
+  /** Re-scans only the lines a write touched. A capped previous scan needs a full one, unless every
+   *  match it kept lies in lines the write left alone. */
   private refreshSearchMatchesFrom(startNumber: number): void {
     const first = this.buffer[0]?.number;
+    if (
+      !this.searchMatchCountExact && first !== undefined && this.searchMatchLocale === this.effectiveLocale
+      && this.searchMatches[0]!.lineNumber >= first && this.searchMatches.at(-1)!.lineNumber < startNumber
+    ) return;
     if (!this.searchMatchCountExact || first === undefined) {
       this.recomputeSearchMatches();
       return;
@@ -771,6 +778,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   }
 
   private scanSearchMatches(fromIndex: number): void {
+    this.searchMatchLocale = this.effectiveLocale;
     const needle = this.searchQuery.toLocaleLowerCase(this.effectiveLocale);
     for (let index = fromIndex; index < this.buffer.length; index += 1) {
       const line = this.buffer[index]!; // safe: index < buffer.length
@@ -902,19 +910,22 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     const minLine = this.lines[0]!.number;
     const maxLine = this.lines[this.lines.length - 1]!.number;
     const lineCount = this.lines.length;
+    // Every line before this one is claimed.
+    let firstOpen = minLine;
     for (const highlight of highlights) {
       // Every buffered line is already claimed, so no later highlight can win one.
       if (perLine.size === lineCount) break;
       if (snapshotLyraHighlightAnchorKind(highlight) !== 'line-range') continue;
       const range = readLineRangeAnchor(highlight.anchor, true);
       if (!range) continue;
-      const start = Math.max(range.start, minLine);
+      const start = Math.max(range.start, firstOpen);
       const end = Math.min(range.end, maxLine);
       for (let lineNumber = start; lineNumber <= end; lineNumber++) {
         if (perLine.has(lineNumber)) continue;
         perLine.set(lineNumber, highlight);
         if (!owners.has(highlight)) owners.set(highlight, lineNumber);
       }
+      while (perLine.has(firstOpen)) firstOpen++;
     }
     return { perLine, owners };
   }

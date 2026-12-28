@@ -465,8 +465,7 @@ For an application that deliberately registers every server-supported tag,
 `@aceshooting/lyra-ui/ssr/all.js` provides the full server registration set. Property bindings
 cannot be serialized in the fallback tier, remote content remains client-only, and
 layout/observer/canvas/media work begins after hydration. `getLyraSsrMode()` and
-`diagnoseLyraHydration()` expose the declared tier and live readiness diagnostics; optional-peer
-components still need their granular registration import.
+`diagnoseLyraHydration()` expose the declared tier and live readiness diagnostics.
 
 ## Component status and deprecation
 

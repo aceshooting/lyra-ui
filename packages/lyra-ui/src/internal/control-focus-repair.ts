@@ -17,9 +17,10 @@ export interface ControlFocusRepairOptions {
 /**
  * Keeps keyboard focus inside a host whose focused shadow `<button>` ends an update disabled or
  * removed (a pager reaching its last page, a zoom button reaching its limit). The focused button is
- * read before each render; after it, focus moves to the first available of the button's own
- * sibling buttons (same parent) and then `extra(control)`, but only while focus has actually
- * fallen out of place (see `repairUnavailableControlFocus()`).
+ * read before each render; after it, focus moves to the first available of the button itself (a
+ * render that only moved it drops its focus), its own sibling buttons (same parent) and then
+ * `extra(control)`, but only while focus has actually fallen out of place (see
+ * `repairUnavailableControlFocus()`).
  */
 export class ControlFocusRepairController implements ReactiveController {
   private focused?: HTMLElement;
@@ -50,7 +51,8 @@ export class ControlFocusRepairController implements ReactiveController {
     const siblings = parent && this.options.siblings !== false
       ? [...parent.children].filter((child): child is HTMLElement => child.localName === 'button' && isHtmlElement(child))
       : [];
-    repairUnavailableControlFocus(control, [...siblings, ...this.extra(control)]);
+    // A keyed list that moved the button dropped its focus: the button itself comes first.
+    repairUnavailableControlFocus(control, [control, ...siblings, ...this.extra(control)]);
   }
 }
 

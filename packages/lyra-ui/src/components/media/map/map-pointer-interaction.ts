@@ -44,7 +44,12 @@ export class MapPointerInteraction {
   hoverReadoutDescribed = false;
   coordinateWriting = false;
   readonly pickGuard = new VetoWriteGuard();
-  interactions: readonly AppliedMapInteraction[] = [];
+  #interactions: readonly AppliedMapInteraction[] = [];
+  get interactions(): readonly AppliedMapInteraction[] { return this.#interactions; }
+  set interactions(rules: readonly AppliedMapInteraction[]) {
+    this.#interactions = rules;
+    this.clearLookupCache();
+  }
   /** Cached per-layer lookup owned by the lazy hit-test engine. */
   lookupCache?: unknown;
   generation = 0;
@@ -77,7 +82,7 @@ export class MapPointerInteraction {
     } catch { if (this.session.map === map && generation === this.generation) this.cursor.clear(); }
   }
 
-  /** Releases cached references to committed layer collections during map disposal. */
+  /** Releases cached references to committed layer collections on rule replacement and map disposal. */
   clearLookupCache(): void {
     this.lookupCache = undefined;
   }

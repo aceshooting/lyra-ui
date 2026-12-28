@@ -616,17 +616,19 @@ export function lastCompound(selector) {
   return compounds.at(-1) ?? '';
 }
 
-export function partSelectorMatches(compound, partName) {
+/** `value` is the element's whole `part` attribute, which `[part='x']` has to equal. */
+export function partSelectorMatches(compound, partName, value = partName) {
   // A selector can guard a local part (`[part="x"]`) or an exposed part on a
   // composed child (`lr-virtual-list::part(x)`). The latter still styles the
   // interactive box represented by this component's public part contract; it
   // must not be treated like an unrelated pseudo-element such as `::before`.
-  const escaped = partName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = escape(partName);
   if (compound.includes('::')) {
     // `::part(x)::before` sizes generated content, not the part's own box.
     return new RegExp(`::part\\(\\s*${escaped}\\s*\\)(?!.*(?:::|:(?:before|after|first-line|first-letter)\\b))`, 's').test(compound);
   }
-  const re = new RegExp(`\\[part(?:~=|=)(['"])${escaped}\\1\\]`);
+  const re = new RegExp(`\\[part(?:~=(['"])${escaped}\\1|=(['"])${escape(value)}\\2)\\]`);
   return re.test(compound);
 }
 
@@ -823,12 +825,12 @@ function attributeSelectorMatches(compound, candidate) {
   return { unconditional: match[3] === '' };
 }
 
-function guardResultForPart(styleSources, partName, candidate) {
+function guardResultForPart(styleSources, partName, candidate, value) {
   const blocks = [];
   for (const css of styleSources) {
     for (const block of parseRuleBlocks(css)) {
       const selectors = splitTopLevel(block.selector, /,/g);
-      const partMatch = selectors.some((selector) => partSelectorMatches(lastCompound(selector), partName));
+      const partMatch = selectors.some((selector) => partSelectorMatches(lastCompound(selector), partName, value));
       const attributeMatches = selectors.map((selector) => attributeSelectorMatches(selector.trim(), candidate)).filter(Boolean);
       if (partMatch || attributeMatches.length) {
         // State-only attribute rules can invalidate a floor, but cannot establish
@@ -1080,7 +1082,7 @@ export function checkStaticHitAreaFixture(
     // never matches, and demanding a sized rule per state token would penalise that.
     for (const group of candidate.partNames) {
       const shown = group.join(' ');
-      const guards = group.map((partName) => ({ partName, guard: guardResultForPart(styleSources, partName, candidate) }));
+      const guards = group.map((partName) => ({ partName, guard: guardResultForPart(styleSources, partName, candidate, shown) }));
       const satisfied = guards.find(({ guard }) => guard.found && guard.sawInline && guard.sawBlock);
       if (satisfied) {
         // The tokens share one element, so a rule on any of them can undercut the floor another set.

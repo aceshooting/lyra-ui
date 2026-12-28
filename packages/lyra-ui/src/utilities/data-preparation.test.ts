@@ -579,6 +579,19 @@ describe('preparation yielding and late aborts', () => {
     await rejects(prepareLyraSeriesData(series({ revision: 'r', count: 1, read: async () => [] })), /range response/);
   });
 
+  it('drops ordinary samples of every series before the lowest or highest of one', async () => {
+    const rows = [[1, 0, 3, 2], [1, 2, 3, 4]];
+    for (const order of [rows, [...rows].reverse()]) {
+      const result = await prepareLyraSeriesData(
+        order.map((ys, index) => ({ id: `s${index}`, label: '', input: indexed(4, (i) => ({ x: i, y: ys[i]! })).input })),
+        { maxTotalEntries: 7 },
+      );
+      expect(countPreparedSeriesEntries(result)).to.equal(7);
+      const mixed = result.series[order.indexOf(rows[0]!)]!;
+      expect(mixed.samples.map(({ y }) => y)).to.deep.equal([1, 0, 3, 2]);
+    }
+  });
+
   it('carries a gap onto the next retained sample when thinning to a total budget', async () => {
     for (const missing of [(i: number) => i % 4 === 1, (i: number) => i === 2, (i: number) => i === 5]) {
       const source = indexed(12, (i) => ({ x: i, y: missing(i) ? Number.NaN : i }));

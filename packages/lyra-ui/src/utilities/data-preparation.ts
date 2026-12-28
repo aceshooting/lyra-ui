@@ -325,8 +325,9 @@ function seriesEntryCount(samples: readonly LyraSeriesSample[]): number {
   return total;
 }
 
-/** Drops every second sample. The endpoints always stay; the lowest and highest sample stay as long as the budget allows. */
-function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntries: number): readonly LyraSeriesSample[] {
+/** Drops every second sample. The endpoints always stay. The lowest and highest sample go last, and only with
+ *  `dropExtremes`; without it the result can stay above the target. */
+function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntries: number, dropExtremes: boolean): readonly LyraSeriesSample[] {
   let current = samples;
   let low = samples[0], high = samples[0];
   for (const sample of samples) {
@@ -355,7 +356,10 @@ function thinSamplesForBudget(samples: readonly LyraSeriesSample[], targetEntrie
     }
     spare = next.length < current.length ? -1
       : next.findIndex((sample, i) => i > 0 && i < next.length - 1 && !extremes.has(sample.sourceIndex));
-    if (next.length === current.length && spare < 0) extremes = new Set();
+    if (next.length === current.length && spare < 0) {
+      if (!dropExtremes) break;
+      extremes = new Set();
+    }
     current = next;
   }
   return Object.freeze(current);
@@ -476,24 +480,34 @@ export async function prepareLyraSeriesData(
   }
   if (totalBudget !== undefined) {
     let totalEntries = countPreparedSeriesEntries({ series: prepared });
+    // A series gives up its lowest or highest sample only once no series has another one to drop.
+    const onlyExtremesLeft = new Set<number>();
+    let dropExtremes = false;
     while (totalEntries > totalBudget) {
       let widestIndex = -1;
       let widestEntries = 0;
       for (let i = 0; i < prepared.length; i++) {
         const s = prepared[i]!;
-        if (s.samples.length <= 2) continue;
+        if (s.samples.length <= 2 || (!dropExtremes && onlyExtremesLeft.has(i))) continue;
         const count = seriesEntryCount(s.samples);
         if (count > widestEntries) {
           widestEntries = count;
           widestIndex = i;
         }
       }
-      if (widestIndex < 0) break;
+      if (widestIndex < 0) {
+        if (dropExtremes) break;
+        dropExtremes = true;
+        continue;
+      }
       const target = prepared[widestIndex]!;
       const excess = totalEntries - totalBudget;
-      const thinned = thinSamplesForBudget(target.samples, Math.max(2, widestEntries - excess));
+      const targetEntries = Math.max(2, widestEntries - excess);
+      const thinned = thinSamplesForBudget(target.samples, targetEntries, dropExtremes);
+      const thinnedEntries = seriesEntryCount(thinned);
+      if (thinnedEntries > targetEntries) onlyExtremesLeft.add(widestIndex);
       prepared[widestIndex] = Object.freeze({ ...target, samples: thinned });
-      totalEntries = countPreparedSeriesEntries({ series: prepared });
+      totalEntries += thinnedEntries - widestEntries;
     }
   }
   for (const source of sources.values()) current(source, state.signal);

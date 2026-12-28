@@ -220,10 +220,11 @@ export class DataGridEditingBridge<Row> {
       requestRender: () => this.services.requestRender(),
       sourceRows: () => this.hooks.sourceRows(),
       setData: (rows) => this.hooks.setData(rows),
-      rowIdentity: (row) => this.model.rowIdentity(row),
+      rowIdentity: (row, rowKey) => this.model.rowIdentity(row, rowKey),
       flatRootRow: (key) => (this.host.childRows ? undefined : (this.model.sourceProjection().byKey.get(key) ?? null)),
       transferRowIdentity: (previous, next) => this.model.transferRowIdentity(previous, next),
       displayItemAt: (position) => this.model.displayItemAt(position),
+      displayPositionOf: (cell) => this.cells.displayPositionOf(cell),
       displayCount: () => this.model.displayCount,
       displayVersion: () => this.model.displayVersion,
       displayRowPosition: (key) =>

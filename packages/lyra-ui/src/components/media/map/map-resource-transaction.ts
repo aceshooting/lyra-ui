@@ -40,10 +40,15 @@ export class MapResourceTransaction {
     const host = this.host;
     const map = this.session.map, provider = host.imageProvider;
     if (!map) return;
+    const { view } = this.session;
     const apply = (runtime: NonNullable<typeof loadMapOwnedFeatureRuntime.loaded>): void => {
       if (this.session.map !== map || !host.isConnected || host.imageProvider !== provider) return;
       if (typeof provider !== 'function' && !this.ownedFeatures) return;
-      (this.ownedFeatures ??= new runtime.MapOwnedFeatures()).configureImageProvider(map, provider, host);
+      (this.ownedFeatures ??= new runtime.MapOwnedFeatures()).configureImageProvider(map, provider, host, () => {
+        if (this.session.map !== map || !host.isConnected || host.imageProvider !== provider || view.imageBudgetIssue) return;
+        view.imageBudgetIssue = true;
+        view.announcements.announcePolite(view.localize('imageViewerFailedToLoad'));
+      });
     };
     const runtime = loadMapOwnedFeatureRuntime.loaded;
     if (runtime) { apply(runtime); return; }

@@ -173,10 +173,10 @@ export const styles: CSSResultGroup = [css`
     color: var(--lr-period-picker-pressed-color, var(--lr-color-brand));
     font-weight: var(--lr-font-weight-semibold);
   }
-  :where([part~='granularity-pressed']):hover {
+  :where([part~='granularity-pressed']):hover:not(:disabled) {
     background: var(--lr-period-picker-hover-bg, ${hoverFill('var(--lr-period-picker-pressed-bg, var(--lr-color-brand-quiet))')});
   }
-  :where([part~='granularity-pressed']):active {
+  :where([part~='granularity-pressed']):active:not(:disabled) {
     background: ${activeFill('var(--lr-period-picker-hover-bg, var(--lr-period-picker-pressed-bg, var(--lr-color-brand-quiet)))')};
   }
 

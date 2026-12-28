@@ -1,3 +1,4 @@
+import { createInputMemo } from '../../../internal/input-memo.js';
 import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraPageSource } from '../../../data-sources.js';
@@ -11,6 +12,7 @@ import {
 } from '../../../internal/source-paging.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { syncInputLimit } from '../../../internal/input-limit-announcement.js';
 import {
   collectionSupport,
@@ -46,7 +48,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraChatThread, ThreadListGrouping } from './thread-list-types.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import {
   ThreadListModelCache,
@@ -661,7 +663,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   /** Accessible name for the list region. Optional. Omitting it localizes the default
    *  `threadListLabel` message; an explicit empty string renders no visible/accessible label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Reports a failed thread-list load. While set, the built-in failed-load state replaces the
    *  virtual list/empty state; `error` beats the built-in empty state. */
@@ -669,7 +671,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   /** Failed-load heading override. Omitted localizes `<lr-table>`'s own `tableLoadFailed`
    *  default. */
-  @property({ attribute: 'error-heading' }) errorHeading?: string;
+  @property({ attribute: 'error-heading', converter: optionalStringConverter }) errorHeading?: string;
 
   /** Failed-load supporting copy. */
   @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
@@ -731,8 +733,12 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     return Array.isArray(this.collapsedGroupIds) ? this.collapsedGroupIds : NO_STRINGS;
   }
 
+  private readonly normalizeRowActions = createInputMemo((source: readonly ThreadRowAction[]) =>
+    [...new Set(source)].filter(action => action === 'pin' || action === 'archive' || action === 'delete'),
+  );
+
   private get safeRowActions(): readonly ThreadRowAction[] {
-    return Array.isArray(this.rowActions) ? this.rowActions : NO_ROW_ACTIONS;
+    return Array.isArray(this.rowActions) ? this.normalizeRowActions(this.rowActions) : NO_ROW_ACTIONS;
   }
 
   /** @internal */
@@ -1068,13 +1074,13 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   }
 
   private canUseThread(thread: LyraChatThread): boolean {
-    return (
-      !(this.sourceMode || this.sourcePages.sourceRowIdentities.has(thread)) ||
-      (this.sourceMode && !this.sourceBlocked && this.sourcePages.sourceRows.includes(thread))
-    );
+    if (!this.isConnected || this.error || this.sourceBlocked) return false;
+    if (this.sourceMode !== this.sourcePages.sourceRowIdentities.has(thread)) return false;
+    return this.model().items.some(item => item.kind === 'thread' && item.thread === thread);
   }
 
   private canUseGroup(item: ThreadListGroupItem): boolean {
+    if (!this.isConnected || this.error) return false;
     if (this.sourceMode) return !this.sourceBlocked && this.model().items.includes(item);
     // Array mode rebuilds its items whenever an input changes, so the group is matched by id.
     return (
@@ -1199,11 +1205,15 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   private announceMatchCount(count: number): void {
     if (this.searchText.trim() === '') return;
-    this.liveRegion?.announce(
+    announceVia(
+      this.liveRegion,
+      this.inputLimitAnnouncements,
       this.localize('threadListMatchAnnounce', undefined, {
         count: getNumberFormat(this.effectiveLocale).format(count),
         pluralCount: count,
       }),
+      'polite',
+      {},
     );
   }
 
@@ -1261,6 +1271,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     if (
       event.target !== event.currentTarget ||
       !this.canUseThread(thread) ||
+      this.withoutRename ||
       typeof label !== 'string'
     ) {
       return;
@@ -1269,17 +1280,17 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   };
 
   private readonly onRowPin = (thread: LyraChatThread): void => {
-    if (!this.canUseThread(thread)) return;
+    if (!this.canUseThread(thread) || !this.safeRowActions.includes('pin')) return;
     this.emit('lr-thread-pin', { conversationId: thread.id, pinned: !thread.pinned });
   };
 
   private readonly onRowArchive = (thread: LyraChatThread): void => {
-    if (!this.canUseThread(thread)) return;
+    if (!this.canUseThread(thread) || !this.safeRowActions.includes('archive')) return;
     this.emit('lr-thread-archive', { conversationId: thread.id, archived: !thread.archived });
   };
 
   private readonly onRowDelete = (thread: LyraChatThread): void => {
-    if (!this.canUseThread(thread)) return;
+    if (!this.canUseThread(thread) || !this.safeRowActions.includes('delete')) return;
     this.emit('lr-thread-delete', { conversationId: thread.id });
   };
 

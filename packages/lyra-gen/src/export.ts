@@ -48,6 +48,8 @@ export interface DashboardTemplateExport { readonly code: string; readonly impor
 const structuralTags = new Set(['div', 'span', 'p', 'section', 'article', 'header', 'footer', 'h1', 'h2', 'h3', 'ul', 'ol', 'li']);
 const customTagPattern = /^lr-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const consumerElementTagPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
+/** Names with a hyphen that HTML keeps for itself, so `customElements.define()` refuses them. */
+const reservedElementTags = new Set(['annotation-xml', 'color-profile', 'font-face', 'font-face-src', 'font-face-uri', 'font-face-format', 'font-face-name', 'missing-glyph']);
 const domSinkProperty = /^(?:on|innerHTML$|outerHTML$|textContent$|srcdoc$)/i;
 const secretKeyPattern = /(?:password|credential|secret|authorization|cookie)/i;
 /** Words that make a key with "token" in it a measure or a tokenizer instead of a credential. */
@@ -197,7 +199,7 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     return { ok: false, diagnostics: [{ code: 'export.contract', path: '', message: 'Unsupported export format.', severity: 'error' }] };
   }
   if (policy.elementTag !== undefined) {
-    if (format !== 'lit' || !consumerElementTagPattern.test(policy.elementTag) || policy.elementTag.startsWith('lr-')) {
+    if (format !== 'lit' || !consumerElementTagPattern.test(policy.elementTag) || policy.elementTag.startsWith('lr-') || reservedElementTags.has(policy.elementTag)) {
       return { ok: false, diagnostics: [{ code: 'export.contract', path: '', message: 'Invalid custom element tag for runnable Lit export.', severity: 'error' }] };
     }
   }

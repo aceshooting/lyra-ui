@@ -1304,6 +1304,30 @@ describe('applied preset readback', () => {
     );
   });
 
+  it('forgets the applied preset when other code writes another value', async () => {
+    const el = await openedInput();
+    presetButtons(el)[0]!.click();
+    const { value } = el;
+    el.value = value;
+    expect(el.appliedPreset, 'the same value keeps it').to.equal(PRESETS[0]);
+    el.value = '2026-09-01/2026-09-30';
+    expect(el.appliedPreset).to.equal(undefined);
+    el.value = value;
+    expect(el.appliedPreset, 'nobody picked it again').to.equal(undefined);
+  });
+
+  it('keeps the value that an input listener writes while a preset commits', async () => {
+    const el = await openedInput();
+    const changes: string[] = [];
+    el.addEventListener('input', () => { el.value = '2026-09-01/2026-09-30'; }, { once: true });
+    el.addEventListener('lr-change', event => { changes.push(event.detail.value); });
+    presetButtons(el)[0]!.click();
+    expect(el.value).to.equal('2026-09-01/2026-09-30');
+    expect(el.appliedPreset).to.equal(undefined);
+    expect(changes.length).to.equal(1);
+    expect(changes[0]).not.to.equal(el.value);
+  });
+
   it('clears the applied preset when the owning form resets', async () => {
     const form = await fixture<HTMLFormElement>(
       html`<form><lr-date-input mode="range" name="period"></lr-date-input></form>`,

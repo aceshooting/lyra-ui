@@ -2,6 +2,7 @@ import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/loca
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-heatmap.js';
 import type { LyraHeatmap } from '../../lr-heatmap.js';
+import type { LyraHeatmapMatrixSource } from './heatmap-matrix-source.js';
 
 for (const dimension of ['width', 'height'] as const) {
   it(`rejects an externally cleared canvas ${dimension} and repaints after a theme refresh`, async () => {
@@ -146,4 +147,48 @@ describe('csv decimal mark', () => {
     expect(element.exportData('csv', { delimiter: 'auto' })).to.equal('row;column;value\r\nRow;Column;1234,5');
     expect(element.exportData('csv', { decimal: ',' })).to.equal('row,column,value\r\nRow,Column,"1234,5"');
   });
+});
+
+const painted = (el: LyraHeatmap): boolean => {
+  const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+  return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value !== 0);
+};
+const oneCell = (rows: number): LyraHeatmapMatrixSource => ({
+  revision: 1, rowCount: rows, columnCount: 1, domain: { min: 0, max: 1 },
+  query: ({ rowStart, rowEnd, columnStart, columnEnd }) => [{ rowStart, rowEnd, columnStart, columnEnd, count: 1, validCount: 1, min: 1, max: 1, sum: 1 }],
+  getCell: () => ({ value: 1, rowLabel: 'Row', columnLabel: 'Column' }),
+});
+
+it('clears the picture of the previous source when the next one is empty', async () => {
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="inline-size: 200px; block-size: 300px" .matrixSource=${oneCell(1)}></lr-heatmap>`);
+  await waitUntil(() => el.exportData('png').startsWith('data:image/png'));
+  expect(painted(el)).to.equal(true);
+  el.matrixSource = oneCell(0);
+  await el.updateComplete;
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false');
+  expect([painted(el), el.exportData('png')]).to.deep.equal([false, '']);
+});
+
+it('repaints the canvas that a moved or hidden legend creates anew', async () => {
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="inline-size: 300px; block-size: 300px"
+    .data=${{ kind: 'matrix', rowLabels: ['a'], colLabels: ['b', 'c'], values: [[1, 2]] }}></lr-heatmap>`);
+  await waitUntil(() => el.exportData('png').startsWith('data:image/png'));
+  for (const change of [{ legendPlacement: 'top' }, { withoutLegend: true }, { withoutLegend: false }, { legendPlacement: 'bottom' }] as const) {
+    Object.assign(el, change);
+    await el.updateComplete;
+    expect([painted(el), el.exportData('png') !== ''], JSON.stringify(change)).to.deep.equal([true, true]);
+  }
+});
+
+it('proposes no row or column of the plain data while a matrix source is shown', async () => {
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap multiple .data=${{ kind: 'matrix', rowLabels: ['a'], colLabels: ['b', 'c'], values: [[1, 2]] }}></lr-heatmap>`);
+  let proposals = 0;
+  el.addEventListener('lr-selection-change', () => { proposals++; });
+  el.toggleRowSelection(0);
+  expect(proposals).to.equal(1);
+  el.matrixSource = oneCell(1);
+  await waitUntil(() => el.exportData('png') !== '');
+  el.toggleRowSelection(0);
+  el.toggleColumnSelection(1);
+  expect(proposals).to.equal(1);
 });

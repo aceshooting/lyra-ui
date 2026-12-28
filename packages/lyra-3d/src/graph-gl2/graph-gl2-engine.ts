@@ -300,8 +300,8 @@ interface Gl2GpuState {
   edgeLineProgram: BoundGl2Program<Gl2EdgeLineUniforms>;
   nodeForcedProgram: BoundGl2Program<Gl2NodeUniforms> | null;
   nodePickProgram: BoundGl2Program<Gl2NodePickUniforms> | null;
-  /** The self-loops, as a list of edges over the mesh of a curve; made for the first loop. */
-  loops: { readonly vao: WebGLVertexArrayObject; readonly vbo: WebGLBuffer; rows: Float32Array | null } | null;
+  /** A list of edges over the mesh of a curve; made for the first loop or edge that stands out. */
+  listed: { readonly vao: WebGLVertexArrayObject; readonly vbo: WebGLBuffer; rows: Float32Array | null } | null;
   /** The ribbon programs that a scene needed so far, by their defines. */
   ribbonPrograms: Map<string, BoundGl2Program<Gl2EdgeUniforms>>;
   edgeLineForcedProgram: BoundGl2Program<Gl2EdgeLineUniforms> | null;
@@ -345,6 +345,8 @@ interface StoredGraph {
   hasStyledEdges: boolean;
   hasTranslucentEdges: boolean;
   loopRows: Float32Array;
+  /** The loops and the edges that stand out from the lines, for the state they were listed in. */
+  raised?: { readonly selected: ReadonlySet<number>; readonly hover: number; readonly focus: number; readonly rows: Float32Array };
   hasDashTable: boolean;
 }
 
@@ -545,7 +547,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         edgeLineProgram,
         nodeForcedProgram: null,
         nodePickProgram: null,
-        loops: null,
+        listed: null,
         ribbonPrograms: new Map(),
         edgeLineForcedProgram: null,
         nodeVao: nodeMesh.vao,
@@ -589,8 +591,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       () => current.edgeLineForcedProgram?.dispose(context),
     ];
     if (context && !context.isContextLost()) {
-      const { loops } = current;
-      if (loops) ops.push(() => context.deleteVertexArray(loops.vao), () => context.deleteBuffer(loops.vbo));
+      const { listed } = current;
+      if (listed) ops.push(() => context.deleteVertexArray(listed.vao), () => context.deleteBuffer(listed.vbo));
       for (const vao of [
         current.nodeVao, current.nodeBatchVao,
         current.straightVao, current.straightBatchVao,
@@ -704,6 +706,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     }
     current.hasTranslucentEdges = translucentEdges;
     current.loopRows = Float32Array.from(loopRows);
+    current.raised = undefined;
   };
 
   const syncCanvasBackingSize = (): boolean => {
@@ -722,7 +725,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
   };
 
   /** The segmented mesh, with one edge row per instance instead of one per batch. */
-  const createLoopVao = (context: WebGL2RenderingContext, current: Gl2GpuState): NonNullable<Gl2GpuState['loops']> => {
+  const createListVao = (context: WebGL2RenderingContext, current: Gl2GpuState): NonNullable<Gl2GpuState['listed']> => {
     const vao = context.createVertexArray();
     const vbo = context.createBuffer();
     if (!vao || !vbo) {
@@ -742,12 +745,29 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     return { vao, vbo, rows: null };
   };
 
+  /** Lines are one pixel wide, so selected, hovered and focused edges are drawn as ribbons, the focused one on top. */
+  const raisedRows = (scene: StoredGraph): Float32Array => {
+    const { selected, hover, focus } = state;
+    if (scene.raised?.selected !== selected || scene.raised.hover !== hover || scene.raised.focus !== focus) {
+      const rows = [...scene.loopRows];
+      const add = (item: number): void => {
+        const row = item - scene.nodeCount;
+        if (row >= 0 && row < scene.edgeCount && scene.source[row] !== scene.target[row]) rows.push(row);
+      };
+      for (const item of selected) if (item !== hover && item !== focus) add(item);
+      if (hover !== focus) add(hover);
+      add(focus);
+      scene.raised = { selected, hover, focus, rows: Float32Array.from(rows) };
+    }
+    return scene.raised.rows;
+  };
+
   /**
    * Draws the edges as ribbons, unless `linesDrawn`, and then the self-loops, which always need the segments.
    * `viewProj` is up to date and both textures are bound.
    */
   const drawRibbons = (context: WebGL2RenderingContext, current: Gl2GpuState, scene: StoredGraph, picking: boolean, linesDrawn = false): void => {
-    const { nodeCount, edgeCount, hasCurvature, loopRows, spatialAppearance } = scene;
+    const { nodeCount, edgeCount, hasCurvature, spatialAppearance } = scene;
     const segmentIndices = EDGE_CURVE_SEGMENTS * 6;
     const useProgram = (listed: boolean, batchSize: number): void => {
       const defines: Gl2EdgeDefine[] = [];
@@ -796,26 +816,17 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         Math.ceil(edgeCount / edgeBatch),
       );
     }
-    const focusRow = state.focus - nodeCount;
-    const focusedLine = linesDrawn && focusRow >= 0 && focusRow < edgeCount;
-    if (loopRows.length === 0 && !focusedLine) return;
+    const rows = linesDrawn ? raisedRows(scene) : scene.loopRows;
+    if (rows.length === 0) return;
     useProgram(true, 1);
-    if (loopRows.length > 0) {
-      const loops = (current.loops ??= createLoopVao(context, current));
-      context.bindVertexArray(loops.vao);
-      if (loops.rows !== loopRows) {
-        context.bindBuffer(context.ARRAY_BUFFER, loops.vbo);
-        context.bufferData(context.ARRAY_BUFFER, loopRows, context.DYNAMIC_DRAW);
-        loops.rows = loopRows;
-      }
-      context.drawElementsInstanced(context.TRIANGLES, segmentIndices, context.UNSIGNED_SHORT, 0, loopRows.length);
+    const listed = (current.listed ??= createListVao(context, current));
+    context.bindVertexArray(listed.vao);
+    if (listed.rows !== rows) {
+      context.bindBuffer(context.ARRAY_BUFFER, listed.vbo);
+      context.bufferData(context.ARRAY_BUFFER, rows, context.DYNAMIC_DRAW);
+      listed.rows = rows;
     }
-    if (focusedLine) {
-      // Lines are one pixel wide, so the focused edge gets a ribbon on top.
-      context.vertexAttrib1f(2, focusRow);
-      context.bindVertexArray(current.straightVao);
-      context.drawElementsInstanced(context.TRIANGLES, 6, context.UNSIGNED_SHORT, 0, 1);
-    }
+    context.drawElementsInstanced(context.TRIANGLES, segmentIndices, context.UNSIGNED_SHORT, 0, rows.length);
   };
 
   const drawVisualPass = (context: WebGL2RenderingContext): void => {
@@ -855,10 +866,10 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         context.uniform1i(u.uNodeCount, nodeCount);
         if (forced) context.uniform4f(u.uForeground, fg.r, fg.g, fg.b, fg.a);
         else context.uniform1f(u.uDimmedOpacity, dimmedOpacity);
-        context.uniform4f(u.uAccent, ac.r, ac.g, ac.b, ac.a);
         context.uniform1i(u.uBatchSize, LINE_BATCH_SIZE);
         context.uniform1i(u.uItemCount, edgeCount);
         context.uniform1i(u.uHoverIndex, state.hover);
+        context.uniform1i(u.uFocusIndex, state.focus);
         context.bindVertexArray(gpu.lineBatchVao);
         context.drawElementsInstanced(
           context.LINES,

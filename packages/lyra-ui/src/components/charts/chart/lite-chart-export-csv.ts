@@ -41,10 +41,12 @@ export function exportLiteChartCsv(
   if (model.type === 'scatter') {
     const scatterHeader = csvRow(['series', 'label', 'x', 'y'], csv);
     const rows: string[] = [];
+    // A formatter can replace the data of the chart; the file keeps the data it started with.
+    const labels = model.labels;
     datasets.forEach((series, datasetIndex) => {
-      const length = model.seriesLength(datasetIndex);
+      const length = Array.isArray(series.points) ? series.points.length : series.data.length;
       for (let index = 0; index < length; index++) {
-        const point = model.scatterPointAt(datasetIndex, index);
+        const point = model.scatterPointAt(datasetIndex, index, series, labels);
         if (!point) continue;
         const label = point.label ?? '';
         const xVal = callerFormatterCell(formatter, {

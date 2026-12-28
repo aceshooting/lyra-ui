@@ -197,6 +197,15 @@ export function clearLabelWidthCache(): void {
   labelWidthCache.clear();
 }
 
+/** Cells on each side of the origin that a grid can index: the largest range whose keys stay unique. */
+const GRID_CELL_LIMIT = 0x40000;
+
+/** Whether a cell range can be indexed. Beyond that keys collide, and from 2^53 on a counting loop no
+ *  longer advances, so such geometry is kept in a list and never walked by cell. */
+function inGridRange(from: number, to: number): boolean {
+  return from >= -GRID_CELL_LIMIT && to < GRID_CELL_LIMIT;
+}
+
 /**
  * World-space spatial grid built per layout revision to bucket node labels by cell and priority
  * (`selected > hovered > degree/radius`). Pan/zoom frames query only visible cells and cap labels
@@ -207,6 +216,8 @@ export class LabelGrid {
   readonly revision: number;
   readonly size: number;
   private readonly buckets = new Map<number, CanvasNodeLabel[]>();
+  /** Labels too far out for the grid. */
+  private readonly outliers: CanvasNodeLabel[] = [];
   private minCx = Infinity;
   private maxCx = -Infinity;
   private minCy = Infinity;
@@ -225,6 +236,10 @@ export class LabelGrid {
       const label = labels[i]!;
       const cx = Math.floor(label.x * inv);
       const cy = Math.floor(label.y * inv);
+      if (!inGridRange(cx, cx) || !inGridRange(cy, cy)) {
+        this.outliers.push(label);
+        continue;
+      }
       if (cx < this.minCx) this.minCx = cx;
       if (cx > this.maxCx) this.maxCx = cx;
       if (cy < this.minCy) this.minCy = cy;
@@ -254,14 +269,13 @@ export class LabelGrid {
     labelDensity: number,
     visit: (label: CanvasNodeLabel) => void,
   ): number {
-    if (this.size === 0 || this.minCx > this.maxCx) return 0;
+    if (this.size === 0) return 0;
     const safeK = Number.isFinite(k) && k > 0 ? k : 1;
     const inv = 1 / this.cellSize;
     const startCx = Math.max(this.minCx, Math.floor(viewMinX * inv));
     const endCx = Math.min(this.maxCx, Math.floor(viewMaxX * inv));
     const startCy = Math.max(this.minCy, Math.floor(viewMinY * inv));
     const endCy = Math.min(this.maxCy, Math.floor(viewMaxY * inv));
-    if (startCx > endCx || startCy > endCy) return 0;
 
     const dense = this.size > DENSE_LABEL_THRESHOLD;
     // Scale visible cell density cleanly with zoom while bounding zoomed-out cell storms.
@@ -274,6 +288,12 @@ export class LabelGrid {
     const maxDrawn = dense ? Math.min(totalCap, 400) : Number.POSITIVE_INFINITY;
 
     let drawn = 0;
+    for (const label of this.outliers) {
+      if (label.x < viewMinX || label.x > viewMaxX || label.y < viewMinY || label.y > viewMaxY) continue;
+      visit(label);
+      if (++drawn >= maxDrawn) return drawn;
+    }
+    if (startCx > endCx || startCy > endCy) return drawn;
     // Always honor top-priority selected/hovered labels even when strided out.
     const visibleCols = endCx - startCx + 1;
     const visibleRows = endCy - startCy + 1;
@@ -387,7 +407,7 @@ export class SpatialPickGrid {
       const x2 = Math.floor((n.x + pad) * inv);
       const y1 = Math.floor((n.y - pad) * inv);
       const y2 = Math.floor((n.y + pad) * inv);
-      if ((x2 - x1 + 1) * (y2 - y1 + 1) > 16) {
+      if (!inGridRange(x1, x2) || !inGridRange(y1, y2) || (x2 - x1 + 1) * (y2 - y1 + 1) > 16) {
         this.wideNodes.push(i);
         continue;
       }
@@ -415,7 +435,7 @@ export class SpatialPickGrid {
       const x2 = Math.floor(right * inv);
       const y1 = Math.floor(top * inv);
       const y2 = Math.floor(bottom * inv);
-      if ((x2 - x1 + 1) * (y2 - y1 + 1) > 16) {
+      if (!inGridRange(x1, x2) || !inGridRange(y1, y2) || (x2 - x1 + 1) * (y2 - y1 + 1) > 16) {
         this.wideLinks.push(i);
         continue;
       }
@@ -452,10 +472,10 @@ export class SpatialPickGrid {
     pad: number,
   ): number[] {
     const inv = 1 / this.cellSize;
-    const x1 = Math.floor((wx - pad) * inv);
-    const x2 = Math.floor((wx + pad) * inv);
-    const y1 = Math.floor((wy - pad) * inv);
-    const y2 = Math.floor((wy + pad) * inv);
+    const x1 = Math.max(-GRID_CELL_LIMIT, Math.floor((wx - pad) * inv));
+    const x2 = Math.min(GRID_CELL_LIMIT - 1, Math.floor((wx + pad) * inv));
+    const y1 = Math.max(-GRID_CELL_LIMIT, Math.floor((wy - pad) * inv));
+    const y2 = Math.min(GRID_CELL_LIMIT - 1, Math.floor((wy + pad) * inv));
     // Fast single-cell path with no wide overflow needs no dedup Set or sorting.
     if (x1 === x2 && y1 === y2 && wide.length === 0) {
       const bucket = cells.get((x1 + 0x40000) * 0x80000 + (y1 + 0x40000));
@@ -465,7 +485,15 @@ export class SpatialPickGrid {
       return out;
     }
     const seen = new Set<number>();
-    for (let cy = y1; cy <= y2; cy++) {
+    if ((x2 - x1 + 1) * (y2 - y1 + 1) > cells.size) {
+      // A far zoomed-out query covers more cells than are occupied, so walk those instead.
+      for (const [key, bucket] of cells) {
+        const cx = Math.floor(key / 0x80000) - 0x40000;
+        const cy = (key % 0x80000) - 0x40000;
+        if (cx < x1 || cx > x2 || cy < y1 || cy > y2) continue;
+        for (let i = 0; i < bucket.length; i++) seen.add(bucket[i]!);
+      }
+    } else for (let cy = y1; cy <= y2; cy++) {
       const rowOff = cy + 0x40000;
       for (let cx = x1; cx <= x2; cx++) {
         const bucket = cells.get((cx + 0x40000) * 0x80000 + rowOff);

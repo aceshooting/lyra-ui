@@ -164,12 +164,23 @@ export const listboxOptionChrome = css`
     ${formControlTextWrap}
   }
   ${forcedColorsPart(
-    "[part='option']:is([aria-selected='true'], [data-active]), [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active)"
+    "[part='option']:is([aria-selected='true'], [data-active]):where(:not([aria-disabled='true'])), [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active)"
   )}
   @media (forced-colors: active) {
     [part='option']:is([aria-selected='true'], [data-active]) [part='option-sub'],
-    [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-sub'] {
+    [part='option']:where(:not([aria-disabled='true'])):is(:hover, :active) [part='option-sub'],
+    [part='option'][aria-disabled='true'] [part='option-sub'] {
       color: inherit;
+    }
+    [part='option'][aria-disabled='true'] {
+      background-color: Canvas;
+      border-color: transparent;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part='option'][aria-disabled='true'][aria-selected='true'] {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;
@@ -177,7 +188,8 @@ export const listboxOptionChrome = css`
 /**
  * Shared Constructable Stylesheet for unmatched/stale committed values in listbox fields
  * (`lr-select`, `lr-combobox`). Adopting sheets bind `--_lr-unknown-value-border-style` and
- * `--_lr-unknown-value-border-color` to their component-scoped public hooks on `:host`.
+ * `--_lr-unknown-value-border-color` to their component-scoped public hooks
+ * on the tag and the option, so a token set through `::part()` counts there.
  */
 export const listboxUnknownValueStyles = css`
   .trigger-label[data-unknown-value],

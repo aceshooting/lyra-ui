@@ -1,5 +1,6 @@
 import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
 import { css } from 'lit';
 
 // A pressed link uses a token-derived fill so it tints its inherited surface without assuming a
@@ -43,13 +44,13 @@ export const styles = css`
   }
   :where(a, button)[part="base"] {
     justify-content: center;
-    min-inline-size: var(--lr-size-1-5rem);
-    min-block-size: var(--lr-size-1-5rem);
+    min-inline-size: max(${minimumPointerTarget}, var(--lr-size-1-5rem));
+    min-block-size: max(${minimumPointerTarget}, var(--lr-size-1-5rem));
   }
   @media (hover: none), (pointer: coarse) {
     :where(a, button)[part="base"] {
-      min-inline-size: var(--_lr-touch-target-min);
-      min-block-size: var(--_lr-touch-target-min);
+      min-inline-size: max(${minimumPointerTarget}, var(--_lr-touch-target-min));
+      min-block-size: max(${minimumPointerTarget}, var(--_lr-touch-target-min));
     }
   }
   [part~="start"],

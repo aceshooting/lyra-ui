@@ -352,7 +352,7 @@ since the host itself is the focusable `role="treeitem"`), plus `--indent-size`,
 
 One row of the tree, in either legacy child model; provider source mode renders its own bounded
 flat rows instead. `role="treeitem"` (plus
-`aria-expanded`/`aria-level`/`aria-setsize`/`aria-posinset`/`aria-selected` and the roving
+`aria-expanded`/`aria-level`/`aria-setsize`/`aria-posinset`, the selection state and the roving
 `tabindex`, driven by `<lr-tree>`) live on the _host_ element itself, not an internal row `<div>` —
 so this node's own nested children (whether rendered in its own shadow root or projected from the
 light DOM, as further `role="group"` content) are genuine DOM descendants of the treeitem, matching
@@ -364,8 +364,9 @@ when assigned):
 - `label: string = ''` — the row's label, used only when nothing is slotted into the default slot
 - `disabled: boolean = false` (reflected) — removes the item from roving focus and blocks
   select/toggle activation
-- `selected: boolean = false` (reflected) — renders the selected state and is exposed as
-  `aria-selected`
+- `selected: boolean = false` (reflected) — renders the selected state, exposed as
+  `aria-selected`; under `selection="multiple"` it is `aria-checked` instead, with `mixed` on a
+  partly selected parent
 - `lazy: boolean = false` (reflected) — defers expansion, renders the spinner, and emits
   `lr-lazy-load` until children arrive or `lazy` is cleared. A lazy item that already has loaded
   child items (in either model) expands directly without another request
@@ -378,7 +379,7 @@ when assigned):
   it sets `selected` explicitly or carries a different `id` — a same-id refresh that omits
   `selected` (the lazy-load reply, a badge update) keeps the tree-managed selection. Light-DOM children are
   ignored while `item` is assigned. Outside an owning tree, an omitted `item.selected` leaves
-  `aria-selected` off the host; an owning tree always publishes explicit true/false state. Assign
+  `aria-selected` off the host; an owning tree always publishes an explicit state. Assign
   `undefined` to return safely to the declarative model and reset data-seeded selected/lazy state
 
 **Properties — shared:**
@@ -440,6 +441,8 @@ the data model.
 Visual slot selection is separate from `nodeLabel` extraction: flattened element-only and visible
 `aria-hidden` content still chooses the authored slot instead of the `label` fallback, while hidden
 content is omitted from the spoken name. Host `aria-label` remains authoritative by presence.
+Server-rendered HTML cannot tell whether an item has slotted content: an item with both `label` and
+slotted content shows `label` until its script runs. Leave `label` out where you slot the content.
 
 **CSS parts:** `base` and `tree-item` are aliases on the same outer wrapper around the row and child
 group; `row`, `toggle`, `icon`, `content`, `label`, `description`, `badge`, `group`, `item`,

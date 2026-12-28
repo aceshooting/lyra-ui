@@ -57,6 +57,8 @@ describe('map image browser rasterization', () => {
     const bytes = await blob.arrayBuffer();
     source.width = 1; source.height = 1;
     const nativeFetch = window.fetch;
+    const nativeBlob = window.Blob;
+    let usedView = false;
     const nativeCreate = URL.createObjectURL;
     const nativeRevoke = URL.revokeObjectURL;
     const created: string[] = [];
@@ -66,6 +68,12 @@ describe('map image browser rasterization', () => {
       Object.defineProperty(response, 'type', { value: 'basic' });
       return response;
     };
+    window.Blob = new Proxy(nativeBlob, {
+      construct(target, args: ConstructorParameters<typeof Blob>) {
+        if (args[1]?.type === 'image/png') usedView = ArrayBuffer.isView(args[0]?.[0]);
+        return new target(...args);
+      },
+    });
     URL.createObjectURL = (value) => { const url = nativeCreate.call(URL, value); created.push(url); return url; };
     URL.revokeObjectURL = (url) => { revoked.push(url); nativeRevoke.call(URL, url); };
     try {
@@ -76,10 +84,11 @@ describe('map image browser rasterization', () => {
         const image = result.images[0]!.image!;
         expect(image.width).to.equal(6); expect(image.height).to.equal(5);
         expect([...image.data.slice(0, 4)]).to.deep.equal([0, 255, 0, 255]);
+        expect(usedView).to.equal(true);
         expect(created.length).to.equal(1);
         expect(revoked).to.deep.equal(created);
       } finally { result.dispose(); }
-    } finally { window.fetch = nativeFetch; URL.createObjectURL = nativeCreate; URL.revokeObjectURL = nativeRevoke; }
+    } finally { window.fetch = nativeFetch; window.Blob = nativeBlob; URL.createObjectURL = nativeCreate; URL.revokeObjectURL = nativeRevoke; }
   });
 });
 

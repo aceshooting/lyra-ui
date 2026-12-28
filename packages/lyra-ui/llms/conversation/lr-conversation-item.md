@@ -203,7 +203,7 @@ duration of an edit rather than just visually swapping content (a row mid-edit _
 - The dense `size` is a spacing knob only — it never lowers the rename button's `--lr-icon-button-size`
   floor. A dense row that still shows a rename button (or slotted `actions` at the same floor)
   therefore bottoms out at roughly that icon size plus the dense padding, not at the text height.
-  Lowering `--lr-icon-button-size` at an ancestor is the explicit, informed opt-out of the
-  target-size floor; a density flag deliberately won't do it silently on your behalf.
+  Setting `--lr-icon-button-size-scope` on an ancestor lowers that floor explicitly, though never
+  below `2.75rem` on a coarse pointer.
 
 ---

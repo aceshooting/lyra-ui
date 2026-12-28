@@ -226,7 +226,11 @@ function migrateLeanAssociationRoot(entry: LeanAssociationRoot, indexed: Indexed
     subscription.indexed = indexed.observeIndexedLabelAssociations(subscription.host, subscription.listener);
     subscription.indexed.update(subscription.labels);
     if (subscription.labels.length > 0) refreshHosts.push(subscription.host);
+    subscription.labels = [];
   }
+  // A control that stays keeps this entry reachable; it must not keep the removed ones with it.
+  entry.subscriptions.clear();
+  entry.pending = undefined;
   indexed.replayIndexedLabelAssociations(entry.root, records, entry.overflow, refreshHosts);
 }
 

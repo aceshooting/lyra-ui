@@ -556,3 +556,22 @@ it('keeps rendering the right unit labels after more locales than the label cach
   await el.updateComplete;
   expect(read()).to.equal(first);
 });
+
+for (const [name, props] of [
+  ['a count up', { direction: 'up' }],
+  ['a paused count up', { direction: 'up', paused: true }],
+  ['a fixed date', { date: '2020-01-01T00:00:00Z', direction: 'up' }],
+] as const) {
+  it(`leaves ${name} alone when the unused duration changes`, async () => {
+    const el = await fixture<LyraCounter>(html`<lr-counter></lr-counter>`);
+    Object.assign(el, props);
+    await el.updateComplete;
+    const clock = el as unknown as { startedAt: number; pausedAt: number | null; shift: number };
+    clock.startedAt -= 30_000;
+    clock.shift = 5_000;
+    const { startedAt, pausedAt } = clock;
+    el.duration = 60_000;
+    await el.updateComplete;
+    expect([clock.startedAt, clock.pausedAt, clock.shift]).to.deep.equal([startedAt, pausedAt, 5_000]);
+  });
+}

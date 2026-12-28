@@ -147,8 +147,7 @@ export class GraphLifecycleController {
     if (reduced !== this.#reducedMotion) {
       this.#reducedMotion = reduced;
       if (reduced) {
-        this.scene.stopLargeForceLoop();
-        this.scene.simulation?.stop();
+        this.scene.settleSimulation();
       } else if (this.viewport.visible && this.host.view === '2d' && this.scene.safeSeed == null) {
         if (this.hooks.simNodes().length >= 1500) this.scene.resumeLargeForceLoop();
         else this.scene.simulation?.restart();

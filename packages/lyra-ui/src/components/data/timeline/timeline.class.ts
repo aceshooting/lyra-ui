@@ -237,7 +237,7 @@ function itemEpochMs(element: Element): number | null {
  *   marker can claim more room without the lanes overlapping again. Ignored unless both
  *   `scale="time"` and `collision="stack"` are set.
  * @cssprop [--lr-timeline-cluster-size=var(--lr-size-2rem)] - Minimum inline and block size of the
- *   painted count pill. Its containing button retains the shared 40px minimum action surface.
+ *   painted count pill. Its containing button keeps the `--lr-icon-button-size` minimum action surface.
  * @cssprop [--lr-timeline-cluster-bg=var(--lr-color-brand)] - Cluster count pill background.
  * @cssprop [--lr-timeline-cluster-color=var(--lr-color-on-brand)] - Cluster count pill foreground.
  * @cssprop [--lr-timeline-time-extent=var(--lr-size-20rem)] - Distance the `scale="time"` axis
@@ -418,8 +418,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
   private readonly timePositionedItems = new Set<LyraTimelineItem>();
   private readonly writtenOffsets = new WeakMap<LyraTimelineItem, string>();
   private readonly writtenLanes = new WeakMap<LyraTimelineItem, string>();
-  private readonly itemOffsets = new WeakMap<LyraTimelineItem, number>();
-  private readonly itemLanes = new WeakMap<LyraTimelineItem, number>();
   private cachedClusterThreshold = TIMELINE_COLLISION_THRESHOLD;
   private hasTimeExtentStyles = false;
   private slotChangeSeen = false;
@@ -894,7 +892,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
    */
   private setItemOffset(item: LyraTimelineItem, clamped: number): void {
     const value = `${clamped * 100}%`;
-    this.itemOffsets.set(item, clamped);
     if (this.writtenOffsets.get(item) !== value) {
       this.writtenOffsets.set(item, value);
       item.style.setProperty('--_lr-timeline-item-offset', value);
@@ -962,13 +959,16 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       previous.style.removeProperty('--_lr-timeline-item-lane');
       this.writtenOffsets.delete(previous);
       this.writtenLanes.delete(previous);
-      this.itemOffsets.delete(previous);
-      this.itemLanes.delete(previous);
       this.itemGeometry.delete(previous);
     }
     this.timePositionedItems.clear();
     for (const item of items) {
       this.timePositionedItems.add(item);
+      if (timeStyleOwners.get(item) === this) continue;
+      // Another timeline may have rewritten or removed what this one wrote earlier.
+      this.writtenOffsets.delete(item);
+      this.writtenLanes.delete(item);
+      this.itemGeometry.delete(item);
       timeStyleOwners.set(item, this);
     }
     const stamps = items.map((item) => itemEpochMs(item));
@@ -995,12 +995,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     this.applyCollisionClusters(clusters);
     for (let index = 0; index < items.length; index++) {
       const item = items[index]!;
-      const clamped = offsets[index]!;
-      if (this.managedClusterHiddenItems.has(item)) {
-        this.itemOffsets.set(item, clamped);
-        continue;
-      }
-      this.setItemOffset(item, clamped);
+      if (!this.managedClusterHiddenItems.has(item)) this.setItemOffset(item, offsets[index]!);
     }
     for (const cluster of clusters) {
       this.setItemOffset(cluster.items[0]!, cluster.offset);
@@ -1019,8 +1014,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       item.style.removeProperty('--_lr-timeline-item-lane');
       this.writtenOffsets.delete(item);
       this.writtenLanes.delete(item);
-      this.itemOffsets.delete(item);
-      this.itemLanes.delete(item);
     }
     this.timePositionedItems.clear();
   }
@@ -1040,7 +1033,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       for (const item of items) {
         if (!this.writtenLanes.has(item)) continue;
         this.writtenLanes.delete(item);
-        this.itemLanes.delete(item);
         item.style.removeProperty('--_lr-timeline-item-lane');
         this.itemGeometry.delete(item);
       }
@@ -1066,7 +1058,6 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     items.forEach((item, index) => {
       const lane = lanes[index]!;
       const value = String(lane);
-      this.itemLanes.set(item, lane);
       if (this.writtenLanes.get(item) !== value) {
         this.writtenLanes.set(item, value);
         item.style.setProperty('--_lr-timeline-item-lane', value);
@@ -1164,70 +1155,10 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     );
   }
 
-  /** Visible time-scaled items that can govern the axis overhang or cross-axis height.
-   *  Hidden cluster members never contribute geometry; very large visible lists measure the
-   *  trailing boundary or highest-lane items instead of sorting or querying thousands of rows. */
+  /** Visible time-scaled items; hidden cluster members contribute no geometry. Any of them can be the
+   *  tallest of a row or reach past the end of a vertical axis. */
   private timeGeometryCandidates(): LyraTimelineItem[] {
-    const visible: LyraTimelineItem[] = [];
-    for (const item of this.timelineItems()) {
-      if (!this.managedClusterHiddenItems.has(item)) visible.push(item);
-    }
-    if (visible.length <= 128) return visible;
-    const horizontal = this._effectiveOrientation === 'horizontal';
-    if (!horizontal) {
-      // Single O(N) pass: retain the top 16 highest-offset boundary items plus the trailing 4 items.
-      const topLimit = 16;
-      const topItems: LyraTimelineItem[] = [];
-      const topOffsets: number[] = [];
-      const findMinIndex = (): number => {
-        let minIdx = 0;
-        for (let j = 1; j < topOffsets.length; j++) {
-          if (topOffsets[j]! < topOffsets[minIdx]!) minIdx = j;
-        }
-        return minIdx;
-      };
-      let minTopIdx = 0;
-      for (let i = 0; i < visible.length; i++) {
-        const item = visible[i]!;
-        const offset = this.itemOffsets.get(item)!;
-        if (topItems.length < topLimit) {
-          topItems.push(item);
-          topOffsets.push(offset);
-          if (topItems.length === topLimit) minTopIdx = findMinIndex();
-        } else if (offset >= topOffsets[minTopIdx]!) {
-          topItems[minTopIdx] = item;
-          topOffsets[minTopIdx] = offset;
-          minTopIdx = findMinIndex();
-        }
-      }
-      const selected = new Set<LyraTimelineItem>(topItems);
-      for (let i = Math.max(0, visible.length - 4); i < visible.length; i++) selected.add(visible[i]!);
-      return [...selected];
-    }
-    if (this.collision === 'stack') {
-      let maxLane = 0;
-      for (const item of visible) {
-        const lane = this.itemLanes.get(item)!;
-        if (lane > maxLane) maxLane = lane;
-      }
-      const floor = Math.max(0, maxLane - 2);
-      const highLane: LyraTimelineItem[] = [];
-      for (const item of visible) {
-        if (this.itemLanes.get(item)! >= floor) highLane.push(item);
-      }
-      if (highLane.length <= 128) return highLane;
-      const step = Math.ceil(highLane.length / 128);
-      const sampled: LyraTimelineItem[] = [];
-      for (let i = 0; i < highLane.length; i += step) sampled.push(highLane[i]!);
-      if (sampled[sampled.length - 1] !== highLane[highLane.length - 1]) sampled.push(highLane[highLane.length - 1]!);
-      return sampled;
-    }
-    const selected = new Set<LyraTimelineItem>();
-    for (let i = 0; i < 32; i++) selected.add(visible[i]!);
-    for (let i = visible.length - 32; i < visible.length; i++) selected.add(visible[i]!);
-    const step = Math.max(1, Math.floor((visible.length - 64) / 64));
-    for (let i = 32; i < visible.length - 32 && selected.size < 128; i += step) selected.add(visible[i]!);
-    return [...selected];
+    return this.timelineItems().filter((item) => !this.managedClusterHiddenItems.has(item));
   }
 
   /** Absolute time items do not contribute intrinsic height. Batch all geometry reads before any

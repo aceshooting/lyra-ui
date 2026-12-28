@@ -174,6 +174,7 @@ describe("math (KaTeX, unaffected by the shiki split)", () => {
         .shadowRoot!.querySelector('[part="math"]')!
         .getAttribute("data-display")
     ).to.equal("inline");
+    expect(el.shadowRoot!.querySelector('[part="math"]')!.hasAttribute("tabindex")).to.equal(false);
   });
 
   it("fires lr-render-error and renders literal source when katex is confirmed missing", async () => {
@@ -274,6 +275,8 @@ describe("math (KaTeX, unaffected by the shiki split)", () => {
         .shadowRoot!.querySelector('[part="math"]')!
         .getAttribute("data-display")
     ).to.equal("block");
+    // A wide formula scrolls, so the keyboard has to reach it.
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="math"]')!.tabIndex).to.equal(0);
   });
 
   it("renders newline-delimited display math without flattening the TeX source", async () => {

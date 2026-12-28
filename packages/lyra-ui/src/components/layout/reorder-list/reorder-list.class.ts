@@ -24,6 +24,8 @@ import type { LyraLiveRegion } from '../../utility/live-region/live-region.class
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteCount } from '../../../internal/numbers.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { styles } from './reorder-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -147,6 +149,7 @@ type MovePlan = {
    *  waits for, or the mounted values without the departing item for a cross-window move. */
   expectedValues: readonly string[];
   windowStart: number;
+  controlled: boolean;
 };
 
 type ReorderReconciliation = {
@@ -307,6 +310,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   @property({ converter: blankNumberConverter(undefined), attribute: 'total-count' }) totalCount?: number;
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
+  private readonly announcements = new AnnouncementSinkController(this);
 
   /** Latest post-move focus target. A generation guard keeps a superseded async restore inert. */
   private pendingFocusTarget: ReorderFocusTarget | null = null;
@@ -507,6 +511,8 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       : move.crossWindow === 'previous' ? window.previous : window.next;
     return (
       !this.disabled &&
+      // The mode decides who moves the rows, so a proposal does not outlive a change of it.
+      this.controlled === move.controlled &&
       !move.item.disabled &&
       !move.item.locked &&
       targetIsCurrent &&
@@ -657,6 +663,12 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       this.insertBefore(target, itemAnchor);
     } else if (direction === 'up') this.insertBefore(item, target);
     else this.insertBefore(item, target.nextElementSibling);
+    // The first row with a value owns it, so a later duplicate that a moved row passed stays behind it.
+    for (const moved of [item, target]) {
+      const rows = this.directItemElements;
+      const passed = rows.slice(0, rows.indexOf(moved)).filter((row) => row.value === moved.value);
+      if (passed.length) moved.after(...passed);
+    }
     this.finishMove(item, direction, toIndex);
   }
 
@@ -700,12 +712,9 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.focusRestoreGeneration += 1;
     this.scheduleFocusRestore();
 
-    this.liveRegion?.announce(
-      this.movedAnnouncement(toIndex, settled.length),
-      // A discrete, user-initiated action: never coalesce it behind the announcer's throttle
-      // window the way streaming status text is.
-      { force: true }
-    );
+    // A discrete, user-initiated action: never coalesce it behind the announcer's throttle
+    // window the way streaming status text is.
+    announceVia(this.liveRegion, this.announcements, this.movedAnnouncement(toIndex, settled.length));
   }
 
   /** Commits an accepted move: physically applies it, or -- while `controlled` -- starts waiting
@@ -760,6 +769,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
         values: items.map((member) => member.value),
         expectedValues: this.orderValues(reordered),
         windowStart: window.start,
+        controlled: this.controlled,
       };
     } else {
       plan = {
@@ -776,6 +786,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
         values: items.map((member) => member.value),
         expectedValues: this.orderValues(items.filter((member) => member !== item)),
         windowStart: window.start,
+        controlled: this.controlled,
       };
     }
 
@@ -819,7 +830,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       }
       this.pendingMove = { ...transaction, phase: 'held' };
       this.syncBoundaryState();
-      this.liveRegion?.announce(this.localize('reorderMovePending'), { force: true });
+      announceVia(this.liveRegion, this.announcements, this.localize('reorderMovePending'));
       return;
     }
 
@@ -862,7 +873,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.pendingMove = null;
     this.syncBoundaryState();
     if (wasHeld && !(options?.silent ?? false)) {
-      this.liveRegion?.announce(this.localize('reorderMoveCancelled'), { force: true });
+      announceVia(this.liveRegion, this.announcements, this.localize('reorderMoveCancelled'));
     }
   }
 

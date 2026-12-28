@@ -82,16 +82,25 @@ export function createGridScroll(access: GridScrollAccess): GridScroll {
 
 /** Tracks pending O(1) `updateCells()` row replacements and lazily resolves `selectedRows`. */
 export class DataGridRowPatchStore<Row> {
-  #pending?: Map<DataGridKey, Row>;
+  /** Each replacement keeps the row of `data` it stands for: a key can name another row by the time it is applied. */
+  #pending?: Map<DataGridKey, { readonly origin: Row; readonly row: Row }>;
+  /** The projection whose keys the pending replacements use. */
+  #projection?: unknown;
   #version = 0;
 
   get hasPending(): boolean {
     return this.#pending !== undefined && this.#pending.size > 0;
   }
 
-  record(key: DataGridKey, nextRow: Row): void {
-    (this.#pending ??= new Map()).set(key, nextRow);
+  #record(key: DataGridKey, previous: Row, row: Row): void {
+    this.#pending ??= new Map();
+    this.#pending.set(key, { origin: this.#pending.get(key)?.origin ?? previous, row });
     this.#version += 1;
+  }
+
+  /** Whether the pending replacements belong to an earlier projection, which no longer shows them. */
+  #outdated(model: DataGridProjection<Row>): boolean {
+    return this.hasPending && model.sourceProjection() !== this.#projection;
   }
 
   clear(): void {
@@ -101,16 +110,13 @@ export class DataGridRowPatchStore<Row> {
   }
 
   /** Flushes pending O(1) cell patches into a replacement frozen `data` snapshot. */
-  materialize(current: readonly Row[], model: DataGridProjection<Row>): readonly Row[] {
+  materialize(current: readonly Row[]): readonly Row[] {
     const patches = this.#pending;
     if (!patches || patches.size === 0) return current;
     this.#pending = undefined;
     this.#version += 1;
-    const next = current.map((row) => {
-      const key = model.rowIdentity(row);
-      return key !== undefined && patches.has(key) ? patches.get(key)! : row;
-    });
-    return Object.freeze(next);
+    const replaced = new Map([...patches.values()].map(({ origin, row }) => [origin, row]));
+    return Object.freeze(current.map((row) => replaced.get(row) ?? row));
   }
 
   readonly #selectedRowsMemo = createInputMemo(
@@ -123,7 +129,7 @@ export class DataGridRowPatchStore<Row> {
       if (keys.length === 0) return EMPTY_ROWS;
       if (keys.length === 1) {
         const key = keys[0]!;
-        const row = this.#pending?.get(key) ?? model.sourceProjection().byKey.get(key);
+        const row = this.#pending?.get(key)?.row ?? model.sourceProjection().byKey.get(key);
         return row === undefined ? EMPTY_ROWS : Object.freeze([row]);
       }
       const { byKey } = model.sourceProjection();
@@ -147,7 +153,7 @@ export class DataGridRowPatchStore<Row> {
   ): readonly Row[] {
     if (keys.length === 0) return EMPTY_ROWS;
     // Applied before the memo reads its inputs: it replaces the rows they are compared by.
-    if (keys.length > 1 && this.hasPending) materialize();
+    if (this.hasPending && (keys.length > 1 || this.#outdated(model))) materialize();
     return this.#selectedRowsMemo(model.allSourceRows, keys, this.#version, model);
   }
 
@@ -166,6 +172,8 @@ export class DataGridRowPatchStore<Row> {
     },
     patches: readonly DataGridCellPatch[],
   ): number {
+    if (this.#outdated(model)) options.materialize();
+    this.#projection = model.sourceProjection();
     return applyCellPatches(
       {
         host,
@@ -173,16 +181,10 @@ export class DataGridRowPatchStore<Row> {
         editingCell,
         hasTruncatedSource: options.hasTruncatedSource,
         patchCellText: options.patchCellText,
-        recordRowPatch: (key, nextRow) => { this.record(key, nextRow); },
-        applyFullDataPatch: (updated) => {
+        recordRowPatch: (key, previous, nextRow) => { this.#record(key, previous, nextRow); },
+        applyFullDataPatch: (replaced) => {
           options.materialize();
-          const base = options.sourceRows();
-          options.setData(
-            base.map((row) => {
-              const key = model.rowIdentity(row);
-              return key !== undefined && updated.has(key) ? updated.get(key)! : row;
-            }),
-          );
+          options.setData(options.sourceRows().map((row) => replaced.get(row) ?? row));
         },
         requestRender: options.requestRender,
       },

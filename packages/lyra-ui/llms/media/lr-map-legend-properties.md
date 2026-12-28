@@ -118,7 +118,8 @@ omittedCount, truncatedLabelCount, truncated }` result for the latest assignment
   Every placement clears the native control rows and `--lr-map-controls-inset-*`, also while pick,
   drawing or scene bars share the map. An unsupported value normalizes to `'bottom-start'`. Size and type it with
   `--lr-map-legend-inset-block`, `--lr-map-legend-inset-inline`, `--lr-map-legend-max-inline-size`,
-  `--lr-map-legend-max-block-size`, `--lr-map-legend-columns` (equal row columns, default 1),
+  `--lr-map-legend-max-block-size` (a length or percentage; `none` removes the height limit while pick,
+  drawing or scene bars are open), `--lr-map-legend-columns` (equal row columns, default 1),
   `--lr-map-legend-font-size`, `--lr-map-legend-font-family` (default `inherit`),
   `--lr-map-legend-inline-size` (auto-sized when unset and capped by the maximum), `--lr-map-legend-gap`, `--lr-map-legend-row-gap` (rows of one list or
   section only, default `--lr-map-legend-gap`), `--lr-map-legend-group-columns` (equal columns the
@@ -167,5 +168,7 @@ omittedCount, truncatedLabelCount, truncated }` result for the latest assignment
   `point.colors`), and at most 100 keys are retained. Honoured on the **first** render and the
   first MapLibre paint, not only after a user toggle, so a host can restore a saved selection. An
   empty array deliberately means every category is visible. It is controlled public state and
-  survives a disconnect/reconnect. A hidden key that matches no category is harmless. Assigning it
-  programmatically emits nothing.
+  survives a disconnect/reconnect. A hidden key that matches no category still counts toward the
+  limit. With 100 keys saved, hiding another category still raises the toggle request. If the
+  default action cannot add the key, the row stays visible and the map announces the limit.
+  Assigning the list programmatically emits nothing.

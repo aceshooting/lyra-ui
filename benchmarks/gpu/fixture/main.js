@@ -34,6 +34,7 @@ function renderer() {
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
   const result = {
     webgl2: true,
+    masked: !debug,
     vendor: String(gl.getParameter(debug ? debug.UNMASKED_VENDOR_WEBGL : gl.VENDOR)),
     renderer: String(gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER)),
   };

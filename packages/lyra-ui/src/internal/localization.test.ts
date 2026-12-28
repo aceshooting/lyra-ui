@@ -709,6 +709,36 @@ it('isolates active-locale subscriber failures until every snapshot listener rec
   }
 });
 
+it('preserves thrown values without inspecting or spreading them during locale delivery', () => {
+  const previous = getLyraLocale();
+  const next = previous === 'fr' ? 'de' : 'fr';
+  const empty: unknown[] = [];
+  const opaque = {
+    get [Symbol.isConcatSpreadable](): never { throw new Error('Unexpected read'); },
+  };
+  const stopFirst = subscribeLyraLocale(() => { throw empty; });
+  const stopSecond = subscribeLyraLocale(() => { throw opaque; });
+  const delivered: string[] = [];
+  const stopLater = subscribeLyraLocale(() => delivered.push(getLyraLocale()));
+  let thrown: unknown;
+  try {
+    setLyraLocale(next);
+  } catch (error) {
+    thrown = error;
+  } finally {
+    stopFirst();
+    stopSecond();
+    stopLater();
+    setLyraLocale(previous);
+  }
+  expect(delivered).to.deep.equal([next]);
+  expect(thrown).to.be.instanceOf(AggregateError);
+  const errors = (thrown as AggregateError).errors;
+  expect(errors.length).to.equal(2);
+  expect(errors[0] === empty).to.equal(true);
+  expect(errors[1] === opaque).to.equal(true);
+});
+
 it('delivers registry subscribers after a relevant active subscriber throws during registration', () => {
   const locale = 'x-isolated-registry-delivery';
   const previous = getLyraLocale();

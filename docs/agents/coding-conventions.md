@@ -18,9 +18,8 @@
   values, and fixed contract constants may instead resolve through another internal token or a
   value that is not a theme decision. The brand accent illustrates the chain:
   `--lr-color-brand` aliases `--lr-color-brand-fill-loud`, whose themeable semantic token reads
-  `--lr-theme-color-brand-fill-loud` and falls back to the mode-specific ramp (`#035ec6` in light
-  mode, `#5b9eff` in dark mode today). Consumers retheme through the supported `--lr-theme-*`
-  inputs at any ancestor; consult the generated `packages/lyra-ui/llms/tokens.md` catalog because
+  `--lr-theme-color-brand-fill-loud` and falls back to the mode-specific ramp. Consumers retheme through the supported `--lr-theme-*`
+  inputs on the root or on a theme scope (`data-lr-theme-scope` on a plain wrapper); consult the generated `packages/lyra-ui/llms/tokens.md` catalog because
   aliases, derived tokens, and fixed values have no direct theme hook. No raw hex/px design values
   in component styles, except where an algorithm genuinely requires a literal (e.g. gauge
   sweep-angle math) — and expose even that as a retheme-able `--lr-*` property when it's
@@ -46,6 +45,10 @@
   (`src/internal/converters.ts`) in place of `type: Number`, so an empty or whitespace attribute
   keeps the default instead of becoming `0`
   (`pnpm run check:blank-numeric-attributes`; exception: `// blank-number-exempt: <reason>`).
+- An optional text property (`label?: string`) declares `converter: optionalStringConverter`, so a
+  removed attribute reads `undefined` and not Lit's `null` (tested for
+  every component by `src/attribute-removal-contracts.test.ts`). A property whose
+  declared default is `null` needs no converter.
 - New timer-duration attributes end in `-ms`; new render ceilings use `max-rendered-<noun>`.
   Preserve established public names when adding a shared helper or documenting an existing limit.
 - **Closed string sets are literal union types, never a real TypeScript `enum`.** A prop backed by
@@ -86,11 +89,11 @@
   `min-inline-size`/`min-block-size` — a floor, not a fixed size, so larger slotted content still
   grows it. `pnpm run check:hit-area` checks this and honours a `hit-area-exempt` comment.
 - **Centred icons.** An icon-only control (its content is just a glyph) interpolates `iconCentring`
-  (`src/internal/icon-centring.styles.ts`, also inside the shared `iconAction` recipe) in its part's
+  (`src/internal/icon-centring.styles.ts`, also inside the shared `iconActionStyles()` recipe) in its part's
   rule beside a flex or grid `display`; `line-height: 0` drops the line box that otherwise moves an
   inline glyph off centre. Built-in glyphs in `icons.ts` and `lr-icon` are drawn centred in their
   24-unit viewBox. `pnpm run check:icon-centring` checks both and honours an
-  `icon-centring-exempt:` comment; `src/icon-centring.test.ts` measures the rendered result.
+  `icon-centring-exempt:` comment; `src/icon-centring-*.test.ts` measure the rendered result.
 - **`rel` is settable; the `target`-derived guard is not removable.** A property that can set a real
   anchor's `target` must guarantee that setting `target` alone still produces `noopener noreferrer`
   — a consumer who sets only `target="_blank"` and gets an anchor with no `rel` has a live
@@ -105,8 +108,8 @@
   spec'd silent no-op on an unparseable string: it keeps the previous value, usually black, with
   no error. Any canvas path deriving a color from a `--lr-*` property, a consumer callback, or a
   `color-mix()`/`var()` expression round-trips it through `getComputedStyle` into a concrete
-  color first — `heatmap-colors.ts`'s `resolveRgb()` and `graph.class.ts`'s
-  `resolveCssColorWithProbe()` are the patterns. `chart.class.ts`'s `themeColors()` is a third
+  color first — `heatmap-colors.ts`'s `resolveRgb()` and `graph-scene.ts`'s
+  `resolveCssColorWithProbe()` are the patterns. `chart-token-cache.ts`'s `themeColors()` is a third
   instance for Chart.js specifically: Chart.js also renders to `<canvas>` and cannot read a
   `var()` color option at all — it silently falls back to its own default (e.g.
   `rgba(0,0,0,0.1)`), invisible in dark mode — so every `--lr-chart-*` token needs the same
@@ -278,9 +281,9 @@
   follow it: `::part(x):hover`, `::part(x)::selection`, and the part-list form `::part(a b)` are
   fine, while `::part(x)[attr]`, `::part(x).cls`, and `::part(x) .descendant` all parse and
   silently never match. Encode state in the part name instead (`part="page page-current"`),
-  noting the specificity flip that comes with it — `[part='x'][aria-current]` out-specified
-  `[part='x']:hover`, but `::part(x-current)` and `::part(x):hover` are equal, so the state arm
-  usually needs its own `:hover` companion. A component that legitimately renders the same parts
+  noting the specificity change that comes with it — `[part='x'][aria-current]` ties with
+  `[part='x']:hover`, but `::part(x):hover` out-specifies `::part(x-current)`, so the state arm
+  needs its own `:hover` companion. A component that legitimately renders the same parts
   into both its own shadow root and the virtual list's needs both selectors and is exempt
   automatically. A genuinely exceptional virtual-list or recursive boundary takes a
   `policy-allow(cross-root-part): reason` or `policy-allow(recursive-part-forwarding): reason`

@@ -33,11 +33,13 @@ import {
 } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectAllSources, LYRA_DEFAULT_sourcePickerLimit, LYRA_DEFAULT_sourcePickerMatches, LYRA_DEFAULT_sourcePickerReadonlyDescription, LYRA_DEFAULT_sourcePickerSelection } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_sourceListDefaultLabel, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export interface LyraSourceEntry {
   id: string;
@@ -231,7 +233,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   @property({ reflect: true, converter: optionalSizeConverter }) size?: LyraSize;
   /** Fallback accessible label for the source tree. Omitting it, or an empty or
    *  whitespace-only value, falls back to the localized default. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** JS-only accessible-name override for the tree. A markup `aria-label` names the component
    *  as a whole, so it is not cloned onto the inner tree. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
@@ -425,6 +427,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
   private rowsCache?: {
     readonly key: readonly unknown[];
+    readonly locale: string;
     readonly rows: SourceRow[];
     readonly selfMatches: number;
   };
@@ -466,7 +469,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     }
     let selfMatches = 0;
     for (const row of rows) if (selfMatched.has(row.entry)) selfMatches += 1;
-    this.rowsCache = { key, rows, selfMatches };
+    this.rowsCache = { key, locale, rows, selfMatches };
     return this.rowsCache;
   }
 
@@ -494,7 +497,9 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       !changed.has('sources') &&
       !changed.has('query') &&
       !changed.has('expandedIds') &&
-      !changed.has('withoutSearch')
+      !changed.has('withoutSearch') &&
+      // A search matches by the rules of the locale.
+      (!this.rowsCache || this.rowsCache.locale === this.effectiveLocale)
     )
       return;
 

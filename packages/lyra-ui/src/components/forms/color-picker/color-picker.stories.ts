@@ -36,7 +36,7 @@ export const DisabledDraft: StoryObj = {
   `,
 };
 
-/** `readonly` locks the committed value: the trigger, value field and palette stay focusable and
+/** `readonly` locks the committed value: the trigger and value field stay focusable and
  *  the value still submits with the form, but the popup panel will not open and every
  *  value-committing affordance -- palette clicks, drag, keyboard, the eyedropper, and text-field
  *  edits -- is blocked. Unlike `disabled`, it never removes the control from the tab order or from
@@ -44,7 +44,7 @@ export const DisabledDraft: StoryObj = {
 export const ReadonlyValue: StoryObj = {
   name: 'Readonly value',
   parameters: {
-    docs: { description: { story: 'The value stays focusable, selectable and submitted with the form, but the panel never opens and no affordance can commit a new color.' } },
+    docs: { description: { story: 'The trigger stays focusable and the value is submitted with the form, but the panel never opens and no affordance can commit a new color.' } },
   },
   render: () => html`
     <div style="display:grid; gap:var(--lr-space-m); max-inline-size:var(--lr-size-28rem);">

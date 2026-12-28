@@ -474,6 +474,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     const accepted =
       !dispatch().defaultPrevented &&
       !this.openRequest.superseded(next) &&
+      (!next || this.steps.length > 0) &&
       (!wasConnected || (this.isConnected && this.ownerDocument === startDocument));
     this.openRequest.finish();
     if (!accepted) this.toggleAttribute('open', this._open);
@@ -610,6 +611,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   private focusReturnTarget: HTMLElement | null = null;
   private openAwaitingSteps = false;
   private hasShown = false;
+  /** The step still has to take focus once its popover is placed. */
+  private focusPending = false;
   private reconnectGeneration = 0;
   private escapedInset?: {
     previous: { property: string; value: string; priority: string }[];
@@ -681,7 +684,11 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const activate = hasActivationChange(changed);
-    if (this.open && this.steps.length > 0 && (activate || hasGeometryChange(changed))) {
+    // Listeners of the events below can move on or end the tour. The update that this starts reports
+    // the new state, so nothing more is said about this one.
+    const index = this.activeIndex;
+    const shown = this.open && this.steps.length > 0;
+    if (shown && (activate || hasGeometryChange(changed))) {
       const preserveInteractiveTargetFocus = changed.has('steps') && this.#canPreserveInteractiveTargetFocus();
       const overlayChanged = this.#activateOverlayInternal();
       const shouldFocus =
@@ -689,19 +696,21 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         changed.has('activeIndex') ||
         overlayChanged ||
         (changed.has('steps') && !preserveInteractiveTargetFocus);
-      const placement = this.#activateStep(activate);
-      if (shouldFocus) this.#focusAfterPlacement(placement);
+      if (shouldFocus) this.focusPending = true;
+      this.#showStep(activate);
     } else if (this.open && changed.has('topLayer') && this.steps[this.activeIndex]?.interactiveTarget) {
       this.#escapeContainingBlock();
     }
-    if (changed.has('open') && this.isConnected && ((this.open && this.steps.length > 0) || this.hasShown)) {
-      this.hasShown = this.open && this.steps.length > 0;
-      this.emit(this.hasShown ? 'lr-after-show' : 'lr-after-hide');
+    // Steps that arrive for an already declared `open` show the tour without a change of `open`.
+    // A tour that a missing-target listener ended before this point was never reported as shown.
+    if ((changed.has('open') || (shown && !this.hasShown)) && this.isConnected && (shown ? this.open : this.hasShown)) {
+      this.hasShown = shown;
+      this.emit(shown ? 'lr-after-show' : 'lr-after-hide');
     }
     const previousIndex: unknown = changed.get('activeIndex');
-    const step = this.steps[this.activeIndex];
-    if (this.open && typeof previousIndex === 'number' && previousIndex !== this.activeIndex && step) {
-      this.emit('lr-tour-step-activate', Object.freeze({ previousIndex, index: this.activeIndex, step, via: this.stepVia }));
+    const step = this.steps[index];
+    if (this.open && this.activeIndex === index && typeof previousIndex === 'number' && previousIndex !== index && step) {
+      this.emit('lr-tour-step-activate', Object.freeze({ previousIndex, index, step, via: this.stepVia }));
     }
   }
 
@@ -732,8 +741,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         if (this.nativeModal.requested !== wasRequested) this.requestUpdate();
         await this.updateComplete;
         if (reconnect !== this.reconnectGeneration || !this.isConnected || !this.open) return;
-        const placement = this.#activateStep(true);
-        this.#focusAfterPlacement(placement);
+        this.focusPending = true;
+        this.#showStep(true);
       });
     }
   }
@@ -981,15 +990,28 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     return finiteRange(px, DEFAULT_SPOTLIGHT_PADDING, 0);
   }
 
-  #focusAfterPlacement(placement: DeferredOperationHandle | undefined): void {
-    if (!placement) {
+  /** Places the active step and gives it focus, unless its missing-target listener left it. */
+  #showStep(activationChanged: boolean): void {
+    const index = this.activeIndex;
+    const placement = this.#activateStep(activationChanged);
+    if (this.isConnected && this.open && this.activeIndex === index) this.#settlePlacement(placement);
+  }
+
+  /** Watches every placement for failure; only a step that still needs focus receives it. */
+  #settlePlacement(placement: DeferredOperationHandle | undefined): void {
+    const focusStep = (): void => {
+      if (!this.focusPending) return;
+      this.focusPending = false;
       this.overlay?.focusInitial();
+    };
+    if (!placement) {
+      focusStep();
       return;
     }
     void placement.ready.then((positioned) => {
       if (this.placeCleanup !== placement || !this.open || !this.isConnected) return;
       if (positioned) {
-        this.overlay?.focusInitial();
+        focusStep();
         return;
       }
       // A modal tour cannot remain as a focus-trapping scrim with an unavailable hidden panel.

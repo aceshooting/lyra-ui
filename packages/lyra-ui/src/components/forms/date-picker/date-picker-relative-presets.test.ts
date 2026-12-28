@@ -237,3 +237,41 @@ it('settles the localized clock fields when time editing is enabled on an existi
   await picker.updateComplete;
   expect(picker.shadowRoot!.querySelector('[part="start-time"]') === null).to.equal(true);
 });
+
+it('limits a range only while its end is still to be picked', async () => {
+  for (const [value, limited] of [['2026-03-16/', false], ['2026-03-16', true]] as const) {
+    for (const attribute of ['min-range', 'max-range']) {
+      const picker = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" today="2026-03-16" value=${value}></lr-date-picker>`);
+      picker.setAttribute(attribute, '3');
+      await picker.updateComplete;
+      const day = (iso: string) => picker.shadowRoot!.querySelector<HTMLButtonElement>(`[data-date="${iso}"]`)!.disabled;
+      expect(day(attribute === 'min-range' ? '2026-03-17' : '2026-03-25'), `${attribute} with ${value}`).to.equal(limited);
+    }
+  }
+});
+
+it('keeps the open end of a finished range when its start time is edited', async () => {
+  const picker = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" with-time value="2026-03-16/" start-time="10:00"></lr-date-picker>`);
+  const requests: string[] = [];
+  const changes: LyraDatePickerValueDetail[] = [];
+  picker.addEventListener('lr-change-request', event => { requests.push(event.detail.value); });
+  picker.addEventListener('lr-change', event => { changes.push(event.detail); });
+  const start = control<LyraTimeInput>(picker, 'start-time');
+  start.dispatchEvent(new CustomEvent('lr-change', { detail: { value: '11:30' }, bubbles: true, composed: true }));
+  expect(picker.value).to.equal('2026-03-16/');
+  expect(picker.startTime).to.equal('11:30');
+  expect(requests).to.deep.equal(['2026-03-16/']);
+  expect(changes.map(({ value, startTime }) => [value, startTime])).to.deep.equal([['2026-03-16/', '11:30']]);
+});
+
+it('applies only the preset that its button shows', async () => {
+  const preset = (label: string, month: string) => ({ label, start: `2026-${month}-01`, end: `2026-${month}-20` });
+  const picker = await fixture<LyraDatePicker>(html`<lr-date-picker mode="range" .presets=${[preset('January', '01')]}></lr-date-picker>`);
+  const button = control<HTMLButtonElement>(picker, 'preset-button');
+  picker.presets = [preset('February', '02')];
+  button.click();
+  expect(picker.value, 'the button still reads January').to.equal('');
+  await picker.updateComplete;
+  control<HTMLButtonElement>(picker, 'preset-button').click();
+  expect(picker.value).to.equal('2026-02-01/2026-02-20');
+});

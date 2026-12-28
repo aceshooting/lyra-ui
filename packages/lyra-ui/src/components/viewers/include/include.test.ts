@@ -368,8 +368,7 @@ describe('lr-include', () => {
   });
 
   it('reload() is a silent no-op while the element is disconnected', async () => {
-    // reload() calls load() directly rather than through scheduleAfterUpdate, which is the one
-    // path that reaches load()'s own isConnected guard with a non-empty src still set.
+    const host = await fixture<HTMLElement>(html`<div><div id="reload-while-disconnected"><b>Ready</b></div></div>`);
     const original = window.fetch;
     let called = false;
     window.fetch = (() => { called = true; return Promise.reject(new Error('fetch should not be called')); }) as typeof window.fetch;
@@ -379,6 +378,12 @@ describe('lr-include', () => {
       await el.reload();
       expect(called, 'a same-page reload must not fetch while disconnected').to.equal(false);
       expect(el.childElementCount, 'nothing should be cloned while disconnected').to.equal(0);
+      let loads = 0;
+      el.addEventListener('lr-load', () => { loads++; });
+      host.append(el);
+      await waitUntil(() => loads > 0);
+      expect(loads).to.equal(1);
+      expect(el.querySelector('b')?.textContent).to.equal('Ready');
     } finally { window.fetch = original; }
   });
 

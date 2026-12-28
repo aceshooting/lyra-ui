@@ -30,7 +30,7 @@ import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
 import { styles } from './copy-button.styles.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import type { PlaceStrategy } from '../../../internal/positioner.js';
 import {
   PositioningStrategyState,
@@ -194,15 +194,15 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
 
   /** Accessible name and resting tooltip text. When omitted, uses localized Copy; an explicit
    *  empty string intentionally suppresses that fallback. */
-  @property({ attribute: 'copy-label' }) copyLabel?: string;
+  @property({ attribute: 'copy-label', converter: optionalStringConverter }) copyLabel?: string;
 
   /** Confirmation accessible name and tooltip text. When omitted, uses localized Copied; an
    *  explicit empty string intentionally suppresses that fallback. */
-  @property({ attribute: 'success-label' }) successLabel?: string;
+  @property({ attribute: 'success-label', converter: optionalStringConverter }) successLabel?: string;
 
   /** Failure accessible name and tooltip text. When omitted, uses localized failure copy; an
    *  explicit empty string intentionally suppresses that fallback. */
-  @property({ attribute: 'error-label' }) errorLabel?: string;
+  @property({ attribute: 'error-label', converter: optionalStringConverter }) errorLabel?: string;
 
   /** Tooltip behavior: normal hover or keyboard-focus tooltip plus feedback, feedback only, or
    *  disabled. Keyboard focus means the focused control matches `:focus-visible` and no pointer
@@ -308,14 +308,24 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
    *  the button is currently showing. */
   private copyGeneration = 0;
   private pendingProvider?: () => string | Promise<string>;
+  /** The source the shown feedback belongs to. */
+  private feedbackSource?: { readonly value: string; readonly from: string };
+
+  /** Retires the feedback and any running copy of a former source. An activation calls this itself,
+   *  so the update for a source assigned just before it does not retire the new copy. */
+  private retireFormerSource(): void {
+    const { value, from, feedbackSource } = this;
+    const changed = feedbackSource?.value !== value || feedbackSource.from !== from;
+    if (changed) this.feedbackSource = { value, from };
+    if (this.hasUpdated && (
+      changed || (this.pendingProvider !== undefined && this.pendingProvider !== this.valueProvider)
+    )) this.resetFeedback();
+  }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hasUpdated && (
-      changed.has('value') || changed.has('from') ||
-      (this.pendingProvider !== undefined && this.pendingProvider !== this.valueProvider) ||
-      (this.disabled && this.status === 'pending')
-    )) this.resetFeedback();
+    this.retireFormerSource();
+    if (this.hasUpdated && this.disabled && this.status === 'pending') this.resetFeedback();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -592,12 +602,18 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
     reportCopyOutcome({
       announce: ok => this.showStatus(ok ? 'success' : 'error'),
       emit: (name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail) => this.emit(name, detail ?? null),
-      genericError: true,
+      genericError: !this.detailedErrorOnly,
     }, outcome, current);
   }
 
+  /** @internal A component that renders this button reports a failure as `lr-copy-error` alone. No
+   *  initializer, so that a value bound before the element is defined survives its upgrade. */
+  detailedErrorOnly?: boolean;
+
   private async copy(): Promise<void> {
-    if (this.disabled || this.status === 'pending') return;
+    if (this.disabled) return;
+    this.retireFormerSource();
+    if (this.status === 'pending') return;
     const generation = ++this.copyGeneration;
     const owner = this.isConnected ? this.ownerDocument.defaultView : null;
     const provider = this.valueProvider;

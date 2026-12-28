@@ -14,6 +14,7 @@ import { subscribeInheritedAttributes } from '../../../internal/inherited-attrib
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import { heldSlideFinished, holdSlideIn } from '../../../internal/registered-animation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { iconFrame } from '../../../internal/icons.js';
@@ -453,9 +454,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
           this.remove();
       };
       const view = this.ownerDocument.defaultView;
-      const registry = view?.customElements;
+      const registry = ownRegistry(this);
       // The registry that defined this item defines its region too.
-      if (registry?.get(this.localName) && !registry.get(parent.localName))
+      if (registry?.get(this.localName) && registry === ownRegistry(parent) && !registry.get(parent.localName))
         void registry.whenDefined(parent.localName).then(releaseUnavailableOwner);
       else if (view) view.queueMicrotask(releaseUnavailableOwner);
       else queueMicrotask(releaseUnavailableOwner);
@@ -1095,15 +1096,17 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     this.hideCompletionRunning = true;
     const generation = this.hideGeneration;
     await this.waitForVisualCompletion('hide');
+    const interrupted = (): boolean => generation !== this.hideGeneration || !this.isConnected;
+    // Returning focus runs page listeners, which can remove or move this toast.
+    if (!interrupted() && !this.afterHideEmitted) this.repairFocusBeforeRemoval();
     this.hideCompletionRunning = false;
     // Disconnect cancels the visual wait. A reconnect must start a fresh wait against the newly
     // rendered surface rather than treating that cancellation as successful completion.
-    if (generation !== this.hideGeneration || !this.isConnected) {
+    if (interrupted()) {
       if (this.isConnected) await this.completeHide();
       return;
     }
     if (this.afterHideEmitted) return;
-    this.repairFocusBeforeRemoval();
     this.afterHideEmitted = true;
     this.emit('lr-after-hide');
     this.remove();

@@ -20,11 +20,13 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_suggestionsLabel } from '../../../internal/default-strings/conversation.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 
 export interface LyraChatSuggestion {
@@ -81,7 +83,7 @@ interface PendingSuggestionFocus {
  * text such as an emoji), `iconName` (+ optional `iconLibrary`, rendered as an `<lr-icon>`), or a
  * light-DOM element assigned to the per-suggestion `icon-<suggestionId>` slot, such as an inline
  * `<svg>` or `<lr-icon>`. Icons are always hidden from assistive technology; the chip's accessible
- * name stays its `label`. No icon field is ever parsed as markup.
+ * name is its `label` followed by its visible `detail`. No icon field is ever parsed as markup.
  *
  * @customElement lr-suggestion-chips
  * @event lr-suggestion-select - `detail: { suggestionId, label }`.
@@ -146,7 +148,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
 
   /** Accessible name for the group. Optional. Omitting it localizes the default `suggestionsLabel`
    *  message; an explicit empty string renders no visible/accessible label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @state() private activeIndex = 0;
   private readonly rovingToolbar = new RovingToolbarController();
@@ -272,7 +274,9 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
   /** A `disabled` suggestion cannot be activated -- by click or keyboard -- and emits nothing and
    *  changes no state, matching every other declared-non-actionable entry in this library. */
   private select(suggestion: LyraChatSuggestion): void {
-    if (this.isSuggestionDisabled(suggestion)) return;
+    if (!this.isConnected || this.isSuggestionDisabled(suggestion)) return;
+    const current = this.effectiveSuggestions.find(item => item.suggestionId === suggestion.suggestionId);
+    if (!current || current.label !== suggestion.label || this.isSuggestionDisabled(current)) return;
     this.emit('lr-suggestion-select', {
       suggestionId: suggestion.suggestionId,
       label: suggestion.label,

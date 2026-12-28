@@ -192,6 +192,25 @@ describe('form interaction drivers', () => {
     expect(inputs).to.equal(0);
   });
 
+  it('leaves a search field alone once it moved to another host', async () => {
+    const mount = () => {
+      const host = document.createElement('div');
+      const renderRoot = host.attachShadow({ mode: 'open' });
+      return Object.assign(host, { renderRoot, updateComplete: Promise.resolve(true) });
+    };
+    const search = () => Object.assign(document.createElement('input'), { type: 'search' });
+    const [host, other, field] = [mount(), mount(), search()];
+    (await fixture<HTMLElement>(html`<div></div>`)).append(host, other);
+    host.renderRoot.append(field);
+    let inputs = 0;
+    field.addEventListener('input', () => { inputs++; });
+    host.addEventListener('beforeinput', () => { field.replaceWith(search()); other.renderRoot.append(field); }, { once: true });
+    await typeIntoSearch(host, 'budget');
+    expect([field.value, inputs]).to.deep.equal(['', 0]);
+    await typeIntoSearch(host, 'budget');
+    expect(host.renderRoot.querySelector('input')!.value).to.equal('budget');
+  });
+
   it('refuses a readonly or disabled date-time input', async () => {
     const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`<lr-date-time-input></lr-date-time-input>`);
     for (const flag of ['readonly', 'disabled'] as const) {

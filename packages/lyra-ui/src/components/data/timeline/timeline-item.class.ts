@@ -4,7 +4,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { tag } from '../../../internal/prefix.js';
-import { serverSlotOwner } from '../../../internal/server-ancestor.js';
+import { serverParentOwner } from '../../../internal/server-ancestor.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { styles } from './timeline-item.styles.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
@@ -156,7 +156,7 @@ const serverOrderedTimelines = new WeakMap<Element, { next: number; assigned: We
  * @csspart description - Wrapper around the `description` slot. Hidden entirely when the slot is
  *   empty.
  * @csspart cluster - The native count-marker button rendered while this item represents a parent
- *   timeline collision cluster; retains the shared 40px minimum action surface.
+ *   timeline collision cluster; keeps the `--lr-icon-button-size` minimum action surface.
  * @csspart cluster-count - The painted count pill inside a representative cluster button.
  * @cssprop [--lr-timeline-opposite-size=30%] - Share of the item's inline size taken by the
  *   `opposite` column beside the rail. Inherits from theme ancestors.
@@ -194,7 +194,7 @@ const serverOrderedTimelines = new WeakMap<Element, { next: number; assigned: We
  *   for the current/in-progress marker. The outline remains visible when reduced motion disables
  *   the optional pulse animation.
  * @cssprop [--lr-timeline-cluster-size=var(--lr-size-2rem)] - Minimum inline and block size of the
- *   painted cluster count pill. Its containing button retains the shared 40px minimum action
+ *   painted cluster count pill. Its containing button keeps the `--lr-icon-button-size` minimum action
  *   surface.
  * @cssprop [--lr-timeline-cluster-bg=var(--lr-color-brand)] - Cluster count pill background.
  * @cssprop [--lr-timeline-cluster-color=var(--lr-color-on-brand)] - Cluster count pill foreground.
@@ -370,7 +370,7 @@ export class LyraTimelineItem extends LyraElement {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (typeof Node === 'undefined') {
-      const timeline = serverSlotOwner(this, tag('timeline')) as ServerOrderedTimelineOwner | null;
+      const timeline = serverParentOwner(this, tag('timeline')) as ServerOrderedTimelineOwner | null;
       if (timeline?.ordered) {
         let tracker = serverOrderedTimelines.get(timeline);
         if (!tracker) {
@@ -473,7 +473,7 @@ export class LyraTimelineItem extends LyraElement {
         <span part="opposite" ?hidden=${!hasOpposite}
           ><slot name="opposite"></slot
         ></span>
-        <div part="track" ?data-has-icon=${hasIcon && !showOrdered}>
+        <div part="track" ?data-has-icon=${hasIcon && !showOrdered} ?data-ordered=${showOrdered}>
           ${showOrdered
             ? html`<span part="marker" data-ordered
                 ><span part="marker-number"

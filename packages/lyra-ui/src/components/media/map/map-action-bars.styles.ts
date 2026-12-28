@@ -68,6 +68,19 @@ export const mapActionBarsStyles = css`
     min-block-size: 0;
     max-block-size: 100%;
   }
+  /* The legend keeps its authored edges and caps. Its edge offsets count from the map, so the
+     margins are what they need beyond the room that the padding above already reserves. */
+  [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel']))
+    > :is([part='legend'], [part='legend-stack']) {
+    --_lr-map-legend-grid-top: calc(var(--_lr-map-legend-block-start) - var(--lr-space-s) - var(--_lr-map-controls-top, 0px) - var(--_lr-map-controls-inset-block-start, var(--lr-map-controls-inset-block-start, 0px)));
+    --_lr-map-legend-grid-bottom: max(0px, var(--_lr-map-legend-block-end) - var(--lr-space-s) - var(--_lr-map-controls-bottom, 0px) - var(--_lr-map-controls-inset-block-end, var(--lr-map-controls-inset-block-end, 0px)));
+    --_lr-map-legend-grid-start: calc(var(--_lr-map-legend-inline-start) - var(--_lr-map-controls-inset-inline-start, var(--lr-map-controls-inset-inline-start, 0px)));
+    --_lr-map-legend-grid-end: calc(var(--_lr-map-legend-inline-end) - var(--_lr-map-controls-inset-inline-end, var(--lr-map-controls-inset-inline-end, 0px)));
+    margin-block: var(--_lr-map-legend-grid-top) var(--_lr-map-legend-grid-bottom);
+    margin-inline: var(--_lr-map-legend-grid-start) var(--_lr-map-legend-grid-end);
+    max-inline-size: var(--lr-map-legend-max-inline-size, calc(100% - var(--_lr-map-legend-grid-start) - var(--_lr-map-legend-grid-end)));
+    max-block-size: min(var(--lr-map-legend-max-block-size, 100%), 100% - var(--_lr-map-legend-grid-top) - var(--_lr-map-legend-grid-bottom));
+  }
   [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement^='top']) { align-self: start; }
   [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement='start'], [data-placement='end']) { align-self: center; }
   [part='base']:has(> :is([part='pick-controls'], [part='drawing-controls'], [part='scene-panel'])) > :is([part='legend'], [part='legend-stack']):where([data-placement$='-end'], [data-placement='end']) { justify-self: end; }

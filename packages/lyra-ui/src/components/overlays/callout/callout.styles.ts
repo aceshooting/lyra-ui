@@ -159,13 +159,13 @@ export const styles = css`
     border: 0;
     border-radius: 0;
     background: transparent;
+    --_lr-callout-gap: var(--lr-space-xs);
   }
   /* The inline treatment drops the accent fill, so its text returns to the tone's ink instead of
      the on-solid colour that only reads against that fill. */
   :host([inline][appearance='accent']) {
     --_lr-callout-color: var(--_lr-callout-ink);
   }
-  :host(:where([inline])) :is([part='base'], [part='icon'], [part='close-button']) { --_lr-callout-item-gap: var(--lr-space-xs); }
   :host(:where([inline])) [part='icon'] { font-size: var(--lr-font-size-m); }
   :host(:where([inline])) [part='heading'] { margin-block-end: 0; }
   [part='close-icon'] { display: inline-flex; align-items: center; justify-content: center; }

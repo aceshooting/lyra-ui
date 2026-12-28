@@ -28,6 +28,100 @@ const ITEMS: readonly LyraTransferItem[] = [
 ];
 
 describe('<lr-transfer-list> interactions, scale virtualization, RTL, and visual contracts', () => {
+  it('moves and submits only the remaining capacity, keeping rejected rows checked until space opens', async () => {
+    const old = Array.from({ length: 9999 }, (_, i) => String(i));
+    const form = await fixture<HTMLFormElement>(html`
+      <form><lr-transfer-list name="items" label="Catalog" .items=${ITEMS.slice(0, 2)} .value=${old}
+        .strings=${{ toolParamMaxItems: 'Selection limit {count}' }}></lr-transfer-list></form>
+    `);
+    const el = form.querySelector<LyraTransferList>('lr-transfer-list')!;
+    const root = el.shadowRoot!;
+    const events: string[] = [];
+    const moves: (readonly string[])[] = [];
+    for (const type of ['lr-transfer', 'input', 'lr-input', 'change', 'lr-change']) {
+      el.addEventListener(type, event => {
+        events.push(type);
+        if (type === 'lr-transfer') moves.push((event as CustomEvent<{ moved: readonly string[] }>).detail.moved);
+      });
+    }
+    root.querySelector<HTMLInputElement>('[part~="available-pane"] [part="select-all-checkbox"]')!.click();
+    await el.updateComplete;
+    events.length = 0;
+    const add = root.querySelector<HTMLButtonElement>('[part~="move-selected-right"]')!;
+    add.click();
+    await el.updateComplete;
+    expect(moves).to.deep.equal([['alpha']]);
+    expect(el.value.length).to.equal(10000);
+    expect(new FormData(form).getAll('items').slice(-2)).to.deep.equal(['9998', 'alpha']);
+    expect(root.textContent).to.include('Selection limit');
+    expect(add.disabled).to.equal(true);
+    expect(root.querySelector<HTMLButtonElement>('[part~="move-all-right"]')!.disabled).to.equal(true);
+    const beta = root.querySelector<HTMLElement>('[data-value="beta"]')!;
+    expect(beta.getAttribute('aria-selected')).to.equal('true');
+    beta.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    await el.updateComplete;
+    expect(events).to.deep.equal(['lr-transfer', 'input', 'lr-input', 'change', 'lr-change']);
+    root.querySelector<HTMLButtonElement>('[part~="move-all-left"]')!.click();
+    await el.updateComplete;
+    expect(add.disabled).to.equal(false);
+    expect(root.textContent).not.to.include('Selection limit');
+    add.click();
+    expect(el.value.at(-1)).to.equal('beta');
+  });
+
+  it('clears both filters without losing checks or blocking reorder when search is hidden', async () => {
+    const el = await fixture<LyraTransferList>(html`
+      <lr-transfer-list label="Catalog" searchable reorderable .items=${ITEMS} .value=${['alpha', 'beta']}></lr-transfer-list>
+    `);
+    const root = el.shadowRoot!;
+    root.querySelector<HTMLElement>('[data-value="beta"]')!.click();
+    for (const input of root.querySelectorAll<HTMLInputElement>('[part="search-input"]')) {
+      input.value = 'missing';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    await el.updateComplete;
+    expect(root.querySelectorAll('[part="item"]').length).to.equal(0);
+    el.searchable = false;
+    await el.updateComplete;
+    expect(root.querySelectorAll('[part="item"]').length).to.equal(ITEMS.length);
+    root.querySelector<HTMLButtonElement>('[part~="move-up"]')!.click();
+    expect(el.value).to.deep.equal(['beta', 'alpha']);
+  });
+
+  for (const action of ['clear', 'hide', 'reset']) {
+    it(`resets real and virtual pane offsets on search ${action}`, async () => {
+      const items = Array.from({ length: 600 }, (_, i) => ({ value: String(i), label: `Item ${i}` }));
+      const form = await fixture<HTMLFormElement>(html`
+        <form><lr-transfer-list searchable label="Catalog" .items=${items}
+          .defaultValue=${items.slice(0, 300).map(item => item.value)}></lr-transfer-list></form>
+      `);
+      const el = form.querySelector<LyraTransferList>('lr-transfer-list')!;
+      const root = el.shadowRoot!;
+      for (const input of root.querySelectorAll<HTMLInputElement>('[part="search-input"]')) {
+        input.value = 'item';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      await el.updateComplete;
+      const viewports = [...root.querySelectorAll<HTMLElement>('[part="list-viewport"]')];
+      expect(viewports.length).to.equal(2);
+      for (const viewport of viewports) {
+        viewport.style.setProperty('overflow-anchor', 'none');
+        viewport.scrollTop = 5000;
+        viewport.dispatchEvent(new Event('scroll'));
+        expect(viewport.scrollTop).to.be.greaterThan(0);
+      }
+      await el.updateComplete;
+      if (action === 'reset') form.reset();
+      else if (action === 'hide') el.searchable = false;
+      else for (const clear of root.querySelectorAll<HTMLButtonElement>('[part="search-clear"]')) clear.click();
+      await el.updateComplete;
+      for (const viewport of viewports) {
+        expect(viewport.scrollTop).to.equal(0);
+        expect(viewport.querySelector('[part="item"]')?.getAttribute('aria-posinset')).to.equal('1');
+      }
+    });
+  }
+
   it('virtualizes 1,000 items with ~12–20 rendered rows per pane, fast mount, scrolling, and keyboard jumps', async () => {
     const thousandItems: LyraTransferItem[] = Array.from({ length: 1_000 }, (_, idx) => ({
       value: `item-${idx + 1}`,

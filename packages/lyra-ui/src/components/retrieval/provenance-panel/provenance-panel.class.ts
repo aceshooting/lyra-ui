@@ -42,11 +42,13 @@ import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../i
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { tag } from '../../../internal/prefix.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_provenanceChunks, LYRA_DEFAULT_provenanceCommunities, LYRA_DEFAULT_provenanceEmpty, LYRA_DEFAULT_provenancePanelLabel, LYRA_DEFAULT_provenancePanelLimit, LYRA_DEFAULT_provenanceRelationships } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_provenanceEntities } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export interface LyraProvenance {
   readonly entities?: readonly LyraEntity[];
@@ -215,7 +217,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
    *  `provenancePanelLabel`. A non-empty host `aria-label` makes the host the sole overall owner;
    *  an explicitly empty host label stays empty on the group, and so does an explicitly empty
    *  `label`. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @state() private expandedSections: Record<Section, boolean> = {
     entities: true,
@@ -240,7 +242,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
    *  its id, so a later valid record for the same id still resolves. */
   private get typeLabels(): ReadonlyMap<string, string> {
     const types = this.types;
-    if (this.typeLabelsCache?.source !== types) {
+    if (!this.typeLabelsCache || this.typeLabelsCache.source !== types) {
       const valid = firstByRetrievalIdentity(types, (type) =>
         isRecord(type) && typeof type.label === 'string' ? type.id : undefined
       );
@@ -313,7 +315,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
 
   override render(): TemplateResult {
     const p = this.provenance;
-    if (this.sectionsCache?.source !== p) {
+    if (!this.sectionsCache || this.sectionsCache.source !== p) {
       const value = deriveSections(p);
       this.sectionsCache = {
         source: p,

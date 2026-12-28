@@ -66,7 +66,7 @@ Not in scope:
 
 ## Open work
 
-### Later (lyra-3d 2.x)
+### Later
 
 - [ ] 100k graph nodes with progressive layout and a real-GPU performance gate. It starts from
   `graph/engine.ts`: prepare a complete replacement graph in bounded steps, swap it in at once, then measure.

@@ -5,9 +5,21 @@ import { sendKeys } from '@web/test-runner-commands';
 import { sendMouse, resetMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-token-input.js';
+import { buildTokenEntries, resolveVisibleTokenWindow } from './token-input-model.js';
 import type { LyraTokenInput } from '../../lr-token-input.js';
 const tokens = Array.from({ length: 1000 }, (_, index) => `Token ${index}`);
 async function settle(el: LyraTokenInput) { await el.updateComplete; await nextFrame(); await el.updateComplete; }
+it('releases the previous window when a paged token list is cleared or fits in full', () => {
+  const page = resolveVisibleTokenWindow(buildTokenEntries(tokens), 200, 425, 0, undefined);
+  expect(page.cache?.entries.length).to.equal(tokens.length);
+  for (const entries of [[], buildTokenEntries(['a', 'a'])]) {
+    const next = resolveVisibleTokenWindow(entries, 200, 0, page.windowStart, page.cache);
+    expect(next.cache === undefined).to.equal(true);
+    expect(next.entries === entries).to.equal(true);
+    expect(next.windowStart).to.equal(page.windowStart);
+  }
+});
+
 it('mounts a 200-token window for the omitted or non-finite default without warnings', async () => {
   const warnings = await captureDevWarnings(async () => {
     const el = await fixture<LyraTokenInput>(html`<lr-token-input .value=${tokens}></lr-token-input>`);

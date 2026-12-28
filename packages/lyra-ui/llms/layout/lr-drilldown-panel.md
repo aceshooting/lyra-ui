@@ -29,8 +29,9 @@ source-card, document-preview, and entity-card primitives.
   label; an explicit empty string is preserved. A non-empty host `aria-label` attribute wins over an
   empty property.
 - `communityLabel: string = ''` (attribute `community-label`) and
-  `withoutFocusButton: boolean = false` (attribute `without-focus-button`) — forwarded to active
-  entity cards; `without-focus-button` hides each card's built-in focus action.
+  `withoutFocus: boolean = false` (attribute `without-focus`, reflected; legacy
+  `withoutFocusButton` / `without-focus-button` deprecated) — forwarded to active
+  entity cards; `without-focus` hides each card's built-in focus action.
 
 Structured inputs cross a realm-neutral schema boundary. The component clones and freezes all
 accepted records, nested arrays, and entity property maps; ignores accessors, malformed records,

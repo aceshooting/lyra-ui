@@ -431,3 +431,13 @@ describe('lr-lite-chart scatter domains with annotations and extreme values', ()
     expect(chart.shadowRoot!.querySelector('svg title')!.textContent).to.contain('Series');
   });
 });
+
+it('spreads x values on a logarithmic axis whose upper power of ten overflows', async () => {
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="scatter" x-scale="logarithmic" style="inline-size:400px;block-size:200px"
+    .datasets=${[{ label: 'S', data: [], points: [1, 10, 1.5e308].map(x => ({ x, y: 1 })) }]}></lr-lite-chart>`);
+  const centers = () => [...el.shadowRoot!.querySelectorAll('[part="point"]')].map(point => point.getBoundingClientRect().left);
+  await waitUntil(() => centers().length === 3);
+  const [one, ten, huge] = centers();
+  expect(ten! - one!).to.be.within(0.5, 5);
+  expect(huge! - ten!).to.be.greaterThan(200);
+});

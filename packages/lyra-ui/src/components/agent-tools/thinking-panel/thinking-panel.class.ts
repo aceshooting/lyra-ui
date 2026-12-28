@@ -9,7 +9,7 @@ import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } 
 import type { LyraTranscriptMode } from '../../../internal/shared-unions.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
-import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -183,7 +183,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
 
   /** Optional header-text override. Omission localizes `thinkingPanelLabel`; any supplied string,
    *  including `'Thinking'` or `''`, is rendered verbatim. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header/body

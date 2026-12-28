@@ -154,8 +154,8 @@ Enter/Space. `lr-anchor-result` (`detail: { found }`) — fired after an `anchor
 search/navigation/clear, canonical source reset, and effective-locale re-evaluation. `lr-text-select` is not part of this
 grid viewer's event contract; its registry capabilities advertise `textSelect: false`.
 
-**CSS parts:** `base` (a persistent `role="region"` named by the host `aria-label` or `name`, in
-every fetch state), `body`, `table`, `header-row`, `header-cell`, `data-row`, `cell`,
+**CSS parts:** `base` (a `role="region"` named by `name` in every fetch state, unless a non-empty
+host `aria-label` makes the host the region), `body`, `table`, `header-row`, `header-cell`, `data-row`, `cell`,
 `cell-highlight` (a `role="cell"` covered by a `highlights` entry; wraps the action button),
 `cell-highlight-action` (the native button filling a highlighted cell — focusable, emits
 `lr-highlight-activate` on click or Enter/Space; its complete accessible name uses the localized

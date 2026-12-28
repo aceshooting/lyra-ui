@@ -103,8 +103,10 @@ try {
 
   write('llms/inline.md', "import css from '@aceshooting/lyra-ui/utilities.css?inline';");
   assert.ok(collectDocumentedSpecifiers(root).has('@aceshooting/lyra-ui/utilities.css'));
-  write('llms/inline.md', "import css from '@aceshooting/lyra-ui/missing.css?inline';");
-  assert.ok(checkDocumentedSpecifiers(root, []).findings.some(message => message.includes('/missing.css is documented')));
+  for (const [file, query] of [['missing.css', '?inline'], ['missing.svg', '?url'], ['missing.svg', '#icon']]) {
+    write('llms/inline.md', `import asset from '@aceshooting/lyra-ui/${file}${query}';`);
+    assert.ok(checkDocumentedSpecifiers(root, []).findings.some(message => message.includes(`/${file} is documented`)), query);
+  }
   write('llms/inline.md', "import css from '@aceshooting/lyra-ui/utilities.css?inline';");
   const { findings } = checkDocumentedSpecifiers(root, []);
   assert.deepEqual(findings, [

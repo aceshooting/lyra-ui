@@ -283,3 +283,13 @@ describe('lr-color-picker lr-change-request', () => {
     }
   });
 });
+
+it('dims only an unavailable swatch, not those of a readonly or disabled picker', async () => {
+  const swatches = [{ color: '#ff0000', label: 'Red' }, { color: '#00ff00', label: 'Green', disabled: true }];
+  for (const [state, dimmed] of [['readonly', true], ['disabled', false]] as const) {
+    const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline ?readonly=${state === 'readonly'} ?disabled=${state === 'disabled'} .swatches=${swatches}></lr-color-picker>`);
+    const opacity = parts(el, 'swatch').map(swatch => Number(getComputedStyle(swatch).opacity));
+    expect(opacity[0], state).to.equal(1);
+    expect(opacity[1]! < 1, state).to.equal(dimmed);
+  }
+});

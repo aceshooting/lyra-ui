@@ -126,6 +126,7 @@ it('compiles single-mode and specialist per-mode inputs', () => {
   } } as never);
   expect(css).to.include('--_lr-ll-');
   expect(lyraLookCss({ id: 'sample-single-text', tokens: { [single]: '2px' } } as never)).to.include(`--_lr-ll-${single.slice(11)}: 2px;`);
-  const darkOnly = lyraLookCss({ id: 'sample-dark-only', tokens: { [single]: { dark: '1px' } } } as never);
-  expect(darkOnly).not.to.include(`--_lr-ll-${single.slice(11)}`);
+  const own = (value: unknown) => lyraLookCss({ id: 'sample-pair', tokens: { [single]: value } } as never);
+  expect(own({ dark: '1px' }), 'one branch serves both modes').to.include(`--_lr-ll-${single.slice(11)}: 1px;`);
+  expect(own({ light: '1px', dark: '2px' })).to.include(`--_lr-ll-${single.slice(11)}: var(--_lr-dark-on,1px)var(--_lr-light-on,2px);`);
 });

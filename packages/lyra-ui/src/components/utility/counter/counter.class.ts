@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { readDateEpochMs } from '../../../internal/dom-guards.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -95,7 +95,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
    * strings so time zones resolve identically everywhere. When omitted, the counter counts down from
    * `duration`, or up from the moment it starts.
    */
-  @property() date?: LyraCounterDateSource;
+  @property({ converter: optionalStringConverter }) date?: LyraCounterDateSource;
 
   /**
    * Milliseconds to count down from, starting when the counter connects. Changing it restarts the
@@ -164,8 +164,10 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
     if (this.hasUpdated && !changed.has('date') && !changed.has('duration') &&
       !changed.has('direction') && !changed.has('paused') &&
       !changed.has('largestUnit') && !changed.has('smallestUnit')) return;
-    if (changed.has('duration')) this.startedAt = Date.now();
-    if (changed.has('date') || changed.has('duration')) {
+    // A duration that the date or the direction leaves unused must not disturb the running count.
+    const restarts = changed.has('duration') && this.direction !== 'up' && !this.hasDate;
+    if (restarts) this.startedAt = Date.now();
+    if (changed.has('date') || restarts) {
       this.shift = 0;
       this.pausedAt = null;
       this.counting = false;
@@ -188,6 +190,10 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
     this.timer.cancel();
   }
 
+  private get hasDate(): boolean {
+    return this.date !== undefined && this.date !== null && this.date !== '';
+  }
+
   private get units(): readonly LyraCounterUnit[] {
     const start = COUNTER_UNITS.indexOf(this.largestUnit);
     const end = COUNTER_UNITS.indexOf(this.smallestUnit);
@@ -200,7 +206,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
     const down = this.direction !== 'up';
     const units = this.units;
     const smallest = units[units.length - 1]!;
-    const base = this.date !== undefined && this.date !== null && this.date !== ''
+    const base = this.hasDate
       ? toMilliseconds(this.date)
       : this.startedAt + (down ? (typeof this.duration === 'number' ? this.duration : Number.NaN) : 0);
     const target = base + this.shift;

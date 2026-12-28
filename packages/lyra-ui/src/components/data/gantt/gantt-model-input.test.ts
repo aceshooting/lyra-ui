@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import { DAY_MS } from '../../../internal/calendar-event-time.js';
-import { normalizeDependencies, normalizeTasks, resourceRows } from './gantt-model.js';
+import { displayPlacement, normalizeDependencies, normalizeTasks, placedModel, resourceRows } from './gantt-model.js';
 import { buildGanttChangeProposal, resolveGanttCellBarMove, resolveGanttGridKey, stepGanttGrabbedPlacement } from './gantt-interaction.js';
 import { formatGanttCellText, formatGanttDependencyText } from './gantt-render.js';
 import { durationText, ganttTimeline, rangeText, rebasePlacement, wallText } from './gantt-timeline.js';
@@ -48,6 +48,28 @@ describe('gantt geometry and keyboard edges', () => {
   ], utc);
   const node = model.nodes.get('a')!;
   const base = { start: node.start!, end: node.end!, progress: 0 };
+
+  it('keeps unscheduled tasks out of resource lanes during preview and pending edits', () => {
+    const placement = { ...base, start: base.start + DAY_MS };
+    for (const edited of [
+      placedModel(model, new Map(), { node, placement }),
+      placedModel(model, new Map([[node.id, placement]])),
+    ]) {
+      expect(edited.nodes.get('a')!.start).to.equal(placement.start);
+      expect(edited.nodes.get('u')!.start).to.equal(undefined);
+      expect(edited.nodes.get('u')!.end).to.equal(undefined);
+    }
+  });
+
+  it('shows the same start and end date for a summary of one all-day milestone', () => {
+    const summary = normalizeTasks([
+      { id: 'parent', title: 'Release' },
+      { id: 'day', title: 'Launch', parent: 'parent', start: '2026-03-10' },
+    ], utc).nodes.get('parent')!;
+    const placement = displayPlacement(summary, new Map());
+    const cell = (field: 'start' | 'end') => formatGanttCellText('en', localize, summary, field, placement, new Map());
+    expect(cell('end')).to.equal(cell('start'));
+  });
 
   it('rebases a resize without crossing the minimum span', () => {
     const from = { start: 0, end: 4 * DAY_MS, progress: 0 };

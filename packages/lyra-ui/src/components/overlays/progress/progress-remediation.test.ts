@@ -106,6 +106,29 @@ it('draws a single track edge under forced colors', async () => {
   }
 });
 
+it('takes an unknown or empty size as the default one', async () => {
+  const bar = await fixture<LyraProgressBar>(html`<lr-progress-bar size="bogus"></lr-progress-bar>`);
+  const ring = await fixture<LyraProgressRing>(html`<lr-progress-ring size=""></lr-progress-ring>`);
+  for (const el of [bar, ring]) {
+    expect([el.size, el.getAttribute('size')], el.localName).to.deep.equal(['m', 'm']);
+    el.size = 'xl';
+    await el.updateComplete;
+    el.size = 'bogus' as LyraProgressBar['size'];
+    await el.updateComplete;
+    expect([el.size, el.getAttribute('size')], el.localName).to.deep.equal(['m', 'm']);
+  }
+});
+
+it('does not take a name from an unslotted form whose field is called nodeType', async () => {
+  const el = document.createElement('lr-progress-bar');
+  el.innerHTML = '<form slot="other"><input name="nodeType"><input name="ownerDocument">Unrelated</form>';
+  const root = await fixture<HTMLElement>(html`<div></div>`);
+  root.append(el);
+  await el.updateComplete;
+  expect(roleName(el)).to.not.contain('Unrelated');
+  expect(labelPart(el).hidden).to.equal(true);
+});
+
 it('paints an unknown variant as the default one', async () => {
   const bar = await fixture<LyraProgressBar>(html`<lr-progress-bar value="40"></lr-progress-bar>`);
   const ring = await fixture<LyraProgressRing>(html`<lr-progress-ring value="40"></lr-progress-ring>`);
@@ -115,3 +138,14 @@ it('paints an unknown variant as the default one', async () => {
     expect(el.variant, el.localName).to.equal('brand');
   }
 });
+
+for (const name of ['lr-progress-bar', 'lr-progress-ring'] as const) {
+  it(`${name} reads a label whose SVG holds an element named slot`, async () => {
+    const el = document.createElement(name);
+    el.innerHTML = 'Uploading<svg><slot><text>files</text></slot></svg>';
+    const root = await fixture<HTMLElement>(html`<div></div>`);
+    root.append(el);
+    await el.updateComplete;
+    expect(roleName(el)).to.match(/^Uploading/);
+  });
+}

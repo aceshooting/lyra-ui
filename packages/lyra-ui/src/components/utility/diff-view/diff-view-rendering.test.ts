@@ -106,6 +106,56 @@ describe('lr-diff-view rendering', () => {
     expect(el.shadowRoot!.querySelectorAll('[data-highlight]').length).to.equal(2);
   });
 
+  it('keeps split rows level whichever side owns a highlight action', async () => {
+    // Rows: same, old/new, an old line without a partner, same.
+    for (let start = 0; start < 5; start += 1) {
+      const el = await fixture<LyraDiffView>(html`<lr-diff-view layout="split" .oldText=${'same\nold\nextra\nend'} .newText=${'same\nnew\nend'}
+        .highlights=${[{ id: 'h', anchor: { kind: 'line-range', start } }]}></lr-diff-view>`);
+      await nextFrames(2);
+      const tops = ['old', 'new'].map((side) =>
+        [...el.shadowRoot!.querySelectorAll(`[data-side="${side}"] [part="line"]`)].map((line) => line.getBoundingClientRect().top));
+      expect(el.shadowRoot!.querySelectorAll('[part="line-highlight-action"]').length).to.equal(1);
+      expect(tops[0]!.length).to.equal(4);
+      tops[0]!.forEach((top, row) => expect(tops[1]![row], `highlight ${start}, row ${row}`).to.be.closeTo(top, 0.5));
+    }
+  });
+
+  it('names the side of every cell in a windowed split diff', async () => {
+    const text = Array.from({ length: 201 }, (_, index) => `line ${index}`).join('\n');
+    const el = await fixture<LyraDiffView>(html`<lr-diff-view layout="split" max-height="20rem" .oldText=${text} .newText=${text}></lr-diff-view>`);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="side"]').length > 2, 'windowed cells are mounted');
+    const sides = [...el.shadowRoot!.querySelectorAll('[part="side"]')].slice(0, 2);
+    expect(sides.map((side) => [side.getAttribute('data-side'), side.getAttribute('role')])).to.deep.equal([['old', 'group'], ['new', 'group']]);
+    const names = sides.map((side) => side.getAttribute('aria-label'));
+    el.maxHeight = '';
+    el.newText = 'short';
+    el.oldText = 'short';
+    await el.updateComplete;
+    expect([...el.shadowRoot!.querySelectorAll('[part="side"]')].map((side) => side.getAttribute('aria-label'))).to.deep.equal(names);
+  });
+
+  it('stops reading oversized text at its limits', async () => {
+    const el = await fixture<LyraDiffView>(html`<lr-diff-view></lr-diff-view>`);
+    const original = String.prototype.charCodeAt;
+    let reads = 0;
+    String.prototype.charCodeAt = function (index) {
+      if (this.length >= 20_000) reads += 1;
+      return original.call(this, index);
+    };
+    try {
+      for (const [lines, maxLines, limit] of [[1_000_001, 5000, 0], [20_000, 5000, 5001], [20_000, Infinity, 10_001]] as const) {
+        reads = 0;
+        el.maxLines = maxLines;
+        el.oldText = '\n'.repeat(lines);
+        await el.updateComplete;
+        expect(reads, `${lines} lines, maxLines ${maxLines}`).to.be.at.most(limit);
+        expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(1);
+      }
+    } finally {
+      String.prototype.charCodeAt = original;
+    }
+  });
+
   it('re-measures its scroll region when a render changes only inline overflow', async () => {
     // Without a scrollbar gutter nothing resizes, so only the post-render re-measure can see it.
     const wrapper = await fixture<HTMLElement>(html`<div style="inline-size:240px">

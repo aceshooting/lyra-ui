@@ -1,7 +1,7 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { fixture, expect, html } from "@open-wc/testing";
+import { fixture, expect, html, waitUntil } from "@open-wc/testing";
 import '../../lr-document-library.js';
-import type { LyraDocumentLibrary } from '../../lr-document-library.js';
+import type { DocumentLibrarySource, LyraDocumentLibrary } from './document-library.class.js';
 import { docs } from '../../../../test/document-library-fixtures.js';
 
 expectLocaleFallback('de-DE', ['documentLibraryClearSelection', 'documentLibraryFreshnessColumn', 'documentLibraryLabel', 'documentLibraryNameColumn', 'documentLibraryNoMatchesHeading', 'documentLibraryOwnerColumn', 'documentLibrarySearchPlaceholder', 'documentLibrarySelectAll', 'documentLibrarySelectColumn', 'documentLibrarySelectDocument', 'documentLibrarySelectedCount', 'documentLibraryTagsColumn', 'documentLibraryTypeColumn', 'documentLibraryUpdatedColumn', 'documentLibraryVersionColumn', 'fieldRequired', 'fileTypeFile', 'next', 'paginationLabel', 'paginationPage', 'previous', 'tableFilterLabel', 'tableFilterPlaceholder']);
@@ -202,4 +202,23 @@ describe('document-library retry reentry', () => {
     expect(el.error).to.equal(false);
     expect(table.error).to.equal(false);
   });
+});
+
+it('offers a retry when a counted page fails without a reason', async () => {
+  let fail = true;
+  const source: DocumentLibrarySource = {
+    revision: 1,
+    query: async () => {
+      if (fail) throw undefined;
+      return { total: 1, rows: [{ key: 'a', order: 0, value: { id: 'a', name: 'Doc' } }], tags: { total: 0, values: [], unavailableSelected: [] } };
+    },
+    lookup: async () => [],
+    locate: async () => null,
+  };
+  const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .dataSource=${source}></lr-document-library>`);
+  const root = () => el.shadowRoot!.querySelector('lr-table')!.shadowRoot!;
+  await waitUntil(() => root().querySelector('[part="retry-button"]') !== null, 'no retry button');
+  fail = false;
+  root().querySelector<HTMLElement>('[part="retry-button"]')!.click();
+  await waitUntil(() => root().textContent!.includes('Doc'), 'the retry did not load');
 });

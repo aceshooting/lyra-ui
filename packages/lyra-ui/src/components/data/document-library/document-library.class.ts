@@ -37,6 +37,7 @@ import {
   MAX_TAG_FACETS,
   documentKey,
   snapshotLibraryDocuments,
+  fitsSelectionText,
   snapshotLibraryIds,
   type DocumentLibrarySource,
   type DocumentLibraryCursorSource,
@@ -46,11 +47,11 @@ import { DocumentLibraryCursorController } from './document-library-cursor-contr
 import { DocumentLibraryPageSourceController } from './document-library-page-source.js';
 import { DocumentLibraryLocalProjection } from './document-library-local.js';
 import { DocumentLibraryColumns } from './document-library-columns.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_documentLibraryClearSelection, LYRA_DEFAULT_documentLibraryCursorEmptyBatch, LYRA_DEFAULT_documentLibraryCursorEnd, LYRA_DEFAULT_documentLibraryCursorFailed, LYRA_DEFAULT_documentLibraryCursorHistoryLimit, LYRA_DEFAULT_documentLibraryCursorNavigation, LYRA_DEFAULT_documentLibraryCursorRestart, LYRA_DEFAULT_documentLibraryEmptyHeading, LYRA_DEFAULT_documentLibraryFilterByTag, LYRA_DEFAULT_documentLibraryFreshnessAging, LYRA_DEFAULT_documentLibraryFreshnessColumn, LYRA_DEFAULT_documentLibraryFreshnessFresh, LYRA_DEFAULT_documentLibraryFreshnessStale, LYRA_DEFAULT_documentLibraryLabel, LYRA_DEFAULT_documentLibraryNameColumn, LYRA_DEFAULT_documentLibraryNoMatchesHeading, LYRA_DEFAULT_documentLibraryOmitted, LYRA_DEFAULT_documentLibraryOwnerColumn, LYRA_DEFAULT_documentLibrarySearchPlaceholder, LYRA_DEFAULT_documentLibrarySelectAll, LYRA_DEFAULT_documentLibrarySelectColumn, LYRA_DEFAULT_documentLibrarySelectDocument, LYRA_DEFAULT_documentLibrarySelectPage, LYRA_DEFAULT_documentLibrarySelectedCount, LYRA_DEFAULT_documentLibraryTagsColumn, LYRA_DEFAULT_documentLibraryTypeColumn, LYRA_DEFAULT_documentLibraryUpdatedColumn, LYRA_DEFAULT_documentLibraryVersionColumn } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_next, LYRA_DEFAULT_previous, LYRA_DEFAULT_retry, LYRA_DEFAULT_sourceSelectionFailed, LYRA_DEFAULT_sourceSelectionLoading, LYRA_DEFAULT_tagFacetLimit, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_next, LYRA_DEFAULT_previous, LYRA_DEFAULT_retrievalResultsSelectionLimit, LYRA_DEFAULT_retry, LYRA_DEFAULT_sourceSelectionFailed, LYRA_DEFAULT_sourceSelectionLoading, LYRA_DEFAULT_tagFacetLimit, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibraryCursorSource, DocumentLibraryQueryChangeDetail, DocumentLibraryFilterChangeDetail, DocumentLibrarySortRequestDetail, DocumentLibrarySortCommitDetail, DocumentLibrarySortDetail, DocumentLibrarySelectionChangeDetail, DocumentLibraryOpenDetail, LyraDocumentLibraryEventMap } from './document-library-support.js';
 /**
@@ -100,7 +101,8 @@ export type { DocumentLibrarySourceQuery, DocumentLibrarySource, DocumentLibrary
  * records have at most 500 tags and 65,536 total display-text UTF-16 units per record. Source row
  * tags render as complete text lists, keeping tag-cell DOM bounded independently of tag count. Invalid
  * rows, keys, totals or missing facets fail visibly. Query callbacks are forwarded to the provider.
- * Page select-all selects only the loaded page and preserves off-page selected IDs. Up to 10,000
+ * Page select-all selects only the loaded page and preserves off-page selected IDs. A checkbox that
+ * would select more than 10,000 documents stays unchecked and announces the limit. Up to 10,000
  * selected IDs resolve in batches of 500; pending lookup disables selection changes. Only global
  * lookup absence prunes IDs, and only unavailableSelected prunes controlled tag filters. Source
  * replacement, explicit refresh and teardown revoke old work; ordinary named paints reuse it.
@@ -211,6 +213,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     documentLibraryVersionColumn: LYRA_DEFAULT_documentLibraryVersionColumn,
     next: LYRA_DEFAULT_next,
     previous: LYRA_DEFAULT_previous,
+    retrievalResultsSelectionLimit: LYRA_DEFAULT_retrievalResultsSelectionLimit,
     retry: LYRA_DEFAULT_retry,
     sourceSelectionFailed: LYRA_DEFAULT_sourceSelectionFailed,
     sourceSelectionLoading: LYRA_DEFAULT_sourceSelectionLoading,
@@ -552,7 +555,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   /** Failed-load heading override, forwarded to the nested table. Omitted localizes the table's
    *  own `tableLoadFailed` default. */
-  @property({ attribute: 'error-heading' }) errorHeading?: string;
+  @property({ attribute: 'error-heading', converter: optionalStringConverter }) errorHeading?: string;
 
   /** Failed-load supporting copy, forwarded to the nested table. */
   @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
@@ -592,7 +595,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   /** Accessible name for the region and the inner grid. Defaults to the localized
    *  `documentLibraryLabel` when unset. An explicitly empty string renders as an empty label
    *  rather than falling back. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -831,33 +834,45 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     this.emit('lr-open', Object.freeze({ documentId: document.id }));
   }
 
-  private setSelected(ids: Iterable<string>): void {
-    if (this.sourceSelectionBlocked) return;
+  /** Whether the selection took the change; a refused one leaves it, and the loaded rows, as they were. */
+  private setSelected(ids: Iterable<string>): boolean {
+    if (this.sourceSelectionBlocked) return false;
     const previous = this._selectedDocumentIds;
-    this.selectedDocumentIds = [...ids];
-    if (this.cursorMode && (this.cursor.selectionInvalid || this._selectedDocumentIds === previous)) return;
-    if (this.sourceMode) { this.pageSource.selectionEvent = this._selectedDocumentIds; return; }
+    const next = [...ids];
+    const tooMany = next.length > MAX_LIBRARY_COLLECTION_ENTRIES;
+    if (next.length > previous.length && (tooMany || (this.providerMode && !fitsSelectionText(next)))) {
+      const limit = tooMany ? MAX_LIBRARY_COLLECTION_ENTRIES : previous.length;
+      this.announcements.announcePolite(this.localize('retrievalResultsSelectionLimit', undefined, {
+        count: this.formatLocaleNumber(limit),
+        pluralCount: limit,
+      }));
+      return false;
+    }
+    this.selectedDocumentIds = next;
+    if (this.cursorMode && (this.cursor.selectionInvalid || this._selectedDocumentIds === previous)) return false;
+    if (this.sourceMode) { this.pageSource.selectionEvent = this._selectedDocumentIds; return true; }
     this.announcements.announcePolite(this.selectionCountText());
     const eventIds = Object.freeze([...this.selectedDocumentIds]);
     this.emit('lr-selection-change', Object.freeze({ documentIds: eventIds, selectedRowKeys: eventIds }));
+    return true;
   }
 
-  private toggleSelection(document: LibraryDocument, checked: boolean): void {
-    if ((this.cursorMode || this.cursor.documents.has(document)) && !this.cursor.rows.includes(document)) return;
+  private toggleSelection(document: LibraryDocument, checked: boolean): boolean {
+    if ((this.cursorMode || this.cursor.documents.has(document)) && !this.cursor.rows.includes(document)) return false;
     const next = new Set(this.selectedDocumentIds);
     if (checked) next.add(document.id);
     else next.delete(document.id);
-    this.setSelected(next);
+    return this.setSelected(next);
   }
 
-  private toggleSelectAll(checked: boolean, visible: LibraryDocument[]): void {
-    if ((this.cursorMode || this.cursor.batches.has(visible)) && visible !== this.cursor.rows) return;
+  private toggleSelectAll(checked: boolean, visible: LibraryDocument[]): boolean {
+    if ((this.cursorMode || this.cursor.batches.has(visible)) && visible !== this.cursor.rows) return false;
     const next = new Set(this.selectedDocumentIds);
     for (const document of visible) {
       if (checked) next.add(document.id);
       else next.delete(document.id);
     }
-    this.setSelected(next);
+    return this.setSelected(next);
   }
 
   private clearSelection = (): void => {

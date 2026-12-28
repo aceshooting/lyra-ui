@@ -25,7 +25,7 @@ import {
   type ZoneOffset,
 } from '../../../internal/calendar-event-time.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -91,12 +91,14 @@ export type {
   LyraSchedulerView,
 };
 
-/** @deprecated Use {@link LyraSchedulerChangeDetail}. */
-export type SchedulerChangeDetail = LyraSchedulerChangeDetail;
-/** @deprecated Use {@link LyraSchedulerCreateDetail}. */
-export type SchedulerCreateDetail = LyraSchedulerCreateDetail;
-/** @deprecated Use {@link LyraSchedulerEvent}. */
-export type SchedulerEvent = LyraSchedulerEvent;
+export type {
+  /** @deprecated Use {@link LyraSchedulerChangeDetail}. */
+  LyraSchedulerChangeDetail as SchedulerChangeDetail,
+  /** @deprecated Use {@link LyraSchedulerCreateDetail}. */
+  LyraSchedulerCreateDetail as SchedulerCreateDetail,
+  /** @deprecated Use {@link LyraSchedulerEvent}. */
+  LyraSchedulerEvent as SchedulerEvent,
+};
 /** @deprecated Use {@link LyraSchedulerView}. */
 export type SchedulerView = LyraSchedulerView;
 
@@ -288,7 +290,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   @property({ attribute: 'without-now-indicator', type: Boolean, reflect: true }) withoutNowIndicator = false;
   /** Accessible name (attribute `aria-label`). Omitted or whitespace-only, the localized default is
    *  used; an explicit empty string leaves the grid unnamed. */
-  @property({ attribute: 'aria-label' }) accessibleLabel?: string;
+  @property({ attribute: 'aria-label', converter: optionalStringConverter }) accessibleLabel?: string;
 
   /** Day shown by the collapsed layout and holding the day header toggle. */
   @state() private activeDay?: number;
@@ -573,7 +575,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (changed.has('viewDate') || changed.has('view')) this.activeDay = undefined;
     if (changed.has('editable') && !this.editable) {
       this.cursor = undefined;
-      if (this.preview) this.cancelPreview(false);
+      // Also a press that is no drag yet: its release has no listener any more.
+      if (this.preview || this.gesture) this.cancelPreview(false);
     }
     // Under the focus, a cursor moved into the shorter range stays there. Otherwise a range that
     // grows again brings back the slot the user chose.
@@ -1013,7 +1016,9 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   private slotCursor(days: readonly number[], shown: number, rows: number): SchedulerCursor {
-    return resolveSchedulerSlotCursor(this.cursor, days, shown, rows, this.range[0], this.gridMinutes, this.offset);
+    // The collapsed layout shows one day only, so the tab stop is on it.
+    const cursor = this.cursor && this.collapsed && this.cursor.day !== shown ? { ...this.cursor, day: shown } : this.cursor;
+    return resolveSchedulerSlotCursor(cursor, days, shown, rows, this.range[0], this.gridMinutes, this.offset);
   }
 
   private onSlotKeyDown(event: KeyboardEvent, days: readonly number[]): void {

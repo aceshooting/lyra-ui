@@ -189,7 +189,7 @@ Fetched markup the bounded preflight rejects reports the same localized `xmlView
 inline input.
 `lr-search-change` — `detail: { query, matchCount, matchCountExact, activeIndex }`.
 `lr-render-error` — `detail: { error }`, fetching or parsing failed, including a
-parse error or exceeding the node cap. `lr-anchor-result` — non-cancelable; `detail: { found:
+parse error or exceeding the node cap, or a `treeSource` failed or its code could not be loaded. `lr-anchor-result` — non-cancelable; `detail: { found:
 boolean }`, fired after an `anchor` assignment or a `scrollToAnchor()` call is applied.
 `lr-highlight-activate` — non-cancelable; `detail: { highlightId }`, fired when a highlight's
 `[part='highlight-action']` button is activated by click or Enter/Space. `lr-text-select` is not

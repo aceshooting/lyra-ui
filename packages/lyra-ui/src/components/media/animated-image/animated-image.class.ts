@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
@@ -129,11 +129,12 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   static override styles = [LyraElement.styles, styles];
 
   /** The path to the image to load. Always re-validated against a
-   *  safe-scheme allowlist before use -- see the class doc. */
-  @property({ converter: declaredDefaultConverter('') }) src = '';
+   *  safe-scheme allowlist before use -- see the class doc. Every assignment loads it again, the same
+   *  value too, so a failed image can be retried. */
+  @property({ converter: declaredDefaultConverter(''), hasChanged: () => true }) src = '';
 
   /** A description of the image used by assistive devices. Absent/empty means decorative. */
-  @property() alt?: string;
+  @property({ converter: optionalStringConverter }) alt?: string;
 
   /** Requests animated playback. Distinct from the read-only `playing`
    *  effect -- see the class doc's "`play` vs. `playing`" section. */

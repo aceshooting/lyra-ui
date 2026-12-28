@@ -5,6 +5,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
+import { SlotTextObserver } from '../../../internal/slot-text-observer.js';
 import { styles } from './result-field.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -64,6 +65,11 @@ export class LyraResultField extends LyraElement {
       this.hasValueSlot = hasSlotContent(this);
     });
   };
+
+  constructor() {
+    super();
+    new SlotTextObserver(this, [''], this.onSlotChange);
+  }
 
   override render(): TemplateResult {
     const label = normalizeLabel(this.label);

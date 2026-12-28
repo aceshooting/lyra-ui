@@ -5,7 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { styles } from './format.styles.js';
 import { byteFormat, formatByteAmount, formatWithFallbacks, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames, type LyraFormatDisplay } from './format-options.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_formatIecUnit } from '../../../internal/default-strings/utility.generated.js';
@@ -45,7 +45,7 @@ export class LyraFormatBytes extends LyraElement {
   /** Use IEC symbols with binary steps, or SI names with the configured unitStep. */
   @property({ attribute: 'unit-names', converter: declaredDefaultConverter('si') }) unitNames: LyraFormatBytesUnitNames = 'si';
   /** Time unit when formatting a rate. Omit for a plain quantity. */
-  @property() per?: LyraFormatBytesPer;
+  @property({ converter: optionalStringConverter }) per?: LyraFormatBytesPer;
   /** Unit label style passed to `Intl.NumberFormat` as `unitDisplay`: `'short'` (default), `'long'` or `'narrow'`. */
   @property({ converter: declaredDefaultConverter('short') }) display: LyraFormatDisplay = 'short';
   /** Size of each step in the unit ladder (attribute `unit-step`): `1000` (default) for decimal units, `1024` for binary steps. */

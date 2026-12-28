@@ -36,16 +36,17 @@ import {
   VALIDITY_ANCHOR,
 } from '../../../internal/anchored-validity.js';
 import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
-import { literalSetConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
+import { literalSetConverter, omittedEmptyStringConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import {
   currentValidityValidator,
   type LyraFormValidator,
 } from '../form-validator.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
-import { appendOf, formElementsOf, hasDefaultSlotElementChild, requestFormSubmit, resetForm } from '../../../internal/safe-dom-read.js';
+import { appendOf, containsOf, getRootNodeOf, hasDefaultSlotElementChild, requestFormSubmit, resetForm } from '../../../internal/safe-dom-read.js';
 import { authoredButtonLabel, createButtonExternalLabelController } from './button-external-label.js';
 import { deferClick } from '../../../internal/deferred-click.js';
+import { findDefaultButton, isImplicitSubmission, LINK_MODE } from '../../../internal/submit-on-enter.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
@@ -423,6 +424,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   #cachedLabel?: HTMLElement;
   #loadingFocus?: 'authored' | 'temporary';
   #implicitForm: HTMLFormElement | null = null;
+  #implicitRoot?: Node;
   #externalDescriptionLease?: NativeControlDescriptionLease;
   #ariaControlsSynced = false;
   private internals: ElementInternals;
@@ -655,11 +657,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  default, leaving the form's own `action` in place. Empty string `""`, relative URLs, `http:`
    *  and `https:` are allowed; executable or unsupported schemes (such as `javascript:`, `data:`
    *  or `vbscript:`) fail closed and suppress the submission. */
-  @property({ attribute: 'formaction' }) formAction?: string;
+  @property({ attribute: 'formaction', converter: optionalStringConverter }) formAction?: string;
   /** Overrides the form owner's `enctype` for the submission this button triggers. */
-  @property({ attribute: 'formenctype' }) formEnctype?: ButtonFormEnctype;
+  @property({ attribute: 'formenctype', converter: optionalStringConverter }) formEnctype?: ButtonFormEnctype;
   /** Overrides the form owner's `method` for the submission this button triggers. */
-  @property({ attribute: 'formmethod' }) formMethod?: ButtonFormMethod;
+  @property({ attribute: 'formmethod', converter: optionalStringConverter }) formMethod?: ButtonFormMethod;
   /** Skips the form owner's constraint validation for the submission this button triggers —
    *  the native `formnovalidate` semantics. Without it an invalid form is reported and not
    *  submitted, exactly as a native submit button behaves. */
@@ -667,7 +669,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     false;
   /** Overrides the form owner's `target` for the submission this button triggers. Distinct from
    *  `target`, which is the anchor target used in link mode. */
-  @property({ attribute: 'formtarget' }) formTarget?: string;
+  @property({ attribute: 'formtarget', converter: optionalStringConverter }) formTarget?: string;
   /** Shows an internal spinner in place of interaction affordance and disables the button, without
    *  clearing `disabled` — a consumer's own `disabled` state and a transient `loading` state are
    *  independent (mirrors `<lr-export-button>`'s own `loading`/`disabled` pair). Keyboard focus
@@ -684,13 +686,13 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  `type` (submit/reset) has no effect while the anchor renders — an anchor has no submit/reset
    *  concept, and native navigation is its own activation. While the button is disabled the anchor
    *  renders with no `href` (see the class doc comment), so a disabled link button cannot navigate. */
-  @property({ reflect: true }) href?: string;
+  @property({ reflect: true, converter: optionalStringConverter }) href?: string;
   /** Native anchor `target`, used only while `href` resolves to a link. Setting this to `'_blank'`
    *  (or any other target) always contributes `noopener noreferrer` to the rendered anchor's `rel`
    *  — matching `lr-card`'s/`lr-stat`'s identical pattern. Author `rel` tokens are merged rather
    *  than ignored (see `rel`), but the guard is not removable and `opener` is always stripped.
    *  Ignored in `<button>` mode. */
-  @property() target?: string;
+  @property({ converter: optionalStringConverter }) target?: string;
   /** Author-settable link relationship, merged with a non-negotiable security floor.
    *
    *  Mirrors `wa-button`/`sl-button`'s `rel`, so values the platform defines and upstream consumers
@@ -706,7 +708,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  the author's tokens. Deliberately left with NO default: `wa-button` declares none, and defaulting
    *  it (as `sl-button` does) would start suppressing the `Referer` header on every same-tab Lyra
    *  link -- a real behavior change well beyond parity. */
-  @property() rel?: string;
+  @property({ converter: optionalStringConverter }) rel?: string;
 
   #linkHrefCache?: { href: string | undefined; download: boolean; resolved: string | null };
 
@@ -735,14 +737,24 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
   /** Native anchor `download` attribute, used only while `href` resolves to a link. Ignored in
    *  `<button>` mode. */
-  @property() download?: string;
+  @property({ converter: optionalStringConverter }) download?: string;
 
-  /** Link mode follows `href`/`download` (see `#resolvedHref`), so validation and `:state(link)`
-   *  change in the same task as either property, not one render later. Lit's property setters
-   *  route every write through `requestUpdate()`, which keeps both properties plain fields. */
+  /** Link mode follows `href`/`download` (see `#resolvedHref`), and `loading` bars validation, so
+   *  validity and states change in the same task as these properties, not one render later: a form
+   *  reads the validity directly. Lit's property setters route every write through
+   *  `requestUpdate()`, which keeps the properties plain fields. */
   override requestUpdate(...args: Parameters<LyraFormControlElement['requestUpdate']>): void {
     super.requestUpdate(...args);
-    if (args[0] === 'href' || args[0] === 'download') this.#syncValidityAndStates();
+    // The first `loading` write is the field initializer, before the other fields exist.
+    if (
+      args[0] === 'href' || args[0] === 'download' ||
+      (args[0] === 'loading' && (this.hasUpdated || args[1] !== undefined))
+    ) this.#syncValidityAndStates();
+  }
+
+  /** @internal A link is not a submit button of its form. */
+  get [LINK_MODE](): boolean {
+    return this.#resolvedHref !== null;
   }
 
   /** The content in each pair of leading/trailing slots. Drives `?hidden` on the adornment
@@ -895,12 +907,14 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   #syncImplicitSubmission(form: HTMLFormElement | null = this.getForm()): void {
     const next = this.type === 'submit' && this.isConnected ? form : null;
     if (next === this.#implicitForm) return;
-    if (this.#implicitForm) {
-      EventTarget.prototype.removeEventListener.call(this.#implicitForm, 'keydown', this.#onFormKeyDown as EventListener);
+    for (const target of [this.#implicitForm, this.#implicitRoot]) {
+      if (target) EventTarget.prototype.removeEventListener.call(target, 'keydown', this.#onFormKeyDown as EventListener);
     }
     this.#implicitForm = next;
-    if (next) {
-      EventTarget.prototype.addEventListener.call(next, 'keydown', this.#onFormKeyDown as EventListener);
+    // A field outside the form, associated by its `form` attribute, is only heard on their common tree.
+    this.#implicitRoot = next ? getRootNodeOf(next) : undefined;
+    for (const target of [next, this.#implicitRoot]) {
+      if (target) EventTarget.prototype.addEventListener.call(target, 'keydown', this.#onFormKeyDown as EventListener);
     }
   }
 
@@ -911,24 +925,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   #onFormKeyDown = (event: KeyboardEvent): void => {
     const form = this.#implicitForm;
-    if (
-      !form ||
-      event.key !== 'Enter' ||
-      event.defaultPrevented ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.isComposing ||
-      event.keyCode === 229 ||
-      this.#resolvedHref !== null
-    ) return;
+    if (!form || !isImplicitSubmission(event)) return;
     // Decided at once: unless the key is claimed here, the browser submits a one-field form itself,
     // without this button.
     const input = event.target as HTMLInputElement | null;
     if (
       input?.localName !== 'input' || input.form !== form || NON_TEXT_INPUT.test(input.type) ||
-      Array.prototype.find.call(formElementsOf(form), (el: { type?: unknown }) => el.type === 'submit') !== this
+      // The form's own listener has had the fields inside it.
+      (event.currentTarget !== form && containsOf(form, input)) ||
+      findDefaultButton(form) !== this
     ) return;
     event.preventDefault();
     if (!this.#actionBarred) this.click();
@@ -969,9 +974,14 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     // the internal target keeps the non-canceled default action synchronous (and therefore keeps
     // click() native-like) while still observing every pre-existing host/document/window listener.
     // stopPropagation()/stopImmediatePropagation() do not cancel native default actions, so a
-    // microtask fallback performs the same action when the event never reaches Window.
+    // fallback performs the same action when the event never reaches Window. After click() a
+    // microtask comes behind the last listener; for a user's click it runs between two listeners,
+    // where a later one can still cancel, so a task has to follow.
     ownerWindow?.addEventListener('click', finishAtWindow);
-    queueMicrotask(finish);
+    queueMicrotask(() => {
+      if (event.eventPhase === Event.NONE) finish();
+      else (ownerWindow ?? globalThis).setTimeout(finish);
+    });
   };
 
   /** A disabled or loading link renders no `href` and no `tabindex`, so it is neither focusable nor
@@ -998,10 +1008,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   get #hasSubmitterOverrides(): boolean {
     return (
       Boolean(this.name || this.value || this.formNoValidate) ||
-      this.formAction !== undefined ||
-      this.formEnctype !== undefined ||
-      this.formMethod !== undefined ||
-      this.formTarget !== undefined
+      this.formAction != null ||
+      this.formEnctype != null ||
+      this.formMethod != null ||
+      this.formTarget != null
     );
   }
 
@@ -1019,7 +1029,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    */
   #submitAsNamedSubmitter(form: HTMLFormElement): void {
     let resolvedFormAction: string | undefined;
-    if (this.formAction !== undefined) {
+    if (this.formAction != null) {
       if (this.formAction === '') {
         resolvedFormAction = '';
       } else {
@@ -1043,7 +1053,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       ['formmethod', this.formMethod],
       ['formtarget', this.formTarget],
     ] as const) {
-      if (val !== undefined) submitter.setAttribute(attr, val);
+      if (val != null) submitter.setAttribute(attr, val);
     }
     if (this.formNoValidate) submitter.formNoValidate = true;
 

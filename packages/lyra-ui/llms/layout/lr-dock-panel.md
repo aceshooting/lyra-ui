@@ -5,7 +5,7 @@ First-party invention (no `wa-*`/`sl-*` counterpart). Unlike `lr-multi-split` (w
 sibling panels, and requires restructuring a layout so every panel becomes its direct child), this is
 one self-contained element you drop next to your existing content — typically as an absolutely-
 positioned child of a `position: relative` parent, or as a flex item alongside a main-content sibling.
-It deliberately imposes no `position`/`inset` of its own: it only manages its own size along the
+It sets no `inset` and stays in the normal flow (`position: relative`), so docking it is up to your CSS: it only manages its own size along the
 resize axis (`inline-size` for `start`/`end`, `block-size` for `top`/`bottom`) and fills 100% of the
 cross axis, leaving where it sits in the page entirely up to the consumer's own layout. `lr-multi-split`
 stays the right primitive for the multi-sibling-panel case; this is the primitive for the single-edge-
@@ -126,7 +126,8 @@ only scroll container; `content` then takes no tab stop. Plus shared tokens `--l
 
 ```html
 <div style="position: relative; block-size: 100vh;">
-  <lr-dock-panel placement="end" extent="320px" min-extent="200px" max-extent="480px" collapsible>
+  <lr-dock-panel placement="end" extent="320px" min-extent="200px" max-extent="480px" collapsible
+    style="position: absolute; inset-block-start: 0; inset-inline-end: 0;">
     <div>Sidebar content — a chat thread list, an inspector, anything.</div>
   </lr-dock-panel>
 </div>

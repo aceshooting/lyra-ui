@@ -87,20 +87,17 @@ export const EmbeddedImage: Story = {
   `,
 };
 
-export const EmptyLoadingAndError: Story = {
-  name: 'Empty, loading, and error states',
+export const Empty: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'The empty state renders with no `value`. The loading and error states normally only appear while the optional `qrcode` peer is first fetched, or when it fails to load/encode -- shown here directly for reference.',
+          'Without a `value` the empty state shows. A loading state shows only while the optional `qrcode` peer is first fetched, and an error when the peer cannot load or encode the value.',
       },
     },
   },
   render: () => html`
-    <div style="display: flex; gap: 1rem; align-items: flex-start;">
-      <lr-qr-code></lr-qr-code>
-    </div>
+    <lr-qr-code></lr-qr-code>
   `,
 };
 

@@ -32,7 +32,9 @@ export interface EditorMarkup {
   readonly scaleY?: number;
 }
 
-const maxAnnotations = 1000;
+/** Far above any drawn document. A longer list is refused as a whole: keeping a part of it could
+ *  drop a redaction without a trace. */
+const maxAnnotations = 100_000;
 const maxPenPoints = 4096;
 const coordinateLimit = 1e7;
 
@@ -60,11 +62,13 @@ function point(input: unknown): readonly [number, number] | undefined {
   return Object.freeze([x, y] as const);
 }
 
-/** Copies plain annotation data, dropping malformed shapes, and deeply freezes the result. */
+/** Copies plain annotation data, dropping malformed shapes, and deeply freezes the result.
+ *  @throws RangeError for a list longer than the limit. */
 export function snapshotEditorAnnotations(input: unknown): readonly LyraImageEditorAnnotation[] {
   const result: LyraImageEditorAnnotation[] = [];
   if (!isRuntimeArray(input)) return Object.freeze(result);
-  const length = Math.min(readOwnArrayLength(input) ?? 0, maxAnnotations);
+  const length = readOwnArrayLength(input) ?? 0;
+  if (length > maxAnnotations) throw new RangeError(`lr-image-editor accepts at most ${maxAnnotations} annotations.`);
   for (let index = 0; index < length; index++) {
     const item = readOwnDataValue(input, index);
     if (item === null || typeof item !== 'object') continue;

@@ -42,6 +42,18 @@ it('paints its track from --lr-gauge-track-color', async () => {
   expect(getComputedStyle(el.shadowRoot!.querySelector('[part="track"]')!).stroke).to.equal('rgb(1, 2, 3)');
 });
 
+it('respects an authored role set immediately after connection', async () => {
+  const parent = await fixture<HTMLDivElement>(html`<div></div>`);
+  const el = document.createElement('lr-gauge');
+  parent.append(el);
+  el.setAttribute('role', 'img');
+  await el.updateComplete;
+  expect(el.getAttribute('role')).to.equal('img');
+  el.removeAttribute('role');
+  await el.updateComplete;
+  expect(el.getAttribute('role')).to.equal('meter');
+});
+
 it('keeps generating its role and name after hydrating its own server-rendered attributes', async () => {
   const container = (await fixture(html`<div></div>`)) as HTMLDivElement & { setHTMLUnsafe(value: string): void };
   container.setHTMLUnsafe('<lr-gauge value="50" label="CPU" role="meter" aria-label="CPU" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"><template shadowrootmode="open"></template></lr-gauge>');

@@ -1,6 +1,7 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
 import {
   activeFill,
+  disabledAction,
   disabledControl,
   focusRing,
   hoverFill,
@@ -51,7 +52,8 @@ export function outlinedIconActionDefaults(hoverBackground: string): CSSResult {
 }
 
 /** Per-control fallbacks for {@link iconActionStyles}; each yields to the public
- *  `--lr-icon-button-*` token of the same state. */
+ *  `--lr-icon-button-*` token of the same state. A press fallback stands before the hover tokens, so
+ *  one that names a default reads `--lr-icon-button-hover-*` and the component's hover token first. */
 export interface IconActionFallbacks {
   readonly background?: string;
   readonly color?: string;
@@ -86,7 +88,7 @@ export function iconActionStyles(selector: string, fallbacks: IconActionFallback
   ${enabled}:hover { ${iconActionHover.cssText} }
   ${enabled}:active { ${iconActionActive.cssText} }
   ${selector}:focus-visible { ${focusRing.cssText} }
-  ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledControl.cssText} }`);
+  ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledAction.cssText} }`);
 }
 
 /** Options for {@link outlinedActionStyles}; all are author-controlled CSS. */

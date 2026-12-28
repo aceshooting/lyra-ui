@@ -181,3 +181,17 @@ describe('sticky group header offset under an external scroller', () => {
     list.remove();
   });
 });
+
+it('uses an offset set on the sticky-group part, in the font size of the band', async () => {
+  const sheet = document.createElement('style');
+  sheet.textContent = 'lr-virtual-list::part(sticky-group) { font-size: 20px; --lr-virtual-list-sticky-header-offset: 2em; }';
+  document.head.append(sheet);
+  try {
+    const { list, scroller } = await mountInScroller();
+    await scrollTo(list, scroller, 370);
+    await waitUntil(() => band(list).textContent!.includes('Section g2'), 'the group under the 40px line');
+    await expectStartAlignment(list, scroller, 45, 40 + BAND);
+  } finally {
+    sheet.remove();
+  }
+});

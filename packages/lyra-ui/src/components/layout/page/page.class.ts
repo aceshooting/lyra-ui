@@ -33,7 +33,7 @@ import { RelativeBreakpointUnitObserver } from '../../../internal/relative-break
 import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../../internal/deferred-focus-return.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { menuIcon } from '../../../internal/icons.js';
-import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -284,7 +284,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   /** Accepted for migrated markup and reflected to `nonce`; it changes nothing. The Page injects
    *  no `<style>` or `<script>` element: its styles are constructable stylesheets, which a
    *  `style-src` nonce does not govern. */
-  @property({ reflect: true }) override nonce!: string;
+  @property({ reflect: true, converter: optionalStringConverter }) override nonce!: string;
 
   /** Logical edge occupied by desktop navigation and the mobile drawer. Unsupported values
    * normalize to `start`, which is also the edge used while the attribute is absent; an unsupported
@@ -386,6 +386,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   /** Whether the opening control is an assigned `navigation-toggle`, whose replacement retargets
    *  the focus return to the current first custom toggle. */
   private navigationTriggerIsCustomToggle = false;
+  /** The last press of `navigationTriggerOwner` did not open the drawer. */
+  private navigationTriggerRefused = false;
   /** Whatever held focus outside the drawer when it opened -- the return target of a drawer opened
    *  from script, and the deferred return's candidate when no toggle owns the open. */
   private navigationOpener: HTMLElement | null = null;
@@ -648,6 +650,13 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
         return;
       }
       const active = activeFocusFromHost(this);
+      // A host may refuse a toggle and open the drawer itself later. The trigger keeps its focus
+      // return then, unless the user has moved on to another control since.
+      if (
+        this.navigationTriggerRefused && this.navigationTriggerOwner && active &&
+        active !== this.ownerDocument.body && !composedContains(this.navigationTriggerOwner, active)
+      ) this.navigationTriggerOwner = undefined;
+      this.navigationTriggerRefused = false;
       this.navigationOpener =
         active &&
         typeof (active as HTMLElement).focus === 'function' &&
@@ -870,11 +879,13 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   private rememberTriggerAndToggle(trigger: HTMLElement): void {
     this.syncCustomToggle();
-    if (!this.navOpen) {
+    const opening = !this.navOpen && !this.requestingNavOpen;
+    if (opening) {
       this.navigationTriggerOwner = trigger;
       this.navigationTriggerIsCustomToggle = this.customToggles.includes(trigger);
     }
     this.toggleNavigation();
+    this.navigationTriggerRefused = opening && !this.navOpen;
   }
 
   private readonly onDefaultToggleClick = (event: MouseEvent): void => {

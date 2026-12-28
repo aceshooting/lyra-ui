@@ -35,6 +35,9 @@ export class LiteChartInteraction {
   refocusMarkAfterUpdate = false;
   refocusChartAfterUpdate = false;
   activationGeneration = 0;
+  /** Counts data changes; `shownData` is the count that the plot shows. */
+  dataGeneration = 0;
+  shownData = 0;
 
   constructor(
     private readonly host: LiteChartHost,

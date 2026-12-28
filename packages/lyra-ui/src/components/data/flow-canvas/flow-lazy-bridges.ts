@@ -238,6 +238,7 @@ export class FlowEditingBridge {
   #controller?: FlowEditing;
   #pending?: Promise<FlowEditing | undefined>;
   #surface?: HTMLElement;
+  loadFailed = false;
 
   constructor(
     private readonly host: FlowEditingHost,
@@ -260,8 +261,15 @@ export class FlowEditingBridge {
     if (!editingModule) return undefined;
     const controller = new editingModule.FlowEditing(this.host, this.camera, this.model, this.options);
     this.#controller = controller;
+    this.loadFailed = false;
     if (this.#surface) controller.bindDropTarget(this.#surface);
     return controller;
+  }
+
+  /** Repeated updates and gestures must not keep fetching a failed module. */
+  sync(): void {
+    if (!this.#editingEnabled()) this.loadFailed = false;
+    else if (!this.loadFailed) void this.ensureReady();
   }
 
   ensureReady(): Promise<FlowEditing | undefined> {
@@ -276,6 +284,10 @@ export class FlowEditingBridge {
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        if (this.#editingEnabled()) {
+          this.loadFailed = true;
+          this.host.requestUpdate('editingLoad', false);
+        }
         return undefined;
       },
     );
@@ -287,7 +299,7 @@ export class FlowEditingBridge {
   bindDropTarget(surface: HTMLElement): void {
     this.#surface = surface;
     if (this.#controller) this.#controller.bindDropTarget(surface);
-    else void this.ensureReady();
+    else this.sync();
   }
 
   reserveNodes(ids: Set<string>): void {
@@ -305,13 +317,13 @@ export class FlowEditingBridge {
   onNodePointerDown(event: PointerEvent, node: FlowNode): void {
     const controller = this.#attachSync();
     if (controller) controller.onNodePointerDown(event, node);
-    else if (this.host.nodesDraggable) void this.ensureReady();
+    else if (this.host.nodesDraggable) this.sync();
   }
 
   readonly onWorldPointerDown = (event: PointerEvent): void => {
     const controller = this.#attachSync();
     if (controller) controller.onWorldPointerDown(event);
-    else if (this.host.connectable) void this.ensureReady();
+    else if (this.host.connectable) this.sync();
   };
 
   endNodeDrag(commit: boolean): void {
@@ -330,6 +342,7 @@ export class FlowEditingBridge {
 /** Lazy host bridge for the narrow/list presentation and its allocation observer. */
 export class FlowListBridge {
   #allocation?: FlowAllocation;
+  loadFailed = false;
   #pending?: Promise<unknown>;
   #listOrder?: { nodes: readonly FlowNode[]; edges: readonly FlowEdge[]; entries: readonly FlowListEntry[] };
 
@@ -337,11 +350,12 @@ export class FlowListBridge {
     private readonly host: HTMLElement,
     private readonly onResize: () => void,
     private readonly onLoaded: () => Promise<unknown> | void,
+    private readonly onFailure?: () => void,
   ) {}
 
   /** The load a hydrating update must wait for: the server already rendered the list. */
   pendingLoad(): Promise<unknown> | undefined {
-    return listModule ? undefined : loadFlowListModule().catch(() => undefined);
+    return listModule ? undefined : loadFlowListModule().catch(() => { this.loadFailed = true; });
   }
 
   ensureLoaded(): boolean {
@@ -350,11 +364,14 @@ export class FlowListBridge {
     const work = loadFlowListModule().then(
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.loadFailed = false;
         if (!this.host.isConnected) return;
         return this.onLoaded();
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
+        this.loadFailed = true;
+        this.onFailure?.();
       },
     );
     this.#pending = work;
@@ -368,7 +385,7 @@ export class FlowListBridge {
       return;
     }
     if (!listModule) {
-      this.ensureLoaded();
+      if (!this.loadFailed) this.ensureLoaded();
       return;
     }
     this.#allocation ??= new listModule.FlowAllocation(this.host, this.onResize);

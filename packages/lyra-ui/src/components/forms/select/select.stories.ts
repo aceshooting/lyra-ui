@@ -50,12 +50,19 @@ export const HiddenLabel: Story = {
 };
 
 /**
- * Open the list and move the keyboard-active row before using these controls. Reordering preserves
- * the active option by identity; removing or disabling it rehomes activity to the nearest enabled
- * survivor so the next Enter still commits a real row.
+ * Each button opens the list and changes its options a second later, so move the keyboard-active
+ * row first. Reordering preserves the active option by identity; removing or disabling it moves
+ * activity to the nearest enabled survivor, so the next Enter still commits a real row.
  */
 export const DynamicOptions: Story = {
-  render: () => html`
+  render: () => {
+    const changeWhileOpen = (event: Event, change: (select: LyraSelect) => void) => {
+      const select = (event.currentTarget as HTMLElement).closest('div')!.previousElementSibling as LyraSelect;
+      select.focus();
+      void select.show();
+      setTimeout(() => change(select), 1000);
+    };
+    return html`
     <div style="display: grid; gap: 0.75rem; max-width: 20rem;">
       <lr-select open label="Dynamic fruit options">
         <lr-option value="a">Apple</lr-option>
@@ -65,33 +72,28 @@ export const DynamicOptions: Story = {
       <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
         <button
           type="button"
-          @mousedown=${(event: MouseEvent) => event.preventDefault()}
-          @click=${(event: Event) => {
-            const select = (event.currentTarget as HTMLElement).closest('div')!.previousElementSibling as LyraSelect;
+          @click=${(event: Event) => changeWhileOpen(event, (select) => {
             const banana = select.querySelector<LyraOption>('lr-option[value="b"]');
             if (banana) select.append(banana);
-          }}
+          })}
         >Move Banana last</button>
         <button
           type="button"
-          @mousedown=${(event: MouseEvent) => event.preventDefault()}
-          @click=${(event: Event) => {
-            const select = (event.currentTarget as HTMLElement).closest('div')!.previousElementSibling as LyraSelect;
+          @click=${(event: Event) => changeWhileOpen(event, (select) => {
             const cherry = select.querySelector<LyraOption>('lr-option[value="c"]');
             if (cherry) cherry.disabled = true;
-          }}
+          })}
         >Disable Cherry</button>
         <button
           type="button"
-          @mousedown=${(event: MouseEvent) => event.preventDefault()}
-          @click=${(event: Event) => {
-            const select = (event.currentTarget as HTMLElement).closest('div')!.previousElementSibling as LyraSelect;
+          @click=${(event: Event) => changeWhileOpen(event, (select) => {
             select.querySelector('lr-option[value="c"]')?.remove();
-          }}
+          })}
         >Remove Cherry</button>
       </div>
     </div>
-  `,
+  `;
+  },
 };
 
 /** `selectedOptions` accepts exact live option occurrences and updates the value without events. */
@@ -521,7 +523,7 @@ export const Placement: PlacementStory = {
 };
 
 export const MountedOptionSelection: Story = {
-  parameters: { docs: { description: { story: 'Each mounted selected write immediately updates the live value and submitted option occurrences without firing user change events. Reset restores the declared default. External guidance supplements the trigger’s local hint.' } } },
+  parameters: { docs: { description: { story: 'Each mounted selected write updates the option at once, and the live value and submitted entries in the next microtask, without firing user change events. The output reads the form after that. Reset restores the declared default. External guidance supplements the trigger’s local hint.' } } },
   render: () => html`
     <form>
       <p id="mounted-select-guidance">The two entries share a submitted value and remain distinct selections.</p>
@@ -529,12 +531,15 @@ export const MountedOptionSelection: Story = {
         <lr-option value="same" selected>First entry</lr-option>
         <lr-option value="same">Second entry</lr-option>
       </lr-select>
-      <button type="button" @click=${(event: Event) => {
+      <button type="button" @click=${async (event: Event) => {
         const form = (event.currentTarget as HTMLElement).closest('form')!;
         const option = form.querySelectorAll<LyraOption>('lr-option')[1]!;
         option.selected = !option.selected;
+        await Promise.resolve();
+        form.querySelector('output')!.textContent = `Submitted: ${new FormData(form).getAll('choice').join(', ')}`;
       }}>Toggle second entry</button>
       <button type="reset">Reset selection</button>
+      <output></output>
     </form>
   `,
 };

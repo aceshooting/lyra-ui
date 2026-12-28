@@ -41,7 +41,12 @@ test('provider tools in root mode accept { root, ...extra } and describe the roo
   const options = { output: 'root' as const, extraProperties: { title: { type: 'string', maxLength: 80 } } as const, extraRequired: ['title'] };
   const anthropic = createAnthropicTool(dataCatalog, { name: 'render_board', ...options });
   assert.deepEqual(anthropic.input_schema['required'], ['root', 'title']);
-  assert.ok(anthropic.description.startsWith('Return the root JSON node'));
+  // The description asks for the object the schema accepts, not for the bare node.
+  const head = (tool: { readonly description: string }): string => tool.description.split('\n')[0]!;
+  assert.match(head(anthropic), /^Return the root JSON node .*\{root:\{id,type,props\?,\.\.\.\},title\}/u);
+  assert.doesNotMatch(head(anthropic), /nothing around it/u);
+  assert.match(head(createAiSdkTool(dataCatalog, { ...options, extraRequired: [] })), /,title\?\}/u);
+  assert.match(head(createOpenAiTool(dataCatalog, { output: 'root' }).function), /\{root:\{id,type,props\?,\.\.\.\}\}/u);
   assert.equal(createAnthropicTool(dataCatalog, { ...options, description: 'Custom.' }).description, 'Custom.');
   assert.ok(createAnthropicTool(dataCatalog, { ...options, prompt: { profile: 'signature' } }).description.length < anthropic.description.length);
   assert.deepEqual(createOpenAiTool(dataCatalog, options).function.parameters['required'], ['root', 'title']);

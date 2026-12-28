@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { isConnectedOf, matchesOf } from '../../../internal/safe-dom-read.js';
+import { getRootNodeOf, isConnectedOf, matchesOf, shadowRootHostOf } from '../../../internal/safe-dom-read.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
@@ -9,7 +9,7 @@ import { observeOverlayStack, type OverlayStackEntrySnapshot } from '../../../in
 import { getActiveNativeModal } from '../../../internal/native-modal-context.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { promoteToTopLayer, releaseTopLayer } from '../../../internal/top-layer-escape.js';
 import { deepElementFromPoint, composedParentElement } from '../../../utilities/element-from-point.js';
@@ -175,6 +175,11 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     return false;
   };
 
+  /** Whether `element` can still be picked: the page may have removed or excluded it since it was highlighted. */
+  private isPickable(element: Element): boolean {
+    return isConnectedOf(element) && !this.isExcluded(element);
+  }
+
   private matchesExclude(element: Element, selector: string): boolean {
     try {
       return matchesOf(element, selector);
@@ -223,8 +228,29 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     this.announcements.announcePolite(text);
   }
 
+  /** The shadow roots around the picker. A closed one hides its content from the document only. */
+  private enclosingRoots(): Map<Element, ShadowRoot> {
+    const roots = new Map<Element, ShadowRoot>();
+    for (let node: Element = this; ; ) {
+      const root = getRootNodeOf(node);
+      const host = shadowRootHostOf(root);
+      if (!host) return roots;
+      roots.set(host, root as ShadowRoot);
+      node = host;
+    }
+  }
+
   private hitAt(x: number, y: number): Element | null {
-    return deepElementFromPoint(x, y, { root: this.ownerDocument, exclude: this.isExcluded });
+    const roots = this.enclosingRoots();
+    let root: DocumentOrShadowRoot | undefined = this.ownerDocument;
+    let hit: Element | null = null;
+    while (root) {
+      const inner = deepElementFromPoint(x, y, { root, exclude: this.isExcluded });
+      if (!inner || inner === hit) break;
+      hit = inner;
+      root = roots.get(hit);
+    }
+    return hit;
   }
 
   private setHighlight(element: Element | null, source: HighlightSource): void {
@@ -241,7 +267,8 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   /** A dialog above the picker takes the page's input; a tooltip, menu or other popup does not. */
   private ownsInput(): boolean {
-    if (!this.overlay?.isActive()) return false;
+    // The session ends only in the next update after `active` was turned off.
+    if (!this.active || !this.overlay?.isActive()) return false;
     if (this.overlay.isTopmost()) return true;
     let entries: readonly OverlayStackEntrySnapshot[] = [];
     observeOverlayStack(this.ownerDocument, (snapshot) => { entries = snapshot.entries; })();
@@ -287,7 +314,8 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     event.stopPropagation();
     this.pressed = false;
     const element = this.hitAt(event.clientX, event.clientY) ?? this.highlighted;
-    if (element && isConnectedOf(element)) this.pick(element);
+    if (element && this.isPickable(element)) this.pick(element);
+    else this.setHighlight(null, 'pointer');
   };
 
   private readonly onWindowBlur = (): void => {
@@ -313,7 +341,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     if (key === 'Enter') {
       const element = this.highlighted;
       if (!element) return;
-      if (!isConnectedOf(element)) {
+      if (!this.isPickable(element)) {
         this.setHighlight(null, 'keyboard');
         return;
       }
@@ -325,7 +353,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') return;
     event.preventDefault();
     event.stopPropagation();
-    const current = this.highlighted && isConnectedOf(this.highlighted) ? this.highlighted : null;
+    const current = this.highlighted && this.isPickable(this.highlighted) ? this.highlighted : null;
     if (!current) {
       this.setHighlight(this.keyboardStart(), 'keyboard');
       return;
@@ -333,10 +361,10 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     const rtl = this.effectiveDirection === 'rtl';
     let next: Element | null = null;
     if (key === 'ArrowUp') next = pickableParent(current, this.isExcluded);
-    else if (key === 'ArrowDown') next = pickableChildren(current, this.isExcluded)[0] ?? null;
+    else if (key === 'ArrowDown') next = pickableChildren(current, this.isExcluded, this.enclosingRoots())[0] ?? null;
     else {
       const forward = (key === 'ArrowRight') !== rtl;
-      next = pickableSibling(current, forward ? 1 : -1, this.isExcluded);
+      next = pickableSibling(current, forward ? 1 : -1, this.isExcluded, this.enclosingRoots());
     }
     if (next) this.setHighlight(next, 'keyboard');
   };
@@ -344,8 +372,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   /** The focused element, or the nearest boxed composed ancestor of it, else the body. */
   private keyboardStart(): Element | null {
     const doc = this.ownerDocument;
-    // policy-allow(document-focus): the picker works on the whole page, not on its own focus.
-    let candidate: Element | null = deepActiveElementIn(doc);
+    let candidate: Element | null = activeFocusFromHost(this);
     while (candidate && (this.isExcluded(candidate) || !hasLayoutBox(candidate))) {
       candidate = composedParentElement(candidate);
     }
@@ -364,7 +391,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   }
 
   private cancelPicking(): void {
-    if (!this.session) return;
+    if (!this.active || !this.session) return;
     this.announce(this.localize('elementPickerCancelled'));
     this.active = false;
     this.stopSession();

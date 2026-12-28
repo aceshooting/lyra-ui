@@ -161,7 +161,8 @@ function parseAngle(text: string): number | null {
 /** Splits a colour function's argument list, accepting both the legacy comma
  *  syntax (`rgb(1, 2, 3, 0.5)`) and the modern space/slash syntax (`rgb(1 2 3 / 50%)`). */
 function splitArguments(body: string): { channels: string[]; alpha?: string } {
-  const [head = '', tail] = body.split('/');
+  const [head = '', tail, ...rest] = body.split('/');
+  if (rest.length > 0) return { channels: [] };
   const channels = head
     .split(/[,\s]+/)
     .map((entry) => entry.trim())
@@ -300,6 +301,9 @@ function parseFunctional(text: string): LyraColorHsva | null {
 function parseViaCssom(text: string, doc: Document | undefined): LyraColorHsva | null {
   const view = doc?.defaultView;
   if (!view || CSS_WIDE_KEYWORDS.test(text)) return null;
+  if (text.includes('(') ? !FIXED_FUNCTION.test(text) : SYSTEM_COLOR.test(text)) {
+    return resolveViaCssom(text, view) ?? null;
+  }
   const cached = cssomCache.get(text);
   if (cached !== undefined) {
     if (cssomCache.size >= CSSOM_CACHE_LIMIT) {
@@ -322,6 +326,12 @@ function parseViaCssom(text: string, doc: Document | undefined): LyraColorHsva |
   return resolved;
 }
 
+/** Only colours that are the same everywhere are remembered. `var()`, a mix or a relative colour can
+ *  depend on the document, and a system colour on its colour scheme. */
+const FIXED_FUNCTION = /^(?:hwb|lab|lch|oklab|oklch|color)\((?!\s*(?:from\b|--))[^()]*\)$/i;
+/** Parts of the system colour names that no fixed colour name contains. */
+const SYSTEM_COLOR =
+  /^-|text|canvas|face|border|field|highlight|selected|mark|accent|window|menu|info|scrollbar|threed|caption|workspace|background/i;
 const CSSOM_CACHE_LIMIT = 256;
 const cssomCache = new Map<string, LyraColorHsva | null>();
 

@@ -65,7 +65,7 @@ interface Quantifier {
 }
 
 function readQuantifier(source: string, index: number): Quantifier | null {
-  const match = /^(?:([*+?])|\{(\d+)(?:(,)(\d*))?\})\??/.exec(source.slice(index, index + 64));
+  const match = /^(?:([*+?])|\{(\d+)(?:(,)(\d*))?\})\??/.exec(source.slice(index));
   if (!match) return null;
   const end = index + match[0].length;
   if (match[1]) return { min: match[1] === '+' ? 1 : 0, max: match[1] === '?' ? 1 : Number.POSITIVE_INFINITY, end };

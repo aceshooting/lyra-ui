@@ -565,3 +565,22 @@ describe('content-derived activation name work', () => {
     });
   });
 });
+
+it('activates only the inner one of two nested cards', async () => {
+  const outer = await fixture<LyraCard>(html`<lr-card actionable>Outer
+    <lr-card actionable><span>Inner</span></lr-card><button part="activation-button">Own</button></lr-card>`);
+  const inner = outer.querySelector('lr-card')!;
+  await inner.updateComplete;
+  const activated: string[] = [];
+  outer.addEventListener('lr-card-activate', event => activated.push(event.target === inner ? 'inner' : 'outer'));
+  for (const [press, expected] of [
+    [() => inner.click(), ['inner']],
+    [() => inner.querySelector('span')!.click(), ['inner']],
+    [() => outer.querySelector('button')!.click(), []],
+    [() => outer.click(), ['outer']],
+  ] as const) {
+    activated.length = 0;
+    press();
+    expect(activated).to.deep.equal(expected);
+  }
+});

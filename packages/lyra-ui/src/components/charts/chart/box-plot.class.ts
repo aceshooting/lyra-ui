@@ -137,7 +137,7 @@ interface BoxPlotChartRuntime {
 }
 
 /** One addressable box: a series/category pair plus the five-number summary it renders. */
-export interface LyraBoxPlotPointDetail {
+interface BoxDatum {
   datasetIndex: number;
   index: number;
   label: string | undefined;
@@ -805,7 +805,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         maintainAspectRatio: false,
         animation: prefersReducedMotion(this) ? false : undefined,
         onClick: (event: unknown, _elements: unknown, chart: BoxPlotChartRuntime) =>
-          this.handlePointClick(event, chart),
+          this.handlePointClick(event, chart, sample),
         elements: {
           boxandwhiskers: {
             borderWidth: this.styleNumber('--lr-box-plot-border-width', 1, '--lr-border-width-thin'),
@@ -1153,17 +1153,20 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
 
   /**
-   * The addressable boxes, in the same series-major order the generated data table lists them.
+   * The addressable boxes of the visible series, in the series-major order of the generated data table.
    * Built from the table's bounded planner rather than a raw scan so the keyboard alternative can
    * never turn a very wide consumer data set into an unbounded pass.
    */
-  #boxDatumsMemo?: { sample: ReturnType<LyraBoxPlot['dataTableSample']>; value: LyraBoxPlotPointDetail[] };
+  #boxDatumsMemo?: { sample: ReturnType<LyraBoxPlot['dataTableSample']>; hidden: readonly number[] | undefined; value: BoxDatum[] };
 
-  private boxDatums(): LyraBoxPlotPointDetail[] {
+  private boxDatums(): BoxDatum[] {
     const sample = this.dataTableSample();
-    if (this.#boxDatumsMemo?.sample === sample) return this.#boxDatumsMemo.value;
-    const datums: LyraBoxPlotPointDetail[] = [];
+    const previous = this.#boxDatumsMemo?.sample === sample ? this.#boxDatumsMemo : undefined;
+    if (previous && previous.hidden === this.hiddenDatasets) return previous.value;
+    const hidden = new Set(this.effectiveHiddenDatasetIndexes());
+    const datums: BoxDatum[] = [];
     for (const datasetIndex of sample.seriesIndexes) {
+      if (hidden.has(datasetIndex)) continue;
       // The sample is memoized on these datasets and indexes within their count.
       const series = this.datasets[datasetIndex]!;
       for (const index of sample.rowIndexes) {
@@ -1177,7 +1180,12 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         });
       }
     }
-    this.#boxDatumsMemo = { sample, value: datums };
+    // Showing or hiding a series keeps the cursor on its box.
+    const cursor = previous?.value[this.keyboardDatumIndex];
+    this.keyboardDatumIndex = Math.max(0, cursor
+      ? datums.findIndex((datum) => datum.datasetIndex === cursor.datasetIndex && datum.index === cursor.index)
+      : this.keyboardDatumIndex);
+    this.#boxDatumsMemo = { sample, hidden: this.hiddenDatasets, value: datums };
     return datums;
   }
 
@@ -1199,7 +1207,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
    * summary as that mark's value.
    */
   private boxAnnouncement(
-    datum: LyraBoxPlotPointDetail,
+    datum: BoxDatum,
     position: number,
     total: number,
   ): string {
@@ -1235,7 +1243,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     });
   }
 
-  private activateBox(datum: LyraBoxPlotPointDetail): void {
+  private activateBox(datum: BoxDatum): void {
     const datums = this.boxDatums();
     const position = datums.findIndex(
       (candidate) =>
@@ -1253,8 +1261,10 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
    * own `getElementsAtEventForMode('nearest', { intersect: true }, true)` lookup, so a click that
    * lands off every box reports nothing rather than firing for whatever happens to be nearest.
    */
-  private handlePointClick(event: unknown, chart: BoxPlotChartRuntime): void {
-    if (!this.isConnected || chart !== this.chart) return;
+  private handlePointClick(event: unknown, chart: BoxPlotChartRuntime, sample: ReturnType<LyraBoxPlot['dataTableSample']>): void {
+    // The plot shows the data that `sample` was made for until the next draw.
+    const current = () => this.isConnected && chart === this.chart && sample === this.dataTableSample();
+    if (!current()) return;
     // Chart.js hands its own `ChartEvent` wrapper to `onClick`, but `getElementsAtEventForMode()`
     // types its first parameter as a DOM `Event`; at runtime only `.x`/`.y` are read, which the
     // wrapper already has, so the cast is a type-only correction.
@@ -1267,11 +1277,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
         true,
       )?.[0];
     } catch { return; }
-    if (!hit || !this.isConnected || chart !== this.chart) return;
-    const sample = this.dataTableSample();
+    if (!hit) return;
     const datasetIndex = sample.seriesIndexes[hit.datasetIndex];
     const index = sample.rowIndexes[hit.index];
-    if (datasetIndex === undefined || index === undefined || !this.isConnected || chart !== this.chart) return;
+    // Reading the hit can run foreign code too.
+    if (datasetIndex === undefined || index === undefined || !current()) return;
     const point = this.datasets[datasetIndex]?.data[index];
     this.activateBox({
       datasetIndex,
@@ -1282,7 +1292,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
 
   /** Shows the keyboard-current box the way a hover would; `undefined` clears a cue it showed. */
-  #showKeyboardBox(datum: LyraBoxPlotPointDetail | undefined): void {
+  #showKeyboardBox(datum: BoxDatum | undefined): void {
     if (!this.chart || (!datum && !this.#keyboardBoxShown)) return;
     const sample = this.dataTableSample();
     this.#keyboardBoxShown = showChartActiveDatum(this.chart, datum && {
@@ -1453,26 +1463,30 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   private toggleDataset(index: number): void {
     const chart = this.chart;
     const generation = this.activationGeneration;
-    if (!chart) return;
-    if (index < 0 || index >= this.datasets.length) return;
+    if (!this.isConnected || index < 0 || index >= this.datasets.length) return;
     const toggle = proposeLegendToggle(
       index,
       this.effectiveHiddenDatasetIndexes(),
       (detail) => this.emit('lr-legend-visibility-change-request', detail, { cancelable: true }),
       // A request listener may remove the plot or replace its data; the indexes above are then stale.
-      () => !this.isConnected || this.chart !== chart || this.activationGeneration !== generation,
+      () => !this.isConnected || (chart && this.chart !== chart) || this.activationGeneration !== generation,
     );
     if (!toggle) return;
     const { visible, nextHidden } = toggle;
     this.hiddenDatasets = nextHidden;
+    const commit = () => {
+      this.requestUpdate('canvasPresentation', null);
+      this.emit('lr-legend-visibility-change', legendVisibilityDetail(index, visible, nextHidden));
+    };
+    // A plot that is not on screen, or not drawn yet, takes the state from its next draw.
+    if (!chart || !this.visible) { commit(); return; }
     const appliedVisibility = { chart, hidden: this.hiddenDatasets };
     this.#withCanvasRenderer(() => {
       this.applyDatasetVisibility();
       chart.update('none');
     }, () => {
       this.#appliedLegendVisibility = appliedVisibility;
-      this.requestUpdate('canvasPresentation', null);
-      this.emit('lr-legend-visibility-change', legendVisibilityDetail(index, visible, nextHidden));
+      commit();
     });
   }
 

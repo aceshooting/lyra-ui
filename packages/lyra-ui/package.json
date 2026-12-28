@@ -128,7 +128,11 @@
       "types": "./dist/svelte.d.ts",
       "default": "./dist/svelte.js"
     },
-    "./components/agent-tools": "./dist/components/agent-tools/index.js",
+    "./components/agent-tools": {
+      "types": "./dist/components/agent-tools/index.d.ts",
+      "node": "./dist/ssr/family-agent-tools.js",
+      "default": "./dist/components/agent-tools/index.js"
+    },
     "./components/agent-tools/activity-feed/activity-feed.class.js": "./dist/components/agent-tools/activity-feed/activity-feed.class.js",
     "./components/agent-tools/agent-eval-dashboard/agent-eval-dashboard.class.js": "./dist/components/agent-tools/agent-eval-dashboard/agent-eval-dashboard.class.js",
     "./components/agent-tools/agent-question/agent-question.class.js": "./dist/components/agent-tools/agent-question/agent-question.class.js",
@@ -178,7 +182,11 @@
     "./components/agent-tools/tool-timeline/tool-timeline.class.js": "./dist/components/agent-tools/tool-timeline/tool-timeline.class.js",
     "./components/agent-tools/trace-tree/span.js": "./dist/components/agent-tools/trace-tree/span.js",
     "./components/agent-tools/trace-tree/trace-tree.class.js": "./dist/components/agent-tools/trace-tree/trace-tree.class.js",
-    "./components/charts": "./dist/components/charts/index.js",
+    "./components/charts": {
+      "types": "./dist/components/charts/index.d.ts",
+      "node": "./dist/ssr/family-charts.js",
+      "default": "./dist/components/charts/index.js"
+    },
     "./components/charts/chart-3d/chart-3d.class.js": "./dist/components/charts/chart-3d/chart-3d.class.js",
     "./components/charts/chart/bar-chart.class.js": "./dist/components/charts/chart/bar-chart.class.js",
     "./components/charts/chart/box-plot.class.js": "./dist/components/charts/chart/box-plot.class.js",
@@ -195,7 +203,11 @@
     "./components/charts/chart/polar-area-chart.class.js": "./dist/components/charts/chart/polar-area-chart.class.js",
     "./components/charts/chart/radar-chart.class.js": "./dist/components/charts/chart/radar-chart.class.js",
     "./components/charts/chart/scatter-chart.class.js": "./dist/components/charts/chart/scatter-chart.class.js",
-    "./components/conversation": "./dist/components/conversation/index.js",
+    "./components/conversation": {
+      "types": "./dist/components/conversation/index.d.ts",
+      "node": "./dist/ssr/family-conversation.js",
+      "default": "./dist/components/conversation/index.js"
+    },
     "./components/conversation/agent-workspace/agent-workspace-core-register.js": "./dist/components/conversation/agent-workspace/agent-workspace-core-register.js",
     "./components/conversation/agent-workspace/agent-workspace-register.js": "./dist/components/conversation/agent-workspace/agent-workspace-register.js",
     "./components/conversation/agent-workspace/agent-workspace.class.js": "./dist/components/conversation/agent-workspace/agent-workspace.class.js",
@@ -240,7 +252,11 @@
     "./components/conversation/widget-renderer/registry.js": "./dist/components/conversation/widget-renderer/registry.js",
     "./components/conversation/widget-renderer/resolve.js": "./dist/components/conversation/widget-renderer/resolve.js",
     "./components/conversation/widget-renderer/widget-renderer.class.js": "./dist/components/conversation/widget-renderer/widget-renderer.class.js",
-    "./components/data": "./dist/components/data/index.js",
+    "./components/data": {
+      "types": "./dist/components/data/index.d.ts",
+      "node": "./dist/ssr/family-data.js",
+      "default": "./dist/components/data/index.js"
+    },
     "./components/data/bar-list/bar-list.class.js": "./dist/components/data/bar-list/bar-list.class.js",
     "./components/data/calendar/calendar.class.js": "./dist/components/data/calendar/calendar.class.js",
     "./components/data/category-bar/category-bar.class.js": "./dist/components/data/category-bar/category-bar.class.js",
@@ -289,7 +305,11 @@
     "./components/data/treemap/treemap.class.js": "./dist/components/data/treemap/treemap.class.js",
     "./components/data/waterfall-chart/waterfall-chart.class.js": "./dist/components/data/waterfall-chart/waterfall-chart.class.js",
     "./components/data/word-cloud/word-cloud.class.js": "./dist/components/data/word-cloud/word-cloud.class.js",
-    "./components/forms": "./dist/components/forms/index.js",
+    "./components/forms": {
+      "types": "./dist/components/forms/index.d.ts",
+      "node": "./dist/ssr/family-forms.js",
+      "default": "./dist/components/forms/index.js"
+    },
     "./components/forms/button/button.class.js": "./dist/components/forms/button/button.class.js",
     "./components/forms/checkbox-group/checkbox-group.class.js": "./dist/components/forms/checkbox-group/checkbox-group.class.js",
     "./components/forms/checkbox/checkbox.class.js": "./dist/components/forms/checkbox/checkbox.class.js",
@@ -342,7 +362,11 @@
     "./components/forms/tree-select/tree-select.class.js": "./dist/components/forms/tree-select/tree-select.class.js",
     "./components/forms/unit-picker/unit-picker-register.js": "./dist/components/forms/unit-picker/unit-picker-register.js",
     "./components/forms/unit-picker/unit-picker.class.js": "./dist/components/forms/unit-picker/unit-picker.class.js",
-    "./components/layout": "./dist/components/layout/index.js",
+    "./components/layout": {
+      "types": "./dist/components/layout/index.d.ts",
+      "node": "./dist/ssr/family-layout.js",
+      "default": "./dist/components/layout/index.js"
+    },
     "./components/layout/app-rail-group/app-rail-group.class.js": "./dist/components/layout/app-rail-group/app-rail-group.class.js",
     "./components/layout/app-rail/app-rail-item.class.js": "./dist/components/layout/app-rail/app-rail-item.class.js",
     "./components/layout/app-rail/app-rail.class.js": "./dist/components/layout/app-rail/app-rail.class.js",
@@ -1960,7 +1984,11 @@
       "types": "./dist/components/lr-zoomable-frame.d.ts",
       "default": "./dist/components/lr-zoomable-frame.js"
     },
-    "./components/media": "./dist/components/media/index.js",
+    "./components/media": {
+      "types": "./dist/components/media/index.d.ts",
+      "node": "./dist/ssr/family-media.js",
+      "default": "./dist/components/media/index.js"
+    },
     "./components/media/animated-image/animated-image.class.js": "./dist/components/media/animated-image/animated-image.class.js",
     "./components/media/animation/animation.class.js": "./dist/components/media/animation/animation.class.js",
     "./components/media/attachment-chip/attachment-chip.class.js": "./dist/components/media/attachment-chip/attachment-chip.class.js",
@@ -1997,7 +2025,11 @@
     "./components/media/video-playlist/video-playlist.class.js": "./dist/components/media/video-playlist/video-playlist.class.js",
     "./components/media/video/video.class.js": "./dist/components/media/video/video.class.js",
     "./components/media/zoomable-frame/zoomable-frame.class.js": "./dist/components/media/zoomable-frame/zoomable-frame.class.js",
-    "./components/overlays": "./dist/components/overlays/index.js",
+    "./components/overlays": {
+      "types": "./dist/components/overlays/index.d.ts",
+      "node": "./dist/ssr/family-overlays.js",
+      "default": "./dist/components/overlays/index.js"
+    },
     "./components/overlays/action-bar/action-bar.class.js": "./dist/components/overlays/action-bar/action-bar.class.js",
     "./components/overlays/alert/alert.class.js": "./dist/components/overlays/alert/alert.class.js",
     "./components/overlays/badge/badge.class.js": "./dist/components/overlays/badge/badge.class.js",
@@ -2027,7 +2059,11 @@
     "./components/overlays/toast/toast-item.class.js": "./dist/components/overlays/toast/toast-item.class.js",
     "./components/overlays/toast/toast.class.js": "./dist/components/overlays/toast/toast.class.js",
     "./components/overlays/toast/toaster.js": "./dist/components/overlays/toast/toaster.js",
-    "./components/retrieval": "./dist/components/retrieval/index.js",
+    "./components/retrieval": {
+      "types": "./dist/components/retrieval/index.d.ts",
+      "node": "./dist/ssr/family-retrieval.js",
+      "default": "./dist/components/retrieval/index.js"
+    },
     "./components/retrieval/chunk-inspector/chunk-inspector.class.js": "./dist/components/retrieval/chunk-inspector/chunk-inspector.class.js",
     "./components/retrieval/citation-badge/citation-badge.class.js": "./dist/components/retrieval/citation-badge/citation-badge.class.js",
     "./components/retrieval/claim-evidence/claim-evidence.class.js": "./dist/components/retrieval/claim-evidence/claim-evidence.class.js",
@@ -2059,7 +2095,11 @@
     "./components/retrieval/source-card/source-card.class.js": "./dist/components/retrieval/source-card/source-card.class.js",
     "./components/retrieval/source-list/source-list.class.js": "./dist/components/retrieval/source-list/source-list.class.js",
     "./components/retrieval/source-picker/source-picker.class.js": "./dist/components/retrieval/source-picker/source-picker.class.js",
-    "./components/utility": "./dist/components/utility/index.js",
+    "./components/utility": {
+      "types": "./dist/components/utility/index.d.ts",
+      "node": "./dist/ssr/family-utility.js",
+      "default": "./dist/components/utility/index.js"
+    },
     "./components/utility/copy-button/copy-button.class.js": "./dist/components/utility/copy-button/copy-button.class.js",
     "./components/utility/counter/counter.class.js": "./dist/components/utility/counter/counter.class.js",
     "./components/utility/diff-view/diff-view.class.js": "./dist/components/utility/diff-view/diff-view.class.js",
@@ -2091,7 +2131,11 @@
     "./components/utility/tour/tour.class.js": "./dist/components/utility/tour/tour.class.js",
     "./components/utility/transfer-manager/transfer-manager.class.js": "./dist/components/utility/transfer-manager/transfer-manager.class.js",
     "./components/utility/visually-hidden/visually-hidden.class.js": "./dist/components/utility/visually-hidden/visually-hidden.class.js",
-    "./components/viewers": "./dist/components/viewers/index.js",
+    "./components/viewers": {
+      "types": "./dist/components/viewers/index.d.ts",
+      "node": "./dist/ssr/family-viewers.js",
+      "default": "./dist/components/viewers/index.js"
+    },
     "./components/viewers/archive-viewer/archive-viewer-register.js": "./dist/components/viewers/archive-viewer/archive-viewer-register.js",
     "./components/viewers/archive-viewer/archive-viewer.class.js": "./dist/components/viewers/archive-viewer/archive-viewer.class.js",
     "./components/viewers/calendar-viewer/calendar-viewer-register.js": "./dist/components/viewers/calendar-viewer/calendar-viewer-register.js",

@@ -119,7 +119,7 @@ synchronous and fires no `input`/`change`/`lr-change` event.
 **Known gotchas:**
 
 - `with-clear` and `clearable` are equivalent and both are supported indefinitely; prefer
-  `clearable` in new code. `lr-input` and `lr-select` accept both spellings too.
+  `with-clear` in new code. `lr-input` and `lr-select` accept both spellings too.
 - a host-level `aria-label` attribute on `<lr-combobox>` now takes priority over `label`/
   `placeholder`/`"Combobox"` when resolving the accessible name on `[part="combobox-input"]`. Matches the same fallback on `<lr-select>`.
 - `aria-required` reflects `required` immediately. Visible authored error content sets

@@ -7,7 +7,14 @@ import { formControlPresetButton } from '../../../internal/form-control/preset-b
 export const styles: CSSResultGroup = [
   css`
   :host {
-    --_lr-preset-pressed-base: initial;
+    display: inline-block;
+    --_lr-cell-size: var(--lr-size-2-25rem);
+    --_lr-date-picker-title-size: var(--lr-size-0-9375rem);
+    --_lr-date-picker-month-gap: var(--lr-space-l);
+    --_lr-date-picker-header-gap: var(--lr-space-s);
+    --_lr-date-picker-radius: var(--lr-radius);
+  }
+  [part~="preset-button"] {
     --_lr-preset-hover-bg: var(--lr-date-picker-preset-hover-bg);
     --_lr-preset-hover-border-color: var(--lr-date-picker-preset-hover-border-color);
     --_lr-preset-pressed-bg: var(--lr-date-picker-preset-pressed-bg);
@@ -27,12 +34,6 @@ export const styles: CSSResultGroup = [
       --lr-date-picker-preset-selected-border-color,
       var(--lr-color-brand)
     );
-    display: inline-block;
-    --_lr-cell-size: var(--lr-size-2-25rem);
-    --_lr-date-picker-title-size: var(--lr-size-0-9375rem);
-    --_lr-date-picker-month-gap: var(--lr-space-l);
-    --_lr-date-picker-header-gap: var(--lr-space-s);
-    --_lr-date-picker-radius: var(--lr-radius);
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,

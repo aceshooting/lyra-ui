@@ -1,4 +1,5 @@
 import { LyraTable } from '../src/components/data/table/table.class.js';
+import { createLyraEvent } from '../src/testing/event-factory.js';
 import {
   type LyraTableEventMap,
   type TableColumn,
@@ -94,3 +95,9 @@ void pageChangeOffset;
 // @ts-expect-error a hand-built `lr-page-change` detail must include `pageSize` and `offset`
 const pageOnlyDetail: LyraTableEventMap<Row, number>['lr-page-change']['detail'] = { page: 2 };
 void pageOnlyDetail;
+
+// --- an event built by hand carries every field a listener may read --------------------------------
+createLyraEvent('lr-table', 'lr-column-resize', { columnKey: 'name', columnId: 'name', width: 120, finished: true });
+createLyraEvent('lr-table', 'lr-column-resize-request', { columnKey: 'name', columnId: 'name', width: 120 });
+// @ts-expect-error `columnId` and `finished` are required
+createLyraEvent('lr-table', 'lr-column-resize', { columnKey: 'name', width: 120 });

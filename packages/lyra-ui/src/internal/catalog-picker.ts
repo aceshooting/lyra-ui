@@ -229,7 +229,8 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   private closingUnplaced = false;
   /** Whether listeners last heard `lr-show` rather than `lr-hide`. */
   private openAnnounced = false;
-  private announcingHide = false;
+  /** The state that a dispatching `lr-show` (`true`) or `lr-hide` (`false`) asks for. */
+  private announcing?: boolean;
   /** Set while an Escape dismissal closes the popup, so the overlay returns focus. */
   private closeRestoresFocus = false;
   /** Set while `handleInput()` opens the popup so the user's live draft is preserved. */
@@ -495,11 +496,19 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     // has just become disabled is announced but cannot be vetoed: a disabled control must not keep
     // an interactive popup open. Neither can closing one that has no position and so stays unseen.
     const announced = Boolean(this.options.emitPopup) && this.host.isConnected && this.host.hasUpdated !== false;
-    if (announced) {
-      const forced = !resolved && (liveDisabled || this.closingUnplaced);
-      this.announcingHide = !resolved;
-      const vetoed = this.options.emitPopup!(resolved ? 'lr-show' : 'lr-hide', !forced);
-      this.announcingHide = false;
+    const forced = !resolved && (liveDisabled || this.closingUnplaced);
+    // A listener of this very request repeated it: the request still decides. A listener that took
+    // away the ground for the popup closes it at once, without a second event.
+    const repeated = this.announcing === resolved;
+    if (repeated && announced && !forced) return;
+    if (announced && !repeated) {
+      this.announcing = resolved;
+      let vetoed: boolean;
+      try {
+        vetoed = this.options.emitPopup!(resolved ? 'lr-show' : 'lr-hide', !forced);
+      } finally {
+        this.announcing = undefined;
+      }
       // A listener may have moved the state itself, detached the host or disabled it.
       if (vetoed && !forced) {
         this.restoreVetoedOpenAttribute();
@@ -634,9 +643,10 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     }
   }
 
-  commitValue(next: string): void {
+  /** `option`: the value comes from a row, which must still be there to pick after the request. */
+  commitValue(next: string, option = false): void {
     if (this.isReadonly || isLiveDisabled(this.host) || this.requestingChange) return;
-    if (this.searchableCatalog && next !== this._value && !this.admitsCatalogValue(next)) return;
+    if (next !== this._value && !this.admitsCatalogValue(next, this.searchableCatalog)) return;
     if (next === this._value) {
       this.hide();
       return;
@@ -660,7 +670,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       ) return;
     }
     // Read after any request: a listener may have replaced the catalog.
-    if (this.searchableCatalog && !this.admitsCatalogValue(next)) return;
+    if (!this.admitsCatalogValue(next, option || this.searchableCatalog)) return;
     const inCatalog = this.indexesFor(this.normalizedCatalog).has(next);
     const write = this.valueWrites + 1;
     this.value = next;
@@ -679,16 +689,17 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     dispatchNativeEvent(this.host, 'change');
   }
 
-  private admitsCatalogValue(value: string): boolean {
+  /** A disabled row is never committed; an id without a row only where free text is allowed. */
+  private admitsCatalogValue(value: string, rowRequired: boolean): boolean {
     const rows = this.normalizedCatalog;
     const index = this.indexesFor(rows).get(value);
-    return index !== undefined && rows[index]?.disabled !== true;
+    return index === undefined ? !rowRequired : rows[index]?.disabled !== true;
   }
 
   commitFreeText(): void {
     const active = this.filteredEntries[this._activeIndex];
     const useActive = this._activeIndex >= 0 && Boolean(active) && active?.disabled !== true;
-    this.commitValue(useActive ? active!.id : this._query.trim());
+    this.commitValue(useActive ? active!.id : this._query.trim(), useActive);
   }
 
   /** A `disabled` row can never be committed -- by pointer or by keyboard -- and activating one
@@ -696,7 +707,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
    *  this library. */
   selectEntry(entry: DisplayCatalogEntry<T>): void {
     if (entry.disabled === true) return;
-    this.commitValue(entry.id);
+    this.commitValue(entry.id, true);
   }
 
   private nearestEnabledIndex(rows: readonly LyraCatalogEntry[], target: number): number {
@@ -965,7 +976,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
 
   disconnected(): void {
     // Removal ends an opening that `lr-show` announced. Nothing can veto it.
-    if (this.openAnnounced && !this.announcingHide) this.options.emitPopup?.('lr-hide', false);
+    if (this.openAnnounced && this.announcing !== false) this.options.emitPopup?.('lr-hide', false);
     this.openAnnounced = false;
     this.afterHidePending = false;
     this.popupController.cancel();

@@ -4,6 +4,7 @@ import {
   type AnimationRegistryEntry as RegistryEntry,
 } from '../internal/animation-registry-state.js';
 import { prefersReducedMotion } from '../internal/motion.js';
+import { attributeOf, closestOf, getRootNodeOf, ownerDocumentOf, parentElementOf, safeNodeType } from '../internal/safe-dom-read.js';
 
 /** A component animation expressed in the native Web Animations API vocabulary. Each logical
  * direction is snapshotted at registration/resolution time and bounded to 512 keyframes. */
@@ -45,8 +46,9 @@ const { defaultAnimations, elementAnimations } = animationRegistry;
 function isElement(value: unknown): value is Element {
   // Do not use `instanceof Element`: elements from another browsing context have a different
   // constructor, and the global is absent during SSR. The DOM node contract is sufficient for
-  // every operation below and keeps the module safe in either environment.
-  return typeof value === 'object' && value !== null && (value as Node).nodeType === 1;
+  // every operation below and keeps the module safe in either environment. A form answers
+  // `form.nodeType` with a field of that name, so the read goes through the prototype.
+  return safeNodeType(value) === 1;
 }
 
 function assertAnimationName(animationName: string): void {
@@ -257,13 +259,14 @@ function snapshotAnimation(animation: unknown): StoredAnimation {
 }
 
 function parentAcrossShadow(element: Element): Element | null {
-  if (element.parentElement) return element.parentElement;
-  const root = typeof element.getRootNode === 'function' ? element.getRootNode() : null;
+  const parent = parentElementOf(element);
+  if (parent) return parent;
+  const root = getRootNodeOf(element);
   return root && 'host' in root ? (root as ShadowRoot).host : null;
 }
 
 function inferredDirection(element: Element): 'ltr' | 'rtl' {
-  const view = element.ownerDocument?.defaultView;
+  const view = ownerDocumentOf(element)?.defaultView;
   if (view?.getComputedStyle) {
     const computed = view.getComputedStyle(element).direction?.toLowerCase();
     if (computed === 'rtl' || computed === 'ltr') return computed;
@@ -272,16 +275,18 @@ function inferredDirection(element: Element): 'ltr' | 'rtl' {
   let steps = 0;
   while (current && steps < 512) {
     steps += 1;
-    const nearest: Element | null = typeof current.closest === 'function' ? current.closest('[dir]') : current;
+    // `undefined` on a server, where an element can lack the method.
+    const found = closestOf(current, '[dir]') as Element | null | undefined;
+    const nearest: Element | null = found === undefined ? current : found;
     if (nearest) {
-      const dir = nearest.getAttribute?.('dir')?.trim().toLowerCase();
+      const dir = attributeOf(nearest, 'dir')?.trim().toLowerCase();
       if (dir === 'rtl' || dir === 'ltr') return dir;
       const next = parentAcrossShadow(nearest);
       if (next === current || next === nearest) break;
       current = next;
       continue;
     }
-    const root = typeof current.getRootNode === 'function' ? current.getRootNode() : null;
+    const root = getRootNodeOf(current);
     const host = root && 'host' in root ? (root as ShadowRoot).host : null;
     if (host === current) break;
     current = host;
@@ -357,11 +362,12 @@ export function getAnimation(
   } catch {
     requestedDirection = undefined;
   }
-  const direction = requestedDirection === 'ltr' || requestedDirection === 'rtl'
+  // The direction, which can need the computed style, matters only where there are two sequences.
+  const { rtlKeyframes } = selected;
+  const keyframes = rtlKeyframes && (requestedDirection === 'ltr' || requestedDirection === 'rtl'
     ? requestedDirection
-    : inferredDirection(element);
-  const keyframes = direction === 'rtl' && selected.rtlKeyframes
-    ? selected.rtlKeyframes
+    : inferredDirection(element)) === 'rtl'
+    ? rtlKeyframes
     : selected.keyframes;
   const resolvedOptions: KeyframeAnimationOptions = {
     ...(entry && fallback ? fallback.options : undefined),

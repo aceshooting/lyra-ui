@@ -131,7 +131,7 @@ describe('<lr-audio-player> source changes', () => {
       audio.dispatchEvent(new Event('error'));
       return Promise.reject(new DOMException('no source', 'NotSupportedError'));
     };
-    await el.play();
+    await el.toggle();
     expect(codes).to.deep.equal(['load-failed']);
   });
 
@@ -141,7 +141,7 @@ describe('<lr-audio-player> source changes', () => {
     const codes: string[] = [];
     el.addEventListener('lr-render-error', (event) => codes.push(event.detail.code));
     audio.play = () => Promise.reject(new DOMException('no source', 'NotSupportedError'));
-    await el.play();
+    await el.toggle();
     // Some browsers fire the event before they reject, others after.
     audio.dispatchEvent(new Event('error'));
     expect(codes).to.deep.equal(['load-failed']);

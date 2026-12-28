@@ -245,15 +245,29 @@ describe('lr-email-viewer empty bodies', () => {
       restore();
     }
   });
+  it('charges nested recipient positions before visiting the next sibling', async () => {
+    const group = Array.from({ length: 10_000 }, (_, i) => ({ address: `member${i}@example.test` }));
+    const to = [{ name: 'Team', group }, { address: 'last@example.test' }];
+    const { el, restore } = await mountWith(parserReturning({ text: 'Body', to }), '[part="headers"]');
+    try {
+      const header = el.shadowRoot!.querySelector('[part="to"]')!.textContent!.trim();
+      expect(header.includes('member9998@example.test')).to.equal(true);
+      expect(header.endsWith('+2')).to.equal(true);
+    } finally { restore(); }
+  });
+
   it('renders at most 200 attachment rows and discloses recipients past the position ceiling', async () => {
     const attachments = Array.from({ length: 205 }, (_, index) => ({ filename: `a${index}.txt`, mimeType: 'text/plain', content: 'x' }));
     const to = Array.from({ length: 10_004 }, (_, index) => ({ address: `r${index}@example.test` }));
-    const { el, restore } = await mountWith(parserReturning({ text: 'Body', to, attachments }), '[part="attachments"]');
+    const from = { address: 'sender@example.test' };
+    const { el, restore } = await mountWith(parserReturning({ text: 'Body', from, to, attachments }), '[part="attachments"]');
     try {
       expect(el.shadowRoot!.querySelectorAll('[part="attachment-item"]').length).to.equal(200);
       expect(el.shadowRoot!.querySelector('[part="attachments-limit"]')?.textContent?.trim())
         .to.equal('Showing 200 of 205 retained attachments.');
-      expect(el.shadowRoot!.querySelector('[part="to"]')!.textContent!.trim().endsWith('+4')).to.equal(true);
+      const header = el.shadowRoot!.querySelector('[part="to"]')!.textContent!.trim();
+      expect(header.includes('r9999@example.test')).to.equal(true);
+      expect(header.endsWith('+4')).to.equal(true);
     } finally {
       restore();
     }

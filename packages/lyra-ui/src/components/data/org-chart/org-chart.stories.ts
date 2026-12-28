@@ -128,10 +128,10 @@ export const RightToLeft: Story = {
   `,
 };
 
-/** Narrow 320px container allocation with responsive toolbar wrapping and compact viewport. */
+/** Below 20rem the toolbar wraps and the viewport is compact. */
 export const Narrow: Story = {
   render: () => html`
-    <div style="inline-size: 320px">
+    <div style="inline-size: 19rem">
       <lr-org-chart .nodes=${ORG_NODES}></lr-org-chart>
     </div>
   `,

@@ -465,3 +465,40 @@ describe('pivot-table model input edges', () => {
     expect(cleared.sort).to.equal(null);
   });
 });
+
+it('reads own values and class getters, and never a plain value or a second try', () => {
+  class Row { get amount(): number { return 7; } }
+  const flaky = (): (() => number) => {
+    let reads = 0;
+    return () => { reads += 1; if (reads === 1) throw new Error('first read'); return 42; };
+  };
+  const cases: [string, unknown, (() => number) | undefined, number | null][] = [
+    ['own value', { amount: 3 }, undefined, 3],
+    ['class getter', new Row(), undefined, 7],
+    ['plain value on a prototype', Object.create({ amount: 90 }), undefined, null],
+    ['accessor that fails once', {}, flaky(), null],
+  ];
+  for (const [name, record, accessor, expected] of cases) {
+    const built = model({ data: [record], fields: [{ id: 'amount', accessor }], rows: [], columns: [],
+      measures: [{ id: 's', field: 'amount', aggregation: 'sum' }] });
+    const grid = buildPivotGrid(built, new Set(), caps);
+    expect(grid.value(built.rowRoot, grid.columns[0]!, 0), name).to.equal(expected);
+  }
+});
+
+it('leaves out whole trailing measures past the value limit and keeps every other total exact', () => {
+  const data = Array.from({ length: 200 }, (_, index) => ({ id: `r${index}`, group: 'g', v: 1 }));
+  const measures: LyraPivotMeasure[] = [{ id: 's', field: 'v', aggregation: 'sum' },
+    ...Array.from({ length: 9 }, (_, index): LyraPivotMeasure => ({ id: `n${index}`, aggregation: 'count' }))];
+  // 200 records alone allow 10, 5 and 1 measures; the 401 members of the last axis allow fewer.
+  for (const [valueLimit, rows, kept] of [
+    [2 ** 24, ['group'], 10], [2_000, ['group'], 10], [1_000, ['group'], 5], [2_304, ['id', 'group'], 4], [1, ['id', 'group'], 1],
+  ] as const) {
+    const built = model({ data, fields: [{ id: 'id' }, { id: 'group' }, { id: 'v' }], rows, columns: [], measures, valueLimit });
+    expect(built.measures.length, `${valueLimit}`).to.equal(kept);
+    expect(built.configuredMeasures.length).to.equal(10);
+    const grid = buildPivotGrid(built, new Set(), caps);
+    expect([grid.shownValueColumns, grid.totalValueColumns]).to.deep.equal([kept, 10]);
+    for (let m = 0; m < kept; m += 1) expect(grid.value(built.rowRoot, grid.columns[0]!, m)).to.equal(200);
+  }
+});

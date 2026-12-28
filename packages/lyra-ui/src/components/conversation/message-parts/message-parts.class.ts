@@ -40,7 +40,7 @@ import type { LyraToolResultViewEventMap } from '../../agent-tools/tool-result-v
 import type { LyraAttachmentChipEventMap } from '../../media/attachment-chip/attachment-chip.class.js';
 import type { LyraCitationBadgeEventMap } from '../../retrieval/citation-badge/citation-badge.class.js';
 import type { LyraJsonViewerEventMap } from '../../utility/json-viewer/json-viewer.class.js';
-import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
@@ -245,6 +245,7 @@ export interface LyraMessagePartsEventMap
  * @csspart part-interrupted - Additional part name on an interrupted part.
  * @csspart interruption - Interrupted status and optional host-provided reason.
  * @csspart resume - An interrupted part's resume request button.
+ * @csspart resume-host - The element around the resume button, for its place in the row.
  * @csspart text - A text part.
  * @csspart reasoning - A reasoning part.
  * @csspart tool-call - A tool-call part.
@@ -307,7 +308,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   @property({ attribute: false }) parts: readonly MessagePart[] = [];
 
   /** Accessible group name. An empty label suppresses the fallback. Host aria-label takes precedence. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Disables built-in retry and resume requests. Custom-rendered controls remain host-owned. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -355,7 +356,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   @property({ attribute: 'link-target' }) linkTarget: string | null = '_blank';
   /** Narrows which link destinations in built-in Markdown parts become anchors (for example
    *  `link-schemes="https"`); a refused link renders as plain text. Unset keeps the standard allowlist. */
-  @property({ attribute: 'link-schemes' }) linkSchemes?: string;
+  @property({ attribute: 'link-schemes', converter: optionalStringConverter }) linkSchemes?: string;
   /** `<lr-markdown>`'s `fenceRenderers`, forwarded to built-in text and reasoning Markdown parts:
    *  renders fenced code blocks of the given languages, such as diagrams. Unset shows code blocks. */
   @property({ attribute: false }) fenceRenderers?: MarkdownFenceRenderers;
@@ -908,7 +909,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     const reason = normalizeLabel(part.interruption?.reason);
     if (part.interruption?.resumable === true) {
       resume = this.rendererReady('button')
-        ? html`<lr-button class="resume" exportparts="base:resume" size="s" variant="neutral" type="button"
+        ? html`<lr-button class="resume" part="resume-host" exportparts="base:resume" size="s" variant="neutral" type="button"
             wrap aria-label=${this.actionNames.get(`resume ${part.id}`) ?? nothing}
             .strings=${this.strings}
             ?disabled=${this.disabled} @click=${() => this.requestResume(part)}>${this.localize('streamResume')}</lr-button>`

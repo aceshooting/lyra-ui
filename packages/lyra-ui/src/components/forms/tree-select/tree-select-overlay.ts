@@ -16,6 +16,7 @@ import {
   type LyraTreeSelectChildLoader,
   type LyraTreeSelectNode,
   type NormalizedTreeSelectNode,
+  type TreeSelectIndex,
   type VisibleTreeSelectRow,
 } from './tree-select-model.js';
 
@@ -58,16 +59,14 @@ export function restoreTreeSelectMultipleState(state: FormSubmissionValue): read
 
 /** Manages lazy `loadChildren()` requests with per-node and tree-wide generation guards. */
 export class TreeSelectLazyLoader {
-  readonly loadedChildren = new Map<string, readonly LyraTreeSelectNode[]>();
   readonly loadingIds = new Set<string>();
   readonly errorIds = new Set<string>();
   private readonly tokens = new Map<string, number>();
   private generation = 0;
 
-  /** Invalidates all pending requests and clears cached loaded subtrees. */
+  /** Invalidates all pending requests and clears catalog-specific errors. */
   resetAll(): void {
     this.generation += 1;
-    this.loadedChildren.clear();
     this.loadingIds.clear();
     this.errorIds.clear();
     this.tokens.clear();
@@ -87,7 +86,8 @@ export class TreeSelectLazyLoader {
     hooks: {
       readonly isConnected: () => boolean;
       readonly onStart: () => void;
-      readonly onSuccess: (children: readonly LyraTreeSelectNode[]) => void;
+      readonly roots: () => readonly LyraTreeSelectNode[];
+      readonly onSuccess: (index: TreeSelectIndex) => void;
       readonly onError: () => void;
     },
   ): Promise<void> {
@@ -108,10 +108,16 @@ export class TreeSelectLazyLoader {
       if (!Array.isArray(result)) {
         throw new TypeError('loadChildren must resolve to an array of nodes');
       }
-      const normalizedSlice = normalizeTreeSelectNodes(result);
+      // Discard malformed entries first. An empty result must clear the branch's lazy marker.
+      // A slice that reaches the node or depth limit still exceeds it once its parent is included.
+      const children = normalizeTreeSelectNodes(result).publicRoots;
+      if (!isCurrent()) return;
+      // Validate against the latest detached tree, including sibling loads that finished first.
+      const index = normalizeTreeSelectNodes(hooks.roots(), new Map([[node.id, children]]));
+      if (!isCurrent()) return;
+      if (index.truncated) throw new RangeError('Invalid or oversized branch');
       this.loadingIds.delete(node.id);
-      this.loadedChildren.set(node.id, normalizedSlice.publicRoots);
-      hooks.onSuccess(normalizedSlice.publicRoots);
+      hooks.onSuccess(index);
     } catch {
       if (!isCurrent()) return;
       this.loadingIds.delete(node.id);

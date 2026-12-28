@@ -212,6 +212,9 @@ export const styles: CSSResultGroup = [
 `,
   formControlLabelPlacement,
   css`  @media (forced-colors: active) {
+    :host([appearance="filled"]) {
+      --_lr-known-date-field-border-color: ButtonText;
+    }
     /* no-pressed-state: pressing a number field positions the caret; focus carries the acting state. */
     [part="field-input"]:where(:not(:disabled)):hover {
       border-color: Highlight;

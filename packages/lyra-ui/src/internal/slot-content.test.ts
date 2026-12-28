@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { isDefaultLabelNode } from './default-label-forwarding.js';
 import {
   assignedConsumerNodes,
   hasSlotContent,
@@ -65,4 +66,13 @@ describe('slot-content', () => {
       outer.remove();
     }
   });
+});
+
+it('places and counts a form by itself, not by a field named nodeType', () => {
+  const host = document.createElement('div');
+  host.innerHTML = '<form slot="start"><input name="nodeType"></form>';
+  const form = host.firstElementChild!;
+  expect(isDefaultLabelNode(form)).to.equal(false);
+  expect(slotConsumerNodes(host)).to.have.length(0);
+  expect(hasSlotContent(host, 'start')).to.equal(true);
 });

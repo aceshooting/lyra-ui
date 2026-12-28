@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsSelectedOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -63,5 +63,6 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
   }
-  ${forcedColorsInteractiveOutline("button[data-agent-action][part='add-button']:not(:disabled), button[data-agent-action][part='remove-button']:not(:disabled)")}
+  ${forcedColorsInteractiveOutline("button[data-agent-action][part='remove-button']:not(:disabled)")}
+  ${forcedColorsSelectedOutline("button[data-agent-action][part='add-button']:not(:disabled)")}
 `;

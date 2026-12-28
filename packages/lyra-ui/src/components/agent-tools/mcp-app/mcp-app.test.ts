@@ -1157,3 +1157,12 @@ it('remounts for changed map, set, date, blob and bigint metadata, and keeps the
   expect(await assign({ ...metadata('admin'), tags: new Set(['y']), since: new Date(1) }), 'date').to.equal(false);
   expect(await assign({ ...metadata('admin'), tags: new Set(['y']), since: new Date(1), icon: new Blob(['b']) }), 'blob').to.equal(false);
 });
+
+it('remounts when metadata turns from a map into an array of the same entries', async () => {
+  const resource = (index: unknown): McpAppResource => ({ uri: 'ui://tagged', html: '<p>App</p>', metadata: { index } }) as unknown as McpAppResource;
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app protocol="legacy" .resource=${resource(new Map([['a', 1]]))}></lr-mcp-app>`);
+  const frame = el.shadowRoot!.querySelector('iframe');
+  el.resource = resource(['map', ['a', 1]]);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('iframe') === frame).to.equal(false);
+});

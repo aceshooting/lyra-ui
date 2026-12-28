@@ -331,20 +331,34 @@ export const RenderHooks: Story = {
         display: grid;
         gap: var(--lr-space-2xs);
       }
+      .hook-lists {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--lr-space-l);
+      }
+      .hook-lists > div {
+        block-size: 400px;
+        inline-size: 360px;
+        border: 1px solid var(--lr-color-border);
+      }
     </style>
-    <div style="block-size:400px;inline-size:360px;border:1px solid var(--lr-color-border);">
-      <lr-thread-list
+    <div class="hook-lists">
+      <div><lr-thread-list
         class="hook-parts"
         .threads=${threads}
         .renderStart=${(thread: LyraChatThread) =>
           html`<lr-badge variant=${thread.pinned ? 'brand' : 'neutral'}>AI</lr-badge>`}
         .renderMeta=${(thread: LyraChatThread) => html`<span>${thread.archived ? 'Archived' : 'Knowledge base'}</span>`}
+        .getGroupLabel=${({ id }: { id: string }) => `Group: ${id}`}
+      ></lr-thread-list></div>
+      <div><lr-thread-list
+        class="hook-parts"
+        .threads=${threads}
         .renderRowContent=${(thread: LyraChatThread) => html`
-          <strong>${thread.title}</strong>
+          <strong>${thread.title}${thread.pinned ? ' (pinned)' : ''}</strong>
           <small>${thread.excerpt ?? 'No preview available'}</small>
         `}
-        .getGroupLabel=${({ id }: { id: string }) => `Group: ${id}`}
-      ></lr-thread-list>
+      ></lr-thread-list></div>
     </div>
   `,
 };
@@ -504,11 +518,6 @@ export const WrappedRows: Story = {
         padding-block-end: var(--lr-space-xs);
         border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border);
       }
-      .wrapped-rows .row-tags {
-        display: flex;
-        gap: var(--lr-space-2xs);
-        padding-inline: var(--lr-space-m);
-      }
     </style>
     <div style="block-size:400px;inline-size:360px;border:1px solid var(--lr-color-border);">
       <lr-thread-list
@@ -516,7 +525,7 @@ export const WrappedRows: Story = {
         .threads=${threads}
         .wrapRow=${(thread: LyraChatThread, row: unknown) => html`
           ${row}
-          <span class="row-tags">
+          <span style="display:flex;gap:var(--lr-space-2xs);padding-inline:var(--lr-space-m);">
             <lr-badge variant=${thread.pinned ? 'brand' : 'neutral'}>${thread.pinned ? 'Pinned' : 'Chat'}</lr-badge>
             ${thread.archived ? html`<lr-badge variant="neutral">Archived</lr-badge>` : null}
           </span>

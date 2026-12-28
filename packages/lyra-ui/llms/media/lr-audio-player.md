@@ -38,8 +38,9 @@ event handler so locked mobile browsers preserve continuous playback.
   seconds, clamped to `1`–`300`. Blank attributes keep `15`.
 - `skipForwardSeconds: number = 30` (attribute `skip-forward-seconds`) — skip-forward interval in
   seconds, clamped to `1`–`300`. Blank attributes keep `30`.
-- `playbackRates: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]` (property only) —
-  selectable playback-rate presets. Pass `[]` to hide the rate selector.
+- `rates: readonly number[] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]` (property only) —
+  selectable playback rates in the order they are offered, up to 32. The selector adds `playbackRate` when it is
+  missing, so `[]` offers only that one.
 - `playbackRate: number = 1` (attribute `playback-rate`, reflected) — playback speed multiplier,
   clamped to `0.0625`–`16`. Blank attributes keep `1`.
 - `volume: number = 1` (attribute `volume`, reflected) — output volume on the `0`–`1` scale. Blank
@@ -72,10 +73,12 @@ event handler so locked mobile browsers preserve continuous playback.
 
 - `play(): Promise<void>` — starts or resumes playback of the active track. Right after a `src`,
   `items` or `activeIndex` change it plays the new source; after a `load-failed` error it loads the
-  source again, as the play button does. While the player is not in a document it resolves without
-  playing.
+  source again, as the play button does. It returns the native promise: when the browser refuses to start,
+  for example without a user gesture, it rejects and reports nothing itself, so catch it. While the player
+  is not in a document it resolves without playing.
 - `pause(): void` — pauses playback.
-- `togglePlay(): Promise<void>` — toggles between playing and paused states.
+- `togglePlay(): Promise<void>` — toggles between playing and paused states. Like the play button, it
+  reports a refused start with `lr-render-error` (`playback-failed`) and does not reject.
 - `toggle(): Promise<void>` — the same as `togglePlay()`, under the name `lr-audio-waveform` uses.
 - `seek(seconds: number): void` — seeks to `seconds` (clamped) and emits `lr-seek`.
 - `skipBackward(seconds?: number): void` — skips backward by `seconds` (or `skipBackwardSeconds`) and emits `lr-seek`.
@@ -98,6 +101,8 @@ event handler so locked mobile browsers preserve continuous playback.
 `type LyraAudioPlayerPreload = 'none' | 'metadata' | 'auto'`
 
 `type LyraAudioPlayerErrorCode = 'unsafe-src' | 'load-failed' | 'playback-failed'`
+
+`type LyraAudioPlayerEndedTransition = { readonly kind: 'restart' } | { readonly kind: 'advance'; readonly nextIndex: number } | { readonly kind: 'playlist-end' } | { readonly kind: 'stop' }`
 
 `LyraAudioPlayerItem {
   readonly id?: string | undefined;
@@ -137,7 +142,7 @@ event handler so locked mobile browsers preserve continuous playback.
 
 - `snapshotAudioPlayerItems(value: unknown): readonly LyraAudioPlayerItem[]`
 - `normalizePlaybackRates(value: unknown): readonly number[]`
-- `resolveEndedTransition(itemCount: number, activeIndex: number, repeat: LyraAudioPlayerRepeat): EndedTrackTransition`
+- `resolveEndedTransition(itemCount: number, activeIndex: number, repeat: LyraAudioPlayerRepeat): LyraAudioPlayerEndedTransition`
 - `resolveAdjacentTrackIndex(itemCount: number, activeIndex: number, direction: 'previous' | 'next', repeat: LyraAudioPlayerRepeat): number`
 - `AUDIO_PLAYER_REPEATS`, `AUDIO_PLAYER_PRELOADS`, `DEFAULT_PLAYBACK_RATES`,
   `DEFAULT_SKIP_BACKWARD_SECONDS`, `DEFAULT_SKIP_FORWARD_SECONDS`

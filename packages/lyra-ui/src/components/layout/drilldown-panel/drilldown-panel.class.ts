@@ -15,6 +15,7 @@ import { literalSetConverter, declaredDefaultConverter } from '../../../internal
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -179,8 +180,8 @@ const MAX_PATH_NODES = 256;
 const MAX_CATEGORY_ITEMS = 1_000;
 const MAX_NODE_TYPES = 256;
 const MAX_ENTITY_PROPERTIES = 128;
-/** Admitted property records that are shorter than the assigned ones. */
-const LIMITED_PROPERTIES = new WeakSet<object>();
+/** Admitted entities of which only the first properties were read. */
+const LIMITED_ENTITIES = new WeakSet<object>();
 const MAX_ID_LENGTH = 256;
 const MAX_LABEL_LENGTH = 4_096;
 const MAX_TEXT_LENGTH = 65_536;
@@ -300,8 +301,8 @@ function normalizeDocument(
 
 function normalizeProperties(
   value: unknown
-): Readonly<Record<string, string | number>> | undefined {
-  if (!isCrossRealmPlainRecord(value)) return undefined;
+): { properties?: Readonly<Record<string, string | number>>; limited: boolean } {
+  if (!isCrossRealmPlainRecord(value)) return { limited: false };
   let keys: string[];
   let limited: boolean;
   try {
@@ -309,7 +310,7 @@ function normalizeProperties(
     limited = names.length > MAX_ENTITY_PROPERTIES;
     keys = names.slice(0, MAX_ENTITY_PROPERTIES);
   } catch {
-    return undefined;
+    return { limited: false };
   }
   const properties: Record<string, string | number> = {};
   // Defined rather than assigned, so an own `__proto__` key (as `JSON.parse` produces) stays data
@@ -336,9 +337,8 @@ function normalizeProperties(
       if (text !== undefined) define(key, text);
     }
   }
-  if (Object.keys(properties).length === 0) return undefined;
-  if (limited) LIMITED_PROPERTIES.add(properties);
-  return Object.freeze(properties);
+  if (Object.keys(properties).length === 0) return { limited };
+  return { properties: Object.freeze(properties), limited };
 }
 
 function normalizeEntity(
@@ -356,7 +356,7 @@ function normalizeEntity(
     typeof rawDegree === 'number' && Number.isFinite(rawDegree)
       ? Math.max(0, Math.floor(rawDegree))
       : undefined;
-  const properties = normalizeProperties(readOwnDataValue(candidate, 'properties'));
+  const { properties, limited } = normalizeProperties(readOwnDataValue(candidate, 'properties'));
   const type = optionalString(candidate, 'type', MAX_ID_LENGTH);
   const description = optionalString(candidate, 'description');
   const communityId = optionalString(candidate, 'communityId', MAX_ID_LENGTH);
@@ -369,6 +369,7 @@ function normalizeEntity(
     ...(degree !== undefined ? { degree } : {}),
     ...(communityId !== undefined ? { communityId } : {}),
   });
+  if (limited) LIMITED_ENTITIES.add(entity);
   return [entityId, entity];
 }
 
@@ -565,6 +566,10 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     sourceListDefaultLabel: LYRA_DEFAULT_sourceListDefaultLabel,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+  static { installDeprecatedAliases(); }
+  protected static override deprecatedAliases: LyraDeprecatedAliases = {
+    withoutFocusButton: 'withoutFocus',
+  };
 
   static override styles = [LyraElement.styles, missingNoticeStyles, styles];
 
@@ -617,7 +622,10 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   @property({ attribute: 'community-label', converter: declaredDefaultConverter('') }) communityLabel = '';
 
   /** Hides the built-in focus action of every nested entity card, for pages with no graph.
-   *  Forwarded to each card as its own `withoutFocusButton`. */
+   *  Forwarded to each card as its own `withoutFocus`. */
+  @property({ type: Boolean, reflect: true, attribute: 'without-focus' })
+  withoutFocus = false;
+  /** Hides the focus action of every nested entity card. @deprecated Use `without-focus`. */
   @property({ type: Boolean, attribute: 'without-focus-button' })
   withoutFocusButton = false;
 
@@ -987,10 +995,10 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
           .strings=${this.strings}
           .types=${this.types}
           .communityLabel=${this.communityLabel}
-          .withoutFocus=${this.withoutFocusButton}
+          .withoutFocus=${this.withoutFocus}
           @lr-entity-select=${(event: CustomEvent<{ entityId: string }>) =>
             this.onEntityActivate(nodeId, entity.entityId, event)}
-        ></lr-entity-card>${entity.properties && LIMITED_PROPERTIES.has(entity.properties)
+        ></lr-entity-card>${LIMITED_ENTITIES.has(entity)
           ? html`<p part="limit">${this.localize('entityCardPropertiesLimit', undefined, {
               count: this.formatLocaleNumber(MAX_ENTITY_PROPERTIES),
             })}</p>`

@@ -7,6 +7,8 @@ export interface MarkdownCodeBlockRecord {
   language: string;
   source: string;
   ordinal: number;
+  /** Reads the code as written, for a copy, where `source` still has its leading tabs expanded. */
+  original?: () => string;
 }
 
 export function sanitizeCodeLanguageLabel(language: string): string {

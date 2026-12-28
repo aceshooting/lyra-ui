@@ -492,6 +492,36 @@ describe('lr-lite-chart zoom window', () => {
       await waitUntil(() => range(chart)?.startIndex === 3);
     });
 
+    it('mirrors the strip, its pointer gestures and its arrows with reversed categories', async () => {
+      const chart = await lineChart(html`<lr-lite-chart with-overview reverse-categories type="line" style="width:600px" height="16rem"
+        .labels=${labels} .datasets=${datasets} .xRange=${{ startIndex: 2, endIndex: 5 }}></lr-lite-chart>`);
+      const [start, band, end] = sliders(chart);
+      const track = part(chart, 'overview')!.getBoundingClientRect();
+      expect(start!.getBoundingClientRect().left).to.be.greaterThan(end!.getBoundingClientRect().left);
+      expect((band!.getBoundingClientRect().left - track.left) / track.width).to.be.closeTo(0.4, 0.02);
+      const line = root(chart).querySelector<SVGPathElement>('[part="overview-line"]')!;
+      const x = (length: number) => line.getPointAtLength(length).matrixTransform(line.getCTM()!).x;
+      expect(x(0)).to.be.greaterThan(x(line.getTotalLength()));
+      await focusByKeyboard(band!);
+      await sendKeys({ press: 'ArrowRight' });
+      await waitUntil(() => range(chart)?.startIndex === 1);
+      const y = Math.round(track.top + track.height / 2);
+      const at = (fraction: number) => Math.round(track.left + track.width * fraction);
+      try {
+        // A press near the right end shows the first categories; dragging on to the left moves forward.
+        await sendMouse({ type: 'move', position: [at(0.97), y] });
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => range(chart)?.startIndex === 0);
+        await sendMouse({ type: 'move', position: [at(0.87), y] });
+        await sendMouse({ type: 'move', position: [at(0.77), y] });
+        await sendMouse({ type: 'up' });
+      } finally {
+        await resetMouse();
+      }
+      await waitUntil(() => range(chart)?.startIndex === 2);
+      expect(range(chart)).to.deep.equal({ startIndex: 2, endIndex: 5 });
+    });
+
     it('localizes the slider names and falls back to English', async () => {
       const chart = await lineChart(html`<lr-lite-chart with-overview type="line" style="width:600px" height="16rem"
         .strings=${{ liteChartOverviewStart: 'Début', liteChartOverviewEnd: 'Fin', liteChartOverviewWindow: 'Fenêtre' }}
@@ -534,5 +564,37 @@ describe('lr-lite-chart zoom window', () => {
       await waitUntil(() => root(chart).querySelectorAll('[part="slice"]').length === 3);
       expect(part(chart, 'overview') === null).to.equal(true);
     });
+  });
+});
+
+describe('lr-lite-chart zoom requests', () => {
+  const window = { startIndex: 1, endIndex: 3 };
+  for (const [name, change, expected] of [
+    ['another window', (chart: LyraLiteChart) => { chart.xRange = window; }, window],
+    ['another type', (chart: LyraLiteChart) => { chart.type = 'pie'; }, null],
+    ['shorter data', (chart: LyraLiteChart) => { chart.labels = labels.slice(0, 2); }, null],
+    ['a removed chart', (chart: LyraLiteChart) => { chart.remove(); }, null],
+  ] as const) {
+    it(`keeps ${name} from a listener and reports no zoom`, async () => {
+      const chart = await lineChart();
+      const details = recorder(chart);
+      chart.addEventListener('lr-zoom-request', () => change(chart));
+      root(chart).querySelector('svg')!.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable: true }));
+      expect(range(chart)).to.deep.equal(expected);
+      expect(details).to.deep.equal([]);
+    });
+  }
+
+  it('leaves Escape and resetZoom() alone on a scatter chart', async () => {
+    const chart = await lineChart(html`<lr-lite-chart zoomable type="line" style="width:600px" height="16rem"
+      .labels=${labels} .datasets=${datasets} .defaultWindow=${{ last: 5 }} .xRange=${{ startIndex: 0, endIndex: 2 }}></lr-lite-chart>`);
+    chart.type = 'scatter';
+    await chart.updateComplete;
+    const details = recorder(chart);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    part(chart, 'base')!.dispatchEvent(escape);
+    chart.resetZoom();
+    expect(escape.defaultPrevented).to.equal(false);
+    expect(details).to.deep.equal([]);
   });
 });

@@ -14012,8 +14012,8 @@
   "patches": [
     {
       "path": "engine/patches/01-semantic-features.patch",
-      "sha256": "8ca1dcdd70a8948d2995f978e12ad89ca84a5e36acb0f8f18ab57b161ab9ba99",
-      "bytes": 1865239
+      "sha256": "523dc25ac6251e5006e6f5f87599f57573c392e87ce65259698051c5a8372b76",
+      "bytes": 1866950
     },
     {
       "path": "engine/patches/02-textbox-fallback.patch",
@@ -15249,8 +15249,8 @@
     },
     {
       "path": "packages/core/src/editor/clipboard-html-read.prepared.ts",
-      "sha256": "fec66e1ae32a78dfadc93baa8b9955b9d081804d7de86665342319662af4c498",
-      "bytes": 38543
+      "sha256": "96060edab68c443fb7d06b8f30208e1e7094c4c7a8043ca205f994b01cd827f9",
+      "bytes": 38647
     },
     {
       "path": "packages/core/src/editor/clipboard-html-read.ts",
@@ -15284,8 +15284,8 @@
     },
     {
       "path": "packages/core/src/editor/clipboard-html-table-project.ts",
-      "sha256": "5bd61df2e16dbd9fdfca13eebd87c3924f247ab9961517ce4cd1397ba6f96531",
-      "bytes": 9417
+      "sha256": "387e6883793b90bcff0f95a238845a9cdfd8d6fb1f497ac0d117344545222bce",
+      "bytes": 9530
     },
     {
       "path": "packages/core/src/editor/clipboard-html-table-styles.ts",
@@ -17529,8 +17529,8 @@
     },
     {
       "path": "packages/core/src/editor/surface-table-interaction.prepared.ts",
-      "sha256": "cca849717ae58dac29eda8821fe672d49ff64e80ae907bf476f26bcf84a30768",
-      "bytes": 25693
+      "sha256": "3a242de17e35ef438e525635f7d1ddb6c5a2fb69c3fe2b62cb9422e835a891d5",
+      "bytes": 26052
     },
     {
       "path": "packages/core/src/editor/surface-table-interaction.ts",
@@ -20789,8 +20789,8 @@
     },
     {
       "path": "packages/core/src/layout/semantic-layout.prepared.ts",
-      "sha256": "ae168eaec5587f703bea4590d899efd377ec3581f16361b90f2091762566b343",
-      "bytes": 129192
+      "sha256": "e03930f63d3e774eab3322557d55f59927cf33cbed46bacbb84068035959ffbd",
+      "bytes": 129698
     },
     {
       "path": "packages/core/src/layout/semantic-layout.ts",
@@ -25799,6 +25799,7 @@
     "packages/core/src/editor/clipboard-file-lane.ts",
     "packages/core/src/editor/clipboard-html-read.prepared.ts",
     "packages/core/src/editor/clipboard-html-read.ts",
+    "packages/core/src/editor/clipboard-html-table-project.ts",
     "packages/core/src/editor/command-protection.ts",
     "packages/core/src/editor/docx-editor-prepared-open.ts",
     "packages/core/src/editor/docx-editor-types.ts",

@@ -246,7 +246,7 @@ assert.equal(partSelectorMatches("[part~='axb']", 'a.b'), false);
 {
   const classSource = compactIconClass.replace(/part="([^"]+)"/, 'part="$1 action-compact"');
   const undercut = checkStaticHitAreaFixture(classSource, [
-    compactIconCompliant,
+    compactIconCompliant.replace('part=', 'part~='),
     "[part~='action-compact'] { min-inline-size: 20px; }",
   ]);
   assert.notEqual(classSource, compactIconClass);
@@ -268,7 +268,7 @@ const statePartClass = `
   }
 `;
 const sizedBaseOnly = `
-  [part='base'] {
+  [part~='base'] {
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-icon-button-size);
   }
@@ -279,6 +279,13 @@ assert.deepEqual(
   [],
   'a multi-token part name is one element: the floor met by `base` covers `base base-error` too',
 );
+
+assert.equal(partSelectorMatches("[part='base']", 'base', 'base base-error'), false);
+assert.equal(partSelectorMatches("[part='base base-error']", 'base', 'base base-error'), true);
+const exactBaseErrors = checkStaticHitAreaFixture(statePartClass, [sizedBaseOnly.replace('~=', '=')]).errors;
+for (const state of ['base base-success', 'base base-error']) {
+  assert.ok(exactBaseErrors.some((error) => error.includes(`part="${state}"`)), `an exact selector does not size ${state}`);
+}
 
 const unsizedBase = `
   [part='base'] { display: inline-flex; }

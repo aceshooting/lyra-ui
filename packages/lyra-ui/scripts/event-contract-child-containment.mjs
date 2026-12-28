@@ -6,13 +6,13 @@ import { expandManifestInheritance } from './manifest-compact.mjs';
 
 const OPT_OUT_RE = /\/\/\s*child-event-containment-ok(?:\(([^)]+)\))?:\s*(\S.+?)\s*$/;
 const STOP_HELPER_NAMES = new Set(['stopChildEvent', 'containShadowChildEvent']);
-/** Child events that only fire when the child is rendered with the named option. */
+/** Child events that only fire when the child is rendered with one of the named options. */
 const OPTION_GATED_EVENTS = new Map([
-  ['lr-virtual-list lr-load-more', 'hasmore'],
-  ['lr-pagination lr-before-page-size-change', 'pagesizeoptions'],
-  ['lr-pagination lr-page-size-change', 'pagesizeoptions'],
-  ['lr-chip lr-remove', 'removable'],
-  ['lr-tab lr-close', 'closable'],
+  ['lr-virtual-list lr-load-more', ['hasmore']],
+  ['lr-pagination lr-before-page-size-change', ['pagesizeoptions']],
+  ['lr-pagination lr-page-size-change', ['pagesizeoptions']],
+  ['lr-chip lr-remove', ['removable', 'withremove']],
+  ['lr-tab lr-close', ['closable']],
 ]);
 const INTERACTIVE_NATIVE_EVENTS = new Set(['input', 'change', 'focus', 'blur']);
 
@@ -337,7 +337,7 @@ export function findUncontainedChildEvents({
   const { resolveStrings } = collectStringListConstants(program, importedConstants);
   const stoppingMethods = collectStoppingMethods(program);
   const rootContained = new Set();
-  const earlyContainmentCalls = [];
+  const earlyEvents = new Set();
   const lateContainmentCalls = [];
 
   // Track root-level containment and whether it is installed only in `firstUpdated`. Two forms count:
@@ -360,20 +360,22 @@ export function findUncontainedChildEvents({
       if (methodName === 'firstUpdated' || methodName === 'updated') {
         lateContainmentCalls.push(record);
       } else {
-        earlyContainmentCalls.push(record);
+        for (const event of events) earlyEvents.add(event);
       }
     });
   });
 
   const findings = [];
-  if (lateContainmentCalls.length > 0 && earlyContainmentCalls.length === 0) {
-    for (const call of lateContainmentCalls) {
+  for (const call of lateContainmentCalls) {
+    const late = call.events.filter((event) => !earlyEvents.has(event));
+    // A list that cannot be read says nothing about which events are late once some are early.
+    if (late.length > 0 || (call.events.length === 0 && earlyEvents.size === 0)) {
       findings.push({
         code: 'child-event-containment-late',
         file,
         line: call.line,
         parentTag,
-        event: call.events[0] ?? '',
+        event: late[0] ?? '',
         message:
           `${file}:${call.line}: ${parentTag || 'component'} installs containShadowChildEvents() in ` +
           `${call.methodName}() instead of createRenderRoot(), leaving child events uncontained before first update.`,
@@ -419,8 +421,8 @@ export function findUncontainedChildEvents({
       }
 
       for (const eventName of [...childEvents].sort()) {
-        const option = OPTION_GATED_EVENTS.get(`${entry.tag} ${eventName}`);
-        if (option && !entry.bindings.some((binding) => binding.name.replaceAll('-', '').toLowerCase() === option)) continue;
+        const options = OPTION_GATED_EVENTS.get(`${entry.tag} ${eventName}`);
+        if (options && !entry.bindings.some((binding) => options.includes(binding.name.replaceAll('-', '').toLowerCase()))) continue;
         if (parentEventMapEvents.has(eventName)) continue;
         if (rootContained.has(eventName)) continue;
         if (stoppedOnTag.has(eventName)) continue;

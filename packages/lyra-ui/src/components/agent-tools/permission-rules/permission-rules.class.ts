@@ -15,10 +15,12 @@ import { repairUnavailableControlFocus } from '../../../internal/focus-navigatio
 import { styles } from './permission-rules.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_deny, LYRA_DEFAULT_permissionRulesAllow, LYRA_DEFAULT_permissionRulesAsk, LYRA_DEFAULT_permissionRulesDecisionFor, LYRA_DEFAULT_permissionRulesEmpty, LYRA_DEFAULT_permissionRulesLabel, LYRA_DEFAULT_permissionRulesLimit, LYRA_DEFAULT_permissionRulesScope } from '../../../internal/default-strings/agent-tools.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export type PermissionRuleDecision = 'allow' | 'ask' | 'deny';
 
@@ -117,7 +119,7 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
    *  ids retain their first valid occurrence. */
   @property({ attribute: false }) rules: readonly PermissionRule[] = [];
   /** Accessible group name and visible legend. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Disables all decision controls. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Presents each decision as plain text instead of a select, so nothing looks operable. */

@@ -50,7 +50,7 @@ const TRANSFER_LIST_MAX_ITEMS = 10_000;
 /** Maximum source positions inspected so sparse arrays like `Array(1e7)` stay bounded. */
 const TRANSFER_LIST_MAX_INSPECTED = 20_000;
 /** Maximum selected values retained from a single `value` assignment. */
-const TRANSFER_LIST_MAX_VALUES = 10_000;
+export const TRANSFER_LIST_MAX_VALUES = 10_000;
 
 const EMPTY_TRANSFER_ITEMS: readonly LyraTransferItem[] = Object.freeze([]);
 export const EMPTY_TRANSFER_VALUES: readonly string[] = Object.freeze([]);
@@ -412,6 +412,7 @@ export function transferValues(
     const existing = new Set(currentValues);
     const moved: string[] = [];
     for (const entry of valuesToMove) {
+      if (currentValues.length + moved.length >= TRANSFER_LIST_MAX_VALUES) break;
       if (existing.has(entry)) continue;
       existing.add(entry);
       moved.push(entry);

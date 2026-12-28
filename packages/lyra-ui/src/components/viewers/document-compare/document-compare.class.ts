@@ -249,40 +249,17 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   @property({ reflect: true, converter: DOCUMENT_COMPARE_VIEW })
   view: LyraDocumentCompareView = 'diff';
 
-  private _oldVersion?: DocumentCompareVersion;
-  private _oldVersionSource?: unknown;
   /** The "before" version. Display fields are copied through own data descriptors at assignment,
    * while invalid records render as an unset pane. Re-assigning the same object is a no-op. */
-  @property({ attribute: false })
-  get oldVersion(): DocumentCompareVersion | undefined {
-    return this._oldVersion;
-  }
-  set oldVersion(value: DocumentCompareVersion | undefined) {
-    // Clearing after a rejected record also drops the reference to that rejected source.
-    if (value === undefined && this._oldVersion === undefined) this._oldVersionSource = undefined;
-    if (value === this._oldVersionSource || value === this._oldVersion) return;
-    const previous = this._oldVersion;
-    this._oldVersionSource = value;
-    this._oldVersion = projectDocumentCompareVersion(value);
-    this.requestUpdate('oldVersion', previous);
-  }
+  @property({ attribute: false, noAccessor: true })
+  @snapshotOptionalProperty(projectDocumentCompareVersion)
+  oldVersion?: DocumentCompareVersion | undefined;
 
-  private _newVersion?: DocumentCompareVersion;
-  private _newVersionSource?: unknown;
   /** The "after" version. Display fields are copied through own data descriptors at assignment,
    * while invalid records render as an unset pane. Re-assigning the same object is a no-op. */
-  @property({ attribute: false })
-  get newVersion(): DocumentCompareVersion | undefined {
-    return this._newVersion;
-  }
-  set newVersion(value: DocumentCompareVersion | undefined) {
-    if (value === undefined && this._newVersion === undefined) this._newVersionSource = undefined;
-    if (value === this._newVersionSource || value === this._newVersion) return;
-    const previous = this._newVersion;
-    this._newVersionSource = value;
-    this._newVersion = projectDocumentCompareVersion(value);
-    this.requestUpdate('newVersion', previous);
-  }
+  @property({ attribute: false, noAccessor: true })
+  @snapshotOptionalProperty(projectDocumentCompareVersion)
+  newVersion?: DocumentCompareVersion | undefined;
 
   /** Forwarded to the internal `<lr-diff-view>`'s own `layout` property while `view="diff"`;
    *  unsupported values normalize to reflected `unified`.
@@ -455,13 +432,13 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     // Leaving side-by-side, or clearing the shared anchor, retires a pane jump still in flight.
     if ((changed.has('view') && this.view !== 'side-by-side')
       || (changed.has('anchor') && anchor == null && changed.get('anchor') != null)) this.anchorGeneration++;
+    if (this.view !== 'side-by-side') return;
     const sourceChanged = (property: 'oldVersion' | 'newVersion'): boolean =>
       changed.has(property)
       && versionSourceIdentity(changed.get(property) as DocumentCompareVersion | undefined)
         !== versionSourceIdentity(this[property]);
     const oldSourceChanged = sourceChanged('oldVersion');
     const newSourceChanged = sourceChanged('newVersion');
-    if (this.view !== 'side-by-side') return;
 
     if (anchor != null) {
       if (changed.has('anchor') || changed.has('view') || oldSourceChanged || newSourceChanged) {

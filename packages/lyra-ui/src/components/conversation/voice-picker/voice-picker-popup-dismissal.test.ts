@@ -1,3 +1,4 @@
+import { sendKeys } from '@web/test-runner-commands';
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -842,3 +843,31 @@ it('inherits HighlightText on active and selected option metadata, badge, and pr
 });
 
 customElements.define('test-voice-picker-disabled-probe', DisabledProbe);
+
+it('browses disabled samples from the preview button without selecting a voice', async () => {
+  const catalog = ['Echo', 'Nova'].map(id => ({ id, label: id, disabled: true, previewUrl: SILENT_AUDIO_DATA_URL }));
+  const el = await fixture<LyraVoicePicker>(html`<lr-voice-picker .catalog=${catalog}></lr-voice-picker>`);
+  const requests: string[] = [];
+  el.addEventListener('lr-preview-request', event => {
+    event.preventDefault();
+    requests.push(event.detail.voiceId);
+  });
+  await focusByKeyboard(trigger(el));
+  await sendKeys({ press: 'Enter' });
+  await el.updateComplete;
+  expect(previewButton(el).disabled).to.equal(false);
+  await sendKeys({ press: 'Tab' });
+  expect(el.shadowRoot!.activeElement === previewButton(el)).to.equal(true);
+  for (const [key, name] of [['', 'Echo'], ['ArrowDown', 'Nova'], ['ArrowUp', 'Echo']] as const) {
+    if (key) await sendKeys({ press: key });
+    await el.updateComplete;
+    expect(previewButton(el).getAttribute('aria-label')).to.equal(`Preview ${name}`);
+    await sendKeys({ press: 'Enter' });
+  }
+  expect(requests).to.deep.equal(['Echo', 'Nova', 'Echo']);
+  expect(el.value).to.equal('');
+  expect(trigger(el).getAttribute('aria-activedescendant')).to.equal(null);
+  el.open = false;
+  await el.updateComplete;
+  expect(previewButton(el).disabled).to.equal(true);
+});

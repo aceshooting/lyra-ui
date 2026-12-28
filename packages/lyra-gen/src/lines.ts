@@ -1,5 +1,5 @@
 import { validateView } from './runtime.js';
-import { NODE_DIRECTIVE_MEMBERS, Utf8ByteCounter } from './json-bytes.js';
+import { NODE_DIRECTIVE_MEMBERS, Utf8ByteCounter, utf8Bytes } from './json-bytes.js';
 import { PartialViewTracker, previewComponentLimits, type LyraGenPartialView, type LyraGenProgressiveOptions } from './partial-view.js';
 import { isSafeKey, parseJson } from './schema.js';
 import type { JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenResult, LyraGenSchema, LyraGenView } from './types.js';
@@ -127,7 +127,8 @@ const headerWord = (value: string): string => headerWordPattern.test(value) ? va
 /**
  * Encode a view as Lyra Lines for the given catalog. Required properties are written positionally in
  * the catalog's declared order up to the first one the node does not set; every other property is
- * `key=value`. Encoding then parsing with the same options reproduces the view exactly.
+ * `key=value`. Encoding then parsing with the same options reproduces the view exactly. A view over
+ * one of the `LINES_LIMITS`, which no reader can raise, fails with `lines.encode.limit`.
  */
 export function encodeLines(view: LyraGenView, catalog: LyraGenCatalog, options: LyraGenLinesEncodeOptions = {}): LyraGenResult<string> {
   if (view.catalog?.id !== catalog.id || view.catalog?.version !== catalog.version) return failEncode('lines.encode.catalog', '/catalog', 'The view was generated against another catalog.');
@@ -136,6 +137,8 @@ export function encodeLines(view: LyraGenView, catalog: LyraGenCatalog, options:
   const pending: { node: LyraGenNode; depth: number; path: string }[] = [{ node: view.root, depth: 0, path: '/root' }];
   while (pending.length) {
     const { node, depth, path } = pending.pop()!;
+    if (depth >= LINES_LIMITS.maxDepth) return failEncode('lines.encode.limit', path, `Lines hold at most ${LINES_LIMITS.maxDepth} nesting levels.`);
+    if (lines.length > LINES_LIMITS.maxNodes) return failEncode('lines.encode.limit', path, `Lines hold at most ${LINES_LIMITS.maxNodes} nodes.`);
     const role = Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined;
     if (!role) return failEncode('lines.encode.unknown-type', path, 'The node type is not in the catalog.');
     for (const key of Object.keys(node)) if (!['id', 'type', 'props', 'children', 'text'].includes(key) && !memberSet.has(key)) return failEncode('lines.encode.member', path, `The node member ${key} has no Lines form.`);
@@ -169,11 +172,16 @@ export function encodeLines(view: LyraGenView, catalog: LyraGenCatalog, options:
     }
     for (const member of LINES_MEMBERS) if (node[member] !== undefined) parts.push(`@${member}=${json(node[member] as unknown as JsonValue)}`);
     if (node.text !== undefined) parts.push(node.text === '' ? '|' : `| ${encodeText(node.text)}`);
-    lines.push(parts.join(' '));
+    if (parts.length - 1 > LINES_LIMITS.maxFields) return failEncode('lines.encode.limit', path, `A line holds at most ${LINES_LIMITS.maxFields} values.`);
+    const line = parts.join(' ');
+    if (line.length > LINES_LIMITS.maxLineLength) return failEncode('lines.encode.limit', path, `A line holds at most ${LINES_LIMITS.maxLineLength} characters.`);
+    lines.push(line);
     const children = node.children ?? [];
     for (let index = children.length - 1; index >= 0; index--) pending.push({ node: children[index]!, depth: depth + 1, path: `${path}/children/${index}` });
   }
-  return { ok: true, value: `${lines.join('\n')}\n`, diagnostics: [] };
+  const text = `${lines.join('\n')}\n`;
+  if (utf8Bytes(text) > LINES_LIMITS.maxBytes) return failEncode('lines.encode.limit', '', `Lines hold at most ${LINES_LIMITS.maxBytes} bytes.`);
+  return { ok: true, value: text, diagnostics: [] };
 }
 
 /* ------------------------------------------------------------------ parsing */

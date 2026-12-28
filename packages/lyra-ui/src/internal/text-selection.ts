@@ -4,6 +4,7 @@
  * leaf below `text-quote.ts`, so a selection-only consumer does not pull the quote resolver.
  */
 import type { TextSelectRect } from './document-anchors.js';
+import { childNodesOf, firstChildOf, nextSiblingOf, parentNodeOf } from './safe-dom-read.js';
 
 export const SOFT_HYPHEN = '­';
 // ECMAScript's `\s` already covers every Unicode Space_Separator code point plus NBSP and
@@ -81,11 +82,13 @@ export function collapseWhitespaceAndSoftHyphen(s: string): string {
 }
 
 export function nextNodeWithin(root: Node, node: Node, descend: boolean): Node | null {
-  if (descend && node.firstChild) return node.firstChild;
+  const child = descend ? firstChildOf(node) : null;
+  if (child) return child;
   let current: Node | null = node;
   while (current && current !== root) {
-    if (current.nextSibling) return current.nextSibling;
-    current = current.parentNode;
+    const next = nextSiblingOf(current);
+    if (next) return next;
+    current = parentNodeOf(current);
   }
   return null;
 }
@@ -108,8 +111,8 @@ export function rangeTraversalBounds(range: Range): {
   let start: Node | null;
   if (isCharacterDataNode(startContainer)) {
     start = startContainer;
-  } else if (startOffset < startContainer.childNodes.length) {
-    start = startContainer.childNodes[startOffset]!;
+  } else if (startOffset < childNodesOf(startContainer).length) {
+    start = childNodesOf(startContainer)[startOffset]!;
   } else {
     start = nextNodeWithin(ancestor, startContainer, false);
   }
@@ -118,8 +121,8 @@ export function rangeTraversalBounds(range: Range): {
     stop = nextNodeWithin(ancestor, endContainer, false);
   } else if (endOffset === 0) {
     stop = endContainer;
-  } else if (endOffset < endContainer.childNodes.length) {
-    stop = endContainer.childNodes[endOffset]!;
+  } else if (endOffset < childNodesOf(endContainer).length) {
+    stop = childNodesOf(endContainer)[endOffset]!;
   } else {
     stop = nextNodeWithin(ancestor, endContainer, false);
   }

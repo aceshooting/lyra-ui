@@ -24,7 +24,7 @@ import { activeFocusFromHost, captureFocusContinuity, shadowFocusTarget } from '
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { styles } from './sequence-strip.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -164,8 +164,9 @@ export interface LyraSequenceStripEventMap {
  * retains at most the first 10,000 items and categories as detached frozen snapshots; reassign a
  * collection after changing it.
  *
- * An item may also set `disabled`, marking it non-actionable: `aria-disabled="true"` replaces the
- * selected/active affordances of the cell that represents it, activating it (click or Enter/Space)
+ * An item may also set `disabled`, marking it non-actionable: the cell that represents it gets
+ * `aria-disabled="true"` and no hover or press styling, but still shows the selection while
+ * `selectedIndex` points at it. Activating it (click or Enter/Space)
  * emits nothing, and roving Left/Right/Home/End navigation -- including the default resting tab
  * stop -- steps past it instead of landing on it. Above the cell cap, a range cell's disabled state
  * follows its own activated item, the range's first (see `lr-item-activate` above). Omitted or
@@ -475,7 +476,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
    * Accessible name for the strip's list. A host `aria-label` wins over it. Unset or blank keeps the
    * generated category summary as the list's name.
    */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** The host `aria-label` attribute, observed so a change re-renders the list's name. */
   @property({ attribute: 'aria-label' }) private hostAccessibleLabel: string | null = null;
@@ -562,7 +563,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
    *  cell's own marker treatment — and to have the marker counted in the auto-generated summary,
    *  which is otherwise per-category only. Unset (the default) nothing changes: no extra legend row
    *  and no extra summary clause. */
-  @property({ attribute: 'marker-label' }) markerLabel?: string;
+  @property({ attribute: 'marker-label', converter: optionalStringConverter }) markerLabel?: string;
 
   /** The CELL index currently under the pointer (`null` when not hovering any cell). */
   @state() private hoverIndex: number | null = null;

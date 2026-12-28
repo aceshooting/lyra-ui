@@ -128,3 +128,21 @@ it('uses independent header padding and wrapping while preserving shared cell sp
   expect(cs(table, '[part="header-cell"]').whiteSpace).to.equal('normal');
   expect(cs(table, '[part="cell"]').paddingTop).to.equal('3px');
 });
+
+it('keeps row, cell and header fills of an outer table out of a table in its cells', async () => {
+  const el = await make('--lr-table-row-selected-bg: rgb(1, 2, 3); --lr-table-header-sorted-bg: rgb(4, 5, 6)',
+    columns, 'selection-mode="single" sort-key="name"');
+  el.selectedRowKeys = [rows[0]!.id];
+  await el.updateComplete;
+  for (const selector of ['[part="row"][aria-selected="true"] [part="cell"]', '[part="header-cell"][aria-sort="ascending"]']) {
+    const inner = document.createElement('lr-table') as LyraTable<Row>;
+    inner.columns = [{ ...columns[0]!, sticky: 'start' }];
+    inner.rows = rows;
+    el.shadowRoot!.querySelector(selector)!.append(inner);
+    await inner.updateComplete;
+    const alone = await make('', inner.columns as TableColumn<Row>[]);
+    for (const part of ['[part="cell"][data-sticky]', '[part="header-cell"]']) {
+      expect(cs(inner, part).backgroundColor, `${part} in ${selector}`).to.equal(cs(alone, part).backgroundColor);
+    }
+  }
+});

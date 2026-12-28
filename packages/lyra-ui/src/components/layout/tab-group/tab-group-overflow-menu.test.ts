@@ -802,3 +802,19 @@ it('marks the selected More trigger and checked choice under forced colors', asy
     await setForcedColors('none');
   }
 });
+
+it('selects an overflow item pressed inside a closed app root', async () => {
+  const group = await mount();
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  host.attachShadow({ mode: 'closed' }).append(group);
+  await twoFrames();
+  await open(group);
+  const item = items(group).find(entry => entry.getAttribute('aria-disabled') === 'false' && entry.getAttribute('aria-checked') === 'false')!;
+  const slot = item.dataset['slot'];
+  item.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, button: 0, isPrimary: true }));
+  await twoFrames();
+  expect(Boolean(menu(group))).to.equal(true);
+  item.click();
+  await waitUntil(() => !menu(group));
+  expect(group.active).to.equal(slot);
+});

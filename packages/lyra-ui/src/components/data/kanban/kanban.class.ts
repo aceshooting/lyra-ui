@@ -10,7 +10,7 @@ import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -139,6 +139,8 @@ const samePlacement = (a: LyraKanbanPlacement, b: LyraKanbanPlacement): boolean 
  * and every card carries `aria-setsize`/`aria-posinset`. The moving card, or else the tab stop, is
  * also rendered at its own offset when it lies outside that window, so the board keeps one tab stop.
  * Dragging does not auto-scroll. While `cards` is truncated at the collection limit, no card moves.
+ * A board has at most 10,000 cells (columns times lanes): it shows the leading lanes that fit, with a
+ * notice, and no card moves.
  *
  * @customElement lr-kanban
  * @csspart base - The board wrapper; a named group when the board has a name.
@@ -159,7 +161,7 @@ const samePlacement = (a: LyraKanbanPlacement, b: LyraKanbanPlacement): boolean 
  * @csspart card-label - The default card label.
  * @csspart card-description - The default card description.
  * @csspart empty - The empty-cell text.
- * @csspart limit - The notice shown when the card collection limit was reached.
+ * @csspart limit - The notice shown when the card collection limit or the cell limit was reached.
  * @event lr-card-move-request - Cancelable. `detail: { card, from, to, overLimit }`; `from`/`to` are
  *   `{ column, lane, index }` (`lane` is `null` without lanes). Fired before a move is applied.
  * @event lr-card-move - `detail` as above. Fired after the board assigned the moved `cards` array.
@@ -226,7 +228,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   @property({ attribute: false }) renderCard?: LyraKanbanCardRenderer;
 
   /** Names the board. A host `aria-label` wins. Unset and without one, the board is unnamed. */
-  @property() label?: string | null;
+  @property({ converter: optionalStringConverter }) label?: string | null;
 
   /** Blocks picking cards up. Cards stay focusable and navigable. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -444,11 +446,12 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   }
 
   /** Whether `id` may be picked up. A board whose `cards` were truncated at the collection limit
-   *  refuses every move: a commit would otherwise drop the entries past the limit. */
+   *  refuses every move: a commit would otherwise drop the entries past the limit. So does a board
+   *  that leaves lanes out, because its column counts miss the cards of those lanes. */
   private canGrab(id: string): boolean {
     const placed = this.model.placements.get(id);
     return !this.disabled && placed !== undefined && placed.card.disabled !== true &&
-      !publicCollectionTruncation(this, 'cards');
+      !publicCollectionTruncation(this, 'cards') && !this.model.lanesTruncated;
   }
 
   /**
@@ -1095,6 +1098,9 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
           </div>`;
         })}
       </div>
+      ${model.lanesTruncated ? html`<p part="limit" role="note">${this.localize('treeLimit', undefined, {
+        count: this.formatLocaleNumber(model.lanes.length),
+      })}</p>` : nothing}
       ${truncation ? html`<p part="limit" role="note">${this.localize('treeLimit', undefined, {
         count: this.formatLocaleNumber(truncation.retained),
       })}</p>` : nothing}

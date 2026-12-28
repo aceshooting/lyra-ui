@@ -47,6 +47,11 @@ describe('parseCellRange', () => {
     });
   });
 
+  it('reads a doubled apostrophe inside a quoted sheet name as one, and only there', () => {
+    expect(parseCellRange("'O''Brien'!A2")?.sheet).to.equal("O'Brien");
+    expect(parseCellRange("O''Brien!A2")?.sheet).to.equal("O''Brien");
+  });
+
   it('returns null for a whole-row reference', () => {
     expect(parseCellRange('3:7')).to.equal(null);
   });

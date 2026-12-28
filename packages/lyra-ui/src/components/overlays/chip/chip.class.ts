@@ -12,7 +12,7 @@ import {
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { closeIcon } from '../../../internal/icons.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   labelDisplayConverter,
   type LyraLabelDisplay,
@@ -165,7 +165,8 @@ export interface LyraChipEventMap {
  * `--lr-icon-button-size` target floor.
  * @cssprop --lr-chip-height - Exact block size of the chip. Undeclared by default, so the chip
  * grows to fit its content (floored by `--lr-chip-min-height` when interactive). Set it to pin a
- * fixed height. A value below the shared interactive target is for non-interactive chips only.
+ * fixed height. Below the shared interactive target, an interactive chip paints that height and
+ * keeps the room of the target around it.
  * @cssprop [--lr-chip-pressed-bg=var(--lr-chip-bg)] - Background while a toggleable chip is
  * selected, independently themeable from its resting background, and the base a selected chip's
  * hover/press wash mixes from.
@@ -233,7 +234,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
    *  only echoed back verbatim (including `undefined` if never set) in the `lr-remove`,
    *  `lr-change-request` and `lr-change` details. A `<lr-chip-group>` with a `selection`
    *  mode reads it to decide which chips it presses. */
-  @property() value?: string;
+  @property({ converter: optionalStringConverter }) value?: string;
 
   /** Wraps a long label onto multiple lines instead of ellipsis-truncating it to one, matching
    *  `<lr-suggestion-chips>`'s identical opt-in. `false` (the default) renders a single-line, ellipsis-truncated `[part="label"]`. */
@@ -246,7 +247,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
 
   // A `[part]` always contains a literal `<slot>` child regardless of assigned content, so
   // `:empty` never matches -- real emptiness is tracked in JS and reflected through `hidden`.
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   // The server cannot inspect assigned nodes. Keep its first render on the empty-label fallback,
   // then seed from light DOM before a browser-only first paint (or immediately after hydration).
   private cachedLabelText = '';
@@ -257,7 +258,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     this, [''], () => {
       this.syncHostActionRole();
       this.updateBrowserDerivedState(() => this.recomputeLabelText());
-    }, ['slot', 'role'], false,
+    }, ['slot', 'role'], false, true,
   );
   private labelObservationReady = false;
   private pendingInitialLabelObservation?: object;
@@ -299,7 +300,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
   }
 
   private scheduleInitialLabelObservation(): void {
-    if (this.labelObservationReady || this.pendingInitialLabelObservation || !this.isConnected) return;
+    if (!this.tracksActionLabel || this.labelObservationReady || this.pendingInitialLabelObservation || !this.isConnected) return;
     const ownerDocument = this.ownerDocument;
     const ownerWindow = ownerDocument.defaultView;
     if (!ownerWindow) return;
@@ -348,7 +349,7 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     const nodes = !preferLightDom && assigned.length > 0
       ? assigned
       : Array.from(lightDomNodes ?? []).filter(isDefaultLabelNode);
-    return slottedActionLabel(this, renderRoot, nodes, 'label', preferLightDom);
+    return slottedActionLabel(this, renderRoot, nodes, preferLightDom);
   }
 
   private recomputeLabelText(request = true, preferLightDom = false): void {

@@ -10,7 +10,7 @@ import {
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   activeFill,
-  disabledControl,
+  disabledAction,
   focusRingShorthand,
   focusRingShorthandInset,
   hoverFill,
@@ -83,7 +83,7 @@ export const styles: CSSResultGroup = [
 
   [part='zoom-out']:disabled,
   [part='zoom-in']:disabled {
-    ${disabledControl}
+    ${disabledAction}
   }
 
   [part='zoom-out']:focus-visible,
@@ -145,6 +145,17 @@ export const styles: CSSResultGroup = [
 `,
   forcedColorsSelected,
   css`
+  @media (forced-colors: active) {
+    [part='source-toggle'][data-active]:where(:not(:disabled):not([aria-disabled='true'])):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+
+    [part='source-toggle'][data-active]:where(:not(:disabled):not([aria-disabled='true'])):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double HighlightText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+  }
   [part='viewport'] {
     position: relative;
     min-inline-size: 0;

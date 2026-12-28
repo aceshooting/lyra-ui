@@ -125,7 +125,7 @@ export function parseReplayRecord(input: unknown): LyraGenResult<ReplayRecord> {
   const fail = (): LyraGenResult<ReplayRecord> => ({ ok: false, diagnostics: [diagnostic('replay.envelope', 'Invalid or unsupported replay envelope.')] });
   if (!object(input) || !exact(input, ['version', 'source', 'model', 'package', 'catalog', 'format', 'text', 'surfaceId', 'revision', 'timings'])) return fail();
   if (input['version'] !== '1' || !object(input['source']) || !exact(input['source'], ['kind', 'id'])
-    || !['fixture', 'provider', 'file'].includes(String(input['source']['kind']))
+    || !['fixture', 'provider', 'file'].includes(input['source']['kind'] as string)
     || typeof input['source']['id'] !== 'string' || !input['source']['id'] || input['source']['id'].length > 1024
     || (input['model'] !== null && !pair(input['model'], ['provider', 'id']))
     || !pair(input['package'], ['name', 'version']) || !pair(input['catalog'], ['id', 'version'])

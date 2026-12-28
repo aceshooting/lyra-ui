@@ -276,7 +276,8 @@ function readOptionalHeader(record, key) {
 
 function tileTemplateFor(parsed) {
   const url = new URL(parsed.archiveUrl);
-  const pathname = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname;
+  // The whole path stays, with a closing slash, so that a tile address leads back to the same archive.
+  const pathname = url.pathname === '/' ? '' : url.pathname;
   return `${parsed.protocol}://${url.origin}${pathname}/{z}/{x}/{y}${url.search}`;
 }
 
@@ -367,6 +368,9 @@ function finalizeTileJson(candidate, policy, maxTileJsonBytes) {
   if (!Array.isArray(tiles) || tiles.length === 0) fail('invalid-response', 'TileJSON must provide a non-empty tiles list.');
   // The copy is bounded, so it comes before the check of each tile address.
   const clean = copyTileJsonData(candidate);
+  // Never offer a zoom that this handler refuses; a map then enlarges the tiles of the last one.
+  if (!(clean.maxzoom <= policy.maxZoom) && policy.maxZoom < MAX_PMTILES_ZOOM) clean.maxzoom = policy.maxZoom;
+  if (clean.minzoom > clean.maxzoom) fail('invalid-response', 'The archive has no zoom level up to maxZoom.');
   const serialized = JSON.stringify(clean);
   if (serialized.length > maxTileJsonBytes || textEncoder.encode(serialized).byteLength > maxTileJsonBytes) {
     fail('byte-limit', 'TileJSON payload exceeds maxTileJsonBytes.');

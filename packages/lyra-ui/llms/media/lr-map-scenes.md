@@ -56,9 +56,13 @@ geometry while terrain is displayed is drawn in 3D at its authored altitude thro
 layer bridge of `@aceshooting/lyra-map/scene` (see [Custom 3D layers](#custom-3d-layers)), which
 loads on first use. Its screen width stays `width` CSS pixels, depth tests against the map, and
 globe horizons hide the far side. `terrain` altitude adds displayed terrain height from the engine's
-elevation query; a segment between a `terrain` and a `sea-level` endpoint blends the two references
-linearly. When the bridge is not installed, fails to load or fails to render, those lines are drawn
-as ground tracks and the scene reports `partial` with code `altitude`. Changing terrain re-evaluates
+elevation query. All positions on a path and both endpoints of an arc must use the same altitude
+reference. A mixed reference rejects the entire scene assignment.
+
+At the current tile zoom, the 3D layer splits long segments into pieces spanning at most 1.5 tiles
+on either axis. It allows up to 262,144 pieces across all nontransparent elevated paths and arcs.
+If this limit is exceeded, or the bridge is missing or fails to load or render, the layer falls back
+to ground tracks for the whole scene revision and reports `partial` with code `altitude`. Changing terrain re-evaluates
 this. A style replacement reinstalls scene lines after the new style loads, and a 3D renderer that
 failed against the previous style is retried; WebGL context loss reports `context-lost` and
 reinstalls the lines once the restored style loads. Clearing the scene, removing every path and arc,
@@ -110,7 +114,7 @@ rows remain text. Caller labels render as text. Style the surface with `scene-pa
 revision. Accepted empty input and clear report `empty`. Nonempty input reports `loading`, then
 one settled state: `ready` when every object is installed on the map exactly; `partial` with a code
 when some objects are missing or approximated; or `unavailable` with a code when nothing could be
-drawn. Codes are `altitude` (drawn as a ground track because the 3D bridge is unavailable), `model` (models are not drawn), `engine` (the
+drawn. Codes are `altitude` (drawn as a ground track because the 3D bridge is unavailable or the layer exceeds its piece limit), `model` (models are not drawn), `engine` (the
 map, its optional scene renderer or a native layer failed), `limit` (generated geometry exceeds the
 vertex limit) and `context-lost` (the WebGL context is lost; drawing resumes on restore). When
 several apply, the most significant is reported in that reverse order, `context-lost` first. A

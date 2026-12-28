@@ -422,11 +422,18 @@ function isBooleanMember(entry) {
   return String(entry?.type ?? '').split('|').map((part) => part.trim()).includes('boolean');
 }
 
-function exposingTags(inventory, kind, name) {
-  return (inventory?.components ?? [])
-    .filter((component) => surfaceEntry(component, kind, name))
-    .map((component) => component.tag)
-    .sort(compareText);
+/** nameKey(kind, name) -> the tags whose current surface has that name. */
+function currentExposure(inventory) {
+  const exposure = new Map();
+  for (const component of inventory?.components ?? []) {
+    for (const kind of EXPOSURE_KINDS) {
+      for (const { name } of component.surface?.[SURFACE_SECTIONS[kind]] ?? []) {
+        const key = nameKey(kind, name);
+        exposure.set(key, (exposure.get(key) ?? new Set()).add(component.tag));
+      }
+    }
+  }
+  return exposure;
 }
 
 const UNMIRRORED_CLASSIFICATIONS = new Set(['conceptual-only', 'unsupported']);
@@ -781,6 +788,7 @@ export function projectRenameLedger(ledger, inventory, { exportDeprecations = []
   const findings = validateRenameLedger(ledger, { inventory, exportDeprecations, compatibilityContext, historicalReleaseMajor });
   if (findings.length) throw new Error(`Invalid Lyra rename ledger: ${findings.join('; ')}`);
   const components = componentMap(inventory);
+  const exposed = currentExposure(inventory);
   const moduleRecords = new Map(exportDeprecations.map((record) => [moduleReviewKey(record), record]));
   const projection = {
     schemaVersion: LYRA_RENAME_LEDGER_SCHEMA_VERSION,
@@ -788,14 +796,14 @@ export function projectRenameLedger(ledger, inventory, { exportDeprecations = []
       const release = `${profile.toMajor}.0.0`;
       const exposure = Object.fromEntries(EXPOSURE_KINDS.map((kind) => [kind, {}]));
       for (const [kind, names] of requiredExposure(profile)) {
-        for (const name of [...names.keys()].sort(compareText)) exposure[kind][name] = [...new Set([...exposingTags(inventory, kind, name), ...(compatibilityContext?.exposure?.[kind]?.[name] ?? [])])].sort(compareText);
+        for (const name of [...names.keys()].sort(compareText)) exposure[kind][name] = [...new Set([...(exposed.get(nameKey(kind, name)) ?? []), ...(compatibilityContext?.exposure?.[kind]?.[name] ?? [])])].sort(compareText);
       }
       // A rename target a later major removed from its owner (the validator accepts it only on the
       // recorded successor chain) still describes this profile's release, where the owner exposed
       // it; the later profile reports the removal.
       for (const entry of profile.renames) {
-        const exposed = exposure[entry.kind]?.[entry.to];
-        if (exposed && !exposed.includes(entry.tag)) exposure[entry.kind][entry.to] = [...exposed, entry.tag].sort(compareText);
+        const owners = exposure[entry.kind]?.[entry.to];
+        if (owners && !owners.includes(entry.tag)) exposure[entry.kind][entry.to] = [...owners, entry.tag].sort(compareText);
       }
       const recordFor = (entry, kind, name) => policyFor(components.get(entry.tag), compatibilityContext, entry.tag, kind, name);
       return {
@@ -894,6 +902,7 @@ export function createRenameProfiles(projection, { lyraVersion = null } = {}) {
   const availableAcrossProfiles = (entry) => lyraVersion === null ||
     (entry.since !== UNRELEASED_VERSION && compareVersions(entry.since, lyraVersion) <= 0);
   const allRenames = projection.profiles.flatMap((profile) => profile.renames).filter(availableAcrossProfiles);
+  const attributeRenames = indexBy(allRenames.filter((entry) => entry.kind === 'attribute'), (entry) => entry.tag);
   const allDefaults = projection.profiles.flatMap((profile) => profile.defaults).filter(availableAcrossProfiles);
   for (const full of projection.profiles) {
     const skipped = [];
@@ -975,8 +984,7 @@ export function createRenameProfiles(projection, { lyraVersion = null } = {}) {
       preservedDefaultsFor: (tag) => allDefaults.filter((entry) => entry.tag === tag),
       defaultAliasesFor: (tag, attribute) => {
         const aliases = new Set([attribute]);
-        for (const rename of allRenames) {
-          if (rename.tag !== tag || rename.kind !== 'attribute') continue;
+        for (const rename of attributeRenames.get(tag) ?? []) {
           if (rename.from === attribute) aliases.add(rename.to);
           if (rename.to === attribute) aliases.add(rename.from);
         }

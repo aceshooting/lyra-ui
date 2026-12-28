@@ -1,4 +1,5 @@
 import type { LyraDefinitionRoot } from './definition-registry.js';
+import { safeNodeType } from './safe-dom-read.js';
 
 /** Options object accepted by `allDefined()` as its only argument. */
 export interface AllDefinedWaitOptions {
@@ -28,7 +29,9 @@ export type NormalizedAllDefinedArguments =
 export const ALL_DEFINED_DEFAULT_TIMEOUT = 2000;
 
 function isNodeLike(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && typeof (value as { nodeType?: unknown }).nodeType === 'number';
+  // A real node first: a form hides its `nodeType` behind a field of that name.
+  return safeNodeType(value) !== undefined ||
+    (typeof value === 'object' && value !== null && typeof (value as { nodeType?: unknown }).nodeType === 'number');
 }
 
 /**

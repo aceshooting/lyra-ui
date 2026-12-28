@@ -101,3 +101,31 @@ it('contains a provider revision failure and retries after the revision becomes 
   const retry = await rejected(viewer); unavailable = false; retry.click();
   await loaded(viewer, 1);
 });
+
+for (const provider of [false, true]) {
+  it(`honors row action order and rejects withdrawn actions in ${provider ? 'provider' : 'array'} mode`, async () => {
+    const list = await fixture<LyraThreadList>(html`<lr-thread-list grouping="none"
+      .threads=${[record(0).value]} .rowActions=${['delete', 'pin', 'delete', 'archive']}
+      .dataSource=${provider ? source(() => ({ total: 1, rows: [record(0)] })) : undefined}
+    ></lr-thread-list>`);
+    await waitUntil(() => list.itemElement('t0') !== null);
+    const buttons = [...list.itemElement('t0')!.querySelectorAll<HTMLButtonElement>('[part="row-action"]')];
+    const events: string[] = [];
+    for (const action of ['delete', 'pin', 'archive']) {
+      list.addEventListener(`lr-thread-${action}`, () => events.push(action));
+    }
+    for (const button of buttons) button.click();
+    expect(events).to.deep.equal(['delete', 'pin', 'archive']);
+    events.length = 0;
+    list.addEventListener('click', () => { list.rowActions = []; }, { capture: true, once: true });
+    for (const button of buttons) button.click();
+    expect(events).to.deep.equal([]);
+    list.rowActions = ['pin', 'delete', 'archive'];
+    list.addEventListener('click', () => {
+      if (provider) list.dataSource = undefined;
+      else list.threads = [record(1).value];
+    }, { capture: true, once: true });
+    for (const button of buttons) button.click();
+    expect(events).to.deep.equal([]);
+  });
+}

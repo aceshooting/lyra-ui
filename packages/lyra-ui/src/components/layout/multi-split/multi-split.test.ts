@@ -1122,7 +1122,9 @@ describe('multi-split reflection, drag cancellation, pixel constraints, and coll
     await elementUpdated(split);
     expect(split.open).to.equal(true);
 
-    split.collapsePane({ returnFocusTo: alternate });
+    const options = { returnFocusTo: alternate as HTMLElement };
+    split.collapsePane(options);
+    options.returnFocusTo = destination;
     await elementUpdated(split);
     await nextFrame();
     expect(split.open).to.equal(false);

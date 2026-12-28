@@ -1,5 +1,4 @@
-import { readToken } from './heatmap-colors.js';
-import type { HeatmapPainter } from './heatmap-painter.js';
+import { ringColor, type HeatmapPainter } from './heatmap-painter.js';
 import type { HeatmapCells } from './heatmap-cells.js';
 import { html, nothing, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { guard } from 'lit/directives/guard.js';
@@ -20,7 +19,7 @@ import { HeatmapMatrixSourceController, type MatrixExactRecord } from './heatmap
 export { HeatmapMatrixSourceController } from './heatmap-matrix-source-controller.js';
 import type { LyraHeatmapMatrixReducer, LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapTile } from './heatmap-matrix-source.js';
 import type { HeatmapData, HeatmapSelectedCell, HeatmapSelectionSource, MatrixCellPos, CalendarCellPos } from './heatmap-model.js';
-import { FALLBACK_FOCUS_RING_COLOR, FALLBACK_NO_DATA_FILL, FALLBACK_SELECTED_COLOR, MAX_CANVAS_DIMENSION, RAMP_STEPS, ignoresGridKey } from './heatmap-config.js';
+import { MAX_CANVAS_DIMENSION, RAMP_STEPS, ignoresGridKey } from './heatmap-config.js';
 
 type CellCallback<R> = (pos: MatrixCellPos | CalendarCellPos, value: number) => R;
 
@@ -28,7 +27,7 @@ type CellCallback<R> = (pos: MatrixCellPos | CalendarCellPos, value: number) => 
  *  keeps private are named here so the matrix-source view has one reviewed contract with its owner. */
 export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
   readonly cells: Pick<HeatmapCells, 'resolvedDomain' | 'range' | 'rampBucket' | 'rebuildBoundedDecorations'>;
-  readonly painter: Pick<HeatmapPainter, 'colorRamp' | 'sizeCanvas'>;
+  readonly painter: Pick<HeatmapPainter, 'fillContext' | 'sizeCanvas' | 'strokeForcedNoDataEdge' | 'strokeRing'>;
   readonly matrixSource: LyraHeatmapMatrixSource | null;
   matrixViewport: LyraHeatmapMatrixViewport | null;
   readonly matrixReducer: LyraHeatmapMatrixReducer;
@@ -432,7 +431,14 @@ export function paintSource(h: HeatmapSourceHost): void {
   configureSource(h);
   const viewport = controller.viewport;
   const canvas = h.shadowRoot?.querySelector<HTMLCanvasElement>('canvas');
-  if (!canvas || !viewport || controller.loading || controller.error) return;
+  if (!canvas) return;
+  if (!viewport) {
+    // An empty matrix has no overview: the picture of the previous source goes, and so does its export.
+    if (canvas.style.width) h.painter.sizeCanvas(canvas, h.sourceWidth, h.sourceWidth);
+    h.canvasHasContent = false;
+    return;
+  }
+  if (controller.loading || controller.error) return;
   const source = h.matrixSource!, epoch = controller.requests.epoch;
   const width = h.sourceWidth, ctx = h.painter.sizeCanvas(canvas, width, width);
   const cs = h.ownerDocument.defaultView?.getComputedStyle(h);
@@ -442,7 +448,8 @@ export function paintSource(h: HeatmapSourceHost): void {
     }, 'heatmap-source-canvas-failure');
     return;
   }
-  const ramp = h.painter.colorRamp(RAMP_STEPS, cs).colors, noData = readToken(cs, 'no-data-fill', FALLBACK_NO_DATA_FILL);
+  const { ramp: { colors: ramp }, noData, forced } = h.painter.fillContext(RAMP_STEPS, cs, 'matrix');
+  const cellWidth = width / (viewport.columnEnd - viewport.columnStart), cellHeight = width / (viewport.rowEnd - viewport.rowStart);
   const lo = h.cells.range?.[0] ?? 0, hi = h.cells.range?.[1] ?? 1;
   ctx.clearRect(0, 0, width, width);
   for (const tile of controller.tiles) {
@@ -450,18 +457,23 @@ export function paintSource(h: HeatmapSourceHost): void {
     const magnitude = Math.max(1, Math.abs(lo), Math.abs(hi), Math.abs(value ?? 0));
     const normalized = value === null || lo === hi ? 0 : (value / magnitude - lo / magnitude) / (hi / magnitude - lo / magnitude);
     ctx.fillStyle = value === null ? noData : ramp[h.scale === 'sqrt' ? Math.max(0, sqrtStep(Math.max(0, normalized), 1, ramp.length)) : h.cells.rampBucket(value, lo, hi, ramp.length)]!;
-    ctx.fillRect((tile.columnStart - viewport.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
-      (tile.rowStart - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
-      (tile.columnEnd - tile.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
-      (tile.rowEnd - tile.rowStart) / (viewport.rowEnd - viewport.rowStart) * width);
+    const x = (tile.columnStart - viewport.columnStart) * cellWidth, y = (tile.rowStart - viewport.rowStart) * cellHeight;
+    const w = (tile.columnEnd - tile.columnStart) * cellWidth, tall = (tile.rowEnd - tile.rowStart) * cellHeight;
+    ctx.fillRect(x, y, w, tall);
+    if (forced && value === null) h.painter.strokeForcedNoDataEdge(ctx, x, y, w, tall, 0, forced);
   }
-  const cursor = controller.cursor;
-  if (cursor && cursor.row >= viewport.rowStart && cursor.row < viewport.rowEnd && cursor.col >= viewport.columnStart && cursor.col < viewport.columnEnd) {
-    ctx.strokeStyle = readToken(cs, 'focus-ring-color', FALLBACK_FOCUS_RING_COLOR);
-    ctx.strokeRect((cursor.col - viewport.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
-      (cursor.row - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
-      Math.max(1, width / (viewport.columnEnd - viewport.columnStart)), Math.max(1, width / (viewport.rowEnd - viewport.rowStart)));
-  }
+  const ring = (row: number, col: number, state: 'selected' | 'focus', color: string): void => {
+    if (row < viewport.rowStart || row >= viewport.rowEnd || col < viewport.columnStart || col >= viewport.columnEnd) return;
+    // Below this size the two rings would meet inside the cell, so the cursor goes around it.
+    const grow = state === 'focus' && Math.min(cellWidth, cellHeight) < 16 ? 3 : 0;
+    const x = (col - viewport.columnStart) * cellWidth - grow, y = (row - viewport.rowStart) * cellHeight - grow;
+    const w = Math.max(1, cellWidth) + 2 * grow, tall = Math.max(1, cellHeight) + 2 * grow;
+    if (grow) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, tall);
+    } else h.painter.strokeRing(ctx, x, y, w, tall, state, color);
+  };
   // Multiple mode marks every normalized selectedCells entry (bounded like the selection itself);
   // single mode marks selectedCell.
   const selection: { row: number; col: number }[] = [];
@@ -474,14 +486,12 @@ export function paintSource(h: HeatmapSourceHost): void {
     const selected = h.selectedCell;
     if (selected?.row !== undefined && selected.col !== undefined && controller.valid(selected.row, selected.col)) selection.push({ row: selected.row, col: selected.col });
   }
-  let selectedColor: string | undefined;
-  for (const { row, col } of selection) {
-    if (row < viewport.rowStart || row >= viewport.rowEnd || col < viewport.columnStart || col >= viewport.columnEnd) continue;
-    ctx.strokeStyle = selectedColor ??= readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
-    ctx.strokeRect((col - viewport.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
-      (row - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
-      Math.max(1, width / (viewport.columnEnd - viewport.columnStart)), Math.max(1, width / (viewport.rowEnd - viewport.rowStart)));
+  if (selection.length > 0) {
+    const color = ringColor(cs, 'selected', forced);
+    for (const { row, col } of selection) ring(row, col, 'selected', color);
   }
+  const cursor = controller.cursor;
+  if (cursor) ring(cursor.row, cursor.col, 'focus', ringColor(cs, 'focus', forced));
   if (!sourceCurrent(h, source, epoch)) return;
   h.drawDirty = false;
   h.canvasHasContent = true;

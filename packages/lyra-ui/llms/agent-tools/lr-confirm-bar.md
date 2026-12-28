@@ -103,6 +103,10 @@ deliberately *not* affected: while a decision is awaiting resolution, focus stil
 — custom explanation shown while `approve-disabled` is set and undecided (replaces
 `approve-disabled-reason`).
 
+An answer counts only for the proposal on screen. When `toolName`, `heading` or `args` change before
+the decision, the question starts over: a pending action is cleared, the buttons are new ones, and
+focus on an old button moves to Deny. Equal `args` in a new object change nothing.
+
 **Events:** `lr-approve-request` (`detail: { args, waitUntil }` — `args` is the `args` prop as-is, matching
 `lr-tool-approval-dialog`'s own `args` detail; cancelable), `lr-deny-request` (`detail: { waitUntil }`, the
 same resolver and no denial data of its own; cancelable), `lr-decision-settled`

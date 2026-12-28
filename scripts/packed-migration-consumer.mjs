@@ -401,7 +401,6 @@ async function verifyActualV24MigrationConsumers({ fixtureDir, compatibilityCont
   const boundP22 = p22.map(item => ({ ...item, file: relativeFile(join(p22Input, `${item.id}.${item.extension}`)) }));
   for (const item of boundP22) {
     await writeFile(join(fixtureDir, item.file), item.input);
-    if (item.resolved) await writeFile(join(p22Resolved, `${item.id}.${item.extension}`), item.resolved);
   }
   const semanticFile = join(fixtures, 'v24-semantics.input.ts');
   const semanticText = await readFile(semanticFile, 'utf8');

@@ -14,7 +14,7 @@ export const Default: StoryObj = {
     docs: {
       description: {
         story:
-          'Initial content and initially distributed slots render with `aria-live="off"`. Once that staging settles, later content is announced politely (`assertive` for `variant="danger"`); reconnecting stages the existing content again.',
+          'Initial content is silent unless `announce` is set. Later content is announced politely (assertively for `variant="danger"`); reconnecting is silent again for the content that is already there.',
       },
     },
   },

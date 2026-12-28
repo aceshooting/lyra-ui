@@ -380,6 +380,7 @@ test('a replayed island whose attributes arrive in another order is the same isl
   chat.retry();
   chat.push('```lyra\n<list id="l"><source-card heading="H" id="s" sourceId="report"><text id="t">x</text></source-card></list>\n```\n');
   const replayed = chat.finish();
+  assert.deepEqual(replayed.parts.map(part => part.type === 'text' ? part.text : part.type), ['Intro\n', 'data'], 'a retry keeps the text before the island');
   assert.ok(!replayed.islands[0]?.diagnostics.some(diagnostic => diagnostic.code === 'chat.identity-conflict'), JSON.stringify(replayed.islands[0]?.diagnostics));
   sources.set('report', { id: 'report', label: 'Reviewed report' });
   assert.equal(chat.refreshSources().islands[0]?.status, 'ready');

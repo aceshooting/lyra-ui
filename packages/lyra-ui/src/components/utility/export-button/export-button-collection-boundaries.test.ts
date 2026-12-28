@@ -62,3 +62,29 @@ it('normalizes non-array rows and columns without coercion and recovers with fre
   expect(Object.isFrozen(el.columns[0])).to.equal(true);
   expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!.disabled).to.equal(false);
 });
+
+it('keeps a format at any index of a sparse list', async () => {
+  const el = await fixture<LyraExportButton>(html`<lr-export-button></lr-export-button>`);
+  for (const index of [10_000, 4_000_000_000]) {
+    const formats: LyraExportFormatOption[] = [];
+    formats[index] = 'json';
+    el.formats = formats;
+    await el.updateComplete;
+    expect(el.formats, String(index)).to.deep.equal(['json']);
+    expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!.disabled).to.equal(false);
+  }
+});
+
+it('clears an earlier failure when the application takes over the next export', async () => {
+  const el = await fixture<LyraExportButton>(html`<lr-export-button .getRows=${() => { throw new Error('Rows unavailable'); }}></lr-export-button>`);
+  const failed = () => el.shadowRoot!.querySelector('[part~="trigger-error"]') !== null;
+  el.click();
+  await el.updateComplete;
+  expect(failed()).to.equal(true);
+  el.addEventListener('lr-export-request', (event) => { event.preventDefault(); el.loading = true; });
+  el.click();
+  await el.updateComplete;
+  el.loading = false;
+  await el.updateComplete;
+  expect(failed()).to.equal(false);
+});

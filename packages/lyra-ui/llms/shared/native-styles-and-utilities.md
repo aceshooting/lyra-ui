@@ -270,7 +270,7 @@ markup that does not use these classes.
 - **Scope** — `lr-typography` styles bare `h1`–`h6`, `p`, `a[href]`, `blockquote`, `ul`/`ol`/`li`,
   inline `code` (not `pre code`) and `table`/`th`/`td`/`tr` **descendants**, and spaces its direct
   children. Use it for CMS or Markdown-rendered HTML you cannot annotate element by element.
-- **Roles** — `lr-heading-1` … `lr-heading-4` give any element a heading level's look without
+- **Roles** — `lr-heading-1` … `lr-heading-6` give any element a heading level's look without
   changing its semantic level; `lr-inline-code` gives one element the inline-code chip. Role classes
   apply anywhere, including inside a boundary, and an explicit role beats the element's own level
   inside the scope (`<h3 class="lr-heading-1">` renders heading-1).
@@ -294,7 +294,8 @@ for a visually dominant section heading, never `<div class="lr-heading-1">`.
 | `h2`                       | `lr-heading-2`   | `--lr-font-size-2xl`, semibold, subtle bottom rule with `--lr-space-s` padding         |
 | `h3`                       | `lr-heading-3`   | `--lr-font-size-xl`, semibold                                                          |
 | `h4`                       | `lr-heading-4`   | `--lr-font-size-lg`, semibold                                                          |
-| `h5` / `h6`                | —                | `--lr-font-size-m` / `--lr-font-size-sm`, semibold                                     |
+| `h5`                       | `lr-heading-5`   | `--lr-font-size-m`, semibold                                                           |
+| `h6`                       | `lr-heading-6`   | `--lr-font-size-sm`, semibold                                                          |
 | `p`                        | —                | `--lr-line-height-loose`                                                               |
 | `a[href]`                  | —                | `--lr-color-brand`, always underlined; the underline thickens on hover                 |
 | `blockquote`               | —                | italic, subtle `--lr-border-width-medium` inline-start edge, inherited colour          |
@@ -417,7 +418,7 @@ The `blockquote` rule carries the same `:lang()` caveat as above.
 ### Using the light-DOM stylesheets with a CSS reset (Tailwind v4 preflight and similar)
 
 A layered reset such as Tailwind v4's preflight lives in its own `base` layer. Layer order is fixed
-by first appearance, so if the reset's layers are declared first they sort **after** Lyra's and
+by first appearance, and later layers win, so if the reset's layers first appear after Lyra's they
 outrank `native.css` and `utilities.css`: headings shrink to body size, list markers and link
 underlines disappear. Declare the full order as the **first** CSS the page loads — for example a
 tiny `layers.css` imported before `tailwindcss` and before any Lyra CSS:
@@ -490,7 +491,7 @@ and opacity tokens first. These additional hooks customize only the light-DOM bu
 | `--lr-prose-flow-space`                   | `--lr-space-l`; flow spacing between direct blocks of `lr-prose` and `lr-typography`; the space before an `lr-typography` heading is twice this value |
 | `--lr-prose-quote-padding`                | `--lr-space-l`; logical quote inset in `lr-prose` and `lr-typography`        |
 | `--lr-prose-quote-border-width`           | `--lr-border-width-thick` in `lr-prose`, `--lr-border-width-medium` in `lr-typography`; logical quote edge |
-| `--lr-heading-letter-spacing`             | `--lr-theme-heading-letter-spacing`, then `normal`; heading tracking for `lr-heading-1`–`4` and `lr-typography` headings |
+| `--lr-heading-letter-spacing`             | `--lr-theme-heading-letter-spacing`, then `normal`; heading tracking for `lr-heading-1`–`6` and `lr-typography` headings |
 | `--lr-theme-heading-letter-spacing`       | unset; theme input for heading tracking (no resolved `--lr-*` token); `looks/shadcn.css` sets it |
 | `--lr-visually-hidden-size`               | `--lr-size-1px` (1px); retained hidden box size                              |
 | `--lr-native-link-decoration-width`       | `--lr-border-width-thin`; resting underline thickness                        |

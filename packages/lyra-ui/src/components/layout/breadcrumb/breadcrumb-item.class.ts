@@ -8,6 +8,7 @@ import { safeLinkHref } from '../../../internal/safe-url.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 import { styles } from './breadcrumb-item.styles.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 
 /** Reserved native browsing-context targets accepted by `lr-breadcrumb-item`. */
 export type LyraBreadcrumbItemTarget = '_blank' | '_parent' | '_self' | '_top';
@@ -66,7 +67,7 @@ export class LyraBreadcrumbItem extends LyraElement {
   }
   /** Native link target. When present, the rendered anchor always contributes
    * `noopener noreferrer` to `rel` — author tokens are merged, not ignored (see `rel`). */
-  @property() target?: LyraBreadcrumbItemTarget;
+  @property({ converter: optionalStringConverter }) target?: LyraBreadcrumbItemTarget;
   /** Author-settable link relationship, merged with a non-negotiable security floor: `opener` is
    *  always stripped, and `noopener noreferrer` is force-added whenever `target` is set.
    *

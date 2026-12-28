@@ -3,7 +3,7 @@ import { combineShikiLanguageSources } from '../../../internal/shiki-language-so
 import type { LyraClipboardWriteSuccess, LyraClipboardWriteFailure } from '../../../internal/clipboard.js';
 import { html, isServer, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
@@ -128,7 +128,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   /** Forwarded verbatim to the composed Markdown element's own `linkSchemes` -- narrows which link
    *  destinations may become anchors (for example `link-schemes="https"`); a refused link renders
    *  as plain text. Unset keeps the standard allowlist. */
-  @property({ attribute: 'link-schemes' }) linkSchemes?: string;
+  @property({ attribute: 'link-schemes', converter: optionalStringConverter }) linkSchemes?: string;
 
   /** Forwarded verbatim to the composed Markdown element's own `fenceRenderers` -- renders fenced code
    *  blocks of the given languages, such as diagrams. Unset shows every fence as a code block. */

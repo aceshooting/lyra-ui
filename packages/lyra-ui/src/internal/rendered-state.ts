@@ -1,5 +1,5 @@
 import { isShadowRootNode } from './dom-guards.js';
-import { assignedSlotOf, getRootNodeOf, parentElementOf } from './safe-dom-read.js';
+import { assignedSlotOf, containsOf, getRootNodeOf, parentElementOf } from './safe-dom-read.js';
 
 export type RenderedStateTarget = HTMLElement | (() => HTMLElement | null);
 
@@ -249,7 +249,7 @@ function collectComposedAncestors(
 }
 
 function mutationNodeContains(node: Node, candidate: Node): boolean {
-  return node === candidate || (typeof (node as ParentNode).contains === 'function' && (node as ParentNode).contains(candidate));
+  return containsOf(node, candidate);
 }
 
 /**

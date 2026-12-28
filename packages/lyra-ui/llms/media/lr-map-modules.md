@@ -207,8 +207,10 @@ and body within the image decode timeout fails with `fetch`.
 `(id) => LyraMapImage | null | undefined` (or a promise of one), called through the engine's
 missing-image hook for an image ID a layer needs that neither `images` nor the basemap sprite has.
 Return a descriptor with the same `id`; it is sanitized and rasterized like an `images` entry and
-shares their count and pixel budget. A declined, invalid, failing or over-budget image stays missing
-(development-mode warning) without failing the map. Each ID is asked once per provider and its
+shares their count and encoded byte budgets. Intrinsic decoded pixels and requested backing pixels
+each have a separate 16,777,216-pixel limit across both sources. A declined, invalid, failing or
+over-budget image stays missing without failing the map. A provider image that exceeds a limit
+also shows a localized image load error until the provider is replaced or cleared. Each ID is asked once per provider and its
 pixels are re-added after a style swap; an ID later assigned through `images` is handed over to it,
 and replacing or clearing the provider removes what it supplied. The engine waits for the provider
 before laying out the symbols that need it, so `whenIdle()` covers it.

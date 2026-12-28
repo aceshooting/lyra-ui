@@ -1,7 +1,10 @@
+import { getRootNodeOf, shadowRootHostOf } from './safe-dom-read.js';
+
 /** One capture-phase `pointerdown` listener on the host's current document. Binding again for the
  *  same document keeps the existing listener; presses after a disconnect or a move to another
  *  document are ignored. */
 export class DocumentPointerListener {
+  private readonly closedRoots = new Map<Element, ShadowRoot>();
   document?: Document;
   listener?: (event: PointerEvent) => void;
 
@@ -14,9 +17,40 @@ export class DocumentPointerListener {
     const doc = this.host.ownerDocument;
     if (this.document === doc && this.listener) return;
     this.unbind();
+    // At document scope a closed root hides the rest of the path. Defer that press to
+    // capture inside the root, or to the host's bubble phase if it was itself pressed.
+    const pending = new WeakMap<Event, ShadowRoot>();
     const listener = (event: PointerEvent): void => {
-      if (this.listener === listener && this.host.isConnected && this.host.ownerDocument === doc) this.handler(event);
+      if (this.listener !== listener || !this.host.isConnected || this.host.ownerDocument !== doc) return;
+      if (this.closedRoots.size) {
+        const current = event.currentTarget;
+        const waiting = pending.get(event);
+        const hostRoot = this.closedRoots.get(current as Element);
+        if (current !== doc && (!waiting || (current !== waiting && hostRoot !== waiting))) return;
+        pending.delete(event);
+        // Innermost first. Content slotted into a closed root shows itself, but not the root, in the path.
+        const path = event.composedPath();
+        for (const [parent, root] of this.closedRoots) {
+          if (root === (hostRoot ?? current)) break;
+          if (path.includes(parent)) {
+            pending.set(event, root);
+            return;
+          }
+        }
+      }
+      this.handler(event);
     };
+    for (let node = this.host; ; ) {
+      const root = getRootNodeOf(node);
+      const parent = shadowRootHostOf(root);
+      if (!parent) break;
+      if ((root as ShadowRoot).mode === 'closed') {
+        this.closedRoots.set(parent, root as ShadowRoot);
+        root.addEventListener('pointerdown', listener as EventListener, true);
+        parent.addEventListener('pointerdown', listener as EventListener);
+      }
+      node = parent;
+    }
     this.document = doc;
     this.listener = listener;
     doc.addEventListener('pointerdown', listener, true);
@@ -24,6 +58,13 @@ export class DocumentPointerListener {
 
   unbind(): void {
     if (this.document && this.listener) this.document.removeEventListener('pointerdown', this.listener, true);
+    if (this.listener) {
+      for (const [parent, root] of this.closedRoots) {
+        root.removeEventListener('pointerdown', this.listener as EventListener, true);
+        parent.removeEventListener('pointerdown', this.listener as EventListener);
+      }
+    }
+    this.closedRoots.clear();
     this.document = undefined;
     this.listener = undefined;
   }

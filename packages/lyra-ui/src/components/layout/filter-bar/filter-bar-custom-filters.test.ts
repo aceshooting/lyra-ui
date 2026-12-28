@@ -819,11 +819,11 @@ describe('special filter ids', () => {
       {
         ...filters[0]!,
         defaultValue: ['urgent'],
-      },
+      } as LyraFilterBarFilterDefinition,
       {
         ...filters[1]!,
         defaultValue: 'closed',
-      },
+      } as LyraFilterBarFilterDefinition,
     ];
     const el = await fixture<LyraFilterBar>(html`
       <lr-filter-bar

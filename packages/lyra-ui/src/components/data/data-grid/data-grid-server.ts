@@ -158,10 +158,12 @@ export class DataGridServerController<Row> {
         ? new AbortControllerCtor()
         : undefined;
     const generation = ++this.#requestGeneration;
+    const query = this.host.query ?? '';
     const request: DataGridRequest = Object.freeze({
       sort: snapshotSort(this.host.sort),
       filters: snapshotFilters(this.host.filters),
-      search: this.host.query ?? '',
+      query,
+      search: query,
       page: this.model.safePage,
       pageSize: this.model.safePageSize,
       offset: Math.max(0, this.model.safePage - 1) * this.model.safePageSize,

@@ -97,3 +97,41 @@ it('replaces the month and day a server rendered with this browser’s own', asy
   await waitUntil(() => month() !== undefined && month() !== '2020-03-01', 'the server month is replaced');
   expect(Math.abs(Date.parse(month()!) - Date.now())).to.be.lessThan(33 * 86_400_000);
 });
+
+it('opens the nearest allowed month from a view outside the range', async () => {
+  for (const view of ['month', 'agenda'] as const) {
+    const el = await fixture<LyraCalendar>(html`<lr-calendar view=${view} view-date="2026-01-01" min="2026-04-10" max="2026-06-20"></lr-calendar>`);
+    const button = (name: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(`[part~="${name}-button"]`)!;
+    expect([button('previous').disabled, button('next').disabled]).to.deep.equal([true, false]);
+    button('next').click();
+    await el.updateComplete;
+    expect(el.viewDate).to.equal('2026-04-01');
+    if (view === 'month') expect(day(el, '2026-04-10').tabIndex).to.equal(0);
+    expect([button('previous').disabled, button('next').disabled]).to.deep.equal([true, false]);
+    el.viewDate = '2026-12-01';
+    await el.updateComplete;
+    expect([button('previous').disabled, button('next').disabled]).to.deep.equal([false, true]);
+    button('previous').click();
+    expect(el.viewDate).to.equal('2026-06-01');
+  }
+});
+
+it('keeps focus on the same event when events with one title change places', async () => {
+  const date = '2026-07-15';
+  const events = (id: boolean) => [0, 1].map(index => ({ date, title: 'Standup', data: index, ...(id ? { id: `e${index}` } : {}) }));
+  for (const view of ['month', 'agenda'] as const) for (const id of [true, false]) {
+    const [a, b] = events(id);
+    const el = await fixture<LyraCalendar>(html`<lr-calendar view=${view} view-date="2026-07-01" .events=${[a!, b!]}></lr-calendar>`);
+    const part = view === 'month' ? 'event' : 'agenda-event';
+    const focused = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+    await focusByKeyboard(focused);
+    // Records with an id may also be new copies.
+    el.events = id ? [...events(id)].reverse() : [b!, a!];
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === focused, `${view}, id: ${id}`).to.equal(true);
+    const selected: unknown[] = [];
+    el.addEventListener('lr-event-select', event => selected.push(event.detail.event.data));
+    focused.click();
+    expect(selected, `${view}, id: ${id}`).to.deep.equal([0]);
+  }
+});

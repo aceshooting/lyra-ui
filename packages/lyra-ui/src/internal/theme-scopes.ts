@@ -1,11 +1,14 @@
-import { matchesOf, shadowRootOf } from './safe-dom-read.js';
+import { htmlStyleOf, matchesOf, namespaceOf, nodeTypeOf, querySelectorAllOf, shadowRootOf } from './safe-dom-read.js';
 import { DOCUMENT_TOKEN_SCOPE_SELECTOR, LAYER_CONSUMED_INPUTS } from './document-tokens.generated.js';
 
 const THEME_SCOPE_LIST = `:root,${DOCUMENT_TOKEN_SCOPE_SELECTOR}`;
 const LAYER_INPUTS = new Set(LAYER_CONSUMED_INPUTS);
 
 function setsLayerInput(element: Element): boolean {
-  const style = (element as Partial<ElementCSSInlineStyle>).style;
+  // Only an HTML form can hide its own `style` behind a field of that name.
+  const style = namespaceOf(element) === 'http://www.w3.org/1999/xhtml'
+    ? htmlStyleOf(element)
+    : (element as Partial<ElementCSSInlineStyle>).style;
   if (!style) return false;
   for (let index = 0; index < style.length; index++) {
     if (LAYER_INPUTS.has(style.item(index))) return true;
@@ -28,8 +31,9 @@ export function findUnscopedThemeInputs(root?: Document | DocumentFragment | Ele
   if (!scope) return [];
   const found: Element[] = [];
   const visit = (current: Document | DocumentFragment | Element) => {
-    if (current.nodeType === 1) check(current as Element);
-    for (const element of current.querySelectorAll('*')) check(element);
+    const isElement = nodeTypeOf(current) === 1;
+    if (isElement) check(current as Element);
+    for (const element of isElement ? querySelectorAllOf(current, '*') : current.querySelectorAll('*')) check(element);
   };
   const check = (element: Element) => {
     if (setsLayerInput(element) && !matchesOf(element, THEME_SCOPE_LIST)) found.push(element);

@@ -58,7 +58,7 @@ export class WorkbookState {
     this.input = this.inputFor(locale);
   }
   get hiddenSheets(): number { return this.model.sheets.length - this.visible.length; }
-  setLocale(locale: string): void { this.input = this.inputFor(locale); }
+  setLocale(locale: string): void { if (locale !== this.input.display.locale) this.input = this.inputFor(locale); }
   private inputFor(locale: string): InputContext {
     return { display: new NumberDisplay(locale, this.model.date1904), date1904: this.model.date1904, hasSheet: name => this.sheetNames.has(name.toLowerCase()) };
   }

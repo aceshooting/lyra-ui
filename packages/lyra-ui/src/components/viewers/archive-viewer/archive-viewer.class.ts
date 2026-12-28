@@ -19,6 +19,7 @@ import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { assertZipArchiveMetadataWithinLimits } from '../../../internal/zip-resource-guard.js';
 import { styles, virtualListHighlightStyles } from './archive-viewer.styles.js';
+import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
@@ -237,6 +238,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   private fragmentIndex: Map<string, number> | null = null;
   private rowRenderLocale = '';
   private rowRenderStrings?: LyraLocaleStrings;
+  private rowCatalogVersion?: string;
   private cachedFileLabel?: string;
   private cachedFolderLabel?: string;
   private rowRenderItem: (item: unknown, index: number) => TemplateResult = (item, index) => this.renderEntry(item, index);
@@ -546,12 +548,14 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   /** Keeps nested-list highlight styling in sync with the text content root. */
   private syncArchiveNestedRoot(): void {
     const listRoot = this.archiveVirtualList()?.shadowRoot ?? null;
-    if (listRoot && listRoot !== this.styledVirtualListRoot) {
+    if (listRoot === this.styledVirtualListRoot) return;
+    if (listRoot) {
       // A constructed sheet, shared per document and adopted once per root, rather than a
       // `<style>` element: a style-src CSP without 'unsafe-inline' refuses the element.
       adoptStyles(listRoot, virtualListHighlightStyles.cssText);
-      this.styledVirtualListRoot = listRoot;
     }
+    // Also `null`: a removed list would keep its entries reachable.
+    this.styledVirtualListRoot = listRoot;
   }
 
   private recomputeArchiveSearch(): void {
@@ -623,9 +627,11 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
           return html`<p class="empty-note">${this.localize('archiveViewerEmpty')}</p>`;
         }
         const locale = this.effectiveLocale;
-        if (locale !== this.rowRenderLocale || this.strings !== this.rowRenderStrings) {
+        const catalogVersion = lyraLocaleCatalogVersion(this.renderMessageLocale);
+        if (locale !== this.rowRenderLocale || this.strings !== this.rowRenderStrings || catalogVersion !== this.rowCatalogVersion) {
           this.rowRenderLocale = locale;
           this.rowRenderStrings = this.strings;
+          this.rowCatalogVersion = catalogVersion;
           this.cachedFileLabel = undefined;
           this.cachedFolderLabel = undefined;
           this.rowRenderItem = (item: unknown, index: number) => this.renderEntry(item, index);

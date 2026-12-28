@@ -216,10 +216,12 @@ export function toolParamConstraintFailure(
   value: unknown,
 ): ToolParamConstraintFailure | undefined {
   if (typeof value === 'string') {
-    // JSON Schema length counts Unicode code points, unlike the native maxlength attribute.
-    const length = Array.from(value).length;
-    if (property.minLength !== undefined && length < property.minLength) return 'minLength';
-    if (property.maxLength !== undefined && length > property.maxLength) return 'maxLength';
+    if (property.minLength !== undefined || property.maxLength !== undefined) {
+      // JSON Schema length counts Unicode code points, unlike the native maxlength attribute.
+      const length = Array.from(value).length;
+      if (property.minLength !== undefined && length < property.minLength) return 'minLength';
+      if (property.maxLength !== undefined && length > property.maxLength) return 'maxLength';
+    }
     if (property.format !== undefined && !validFormat(value, property.format)) return 'format';
     if (property.pattern !== undefined) {
       const regex = compiledPattern(property.pattern);

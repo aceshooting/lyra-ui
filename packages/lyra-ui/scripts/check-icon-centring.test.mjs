@@ -89,3 +89,10 @@ test('the package passes', () => {
   assert.deepEqual(errors, []);
   assert.ok(controls.length >= 80, `found ${controls.length} icon-only controls`);
 });
+
+test('close-path requires a fresh command before more coordinates', () => {
+  for (const close of ['Z', 'z']) {
+    assert.throws(() => inkBox(`<path d="M0 0L24 24${close}1"/>`), /unsupported path command/);
+    assert.equal(inkBox(`<path d="M0 0L24 24${close}M30 30z"/>`).maxX, 30);
+  }
+});

@@ -68,3 +68,36 @@ describe('<lr-calendar> touch targets and forced colors', () => {
     }
   });
 });
+
+for (const dir of ['ltr', 'rtl'] as const) {
+  it(`keeps touch-sized days with week numbers apart and reachable at 320px in ${dir}`, async () => {
+    const el = await fixture<LyraCalendar>(html`<lr-calendar dir=${dir} with-week-numbers view-date="2026-07-01" style="inline-size: 320px"></lr-calendar>`);
+    const root = el.shadowRoot!;
+    const restore = forceCoarsePointer(el);
+    try {
+      const boxes = (selector: string) => [...root.querySelectorAll(selector)].map(node => node.getBoundingClientRect());
+      const days = boxes('[part="week"]:first-child [part~="day"]').sort((a, b) => a.left - b.left);
+      const names = boxes('[part="weekday"]').sort((a, b) => a.left - b.left);
+      expect(days.length).to.equal(7);
+      expect(days.slice(1).filter((day, index) => day.left < days[index]!.right - 0.5).length, 'overlapping days').to.equal(0);
+      days.forEach((day, index) => expect(names[index]!.left, `weekday ${index}`).to.be.closeTo(day.left, 2));
+      const scroller = root.querySelector<HTMLElement>('.month-scroll')!;
+      expect(scroller.scrollWidth).to.be.greaterThan(scroller.clientWidth);
+      expect(getComputedStyle(scroller).overflowX).to.equal('auto');
+    } finally {
+      restore();
+    }
+  });
+}
+
+it('does not clip day content that reaches below the last week at 700px', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01" style="inline-size: 700px; margin-block-end: 200px"
+    .dayContent=${() => html`<span style="position: relative; display: block"><span class="reach" style="position: absolute; inset: 0 0 auto; block-size: 200px"></span></span>`}></lr-calendar>`);
+  const scroller = el.shadowRoot!.querySelector<HTMLElement>('.month-scroll')!;
+  const day = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="day"]')].at(-1)!;
+  day.scrollIntoView({ block: 'center' });
+  const reach = day.querySelector('.reach')!.getBoundingClientRect();
+  const point = [reach.x + reach.width / 2, reach.bottom - 10] as const;
+  expect(point[1]).to.be.greaterThan(scroller.getBoundingClientRect().bottom);
+  expect(day.contains(el.shadowRoot!.elementFromPoint(...point))).to.equal(true);
+});

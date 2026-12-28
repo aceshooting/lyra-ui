@@ -11,7 +11,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './budget-meter.styles.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { nextId } from '../../../internal/a11y.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -34,7 +34,7 @@ type BudgetStatus = 'normal' | 'warning' | 'reached' | 'exceeded' | 'unavailable
  *  are exact, so one unit over a large limit still counts. */
 function sameQuantity(a: number, b: number): boolean {
   if (a === b) return true;
-  if (Number.isSafeInteger(a) && Number.isSafeInteger(b)) return false;
+  if (Number.isInteger(a) && Number.isInteger(b)) return false;
   return Math.abs(a - b) <= Math.max(a, b) * 1e-12;
 }
 
@@ -134,12 +134,12 @@ export class LyraBudgetMeter extends LyraElement {
    *  meter keeps the text in its accessible description, and an unusable limit still shows its text. */
   @property({ type: Boolean, attribute: 'without-status' }) withoutStatus = false;
   /** Optional host-supplied unit label, shown with the actual quantities. */
-  @property() unit?: string;
+  @property({ converter: optionalStringConverter }) unit?: string;
   /** Level of the visible title: `'1'`-`'6'`, or `'none'` for no heading semantics. */
   @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
   /** Visible heading and the meter's accessible name; omission uses the localized default. A host
    *  `aria-label` names the group and the meter instead. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /**
    * Optional synchronous, side-effect-free quantity formatter. Receives each normalized quantity

@@ -781,3 +781,16 @@ test("follows a collaborator whose template method is simply called render", () 
   assert.match(surface("this.notices.render()"), /part="notice"/);
   assert.doesNotMatch(surface("this.notices.clear()"), /part="notice"/);
 });
+
+test("a collaborator counts only the calls of the method that the render uses", () => {
+  const surface = (members) => renderSurfaceFor("src/example.ts", new Map([
+    ["src/example.ts", `import { Notices } from './notices.js';
+      export class Example { notices = new Notices(); render() { return this.notices.render(); } }`],
+    ["src/notices.ts", `import { Badge } from './badge.js';
+      export class Notices { badge = new Badge(); ${members} }`],
+    ["src/badge.ts", `import { html } from 'lit'; export class Badge { render() { return html\`<i part="notice"></i>\`; } }`],
+  ]));
+  assert.doesNotMatch(surface("render() { return null; } unused() { return this.badge.render(); }"), /part="notice"/);
+  assert.match(surface("render() { return this.badge.render(); }"), /part="notice"/);
+  assert.match(surface("render() { return this.body(); } body() { return this.badge.render(); }"), /part="notice"/);
+});

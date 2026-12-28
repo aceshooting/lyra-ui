@@ -109,7 +109,7 @@ export class PdfFormsController implements ReactiveController {
   readonly #mountedPages = new Map<number, { page: PdfPageApi; doc: PdfDocumentApi }>();
   readonly #pageAnnotations = new Map<number, Promise<unknown>>();
   readonly #pageFormFields = new Map<number, PdfFormFieldRead | 'failed'>();
-  readonly #pageLinks = new Map<number, readonly PdfExternalLink[]>();
+  readonly #pageLinks = new Map<number, readonly PdfExternalLink[] | null>();
   readonly #radioGroups = new Map<string, string>();
   #radioGroupDocument = 0;
   #activatingLink = false;
@@ -200,9 +200,17 @@ export class PdfFormsController implements ReactiveController {
     }
   }
 
+  /** Retry on an explicit opt-in, never on the canvas repaint that shows the fallback. */
+  clearFailedFields(): void {
+    for (const [pageNumber, read] of this.#pageFormFields) {
+      if (read === 'failed') this.#pageFormFields.delete(pageNumber);
+    }
+  }
+
   ensureMountedLinks(): void {
     if (this.host.links === 'off') return;
     for (const [pageNumber, entry] of this.#mountedPages) {
+      if (this.#pageLinks.get(pageNumber) === null) this.#pageLinks.delete(pageNumber);
       if (!this.#pageLinks.has(pageNumber) && typeof entry.page.getAnnotations === 'function') {
         void this.#loadPageLinks(pageNumber, entry.page, entry.doc);
       }
@@ -229,15 +237,15 @@ export class PdfFormsController implements ReactiveController {
     if (this.#pageLinks.has(pageNumber)) return;
     const pending: readonly PdfExternalLink[] = Object.freeze([]);
     this.#pageLinks.set(pageNumber, pending);
-    let links: readonly PdfExternalLink[];
+    let links: readonly PdfExternalLink[] | null;
     try {
       links = readPdfExternalLinks(await this.#readRawAnnotations(pageNumber, page), pageNumber);
     } catch {
-      links = Object.freeze([]);
+      links = null;
     }
     if (this.hooks.currentDocument()?.doc !== doc || this.#pageLinks.get(pageNumber) !== pending) return;
     this.#pageLinks.set(pageNumber, links);
-    if (links.length > 0) this.hooks.refreshPageRows();
+    if (links?.length) this.hooks.refreshPageRows();
   }
 
   async #loadPageFormFields(pageNumber: number, page: PdfPageApi, doc: PdfDocumentApi): Promise<void> {

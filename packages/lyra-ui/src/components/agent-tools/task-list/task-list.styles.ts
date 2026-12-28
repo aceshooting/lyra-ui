@@ -118,22 +118,22 @@ export const styles: CSSResultGroup = [
     [part='status-icon'] svg {
       display: block;
     }
-    :is([part='item'], .source-task)[data-status='running'] [part='status-icon'] {
+    :is([part='item'], .source-task)[data-status='running'] > [part='status-icon'] {
       color: var(--lr-task-list-running-color, var(--lr-color-brand));
     }
-    :is([part='item'], .source-task)[data-status='running'] [part='status-icon'] svg {
+    :is([part='item'], .source-task)[data-status='running'] > [part='status-icon'] svg {
       animation: var(
         --_lr-motion-animation,
         lr-task-list-spin var(--lr-task-list-spin, var(--_lr-task-list-spin)) infinite
       );
     }
-    :is([part='item'], .source-task)[data-status='success'] [part='status-icon'] {
+    :is([part='item'], .source-task)[data-status='success'] > [part='status-icon'] {
       color: var(--lr-task-list-success-color, var(--lr-color-success));
     }
-    :is([part='item'], .source-task)[data-status='incomplete'] [part='status-icon'] {
+    :is([part='item'], .source-task)[data-status='incomplete'] > [part='status-icon'] {
       color: var(--lr-task-list-incomplete-color, var(--lr-color-text-quiet));
     }
-    :is([part='item'], .source-task)[data-status='error'] [part='status-icon'] {
+    :is([part='item'], .source-task)[data-status='error'] > [part='status-icon'] {
       color: var(--lr-task-list-error-color, var(--lr-color-danger));
     }
     [part='item-label'] {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GATE_TOLERANCE, gateOutcome, gateScenario } from './gate.mjs';
+import { GATE_TOLERANCE, gateOutcome, gateScenario, rendererHardware } from './gate.mjs';
 import { PROFILES } from './run.mjs';
 
 const measured = { id: 'graph-100k-nodes-300k-edges', targetFps: 60, status: 'measured', fps: 60, drawnFrameRatio: 1 };
@@ -22,6 +22,21 @@ test('only a hardware GPU turns a measured frame rate into a pass or a failure',
 test('frames the engine did not draw never count toward the target', () => {
   const gate = gateScenario({ ...measured, drawnFrameRatio: 0.5 }, 'gpu');
   assert.deepEqual(gate, { verdict: 'fail', targetFps: 60, drawnFps: 30 });
+});
+
+test('the verdict uses the exact rate, not the rounded one', () => {
+  for (const [drawnFrames, verdict] of [[293, 'fail'], [294, 'pass']]) {
+    const scenario = { ...measured, drawnFrameRatio: Math.round(drawnFrames / 3) / 100, exactDrawnFps: drawnFrames / 5 };
+    assert.equal(gateScenario(scenario, 'gpu').verdict, verdict, `${drawnFrames} of 300 frames`);
+  }
+});
+
+test('a masked renderer is no hardware GPU', () => {
+  const renderer = 'ANGLE (NVIDIA, Vulkan 1.3)';
+  assert.equal(rendererHardware({ webgl2: true, masked: false, renderer }), 'gpu');
+  assert.equal(rendererHardware({ webgl2: true, masked: true, renderer: 'WebKit WebGL' }), 'none');
+  assert.equal(rendererHardware({ webgl2: true, masked: false, renderer: 'SwiftShader' }), 'software');
+  assert.equal(rendererHardware({ webgl2: false, renderer: null }), 'none');
 });
 
 test('unqualified samples and scenarios without a documented target are classified, not judged', () => {

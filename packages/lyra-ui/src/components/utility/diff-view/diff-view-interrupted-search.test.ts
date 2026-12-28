@@ -25,6 +25,25 @@ describe('lr-diff-view searches that are interrupted', () => {
     expect(await settled.search('needle')).to.equal(1);
   });
 
+  it('ends at the newer of a search and an anchor jump', async () => {
+    const shows = (el: LyraDiffView, text: string): boolean =>
+      [...el.shadowRoot!.querySelectorAll('[part~="line"]')].some((line) => line.textContent!.includes(text));
+    const jump = await large();
+    const searched = jump.search('needle');
+    const jumped = jump.scrollToAnchor({ kind: 'line-range', start: 1200 });
+    expect(await jumped).to.equal(true);
+    expect(await searched).to.equal(1);
+    await new Promise((resolve) => { setTimeout(resolve, 150); });
+    expect([shows(jump, 'line 1199'), shows(jump, 'needle')]).to.deep.equal([true, false]);
+
+    const search = await large();
+    const older = search.scrollToAnchor({ kind: 'line-range', start: 1200 });
+    expect(await search.search('needle')).to.equal(1);
+    await older;
+    await new Promise((resolve) => { setTimeout(resolve, 150); });
+    expect(shows(search, 'needle')).to.equal(true);
+  });
+
   it('resolves only the newest of two overlapping searches', async () => {
     const el = await large();
     const first = el.search('needle');

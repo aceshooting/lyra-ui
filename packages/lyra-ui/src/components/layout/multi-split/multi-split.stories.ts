@@ -221,8 +221,7 @@ export const ResponsiveCollapse: Story = {
         releases its gutter and line so the main content fills the whole
         width (the rail keeps its divider). The sidebar's own content is
         expected to adapt itself to the clamped width (e.g. via its own
-        container query); this demo just swaps in a shorter label to keep it
-        legible at rail width.
+        container query); this demo just clips its label.
       </p>
       <lr-multi-split
         collapse="start"
@@ -391,9 +390,10 @@ export const ResponsiveOrientation: Story = {
       >
         The same breakpoint authored as a CSS length
         (<code>orientation-breakpoint="31.25rem"</code>) — identical crossing
-        width at the default 16px root font size, but it now tracks the root
-        font size the way a sibling
-        <code>@media (max-width: 31.25rem)</code> rule does. Try it: run
+        width at the default 16px root font size, but it tracks the root
+        font size like a <code>@container</code> query (a <code>@media</code>
+        rule does not; <code>orientation-breakpoint-basis="viewport"</code>
+        matches one). Try it: run
         <code>document.documentElement.style.fontSize = '32px'</code> in the
         console and this split stacks at twice the width, while the
         <code>500</code> one above doesn't move. <code>px</code>/<code>em</code>

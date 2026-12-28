@@ -13,7 +13,7 @@ import { boundedAccessibleContext, contextualActionName, normalizeLabel } from '
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { styles } from './source-card.styles.js';
 import { bdi } from '../../../internal/bidi.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -109,7 +109,7 @@ class LyraSourceCardBase extends LyraElement<LyraSourceCardEventMap> {}
  * // and highlight the matching card -- this component needs no extra API
  * // surface for that, only its existing source-id to be targeted by:
  * document.addEventListener('lr-citation-activate', (e) => {
- *   const card = document.querySelector(`lr-source-card[source-id="${e.detail.sourceId}"]`);
+ *   const card = [...document.querySelectorAll('lr-source-card')].find((c) => c.sourceId === e.detail.sourceId);
  *   card?.scrollIntoView({ block: 'center' });
  *   card?.classList.add('is-highlighted'); // consumer-defined CSS, e.g. a brief background flash
  *   setTimeout(() => card?.classList.remove('is-highlighted'), 2000);
@@ -153,10 +153,10 @@ export class LyraSourceCard extends LyraSourceCardBase {
   /** Optional page reference, e.g. `12` or `"iv"` — rendered as-is (never
    *  parsed/validated as a number), so a non-numeric page label works too. A blank string or a
    *  non-finite number adds no page reference. */
-  @property() page?: string | number;
+  @property({ converter: optionalStringConverter }) page?: string | number;
 
   /** Optional URL, echoed back (unopened) in `lr-open`'s detail. */
-  @property() href?: string;
+  @property({ converter: optionalStringConverter }) href?: string;
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the root padding

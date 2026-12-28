@@ -18,6 +18,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::{self, TurnInput};
+use crate::claims::Claim;
 use crate::connector::BoxFuture;
 use crate::dashboard::{CandidateTool, TurnDashboards};
 use crate::docs::DocsTool;
@@ -58,6 +59,8 @@ pub(crate) struct ChatRequest {
     pub history: Vec<Message>,
     pub view_context: Option<String>,
     pub revision: u64,
+    /// The claim on a stateful conversation; every store call of the turn holds it too.
+    pub claim: Option<Arc<Claim>>,
     /// Whether the conversation starts with this turn.
     pub is_new: bool,
     /// Size of the smallest next request with the same members and no history.
@@ -180,6 +183,8 @@ pub(crate) async fn parse(
         Some(Json::String(id)) if is_id(id) => id.clone(),
         Some(_) => return Err(bad()),
     };
+    // Before the transcript is loaded: a turn that still runs would save over what this one adds.
+    let claim = inner.claim(&conversation_id, owner).await?;
     let stored = match (&settings.transcripts, body.contains_key("conversationId")) {
         (Some(store), true) => {
             let store = Arc::clone(store);
@@ -262,6 +267,7 @@ pub(crate) async fn parse(
         history: messages,
         view_context: view.map(|v| v.text),
         revision,
+        claim,
         is_new,
         envelope_bytes,
     })
@@ -555,13 +561,17 @@ async fn run(
         let transcripts = Arc::clone(transcripts);
         let id = chat.body.conversation_id.clone();
         let owned = extras.owner.clone();
+        let claim = chat.claim.clone();
         let saved = run_blocking_store(move || {
+            let _claim = claim;
             transcripts.save(&id, Transcript::default(), owned.as_deref())
         })
         .await;
         if saved.is_err() {
             // A new id, as this empty save may still arrive and would replace the finished conversation.
-            chat.body.conversation_id = uuid::Uuid::new_v4().to_string();
+            let id = uuid::Uuid::new_v4().to_string();
+            chat.claim = inner.claim(&id, owner).await.ok().flatten();
+            chat.body.conversation_id = id;
         }
     }
     emit(WireEvent::Start {
@@ -663,10 +673,12 @@ async fn run(
         let transcripts = Arc::clone(transcripts);
         let id = chat.body.conversation_id.clone();
         let owned = extras.owner.clone();
-        if run_blocking_store(move || transcripts.save(&id, transcript, owned.as_deref()))
-            .await
-            .is_err()
-        {
+        let claim = chat.claim.clone();
+        let saved = run_blocking_store(move || {
+            let _claim = claim;
+            transcripts.save(&id, transcript, owned.as_deref())
+        });
+        if saved.await.is_err() {
             error = Some(ErrorCode::Failed);
         }
     }
@@ -729,14 +741,19 @@ async fn run(
                 Some(record) => {
                     let store = Arc::clone(store);
                     let owner = extras.owner.clone();
-                    run_blocking_store(move || store.append(&record, owner.as_deref()))
-                        .await
-                        .is_ok()
+                    let claim = chat.claim.clone();
+                    let stored = run_blocking_store(move || {
+                        let _claim = claim;
+                        store.append(&record, owner.as_deref())
+                    });
+                    stored.await.is_ok()
                 }
             };
             Some(persisted)
         }
     };
+    // The next turn may start as soon as the client reads `done`.
+    chat.claim = None;
     if error.is_none() {
         emit(done(saved)).await;
     }

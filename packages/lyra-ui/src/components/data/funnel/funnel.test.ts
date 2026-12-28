@@ -475,6 +475,12 @@ describe('.strings overrides (every localize() key)', () => {
     el.stages = Array.from({ length: 10_001 }, (_unused, index) => (index === 0 ? { label: 'Head', value: 1 } : null)) as never;
     await el.updateComplete;
     expect(text(part(el, 'limit'))).to.match(/^ADMIT-MARKER \S+\/\S+$/);
+    const sparse: LyraFunnelStage[] = [];
+    sparse[10_000] = { label: 'Checkout', value: 1 };
+    el.stages = sparse;
+    await el.updateComplete;
+    expect(text(part(el, 'empty'))).to.equal('EMPTY-MARKER');
+    expect(text(part(el, 'limit'))).to.match(/^ADMIT-MARKER \S+\/\S+$/);
   });
 });
 

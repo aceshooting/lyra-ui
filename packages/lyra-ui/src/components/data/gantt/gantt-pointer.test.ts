@@ -470,3 +470,24 @@ describe('<lr-gantt> pointer', () => {
     }
   });
 });
+
+for (const [name, change] of [
+  ['editing ends', (el: LyraGantt) => { el.editable = false; }],
+  ['the view changes', (el: LyraGantt) => { el.view = 'resources'; }],
+] as const) {
+  it(`drops a press that has not moved yet when ${name}`, async () => {
+    const el = await mountGantt(editable());
+    let requests = 0;
+    el.addEventListener('lr-task-move-request', () => { requests++; });
+    const point = center(bar(el, 'spec')!);
+    pointer(bar(el, 'spec')!, 'pointerdown', point.x, point.y);
+    change(el);
+    await el.updateComplete;
+    const x = point.x + Math.round(unitPx(el) * 2);
+    pointer(bar(el, 'spec')!, 'pointermove', x, point.y);
+    await el.updateComplete;
+    expect(bar(el, 'spec')!.dataset['preview']).to.not.equal('true');
+    pointer(bar(el, 'spec')!, 'pointerup', x, point.y);
+    expect(requests).to.equal(0);
+  });
+}

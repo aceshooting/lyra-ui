@@ -5,6 +5,7 @@ import {
 } from './markdown-fence.js';
 import { Slugger } from '../../../internal/slugger.js';
 import { extendsText, ownText } from '../../../internal/text-prefix.js';
+import { normalizeMarkdownLeadingTabs } from './markdown-shared.js';
 import type { MarkdownParserCapabilities, MarkdownLexicalState, MarkdownDefinition, MarkdownLexToken, MarkdownHeadingItem, PendingHighlight } from './markdown-shared.js';
 
 const MARKDOWN_PROGRESSIVE_GROUP_TARGET = 2048;
@@ -807,6 +808,23 @@ export class MarkdownProgressiveSession {
       this.lastPreview = { source: ownedSource, start: this.committedEnd, links: this.definitions, result };
       return result;
     } catch { return undefined; }
+  }
+
+  /** Reads the still open fence that shows `code` with the tabs it was written with. A line whose
+   *  expansion differs, for example because the fence is indented, keeps the shown spaces. */
+  openFenceSource(code: string): () => string {
+    const { source } = this;
+    const start = this.normalized.rawOffset(this.committedEnd);
+    const { tabSize } = this.options;
+    return () => {
+      const lines = source.slice(start).split(/\r\n?|\n/).slice(1);
+      return code.split('\n').map((line, index) => {
+        let raw = lines[index] ?? line;
+        // An indented fence takes up to three spaces off each line.
+        for (let cut = 0; cut < 3 && raw[0] === ' ' && normalizeMarkdownLeadingTabs(raw, tabSize) !== line; cut++) raw = raw.slice(1);
+        return normalizeMarkdownLeadingTabs(raw, tabSize) === line ? raw : line;
+      }).join('\n');
+    };
   }
 
   get tail(): MarkdownTail | null {

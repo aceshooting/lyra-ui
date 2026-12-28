@@ -247,9 +247,9 @@ export const styles = css`
     }
   }
 
-  ${forcedColorsPart("[part~='row'][data-active], [part~='source-row'][data-active]")}
+  ${forcedColorsPart("[part~='row'][data-active]")}
   @media (forced-colors: active) {
-    :is([part~='row'], [part~='source-row'])[data-active]
+    :is([part~='row'], [part~='source-row']:where(:not([aria-disabled='true'])))[data-active]
       :is([part='name'], [part='status-text'], [part='duration']) {
       color: HighlightText;
     }

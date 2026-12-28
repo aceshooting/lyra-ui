@@ -230,8 +230,9 @@ export class LiteChartModel {
   }
 
   /** Resolves one finite `(x, y)` scatter observation from `series.points` or `series.data`. */
-  scatterPointAt(datasetIndex: number, index: number): LyraLiteChartPoint | undefined {
-    const series = this.datasets[datasetIndex];
+  scatterPointAt(
+    datasetIndex: number, index: number, series = this.datasets[datasetIndex], labels = this.labels,
+  ): LyraLiteChartPoint | undefined {
     if (!series) return undefined;
     if (Array.isArray(series.points)) {
       const entry = series.points[index];
@@ -241,7 +242,7 @@ export class LiteChartModel {
     }
     const y = series.data[index];
     if (typeof y !== 'number' || !Number.isFinite(y)) return undefined;
-    const rawLabel = this.labels[index];
+    const rawLabel: unknown = labels[index];
     const parsed = typeof rawLabel === 'number'
       ? rawLabel
       : typeof rawLabel === 'string' && rawLabel.trim() !== ''
@@ -342,7 +343,7 @@ export class LiteChartModel {
   /** The resolved `defaultWindow`; `null` when it is unset, invalid or covers every category. */
   defaultZoomWindow(count = this.recordCount()): ZoomSpan | null {
     const value: unknown = this.host.defaultWindow;
-    if (!value || typeof value !== 'object' || count < 2 || this.polar || this.prepared?.kind === 'series') return null;
+    if (!value || typeof value !== 'object' || count < 2 || this.polar || this.type === 'scatter' || this.prepared?.kind === 'series') return null;
     let span: ZoomSpan | null;
     if ('last' in value) {
       const last = Math.trunc(finiteRange(Number((value as LyraLiteChartLastWindow).last), 0, 0, Number.MAX_SAFE_INTEGER));

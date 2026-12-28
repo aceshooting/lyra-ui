@@ -81,7 +81,7 @@ type CopyStatus = 'rest' | 'success' | 'error';
  *  payload, and (with `white-space: pre-wrap`) renders a spurious blank line after each row -- and
  *  collapses a lone-CR (classic-Mac) document into a single giant line. Used at BOTH the diff and
  *  the shiki-tokenize call sites so their line counts stay in lockstep. */
-const splitLines = (text: string): string[] => (text === '' ? [] : splitTextLines(text));
+const splitLines = (text: string, limit?: number): string[] => (text === '' ? [] : splitTextLines(text, limit));
 
 // Line count alone does not bound Hirschberg's O(k*l) work over the lines between the common head
 // and tail, or the strings handed to the highlighter. These ceilings apply even when maxLines is
@@ -90,6 +90,8 @@ const MAX_DIFF_RENDERED_LINES = 10_000;
 const MAX_DIFF_CHARACTERS = 1_000_000;
 const MAX_DIFF_COMPARISONS = 4_000_000;
 const DIFF_VIRTUAL_THRESHOLD = 200;
+/** As tall as a highlight action, for the line beside one in a split diff. */
+const HIGHLIGHT_SPACE = html`<span class="line-highlight-space" aria-hidden="true"></span>`;
 
 type DiffVirtualUnifiedRow =
   | { readonly kind: 'fold'; readonly count: number; readonly key: string }
@@ -177,7 +179,7 @@ const DIFF_VIEW_LAYOUT = literalSetConverter<LyraDiffViewLayout>(
 class LyraDiffViewBase extends LyraElement<LyraDiffViewEventMap> {}
 
 /**
- * `<lr-diff-view>` — a real two-string line diff (Hirschberg LCS alignment), rendered as
+ * `<lr-diff-view>` — a real two-string line diff (Myers' algorithm in linear space), rendered as
  * interleaved unified-diff output -- not diff-flavored syntax highlighting over an
  * already-formatted string (`lr-code-block`'s `language="diff"` only lexically colors a string
  * the consumer already unified-diffed; it has no two-string-compare entry point). First-party
@@ -222,12 +224,15 @@ class LyraDiffViewBase extends LyraElement<LyraDiffViewEventMap> {}
  *   `data-match`/`data-active-match` while a search result covers it, and `data-highlight`
  *   (the resolved tone, default `accent`) plus `data-active-highlight` while a `highlights` entry
  *   covers it. An added or removed line wraps its text in `<ins>`/`<del>`.
+ * @csspart inline-add - The words that a changed line adds.
+ * @csspart inline-remove - The words that a changed line loses.
  * @csspart line-highlight-action - The focusable button a resolved `highlights` entry adds to the
  *   line it first covers; emits `lr-highlight-activate`.
  * @csspart copy-button - The copy affordance, only rendered while `copyable`; pinned to the top
  *   while the view scrolls.
  * @csspart limit - The localized render-limit fallback or syntax-highlighting limit notice.
- * @csspart side - One column in `layout="split"` (`data-side="old"|"new"`).
+ * @csspart side - One column in `layout="split"` (`data-side="old"|"new"`). While only the lines near
+ *   the visible area are mounted, one cell of a row instead, so there are two in every row.
  * @cssprop [--lr-diff-view-max-height=none] - Cap on `[part="base"]`'s block size, past which the
  *   view scrolls internally. The `maxHeight` property sets this token inline on `[part="base"]`.
  * @cssprop [--lr-diff-view-font=var(--lr-font-mono)] - Font family used for the diff lines.
@@ -508,7 +513,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  after each render (a layout switch or a longer line can change overflow without a resize). */
   private readonly scrollRegions = trackScrollRegions(this, () => {
     const name = hostAriaLabel(this) ?? this.localize('diffViewLabel');
-    return Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="base"], [part="side"]'), (el) => ({
+    return Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="base"], [part="side"]:not(.split-virtual-cell)'), (el) => ({
       el,
       name: el.matches('[part="base"]') ? name : undefined,
     }));
@@ -552,16 +557,16 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       this.resetCopyFeedback();
     }
     if (changed.has('oldText') || changed.has('newText') || changed.has('maxLines')) {
-      const oldLines = splitLines(this.oldTextSnapshot);
-      const newLines = splitLines(this.newTextSnapshot);
-      const maxLines =
-        this.maxLines === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY : finiteCount(this.maxLines, 5000);
-      const characterCount = this.oldTextSnapshot.length + this.newTextSnapshot.length;
-      const exceedsInputLimit =
-        oldLines.length > maxLines ||
-        newLines.length > maxLines ||
-        characterCount > MAX_DIFF_CHARACTERS;
-      const computed = exceedsInputLimit
+      const maxLines = Math.min(
+        this.maxLines === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY : finiteCount(this.maxLines, 5000),
+        // Every line of either side takes at least one rendered line.
+        MAX_DIFF_RENDERED_LINES,
+      );
+      // Oversized text is refused before it is split, and a split stops one line past the limit.
+      const tooLong = this.oldTextSnapshot.length + this.newTextSnapshot.length > MAX_DIFF_CHARACTERS;
+      const oldLines = tooLong ? [] : splitLines(this.oldTextSnapshot, maxLines + 1);
+      const newLines = tooLong || oldLines.length > maxLines ? [] : splitLines(this.newTextSnapshot, maxLines + 1);
+      const computed = tooLong || oldLines.length > maxLines || newLines.length > maxLines
         ? null
         : computeLineDiffBounded(oldLines, newLines, MAX_DIFF_COMPARISONS);
       if (computed === null || computed.length > MAX_DIFF_RENDERED_LINES) {
@@ -898,7 +903,9 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const range = readLineRangeAnchor(anchor, this.diffOps.length);
     if (!range) return false;
     // A highlight's multi-line range paints through every fold it spans, not only the first.
-    return this.scrollOpIndexIntoView(range.start, this.scrollAuthority(), range.end);
+    const generation = this.anchorGeneration;
+    const ownsSource = this.scrollAuthority();
+    return this.scrollOpIndexIntoView(range.start, () => ownsSource() && this.claimForAnchor(generation), range.end);
   }
 
   /** Host-supplied `highlights` resolved against `this.diffOps`, keyed by the covered op. A
@@ -1026,6 +1033,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  `0`. Inspect `lr-search-change.matchCountExact` to distinguish an exact total from a lower
    *  bound once a resource ceiling is reached. A superseded search resolves `0`. */
   async search(query: string): Promise<number> {
+    const mark = this.anchorMark();
     const generation = ++this.searchGeneration;
     const ownsSource = this.scrollAuthority();
     const isCurrent = (): boolean => generation === this.searchGeneration && ownsSource();
@@ -1037,7 +1045,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const count = this.searchMatches.length;
     this.emitSearchChange();
     if (!isCurrent()) return 0;
-    if (active && !(await this.scrollOpIndexIntoView(active.opIndex, isCurrent))) return 0;
+    // A newer anchor jump keeps its position; the search itself still counts.
+    if (active && !(await this.scrollOpIndexIntoView(active.opIndex, () => isCurrent() && this.claimFromAnchors(mark))) && !isCurrent()) return 0;
     return count;
   }
 
@@ -1046,6 +1055,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  shape the shared `LyraTextViewerTarget` search contract declares. */
   async searchNext(): Promise<boolean> {
     if (!this.searchMatches.length) return false;
+    const mark = this.anchorMark();
     const generation = ++this.searchGeneration;
     const ownsSource = this.scrollAuthority();
     const isCurrent = (): boolean => generation === this.searchGeneration && ownsSource();
@@ -1053,13 +1063,14 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const active = this.searchMatches[this.searchActiveIndex]!;
     this.emitSearchChange();
     if (!isCurrent()) return false;
-    return this.scrollOpIndexIntoView(active.opIndex, isCurrent);
+    return this.scrollOpIndexIntoView(active.opIndex, () => isCurrent() && this.claimFromAnchors(mark));
   }
 
   /** Moves to the previous match, wrapping to the last before the first. Resolves `true` once the
    *  active match moved, `false` when there are no matches or navigation is superseded. */
   async searchPrevious(): Promise<boolean> {
     if (!this.searchMatches.length) return false;
+    const mark = this.anchorMark();
     const generation = ++this.searchGeneration;
     const ownsSource = this.scrollAuthority();
     const isCurrent = (): boolean => generation === this.searchGeneration && ownsSource();
@@ -1067,7 +1078,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const active = this.searchMatches[this.searchActiveIndex]!;
     this.emitSearchChange();
     if (!isCurrent()) return false;
-    return this.scrollOpIndexIntoView(active.opIndex, isCurrent);
+    return this.scrollOpIndexIntoView(active.opIndex, () => isCurrent() && this.claimFromAnchors(mark));
   }
 
   /** Clears the query, matches, and active index, and resets `lr-search-change` to a
@@ -1151,11 +1162,23 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
 
   private readonly renderSplitVirtualRow = (row: DiffVirtualSplitRow): TemplateResult => {
     if (row.kind === 'fold') {
-      return html`<div class="split-virtual-row"><div class="split-virtual-cell">${this.foldMarker(row.count)}</div><div class="split-virtual-cell">${this.foldMarker(row.count)}</div></div>`;
+      return this.splitVirtualRow(this.foldMarker(row.count), this.foldMarker(row.count));
     }
     const context = this.currentLineContext!;
-    return html`<div class="split-virtual-row"><div class="split-virtual-cell">${this.renderSplitCell(row.left, row.leftLineIndex, this.highlightedOldLines, context)}</div><div class="split-virtual-cell">${this.renderSplitCell(row.right, row.rightLineIndex, this.highlightedNewLines, context, row.right?.type !== 'equal')}</div></div>`;
+    return this.splitVirtualRow(
+      this.renderSplitCell(row.left, row.leftLineIndex, this.highlightedOldLines, context),
+      this.renderSplitCell(row.right, row.rightLineIndex, this.highlightedNewLines, context, row.right?.type !== 'equal'),
+    );
   };
+
+  /** Rows are mounted one by one here, so each cell names its side; a group is no landmark. */
+  private splitVirtualRow(left: TemplateResult, right: TemplateResult): TemplateResult {
+    return html`<div class="split-virtual-row"><div
+      class="split-virtual-cell" part="side" data-side="old" role="group" aria-label=${this.localize('diffViewOldLabel')}
+    >${left}</div><div
+      class="split-virtual-cell" part="side" data-side="new" role="group" aria-label=${this.localize('diffViewNewLabel')}
+    >${right}</div></div>`;
+  }
 
   private inlineSegmentsFor(op: LyraDiffOp): readonly LyraInlineDiffSegment[] | null {
     if (op.type === 'equal') return null;
@@ -1186,6 +1209,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     content: unknown,
     context: ReturnType<LyraDiffView['lineRenderContext']>,
     allowAction = true,
+    reserveAction = false,
   ): TemplateResult {
     const index = this.opIndexMap.get(op);
     const isMatch = index !== undefined && context.matchedOpIndexes.has(index);
@@ -1215,7 +1239,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
             this.activateHighlight(owner);
           }}
         >${owner.label || ownerLabel}</button>`
-      : nothing}</div>`;
+      : reserveAction ? HIGHLIGHT_SPACE : nothing}</div>`;
   }
 
   // Tracks each op's index within the *original* per-source-line `oldText`/`newText` arrays --
@@ -1442,6 +1466,10 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     this.virtualRowIndexByOpIndex = undefined;
     this.lastRenderedVirtualSource = undefined;
     this.pendingVirtualRowRefresh = false;
+    const ownsAction = (op: LyraDiffOp | null): boolean => {
+      const highlight = op ? context.perOp.get(op) : undefined;
+      return highlight !== undefined && context.owners.get(highlight) === op;
+    };
     const leftCells: TemplateResult[] = [];
     const rightCells: TemplateResult[] = [];
     for (const row of splitRows) {
@@ -1456,10 +1484,15 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       }
       const rowHidden = foldOp !== null && !visible.has(foldOp);
       if (!rowHidden) {
-        leftCells.push(this.renderSplitCell(row.left, row.left ? oldCounter : -1, this.highlightedOldLines, context));
         // An unchanged row shows one op in both columns; only its old-side copy owns the action.
+        const newOwns = row.right?.type !== 'equal';
+        const oldAction = ownsAction(row.left);
+        const newAction = newOwns && ownsAction(row.right);
+        leftCells.push(this.renderSplitCell(
+          row.left, row.left ? oldCounter : -1, this.highlightedOldLines, context, true, newAction,
+        ));
         rightCells.push(this.renderSplitCell(
-          row.right, row.right ? newCounter : -1, this.highlightedNewLines, context, row.right?.type !== 'equal',
+          row.right, row.right ? newCounter : -1, this.highlightedNewLines, context, newOwns, oldAction,
         ));
       }
       if (row.left) oldCounter++;
@@ -1488,11 +1521,12 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     highlightedLines: string[] | null,
     context: ReturnType<LyraDiffView['lineRenderContext']>,
     allowAction = true,
+    reserveAction = false,
   ): TemplateResult {
-    if (!op) return html`<div part="line" data-type="empty"></div>`;
+    if (!op) return html`<div part="line" data-type="empty">${reserveAction ? HIGHLIGHT_SPACE : nothing}</div>`;
     const marker = op.type === 'add' ? '+' : op.type === 'remove' ? '-' : ' ';
     const highlighted = highlightedLines?.[lineIndex];
-    return this.renderDiffLine(op, marker, this.renderInlineContent(op, highlighted), context, allowAction);
+    return this.renderDiffLine(op, marker, this.renderInlineContent(op, highlighted), context, allowAction, reserveAction);
   }
 
   override render(): TemplateResult {

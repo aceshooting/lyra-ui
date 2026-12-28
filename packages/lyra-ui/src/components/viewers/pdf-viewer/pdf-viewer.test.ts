@@ -477,6 +477,29 @@ describe("getOutline", () => {
 });
 
 describe('outline peer boundaries', () => {
+  for (const failure of ['throw', 'reject']) {
+    it(`returns an empty outline on peer ${failure} and allows another read`, async () => {
+      const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+      let calls = 0;
+      const doc = { ...fakeDocument(1), getOutline() {
+        if (calls++) return Promise.resolve([{ title: 'Recovered', dest: [0] }]);
+        const error = new Error('Outline unavailable');
+        if (failure === 'throw') throw error;
+        return Promise.reject(error);
+      } };
+      installFakeLoader(el, doc);
+      const restore = stubFetch();
+      try {
+        el.src = 'https://example.test/outline-error.pdf';
+        await waitFor(el, '[part="toolbar"]');
+        const outline = el.getOutline();
+        expect(calls).to.equal(1);
+        expect(await outline).to.deep.equal([]);
+        expect(await el.getOutline()).to.deep.equal([{ title: 'Recovered', page: 1 }]);
+      } finally { restore(); }
+    });
+  }
+
   it('returns an empty outline when the loaded peer omits optional outline support', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
     installFakeLoader(el, fakeDocument(1));
@@ -506,6 +529,7 @@ describe('outline peer boundaries', () => {
         const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
         const pending = deferred<void>();
         const started = deferred<void>();
+        let indexReads = 0;
         const pause = async (current: typeof stage): Promise<void> => {
           if (current === stage) { started.resolve(); await pending.promise; }
         };
@@ -516,7 +540,7 @@ describe('outline peer boundaries', () => {
             return [{ title: 'Old chapter', dest: 'old-destination' }];
           },
           getDestination: async () => { await pause('destination'); return [{ num: 1, gen: 0 }]; },
-          getPageIndex: async () => { await pause('page-index'); return 0; },
+          getPageIndex: async () => { indexReads++; await pause('page-index'); return 0; },
         } as ReturnType<typeof fakeDocument>);
         const restore = stubFetch();
         try {
@@ -535,6 +559,7 @@ describe('outline peer boundaries', () => {
           }
           pending.resolve();
           expect(await oldOutline).to.deep.equal([]);
+          expect(indexReads).to.equal(stage === 'page-index' ? 1 : 0);
           expect(await el.getOutline()).to.deep.equal(action === 'replace' ? [{ title: 'New chapter', page: 2 }] : []);
           expect(el.pageViewerSnapshot.status).to.equal(action === 'replace' ? 'ready' : 'idle');
         } finally { pending.resolve(); restore(); }

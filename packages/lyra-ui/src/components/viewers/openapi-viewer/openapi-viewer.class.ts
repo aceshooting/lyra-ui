@@ -57,8 +57,10 @@ export type {
 export type OpenapiOperationFetcher = LyraOpenapiOperationFetcher;
 /** @deprecated Use {@link LyraOpenapiOperationParameter}. */
 export type OpenapiOperationParameter = LyraOpenapiOperationParameter;
-/** @deprecated Use {@link LyraOpenapiOperationRequest}. */
-export type OpenapiOperationRequest = LyraOpenapiOperationRequest;
+export type {
+  /** @deprecated Use {@link LyraOpenapiOperationRequest}. */
+  LyraOpenapiOperationRequest as OpenapiOperationRequest,
+};
 
 export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 
@@ -326,7 +328,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   /** Focuses the search field, for example from an application shortcut. Does nothing while no
    *  operation is available. */
   focusSearch(options?: FocusOptions): void {
-    this.renderRoot.querySelector<HTMLElement>('[part="search-input"]')?.focus(options);
+    this.renderRoot?.querySelector<HTMLElement>('[part="search-input"]')?.focus(options);
   }
 
   /** Expands an operation, or none, dropping everything entered or shown for the previous one. */
@@ -594,44 +596,42 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     });
   }
 
-  private async submitOperation(event: SubmitEvent, item: Operation, detail: ResolvedOperationDetail): Promise<void> {
-    event.preventDefault();
-    const handler = this.operationFetcher;
-    if (!handler || this.tryIt.running || this.selected !== operationKey(item) || !this.isConnected) return;
-    const form = event.currentTarget as HTMLFormElement;
-    const view = this.ownerView();
-    const { spec, src } = this;
-    await this.tryIt.submit({
-      form,
-      handler,
-      item,
-      operationId: stringField(item.operation['operationId']),
-      detail,
-      mediaType: this.bodyType,
-      maxBodyLength: this.bodyLimit,
-      maxResponseBytes: finiteInteger(this.maxResponseBytes, DEFAULT_MAX_RESPONSE_BYTES, 1, MAX_RESPONSE_BYTES_CEILING),
-      invalidJsonMessage: this.localize('invalidJson'),
-      view,
-      onFocusInForm: () => {
-        if (this.focusInForm(form)) this.actionFocus = true;
-      },
-      isCurrent: () => this.operationFetcher === handler && this.isConnected && this.spec === spec && (spec !== undefined || this.src === src),
-    });
-  }
-
   private get bodyLimit(): number {
     return finiteInteger(this.maxBodyLength, DEFAULT_MAX_BODY_LENGTH, 1, MAX_BODY_LENGTH_CEILING);
   }
 
   private executionForm(item: Operation, detail: ResolvedOperationDetail) {
-    if (!this.operationFetcher) return nothing;
+    const { operationFetcher: handler, reference, spec, src } = this;
+    if (!handler) return nothing;
+    const isCurrent = () => this.isConnected && this.operationFetcher === handler && this.reference === reference
+      && this.spec === spec && (spec !== undefined || this.src === src) && this.selected === operationKey(item);
     return this.tryIt.render(this.context, {
       detail,
       mediaType: this.bodyType,
       maxBodyLength: this.bodyLimit,
       indentJson: this.indentJson,
       outcome: this.tryIt.outcome,
-      onSubmit: event => { void this.submitOperation(event, item, detail); },
+      onSubmit: event => {
+        event.preventDefault();
+        if (this.tryIt.running || !isCurrent()) return;
+        const form = event.currentTarget as HTMLFormElement;
+        void this.tryIt.submit({
+          form,
+          handler,
+          item,
+          operationId: stringField(item.operation['operationId']),
+          detail,
+          mediaType: this.bodyType,
+          maxBodyLength: this.bodyLimit,
+          maxResponseBytes: finiteInteger(this.maxResponseBytes, DEFAULT_MAX_RESPONSE_BYTES, 1, MAX_RESPONSE_BYTES_CEILING),
+          invalidJsonMessage: this.localize('invalidJson'),
+          view: this.ownerView(),
+          onFocusInForm: () => {
+            if (this.focusInForm(form)) this.actionFocus = true;
+          },
+          isCurrent,
+        });
+      },
       onMediaType: type => { this.bodyType = type; },
       onCancel: event => {
         if (this.focusInForm(event.currentTarget as Element)) this.actionFocus = true;

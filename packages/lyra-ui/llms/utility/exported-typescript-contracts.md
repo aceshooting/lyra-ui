@@ -15,7 +15,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.
   `buildCsv(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[], options?: LyraBuildCsvOptions): string`
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.
-  `downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, ownerDocument?: Document): void`
+  `downloadBlob(content: string | ArrayBuffer | ArrayBufferView<ArrayBuffer> | Blob, filename: string, mime?: string, ownerDocument?: Document, options?: { readonly revokeDelayMs?: number | undefined }): void`
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.
   `escapeCsvField(value: unknown): string`
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.

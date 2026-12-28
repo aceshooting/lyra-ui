@@ -22,7 +22,7 @@ export type { GitStatus } from '../../../internal/git-status.js';
 import type { LyraTree, LyraTreeNodeData, TreeBadge } from '../tree/tree.class.js';
 import type { LyraTreeItem } from '../tree/tree-item.class.js';
 import { TREE_ATTACHED_ITEM } from '../../../internal/tree-attached-item.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_fileTreeDiffSummary, LYRA_DEFAULT_fileTreeLabel } from '../../../internal/default-strings/data.generated.js';
@@ -457,7 +457,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
 
   /** Accessible-name override for the internal `<lr-tree>`; falls back to the localized default
    *  when unset. An explicitly empty string renders as an empty label rather than falling back. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   private nodesByPath = new Map<string, FileTreeNode>();
   private parentPathByPath = new Map<string, string>();

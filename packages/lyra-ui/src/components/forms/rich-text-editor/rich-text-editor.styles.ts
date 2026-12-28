@@ -314,6 +314,8 @@ export const styles: CSSResultGroup = [
     [part='content'] :where(li[data-checked='true'] > .lr-task-checkbox)::after {
       content: '';
       position: absolute;
+      /* The tick has the same shape in a right-to-left item. */
+      direction: ltr;
       inset-inline-start: 30%;
       inset-block-start: 14%;
       inline-size: 28%;
@@ -365,6 +367,21 @@ export const styles: CSSResultGroup = [
       :host(:where(:not(:disabled))) [part='content'] li[data-checked='true'] > .lr-task-checkbox::after {
         border-inline-end-color: HighlightText;
         border-block-end-color: HighlightText;
+      }
+      :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:hover {
+        outline: var(--lr-border-width-thin) solid Highlight;
+        outline-offset: var(--lr-border-width-thin);
+      }
+      :host(:where(:not(:disabled):not([readonly]))) [part='content'] .lr-task-checkbox:active {
+        outline: var(--lr-border-width-medium) double Highlight;
+        outline-offset: var(--lr-border-width-thin);
+      }
+      :host(:disabled) :is([part='content'], [part='fallback']) {
+        color: GrayText;
+        opacity: 1;
+      }
+      :host(:disabled) [part='content'] .lr-task-checkbox {
+        border-color: GrayText;
       }
       :host(:disabled) [part='content'] li[data-checked='true'] > .lr-task-checkbox {
         forced-color-adjust: none;

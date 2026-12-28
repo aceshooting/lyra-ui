@@ -10,7 +10,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
@@ -244,20 +244,20 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
 
   /** Accessible name of the `nav` landmark when no host `aria-label` is set. A blank or
    * whitespace-only string is treated as unset and uses the localized "Navigation". */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Allocation breakpoint: the menu collapses while its content-box inline size is at or below
    * this length. Accepts a bare number or a `px`, `rem` or `em` length, or `auto` to collapse
    * whenever the items no longer fit on one row (with hysteresis; see the class description).
    * Unset or unresolvable means the menu never collapses. */
-  @property({ attribute: 'mobile-breakpoint' }) mobileBreakpoint?: string;
+  @property({ attribute: 'mobile-breakpoint', converter: optionalStringConverter }) mobileBreakpoint?: string;
 
   /** Under an automatic breakpoint, try this compact presentation before collapsing. Unset skips this stage. */
-  @property({ attribute: 'auto-compact' }) autoCompact?: LyraNavigationMenuAutoCompact;
+  @property({ attribute: 'auto-compact', converter: optionalStringConverter }) autoCompact?: LyraNavigationMenuAutoCompact;
 
   /** With an automatic breakpoint, measure a compact actions presentation before or after item
    * compaction. Style action content with :state(actions-compact). Unset keeps full actions. */
-  @property({ attribute: 'auto-compact-actions' }) autoCompactActions?: LyraNavigationMenuAutoCompactActions;
+  @property({ attribute: 'auto-compact-actions', converter: optionalStringConverter }) autoCompactActions?: LyraNavigationMenuAutoCompactActions;
 
 
   private _expanded = false;

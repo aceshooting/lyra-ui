@@ -68,3 +68,17 @@ it('contains lr-scroll from its composed scroller so it does not leak onto the h
   scroller.dispatchEvent(new CustomEvent('lr-scroll', { detail: { atStart: true, atEnd: true }, bubbles: true, composed: true }));
   expect(leaked).to.equal(0);
 });
+
+it('discloses a valid entry dropped behind an entirely invalid prefix', async () => {
+  expectDevWarning(collectionTruncationWarningKey('lr-path-strip', 'path'));
+  const path = [
+    ...Array.from({ length: 10_000 }, () => ({ kind: 'edge', relation: ' ' }) as LyraPathElement),
+    { kind: 'node', node: { id: 'tail' } } as LyraPathElement,
+  ];
+  const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${path}></lr-path-strip>`);
+  const limit = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent;
+  expect(limit()).to.equal('Showing 0 of 1 graph items.');
+  el.path = [];
+  await el.updateComplete;
+  expect(limit()).to.equal(undefined);
+});

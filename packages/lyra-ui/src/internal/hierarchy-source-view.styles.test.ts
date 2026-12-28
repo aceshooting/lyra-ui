@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { setForcedColors } from '../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
+import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../test/wtr-mouse.js';
 import { hierarchySourceStyles } from './hierarchy-source-view.styles.js';
 
@@ -88,6 +89,41 @@ describe('hierarchySourceStyles', () => {
       await sendMouse({ type: 'up' });
     } finally {
       await resetMouse();
+    }
+  });
+
+  it('gives current rows the selected fill, disabled ones gray text and every pointer state a visible outline in forced colors', async function () {
+    const root = await fixture<HTMLDivElement>(html`<div style=${`${TOKENS}; --lr-border-width-medium: 2px; --lr-focus-ring-width: 3px; --lr-focus-ring-color: Highlight; --lr-focus-ring-offset: 0px`}>
+      <style>${hierarchySourceStyles.cssText}</style>
+      <div part="source-row" id="plain" aria-selected="false" aria-disabled="false" style="--source-depth: 0"><button part="source-toggle" type="button">+</button></div>
+      <div part="source-row" id="current" data-active aria-selected="false" aria-disabled="false" style="--source-depth: 0"><button part="source-toggle" type="button">+</button></div>
+      <div part="source-row" id="off" tabindex="-1" data-active aria-selected="false" aria-disabled="true" style="--source-depth: 0"></div>
+      <span id="probe" style="forced-color-adjust: none; color: GrayText; background: Highlight"></span>
+    </div>`);
+    if (!(await enterForcedColors())) this.skip();
+    const style = (selector: string) => getComputedStyle(root.querySelector(selector)!);
+    try {
+      const { color: gray, backgroundColor: fill } = style('#probe');
+      expect(style('#current').backgroundColor).to.equal(fill);
+      expect(style('#off').backgroundColor).to.not.equal(fill);
+      expect([style('#off').color, style('#off').opacity, style('#off').outlineStyle]).to.deep.equal([gray, '1', 'solid']);
+      for (const [selector, behind] of [['#plain [part="source-toggle"]', ''], ['#current [part="source-toggle"]', fill]] as const) {
+        await hoverUntilMatched(root.querySelector<HTMLElement>(selector)!, selector);
+        await waitUntil(() => style(selector).outlineStyle === 'solid', selector);
+        expect(style(selector).outlineColor).to.not.equal(behind);
+        await sendMouse({ type: 'down' });
+        await waitUntil(() => style(selector).outlineStyle === 'double', selector);
+        await sendMouse({ type: 'up' });
+      }
+      expect(style('#plain').outlineStyle).to.equal('none');
+      await focusByKeyboard(root.querySelector<HTMLElement>('#off')!);
+      expect([style('#off').outlineWidth, style('#off').outlineColor], 'a focused disabled row keeps its ring').to.deep.equal(['3px', fill]);
+      const row = root.querySelector<HTMLElement>('#plain')!;
+      await hoverUntilMatched(row, 'the row');
+      await waitUntil(() => style('#plain').outlineStyle === 'solid', 'the row outline');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
     }
   });
 

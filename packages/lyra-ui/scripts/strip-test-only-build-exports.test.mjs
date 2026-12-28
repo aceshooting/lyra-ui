@@ -67,12 +67,13 @@ test('each source is read once, and fixtures are excluded in both separator styl
   write('dist/internal/second.js', 'export const testTwo = 1;\nexport const keep = 1;\n');
   write('dist/internal/second.d.ts', 'export declare const testTwo = 1;\nexport declare const keep = 1;\n');
   write('src/internal/fixtures/probe.ts', 'testOnly(testTwo);\n');
+  write('src/internal/consumer.ts', 'export const value = true;\n');
   const reads = [];
   stripTestOnlyBuildExports(root, { 'internal/example': ['testOnly'], 'internal/second': ['testTwo'] }, (file) => {
     reads.push(file);
     return readFileSync(file, 'utf8');
   });
-  assert.deepEqual(reads.sort(), ['example.ts', 'second.ts'].map((name) => join(root, 'src/internal', name)));
+  assert.deepEqual(reads.sort(), ['consumer.ts', 'example.ts', 'second.ts'].map((name) => join(root, 'src/internal', name)));
   for (const path of ['fixtures/probe.ts', 'internal/fixtures/probe.ts', 'internal\\fixtures\\probe.ts']) {
     assert.equal(isProductionSource(path), false, path);
   }

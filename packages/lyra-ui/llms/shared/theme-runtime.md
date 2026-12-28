@@ -44,14 +44,17 @@ appending its own entry (an application entry may omit `labelKey`). `lr-style-pa
 list, localized, without any wiring:
 
 ```js
-import { LYRA_LOOKS, setLyraStyle } from '@aceshooting/lyra-ui/theme.js';
+import { defineLyraLook, LYRA_LOOKS, setLyraStyle } from '@aceshooting/lyra-ui/theme.js';
 
-const looks = [...LYRA_LOOKS, { id: 'brand', name: 'Brand', optional: true, stylesheet: null }];
-select.options = looks.map(({ id, name }) => ({ value: id, label: name }));
-select.addEventListener('change', () => setLyraStyle({ look: select.value }));
+const brand = defineLyraLook({ id: 'brand', tokens: { '--lr-theme-border-radius-m': '0' } });
+const looks = [...LYRA_LOOKS, { id: 'brand', name: 'Brand' }];
+const select = document.querySelector('select');
+select.append(...looks.map(({ id, name }) => new Option(name, id)));
+select.addEventListener('change', () =>
+  setLyraStyle({ look: select.value === 'brand' ? brand : select.value }));
 ```
 
-A LyraLook is a named token definition. Define an application look with defineLyraLook({ id, tokens }), then pass it as the look choice. A look supplies --lr-theme-* inputs; overrides applies an independent map of those inputs to the document root. Both accept CSS strings or per-mode { light, dark } values. Overrides replace the previous map wholesale; compose them with object spread. Values are validated, trimmed, and deep-frozen. Invalid entries are ignored, and maps are limited to 512 entries.
+A LyraLook is a named token definition. Define an application look with defineLyraLook({ id, tokens }), then pass it as the look choice. A look supplies --lr-theme-* inputs; overrides applies an independent map of those inputs to the document root. Both accept CSS strings or per-mode { light, dark } values. A pair for a spacing (--lr-theme-space-*), control height (--lr-theme-form-control-height-*) or --lr-theme-icon-button-size input follows the mode of the element that carries the look or override, also for the elements inside it; with only one branch, both modes use that value. Overrides replace the previous map wholesale; compose them with object spread. Values are validated, trimmed, and deep-frozen. Invalid entries are ignored, and maps are limited to 512 entries.
 
 The token grammar rejects CSS-wide keywords, control characters, unsafe punctuation, unbalanced
 functions or quotes, and functions outside the documented color and layout set. For resolvable

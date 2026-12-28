@@ -324,3 +324,52 @@ async fn world_bank_clamps_default_start_year_to_1960_and_weather_rejects_rollov
     );
     assert_eq!(weather_http.count(), 0);
 }
+
+#[tokio::test]
+async fn a_qualified_place_is_found_there_or_not_at_all_and_a_missing_condition_is_unknown() {
+    let http = FakeHttp::new(|url| {
+        let place = |country, code, admin, latitude| {
+            json!({ "name": "Place", "country": country, "country_code": code, "admin1": admin,
+                "latitude": latitude, "longitude": 1.0 })
+        };
+        let body = if url.contains("geocoding") {
+            json!({ "results": [
+                place("United Kingdom", "GB", "England", 1.5),
+                place("United States", "US", "California", 2.5),
+                place("Canada", "CA", "Ontario", 3.5),
+            ] })
+        } else {
+            json!({ "current": { "weather_code": null }, "daily": {} })
+        };
+        Ok(HttpResponse::new(200, body.to_string()))
+    });
+    let forecast = async |place: &str| {
+        let input = json!({ "places": [place] });
+        run(Arc::clone(&http), "get_weather_forecast", input).await
+    };
+    // "CA" is the code of Canada before it is the beginning of California.
+    for (place, latitude) in [
+        ("Place", "1.5"),
+        ("Place, UK", "1.5"),
+        ("Place, Canada", "3.5"),
+        ("Place, CA", "3.5"),
+        ("Place, Cali", "2.5"),
+        ("Place, California, USA", "2.5"),
+    ] {
+        let answer = forecast(place).await.unwrap();
+        assert_eq!(answer["places"][0]["current"]["condition"], Json::Null);
+        let asked = http.calls.lock().unwrap().last().unwrap().clone();
+        assert!(
+            asked.contains(&format!("latitude={latitude}&")),
+            "{place}: {asked}"
+        );
+    }
+    for place in ["Place, France", "Place, Ontario, USA"] {
+        assert_eq!(
+            forecast(place).await,
+            Err(ToolError::Guided(format!(
+                "No place found for \"{place}\"."
+            )))
+        );
+    }
+}

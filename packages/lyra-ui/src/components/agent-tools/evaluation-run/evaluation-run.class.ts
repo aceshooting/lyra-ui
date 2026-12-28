@@ -41,7 +41,7 @@ import {
 import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_evaluationRunDetailsLoadError, LYRA_DEFAULT_evaluationRunExampleCancelledAnnounce, LYRA_DEFAULT_evaluationRunExampleCompletedAnnounce, LYRA_DEFAULT_evaluationRunExampleFailedAnnounce, LYRA_DEFAULT_evaluationRunExampleLabel, LYRA_DEFAULT_evaluationRunExampleLimit, LYRA_DEFAULT_evaluationRunExampleStartedAnnounce, LYRA_DEFAULT_evaluationRunExampleWaitingApprovalAnnounce, LYRA_DEFAULT_evaluationRunExampleWaitingInputAnnounce, LYRA_DEFAULT_evaluationRunFailedCount, LYRA_DEFAULT_evaluationRunGroundingHeading, LYRA_DEFAULT_evaluationRunInputHeading, LYRA_DEFAULT_evaluationRunLabel, LYRA_DEFAULT_evaluationRunOutputHeading, LYRA_DEFAULT_evaluationRunProgressLabel, LYRA_DEFAULT_evaluationRunProgressSummary, LYRA_DEFAULT_evaluationRunRunningCount, LYRA_DEFAULT_evaluationRunToolTraceHeading, LYRA_DEFAULT_taskListStepIncompleteAnnounce } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -400,7 +400,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
 
   /** Header label and accessible-name source. Omission localizes "Evaluation run"; any supplied
    *  string, including `''`, is rendered verbatim. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Level of each example's section headings (input, output, grounding, tool trace): `'1'`-`'6'`,
    *  or `'none'` for no heading semantics. */
@@ -602,8 +602,9 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     this.previousStatusById = nextStatusById;
   }
 
+  /** `null` too while the timeline's class is missing: it has no methods to call yet. */
   private exampleTimeline(exampleId: string): LyraToolTimeline | null {
-    return this.renderRoot?.querySelector<LyraToolTimeline>(`[part="tool-trace"][data-example-id="${CSS.escape(exampleId)}"]`) ?? null;
+    return this.renderRoot?.querySelector<LyraToolTimeline>(`[part="tool-trace"][data-example-id="${CSS.escape(exampleId)}"]:defined`) ?? null;
   }
 
   /** Closes the vetoed tool approval of example `exampleId` after the host persisted the decision;

@@ -15,7 +15,7 @@ import {
 } from '../../../internal/safe-url.js';
 import { styles } from './media-card.styles.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { optionalLiteralSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -213,7 +213,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
    *  matching `<lr-image-viewer>`/`<lr-document-preview>`. The `<video>` label is deliberately
    *  outside that carve-out: an empty accessible name would leave an interactive player unnamed
    *  rather than mark it decorative, so an empty `alt` still falls through there. */
-  @property() alt?: string;
+  @property({ converter: optionalStringConverter }) alt?: string;
 
   /** Accessible-name input. A declarative `aria-label` names the host; a property-only assignment
    *  names the internal action when no host label is present. Nested actions otherwise keep a

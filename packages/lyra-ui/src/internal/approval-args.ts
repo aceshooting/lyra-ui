@@ -43,3 +43,16 @@ export function sameApprovalArgs(previous: unknown, next: unknown): boolean {
     return false;
   }
 }
+
+/** What a reviewer is asked to decide: the fields that identify it, then its arguments. */
+export interface ApprovalProposal {
+  readonly identity: readonly unknown[];
+  readonly args?: unknown;
+}
+
+/** Whether two proposals ask the same question. Arguments that cannot be compared count as changed. */
+export function sameProposal(shown: ApprovalProposal, current: ApprovalProposal): boolean {
+  return shown.identity.length === current.identity.length
+    && shown.identity.every((value, index) => Object.is(value, current.identity[index]))
+    && (Object.is(shown.args, current.args) || sameApprovalArgs(shown.args, current.args));
+}

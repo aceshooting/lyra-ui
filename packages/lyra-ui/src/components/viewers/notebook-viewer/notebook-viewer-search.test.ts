@@ -1,6 +1,7 @@
 import { twoFrames } from '../../../../test/frames.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { aTimeout, fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-notebook-viewer.js';
 import type { LyraNotebookViewer } from '../../lr-notebook-viewer.js';
 import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
@@ -309,6 +310,36 @@ describe('output collapsing', () => {
 });
 
 describe('search', () => {
+  for (const replacement of ['inline', 'clear'] as const) {
+    it(`keeps the document assigned by the search reset listener during ${replacement}`, async () => {
+      const el = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer .notebook=${NOTEBOOK}></lr-notebook-viewer>`);
+      expect(await el.search('hi')).to.equal(1);
+      const loads: number[] = [];
+      el.addEventListener('lr-load', event => loads.push(event.detail.cellCount));
+      el.addEventListener('lr-search-change', () => {
+        el.notebook = { nbformat: 4, nbformat_minor: 5, cells: [{ cell_type: 'raw', source: 'Latest' }] };
+      }, { once: true });
+      el.notebook = replacement === 'clear' ? undefined : { ...NOTEBOOK };
+      await el.updateComplete;
+      expect(loads).to.deep.equal([1]);
+      expect(await el.search('Latest')).to.equal(1);
+      await waitUntil(() => rowRoot(el).textContent?.includes('Latest') === true);
+    });
+  }
+
+  it('searches inline runs and decoded references without joining separate blocks', async () => {
+    const notebook = {
+      nbformat: 4, nbformat_minor: 5,
+      cells: [{ cell_type: 'code', source: '', outputs: [
+        { output_type: 'display_data', data: { 'text/html': '<p>Re<strong>venue</strong> &#65;pril</p><p>Caf&eacute;</p>' } },
+        { output_type: 'display_data', data: { 'image/svg+xml': '<svg><text>Ch<tspan>art</tspan> &#x31;</text></svg>' } },
+      ] }],
+    };
+    const el = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer .notebook=${notebook}></lr-notebook-viewer>`);
+    for (const query of ['Revenue April', 'Café', 'Chart 1']) expect(await el.search(query), query).to.equal(1);
+    for (const query of ['#65', 'eacute', 'AprilCafé']) expect(await el.search(query), query).to.equal(0);
+  });
+
   it('search() matches cell source and text outputs, one match per cell', async () => {
     const el = (await fixture(html`<lr-notebook-viewer .notebook=${NOTEBOOK}></lr-notebook-viewer>`)) as LyraNotebookViewer;
     const count = await el.search('hi');
@@ -423,8 +454,15 @@ describe('search', () => {
   it('search() clears matches for a whitespace-only query without matching every cell', async () => {
     const el = (await fixture(html`<lr-notebook-viewer .notebook=${NOTEBOOK}></lr-notebook-viewer>`)) as LyraNotebookViewer;
     await el.search('hi');
+    const changes: unknown[] = [];
+    el.addEventListener('lr-search-change', (event) => { changes.push((event as CustomEvent).detail); });
     const count = await el.search('   ');
     expect(count).to.equal(0);
+    expect(changes).to.deep.equal([{ query: '', matchCount: 0, matchCountExact: true, activeIndex: -1 }]);
+    el.lang = 'en-GB';
+    await el.updateComplete;
+    await aTimeout(20);
+    expect(changes.length, 'a language change does not search again').to.equal(1);
   });
 
   it('searchNext()/searchPrevious() are no-ops without any matches', async () => {
@@ -613,6 +651,25 @@ describe('highlights', () => {
     const cells = [...vlistRoot.querySelectorAll('[part~="cell"]')];
     expect(cells[0]!.getAttribute('part')).to.not.contain('cell-highlight-active');
     expect(cells[1]!.getAttribute('part')).to.contain('cell-highlight-active');
+  });
+
+  it('tells the active highlight from the others in forced colors', async function () {
+    const { el, vlistRoot } = await mountHighlighted();
+    el.highlights = [
+      { id: 'h1', anchor: { kind: 'node-path', path: [0] } },
+      { id: 'h2', anchor: { kind: 'node-path', path: [1] } },
+    ];
+    el.activeHighlightId = 'h2';
+    await el.updateComplete;
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const [other, active] = [...vlistRoot.querySelectorAll('[part~="cell-highlighted"]')]
+        .map((cell) => Number.parseFloat(getComputedStyle(cell).outlineWidth));
+      expect(other).to.be.greaterThan(0);
+      expect(active).to.be.greaterThan(other!);
+    } finally {
+      await setForcedColors('none');
+    }
   });
 
   it('never paints a highlight whose anchor kind this viewer does not resolve', async () => {

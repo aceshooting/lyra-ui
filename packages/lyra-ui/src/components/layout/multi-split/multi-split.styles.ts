@@ -31,7 +31,6 @@ export const styles = css`
     );
     --_lr-multi-split-divider-color: var(--lr-color-border);
     --_lr-multi-split-divider-hover-color: var(--lr-color-brand);
-    --_lr-multi-split-divider-active-color: ${activeFill('var(--lr-color-brand)')};
   }
   .allocation {
     inline-size: 100%;
@@ -176,7 +175,7 @@ export const styles = css`
   [part="divider"]:where(:not([aria-disabled="true"])):active::before {
     background: var(
       --lr-multi-split-divider-active-color,
-      var(--_lr-multi-split-divider-active-color)
+      ${activeFill('var(--_lr-ms-hover)')}
     );
   }
   [part="divider"]:focus-visible {
@@ -191,7 +190,8 @@ export const styles = css`
     cursor: default;
     pointer-events: none;
   }
-  /* Keyed off the host's client-only data-collapse-state plus the divider's own aria-disabled, so
+  /* Keyed off the host's client-only data-collapse-state plus the divider's own marker, never its
+     aria-disabled: a disabled split keeps the lines between its other panes. So
      the server paint (which cannot hide the pane either) keeps today's gutter. At (0,4,0) this
      must stay above every (0,2,0) orientation rule regardless of source order: never flatten any
      part of it with :where(), since out-ranking those sibling rules is the point here. A zero flex
@@ -200,13 +200,13 @@ export const styles = css`
      horizontal still carries a main-axis min-inline-size from the vertical rule. It sets no
      cursor, so it does not interact with the :where() flattening of the orientation rules. The
      divider stays focusable; its focus outline still draws around the zero-size box. */
-  :host([data-collapse-state="floating"]) [part="divider"][aria-disabled="true"] {
+  :host([data-collapse-state="floating"]) [part="divider"][data-beside-collapsed] {
     flex: 0 0 0;
     min-inline-size: 0;
     min-block-size: 0;
   }
   :host([data-collapse-state="floating"])
-    [part="divider"][aria-disabled="true"]::before {
+    [part="divider"][data-beside-collapsed]::before {
     content: none;
   }
   /* The 'floating' overlay card. flex and order stay inline, set by updated() from the live

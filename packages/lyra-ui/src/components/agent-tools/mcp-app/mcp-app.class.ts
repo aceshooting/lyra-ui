@@ -173,7 +173,8 @@ function comparable(value: unknown, budget: { remaining: number }): unknown {
   if (collection) return ['set', ...Array.from(collection.values, visit)];
   const time = getCollectionDateTime(value);
   if (time !== undefined) return ['date', time];
-  if (Array.isArray(value)) return value.map(visit);
+  // Tagged like the others, so that no array equals a collection's tagged form.
+  if (Array.isArray(value)) return ['array', ...value.map(visit)];
   if (!isPlainDataRecord(value)) return value;
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, visit(child)]));
 }

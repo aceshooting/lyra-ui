@@ -7,7 +7,7 @@ import { countCalls, recordScaleMeasurement, renderedNodeCount } from '../../../
 import { aggregateMillionObservations } from '../../../../test/aggregate-observations.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sendKeys } from '@web/test-runner-commands';
-import type { LyraBoxPlotPointDetail } from './box-plot.class.js';
+import type { LyraBoxPlotEventMap } from './box-plot.class.js';
 
 it('reuses forced-color tiles and one surface-token read across repeated series encodings', () => {
   const original = window.matchMedia;
@@ -68,7 +68,7 @@ it('renders complete million-observation group summaries with exact host provena
   await sendKeys({ press: 'End' });
   const activated = oneEvent(el, 'lr-datum-activate');
   await sendKeys({ press: 'Enter' });
-  const event = await activated as CustomEvent<LyraBoxPlotPointDetail & { kind: string }>;
+  const event = await activated as LyraBoxPlotEventMap['lr-datum-activate'];
   expect(event.detail.kind).equal('box');
   expect(event.detail.index).equal(3);
   expect(event.detail.value).deep.equal(complete.groups[3]!.summary);

@@ -39,7 +39,7 @@ for (const field of ['day', 'month', 'year'] as const) {
     expect(label.textContent).to.equal('Custom field');
     viewer.removeAttribute(`${field}-label`);
     await viewer.updateComplete;
-    expect(viewer[`${field}Label`]).to.equal(null);
+    expect(viewer[`${field}Label`]).to.equal(undefined);
     expect(label.textContent).to.equal(`Localized ${field}`);
     viewer.setAttribute(`${field}-label`, '');
     await viewer.updateComplete;

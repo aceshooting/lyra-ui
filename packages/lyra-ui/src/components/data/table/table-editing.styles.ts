@@ -1,22 +1,20 @@
-import { css } from 'lit';
+import { css, unsafeCSS } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { nativeSelectReset } from '../../../internal/data-search-chrome.styles.js';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { activeFill, focusRing, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
+
+// Resolved where they are used, so a value set through ::part() counts there.
+const invalidBorder = css`var(--lr-form-control-invalid-border-color, var(--lr-color-danger))`;
+const hover = 'var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))';
+const hoverBg = unsafeCSS(hover);
+const activeBg = css`var(--lr-table-control-active-bg, ${activeFill(hover)})`;
 
 /**
  * Inline cell-editing styles for `<lr-table>`, adopted on demand when any column enables
  * `editTrigger` or an inline editor opens, keeping read-only tables free of editor CSS.
  */
 export const tableEditingStyles = css`
-  :host {
-    --_lr-te-invalid-border: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
-  }
-  /* On the parts too, so a token set through ::part() counts there. */
-  :host,
-  [part~='cell-editor'] {
-    --_lr-te-hover-bg: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
-    --_lr-te-active-bg: var(--lr-table-control-active-bg, ${activeFill('var(--_lr-te-hover-bg)')});
-  }
   :where([part='cell-editor']) {
     transition: var(--lr-transition-interactive);
   }
@@ -31,11 +29,11 @@ export const tableEditingStyles = css`
      rule reads first so a pinned editable cell keeps its hover and press fills. */
   :where([part='cell'][data-editable]):hover {
     cursor: pointer;
-    --_lr-table-cell-bg: var(--_lr-te-hover-bg);
+    --_lr-table-cell-bg: ${hoverBg};
     background: var(--_lr-table-cell-bg);
   }
   :where([part='cell'][data-editable]):active {
-    --_lr-table-cell-bg: var(--_lr-te-active-bg);
+    --_lr-table-cell-bg: ${activeBg};
     background: var(--_lr-table-cell-bg);
   }
   [part='cell'][data-editable]:focus-visible {
@@ -44,10 +42,10 @@ export const tableEditingStyles = css`
   /* An editable heat cell still shows its hover and press: the heat fill out-ranks the
      zero-specificity editable rules above, so they are restated here. */
   [part='cell'][data-heat]:where([data-editable]):hover {
-    --_lr-table-cell-bg: var(--_lr-te-hover-bg);
+    --_lr-table-cell-bg: ${hoverBg};
   }
   [part='cell'][data-heat]:where([data-editable]):active {
-    --_lr-table-cell-bg: var(--_lr-te-active-bg);
+    --_lr-table-cell-bg: ${activeBg};
   }
   /* The frame belongs to the native editors only. A localized numeric editor is an lr-number-input
      that draws its own field frame and reads the same table editor tokens below. */
@@ -76,11 +74,11 @@ export const tableEditingStyles = css`
     --lr-input-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
   }
   :where(input, select)[part='cell-editor'][aria-invalid='true'] {
-    border-color: var(--_lr-te-invalid-border);
+    border-color: ${invalidBorder};
   }
   lr-number-input[part='cell-editor'][aria-invalid='true'] {
-    --lr-input-border-color: var(--_lr-te-invalid-border);
-    --lr-input-focus-border-color: var(--_lr-te-invalid-border);
+    --lr-input-border-color: ${invalidBorder};
+    --lr-input-focus-border-color: ${invalidBorder};
   }
   .cell-editor-error {
     display: block;
@@ -89,16 +87,16 @@ export const tableEditingStyles = css`
     font-size: var(--lr-font-size-sm);
   }
   :where(input, select):where([part='cell-editor']):hover {
-    background: var(--_lr-te-hover-bg);
+    background: ${hoverBg};
   }
   :where(input, select):where([part='cell-editor']):active {
-    background: var(--_lr-te-active-bg);
+    background: ${activeBg};
   }
   lr-number-input[part='cell-editor']:hover {
-    --lr-input-fill: var(--_lr-te-hover-bg);
+    --lr-input-fill: ${hoverBg};
   }
   lr-number-input[part='cell-editor']:active {
-    --lr-input-fill: var(--_lr-te-active-bg);
+    --lr-input-fill: ${activeBg};
   }
   [part='cell-editor'][type='number'] {
     appearance: textfield;
@@ -164,4 +162,5 @@ export const tableEditingStyles = css`
     }
   }
   ${formControlTouchFontFloor(css`[part='cell-editor']`)}
+  ${forcedColorsInteractiveOutline("[part='cell'][data-editable], :is(input, select)[part='cell-editor']")}
 `;

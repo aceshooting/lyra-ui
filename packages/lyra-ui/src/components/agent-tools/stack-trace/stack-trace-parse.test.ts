@@ -499,3 +499,20 @@ it('drops an empty Python group, rejects a frame without a file and bounds multi
   const accented = parseStackTraceResult(`Error: ${'\u00e9'.repeat(STACK_TRACE_LIMITS.bytes / 2)}\u4e2d`);
   expect(accented.truncated).to.equal(true);
 });
+
+it('shows a frame whose end was cut off as raw text, never with a shortened location', () => {
+  const { bytes, lineCharacters } = STACK_TRACE_LIMITS;
+  const intact = '    at run (/app/ok.js:1:2)';
+  const start = '    at /app/';
+  const longLine = `${start}${'d'.repeat(lineCharacters - start.length - 6)}:12:34567`;
+  const tail = 'last@/app/end.js:12:3456';
+  let head = `Error: big\n${intact}\n`;
+  while (head.length + 8_001 < bytes - 100) head += `${'z'.repeat(8_000)}\n`;
+  head += `${'z'.repeat(bytes - head.length - tail.length + 1)}\n`;
+  const python = `Traceback (most recent call last):\n  File "ok.py", line 1, in a\n  File "b.py", line 2, in ${'n'.repeat(9_000)}`;
+  for (const [name, trace] of [['long line', `Error: x\n${intact}\n${longLine}`], ['byte limit', head + tail], ['Python', python]] as const) {
+    const { groups, truncated } = parseStackTraceResult(trace);
+    expect(truncated, name).to.equal(true);
+    expect(groups[0]!.frames.filter((frame) => frame.file !== undefined).length, name).to.equal(1);
+  }
+});

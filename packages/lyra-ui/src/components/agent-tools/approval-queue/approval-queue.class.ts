@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
@@ -6,7 +6,7 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
 import { ltrIsolate } from '../../../internal/bidi.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -99,7 +99,7 @@ export interface LyraApprovalQueueEventMap {
  * @csspart status - The request status badge.
  * @csspart empty - The empty state.
  * @csspart load-error - Notice that the review dialog could not be loaded; open the request again to retry.
- * @csspart limit - Localized notice shown when `requests` exceeds the 500-row render ceiling.
+ * @csspart limit - Localized notice shown when `requests` exceeds the 500-row render ceiling or the collection limits.
  * @cssprop [--lr-approval-queue-selected-border-color=var(--lr-color-brand)] - Selected request border.
  * @cssprop [--lr-approval-queue-row-hover-bg=var(--lr-color-surface-raised)] - Hover background of a `[part="request"]` row.
  * @cssprop --lr-approval-queue-row-active-bg - Pressed background of a request row. Defaults to the hover background mixed by the press step.
@@ -155,7 +155,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   /** Accessible name and visible heading. Optional. Omitting it localizes the default
    *  `approvalQueueLabel` message; an explicit empty string omits the visible heading text and
    *  heading semantics while keeping the localized accessible name unless overridden on the host. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   // A nested dialog close may accompany a host request replacement in the
   // same update. Its existing close event is the sole close notification for
@@ -287,6 +287,8 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
       const beforeCount = currentIndex >= 0 ? currentIndex : startAfter;
       focusFirstAvailable([...rows.slice(startAfter), ...rows.slice(0, beforeCount).reverse(), this.countEl]);
     }
+    const limit = this.limitText();
+    this.sink.transition('limit', limit ? 'limited' : 'complete', limit, 'polite');
     for (const text of this.settledAnnouncements.splice(0)) this.sink.announcePolite(text);
   }
 
@@ -353,8 +355,20 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     this.settledAnnouncements.push(this.pendingCountText());
   }
 
+  /** Names the rows on show when the render ceiling or the collection boundary left some out. */
+  private limitText(): string {
+    const { length } = this.normalizedRequests;
+    return length > MAX_RENDERED_REQUESTS || publicCollectionTruncation(this, 'requests')
+      ? this.localize('approvalQueueLimit', undefined, {
+          count: this.formatLocaleNumber(Math.min(length, MAX_RENDERED_REQUESTS)),
+        })
+      : '';
+  }
+
   private pendingCountText(): string {
     const pluralCount = this.pendingCount();
+    // Requests that were left out may be pending, so their absence is no zero.
+    if (pluralCount === 0 && publicCollectionTruncation(this, 'requests')) return '';
     return this.localize('approvalQueuePendingCount', undefined, {
       count: this.formatLocaleNumber(pluralCount),
       pluralCount,
@@ -472,7 +486,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     const label = this.label == null ? this.localize('approvalQueueLabel') : this.label;
     const request = this.selectedRequest;
     const requests = this.normalizedRequests;
-    const truncated = requests.length > MAX_RENDERED_REQUESTS;
+    const limit = this.limitText();
     return html`<section part="base" aria-label=${overallSemanticLabel(this, normalizeLabel(label) ?? this.localize('approvalQueueLabel')) ?? nothing}>
       <div part="heading-row">
         <div role=${level && label.trim() ? 'heading' : nothing} aria-level=${label.trim() ? level ?? nothing : nothing} part="heading">${label}</div>
@@ -480,13 +494,9 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
       </div>
       ${requests.length > 0
         ? html`<div part="list" role="list">${repeat(requests.slice(0, MAX_RENDERED_REQUESTS), (item) => item.id, (item, index) => this.renderRequest(item, index))}</div>`
-        : html`<p part="empty">${this.localize('approvalQueueEmpty')}</p>`}
+        : limit ? nothing : html`<p part="empty">${this.localize('approvalQueueEmpty')}</p>`}
       ${this.lazyParts.any ? html`<p part="load-error">${this.localize('toolTimelineLoadError')}</p>` : nothing}
-      ${truncated
-        ? html`<p part="limit">${this.localize('approvalQueueLimit', undefined, {
-              count: this.formatLocaleNumber(MAX_RENDERED_REQUESTS),
-            })}</p>`
-        : nothing}
+      ${limit ? html`<p part="limit">${limit}</p>` : nothing}
       ${request
         ? keyed(
             request.id,

@@ -420,12 +420,22 @@ export function admissibleExportIds(root: LyraGenNode): LyraGenNode {
   return rename(root);
 }
 
+/** The text of an element without the parts that are hidden from assistive technology. */
+function exposedText(element: Element): string {
+  let text = '';
+  for (const child of element.childNodes) {
+    if (child.nodeType === 3) text += child.textContent;
+    else if (child.nodeType === 1 && !(child as Element).matches('[hidden], [aria-hidden="true"]')) text += exposedText(child as Element);
+  }
+  return text;
+}
+
 /** Extract announcement text for a node carrying `a11y.live`. */
 export function liveNodeTextOf(record: RenderedNode): string {
   if (record.hidden || record.node.a11y?.hidden) return '';
   const direct = record.node.text?.trim();
   if (direct) return direct;
-  const content = record.element.textContent?.trim();
+  const content = exposedText(record.element).trim();
   if (content) return content;
   const values = record.preparedInputs?.values;
   if (!values) return '';

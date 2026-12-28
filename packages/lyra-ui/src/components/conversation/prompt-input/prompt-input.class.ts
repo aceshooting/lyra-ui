@@ -23,6 +23,7 @@ import {
   spellcheckFromAttributeConverter,
   blankNumberConverter,
   declaredDefaultConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import { frameConverter } from '../../../internal/variants.js';
 import {
@@ -386,7 +387,6 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       this.inputLimitMessageFor(losses, queueAttachmentLoss),
     );
   }
-  private suggestionCaretGeneration = 0;
   private _value = '';
   /** Current text of the composed composer (controlled; reflects edits and suggestion insertions). */
   @property({ converter: declaredDefaultConverter('') })
@@ -397,7 +397,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     if (next === this._value) return;
     const old = this._value;
     this._value = next;
-    this.suggestionCaretGeneration += 1;
+    // At once, so that a selection or range call later in the same task works on this text.
+    const { composer } = this;
+    if (this.hasUpdated && composer && composer.value !== next) composer.value = next;
     this.requestUpdate('value', old);
   }
   private statusValue: ChatComposerStatus = 'idle';
@@ -558,7 +560,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   /** Accessible name for the prompt section. Omitting it localizes the default
    *  `promptInputLabel` message; an explicit empty string (`label=""` or `.label = ''`)
    *  suppresses that default and renders no label. `accessibleLabel` wins over both. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Accessible name for the prompt section; takes precedence over `label` and the localized default. Reads from the `aria-label` attribute. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
@@ -601,7 +603,6 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   }
 
   set selectionStart(value: number | null) {
-    this.suggestionCaretGeneration += 1;
     if (this.composer) this.composer.selectionStart = value;
   }
 
@@ -610,7 +611,6 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   }
 
   set selectionEnd(value: number | null) {
-    this.suggestionCaretGeneration += 1;
     if (this.composer) this.composer.selectionEnd = value;
   }
 
@@ -619,12 +619,10 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   }
 
   set selectionDirection(value: ChatComposerSelectionDirection | null) {
-    this.suggestionCaretGeneration += 1;
     if (this.composer) this.composer.selectionDirection = value;
   }
 
   select(): void {
-    this.suggestionCaretGeneration += 1;
     this.composer?.select();
   }
 
@@ -634,7 +632,6 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     end: number | null,
     direction?: ChatComposerSelectionDirection
   ): void {
-    this.suggestionCaretGeneration += 1;
     this.composer?.setSelectionRange(start, end, direction);
   }
 
@@ -704,7 +701,6 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
 
   override disconnectedCallback(): void {
     this.removeEventListener('keydown', this.onCompositeKeyDown, true);
-    this.suggestionCaretGeneration += 1;
     this.closeSuggestions();
     super.disconnectedCallback();
   }
@@ -773,7 +769,10 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       : null;
   }
 
+  // The composer also hears what fields that the application slots into it send. Those events are
+  // not edits of the prompt and stay the application's.
   private onInput(event: CustomEvent<{ value: string }>): void {
+    if (event.target !== this.composer) return;
     event.stopPropagation();
     if (this.disabled || this.readonly) return;
     const typed = event.detail.value;
@@ -783,26 +782,29 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     if (!replaced) this.value = typed;
     this.detectSuggestion(this.value);
     this.setSuggestionAnchor(this.activeSuggestion ? this.input ?? undefined : undefined);
-    this.emit('lr-input', { value: this.value });
+    this.emit('lr-input', { value: typed });
   }
 
   private onChange(event: CustomEvent<{ value: string }>): void {
+    if (event.target !== this.composer) return;
     event.stopPropagation();
     if (this.disabled || this.readonly) return;
     const typed = event.detail.value;
     const replaced = this.relayedChange === typed && this.value !== typed;
     this.relayedChange = undefined;
     if (!replaced) this.value = typed;
-    this.emit('lr-change', { value: this.value });
+    this.emit('lr-change', { value: typed });
   }
 
   private onSubmit(event: CustomEvent<{ value: string }>): void {
+    if (event.target !== this.composer) return;
     event.stopPropagation();
     if (this.disabled) return;
     this.emit('lr-submit', event.detail);
   }
 
   private onStop(event: Event): void {
+    if (event.target !== this.composer) return;
     event.stopPropagation();
     if (this.disabled) return;
     this.emit('lr-stop', null);
@@ -924,34 +926,28 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   };
 
   private onNativeInput = (event: InputEvent): void => {
-    if (
-      this.disabled ||
-      this.readonly ||
-      !this.composer ||
-      !event.composedPath().includes(this.composer)
-    ) {
-      event.stopPropagation();
-      return;
-    }
+    if (!this.admitsNativeEdit(event)) return;
     // The composer's `lr-input` follows this event, whose listeners already read, or replace, the
     // text that caused it.
-    if (event.target === this.composer) this.value = this.relayedText = this.composer.value;
+    this.value = this.relayedText = this.composer!.value;
     relayNativeEvent(this, event);
   };
 
   private onNativeChange = (event: Event): void => {
-    if (
-      this.disabled ||
-      this.readonly ||
-      !this.composer ||
-      !event.composedPath().includes(this.composer)
-    ) {
-      event.stopPropagation();
-      return;
-    }
-    if (event.target === this.composer) this.value = this.relayedChange = this.composer.value;
+    if (!this.admitsNativeEdit(event)) return;
+    this.value = this.relayedChange = this.composer!.value;
     relayNativeEvent(this, event);
   };
+
+  /** Whether a native event is an edit of the prompt. Otherwise it is contained, unless it comes from
+   *  a field of the application slotted into the composer, whose own event it then stays. */
+  private admitsNativeEdit(event: Event): boolean {
+    const { composer } = this;
+    if (composer && event.target === composer && !this.disabled && !this.readonly) return true;
+    const slotted = (event.target as Node).getRootNode() !== this.renderRoot;
+    if (!composer || !slotted || !event.composedPath().includes(composer)) event.stopPropagation();
+    return false;
+  }
 
   // `focus`/`blur` are composed, bubbling relays -- every composed control this element renders
   // (model/voice picker, the default attachment trigger, prompt queue) relays its own native
@@ -1003,9 +999,10 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     } `;
     this.value =
       this.value.slice(0, active.start) + inserted + this.value.slice(caret);
-    const caretGeneration = this.suggestionCaretGeneration;
+    // The composer has the new text already. Its caret goes behind the insertion before any listener
+    // runs, so one that moves it has the last word.
     const nextCaret = active.start + inserted.length;
-    const selectionDirection = input.selectionDirection;
+    composer!.setSelectionRange(nextCaret, nextCaret);
     this.closeSuggestions();
     this.emit('lr-input', { value: this.value });
     this.emit('lr-mention-select', {
@@ -1013,23 +1010,6 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       index: event.detail.index,
       label: event.detail.label,
       trigger: active.trigger,
-    });
-    const { selectionStart, selectionEnd, selectionDirection: direction } = input;
-    const listenerMovedSelection =
-      selectionStart !== caret || selectionEnd !== caret || direction !== selectionDirection;
-    void this.updateComplete.then(() => {
-      if (
-        caretGeneration === this.suggestionCaretGeneration &&
-        this.isConnected &&
-        this.composer === composer &&
-        composer?.input === input
-      ) {
-        composer.setSelectionRange(
-          listenerMovedSelection ? selectionStart : nextCaret,
-          listenerMovedSelection ? selectionEnd : nextCaret,
-          listenerMovedSelection ? direction : undefined
-        );
-      }
     });
   }
 

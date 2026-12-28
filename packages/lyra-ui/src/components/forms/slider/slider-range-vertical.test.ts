@@ -799,3 +799,11 @@ it('renders the indicator, thumb, tooltip, markers and marks without inline styl
   expect(style('marker').insetBlockEnd).to.equal('0%');
   expect(style('mark-label').insetBlockEnd).to.equal('0%');
 });
+
+it('wraps an unbroken inline readout inside a 320px control', async () => {
+  const el = await fixture<LyraSlider>(html`<lr-slider style="inline-size: 320px; font: 16px monospace" value="4" with-value
+    value-display="formatted" .valueFormatter=${() => 'W'.repeat(100)}></lr-slider>`);
+  const readout = el.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!;
+  expect(readout.getBoundingClientRect().width).to.be.at.most(320);
+  expect(readout.scrollWidth).to.be.at.most(readout.clientWidth);
+});

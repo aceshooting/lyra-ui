@@ -152,6 +152,61 @@ describe('<lr-rich-text-editor>', () => {
     expect(localized.validationMessage).to.include(new Intl.NumberFormat('de-DE').format(1200));
   });
 
+  it('removes previously allowed links from the editor and form when link-schemes becomes empty', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form>
+      <lr-rich-text-editor name="body" value="<p><a href='https://x.test/'>Read</a></p>"></lr-rich-text-editor>
+    </form>`);
+    const el = form.querySelector<LyraRichTextEditor>('lr-rich-text-editor')!;
+    expect(await el.editorReady).to.equal(true);
+    expect(el.value).to.include('href=');
+    el.linkSchemes = '';
+    await el.updateComplete;
+    expect(content(el).querySelectorAll('a').length).to.equal(0);
+    expect(el.value).to.equal('<p>Read</p>');
+    expect(new FormData(form).get('body')).to.equal(el.value);
+  });
+
+  it('applies the pending image policy even when text is inserted before the update', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form>
+      <lr-rich-text-editor name="body" images="remote"
+        value="<p>Text<img src='https://x.test/a.png'></p>"></lr-rich-text-editor>
+    </form>`);
+    const el = form.querySelector<LyraRichTextEditor>('lr-rich-text-editor')!;
+    expect(await el.editorReady).to.equal(true);
+    expect(el.value).to.include('<img');
+    el.images = 'none';
+    expect(el.insertContent('New ')).to.equal(true);
+    await el.updateComplete;
+    expect(content(el).querySelectorAll('img').length).to.equal(0);
+    expect(el.value).to.equal('<p>New Text</p>');
+    expect(new FormData(form).get('body')).to.equal(el.value);
+  });
+
+  it('rechecks HTML inserted under a temporary policy when a filter listener restores the original one', async () => {
+    const el = await mounted(html`<lr-rich-text-editor label="Notes"></lr-rich-text-editor>`);
+    el.images = 'remote';
+    el.addEventListener('lr-content-filtered', () => { el.images = 'none'; }, { once: true });
+    expect(el.insertContent('<p>Text<img src="https://x.test/a.png" srcset="other"></p>', { as: 'html' })).to.equal(true);
+    await el.updateComplete;
+    expect(el.images).to.equal('none');
+    expect(el.value).to.equal('<p>Text</p>');
+  });
+
+  it('starts fresh after replacing a document with a full selection and undo history', async () => {
+    const el = await mounted(html`<lr-rich-text-editor label="Notes"></lr-rich-text-editor>`);
+    expect(el.insertContent('First')).to.equal(true);
+    el.select();
+    expect(el.applyFormat('bold')).to.equal(true);
+    el.select();
+    expect(el.isFormatActive('bold')).to.equal(true);
+    expect(el.canApplyFormat('undo')).to.equal(true);
+    el.value = '<p>Next</p>';
+    expect(el.canApplyFormat('undo')).to.equal(false);
+    el.select();
+    expect(el.isFormatActive('bold')).to.equal(false);
+    expect(el.getText()).to.equal('Next');
+  });
+
   it('counts an image toward required when remote images are allowed', async () => {
     const el = await mounted(html`<lr-rich-text-editor required images="remote"
       value="<p><img src='https://x.test/a.png' alt='A'></p>"></lr-rich-text-editor>`);

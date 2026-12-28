@@ -77,3 +77,17 @@ it('sizes an empty draft to min-rows even when its placeholder wraps', async () 
   expect(input.getBoundingClientRect().height).to.equal(emptyHeight);
   expect(getComputedStyle(input).overflowY).to.equal('hidden');
 });
+
+it('fits the draft again when only wrap changes', async () => {
+  const el = await fixture<LyraChatComposer>(html`<lr-chat-composer wrap="off" style="display:block;width:240px"></lr-chat-composer>`);
+  el.value = 'one long line of plain words that needs several rows once it may wrap '.repeat(2);
+  await el.updateComplete;
+  const height = (): number => parseFloat(el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="textarea"]')!.style.height);
+  const single = height();
+  el.wrap = 'soft';
+  await el.updateComplete;
+  expect(height()).to.be.greaterThan(single * 1.5);
+  el.wrap = 'off';
+  await el.updateComplete;
+  expect(height()).to.equal(single);
+});

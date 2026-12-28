@@ -13,7 +13,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'An APG application menubar with roving title focus, RTL-aware traversal, typeahead, nested menus, and size/frame theme hooks. Keyboard focus opens a title menu; pointer activation remains available for mouse and touch users.',
+          'An APG application menubar with roving title focus, RTL-aware traversal, typeahead, nested menus, and size/frame theme hooks. Arrow Down, Arrow Up, Enter, Space or a click opens the menu of a title; focus alone does not.',
       },
     },
   },

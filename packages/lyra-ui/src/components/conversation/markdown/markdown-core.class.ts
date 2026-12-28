@@ -255,7 +255,7 @@ export interface LyraMarkdownCoreEventMap extends LyraAnchorTargetEventMap {
  * @cssprop [--lr-markdown-heading-font-weight=var(--lr-font-weight-bold)] - Weight of every heading.
  * @cssprop [--lr-markdown-heading-color=inherit] - Text colour of every heading; unset, headings
  *   take the content colour (`--lr-markdown-color`).
- * @cssprop [--lr-markdown-code-color=inherit] - Text colour of an inline `code` span; code inside a
+ * @cssprop [--lr-markdown-code-color=var(--lr-markdown-color, var(--lr-color-brand-on-quiet))] - Text colour of an inline `code` span; code inside a
  *   fenced block is unaffected.
  * @cssprop [--lr-markdown-code-block-border-color=var(--lr-color-border-subtle)] - Border colour of
  *   a fenced code block (the framed block with a header, or the plain block once a width is set).

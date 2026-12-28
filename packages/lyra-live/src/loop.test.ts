@@ -698,3 +698,8 @@ test('an event callback that fails never adds a second last event or rejects the
   // A rejection nobody handles would fail this file.
   await new Promise(resolve => setImmediate(resolve));
 });
+
+test('a tool stop without a call or text ends the turn as a broken stream', async () => {
+  const t = turn([[{ type: 'stop', reason: 'tool-use' }]]);
+  assert.equal((await t.run()).error, 'provider-stream');
+});

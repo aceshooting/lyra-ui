@@ -163,7 +163,7 @@ function historyRoutes(settings: HandlerSettings, segments: string[]): Route | u
     return {
       methods: ['GET', 'DELETE'],
       gate: authorize,
-      run: (request, owner) => (invalid ? reject() : (request.method === 'GET' ? readRoute : deleteRoute)(store, id, ownerScope(settings, owner))),
+      run: (request, owner) => (invalid ? reject() : request.method === 'GET' ? readRoute(store, id, ownerScope(settings, owner)) : deleteRoute(settings, store, id, ownerScope(settings, owner))),
     };
   }
   if (segments.length === 3 && segments[2] === 'export') {

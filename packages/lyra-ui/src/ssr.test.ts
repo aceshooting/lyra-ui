@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import './components/lr-divider.js';
 import { SERVER_TEXTAREA_TEXT } from './internal/server-textarea.js';
 import {
   buildLyraSsrStaticSafety,
@@ -339,10 +340,39 @@ describe('diagnoseLyraHydration', () => {
     }
   });
 
+  it('does not await the first connection of a detached Lyra host', async () => {
+    const fragment = document.createDocumentFragment();
+    fragment.append(document.createElement('lr-divider'));
+    expect((await diagnoseLyraHydration(fragment)).map(entry => entry.status)).to.deep.equal(['missing-shadow-root']);
+  });
+
+  it('reports an unavailable first update when a detached host already has server markup', async () => {
+    const divider = document.createElement('lr-divider');
+    divider.attachShadow({ mode: 'open' }).textContent = 'Served';
+    const [diagnostic] = await diagnoseLyraHydration(divider);
+    expect(diagnostic?.status).to.equal('update-failed');
+    expect((diagnostic?.error as DOMException).name).to.equal('InvalidStateError');
+    expect(divider.shadowRoot?.textContent).to.equal('Served');
+  });
+
+  it('keeps a globally created host registered in an empty scope', async () => {
+    const { container, cleanup } = withContainer();
+    try {
+      const shadow = container.attachShadow({ mode: 'open' });
+      Object.defineProperty(shadow, 'customElementRegistry', { value: { get: () => undefined } });
+      const divider = document.createElement('lr-divider');
+      Object.defineProperty(divider, 'customElementRegistry', { value: customElements });
+      shadow.append(divider);
+      expect((await diagnoseLyraHydration(shadow)).map(entry => entry.status)).to.deep.equal(['ready']);
+    } finally { cleanup(); }
+  });
+
   it('consults a shadow root scoped customElementRegistry when diagnosing upgraded hosts', async () => {
     const host = document.createElement('div');
     const shadow = host.attachShadow({ mode: 'open' });
     const scopedElement = document.createElement('lr-chart');
+    // Simulate an engine that only exposes the registry on the root.
+    Object.defineProperty(scopedElement, 'customElementRegistry', { value: undefined });
     scopedElement.attachShadow({ mode: 'open' });
     let updateAwaited = false;
     Object.defineProperty(scopedElement, 'updateComplete', {

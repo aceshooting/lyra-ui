@@ -31,7 +31,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveViewerSource, type LyraViewerSource } from '../viewer-source.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
-import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
+import { boundedViewerSearchQuery, VIEWER_SEARCH_QUERY_LIMIT, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -331,77 +331,40 @@ function* notebookSearchTextParts(text: unknown): Generator<string> {
   for (const part of text) if (typeof part === 'string') yield part;
 }
 
-const MARKUP_ENTITIES: Readonly<Record<string, string>> = { lt: '<', gt: '>', quot: '"', apos: '\'', amp: '&' };
+const OUTPUT_BLOCKS = new Set([
+  'address', 'article', 'aside', 'blockquote', 'br', 'caption', 'dd', 'div', 'dl', 'dt', 'figcaption',
+  'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol',
+  'p', 'pre', 'section', 'table', 'td', 'text', 'th', 'tr', 'ul',
+]);
 
-function isMarkupTagBoundary(markup: string, index: number): boolean {
-  return /[\t\n\f\r />]/.test(markup[index] ?? '');
-}
-
-function markupTagEnd(markup: string, start: number): number {
-  let quote = '';
-  let inName = true, beforeValue = false, unquotedValue = false;
-  for (let index = start; index < markup.length; index++) {
-    const character = markup[index]!;
-    if (quote) {
-      if (character === quote) quote = '';
-      continue;
-    }
-    if (character === '>') return index;
-    const whitespace = /[\t\n\f\r ]/.test(character);
-    if (inName) {
-      if (whitespace || (character === '/' && index > start)) inName = false;
-      continue;
-    }
-    if (beforeValue) {
-      if (whitespace) continue;
-      beforeValue = false;
-      if (character === '"' || character === '\'') quote = character;
-      else unquotedValue = true;
-    } else if (unquotedValue) {
-      if (whitespace) unquotedValue = false;
-    } else if (character === '=') {
-      beforeValue = true;
-    }
-  }
-  return -1;
-}
-
-/** Visible text of HTML/SVG markup (no tags, comments, script/style), in one linear pass. */
-function visibleMarkupText(markup: string): string {
-  // ASCII-only lowering keeps every offset aligned with `markup`: a full lowercase can lengthen
-  // the string (U+0130) and shift tag detection away from the bytes it inspects.
-  const lower = markup.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+/** Read the passive fragment without changing the renderer's template. Inline runs stay joined
+ *  and the browser has already decoded character references. Avoid recursion on deep outputs. */
+function visibleMarkupText(root: DocumentFragment): string {
   let text = '';
-  let index = 0;
-  while (index < markup.length) {
-    const open = markup.indexOf('<', index);
-    if (open < 0) {
-      text += markup.slice(index);
-      break;
-    }
-    text += markup.slice(index, open) + ' ';
-    if (lower.startsWith('<!--', open)) {
-      const end = markup.indexOf('-->', open + 4);
-      index = end < 0 ? markup.length : end + 3;
-      continue;
-    }
-    const close = markupTagEnd(markup, open + 1);
-    if (close < 0) break;
-    const rawText = lower.startsWith('<script', open) && isMarkupTagBoundary(lower, open + 7) ? '</script'
-      : lower.startsWith('<style', open) && isMarkupTagBoundary(lower, open + 6) ? '</style' : '';
-    if (rawText) {
-      let end = lower.indexOf(rawText, close + 1);
-      // A longer tag name is still raw text, not a closing script/style element.
-      while (end >= 0 && !isMarkupTagBoundary(lower, end + rawText.length)) {
-        end = lower.indexOf(rawText, end + rawText.length);
+  let separator = false;
+  let node: Node | null = root.firstChild;
+  while (node && node !== root) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (separator && text) text += ' ';
+      text += node.textContent;
+      separator = false;
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const element = node as Element;
+      if (!element.hasAttribute('hidden')) {
+        if (OUTPUT_BLOCKS.has(element.localName)) separator = true;
+        if (element.firstChild) {
+          node = element.firstChild;
+          continue;
+        }
       }
-      const endClose = end < 0 ? -1 : markupTagEnd(markup, end + 2);
-      index = endClose < 0 ? markup.length : endClose + 1;
-      continue;
     }
-    index = close + 1;
+    while (!node.nextSibling && node.parentNode !== root) {
+      node = node.parentNode!;
+      if (OUTPUT_BLOCKS.has((node as Element).localName)) separator = true;
+    }
+    node = node.nextSibling;
   }
-  return text.replace(/&(lt|gt|quot|apos|amp);/g, (_entity, name: string) => MARKUP_ENTITIES[name]!);
+  return text;
 }
 
 /** Searches only what `renderOutput()` shows for each output.
@@ -412,6 +375,7 @@ function* notebookOutputSearchParts(
   outputs: readonly NotebookOutput[],
   budget: ViewerSearchWorkBudget,
   inspection: ViewerSearchWorkBudget,
+  markupText: (output: NotebookOutput, text: string, mime: string, truncated: boolean) => string,
 ): Generator<string> {
   for (const output of outputs) {
     if (output.output_type === 'stream' || output.output_type === 'error') {
@@ -450,7 +414,7 @@ function* notebookOutputSearchParts(
         // the raw markup this pass inspects is charged to the inspection ceiling.
         const { text, truncated } = boundedMimeText(data, mime, Math.min(budget.remainingWork, inspection.remainingWork));
         if (text) inspection.consume(text);
-        if (text) yield visibleMarkupText(text);
+        if (text) yield markupText(output, text, mime, truncated);
         if (truncated) budget.complete = false;
       } else if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
         const json = data['application/json'];
@@ -972,6 +936,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     this.#sourceHost.cancel();
     const generation = this.#sourceHost.generation;
     this.#resetParsedState();
+    if (generation !== this.generation) return;
     this.loadState = { kind: 'idle' };
     if (typeof this.#_notebook === 'string' && this.#_notebook.length > DEFAULT_MAX_RESOURCE_BYTES) {
       // The same ceiling a fetched notebook gets, before any parse allocates for it.
@@ -1007,7 +972,9 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   #beginSourceTransition(kind: 'idle' | 'loading'): void {
     this.#sourceHost.cancel();
+    const generation = this.generation;
     this.#resetParsedState();
+    if (generation !== this.generation) return;
     this.loadState = { kind };
   }
 
@@ -1054,6 +1021,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       return;
     }
     this.#resetParsedState();
+    if (generation !== this.generation) return;
     const seen = new Set<string>();
     const repeated = new Set<string>();
     const firstIndex = new Map<string, number>();
@@ -1142,26 +1110,51 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  and one pass scans at most 4,000,000 source/output code units; `matchCountExact=false`
    *  identifies a truncated lower bound. */
   async search(query: string): Promise<number> {
+    // A blank query is a cleared search, which a language change does not run again. One over the
+    // length limit stays a rejected query.
+    if (typeof query === 'string' && !query.trim() && query.length <= VIEWER_SEARCH_QUERY_LIMIT) query = '';
     // Caller data: a non-string query searches for nothing rather than throwing.
     if (typeof query !== 'string') query = '';
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
     const q = boundedQuery.needle;
+    const generation = ++this.#searchGeneration;
+    const wasConnected = this.isConnected;
     this.searchQuery = query;
     this.#lastSearchLocale = this.effectiveLocale;
     this.searchMatchCountExact = boundedQuery.accepted;
-    if (this.loadState.kind !== 'loaded' || !q || !boundedQuery.accepted) {
-      this.searchMatches = [];
-    } else {
+    this.searchMatches = [];
+    this.activeSearchIndex = -1;
+    if (this.loadState.kind === 'loaded' && q && boundedQuery.accepted) {
+      const cells = this.loadState.doc.cells;
+      const needsMarkup = cells.some(cell => cell.outputs?.some(({ data }) =>
+        data && (data['text/html'] !== undefined || data['image/svg+xml'] !== undefined)));
+      const sanitizer = needsMarkup ? await loadDompurify() : null;
+      if (generation !== this.#searchGeneration || (wasConnected && !this.isConnected)) return 0;
       const budget = new ViewerSearchWorkBudget();
       const inspection = new ViewerSearchWorkBudget();
+      const markupText = (output: NotebookOutput, text: string, mime: string, truncated: boolean): string => {
+        const cached = this.#sanitizedOutputCache.get(output);
+        if (typeof cached === 'string') return '';
+        if (cached && !truncated) return visibleMarkupText(cached.content);
+        if (!sanitizer) return '';
+        // Offscreen cells have no rendered template. Apply the same passive profile to only
+        // the admitted input, without retaining a second DOM for virtualized outputs.
+        try {
+          return visibleMarkupText(sanitizePassiveMarkupFragment(sanitizer, text, this.ownerDocument,
+            mime === 'image/svg+xml' ? 'passive-svg' : 'passive-document', { captureLinks: true }));
+        } catch {
+          return '';
+        }
+      };
       const matches: number[] = [];
-      for (let index = 0; index < this.loadState.doc.cells.length; index++) {
-        const cell = this.loadState.doc.cells[index]!;
+      for (let index = 0; index < cells.length; index++) {
+        const cell = cells[index]!;
         const sourceParts = typeof cell.source === 'string' ? [cell.source] : cell.source;
         const sourceMatch = budget.includesJoined(sourceParts, q, this.effectiveLocale);
         const outputMatch = sourceMatch
           ? false
-          : budget.includesJoined(notebookOutputSearchParts(cell.outputs ?? [], budget, inspection), q, this.effectiveLocale);
+          : budget.includesJoined(notebookOutputSearchParts(cell.outputs ?? [], budget, inspection, markupText), q, this.effectiveLocale);
+        if (generation !== this.#searchGeneration) return 0;
         if (sourceMatch || outputMatch) matches.push(index);
         if (!budget.complete) {
           this.searchMatchCountExact = false;
@@ -1170,10 +1163,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       }
       this.searchMatches = matches;
     }
-    const wasConnected = this.isConnected;
     const count = this.searchMatches.length;
     this.activeSearchIndex = count ? 0 : -1;
-    const generation = ++this.#searchGeneration;
     await this.#activateSearchMatch();
     // A newer search, a cleared search, a disconnect or a replaced document owns the outcome now.
     if (generation !== this.#searchGeneration || (wasConnected && !this.isConnected)) return 0;

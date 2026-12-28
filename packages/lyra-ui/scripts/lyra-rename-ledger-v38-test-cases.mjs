@@ -101,6 +101,17 @@ test('every checked-in lyra-v38 entry has a migration witness', () => {
   }));
 });
 
+test('a chart that already sent lr-datum-activate is not reported as a new sender of it', () => {
+  const contract = buildMigrationContract(checkedInventory, {
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  });
+  const codes = (name) => migrateText(`document.addEventListener('${name}', onDatum);\n`, contract, { file: 'a.ts', origin: ORIGIN })
+    .warnings.map((site) => site.warningCode);
+  assert.deepEqual(codes('lr-datum-activate'), []);
+  assert.notEqual(codes('lr-point-activate').length, 0);
+  assert.ok(codes('lr-change-request').includes('NAME_GAINED_OWNER_REVIEW'), 'a real new sender is still reported');
+});
+
 test('the reference tells removed names from aliases and names the CLI that knows the origin', () => {
   const text = buildLyraRenameReference(readRenameLedger(), checkedInventory, {
     exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
@@ -222,6 +233,9 @@ test('what one file changes in another is reported, and special cases get one no
     assert.deepEqual(date('', "function save({ detail }) {}\nfield.addEventListener('change', save);\n"), ['input']);
     for (const listener of ['@lr-input="save($event.detail.value)"', '(lr-change)="save($event.detail)"', '@input="save($event.target.value)"']) assert.deepEqual(date(listener), [], listener);
     assert.deepEqual(date('', "field.addEventListener('lr-change', ({ detail }) => save(detail));\n"), []);
+    assert.deepEqual(date('', "field.addEventListener('change', save);\n"), [], 'nothing in the file reads detail');
+    assert.deepEqual(date('data-detail="x" onchange="save(event)"'), ['input'], 'detail in front of the listener');
+    assert.deepEqual(run({ 'a.vue': '<lr-known-date></lr-known-date><lr-input @input="save($event.detail)"></lr-input>\n' }).notes.filter(({ tag }) => tag === 'lr-known-date'), []);
     const packages = run({ 'a.ts': "import '@aceshooting/lyra-3d/graph-gl2'; import '@aceshooting/lyra-map/pmtiles.js'; import '@aceshooting/lyra-live/server'; createScopedRegistry();" });
     assert.deepEqual(packages.notes.map(({ member }) => member), ['createScopedRegistry', 'server', 'styles', 'graph-gl2']);
     assert.deepEqual(packages.sites, []);
@@ -238,6 +252,29 @@ test('what one file changes in another is reported, and special cases get one no
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
+});
+
+test('no pattern of the lyra-v38 run searches the whole rest of a file from every character', () => {
+  const contract = buildMigrationContract(checkedInventory, {
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  });
+  const text = [...contract.renameProfiles.get(ORIGIN).tags].map((tag) => `<${tag} onchange="save(event.detail)"></${tag}>`).join('\n');
+  // Counts pattern sources, not time, so the result is the same on every machine.
+  const sources = new Set();
+  const { exec } = RegExp.prototype;
+  RegExp.prototype.exec = function record(value) {
+    sources.add(this.source);
+    return Reflect.apply(exec, this, [value]);
+  };
+  try {
+    migrateText(text, contract, { file: 'a.html', origin: ORIGIN });
+  } finally {
+    RegExp.prototype.exec = exec;
+  }
+  assert.ok([...sources].some((source) => source.includes('<lr-known-date')), 'the patterns of the notes are seen');
+  const wholeFile = /\(\?<?[=!](?:\\.|[^\\()])*\[(?:\^|\\s\\S|\\S\\s|\\d\\D|\\w\\W)\][*+]/;
+  assert.match('(?<=\\bdetail\\b[^]*)x', wholeFile);
+  assert.deepEqual([...sources].filter((source) => wholeFile.test(source) || source.startsWith('(?:(?<=')), []);
 });
 
 test('a release validates with the profiles it was published with, and only with those', () => {

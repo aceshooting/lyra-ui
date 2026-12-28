@@ -1,6 +1,7 @@
 import { aTimeout, fixture, fixtureCleanup, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-map.js';
 import { type LyraMapStyleSpecification } from '../../lr-map.js';
+import { CHOROPLETH_LOG_INTERPOLATION_BASE as BASE, choroplethLegendGradientImage } from './map-choropleth-legend.js';
 import { loadMapDataLayerRuntime } from './map-feature-loader.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
@@ -444,6 +445,20 @@ describe('continuous choropleth legend', () => {
       logarithmicImage.includes('color-mix'),
       'the rendered key carries sampled ramp colors'
     ).to.be.true;
+  });
+
+  it('shows the color of the layer all along a logarithmic key, however wide its interval is', () => {
+    for (const top of [2, 100, 50_000]) {
+      const image = choroplethLegendGradientImage([[0, '#000000'], [top, '#ffffff']], 'logarithmic');
+      const samples = [[0, 0], ...[...image.matchAll(/#ffffff ([\d.]+)%\) ([\d.]+)%/g)].map(match => [Number(match[2]), Number(match[1])]), [100, 100]];
+      expect(samples.length).to.equal(9);
+      for (const value of [0.1, 0.25, 0.5, 1, 1.5, 2, 5, 12.5, 40].filter(entry => entry <= top)) {
+        const at = value / top * 100, next = samples.findIndex(([position]) => position! >= at);
+        const [from, to] = [samples[next - 1]!, samples[next]!];
+        const shown = from[1]! + (to[1]! - from[1]!) * (at - from[0]!) / (to[0]! - from[0]!);
+        expect(shown, `${value} of ${top}`).to.be.closeTo((1 - BASE ** value) / (1 - BASE ** top) * 100, 6);
+      }
+    }
   });
 
   it('warns in dev mode when legendGradient does not describe the choropleth stops', async () => {

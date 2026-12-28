@@ -44,7 +44,7 @@ own name. It leaves the tab order when the content fits.
 - `lr-anchor-result` — `detail: { found: boolean }` — fired after an `anchor` assignment or
   `scrollToAnchor()` call is applied.
 - `lr-text-select` — `detail: TextSelectDetail` (`{ text: string; anchor: LyraAnchor | null; rects:
-DOMRect[] }`) — fired after a selection ends inside the rendered document.
+readonly TextSelectRect[] }`) — fired after a selection ends inside the rendered document.
 
 `lr-highlight-activate` is not part of this viewer's event contract: painted sanitized-text
 highlights are passive and cannot be activated.

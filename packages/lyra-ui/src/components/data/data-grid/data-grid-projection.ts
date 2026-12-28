@@ -39,6 +39,11 @@ function formatOccurrenceKey(id: number): string {
   return `${OCCURRENCE_KEY_PREFIX}${id}`;
 }
 
+/** Escapes the separator of group keys, so a value that contains it cannot read as further levels. */
+function keySegment(text: string): string {
+  return text.replace(/[\\:]/g, '\\$&');
+}
+
 function parseOccurrenceKey(key: DataGridKey): number | undefined {
   if (typeof key !== 'string' || !key.startsWith(OCCURRENCE_KEY_PREFIX)) return undefined;
   const raw = key.slice(OCCURRENCE_KEY_PREFIX.length);
@@ -719,18 +724,16 @@ export class DataGridProjection<Row> {
     }
   }
 
-  rowIdentity(row: Row): DataGridKey | undefined {
+  /** The key of `row` under `rowKey`, by default the current one. */
+  rowIdentity(row: Row, rowKey = this.host.rowKey): DataGridKey | undefined {
     if (
       (typeof row !== 'object' || row === null) &&
       typeof row !== 'function'
     )
       return undefined;
     try {
-      if (this.host.rowKey) {
-        const candidate =
-          typeof this.host.rowKey === 'function'
-            ? this.host.rowKey(row)
-            : pathValue(row, this.host.rowKey);
+      if (rowKey) {
+        const candidate = typeof rowKey === 'function' ? rowKey(row) : pathValue(row, rowKey);
         return isKey(candidate) ? candidate : undefined;
       }
       return formatOccurrenceKey(this.#rowOccurrenceId(row as object));
@@ -827,14 +830,14 @@ export class DataGridProjection<Row> {
     return this.host.getVisibleRows();
   }
 
-  /** Group callbacks can return fresh objects. Key each bucket by its lowest stable member identity to
+  /** Group callbacks can return fresh objects, and two symbols can share a description. Key each bucket by its lowest stable member identity to
    * distinguish structurally equal buckets without sharing rows. */
   private groupMemberKey(rows: readonly Row[]): string {
     let first: string | undefined;
     for (const row of rows) {
       const identity = this.rowIdentity(row);
       if (identity === undefined) continue;
-      const candidate = `${typeof identity}:${safeText(identity)}`;
+      const candidate = `${typeof identity}:${keySegment(safeText(identity))}`;
       if (first === undefined || candidate < first) first = candidate;
     }
     return first ?? 'unknown';
@@ -847,15 +850,15 @@ export class DataGridProjection<Row> {
     rows: readonly Row[]
   ): string {
     const valueType = typeof value;
+    const prefix = `group:${parent}:${keySegment(id)}:${valueType}`;
     if (
       (valueType === 'object' && value !== null) ||
-      valueType === 'function'
+      valueType === 'function' ||
+      valueType === 'symbol'
     ) {
-      return `group:${parent}:${id}:${valueType}:member:${this.groupMemberKey(
-        rows
-      )}`;
+      return `${prefix}:member:${this.groupMemberKey(rows)}`;
     }
-    return `group:${parent}:${id}:${valueType}:${safeText(value)}`;
+    return `${prefix}:${keySegment(safeText(value))}`;
   }
 
   #topLevelGroupBuckets(

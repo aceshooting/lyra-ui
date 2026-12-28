@@ -624,6 +624,22 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     return this.querySelector(`:scope > [slot="${name}"]`);
   }
 
+  private iconMarkup?: string;
+
+  /** Rows show a copy of the tree's icons, so all of them render again when one changed in place. */
+  private refreshInheritedIcons(...icons: (Element | null)[]): void {
+    const markup = icons.map((icon) => icon?.outerHTML ?? '').join('\n');
+    const changed = this.iconMarkup !== undefined && this.iconMarkup !== markup;
+    this.iconMarkup = markup;
+    if (!changed) return;
+    if (this.window) this.window.refreshMounted();
+    else for (const item of this.allNodeElements()) item.requestUpdate?.();
+  }
+
+  private isOwnIcon(node: Node): boolean {
+    return (['expand-icon', 'collapse-icon'] as const).some((name) => this.iconSource(name)?.contains(node));
+  }
+
   /** The live views that the tree's helpers work on. Rows ask for them one by one, so each tree has one. */
   private selectionHostView?: TreeSelectionHost;
   private selectionHost(): TreeSelectionHost {
@@ -1005,6 +1021,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     const targeted = changed.size === 0 && this.hasAuthoredItems && this.dirtyConfigureRoots.size > 0;
     const expandIcon = this.iconSource('expand-icon');
     const collapseIcon = this.iconSource('collapse-icon');
+    this.refreshInheritedIcons(expandIcon, collapseIcon);
     if (targeted) {
       const nodes = this.nodeElements;
       const count = nodes.length;
@@ -1160,7 +1177,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         ? isAriaTrue(record.oldValue) !== isAriaTrue(attributeOf(target, name))
         : (record.oldValue !== null) !== hasAttributeOf(target, name);
     })
-      .filter((record) => !this.window || this.window.relevant(record));
+      .filter((record) => !this.window || this.window.relevant(record) || this.isOwnIcon(record.target));
     if (records.length === 0) return;
     if (records.some((record) => EXCLUSION_ATTRIBUTES.has(record.attributeName!))) this.exclusionMutationPending = true;
     if (records.every((record) => record.type === 'attributes')) {

@@ -91,7 +91,7 @@ export function snapshotHighlightItems(value: unknown, view: Window | null | und
     remaining -= 1;
     const candidate = readOwn(value, String(index));
     if (candidate === UNREADABLE) truncated = true;
-    if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) continue;
+    if (typeof candidate !== 'object' || candidate === null || isRuntimeArray(candidate)) continue;
     const rawId = readOwn(candidate, 'id');
     const rawRects = readOwn(candidate, 'rects');
     if (rawId === UNREADABLE || rawRects === UNREADABLE) truncated = true;

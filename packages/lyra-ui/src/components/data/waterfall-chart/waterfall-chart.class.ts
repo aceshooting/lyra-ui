@@ -7,7 +7,7 @@ import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/act
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi, isolateText } from '../../../internal/bidi.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { declaredDefaultConverter, literalSetConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, trueDefaultBooleanConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   isRovingTargetAvailable,
   resolveListMove,
@@ -202,13 +202,13 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
   @property({ attribute: 'selected-key', converter: declaredDefaultConverter('') }) selectedKey = '';
 
   /** Identifier of the currently selected step. @deprecated Use `selected-key` (`selectedKey`). */
-  @property({ attribute: 'selected-id' }) selectedId?: string;
+  @property({ attribute: 'selected-id', converter: optionalStringConverter }) selectedId?: string;
 
   /** Accessible chart name. A host `aria-label` takes precedence. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Custom message displayed when `steps` contains no valid entries. */
-  @property({ attribute: 'empty-label' }) emptyLabel?: string;
+  @property({ attribute: 'empty-label', converter: optionalStringConverter }) emptyLabel?: string;
 
   @state() private hoveredId?: string;
   @state() private inspectedId?: string;
@@ -760,10 +760,15 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
       normalizeLabel(this.label) ??
       this.localize('waterfallChartLabel');
 
+    const limitNotice = model.truncated || publicCollectionTruncation(this, 'steps') !== undefined
+      ? html`<p part="limit" role="note">${this.localize('chartInputLimit')}</p>`
+      : nothing;
+
     if (model.steps.length === 0) {
       const emptyText = normalizeLabel(this.emptyLabel) ?? this.localize('noData');
       return html`<div part="base">
         <p part="empty" role="group" aria-label=${chartName}>${bdi(emptyText)}</p>
+        ${limitNotice}
       </div>`;
     }
 
@@ -792,7 +797,6 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
     });
 
     const tableId = `${this.idPrefix}-table`;
-    const limitReached = model.truncated || publicCollectionTruncation(this, 'steps') !== undefined;
 
     return html`<div part="base">
       <div part="header">
@@ -810,9 +814,7 @@ export class LyraWaterfallChart extends LyraElement<LyraWaterfallChartEventMap> 
       ${this.renderPlot(model, layout, chartName, effectiveSelectedId, effectiveFocusedId)}
       ${this.renderReadout(model, activeStep)}
       ${this.renderTable(model, chartName, effectiveSelectedId)}
-      ${limitReached
-        ? html`<p part="limit" role="note">${this.localize('chartInputLimit')}</p>`
-        : nothing}
+      ${limitNotice}
     </div>`;
   }
 }

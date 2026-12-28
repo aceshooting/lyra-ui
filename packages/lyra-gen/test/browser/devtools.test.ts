@@ -386,6 +386,23 @@ describe('lr-gen-devtools', () => {
     expect(twisty.getBoundingClientRect().width).to.be.at.least(parseFloat(getComputedStyle(shadow(inspector).querySelector('[part="action"]')!).minInlineSize));
   });
 
+  it('outlines a hovered selected tree row in the text color of its forced-colors fill', async function () {
+    const { inspector } = await setup();
+    inspector.selectedNodeId = 'intro';
+    await inspector.updateComplete;
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const row = shadow(inspector).querySelector<HTMLElement>('[part~="tree-row-selected"]')!;
+      await hoverUntilMatched(row, 'the selected row is hovered');
+      await waitUntil(() => getComputedStyle(row).outlineStyle === 'solid', 'the hover outline is shown');
+      await waitUntil(() => getComputedStyle(row).outlineColor === getComputedStyle(row).color, 'it has the text color of the fill');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
   it('outlines a conditional element only while the view shows it', async () => {
     const conditional: LyraGenNode = { id: 'root', type: 'stack', children: [
       { id: 'intro', type: 'text', text: 'Hello', visible: { source: 'state', pointer: '/name', op: 'equals', value: 'Ada' } },

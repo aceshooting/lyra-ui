@@ -219,10 +219,13 @@ export function templateLiteralRanges(text, inComment) {
 /** Every `<!-- -->` comment that starts inside `[start, end)`. */
 export function htmlCommentRanges(text, start = 0, end = text.length) {
   const ranges = [];
-  for (let index = text.indexOf('<!--', start); index >= 0 && index < end;) {
+  // Allow the opener to straddle the boundary, but never scan the rest of the file.
+  const region = text.slice(start, end + 3);
+  for (let offset = region.indexOf('<!--'); offset >= 0; ) {
+    const index = start + offset;
     const finish = htmlCommentEnd(text, index, end);
     ranges.push([index, finish]);
-    index = text.indexOf('<!--', finish);
+    offset = region.indexOf('<!--', finish - start);
   }
   return ranges;
 }

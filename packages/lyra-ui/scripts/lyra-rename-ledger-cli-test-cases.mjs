@@ -129,6 +129,15 @@ test('unifiedDiff emits minimal hunks with context and end-of-file markers', () 
   assert.equal(unifiedDiff('z.txt', 'same\n', 'same\n'), '');
 });
 
+test('unifiedDiff replaces a block without common lines in linear time', () => {
+  const file = (line, count) => `head\n${`${line}\n`.repeat(count)}tail\n`;
+  assert.equal(unifiedDiff('x.txt', file('old', 2), file('new', 1)),
+    ['--- a/x.txt', '+++ b/x.txt', '@@ -1,4 +1,3 @@', ' head', '-old', '-old', '+new', ' tail', ''].join('\n'));
+  // The edit search needs some 200 million frontier entries here and runs out of memory.
+  const [before, after] = [file('old', 10_000), file('new', 10_000)];
+  assert.equal(applyUnifiedDiff(before, unifiedDiff('x.txt', before, after)), after);
+});
+
 /** Applies a single-file unified diff, verifying every context and removed line on the way. */
 function applyUnifiedDiff(original, patch) {
   const lines = original.split('\n');

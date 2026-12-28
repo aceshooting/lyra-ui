@@ -668,7 +668,8 @@ function readFamilyBarrels(exportsMap) {
     return [text, ...nested].join('\n');
   };
   const barrels = {};
-  for (const [subpath, target] of Object.entries(exportsMap)) {
+  for (const [subpath, entry] of Object.entries(exportsMap)) {
+    const target = entry?.default ?? entry;
     if (!/^\.\/components\/[a-z][a-z0-9-]*$/.test(subpath) || typeof target !== 'string') continue;
     const source = path.join(packageDir, target.replace(/^\.\/dist\//, 'src/').replace(/\.js$/, '.ts'));
     barrels[subpath] = expand(source, new Set());
@@ -687,14 +688,22 @@ function readGlobalsSurface() {
     const manifest = readJsonFile(manifestPath);
     packages[manifest.name] = manifest.exports ?? {};
   }
+  // The export statements of a module: undefined when the file is missing, null when it does not parse.
+  const staticExports = new Map();
+  const staticExportsOf = (sourcePath) => {
+    if (!staticExports.has(sourcePath)) {
+      const file = path.join(packageDir, sourcePath);
+      const parsed = fs.existsSync(file) ? parseSync(sourcePath, fs.readFileSync(file, 'utf8')) : undefined;
+      staticExports.set(sourcePath, parsed && (parsed.errors.length ? null : parsed.module.staticExports));
+    }
+    return staticExports.get(sourcePath);
+  };
   const starExportPresent = (sourcePath, name, seen = new Set()) => {
     if (seen.has(sourcePath)) return false;
     seen.add(sourcePath);
-    const file = path.join(packageDir, sourcePath);
-    if (!fs.existsSync(file)) return false;
-    const parsed = parseSync(sourcePath, fs.readFileSync(file, 'utf8'));
-    if (parsed.errors.length) return null;
-    for (const statement of parsed.module.staticExports) {
+    const statements = staticExportsOf(sourcePath);
+    if (!statements) return statements === null ? null : false;
+    for (const statement of statements) {
       for (const entry of statement.entries) {
         if (entry.exportName?.name === name) return true;
         if (entry.importName?.kind === 'AllButDefault' && entry.moduleRequest?.value?.startsWith('.')) {

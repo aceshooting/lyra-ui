@@ -14,14 +14,16 @@ export interface PdfOutlineItem {
 async function resolveOutlineDestPage(
   doc: PdfDocumentApi,
   dest: unknown,
+  isCurrent: () => boolean,
 ): Promise<number | undefined> {
   if (!dest) return undefined;
   try {
     const explicitDest = typeof dest === 'string' ? await doc.getDestination(dest) : dest;
+    if (!isCurrent()) return undefined;
     const ref = Array.isArray(explicitDest) ? explicitDest[0] : undefined;
     if (ref == null) return undefined;
     const pageIndex = typeof ref === 'number' ? ref : await doc.getPageIndex(ref);
-    return Number.isInteger(pageIndex) && pageIndex >= 0 && pageIndex < doc.numPages
+    return isCurrent() && Number.isInteger(pageIndex) && pageIndex >= 0 && pageIndex < doc.numPages
       ? pageIndex + 1
       : undefined;
   } catch {
@@ -44,16 +46,18 @@ async function mapOutlineItems(
     if (!rawItem || typeof rawItem !== 'object' || seen.has(rawItem)) continue;
     seen.add(rawItem);
     budget.count++;
-    const page = await resolveOutlineDestPage(doc, rawItem.dest);
+    const page = await resolveOutlineDestPage(doc, rawItem.dest, isCurrent);
     if (!isCurrent()) return [];
-    const rawChildren = Array.isArray(rawItem.items) ? rawItem.items : [];
-    const children = depth < MAX_OUTLINE_DEPTH
-      ? await mapOutlineItems(doc, rawChildren, isCurrent, depth + 1, seen, budget)
-      : [];
+    const rawChildren = rawItem.items;
+    let children: PdfOutlineItem[] | undefined;
+    if (Array.isArray(rawChildren) && rawChildren.length > 0 && depth < MAX_OUTLINE_DEPTH && budget.count < MAX_OUTLINE_ITEMS) {
+      children = await mapOutlineItems(doc, rawChildren, isCurrent, depth + 1, seen, budget);
+      if (!isCurrent()) return [];
+    }
     mapped.push({
       title: String(rawItem.title ?? ''),
       ...(page !== undefined ? { page } : {}),
-      ...(children.length > 0 ? { children } : {}),
+      ...(children?.length ? { children } : {}),
     });
   }
   return mapped;

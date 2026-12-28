@@ -228,3 +228,17 @@ it('keeps counting held files against a single-file input', async () => {
   expect(((await rejected).detail as LyraFileInputFilesDetail).rejected.map((r) => r.reason)).to.deep.equal(['maxFiles']);
   expect(el.files.map((f) => f.name)).to.deep.equal(['b.txt']);
 });
+
+it('rejects a picked file past the most the control can hold, and submits what it reports', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-file-input name="docs" multiple></lr-file-input></form>`);
+  const el = form.querySelector<LyraFileInput>('lr-file-input')!;
+  el.files = Array.from({ length: 9_999 }, (_, index) => new File([], String(index)));
+  await el.updateComplete;
+  const result = oneEvent(el, 'lr-files');
+  dropWith(dropzone(el), [makeFile('last.txt'), makeFile('over.txt')]);
+  const detail = (await result).detail as LyraFileInputFilesDetail;
+  expect(detail.files.map(file => file.name)).to.deep.equal(['last.txt']);
+  expect(detail.rejected.map(({ file, reason }) => [file.name, reason])).to.deep.equal([['over.txt', 'maxFiles']]);
+  const submitted = new FormData(form).getAll('docs') as File[];
+  expect([submitted.length, submitted.at(-1)!.name]).to.deep.equal([10_000, 'last.txt']);
+});

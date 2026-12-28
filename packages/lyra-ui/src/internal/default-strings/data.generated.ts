@@ -372,7 +372,6 @@ export const LYRA_DEFAULT_queryBuilderRemoveGroup: LyraMessage = 'Remove group';
 export const LYRA_DEFAULT_queryBuilderRowControlName: LyraMessage = '{name}, condition {index}';
 export const LYRA_DEFAULT_queryBuilderValueLabel: LyraMessage = 'Value';
 export const LYRA_DEFAULT_queryBuilderValuePlaceholder: LyraMessage = 'Select value';
-export const LYRA_DEFAULT_radialBarSegment: LyraMessage = '{label}: {value} of {max}';
 export const LYRA_DEFAULT_resizeColumn: LyraMessage = 'Resize {label} column';
 export const LYRA_DEFAULT_sankeyCycle: LyraMessage = 'The links form a cycle through {nodes}, so the flows cannot be drawn.';
 export const LYRA_DEFAULT_schedulerAllDay: LyraMessage = 'All day';

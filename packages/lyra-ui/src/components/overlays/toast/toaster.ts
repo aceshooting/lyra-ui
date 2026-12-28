@@ -44,13 +44,15 @@ export function toast(input: LyraToastOptions | string): ToastHandle {
     ...opts,
     ownerDocument,
     duration: opts.duration ?? (opts.action ? 0 : undefined),
+    // Read now: the caller can reuse its objects while the elements register.
+    action: opts.action && { label: opts.action.label, onClick: opts.action.onClick },
   };
   const item: Promise<LyraToastItem> = registerToastElements().then(() => {
     const registry = ownerDocument.defaultView?.customElements;
     if (!registry?.get(tag('toast')) || !registry.get(tag('toast-item'))) {
       throw new TypeError('Toast elements are not registered in the requested owner document.');
     }
-    return getToastRegion<LyraToast>(opts.placement, ownerDocument).create(normalized);
+    return getToastRegion<LyraToast>(normalized.placement, ownerDocument).create(normalized);
   });
   // Contains a fire-and-forget failure; awaiting `item` still rejects.
   item.catch(() => undefined);

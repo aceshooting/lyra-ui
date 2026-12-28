@@ -4,7 +4,7 @@ import '../../lr-sequence-strip.js';
 import type { LyraSequenceStrip } from '../../lr-sequence-strip.js';
 import type { SequenceStripItem } from './sequence-strip.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 
 const categories = [
   { id: 'a', color: '#4f46e5', label: 'A considerably long category label for the tooltip' },
@@ -83,6 +83,20 @@ describe('sequence-strip bidi and forced colors', () => {
     const style = getComputedStyle(limit!);
     expect(style.unicodeBidi).to.equal('isolate');
     expect(style.direction).to.equal('ltr');
+  });
+
+  it('keeps the greatest number of cells inside 320px under forced colors', async () => {
+    const box = await fixture<HTMLElement>(html`<div style="inline-size: 320px"><lr-sequence-strip
+      .items=${Array.from({ length: 200 }, (_, index) => ({ ...manyItems[0]!, id: `cell-${index}` }))}
+      .categories=${categories}></lr-sequence-strip></div>`);
+    if (!(await enterForcedColors())) return;
+    try {
+      const base = box.querySelector('lr-sequence-strip')!.shadowRoot!.querySelector('[part="base"]')!;
+      expect(base.querySelectorAll('[part="cell"]').length).to.equal(200);
+      expect(base.scrollWidth).to.be.at.most(320);
+    } finally {
+      await setForcedColors('none');
+    }
   });
 
   it('keeps category, selection and marker paint under forced colors', async () => {

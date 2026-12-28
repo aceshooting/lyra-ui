@@ -193,3 +193,39 @@ it('keeps its host description after a round trip through another document', asy
     await waitUntil(() => owner.ariaDescribedByElements?.[0]?.textContent === 'Read this first', 'the description still applies');
   } finally { await el.hide(); }
 });
+
+describe('dialog content that changes in place', () => {
+  it('follows a heading role in the content and in the label slot', async () => {
+    const el = await fixture<LyraDialog>(html`<lr-dialog open label="Edit"><div>Edit invoice</div></lr-dialog>`);
+    const heading = el.querySelector('div')!;
+    const named = () => el.shadowRoot!.querySelector('[aria-label="Edit invoice"]') !== null;
+    expect(named()).to.equal(false);
+    heading.setAttribute('role', 'heading');
+    await waitUntil(named, 'the new heading names the dialog');
+    heading.removeAttribute('role');
+    await waitUntil(() => !named(), 'the label names the dialog again');
+
+    const labelled = await fixture<LyraDialog>(html`<lr-dialog open><div slot="label">Edit</div>Body</lr-dialog>`);
+    const label = labelled.querySelector('div')!;
+    const wrapperRole = () => labelled.shadowRoot!.querySelector('[part~="heading"]')!.getAttribute('role');
+    await waitUntil(() => wrapperRole() === 'heading');
+    label.setAttribute('role', 'heading');
+    await waitUntil(() => wrapperRole() === null, 'the slotted heading owns the role');
+    label.removeAttribute('role');
+    await waitUntil(() => wrapperRole() === 'heading', 'the wrapper takes the role back');
+  });
+
+  it('puts the body in the Tab order when text assigned to it grows in place', async () => {
+    const el = await fixture<LyraDialog>(html`<lr-dialog label="Notes" style="--lr-dialog-width: 300px; --lr-dialog-height: 250px; --lr-duration-base: 0ms"></lr-dialog>`);
+    const text = document.createTextNode('Short');
+    el.append(text);
+    await el.show();
+    const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    expect(body.tabIndex).to.equal(-1);
+    text.data = 'A long paragraph of plain dialog text. '.repeat(120);
+    await waitUntil(() => body.tabIndex === 0, 'the scrollable body joins the Tab order');
+    expect(body.scrollHeight).to.be.greaterThan(body.clientHeight);
+    text.data = 'Short';
+    await waitUntil(() => body.tabIndex === -1, 'the short body leaves the Tab order');
+  });
+});

@@ -1,5 +1,8 @@
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
 import { domParentElement } from './composed-tree.js';
+import {
+  attributeOf, getRootNodeOf, hasAttributeOf, matchesOf, ownerDocumentOf, safeNodeType,
+} from './safe-dom-read.js';
 
 /**
  * Declarative overlay actions: markup-only open and close triggers driven by a `data-<kind>`
@@ -14,7 +17,8 @@ import { domParentElement } from './composed-tree.js';
  * Overlays register themselves while connected, so lookups never depend on a tag name and a
  * renamed or scoped definition behaves like the default one. One delegated `click` listener is
  * installed per document when its first overlay connects and removed when its last one
- * disconnects. A click, not a pointer event, is observed, so keyboard activation of a native or
+ * disconnects. The shadow root of an overlay gets one that only notes the event path: a document
+ * does not see into a closed root. A click, not a pointer event, is observed, so keyboard activation of a native or
  * custom button triggers the action too.
  */
 
@@ -33,7 +37,9 @@ export interface DeclarativeOverlayTarget {
 
 const KINDS: readonly DeclarativeOverlayKind[] = ['dialog', 'drawer'];
 const targets = new WeakMap<Element, DeclarativeOverlayTarget>();
-const documentRegistrations = new WeakMap<Document, number>();
+const registrations = new WeakMap<Node, number>();
+/** The longest path that a shadow root with an overlay saw of a click. */
+const innerPaths = new WeakMap<Event, EventTarget[]>();
 
 type DisableableElement = Element & { disabled?: unknown; effectiveDisabled?: unknown };
 
@@ -45,9 +51,9 @@ export function isDeclarativeActionInert(element: Element): boolean {
   const state = element as DisableableElement;
   return state.effectiveDisabled === true
     || state.disabled === true
-    || element.hasAttribute('disabled')
-    || (typeof element.matches === 'function' && element.matches(':disabled'))
-    || element.getAttribute('aria-disabled')?.trim().toLowerCase() === 'true'
+    || hasAttributeOf(element, 'disabled')
+    || matchesOf(element, ':disabled')
+    || attributeOf(element, 'aria-disabled')?.trim().toLowerCase() === 'true'
     || hasInertComposedAncestor(element);
 }
 
@@ -56,7 +62,7 @@ export function isDeclarativeActionInert(element: Element): boolean {
  *  until positioned) is that owner's to gate, never a veto on its own declarative action. */
 function hasInertComposedAncestor(element: Element): boolean {
   for (let node: Element | null = element; node; node = domParentElement(node)) {
-    if (node.hasAttribute('inert')) return true;
+    if (hasAttributeOf(node, 'inert')) return true;
   }
   return false;
 }
@@ -73,8 +79,8 @@ export function findDeclarativeAction(
 ): Element | undefined {
   for (let index = 0; index < end; index += 1) {
     const target = path[index] as Partial<Element> | undefined;
-    if (!target || (target as Node).nodeType !== 1) continue;
-    const value = (target as Element).getAttribute(attribute);
+    if (safeNodeType(target) !== 1) continue;
+    const value = attributeOf(target as Element, attribute);
     if (value === null) continue;
     if (!accept || accept(value)) return target as Element;
   }
@@ -82,16 +88,16 @@ export function findDeclarativeAction(
 }
 
 function lookupById(trigger: Element, id: string): Element | null {
-  const root = trigger.getRootNode() as Partial<DocumentOrShadowRoot> & Partial<Document>;
+  const root = getRootNodeOf(trigger) as Partial<DocumentOrShadowRoot> & Partial<Document>;
   const scoped = typeof root.getElementById === 'function' ? root.getElementById(id) : null;
-  return scoped ?? trigger.ownerDocument.getElementById(id);
+  return scoped ?? ownerDocumentOf(trigger)!.getElementById(id);
 }
 
 function runAction(path: readonly EventTarget[], kind: DeclarativeOverlayKind): void {
   const attribute = `data-${kind}`;
   const action = findDeclarativeAction(path, attribute);
   if (!action) return;
-  const [command, id] = asciiWhitespaceTokens(action.getAttribute(attribute));
+  const [command, id] = asciiWhitespaceTokens(attributeOf(action, attribute));
   const verb = command?.toLowerCase();
   if ((verb !== 'open' && verb !== 'close') || isDeclarativeActionInert(action)) return;
   if (verb === 'open') {
@@ -112,8 +118,28 @@ function runAction(path: readonly EventTarget[], kind: DeclarativeOverlayKind): 
 
 function onDocumentClick(event: Event): void {
   if (event.defaultPrevented) return;
-  const path = event.composedPath();
+  const path = innerPaths.get(event) ?? event.composedPath();
   for (const kind of KINDS) runAction(path, kind);
+}
+
+function noteInnerPath(event: Event): void {
+  const path = event.composedPath();
+  if (path.length > (innerPaths.get(event)?.length ?? 0)) innerPaths.set(event, path);
+}
+
+function retainClickListener(node: Node, listener: (event: Event) => void): () => void {
+  const count = registrations.get(node) ?? 0;
+  if (count === 0) node.addEventListener('click', listener);
+  registrations.set(node, count + 1);
+  return () => {
+    const remaining = registrations.get(node)! - 1;
+    if (remaining > 0) {
+      registrations.set(node, remaining);
+      return;
+    }
+    registrations.delete(node);
+    node.removeEventListener('click', listener);
+  };
 }
 
 /**
@@ -127,22 +153,16 @@ export function registerDeclarativeOverlay(
 ): () => void {
   const doc = host.ownerDocument;
   targets.set(host, target);
-  const count = documentRegistrations.get(doc) ?? 0;
-  if (count === 0) doc.addEventListener('click', onDocumentClick);
-  documentRegistrations.set(doc, count + 1);
+  const root = host.getRootNode();
+  const releaseDocument = retainClickListener(doc, onDocumentClick);
+  const releaseRoot = root.nodeType === 11 ? retainClickListener(root, noteInnerPath) : undefined;
   let released = false;
   return () => {
     if (released) return;
     released = true;
     if (targets.get(host) === target) targets.delete(host);
-    // This registration is still counted: `released` lets each one decrement once.
-    const remaining = documentRegistrations.get(doc)! - 1;
-    if (remaining > 0) {
-      documentRegistrations.set(doc, remaining);
-      return;
-    }
-    documentRegistrations.delete(doc);
-    doc.removeEventListener('click', onDocumentClick);
+    releaseDocument();
+    releaseRoot?.();
   };
 }
 

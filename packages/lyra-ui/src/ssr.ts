@@ -2,7 +2,7 @@ import {
   ROOT_BARREL_OPTIONAL_PEER_TAGS,
   ROOT_BARREL_TAGS,
 } from './internal/root-registration-allowlist.js';
-import { registryForRoot } from './internal/definition-registry.js';
+import { ownRegistry } from './internal/definition-registry.js';
 import { isHtmlNamespace } from './internal/rendered-tree-traversal.js';
 import { escapeHtml } from './internal/escape-html.js';
 import { tag } from './internal/prefix.js';
@@ -1177,7 +1177,7 @@ export async function diagnoseLyraHydration(
       const tagName = element.localName;
       const mode = getLyraSsrMode(tagName) ?? 'client-render';
       const registry =
-        registryForRoot(element) ??
+        ownRegistry(element) ??
         (element.ownerDocument === ambientDocument && typeof customElements !== 'undefined'
           ? customElements
           : undefined);
@@ -1186,7 +1186,15 @@ export async function diagnoseLyraHydration(
       }
 
       try {
-        const updateComplete = (element as Element & { updateComplete?: Promise<unknown> }).updateComplete;
+        const host = element as Element & { hasUpdated?: boolean; renderRoot?: Node; updateComplete?: Promise<unknown> };
+        // Lit creates renderRoot and enables updates on first connection. Server markup
+        // can already provide a shadow root while that first update is still blocked.
+        if (!host.isConnected && host.hasUpdated === false && !host.renderRoot) {
+          if (!host.shadowRoot) return { element, tag: tagName, mode, status: 'missing-shadow-root' };
+          const error = new DOMException('The first update requires a connection to the document.', 'InvalidStateError');
+          return { element, tag: tagName, mode, status: 'update-failed', error };
+        }
+        const updateComplete = host.updateComplete;
         if (updateComplete) await updateComplete;
       } catch (error) {
         return { element, tag: tagName, mode, status: 'update-failed', error };

@@ -4,7 +4,7 @@ import { property, query, state } from 'lit/decorators.js';
 import type { Feature } from 'geojson';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
@@ -446,7 +446,7 @@ export interface LyraMapEventMap {
  * @cssprop [--lr-map-legend-inset-block=var(--lr-space-s)] - Legend block offset.
  * @cssprop [--lr-map-legend-inset-inline=var(--lr-space-s)] - Legend inline offset.
  * @cssprop [--lr-map-legend-max-inline-size] - Legend max inline size.
- * @cssprop [--lr-map-legend-max-block-size] - Legend max block size.
+ * @cssprop [--lr-map-legend-max-block-size] - Legend max block size: a length or percentage, not `none`.
  * @cssprop [--lr-map-legend-columns=1] - Legend grid columns.
  * @cssprop [--lr-map-legend-inline-size=auto] - Legend preferred width.
  * @cssprop [--lr-map-legend-font-family=inherit] - Legend font family.
@@ -796,7 +796,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Adds a disclosure button inside the legend panel to collapse and expand the key. */
   @property({ type: Boolean, attribute: 'legend-collapsible', reflect: true }) legendCollapsible = false;
   /** Custom title for the collapsible legend disclosure and legend region name; unset uses `mapLegend`. */
-  @property({ attribute: 'legend-title' }) legendTitle?: string;
+  @property({ attribute: 'legend-title', converter: optionalStringConverter }) legendTitle?: string;
   /** Floating page elements or viewport rectangles that the legend clears automatically. */
   @property({ attribute: false }) legendAvoidElements?: readonly LyraMapLegendAvoidTarget[];
 
@@ -910,7 +910,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   /** Accessible name for the focusable map canvas (a host `aria-label` wins). */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Optional map engine (`'modular'` for `@aceshooting/lyra-map`, or `'maplibre'` for `maplibre-gl`). */
   @property({ converter: MAP_ENGINE }) engine: LyraMapEngine = 'modular';
   /** Explicit basemap layers opted in to pointer and keyboard feature hits. */

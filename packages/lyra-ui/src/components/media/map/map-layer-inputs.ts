@@ -102,6 +102,7 @@ export class MapLayerInputs {
 
   overlayGroupsChanged(): void {
     this.#overlayGroupRevision += 1;
+    this.#ownedInputCache = undefined;
     this.host.requestUpdate('overlays', OVERLAY_GROUP_CHANGE);
   }
 
@@ -112,12 +113,13 @@ export class MapLayerInputs {
     if (!this.overlayGroups.size) return { overlays, images, styleOverrides };
     const engine = loadedLayerEngine();
     if (!engine) return { overlays, images, styleOverrides };
-    const key = [overlays, images, styleOverrides, this.#overlayGroupRevision];
+    const revision = this.#overlayGroupRevision;
+    const key = [overlays, images, styleOverrides, revision];
     const cached = this.#ownedInputCache;
     if (cached && cached.key.every((value, index) => value === key[index])) return cached.value;
     const groups = [...this.overlayGroups.values()].sort((a, b) => a.order - b.order || a.sequence - b.sequence).map(entry => entry.group);
     const value = engine.mergeOwnedOverlayGroups(overlays, images, styleOverrides, groups);
-    this.#ownedInputCache = { key, value };
+    if (revision === this.#overlayGroupRevision) this.#ownedInputCache = { key, value };
     return value;
   }
 

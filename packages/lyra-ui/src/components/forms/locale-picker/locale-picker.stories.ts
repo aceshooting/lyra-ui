@@ -213,7 +213,7 @@ export const Appearances: Story = {
             <lr-locale-picker appearance=${appearance} label=${`Appearance "${appearance}"`} .locales=${['fr', 'de']}></lr-locale-picker>
           `,
         )}
-        <div style="display: flex; align-items: center; gap: var(--lr-space-xs); --lr-icon-button-size: 2.75rem; --lr-icon-size: 1.125rem; --lr-locale-picker-trigger-height: 2.75rem">
+        <div style="display: flex; align-items: center; gap: var(--lr-space-xs); --lr-icon-button-size-scope: 2.75rem; --lr-icon-size: 1.125rem; --lr-locale-picker-trigger-height: 2.75rem">
           <lr-icon-button icon="gem" aria-label="Accent"></lr-icon-button>
           <lr-icon-button icon="sun" aria-label="Color scheme"></lr-icon-button>
           <lr-icon-button icon="sliders-horizontal" aria-label="Design"></lr-icon-button>

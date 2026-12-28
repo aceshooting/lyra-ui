@@ -2,6 +2,7 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-context-meter.js';
 import type {
   ContextMeterSegment,
@@ -520,5 +521,54 @@ describe('lr-context-meter interactive mode', () => {
       'Blocked',
     ]);
     await expect(el).to.be.accessible();
+  });
+});
+
+describe('lr-context-meter band widths and forced colors', () => {
+  const mount = async (values: number[], attrs = ''): Promise<LyraContextMeter> => {
+    const host = await fixture<HTMLDivElement>(`<div style="inline-size:120px"><lr-context-meter ${attrs}></lr-context-meter></div>`);
+    const el = host.querySelector('lr-context-meter')!;
+    el.total = values.reduce((sum, value) => sum + value, 0);
+    el.segments = values.map((value, index) => ({ label: `S${index}`, value, tone: 'brand' }));
+    await el.updateComplete;
+    return el;
+  };
+
+  for (const interactive of [false, true]) {
+    for (const [name, values] of [
+      ['many zero bands', [...new Array<number>(80).fill(0), 100]],
+      ['many small bands', new Array<number>(200).fill(1)],
+      ['a few tiny bands', [1000, 1, 1, 1]],
+    ] as const) {
+      it(`keeps ${name} inside the track (interactive ${interactive})`, async () => {
+        const el = await mount([...values], interactive ? 'interactive' : '');
+        const track = el.shadowRoot!.querySelector('[part="track"]')!.getBoundingClientRect();
+        const bands = segments(el).map(band => band.getBoundingClientRect());
+        expect(bands.at(-1)!.right).to.be.at.most(track.right + 0.5);
+        expect(bands.at(-1)!.width).to.be.greaterThan(0);
+        values.forEach((value, index) => { if (value === 0) expect(bands[index]!.width).to.equal(0); });
+      });
+    }
+  }
+
+  it('keeps toned bands, arcs and a selected legend row in system colors', async () => {
+    if (!(await enterForcedColors())) return;
+    try {
+      const probe = await fixture<HTMLElement>(html`<span style="forced-color-adjust:none;color:CanvasText;background-color:Highlight"></span>`);
+      const system = getComputedStyle(probe);
+      const bar = await mount([1, 1], 'interactive with-legend');
+      bar.style.setProperty('--lr-context-meter-legend-item-selected-bg', 'rgb(1, 2, 3)');
+      bar.selectedIndices = [0];
+      await bar.updateComplete;
+      expect(getComputedStyle(segments(bar)[1]!).backgroundColor).to.equal(system.color);
+      const row = getComputedStyle(legendItems(bar)[0]!);
+      expect([row.backgroundImage, row.backgroundColor]).to.deep.equal(['none', system.backgroundColor]);
+      const ring = await mount([1, 1], 'interactive shape="ring"');
+      ring.selectedIndices = [0];
+      await ring.updateComplete;
+      expect(segments(ring).map(arc => getComputedStyle(arc).stroke)).to.deep.equal([system.backgroundColor, system.color]);
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

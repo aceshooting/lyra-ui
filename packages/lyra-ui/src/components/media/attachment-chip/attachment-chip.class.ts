@@ -24,7 +24,7 @@ import {
 } from '../../../internal/variants.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatFileSize } from '../../../internal/bytes.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { isFileValue } from '../../../internal/drop-session-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -338,25 +338,25 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
 
   /** Accessible name of the remove button; `{label}` is replaced by the file name. Blank falls back
    *  to the localized `removeWithContext` message. */
-  @property({ attribute: 'remove-label' }) removeLabel?: string;
+  @property({ attribute: 'remove-label', converter: optionalStringConverter }) removeLabel?: string;
 
   /** Accessible name of the retry button; `{label}` is replaced by the file name. Blank falls back
    *  to the localized `attachmentRetryWithContext` message. */
-  @property({ attribute: 'retry-label' }) retryLabel?: string;
+  @property({ attribute: 'retry-label', converter: optionalStringConverter }) retryLabel?: string;
 
   /** Visible uploading status and the progress bar's accessible name; `{label}` is replaced by the
    *  file name and `{percent}` by the progress. An explicit empty value hides the visible status
    *  and falls back to the localized `attachmentUploadingWithContext` name. */
-  @property({ attribute: 'uploading-label' }) uploadingLabel?: string;
+  @property({ attribute: 'uploading-label', converter: optionalStringConverter }) uploadingLabel?: string;
 
   /** Visible status text shown for `status="error"`. Override for
    *  i18n/locale. Defaults to `'Upload failed'`. */
-  @property({ attribute: 'upload-failed-label' }) uploadFailedLabel?: string;
+  @property({ attribute: 'upload-failed-label', converter: optionalStringConverter }) uploadFailedLabel?: string;
 
   /** Override for the empty-name fallback shown (and used as the `title` tooltip) when neither
    *  `file` nor `name` supply a filename -- for i18n/locale. Defaults to `'Untitled file'`. A blank
    *  or whitespace-only value falls back to the default. */
-  @property({ attribute: 'untitled-label' }) untitledLabel?: string;
+  @property({ attribute: 'untitled-label', converter: optionalStringConverter }) untitledLabel?: string;
 
   // The object URL created for `file`'s image thumbnail, plus the exact
   // `File` it was created for (so a later `file` re-assignment to a
@@ -372,7 +372,11 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
    *  non-file, getter-throwing or revoked value degrades to empty metadata rather than throwing. */
   private get fileFacts(): FileFacts | undefined {
     const file: unknown = this.file;
-    if (file === undefined || file === null) return undefined;
+    if (file === undefined || file === null) {
+      // The cache would keep the removed file alive.
+      this.fileFactsCache = undefined;
+      return undefined;
+    }
     const cached = this.fileFactsCache;
     if (cached && cached.source === file) return cached;
     const facts = readFileFacts(file, this.ownerDocument?.defaultView);
@@ -403,7 +407,8 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   private get effectivePreviewSrc(): string {
     const hostPreviewSrc = this.hostPreviewSrc;
     if (hostPreviewSrc) return hostPreviewSrc;
-    return this.file ? this.objectUrl ?? '' : '';
+    // Until the next update the URL still belongs to the previous file.
+    return this.file && this.objectUrlFile === this.file ? this.objectUrl ?? '' : '';
   }
 
   /** Validates a host-supplied URL through the owner document's realm and location. */

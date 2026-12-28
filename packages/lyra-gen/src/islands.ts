@@ -86,8 +86,8 @@ export function createIslandParser(options: IslandParserOptions): IslandParser {
     (fence!.character === '`' ? /^ {0,3}(?:`+[ \t]*)?$/ : /^ {0,3}(?:~+[ \t]*)?$/).test(text.replace(/\r$/, ''));
   const parts: IslandPart[] = [];
   const incomplete: MarkupResult = { status: 'incomplete', diagnostics: [], sourceMap: {} };
-  const addProse = (): void => {
-    if (proseText.length > 0) parts.push({ kind: 'prose', source: proseText, start: proseStart, end: lineStart });
+  const addProse = (end: number): void => {
+    if (proseText.length > 0) parts.push({ kind: 'prose', source: proseText, start: proseStart, end });
   };
   const line = (raw: string, start: number, end: number): void => {
     const text = raw.replace(/(?:\r\n|\r|\n)$/, '');
@@ -99,7 +99,7 @@ export function createIslandParser(options: IslandParserOptions): IslandParser {
       const lyra = /^[ \t]*lyra[ \t]*$/.test(match[2]!);
       fence = { character: run[0]!, length: run.length, lyra, start, bodyStart: end };
       if (lyra) {
-        addProse(); proseStart = start; proseText = ''; fenceText = raw; bodyText = '';
+        addProse(start); proseStart = start; proseText = ''; fenceText = raw; bodyText = '';
         if (progressive) {
           stopPreview();
           preview = trackMarkup({ ...markupOptions, catalog: progressive.catalog, surfaceId: `${options.surfaceId}:island-${islandCount}` }, progressive);

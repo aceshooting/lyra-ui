@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { html, render } from 'lit';
+import { html } from 'lit';
 import type { LyraTable, TableColumn } from './table.class.js';
 import { narrowStoryFrames } from '../../../../../../.storybook/narrow-story.js';
 import '../../../density.css';
@@ -270,7 +270,7 @@ export const FixedLayout: Story = {
     docs: {
       description: {
         story:
-          '`layout="fixed"` forces `table-layout: fixed` with no column widths declared, so columns share the width evenly instead of sizing to their content. It is a floor, not an override: the default `layout="auto"` still resolves to fixed as soon as a column declares a `width` or a drag-resize starts. Under `fixed` with no widths the first row decides every column’s width, and `minWidth`/`maxWidth` are ignored.',
+          '`layout="fixed"` forces `table-layout: fixed` with no column widths declared, so columns share the width evenly instead of sizing to their content. With `layout` unset, the table is still fixed when every column declares a `width` or a column has been resized. Under `fixed` with no widths the first row decides every column’s width, and `minWidth`/`maxWidth` are ignored.',
       },
     },
   },
@@ -433,6 +433,7 @@ export const SelectedRow: Story = {
       selection-mode="single"
       .columns=${columns}
       .rows=${rows}
+      .rowKey=${(r: DemoRow) => r.id}
       .selectedRowKeys=${new Set(['b'])}
     ></lr-table>
   `,
@@ -705,10 +706,7 @@ function renderRateTable(): unknown {
     .rowKey=${(r: RateRow) => r.id}
     @lr-cell-edit=${(e: CustomEvent<{ row: RateRow; value: string | number }>) => {
       rateRows = rateRows.map((row) => (row.id === e.detail.row.id ? { ...row, rate: Number(e.detail.value) } : row));
-      // Storybook's `render()` return value isn't reactive on its own -- force a
-      // re-render the same way ExpandableRows below does.
-      const root = (e.currentTarget as HTMLElement).parentElement;
-      if (root) render(renderRateTable(), root);
+      (e.currentTarget as LyraTable).rows = rateRows;
     }}
   ></lr-table>`;
 }
@@ -960,8 +958,8 @@ export const NarrowPriorityActions: Story = {
 };
 
 // expandedRowKeys is consumer-owned, unlike self-managed selection/client sorting. This story
-// uses a plain module-level Set + a manual re-render to demonstrate the
-// wiring a real consumer would do with their own framework's state.
+// keeps the keys in a module-level array and assigns it back after each toggle, as a consumer
+// does with their own framework's state.
 let expandableExpandedKeys: readonly (string | number)[] = [];
 
 function renderExpandableRows(): unknown {
@@ -979,11 +977,7 @@ function renderExpandableRows(): unknown {
       expandableExpandedKeys = expandableExpandedKeys.includes(key)
         ? expandableExpandedKeys.filter((expanded) => expanded !== key)
         : [...expandableExpandedKeys, key];
-      // Re-render this story's own root -- Storybook's `render()` return
-      // value isn't reactive on its own, so force one by re-invoking it via
-      // the same pattern lite-chart.stories.ts's own interactive stories use.
-      const root = (e.currentTarget as HTMLElement).parentElement;
-      if (root) render(renderExpandableRows(), root);
+      (e.currentTarget as LyraTable).expandedRowKeys = expandableExpandedKeys;
     }}
   ></lr-table>`;
 }

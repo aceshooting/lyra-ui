@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import {
-  appendRepeatableArrayItem, collectMissingRequiredKeys, deleteValueAtSegments, encodeFieldPath, readPropertyAtSegments,
+  appendRepeatableArrayItem, deleteValueAtSegments, encodeFieldPath, readPropertyAtSegments,
   readValueAtSegments, removeRepeatableArrayItem, resolveEffectiveSchemaValue, resolveToolParamSchema, setValueAtSegments,
   validateToolParamSchema,
 } from './tool-param-recursive.js';
@@ -102,7 +102,7 @@ describe('tool parameter nested values', () => {
     expect(shapes.errors['n']).to.equal('fieldMustBeNumber');
     expect(shapes.flags.badInput).to.equal(true);
     const undeclared = schema({ o: { type: 'object', properties: { v: { type: 'string' } }, required: ['v', 'gone'] } }, { required: ['ghost'] });
-    expect(collectMissingRequiredKeys(undeclared, { ghost: 'x', 'o.gone': 'x', 'o.v': 'x' })).to.deep.equal(['ghost', 'o.gone']);
+    expect(validate(undeclared, { o: {} }).missing).to.have.members(['ghost', 'o.gone']);
   });
 });
 

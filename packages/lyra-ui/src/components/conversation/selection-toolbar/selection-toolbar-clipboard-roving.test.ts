@@ -1,3 +1,4 @@
+import { withClipboard } from '../../../../test/clipboard.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { layoutPassDone } from "../../../../test/layout-pass.js";
 import '../../lr-selection-toolbar.js';
@@ -841,4 +842,18 @@ it("live-reconciles slotted action availability and clears stale roving stops", 
   promoted.removeAttribute("tabindex");
   await waitUntil(() => !access.actionButtons().includes(promoted));
   expect(promoted.tabIndex).to.equal(-1);
+});
+
+it('skips clipboard writes and selection requests withdrawn during click capture', async () => {
+  const effects: string[] = [];
+  await withClipboard({ writeText: async (text: string) => { effects.push(text); } }, async () => {
+    for (const change of [{ open: false }, { actions: [] }, { text: '' }]) {
+      const el = await fixture<LyraSelectionToolbar>(html`<lr-selection-toolbar open text="selected"></lr-selection-toolbar>`);
+      el.addEventListener('lr-selection-action', () => effects.push('action'));
+      el.addEventListener('click', () => Object.assign(el, change), { capture: true, once: true });
+      el.shadowRoot!.querySelector<HTMLElement>('[data-action="copy"]')!.click();
+      await el.updateComplete;
+    }
+  });
+  expect(effects).to.deep.equal([]);
 });

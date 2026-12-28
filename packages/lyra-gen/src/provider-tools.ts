@@ -17,7 +17,7 @@ export interface LyraGenProviderToolOptions {
   /**
    * `'view'` (default): the tool input is the whole generated `LyraGenView`. `'root'`: the host owns
    * the envelope, so the input is `{ root, ...extraProperties }` and the default description asks for
-   * the root node only; wrap the result with `createViewFromRoot()`.
+   * that object; wrap the result with `createViewFromRoot()`.
    */
   readonly output?: 'view' | 'root';
   /** With `output: 'root'`: host fields next to `root` (for example a `title`), each a bounded schema; at most 16. */
@@ -56,7 +56,8 @@ function parts(catalog: LyraGenCatalog, options: LyraGenProviderToolOptions): { 
     return { name, description: options.description ?? buildCatalogPrompt(catalog, options.prompt), schema: exportCatalogJsonSchema(catalog, options.schema) };
   }
   const schema = exportCatalogRootSchema(catalog, { ...options.schema, ...(options.extraProperties ? { extraProperties: options.extraProperties } : {}), ...(options.extraRequired ? { extraRequired: options.extraRequired } : {}) });
-  return { name, description: options.description ?? buildCatalogPrompt(catalog, { output: 'root', ...options.prompt }), schema };
+  const fields = Object.keys(options.extraProperties ?? {}).map(field => options.extraRequired?.includes(field) ? field : `${field}?`);
+  return { name, description: options.description ?? buildCatalogPrompt(catalog, { output: 'root', ...options.prompt, rootFields: fields }), schema };
 }
 
 /** The identity a host wraps around a generated root node. */

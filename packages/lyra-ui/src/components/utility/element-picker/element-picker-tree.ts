@@ -15,10 +15,13 @@ function isDisplayContents(element: Element): boolean {
   return view?.getComputedStyle(element).display === 'contents';
 }
 
-/** The children of `element` in the composed tree: its open shadow root's children, a slot's
+/** Closed shadow roots that the caller itself lives in, by their host. */
+export type KnownRoots = ReadonlyMap<Element, ShadowRoot>;
+
+/** The children of `element` in the composed tree: its open or known shadow root's children, a slot's
  * assigned elements (or fallback content), or its own children. */
-function composedChildElements(element: Element): Element[] {
-  const root = shadowRootOf(element);
+function composedChildElements(element: Element, roots?: KnownRoots): Element[] {
+  const root = shadowRootOf(element) ?? roots?.get(element);
   if (root) return [...root.children];
   if (localNameOf(element) === 'slot' && typeof (element as Partial<HTMLSlotElement>).assignedElements === 'function') {
     const assigned = (element as HTMLSlotElement).assignedElements();
@@ -31,10 +34,10 @@ function composedChildElements(element: Element): Element[] {
  * The boxed composed children of `element`, in order. A boxless `display: contents` child (a slot,
  * typically) is replaced by its own boxed children; boxless and excluded ones are skipped.
  */
-export function pickableChildren(element: Element, excluded: (element: Element) => boolean): Element[] {
+export function pickableChildren(element: Element, excluded: (element: Element) => boolean, roots?: KnownRoots): Element[] {
   const result: Element[] = [];
   // A reversed stack visits children in document order without shifting the whole array per node.
-  const stack = composedChildElements(element).reverse();
+  const stack = composedChildElements(element, roots).reverse();
   let budget = MAX_WALK;
   while (stack.length > 0 && budget-- > 0) {
     const child = stack.pop()!;
@@ -42,7 +45,7 @@ export function pickableChildren(element: Element, excluded: (element: Element) 
     if (hasLayoutBox(child)) {
       result.push(child);
     } else if (isDisplayContents(child)) {
-      stack.push(...composedChildElements(child).reverse());
+      stack.push(...composedChildElements(child, roots).reverse());
     }
   }
   return result;
@@ -67,10 +70,11 @@ export function pickableSibling(
   element: Element,
   offset: -1 | 1,
   excluded: (element: Element) => boolean,
+  roots?: KnownRoots,
 ): Element | null {
   const parent = pickableParent(element, excluded);
   if (!parent) return null;
-  const siblings = pickableChildren(parent, excluded);
+  const siblings = pickableChildren(parent, excluded, roots);
   const index = siblings.indexOf(element);
   if (index < 0) return null;
   return siblings[index + offset] ?? null;

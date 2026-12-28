@@ -107,6 +107,34 @@ describe('form state restoration', () => {
     }
   });
 
+  it('lets a value assigned after an early restore win', async () => {
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group name="topics"></lr-checkbox-group>`);
+    const state = new FormData();
+    state.append('topics', 'b');
+    group.formStateRestoreCallback(state, 'restore');
+    group.value = ['a'];
+    group.innerHTML = '<lr-checkbox value="a">A</lr-checkbox><lr-checkbox value="b">B</lr-checkbox>';
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await group.updateComplete;
+    expect(group.value).to.deep.equal(['a']);
+  });
+
+  it('never submits an option that was removed earlier in the same task', async () => {
+    for (const change of ['value', 'checked'] as const) {
+      const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="topics">
+        <lr-checkbox value="a">A</lr-checkbox><lr-checkbox value="b">B</lr-checkbox>
+      </lr-checkbox-group></form>`);
+      const group = form.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+      const [a, b] = group.querySelectorAll<LyraCheckbox>('lr-checkbox');
+      if (change === 'value') group.value = ['a'];
+      else a!.checked = true;
+      a!.remove();
+      if (change === 'value') group.value = ['b'];
+      else b!.checked = true;
+      expect(new FormData(form).getAll('topics'), change).to.deep.equal(['b']);
+    }
+  });
+
   it('clears to a safe empty selection for malformed non-FormData state', async () => {
     const group = (await fixture(html`
       <lr-checkbox-group name="topics">

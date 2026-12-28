@@ -513,6 +513,8 @@ export class TabGroupProjectionController {
       if (!assignedHere || (!authoredPanel && this.excludedUnnamedDescriptors.has(child))) {
         this.projectSlot(child, stagingName, projectedSlots);
         if (!assignedHere) this._projectionPending = true;
+        // An omitted tab still follows the label it refers to, which can name it later.
+        else this.trackLabelReferences(child);
         continue;
       }
       if (this.waitForDescriptorUpdate(child as LyraTab)) {
@@ -571,11 +573,16 @@ export class TabGroupProjectionController {
     return next;
   }
 
-  private readElementLabel(tab: LyraTab): string {
+  private trackLabelReferences(tab: Element): Element[] {
     const labelledBy = tab.getAttribute('aria-labelledby');
     if (labelledBy) for (const id of asciiWhitespaceTokens(labelledBy)) this.labelIds.add(id);
     const references = resolveIdReferencesIn(tab.getRootNode(), labelledBy);
     for (const reference of references) this.labelTargets.add(reference);
+    return references;
+  }
+
+  private readElementLabel(tab: LyraTab): string {
+    const references = this.trackLabelReferences(tab);
     const referenced = composedAccessibilityText(references, { referencedRoots: true }).trim();
     const explicit = tab.getAttribute('aria-label')?.trim();
     if (referenced) return referenced;
@@ -703,6 +710,7 @@ export class TabGroupProjectionController {
                 this.host.getRootNode(),
               )
             ) {
+              this.excludedUnnamedDescriptors.clear();
               this.deps.onSyncTabs();
             }
           },

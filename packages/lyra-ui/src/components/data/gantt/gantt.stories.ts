@@ -78,9 +78,9 @@ export const RightToLeft: Story = {
   render: () => html`<div dir="rtl" lang="ar"><lr-gantt time-zone="UTC" .tasks=${TASKS} .dependencies=${DEPENDENCIES}></lr-gantt></div>`,
 };
 
-/** At 320px the table is visually hidden and the toolbar is icon-only. */
+/** Below 20rem the table is visually hidden and the toolbar is icon-only. */
 export const Narrow: Story = {
-  render: () => html`<div style="inline-size: 320px"><lr-gantt time-zone="UTC" .tasks=${TASKS} .dependencies=${DEPENDENCIES}></lr-gantt></div>`,
+  render: () => html`<div style="inline-size: 19rem"><lr-gantt time-zone="UTC" .tasks=${TASKS} .dependencies=${DEPENDENCIES}></lr-gantt></div>`,
 };
 
 export const Empty: Story = {

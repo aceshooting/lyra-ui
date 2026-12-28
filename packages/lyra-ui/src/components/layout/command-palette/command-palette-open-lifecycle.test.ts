@@ -339,3 +339,28 @@ it('aborts closing on disconnect/reopen and emits unmount teardown on lasting di
   expect(closes).to.equal(0);
   onHideReopen.remove();
 });
+
+it('keeps a palette that a command or listener opened again', async () => {
+  const el = await fixture<LyraCommandPalette>(html`<lr-command-palette></lr-command-palette>`);
+  const reopen = (): void => { el.hide(); el.show(); };
+  let runs = 0;
+  const pick = async (): Promise<void> => {
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="command"]') !== null);
+    el.shadowRoot!.querySelector<HTMLElement>('[part="command"]')!.click();
+  };
+  el.commands = [{ commandId: 'more', label: 'More', onSelect: () => {
+    runs += 1;
+    if (runs > 1) return;
+    el.commands = [{ commandId: 'next', label: 'Next', onSelect: () => { runs += 10; } }];
+    reopen();
+  } }];
+  el.show();
+  await pick();
+  expect([runs, el.open]).to.deep.equal([1, true]);
+  el.addEventListener('lr-select', reopen, { once: true });
+  await pick();
+  expect([runs, el.open], 'the command of the earlier opening does not run').to.deep.equal([1, true]);
+  await pick();
+  expect([runs, el.open]).to.deep.equal([11, false]);
+});

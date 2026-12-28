@@ -1,9 +1,39 @@
 /** Pure type-text normalization helpers shared by the API comparison implementation. */
+const isQuote = (character) => character === '"' || character === "'" || character === '`';
+
+/** Closing quote, skipping escaped delimiters and the types inside template holes. */
+function literalEnd(text, start, visitHole) {
+  const quote = text[start];
+  for (let index = start + 1; index < text.length; index += 1) {
+    if (text[index] === '\\') index += 1;
+    else if (text[index] === quote) return index;
+    else if (quote === '`' && text.startsWith('${', index)) {
+      const close = matchingIndex(text, index + 1);
+      if (close === -1) break;
+      visitHole?.(index + 2, close);
+      index = close;
+    }
+  }
+  return text.length - 1;
+}
+
 export function normalizeWhitespace(value) {
-  return String(value ?? '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/\s*([{}()[\],;:?<>])\s*/g, '$1');
+  const text = String(value ?? '').trim();
+  const collapse = (code) => code.replace(/\s+/g, ' ').replace(/\s*([{}()[\],;:?<>])\s*/g, '$1');
+  let output = '';
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (!isQuote(text[index])) continue;
+    output += collapse(text.slice(start, index));
+    start = index;
+    index = literalEnd(text, index, (from, to) => {
+      output += text.slice(start, from) + normalizeWhitespace(text.slice(from, to));
+      start = to;
+    });
+    output += text.slice(start, index + 1);
+    start = index + 1;
+  }
+  return output + collapse(text.slice(start));
 }
 
 const PAIRS = Object.freeze({ '(': ')', '[': ']', '{': '}', '<': '>' });
@@ -16,18 +46,10 @@ export function matchingIndex(text, start) {
   const closing = PAIRS[opening];
   if (!closing) return -1;
   let depth = 0;
-  let quote = '';
-  let escaped = false;
   for (let index = start; index < text.length; index += 1) {
     const character = text[index];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === quote) quote = '';
-      continue;
-    }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
+    if (isQuote(character)) {
+      index = literalEnd(text, index);
       continue;
     }
     if (character === opening) depth += 1;
@@ -43,19 +65,11 @@ export function splitTopLevel(text, delimiters) {
   const wanted = new Set(Array.isArray(delimiters) ? delimiters : [delimiters]);
   const parts = [];
   let start = 0;
-  let quote = '';
-  let escaped = false;
   const stack = [];
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === quote) quote = '';
-      continue;
-    }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
+    if (isQuote(character)) {
+      index = literalEnd(text, index);
       continue;
     }
     if (PAIRS[character]) stack.push(PAIRS[character]);
@@ -69,23 +83,15 @@ export function splitTopLevel(text, delimiters) {
   return parts;
 }
 
-export function findTopLevel(text, wanted) {
-  let quote = '';
-  let escaped = false;
+export function findTopLevel(text, wanted, skipArrows = false) {
   const stack = [];
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === quote) quote = '';
+    if (isQuote(character)) {
+      index = literalEnd(text, index);
       continue;
     }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
-      continue;
-    }
-    if (stack.length === 0 && wanted.includes(character)) return index;
+    if (stack.length === 0 && wanted.includes(character) && !(skipArrows && text.startsWith('=>', index))) return index;
     if (PAIRS[character]) stack.push(PAIRS[character]);
     else if (stack.at(-1) === character && !isArrowHead(text, index)) stack.pop();
   }
@@ -109,44 +115,28 @@ export function stripOuterParens(text) {
 
 function normalizeBalancedChildren(text) {
   let output = '';
-  let quote = '';
-  let escaped = false;
   for (let index = 0; index < text.length; index += 1) {
     const character = text[index];
-    if (quote) {
-      output += character;
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === quote) quote = '';
-      continue;
-    }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
-      output += character;
+    if (isQuote(character)) {
+      const end = literalEnd(text, index);
+      output += text.slice(index, end + 1);
+      index = end;
       continue;
     }
     if (PAIRS[character]) {
       const end = matchingIndex(text, index);
       if (end > index) {
         const inner = text.slice(index + 1, end);
-        // A `<...>` generic instantiation's content is a comma-separated ARGUMENT LIST, not a
-        // single type -- handing the whole blob to normalizeType() lets its top-level union
-        // splitting see straight through the (unbracketed) argument boundaries, merging one
-        // argument's bare union with an unrelated argument's bare union into one alphabetized bag
-        // and swallowing non-union arguments (an object literal, a bare type reference) into
-        // whichever atom they landed next to. The generated framework prop types are exactly
-        // `LyraReactElementProps<Host, PropsUnion, {}, EventMap, EventsUnion, CssPropsUnion,
-        // AttrAliases>`, so this fired on real component declarations. Split on top-level commas
-        // first and normalize each argument independently, then rejoin -- `(` and `[` don't need
-        // this: a parenthesized type and an index/tuple type are each a single type, not an
-        // argument list, in every place this text originates from.
         if (character === '{') {
           // Object members nested inside a parameter list still own their respective unions.
           output += normalizeType(text.slice(index, end + 1));
         } else {
-          const normalizedInner = character === '<'
-            ? splitTopLevel(inner, ',').map(normalizeType).join(',')
-            : normalizeType(inner);
+          // Generic arguments, tuple elements and parameters each own their unions.
+          // Keep the label (including rest and optional markers) outside the sort.
+          const normalizedInner = splitTopLevel(inner, ',').map((part) => {
+            const label = character !== '<' && /^\s*(?:\.\.\.)?[\w$]+\s*\??\s*:/.exec(part)?.[0];
+            return label ? normalizeWhitespace(label) + normalizeType(part.slice(label.length)) : normalizeType(part);
+          }).join(',');
           output += `${character}${normalizedInner}${PAIRS[character]}`;
         }
         index = end;

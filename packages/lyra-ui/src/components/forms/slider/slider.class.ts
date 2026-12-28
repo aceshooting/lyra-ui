@@ -1292,7 +1292,18 @@ export class LyraSlider extends FormAssociated<typeof LyraSliderBase, number, st
     } else {
       this.value = stepped;
     }
-    if (handle !== 'value') this.syncFormValue();
+    if (handle !== 'value') {
+      const batch = this.pendingValueBatch;
+      if (batch) {
+        batch[handle] = stepped;
+        batch.lastRange = handle;
+        // Keep the sibling's raw input unless this or an earlier move pushed it off that value.
+        const sibling = handle === 'min' ? 'max' : 'min';
+        const live = this.valueForHandle(sibling);
+        if (this.clampValue(batch[sibling]) !== live) batch[sibling] = live;
+      }
+      this.syncFormValue();
+    }
     return true;
   }
 

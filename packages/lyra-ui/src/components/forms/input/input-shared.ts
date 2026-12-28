@@ -45,6 +45,7 @@ import {
   blankNumberConverter,
   optionalLiteralSetConverter,
   declaredDefaultConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
 import { isImplicitSubmission, submitOnEnter } from '../../../internal/submit-on-enter.js';
@@ -466,7 +467,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   // numeric-guard-exempt: same rationale as `min` above, for the native <input max> attribute.
   @property({ converter: boundConverter }) max?: number | string;
   /** Accepts `'any'` (the native way to disable step validation) in addition to a numeric step. */
-  @property() step?: number | 'any' | undefined;
+  @property({ converter: optionalStringConverter }) step?: number | 'any' | undefined;
   /** Minimum text length, forwarded to the internal native `<input>`'s own `minlength` and
    *  consulted by that same native input's constraint validation (`tooShort`, see
    *  `updateValidity()`). Defaults to `undefined` (no lower bound). Like native `minlength`, an
@@ -482,7 +483,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    *  `<input>`'s own `pattern` and validated by it (`patternMismatch`). Defaults to `undefined`
    *  (no pattern). Compiled by the browser with the `v` flag and anchored to the whole value, so
    *  no `^`/`$` is needed; an empty value never violates it. */
-  @property() pattern?: string;
+  @property({ converter: optionalStringConverter }) pattern?: string;
   /** `type="number"` only — suppresses the browser's own increment/decrement spin buttons. Left
    *  unset, the platform's spinners render exactly as they do on a bare `<input type="number">`.
    *  `<lr-number-input>` defaults it the other way, since it draws its own stepper pair. */
@@ -747,6 +748,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   /** @internal Converts the internal native `<input>`'s text into the `value` it edits. */
   protected valueFromNativeText(text: string): string {
     return text;
+  }
+
+  /** @internal Parses a change that may commit a draft typed under a different locale. */
+  protected valueFromNativeChange(text: string): string {
+    return this.valueFromNativeText(text);
   }
 
   /** @internal Maxlength forwarded to the native `<input>`; subclasses that format display text
@@ -1276,7 +1282,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     const parsed = this.#parsedEdit;
     this.#parsedEdit = undefined;
     // Without the formatting code the field shows the value itself, which must not be parsed again.
-    const value = parsed?.text === text && parsed.value === this.value ? parsed.value : this.valueFromNativeText(text);
+    const value = parsed?.text === text && parsed.value === this.value ? parsed.value : this.valueFromNativeChange(text);
     const checkpoint = this.writeUserEdit(() => { this.value = value; });
     this.commitUserEdit(this.value, checkpoint, event);
   };

@@ -330,23 +330,28 @@ class SvgPainter {
 /**
  * Draws `svg` into the `width` x `height` pixel area of `context`, scaled uniformly and centred
  * (the SVG default `xMidYMid meet`). Throws `InvalidStateError` while the SVG has no layout box
- * and `NotSupportedError` where the realm lacks `Path2D`/`DOMMatrix`.
+ * and `NotSupportedError` where the realm lacks `Path2D`/`DOMMatrix`. Returns the area that the
+ * drawing fills, for a canvas layer that has to line up with it.
  */
-export function paintSvgToCanvas(svg: SVGSVGElement, context: CanvasRenderingContext2D, width: number, height: number): void {
+export function paintSvgToCanvas(svg: SVGSVGElement, context: CanvasRenderingContext2D, width: number, height: number): {
+  x: number; y: number; width: number; height: number;
+} {
   const view = svg.ownerDocument.defaultView as (Window & typeof globalThis) | null;
   if (!view || !svgRasterSupported(svg)) throw unsupported();
   const box = svgRasterBox(svg);
   if (!box) throw new DOMException('The chart has no rendered plot to rasterize.', 'InvalidStateError');
   const scale = Math.min(width / box.width, height / box.height);
-  const base = new view.DOMMatrix()
-    .translate((width - box.width * scale) / 2, (height - box.height * scale) / 2)
-    .scale(scale);
+  const area = { width: box.width * scale, height: box.height * scale };
+  const x = (width - area.width) / 2;
+  const y = (height - area.height) / 2;
+  const base = new view.DOMMatrix().translate(x, y).scale(scale);
   context.save();
   try {
     new SvgPainter(view, context, base, svg, svg.getBoundingClientRect()).walk(svg, 1);
   } finally {
     context.restore();
   }
+  return { x, y, ...area };
 }
 
 /**

@@ -350,7 +350,9 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     return renderedIndexes[0]!;
   }
 
-  private onRectClick(id: string): void {
+  /** `items` may have changed since the pressed target was painted. */
+  private activate(id: string): void {
+    if (!this.items.some((item) => item.id === id && item.rects.length > 0)) return;
     this.emit('lr-highlight-activate', { highlightId: id });
   }
 
@@ -370,16 +372,17 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
     this.primaryTarget(itemIndex)?.focus();
   }
 
-  private onRectKeyDown(e: KeyboardEvent, itemIndex: number): void {
+  private onRectKeyDown(e: KeyboardEvent, itemId: string): void {
     if (isInertInComposedTree(this)) return;
     if (e.key === 'Enter' || e.key === ' ') {
       if (shouldIgnoreActivationKey(e)) return;
       e.preventDefault();
-      this.onRectClick(this.items[itemIndex]!.id);
+      this.activate(itemId);
       return;
     }
     if (shouldIgnoreNavigationKey(e) || e.shiftKey) return;
     const renderedIndexes = this.itemIndexesWithRects(this.items);
+    const itemIndex = this.items.findIndex((item) => item.id === itemId);
     const nextPosition = resolveListMove(e, {
       count: renderedIndexes.length,
       current: renderedIndexes.indexOf(itemIndex),
@@ -463,9 +466,9 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
                         width: `max(${rect.width}%, var(--lr-icon-button-size))`,
                         height: `max(${rect.height}%, var(--lr-icon-button-size))`,
                       })}
-                      @click=${() => this.onRectClick(item.id)}
+                      @click=${() => this.activate(item.id)}
                       @focus=${isPrimary ? () => this.onRectFocus(item) : nothing}
-                      @keydown=${isPrimary ? (e: KeyboardEvent) => this.onRectKeyDown(e, index) : nothing}
+                      @keydown=${isPrimary ? (e: KeyboardEvent) => this.onRectKeyDown(e, item.id) : nothing}
                     ></span>
                   `
                   : nothing
@@ -505,9 +508,9 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
                       aria-current=${String(activeIndex === index)}
                       tabindex=${tabStop === index ? '0' : '-1'}
                       aria-label=${label}
-                      @click=${() => this.onRectClick(item.id)}
+                      @click=${() => this.activate(item.id)}
                       @focus=${() => this.onRectFocus(item)}
-                      @keydown=${(e: KeyboardEvent) => this.onRectKeyDown(e, index)}
+                      @keydown=${(e: KeyboardEvent) => this.onRectKeyDown(e, item.id)}
                     >
                       ${label}
                     </button>

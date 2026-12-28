@@ -221,6 +221,17 @@ describe('intersection observer capability boundaries', () => {
     await aTimeout(0);
     expect(BoundaryObserver.instances.length).to.equal(count + 1);
   });
+
+  it('applies a new threshold also after the array of the former one was changed', async () => {
+    const thresholds = [0.25];
+    const wrapper = await fixture<LyraIntersectionObserver>(html`<lr-intersection-observer .threshold=${thresholds}><div>Target</div></lr-intersection-observer>`);
+    await aTimeout(0);
+    thresholds[0] = 0.75;
+    wrapper.threshold = [0.75];
+    await wrapper.updateComplete;
+    await aTimeout(0);
+    expect(latestObserver().thresholds).to.deep.equal([0.75]);
+  });
 });
 
 describe('intersection observer option and lifecycle edges', () => {

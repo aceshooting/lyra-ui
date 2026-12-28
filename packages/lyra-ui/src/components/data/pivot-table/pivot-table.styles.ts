@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { forcedColorsHoverOutline, forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import {
   activeFill,
   disclosureChevron,
@@ -328,4 +329,6 @@ export const styles = css`
       border-color: CanvasText;
     }
   }
+  ${forcedColorsInteractiveOutline("[part='toggle'], [part='sort-button'], [part='aggregation']")}
+  ${forcedColorsHoverOutline("[part~='chip']:not([part~='chip-dragging'])")}
 `;

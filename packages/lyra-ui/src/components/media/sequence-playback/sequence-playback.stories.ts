@@ -36,8 +36,7 @@ export const FullWidth: Story = {
   render: () => html`<lr-sequence-playback full-width with-value item-count="10" interval-ms="500"></lr-sequence-playback>`,
 };
 
-/** `focus()` targets the primary play/pause control; native and prefixed focus listeners each
- * receive exactly one notification. */
+/** `focus()` targets the primary play/pause control; the host relays one native `focus` event. */
 export const ProgrammaticFocus: Story = {
   render: () => html`
     <div style="display: grid; gap: 0.75rem; justify-items: start;">
@@ -144,7 +143,7 @@ export const ThemedActivePlayButton: Story = {
     docs: {
       description: {
         story:
-          '`--lr-sequence-playback-play-button-active-bg` and `--lr-sequence-playback-play-button-active-border-color` retint only the pressed play/pause button. They are read as inline fallbacks rather than declared on `:host`, so a theme set on an ancestor flows into the component.',
+          '`--lr-sequence-playback-play-button-active-bg` and `--lr-sequence-playback-play-button-active-border-color` retint the pressed play/pause button, and the `with-transport` buttons while pressed. They are read as inline fallbacks rather than declared on `:host`, so a theme set on an ancestor flows into the component.',
       },
     },
   },

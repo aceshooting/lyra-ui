@@ -761,3 +761,15 @@ describe('lazy custom-element announcement content', () => {
     }
   });
 });
+
+it('announces the first reveal of a message that a page rule hid, beside an SVG element named slot', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <style>.late-message > span { display: none }</style>
+    <lr-callout class="late-message"><span>Payment failed</span><svg aria-hidden="true"><slot></slot></svg></lr-callout>
+  </div>`);
+  const el = wrapper.querySelector<LyraCallout>('lr-callout')!;
+  await settleLiveRegion(el);
+  const sink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)!;
+  el.querySelector('span')!.style.display = 'block';
+  await waitUntil(() => sink.lastElementChild?.textContent === 'Payment failed');
+});

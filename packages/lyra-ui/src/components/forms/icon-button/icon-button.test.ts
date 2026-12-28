@@ -643,3 +643,31 @@ describe('slotted content naming stays bounded and clobber-proof', () => {
     expect(name(el)).to.equal(null);
   });
 });
+
+it('repaints bare SVG geometry that is replaced by other geometry', async () => {
+  const el = await fixture<LyraIconButton>(html`<lr-icon-button label="Shape"></lr-icon-button>`);
+  const shapes = () => [...el.shadowRoot!.querySelectorAll('[part="fallback"] > *')].map((node) => node.localName).join();
+  for (const name of ['path', 'circle']) {
+    el.replaceChildren(document.createElement(name));
+    await waitUntil(() => shapes() === name, `${name} never painted`);
+  }
+});
+
+it('names itself from slotted text only when that text is exposed', async () => {
+  for (const [content, named] of [
+    [html`<span inert>Text</span>`, false],
+    [html`<span style="display: none">Text</span>`, false],
+    [html`<span style="visibility: hidden">Text</span>`, false],
+    [html`<span style="visibility: hidden"><b style="visibility: visible">Text</b></span>`, true],
+    [html`<span style="display: none"><i aria-label="Text"></i></span>`, false],
+  ] as const) {
+    const el = await fixture<LyraIconButton>(html`<lr-icon-button><i aria-hidden="true">x</i>${content}</lr-icon-button>`);
+    await aTimeout(0);
+    await el.updateComplete;
+    expect(el.control!.hasAttribute('aria-label')).to.equal(!named);
+  }
+  // Content hidden together with the button names it once both show.
+  const hidden = await fixture<HTMLElement>(html`<div style="visibility: hidden"><lr-icon-button><span>Text</span></lr-icon-button></div>`);
+  await aTimeout(0);
+  expect(hidden.querySelector<LyraIconButton>('lr-icon-button')!.control!.hasAttribute('aria-label')).to.equal(false);
+});

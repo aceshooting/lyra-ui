@@ -410,6 +410,10 @@ test('EditorCells covers clipboard copy/cut/paste, internal formula paste, HTML 
   session.destroy();
 });
 
+test('focusEditor() of an editor that was never connected answers not-ready', () => {
+  assert.deepEqual(new LyraXlsxEditor().focusEditor(), { ok: false, code: 'not-ready' });
+});
+
 test('LyraXlsxEditor covers limitConverter, detached Uint8Array open, close focusFallback, focusOpenReturn, and onFileCancel', async () => {
   const editor = new LyraXlsxEditor();
   const priv = editor as unknown as {

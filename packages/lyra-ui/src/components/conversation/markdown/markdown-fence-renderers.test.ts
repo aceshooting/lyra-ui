@@ -109,6 +109,19 @@ for (const tagName of ['lr-markdown', 'lr-markdown-core']) {
       expect(blocks(el).map((block) => block.hidden)).to.deep.equal([true, false, false]);
     });
 
+    it('shows the code again while a replacement renderer is pending', async () => {
+      let resolve!: () => void;
+      const pending = new Promise<void>((done) => { resolve = done; });
+      const el = await mount(tagName, { content: fence('a'), fenceRenderers: { chart: () => html`<button>old</button>` } });
+      expect(outputText(el)).to.deep.equal(['old']);
+      el.fenceRenderers = { chart: () => pending.then(() => html`new`) };
+      await el.updateComplete;
+      expect([outputs(el).length, blocks(el)[0]!.hidden]).to.deep.equal([0, false]);
+      resolve();
+      await waitUntil(() => outputText(el)[0] === 'new');
+      expect(blocks(el)[0]!.hidden).to.equal(true);
+    });
+
     it('keeps one output through progressive streaming and completion', async () => {
       const calls: string[] = [];
       const fenceRenderers: MarkdownFenceRenderers = {

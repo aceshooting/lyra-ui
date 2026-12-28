@@ -312,6 +312,12 @@ describe('lr-map route transport', () => {
     await setForcedColors('active');
     try {
       expect([getComputedStyle(follow).outlineStyle, getComputedStyle(rate).outlineStyle]).to.deep.equal(['solid', 'none']);
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      await focusByKeyboard(follow);
+      await waitUntil(() => getComputedStyle(follow).outlineColor === getComputedStyle(follow).color, 'the ring is the text color of the fill');
+      const pressed = getComputedStyle(follow).backgroundColor;
+      follow.disabled = true;
+      await waitUntil(() => getComputedStyle(follow).backgroundColor !== pressed, 'a disabled one loses the fill');
     } finally {
       await setForcedColors('none');
     }

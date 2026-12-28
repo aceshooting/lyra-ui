@@ -7,20 +7,21 @@ import { argumentRanges, objectKeys } from './migration-static-values.mjs';
 const PACKAGE = '@aceshooting/lyra-ui';
 const importOf = (path) => new RegExp(`['"\`]@aceshooting/${path}(?:\\.js)?['"\`]`, 'g');
 
-// A native input or change listener on lr-known-date, or from a script, in a file that also reads `detail`.
-const NATIVE_LISTENER = String.raw`(?:(?<=<lr-known-date\b[^<]*\s)(?:@|v-on:|on:?|\()|\baddEventListener\s*\(\s*['"\`])(?:input|change)(?![\w-])`;
-const NATIVE_DATE_DETAIL = new RegExp(`${NATIVE_LISTENER}(?=[^]*\\bdetail\\b)|(?<=\\bdetail\\b[^]*)${NATIVE_LISTENER}`, 'gi');
+// A native input or change listener on lr-known-date, or from a script. The short name is tested first: a search
+// back to the tag at every character makes the time of a run grow with the square of the file size.
+const NATIVE_DATE_LISTENER = new RegExp(String.raw`(?:(?=(?:@|v-on:|on:?|\()(?:input|change)(?![\w-]))(?<=<lr-known-date\b[^<]*\s)(?:@|v-on:|on:?|\()|\baddEventListener\s*\(\s*['"\`])(?:input|change)(?![\w-])`, 'gi');
 
 /**
- * `[component or package, member, text, sign]`. A note appears once when the scanned files use the component and
- * show the `sign`, in the same file or in another one; a package needs its sign only.
+ * `[component or package, member, text, sign, also]`. A note appears once when the scanned files use the component and
+ * show the `sign`, in the same file or in another one; a package needs its sign only. A sign counts only in a file
+ * that also contains `also`.
  */
 const behaviorNotes = [
   ['lr-color-picker', 'lr-hide', 'A close that is forced, because the popup cannot be placed or the control is disabled or readonly, cannot be canceled.', /lr-hide/g],
   ['lr-tree-select', 'lr-hide', 'A close that is forced, because the popup cannot be placed or the control is disabled or readonly, cannot be canceled.', /lr-hide/g],
   ['lr-command-palette', 'lr-close', "Removing an open palette from the page closes it with the reason 'unmount', unless it returns in the same task."],
   ['lr-known-date', 'hint', 'hint and error-text now appear together with content in the hint and error slots. Set only one of each pair.', /\bslot\s*=/g],
-  ['lr-known-date', 'input', 'The native input and change events no longer carry detail. Listen for lr-input and lr-change, or read value.', NATIVE_DATE_DETAIL],
+  ['lr-known-date', 'input', 'The native input and change events no longer carry detail. Listen for lr-input and lr-change, or read value.', NATIVE_DATE_LISTENER, /\bdetail\b/i],
   ['lr-log-viewer', 'regex', 'A pattern with more than one open-ended quantifier is searched as plain text.', /\bregex\b/g],
   ['lr-transfer-list', 'lr-input', 'The native input and change events now come before lr-input and lr-change.', /lr-(?:input|change)\b/g],
   ['lr-map', 'glyphs', 'glyphs and font-faces need an HTTP(S) or relative address. With another one the labels are missing, and a label in dataLayers can stop the map.', /\b(?:glyphs|font-faces|fontFaces)\b/g],
@@ -43,11 +44,11 @@ const behaviorNotes = [
   ['@aceshooting/lyra-map', 'styles', 'TileJSON and styles are checked: tile addresses, 64 levels, 50,000 TileJSON nodes and 100,000 style values. A larger or unusual source fails.', importOf('lyra-map[^\'"`]*')],
   ['@aceshooting/lyra-3d', 'graph-gl2', 'Wheel zoom needs wheelZoom. The entry exports only the engine functions and the GraphGl2* types. options takes only seed, labels needs one string per node, and nodeMeshes throws: use lyra-3d/graph for force layout and meshes. Curves bend four times as far.', importOf('lyra-3d/graph-gl2')],
   ['@aceshooting/lyra-cdn', 'start', 'start() loads the texts for the language of the page. Set lang="en" on <html> to keep English.', /lyra-ui\.loader\.js/g],
-].map(([tag, member, message, sign = null]) => ({ tag, member, message, sign }));
+].map(([tag, member, message, sign = null, also = null]) => ({ tag, member, message, sign, also }));
 
 /** The notes whose sign a file shows, by position in the list. */
-const signsIn = (text, inComment) => behaviorNotes.flatMap(({ sign }, index) =>
-  (sign && [...text.matchAll(sign)].some((match) => !inComment(match.index)) ? [index] : []));
+const signsIn = (text, inComment) => behaviorNotes.flatMap(({ sign, also }, index) =>
+  (sign && (!also || also.test(text)) && [...text.matchAll(sign)].some((match) => !inComment(match.index)) ? [index] : []));
 
 /** The notes for a project: `mentioned` counts the files that use each component, `signs` the files that show each sign. */
 export const upgradeNotes = ({ mentioned, signs }) => behaviorNotes.flatMap(({ tag, member, message, sign }, index) => {

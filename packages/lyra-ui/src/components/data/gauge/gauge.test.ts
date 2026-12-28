@@ -18,18 +18,19 @@ it('uses the threshold tone beneath a customizable hatch only while uncertain, i
     ></lr-gauge>`)) as LyraGauge;
     const warning = await toneStroke('warning');
     expect(await fillStroke(el)).to.equal(warning);
-    const fill = el.shadowRoot!.querySelector('[part="fill"]')!;
-    const offset = fill.getAttribute('stroke-dashoffset');
+    const offset = el.shadowRoot!.querySelector('[part="fill"]')!.getAttribute('stroke-dashoffset');
     expect(el.shadowRoot!.querySelectorAll('pattern').length).to.equal(0);
     expect(el.getAttribute('aria-valuetext')).to.equal(null);
 
     el.uncertain = true;
     await el.updateComplete;
     expect(el.hasAttribute('uncertain')).to.equal(true);
-    expect(await fillStroke(el)).to.contain('#gauge-uncertain-pattern');
-    expect(fill.getAttribute('stroke-dashoffset')).to.equal(offset);
+    expect(await fillStroke(el)).to.equal(warning);
+    const hatch = el.shadowRoot!.querySelector('.uncertain-hatch')!;
+    expect(getComputedStyle(hatch).stroke).to.contain('#gauge-uncertain-pattern');
+    expect(hatch.getAttribute('stroke-dashoffset')).to.equal(offset);
+    expect(el.shadowRoot!.querySelector('[part="fill"]')!.getAttribute('stroke-dashoffset')).to.equal(offset);
     const pattern = el.shadowRoot!.querySelector('pattern')!;
-    expect(getComputedStyle(pattern.querySelector('rect')!).fill).to.equal(warning);
     el.style.setProperty('--lr-gauge-uncertain-pattern', 'rebeccapurple');
     expect(getComputedStyle(pattern.querySelector('path')!).stroke).to.equal('rgb(102, 51, 153)');
     expect(el.getAttribute('aria-valuetext')).to.equal('78, Uncertain');
@@ -39,6 +40,19 @@ it('uses the threshold tone beneath a customizable hatch only while uncertain, i
     expect(await fillStroke(el)).to.equal(warning);
     expect(el.getAttribute('aria-valuetext')).to.equal(null);
   }
+});
+
+it('takes fill tokens set through ::part(fill) and ::part(base) while uncertain', async () => {
+  const box = await fixture<HTMLElement>(html`<div>
+    <style>
+      .fill::part(fill) { --lr-gauge-fill: rgb(1, 2, 3); }
+      .variant::part(base) { --lr-gauge-danger-fill: rgb(4, 5, 6); }
+    </style>
+    <lr-gauge class="fill" uncertain value="50"></lr-gauge>
+    <lr-gauge class="variant" variant="danger" uncertain value="50"></lr-gauge>
+  </div>`);
+  const strokes = await Promise.all([...box.querySelectorAll('lr-gauge')].map(fillStroke));
+  expect(strokes).to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6)']);
 });
 
 it('localizes uncertainty alongside caller value text and keeps linear reference marks', async () => {
@@ -80,10 +94,9 @@ it('keeps a distinct two-tone hatch in forced colors', async () => {
     const el = (await fixture(html`<lr-gauge uncertain value="75"></lr-gauge>`)) as LyraGauge;
     const solid = (await fixture(html`<lr-gauge value="75"></lr-gauge>`)) as LyraGauge;
     if (!matchMedia('(forced-colors: active)').matches) return;
-    expect(await fillStroke(el)).to.contain('#gauge-uncertain-pattern');
     const pattern = el.shadowRoot!.querySelector('pattern')!;
     const solidStroke = await fillStroke(solid);
-    expect(getComputedStyle(pattern.querySelector('rect')!).fill).to.equal(solidStroke);
+    expect(await fillStroke(el)).to.equal(solidStroke);
     expect(getComputedStyle(pattern.querySelector('path')!).stroke).not.to.equal(solidStroke);
   } finally {
     await setForcedColors('none');

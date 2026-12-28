@@ -953,3 +953,21 @@ describe('app-rail-group naming, motion and narrow allocation', () => {
     }
   });
 });
+
+it('follows items that move in and out of an element that stays in its slot', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-app-rail-group icon-only><div>
+    <lr-app-rail-item>One</lr-app-rail-item></div></lr-app-rail-group></div>`);
+  const holder = wrapper.querySelector('lr-app-rail-group > div')!;
+  const [one] = holder.children as unknown as [HTMLElement];
+  await waitUntil(() => one.hasAttribute('icon-only'));
+  // The fields shadow the DOM members of the form that carries the new items.
+  const added = document.createElement('form');
+  added.innerHTML = '<lr-app-rail-item>Two</lr-app-rail-item><lr-app-rail-group></lr-app-rail-group>'
+    + '<input name="matches"><input name="querySelector"><input name="nodeType">';
+  const items = [...added.children].slice(0, 2);
+  holder.append(added);
+  await waitUntil(() => items.every(node => node.hasAttribute('icon-only')));
+  wrapper.append(one);
+  await waitUntil(() => !one.hasAttribute('icon-only'));
+  expect(items.every(node => node.hasAttribute('icon-only'))).to.equal(true);
+});

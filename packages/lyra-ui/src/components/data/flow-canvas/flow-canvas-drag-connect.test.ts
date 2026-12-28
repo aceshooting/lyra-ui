@@ -301,6 +301,39 @@ function makeHandle(kind: 'input' | 'output', id: string): HTMLElement {
 }
 
 describe('connect gesture', () => {
+  it('rejects drops on a different canvas even when node IDs overlap', async () => {
+    const nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 200, y: 0 } }];
+    const canvas = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas connectable .nodes=${nodes}></lr-flow-canvas>`);
+    const other = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas .nodes=${nodes}></lr-flow-canvas>`);
+    const output = makeHandle('output', 'out');
+    canvas.shadowRoot!.querySelector('[data-node-id="a"]')!.append(output);
+    const targets: string[] = [];
+    canvas.addEventListener('lr-connect', event => targets.push(event.detail.target));
+    for (const destination of [other, canvas]) {
+      const init = { pointerId: 1, bubbles: true, composed: true };
+      output.dispatchEvent(new PointerEvent('pointerdown', init));
+      destination.shadowRoot!.querySelector('[data-node-id="b"]')!.dispatchEvent(new PointerEvent('pointerup', init));
+      await canvas.updateComplete;
+    }
+    expect(targets).to.deep.equal(['b']);
+  });
+
+  it('rechecks both endpoints against a model assigned just before release', async () => {
+    const nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 200, y: 0 } }];
+    for (const remaining of nodes) {
+      const canvas = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas connectable .nodes=${nodes}></lr-flow-canvas>`);
+      const output = makeHandle('output', 'out');
+      canvas.shadowRoot!.querySelector('[data-node-id="a"]')!.append(output);
+      let links = 0;
+      canvas.addEventListener('lr-connect', () => links++);
+      const init = { pointerId: 1, bubbles: true, composed: true };
+      output.dispatchEvent(new PointerEvent('pointerdown', init));
+      canvas.nodes = [remaining];
+      canvas.shadowRoot!.querySelector('[data-node-id="b"]')!.dispatchEvent(new PointerEvent('pointerup', init));
+      expect(links).to.equal(0);
+    }
+  });
+
   it('pointer-drags from an output handle to an input handle and emits lr-connect', async () => {
     const el = (await fixture(html`<lr-flow-canvas connectable></lr-flow-canvas>`)) as LyraFlowCanvas;
     el.nodes = [

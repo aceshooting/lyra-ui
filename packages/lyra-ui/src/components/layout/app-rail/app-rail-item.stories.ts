@@ -264,8 +264,8 @@ export const TopLayer: StoryObj = {
       <div
         style="position: relative; z-index: 1000; display: flex; gap: var(--lr-space-l); padding: var(--lr-space-s) var(--lr-space-m); background: var(--lr-color-surface-raised)"
       >
-        <lr-app-rail-item icon-only tooltip>Unset</lr-app-rail-item>
-        <lr-app-rail-item icon-only tooltip top-layer>top-layer</lr-app-rail-item>
+        <lr-app-rail-item icon-only tooltip><span slot="start" aria-hidden="true">○</span>Unset</lr-app-rail-item>
+        <lr-app-rail-item icon-only tooltip top-layer><span slot="start" aria-hidden="true">●</span>top-layer</lr-app-rail-item>
       </div>
       <div
         style="position: relative; z-index: 1100; block-size: 12rem; padding: var(--lr-space-m); background: var(--lr-color-surface)"

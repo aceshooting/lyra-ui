@@ -31,6 +31,7 @@ interface Peer {
   states: EngineState[];
   cameras: unknown[];
   resizes: [number, number][];
+  fittedSize?: [number, number] | undefined;
   host?: Engine3dHost;
   completeMount?: () => void;
   deferMount: boolean;
@@ -95,7 +96,7 @@ describe('lr-chart-3d optional renderer', () => {
             if (peer.cameraError) throw new Error('camera rejected');
             peer.cameras.push(camera);
           },
-          fit() { peer.fits++; },
+          fit() { peer.fits++; peer.fittedSize = peer.resizes.at(-1); },
           resize(width, height) { peer.resizes.push([width, height]); },
           dispose() { peer.disposed++; peer.disposeHook?.(); },
         };
@@ -330,6 +331,7 @@ describe('lr-chart-3d optional renderer', () => {
       expect([peer.fits, peer.cameras.length]).to.deep.equal([1, 0]);
       expect([peer.data.length, peer.data[0]!.revision, peer.data[0]!.value.positions.length]).to.deep.equal([1, 1, 9]);
       expect(peer.data[0]!.value.axes.map((axis) => [axis.axis, axis.label, axis.ticks.length])).to.deep.equal([['x', 'X', 5], ['y', 'Y', 5], ['z', 'Z', 5]]);
+      expect(peer.fittedSize, 'the camera is fitted to the measured box').to.equal(peer.resizes[0]);
       expect(peer.resizes[0]![0]).to.be.above(0);
       expect(peer.resizes[0]![1]).to.be.above(0);
       expect(part(el, 'base')!.getAttribute('aria-busy')).to.equal('false');
@@ -466,6 +468,21 @@ describe('lr-chart-3d optional renderer', () => {
       expect(selections.at(-1)).to.deep.equal({ id: 'row-1', index: 1 });
       await el.updateComplete;
       expect(Array.from(peer.states.at(-1)!.selected)).to.deep.equal([0]);
+    });
+
+    for (const change of ['categories', 'data'] as const) it(`ignores a pick on the points from before a pending change of the ${change}`, async () => {
+      const el = await chart('engine=webgl', columns(2, { category: Uint16Array.of(0, 1), categories: ['a', 'b'] }));
+      await ready(el);
+      const picked: string[] = [];
+      el.addEventListener('lr-chart-row-select', (event) => picked.push((event as CustomEvent<{ id: string }>).detail.id));
+      if (change === 'categories') el.hiddenCategories = new Set([0]);
+      else el.data = columns(2, { ids: ['new-0', 'new-1'] });
+      peer.host!.pick(0, PICK);
+      expect(picked).to.deep.equal([]);
+      expect(el.selectedKey).to.equal('');
+      await el.updateComplete;
+      peer.host!.pick(0, PICK);
+      expect(picked).to.deep.equal([change === 'categories' ? 'row-1' : 'new-0']);
     });
 
     it('sends the selected, hovered and keyboard-focused rows to the renderer', async () => {

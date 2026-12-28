@@ -68,15 +68,17 @@ function parsePerformanceQualificationOptions(environment) {
     typeof baselineTarballPath === 'string' && baselineTarballPath.trim().length > 0,
     'LYRA_PACKED_PERFORMANCE_BASELINE_TARBALL is required when production performance qualification is enabled',
   );
+  // A blank variable counts as unset, for the check and for the mode alike.
+  const [performancePath, smokePath] = [performanceArtifacts, hydrationSmokeArtifacts]
+    .map((value) => (value?.trim() ? value : undefined));
   assert.ok(
-    (typeof performanceArtifacts === 'string' && performanceArtifacts.trim().length > 0) !==
-      (typeof hydrationSmokeArtifacts === 'string' && hydrationSmokeArtifacts.trim().length > 0),
+    (performancePath === undefined) !== (smokePath === undefined),
     'set exactly one of LYRA_PACKED_PERFORMANCE_ARTIFACTS or LYRA_PACKED_HYDRATION_SMOKE_ARTIFACTS',
   );
   return {
-    mode: hydrationSmokeArtifacts === undefined ? 'qualification' : 'hydration-smoke',
+    mode: smokePath === undefined ? 'qualification' : 'hydration-smoke',
     baselineTarballPath: resolve(baselineTarballPath),
-    artifactsDir: resolve(performanceArtifacts ?? hydrationSmokeArtifacts),
+    artifactsDir: resolve(performancePath ?? smokePath),
   };
 }
 
@@ -570,6 +572,21 @@ async function startStaticServer(packages, importMaps, config) {
     origin: `http://127.0.0.1:${address.port}`,
     setPage(key, html) { pages.set(key, html); },
   };
+}
+
+/** Runs `use` with a browser, then closes the browser and the server, also when the launch itself fails. */
+async function withBrowser({ server }, use, launch = () => chromium.launch({ headless: true })) {
+  try {
+    const browser = await launch();
+    try {
+      return await use(browser);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((accept, reject) => server.close((error) => error ? reject(error) : accept()));
+  }
 }
 
 async function launchPackagePage(browser, origin, packageInfo, config) {
@@ -1068,18 +1085,14 @@ export async function runPackedPerformanceQualification({ fixtureDir, packages, 
   }
   config.styleSwitch.plan = buildStyleSwitchPlan(config.styleSwitch, config.warmupSamples);
   const server = await startStaticServer(installedPackages, importMaps, config);
-  const browser = await chromium.launch({ headless: true });
-  const browserVersion = browser.version();
   const results = [];
-  try {
+  const browserVersion = await withBrowser(server, async (browser) => {
     for (const role of ['baseline', 'candidate']) {
       const packageInfo = byRole[role];
       results.push(await measurePackage(browser, server, packageInfo, importMaps.get(packageInfo.key), config));
     }
-  } finally {
-    await browser.close();
-    await new Promise((accept, reject) => server.server.close((error) => error ? reject(error) : accept()));
-  }
+    return browser.version();
+  });
 
   assert.ok(results.every((entry) =>
     entry.hydrationTiming.browser.hydrationToUsable.count === config.measuredSamples),
@@ -1164,10 +1177,8 @@ export async function runPackedHydrationSmoke({ fixtureDir, packages, artifactsP
     importMaps.set(packageInfo.key, await buildBrowserImportMap(packageInfo, ''));
   }
   const server = await startStaticServer(installedPackages, importMaps, config);
-  const browser = await chromium.launch({ headless: true });
-  const browserVersion = browser.version();
   const results = [];
-  try {
+  const browserVersion = await withBrowser(server, async (browser) => {
     for (const role of ['baseline', 'candidate']) {
       const packageInfo = byRole[role];
       const assertions = await runInstalledHydrationSmoke({
@@ -1184,10 +1195,8 @@ export async function runPackedHydrationSmoke({ fixtureDir, packages, artifactsP
         assertions,
       });
     }
-  } finally {
-    await browser.close();
-    await new Promise((accept, reject) => server.server.close((error) => error ? reject(error) : accept()));
-  }
+    return browser.version();
+  });
   const receipt = {
     schemaVersion: 1,
     mode: 'correctness-only',
@@ -1227,5 +1236,6 @@ export {
   runtimeToolchainProvenance,
   styleMetricDelta,
   summarizeSamples,
+  withBrowser,
   writeReceiptWithLock,
 };

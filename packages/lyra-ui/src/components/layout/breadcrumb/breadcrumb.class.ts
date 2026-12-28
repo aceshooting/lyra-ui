@@ -8,10 +8,12 @@ import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { tag } from '../../../internal/prefix.js';
 import { styles } from './breadcrumb.styles.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_breadcrumb } from '../../../internal/default-strings/layout.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 /** The trail that last claimed each item as its first item. */
 const firstItemOwners = new WeakMap<Element, LyraBreadcrumb>();
@@ -122,7 +124,7 @@ export class LyraBreadcrumb extends LyraElement {
   /** Accessible name matching both pinned upstream breadcrumb contracts. A host `aria-label`
    * remains the highest-priority override. A blank or whitespace-only string is treated as
    * unset and falls back to the localized default. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   private generatedSeparators = new Map<Element, Array<{ source: Element; clone: Element }>>();
   private readonly separatorObserver = new OwnedMutationObserver(this, () => this.syncSeparators());

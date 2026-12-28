@@ -1,0 +1,13 @@
+---
+"@aceshooting/lyra-ui": major
+---
+
+- `lr-filter-bar`: `defaultValue` of a built-in filter has the shape of its value: a string array for `checkbox-menu` and a `combobox` with `multiple`, a string for the others. Another shape is a type error and is ignored; before, `reset()` stored a value that the control could not show. Write `defaultValue: 'x'` instead of `['x']` for a text filter.
+- `lr-filter-bar`: `filters` reads as `readonly LyraFilterBarFilterDefinition[]`, no longer as the type of the assigned tuple, because invalid and repeated definitions are left out and the array is frozen. Find a definition by its `filterId`. In `LyraFilterBarValueFor`, a `combobox` whose `multiple` is a `boolean` variable gives `string | readonly string[]`; narrow it with `typeof value === 'string'`.
+- `lr-filter-bar`: a callback of a replaced custom filter no longer changes a pending edit of the new one.
+- `computeMasonryLayout()` places every height of a dense array and stops only at 10,000 missing entries. It reads own data fields of a plain object, so a class instance gives an empty layout; pass a plain copy.
+- `lr-dock-panel`: when you replace `lr-resize-input` with `lr-resize`, ignore events from elements inside the panel, for example with `event.target === panel`; an `lr-split-panel` there fires `lr-resize` with another detail.
+- An inline `lr-responsive-panel` that closes with focus inside returns focus to its opener. Move focus before closing to send it elsewhere.
+- `lr-menubar-item` and `lr-menu-item` attach a menu that is defined later in a scoped registry, and a definition of another library copy no longer locks the page.
+- `lr-menu`: choosing a radio item looks at the items that are in the menu at that moment, so a radio that a listener moved to another menu keeps its state, and a radio item with a submenu keeps its choice for later.
+- `lr-drilldown-panel` also shows the property limit when none of the first 128 properties of an entity is usable.

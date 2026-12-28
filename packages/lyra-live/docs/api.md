@@ -225,8 +225,14 @@ turn ends with the error `failed`. When the empty one before a first turn fails,
 the rest of its `timeoutMs`, under another conversation id than your `context` and `turnOptions` hooks
 saw: an empty save that arrives late then replaces nothing. When `append` fails, the turn ends with
 `done` and `saved: false`. A reader who stops the turn or leaves does not shorten the wait. The handler
-cannot cancel a call it no longer waits for, so give your database calls a shorter limit: a late save
-of an earlier turn could overwrite a newer one.
+cannot cancel a call it no longer waits for, so give your database calls a shorter limit: until a late
+call ends, its conversation takes no other turn.
+
+With `transcripts`, a conversation takes one turn at a time, as two would each save over the other's
+exchange. A second turn, or a `DELETE` of the conversation, waits up to 2 seconds for the running one and
+is then 429 `rate-limited` with `retry-after: 2`; nothing of it was run or counted. This covers one
+handler. When several processes share a store, send the requests of a conversation to the same one, or
+let `save` reject a transcript that does not continue the stored one.
 
 - `toNodeListener(handler, { origin? })` adapts the handler to `node:http`:
   `createServer(toNodeListener(handler))`. It streams the body in and out with backpressure, aborts

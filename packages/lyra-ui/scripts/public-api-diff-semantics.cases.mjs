@@ -81,6 +81,21 @@ test('a mixin that redeclares the name, or one that cannot be resolved, keeps th
   assert.equal(bump(unresolved('connectedCallback(): void;'), unresolved('')), 'major');
 });
 
+test('an own field or accessor may give way to the same property of a mixin interface, and back', () => {
+  const accessor = 'get checked(): boolean; set checked(value: boolean);';
+  for (const own of ['checked: boolean;', accessor]) {
+    assert.equal(bump(mixinFixture(own), mixinFixture('')), 'none', own);
+    assert.equal(bump(mixinFixture(''), mixinFixture(own)), 'none', own);
+  }
+  for (const [mixin, base] of [
+    ['checked: string;'], ['readonly checked: boolean;'], ['other: boolean;'],
+    // The base class declares it too, so both kinds of override are no longer accepted.
+    ['checked: boolean;', 'get checked(): boolean; set checked(value: boolean);'],
+  ]) assert.equal(bump(mixinFixture(accessor, mixin, base), mixinFixture('', mixin, base)), 'major', `${mixin} ${base}`);
+  assert.equal(bump(mixinFixture('checked: boolean;'), mixinFixture(accessor)), 'major');
+  assert.equal(bump(mixinFixture(accessor), mixinFixture('checked: boolean;')), 'major');
+});
+
 function movedFieldFixture(own, base) {
   return packageFixture({
     'dist/base.d.ts': `export declare class Base { ${base} }`,
@@ -89,8 +104,8 @@ function movedFieldFixture(own, base) {
   });
 }
 
-test('a field that becomes an inherited accessor with the same type and writability is not breaking', () => {
-  assert.notEqual(bump(
+test('a field may move to a base class but not become an inherited accessor', () => {
+  assert.equal(bump(
     movedFieldFixture('collapsed: boolean;', ''),
     movedFieldFixture('', 'get collapsed(): boolean; set collapsed(value: boolean);'),
   ), 'major');
@@ -481,4 +496,29 @@ test('a choices property retains a public result alias alongside its wider input
   assert.equal(bump(fixture('Color | null'), fixture('Input | null | undefined')), 'minor');
   assert.equal(bump(fixture('Color | null'), fixture('Input | undefined')), 'major');
   assert.equal(bump(fixture('Color | null'), fixture('Input | null | undefined', 'string')), 'major');
+});
+
+test('callback returns, positional unions and literal whitespace survive the declaration comparison', () => {
+  const snapshot = (text) => packageFixture({ 'dist/sample.d.ts': text });
+  for (const [before, after] of [
+    ['export declare function run(cb: () => string): void;', 'export declare function run(cb: () => number): void;'],
+    ["export type Pair = ['a'|'b','c'|'d'];", "export type Pair = ['d'|'b','c'|'a'];"],
+    ["export type Fn = (x:'a'|'b'|'d', y:'c'|'e') => void;", "export type Fn = (x:'a'|'e'|'d', y:'c'|'b') => void;"],
+    ["export type Mode = 'a: b';", "export type Mode = 'a:b';"],
+    ['export type Mode = `a  b`;', 'export type Mode = `a b`;'],
+  ]) assert.equal(bump(snapshot(before), snapshot(after)), 'major', before);
+  for (const [before, after] of [
+    ["['a'|'b','c'|'d']", "['b'|'a', 'd'|'c']"],
+    ["(x:'a'|'b', y:'c'|'d') => void", "(x: 'b'|'a', y: 'd'|'c') => void"],
+  ]) assert.deepEqual(diffPublicApi(snapshot(`export type T = ${before};`), snapshot(`export type T = ${after};`)), []);
+});
+
+test('retaining shared dependencies permits optional fields but still detects a changed dependency', () => {
+  const snapshot = (extra, type = 'string') => packageFixture({
+    'dist/sample.d.ts': `interface Shared { value: ${type} }
+      export interface First { shared: Shared; ${extra} }
+      export interface Second { shared: Shared; ${extra} }`,
+  });
+  assert.equal(bump(snapshot(''), snapshot('label?: string;')), 'minor');
+  assert.equal(bump(snapshot(''), snapshot('label?: string;', 'number')), 'major');
 });

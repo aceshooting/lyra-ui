@@ -71,7 +71,7 @@ export const styles = css`
      [data-dragging] treatment below; a plain :active rule would also fire for every press landing
      on the slotted widget's own buttons, since :active matches the ancestors of whatever was
      pressed. */
-  [part="cell"]:where([data-draggable]):hover:not(:focus-visible) {
+  [part="cell"]:where([data-draggable]:not([data-collision])):hover:not(:focus-visible) {
     outline: var(--lr-border-width-thin) solid
       var(
         --lr-dashboard-grid-cell-hover-outline-color,

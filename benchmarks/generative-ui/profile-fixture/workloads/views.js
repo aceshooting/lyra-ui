@@ -4,6 +4,7 @@ const require = (condition, message) => { if (!condition) throw new Error(messag
 const encode = value => JSON.stringify(value);
 const canonical = value => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
 const freeze = value => { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
+const numbers = new Intl.NumberFormat('en-US');
 const sizes = { V: { rows: 100, columns: 8, series: 4, categories: 100, controls: 7, options: 8, pageSize: 100 },
   X: { rows: 200, columns: 16, series: 8, categories: 200, controls: 7, options: 8, pageSize: 100 },
   R: { rows: 100, columns: 8, series: 0, categories: 0, controls: 6, options: 8, pageSize: 100, roles: 13 } };
@@ -158,7 +159,7 @@ export function assertViewSemantics(view, { workload = 'V', revision = 0, surfac
     alternative.forEach((row, position) => {
       const index = indexes[position]; require(row.querySelector('th')?.textContent.trim() === `Category ${index}`, 'Accessible chart sample indexes changed.');
       const cells = [...row.querySelectorAll('td')]; require(cells.length === size.series, 'Accessible chart series were dropped.');
-      cells.forEach((cell, series) => require(cell.textContent.trim() === (index % 10 === 0 ? '' : new Intl.NumberFormat('en-US').format(patched && series === 0 && index === 1 ? 9001 : (series + 1) * 1000 + index)), 'Accessible chart values or null gaps changed.'));
+      cells.forEach((cell, series) => require(cell.textContent.trim() === (index % 10 === 0 ? '' : numbers.format(patched && series === 0 && index === 1 ? 9001 : (series + 1) * 1000 + index)), 'Accessible chart values or null gaps changed.'));
     });
   }
   return { rows: size.rows, columns: size.columns, series: size.series, categories: size.categories, visibleRows: 100, revision, note, category, page, selected };

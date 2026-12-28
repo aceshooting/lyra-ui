@@ -26,11 +26,13 @@ import {
   type LyraClipboardWriteFailure,
   type LyraClipboardWriteSuccess,
 } from '../../../internal/clipboard.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_envListCopy, LYRA_DEFAULT_envListHide, LYRA_DEFAULT_envListLabel, LYRA_DEFAULT_envListReveal } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_envListLimit, LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 const MASK = '•'.repeat(8);
 const MAX_ENV_ENTRIES = 10_000;
@@ -198,7 +200,7 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
 
   /** Accessible name for the list; falls back to a localized default when unset. An explicitly
    *  empty string renders as an empty label rather than falling back. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @state() private revealed = new Map<string, boolean>();
 

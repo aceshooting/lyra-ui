@@ -142,7 +142,7 @@ class LyraXmlViewerBase extends LyraElement<LyraXmlViewerEventMap> {}
  * @event lr-copy-error - A clipboard write failed. `detail: { ok: false, text, reason, error }`.
  * @event lr-search-change - Fired whenever the search query, match count, or active match index changes.
  * @event lr-load - Fired after rendering a successfully parsed document. Bubbles and is composed with a `null` detail.
- * @event lr-render-error - Fired when fetching or parsing the document fails. `detail: { error }`.
+ * @event lr-render-error - Fired when fetching or parsing the document fails, or when `treeSource` or its code fails to load. `detail: { error }`.
  * @event lr-anchor-result - Fired after an `anchor` property assignment or a `scrollToAnchor()` call. Non-cancelable. `detail: { found }`.
  * @event lr-highlight-activate - A `highlights` entry's `[part="highlight-action"]` button was activated. Non-cancelable. `detail: { highlightId }`.
  * @csspart base - The root scroll container.
@@ -241,7 +241,10 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
    * @renderController HierarchySourceHostController */
   private readonly treeSourceHost = new HierarchySourceHostController<LyraInspectionNode>(this, {
     registerElements: () => import('../../lr-virtual-list.js'),
-    loadFailed: () => { this.sourceHost.announcements.announceAssertive(this.localize('treeSourceError')); },
+    loadFailed: (error) => {
+      this.sourceHost.announcements.announceAssertive(this.localize('treeSourceError'));
+      this.emit('lr-render-error', { error });
+    },
     source: () => this._treeSource,
     locale: () => this.effectiveLocale,
     query: () => ({ search: this.sourceController.sourceQuery, hiddenKinds: [] }),

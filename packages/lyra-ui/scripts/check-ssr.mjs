@@ -11,7 +11,7 @@ import { assertServerHelperFixtures } from './ssr-helper-fixtures.mjs';
 import { assertPublicSsrInputFixtures } from './ssr-public-input-fixtures.mjs';
 import { stripCssComments } from './generate-reservation-styles.mjs';
 import { replaceHtmlComments } from './html-comments.mjs';
-import { serverPreloadTags, VARIANT_ENTRIES } from './lib/ssr-component-registration.mjs';
+import { familyPreloadTags, serverPreloadTags, VARIANT_ENTRIES } from './lib/ssr-component-registration.mjs';
 import {
   currencyPickerSsrTemplate,
   enumeratePublicSsrStateCases,
@@ -373,6 +373,25 @@ for (const [component, markup, expected] of [
     `,
   );
 }
+
+// A family barrel alone has to do the same: here the table's loading state, whose spinner is not in the family.
+assertIsolatedNodeImport(
+  'family barrel synchronous render',
+  `
+    import assert from 'node:assert/strict';
+    import { LitElementRenderer, render } from '@lit-labs/ssr';
+    import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
+    import { html } from 'lit';
+    import { lyraSsrElementRenderers } from '@aceshooting/lyra-ui/ssr.js';
+    await import('@aceshooting/lyra-ui/components/data');
+    for (const child of ${JSON.stringify(familyPreloadTags('data'))}) assert.ok(customElements.get(child), child + ' is not registered');
+    const result = await collectResult(render(html\`<lr-table loading label="Rows"></lr-table>\`, {
+      elementRenderers: lyraSsrElementRenderers(LitElementRenderer),
+    }));
+    assert.match(result, /<lr-spinner[^>]*>\\s*(?:<!--.*?-->\\s*)*<template shadowroot/);
+    ${noBrowserGlobals}
+  `,
+);
 
 // The same holds for every entry that defers child registrations: its server specifier alone must
 // define those children and render.
@@ -877,9 +896,9 @@ assert.match(populatedMenubarHtml, /File/, 'menubar labels survive SSR');
 
 const populatedTabGroupHtml = await collectResult(
   render(
-    html`<lr-tab-group>
-      <section slot="one" label="One">Panel one</section>
-      <section slot="two" label="Two">Panel two</section>
+    html`<lr-tab-group active="two">
+      <lr-tab panel="one">One</lr-tab><lr-tab panel="two">Two</lr-tab>
+      <lr-tab-panel name="one">Panel one</lr-tab-panel><lr-tab-panel name="two">Panel two</lr-tab-panel>
     </lr-tab-group>`,
     { elementRenderers: animatedImageContext.elementRenderers }
   )
@@ -889,11 +908,14 @@ assert.match(
   /<slot(?![^>]*\bhidden\b)[^>]*><\/slot>/,
   'populated lr-tab-group SSR must expose its native light-DOM fallback before enhancement'
 );
-assert.match(
-  populatedTabGroupHtml,
-  /Panel one/,
-  'populated lr-tab-group SSR lost its first fallback panel'
+// A panel without `active` is hidden by its own stylesheet.
+assert.deepEqual(
+  [...populatedTabGroupHtml.matchAll(/<lr-tab-panel\b([^>]*)>/g)].map(([, attributes]) =>
+    [/\bname="([^"]*)"/.exec(attributes)?.[1], /\sactive\b/.test(attributes)]),
+  [['one', false], ['two', true]],
+  'populated lr-tab-group SSR must show its selected panel and hide the other'
 );
+assert.match(populatedTabGroupHtml, /Panel two/, 'populated lr-tab-group SSR lost its selected panel');
 
 const populatedMultiSplitHtml = await collectResult(
   render(

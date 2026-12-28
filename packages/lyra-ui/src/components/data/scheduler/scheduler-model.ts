@@ -270,7 +270,7 @@ export function computeSchedulerLayout(
   const lastDay = days[dayCount - 1]!;
   const firstWall = firstDay * DAY_MS;
   const afterLastWall = (lastDay + 1) * DAY_MS;
-  const minTimedSpan = slotMinutes * MINUTE_MS;
+  const slotSpan = slotMinutes * MINUTE_MS;
   const rangeStartMs = rangeStart * MINUTE_MS;
   const rangeEndMs = rangeEnd * MINUTE_MS;
   const visible: {
@@ -293,7 +293,8 @@ export function computeSchedulerLayout(
     }
     const wallStart = wallOf(item.start, offset);
     const rawEnd = wallOf(item.end, offset);
-    const wallEnd = rawEnd > wallStart + minTimedSpan ? rawEnd : wallStart + minTimedSpan;
+    // Clocks set back can put the end before the start; the event keeps its length then.
+    const wallEnd = rawEnd > wallStart ? rawEnd : wallStart + (item.end - item.start || slotSpan);
     if (wallEnd > firstWall && wallStart < afterLastWall &&
       days.some(day => wallEnd > day * DAY_MS + rangeStartMs && wallStart < day * DAY_MS + rangeEndMs)) {
       visible.push({ item, preview: entry.preview, pending: entry.pending, first: wallStart / DAY_MS, wallStart, wallEnd });
@@ -370,7 +371,7 @@ export function formatSchedulerItemTime(
     lastDateTimeFormatCtor = ctor;
     lastFormatRangeFn = formatRangeFn;
   }
-  const effectiveEnd = item.allDay ? item.end : Math.max(item.end, item.start + slotMinutes * MINUTE_MS);
+  const effectiveEnd = item.allDay || item.end > item.start ? item.end : item.start + slotMinutes * MINUTE_MS;
   let key: string;
   if (!item.allDay && !withDate && offset) {
     const wallStart = wallOf(item.start, offset);

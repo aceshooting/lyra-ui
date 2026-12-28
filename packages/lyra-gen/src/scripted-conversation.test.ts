@@ -370,3 +370,39 @@ test('a tree or option that is no script is refused before anything runs', () =>
   assert.throws(() => createScriptedConversation({ surfaceId: 's', catalog, tree } as never), /buildStep/u);
   assert.throws(() => createScriptedConversation({ surfaceId: 's', catalog, tree, buildStep: body as never, revisionStart: -1 } as never), /revisionStart/u);
 });
+
+test('a build that rejects after a listener ended its run is not an unhandled rejection', async () => {
+  const unhandled: unknown[] = [];
+  const record = (reason: unknown): void => { unhandled.push(reason); };
+  process.on('unhandledRejection', record);
+  try {
+    for (const end of ['dispose', 'choose'] as const) {
+      let builds = 0;
+      const conversation = createScriptedConversation({ tree, catalog, surfaceId: 's', buildStep: path => ++builds === 1 ? Promise.reject(new Error('offline')) : body(path, {}) });
+      conversation.subscribe(snapshot => { if (snapshot.status === 'building' && builds === 1) { if (end === 'dispose') conversation.dispose(); else conversation.choose('markets'); } });
+      conversation.restart();
+      await settle();
+      assert.equal(conversation.snapshot.status, end === 'dispose' ? 'disposed' : 'ready');
+    }
+    assert.deepEqual(unhandled, []);
+  } finally { process.off('unhandledRejection', record); }
+});
+
+test('an abort listener that disposes or navigates wins over the run that aborted it', async () => {
+  for (const end of ['dispose', 'choose'] as const) {
+    const built: string[] = [];
+    const conversation = createScriptedConversation({ tree, catalog, surfaceId: 's', buildStep: (path, _controls, { signal }) => {
+      built.push(path.step);
+      if (built.length > 1) return body(path, {});
+      signal.addEventListener('abort', () => { if (end === 'dispose') conversation.dispose(); else conversation.goTo(['weather']); }, { once: true });
+      return new Promise<never>(() => {});
+    } });
+    conversation.restart();
+    conversation.choose('markets');
+    await settle();
+    assert.deepEqual(built, end === 'dispose' ? ['intro'] : ['intro', 'weather']);
+    assert.equal(conversation.snapshot.status, end === 'dispose' ? 'disposed' : 'ready');
+    if (end === 'dispose') assert.equal(conversation.restart(), 'disposed');
+    else assert.equal(conversation.snapshot.step.id, 'weather');
+  }
+});

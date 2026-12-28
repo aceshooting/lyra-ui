@@ -44,7 +44,7 @@ land with that minor.
 ## Implementation note (27.0.0)
 
 - **Profiles.** `lyra-v21` (21 to 22, aliases removed in 23), `lyra-v22` (22 to 23, removed in 24),
-  `lyra-v25` (25 to 26, removed in 28) and `lyra-v26` (26 to 27). The ledger holds exactly these
+  `lyra-v25` (25 to 26, removed in 28) and `lyra-v26` (26 to 27). `lyra-v31`, `lyra-v32` and `lyra-v38` followed. The ledger holds the
   profiles in this order, and every release keeps all earlier ones, so a project that skips a major
   runs the profiles in sequence (question 2). Each profile has its own `aliasRemovalMajor`;
   `lyra-v26` uses 29 because 28 already belongs to `lyra-v25`, and the coverage gate pairs a
@@ -296,10 +296,10 @@ The file is `packages/lyra-ui/scripts/fixtures/lyra-renames.json`, schema 1, wit
 |---|---|---|---|
 | `renames` | `tag`, `kind` (`attribute`, `property`, `event`, `part`, `css-property`, `slot`), `from`, `to`, `polarity?` | required | rewrite or report |
 | `reviews` | `tag`, `kind` (any record kind), `name`; `""` is the default slot | required | report with the record's replacement |
-| `defaults` | `tag`, `attribute`, `value` (string, number, `true`); optional `when` (attribute that the default depends on) | — | insert where the attribute and its renamed counterpart are both absent, with `when` only if that attribute is set |
-| `detailChanges` | `tag`, `event` (Lyra 22 name), one-line `summary` | — | report listeners |
-| `retiredEvents` (optional) | `tag`, `event` (removed name), `replacement` (current event), one-line `summary` | published policy history, not a current deprecation | report listeners and strings; never rewrite listener reach |
-| `propertyChanges` (optional) | `tag`, `property`, one-line `summary`; optional `former` (removed property name, or a list) and `attributes` (removed attribute names); optional `reads: true` (report reads only) or `reliesOn` (report uses of these member names, custom properties or queried elements instead, and one note per project that uses the component) | — | report assignments whose accepted values or behavior change without a rename, and every use of the removed names |
+| `defaults` | `tag`, `attribute`, `value` (string, number, `true`); optional `when` (attribute that the default depends on) or `summary` (report instead of insert) | — | insert where the attribute and its renamed counterpart are both absent, with `when` only if that attribute is set |
+| `detailChanges` | `tag`, `event` (Lyra 22 name), one-line `summary`; optional `mirror` (the event name without `lr-`) | — | report listeners |
+| `retiredEvents` (optional) | `tag`, `event` (removed name), `replacement` (current event), one-line `summary`; optional `direct: true` (removed without a published deprecation) and `reportGained: true` (also report unowned listeners of `replacement`) | published policy history, not a current deprecation | report listeners and strings; never rewrite listener reach |
+| `propertyChanges` (optional) | `tag`, `property`, one-line `summary`; optional `attribute` (its attribute), `method: true` (the name is a method; report its calls), `former` (removed property name, or a list) and `attributes` (removed attribute names); optional `reads: true` (report reads only) or `reliesOn` (report uses of these member names, custom properties or queried elements instead, and one note per project that uses the component) | — | report assignments whose accepted values or behavior change without a rename, and every use of the removed names |
 | `slotContent` | `tag`, `slot`, exactly one of `report` or `allow` (element names), `summary` | — | report matching direct children |
 
 `retiredEvents` may also be omitted by older profiles and runtime projections. Its entries apply
@@ -379,6 +379,14 @@ projects exactly as before, so published captures of earlier releases stay byte-
     `./events`, or an exact `.js` subpath) stopped exporting without a one-to-one successor. Reported only.
   - `part`: a part of one `tag` whose meaning changed, or that is gone (`removed: true`, checked against
     the current surface). `to` is guidance. Reported only, in `::part()` selectors.
+  - `css-property`: a removed custom property, or a prefix of them. Rewritten when `to` is one custom
+    property, otherwise reported.
+  - `slot`: a slot that one `tag` no longer has. Reported only.
+  - `attribute-selector`: an attribute that one `tag` no longer writes itself, so a selector or
+    `hasAttribute()` misses it. Reported only.
+  - `changed-export`: an export whose shape or behavior changed under the same name. Reported only.
+  - `retired-member` and `deprecated-member`: a protected member of the base class that is gone, or that
+    stays as a deprecated forwarder. Reported only.
 - **`rules`** is a sorted list of named structural rules implemented and tested in the codemod
   (`theme-scopes` today). Running a profile with a rule runs the rule's analysis on each scanned file
   and merges its edits and reports into the profile's: markers are inserted, reports go through the
@@ -442,10 +450,10 @@ spread reaches it, as in the Lyra 7 profile. The acknowledgement name for those 
 
 - `dist/cli/` gains `lyra-rename-ledger.mjs` (and, with `rules`, `migration-theme-scopes.mjs`, its generated
   vocabulary and `css-declarations.mjs`).
-- `migration-contract.json` gains `lyraRenames`, the validated projection: entries plus `since`,
+- `migration-contract.json.gz` gains `lyraRenames`, the validated projection: entries plus `since`,
   `reflects` for attribute renames, review replacement and removal text, and exposure lists for old
   and new names.
-- `migrationRuntimeSchemaVersion` becomes 2.
+- `migrationRuntimeSchemaVersion` is 3.
 - The build refuses to run without a ledger or with an invalid entry, but accepts an incomplete
   ledger. `dist/cli/` is not reachable through `package.json#exports`.
 
@@ -665,7 +673,7 @@ Numbers are stable; closed questions keep their place.
    comments only.
 6. **Closed: accepted within the package budgets.** Repository-only validation stayed in the shared
    modules; `check-package-size.mjs` and its `package-budgets.json` bound the published size, and the
-   `dist/cli` closure is the module list in `copy-migration-runtime.mjs`.
+   `dist/cli` closure is the module list in `build-migration-runtime.mjs`.
 7. **Deferred, not scheduled.** `parseArgs()` has no code filter; a permanent gate acknowledges
    reports in place.
 8. **Deferred, not scheduled.** Shared custom properties are still reported, never duplicated.

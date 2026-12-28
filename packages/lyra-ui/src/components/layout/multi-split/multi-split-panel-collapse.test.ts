@@ -612,3 +612,32 @@ it('restores a controlled fold from its prior share while respecting a donor at 
   expect(panel(split, 'document').getBoundingClientRect().width)
     .to.be.greaterThan(panel(split, 'files').getBoundingClientRect().width * 2);
 });
+
+it('restores a layout whose folded panel had no share', async () => {
+  const storageKey = `panel-collapse-zero-${Math.random()}`;
+  const split = async (sizes: number[]): Promise<LyraMultiSplit> => {
+    const el = await fixture<LyraMultiSplit>(html`<lr-multi-split storage-key=${storageKey} min="0" .sizes=${sizes}
+      style=${SPLIT_STYLE}><div panel-id="a">A</div><div panel-id="b">B</div><div panel-id="c">C</div></lr-multi-split>`);
+    await el.updateComplete;
+    return el;
+  };
+  try {
+    const first = await split([0, 30, 70]);
+    first.collapsePanel('a');
+    first.remove();
+    const second = await split([]);
+    expect([...second.collapsedPanels]).to.eql(['a']);
+    expect(rounded(second.sizes)).to.eql([0, 30, 70]);
+  } finally {
+    localStorage.removeItem(fullKey(storageKey));
+  }
+});
+
+it('shares the space equally when the only panel with a size leaves', async () => {
+  const el = await fixture<LyraMultiSplit>(html`<lr-multi-split min="0" .sizes=${[0, 0, 100]} style=${SPLIT_STYLE}>
+    <div>A</div><div>B</div><div>C</div></lr-multi-split>`);
+  await el.updateComplete;
+  el.lastElementChild!.remove();
+  await waitUntil(() => el.sizes.length === 2, 'the panel is gone');
+  expect(rounded(el.sizes)).to.eql([50, 50]);
+});

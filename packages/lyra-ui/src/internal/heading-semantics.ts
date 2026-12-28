@@ -1,4 +1,6 @@
-import { isServer } from 'lit';
+import { isServer, type ReactiveController, type ReactiveControllerHost } from 'lit';
+import { sameNodes } from './composed-tree.js';
+import { OwnedMutationObserver } from './owned-observer.js';
 import { attributeOf, localNameOf } from './safe-dom-read.js';
 
 /**
@@ -29,4 +31,46 @@ export function slottedElements(host: HTMLElement, slotName: string): Element[] 
  */
 export function slotHoldsHeading(host: HTMLElement, slotName: string): boolean {
   return slottedElements(host, slotName).some(hasHeadingSemantics);
+}
+
+/**
+ * Calls `onChange` when a `role` changes in place on an element in the host's named slot, which fires
+ * no `slotchange`, and once per reconnect. The host calls `sync()` from that slot's `slotchange`.
+ */
+export class SlottedRoleObserver implements ReactiveController {
+  private readonly observer: OwnedMutationObserver;
+  private observed: readonly Element[] = [];
+
+  constructor(
+    private readonly host: ReactiveControllerHost & HTMLElement & { readonly hasUpdated: boolean },
+    private readonly slotName: string,
+    private readonly onChange: () => void,
+  ) {
+    this.observer = new OwnedMutationObserver(host, () => this.onChange());
+    host.addController(this);
+  }
+
+  sync(): void {
+    if (!this.host.isConnected) return;
+    const elements = this.host.firstElementChild ? slottedElements(this.host, this.slotName) : [];
+    if (sameNodes(elements, this.observed)) return;
+    this.observed = elements;
+    this.observer.clear();
+    for (const element of elements) this.observer.observe(element, { attributes: true, attributeFilter: ['role'] });
+  }
+
+  hostConnected(): void {
+    if (!this.host.hasUpdated) return;
+    this.sync();
+    this.onChange();
+  }
+
+  hostUpdated(): void {
+    this.sync();
+  }
+
+  hostDisconnected(): void {
+    this.observer.clear();
+    this.observed = [];
+  }
 }

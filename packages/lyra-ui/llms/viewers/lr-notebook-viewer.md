@@ -12,7 +12,7 @@ plain preformatted text. A code cell's `execute_result`/`display_data` outputs p
 `danger` for stderr/tracebacks) with embedded ANSI SGR color/style escapes interpreted through the
 same shared `internal/ansi.ts` parser `lr-terminal` uses — a traceback keeps its coloring instead of
 showing raw `ESC[` sequences. Sanitizing raw HTML/SVG output markup lazy-loads the
-optional peer `dompurify`; without it, the output renders a localized missing-sanitizer notice instead of raw markup, while an HTML or SVG output exceeding the passive-markup limits renders the localized resource-too-large notice.
+optional peer `dompurify`; without it, or when the markup exceeds the passive-markup limits, the output renders its `text/plain` representation, or a localized missing-sanitizer or resource-too-large notice when it has none.
 Sanitized `text/html` output uses the passive-document profile. Form controls and custom
 elements are unwrapped where safe. The sanitizer removes remote navigation/resource attributes
 and allows only inline base64 raster images. Sanitized `image/svg+xml` output is network-silent.
@@ -149,7 +149,7 @@ each tone's highlighted-cell background. `--lr-notebook-viewer-highlight-active-
 `activeHighlightId`.
 **Optional peer deps:** `marked`+`dompurify` (markdown cells, falls back to plain text per cell),
 `shiki` (code cells, falls back to unhighlighted), `dompurify` (HTML/SVG outputs, falls back to
-`text/plain`).
+`text/plain` or a notice).
 
 ```html
 <lr-notebook-viewer max-height="30rem"></lr-notebook-viewer>

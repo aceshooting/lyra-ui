@@ -192,6 +192,7 @@ interface LyraFilterBarClearableDefinitionBase extends LyraFilterBarComposedDefi
 
 export interface LyraFilterBarSelectDefinition extends LyraFilterBarClearableDefinitionBase {
   readonly type: 'select';
+  readonly defaultValue?: string;
   readonly options: readonly LyraFilterBarOption[];
 }
 
@@ -205,11 +206,14 @@ export interface LyraFilterBarSelectDefinition extends LyraFilterBarClearableDef
  *  (never removed) so the button keeps its accessible name. */
 export interface LyraFilterBarCheckboxMenuDefinition extends LyraFilterBarComposedDefinitionBase {
   readonly type: 'checkbox-menu';
+  readonly defaultValue?: readonly string[];
   readonly options: readonly LyraFilterBarOption[];
 }
 
 export interface LyraFilterBarComboboxDefinition extends LyraFilterBarClearableDefinitionBase {
   readonly type: 'combobox';
+  /** An array with `multiple`, else a string. A default of the other shape is ignored. */
+  readonly defaultValue?: string | readonly string[];
   readonly options: readonly LyraFilterBarOption[];
   /** A `multiple` combobox filter collapses past the composed `<lr-combobox>`'s own
    *  `max-options-visible` (default `3`, not forwarded by this component) into a localized "+N"
@@ -238,6 +242,7 @@ export interface LyraFilterBarComboboxDefinition extends LyraFilterBarClearableD
 
 export interface LyraFilterBarTextDefinition extends LyraFilterBarClearableDefinitionBase {
   readonly type: 'text';
+  readonly defaultValue?: string;
   /** `'text'` only -- how long (ms) to wait after the last keystroke before committing the typed
    *  value to `value` and emitting a single `lr-input`, so a server-side query runs once per pause
    *  instead of once per character. Omitted, `0`, or a non-finite value means no debounce at all:
@@ -252,6 +257,7 @@ export interface LyraFilterBarTextDefinition extends LyraFilterBarClearableDefin
 }
 
 interface LyraFilterBarDateDefinitionBase extends LyraFilterBarClearableDefinitionBase {
+  readonly defaultValue?: string;
   /** ISO `YYYY-MM-DD` lower bound, forwarded to `<lr-date-input>`'s own `min`. `'date'`/`'date-range'` only. */
   readonly min?: string;
   /** ISO `YYYY-MM-DD` upper bound, forwarded to `<lr-date-input>`'s own `max`. `'date'`/`'date-range'` only. */
@@ -360,7 +366,8 @@ export type LyraFilterBarValue = Readonly<Record<string, LyraFilterBarFieldValue
  * `<lr-select>`/`<lr-combobox>`, applied to `<lr-filter-bar>`'s per-`filterId` value record
  * instead of a single control's own `value`. A `'checkbox-menu'` (always `string[]`, exactly like
  * a `multiple` `'combobox'`) and a `'combobox'` with `multiple: true` narrow to `readonly
- * string[]`; every other `'combobox'` and every `'select'`/`'text'`/`'date'`/`'date-range'` narrow
+ * string[]`; a `'combobox'` whose `multiple` is only known at runtime (`boolean`) gives `string |
+ * readonly string[]`; every other `'combobox'` and every `'select'`/`'text'`/`'date'`/`'date-range'` narrow
  * to `string`; a `'custom'` definition keeps the full unconstrained `LyraFilterBarFieldValue`,
  * since its adapter is free to use either boolean meaning (see `LyraFilterBarCustomControlAdapter`),
  * and so does a `'chip'` definition, whose value is owned by a widget this component never renders.
@@ -371,7 +378,11 @@ export type LyraFilterBarDefinitionValue<D extends LyraFilterBarFilterDefinition
     : D extends LyraFilterBarComboboxDefinition
       ? D extends { multiple: true }
         ? readonly string[]
-        : string
+        : 'multiple' extends keyof D
+          ? true extends D['multiple']
+            ? string | readonly string[]
+            : string
+          : string
       : D extends LyraFilterBarCustomDefinition
         ? LyraFilterBarFieldValue
         : D extends LyraFilterBarChipDefinition

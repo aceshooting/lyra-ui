@@ -279,16 +279,19 @@ export function trackScrollRegions(
   return new ScrollRegionController(host, resolve);
 }
 
-function scrollParent(el: Element): HTMLElement | null {
+/** The nearest ancestor that scrolls, with the axes on which it does. */
+function scrollParent(el: Element): { parent: HTMLElement; vertical: boolean; horizontal: boolean } | null {
   const view = el.ownerDocument.defaultView;
   // The flattened tree: slotted content scrolls inside the shadow container wrapping its slot.
   let node: Element | null = flattenedParentElement(el);
   while (node) {
     if (node === el.ownerDocument.documentElement || node === el.ownerDocument.body) return null;
     const style = view?.getComputedStyle(node);
-    if (isHtmlElement(node) && style &&
-        ((isScrollableOverflow(style.overflowY) && node.scrollHeight - node.clientHeight > OVERFLOW_TOLERANCE_PX) ||
-         (isScrollableOverflow(style.overflowX) && node.scrollWidth - node.clientWidth > OVERFLOW_TOLERANCE_PX))) return node;
+    if (isHtmlElement(node) && style) {
+      const vertical = isScrollableOverflow(style.overflowY) && node.scrollHeight - node.clientHeight > OVERFLOW_TOLERANCE_PX;
+      const horizontal = isScrollableOverflow(style.overflowX) && node.scrollWidth - node.clientWidth > OVERFLOW_TOLERANCE_PX;
+      if (vertical || horizontal) return { parent: node, vertical, horizontal };
+    }
     node = flattenedParentElement(node);
   }
   return null;
@@ -302,8 +305,10 @@ export function revealWithinScrollParent(
   el: Element,
   opts: { block?: 'nearest' | 'center'; inline?: 'nearest' } = {},
 ): void {
-  const parent = scrollParent(el);
-  if (!parent) return;
+  const scroller = scrollParent(el);
+  if (!scroller) return;
+  // The reader cannot scroll a clipped axis back, so only the axes that scroll move.
+  const { parent, vertical, horizontal } = scroller;
   const box = el.getBoundingClientRect();
   const outer = parent.getBoundingClientRect();
   // The scrollport: inside the borders and clear of the scrollbars (on either side under RTL).
@@ -314,10 +319,13 @@ export function revealWithinScrollParent(
     right: outer.left + parent.clientLeft + parent.clientWidth,
   };
   const block = opts.block ?? 'nearest';
-  if (block === 'center') {
-    parent.scrollTop += box.top - port.top - (parent.clientHeight - box.height) / 2;
-  } else if (box.top < port.top) parent.scrollTop -= port.top - box.top;
-  else if (box.bottom > port.bottom) parent.scrollTop += box.bottom - port.bottom;
-  if (box.left < port.left) parent.scrollLeft -= port.left - box.left;
-  else if (box.right > port.right) parent.scrollLeft += box.right - port.right;
+  if (vertical) {
+    if (block === 'center') parent.scrollTop += box.top - port.top - (parent.clientHeight - box.height) / 2;
+    else if (box.top < port.top) parent.scrollTop -= port.top - box.top;
+    else if (box.bottom > port.bottom) parent.scrollTop += box.bottom - port.bottom;
+  }
+  if (horizontal) {
+    if (box.left < port.left) parent.scrollLeft -= port.left - box.left;
+    else if (box.right > port.right) parent.scrollLeft += box.right - port.right;
+  }
 }

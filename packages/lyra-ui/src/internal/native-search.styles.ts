@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { disabledControl, focusRing, iconHitTarget } from './interactive-control.styles.js';
+import { disabledAction, focusRing, iconHitTarget } from './interactive-control.styles.js';
 import { iconAction, iconActionHover, iconActionActive } from './icon-action.styles.js';
 import { iconCentring } from './icon-centring.styles.js';
 
@@ -41,7 +41,7 @@ export const nativeSearchStyles = css`
     inset-block-start: 50%;
     translate: 0 -50%;
     --_lr-icon-button-color-default: var(--lr-input-action-color, var(--lr-color-text-quiet));
-    --_lr-icon-button-color-hover-default: var(--lr-input-action-hover-color, var(--lr-color-text));
+    --_lr-icon-button-color-hover-default: var(--lr-input-action-hover-color, var(--lr-icon-button-color, var(--lr-color-text)));
     ${iconHitTarget}
     ${iconAction}
     ${iconCentring}
@@ -50,6 +50,6 @@ export const nativeSearchStyles = css`
   [part='search-clear']:active:where(:not(:disabled)) { ${iconActionActive} }
   [part='search-clear']:focus-visible { ${focusRing} }
   .native-search-input:disabled, [part='search-clear']:disabled {
-    ${disabledControl}
+    ${disabledAction}
   }
 `;

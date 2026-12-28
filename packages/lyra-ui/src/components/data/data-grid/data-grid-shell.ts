@@ -138,13 +138,13 @@ export function reconcileDataGridWillUpdate<Row>(
   changed: PropertyValues,
   deps: DataGridShellDeps<Row>,
 ): void {
-  if (deps.hasPendingRowPatches() && PATCH_FLUSH_PROPERTIES.some((key) => changed.has(key))) {
+  const contentRefresh = deps.consumeContentRefresh();
+  if (deps.hasPendingRowPatches() && (contentRefresh || PATCH_FLUSH_PROPERTIES.some((key) => changed.has(key)))) {
     deps.materializeRowPatches();
   }
   ensureDataGridLazyChunks(deps);
 
   if (changed.has('columns')) deps.model.pruneFooters();
-  const contentRefresh = deps.consumeContentRefresh();
   deps.viewport.beginRender(contentRefresh);
   if (contentRefresh) {
     deps.model.epoch += 1;
@@ -269,13 +269,15 @@ export function focusDataGrid<Row>(
   host.renderRoot?.querySelector<HTMLElement>(selector)?.focus(options);
 }
 
-/** Copies selected rows, or all processed rows when nothing is selected, and returns the row count. */
+/** Copies the loaded selected rows, or all processed rows when nothing is selected, and returns the row count. */
 export function copyDataGridRows<Row>(
   host: DataGridShellHost<Row>,
   deps: Pick<DataGridShellDeps<Row>, 'services' | 'model' | 'clipboard'>,
   options: DataGridCopyOptions,
 ): number {
-  const rowsToCopy = host.selectedRows.length > 0 ? host.selectedRows : host.getProcessedRows();
+  const selected = host.selectedRowKeys.length > 0;
+  const rowsToCopy = selected ? host.selectedRows : host.getProcessedRows();
+  if (selected && rowsToCopy.length === 0) return 0;
   const format = options.format ?? 'tsv';
   const text = formatDelimitedRows(
     deps.model,
@@ -350,6 +352,8 @@ export function disconnectDataGrid<Row>(deps: DataGridShellDeps<Row>): void {
   deps.viewport.detach();
   deps.bodyView.detach();
   deps.cells.detach();
+  // The projection that shows them goes with the caches.
+  deps.materializeRowPatches();
   deps.model.clearCaches();
 }
 

@@ -569,8 +569,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     const ta = this.textareaEl;
     if (!ta) return;
     setNativeRangeText(ta, replacement, start, end, selectMode);
+    const previous = this.value;
     this.value = ta.value;
     this.fitToContent();
+    if (this.isConnected && this.resize === 'auto' && previous !== this.value) this.fittedInputValue = this.value;
   }
 
   override connectedCallback(): void {
@@ -762,7 +764,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     this.announcedCountText = '';
   }
 
-  /** The text `onInput` has already fitted, so the update after it does not measure it again. */
+  /** The text a native input or range edit has already fitted, so the update after it does not measure it again. */
   private fittedInputValue?: string;
 
   private fitToContent(): void {

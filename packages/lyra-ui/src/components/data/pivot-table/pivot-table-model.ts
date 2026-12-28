@@ -39,8 +39,9 @@ export interface LyraPivotField<R = any> { // oxlint-disable-line typescript/no-
    *  an offset). Defaults to `'UTC'`, also for an unknown zone. An ISO date or date-time string
    *  without an offset always keeps the day it spells. */
   readonly timeZone?: string | undefined;
-  /** Reads the value from a record. Defaults to the record's own property named `id`. A throwing
-   *  accessor reads as a missing value. */
+  /** Reads the value from a record. Defaults to the record's own property named `id`, or a getter of
+   *  that name in its class; plain values on a prototype are not read. A throwing accessor reads as a
+   *  missing value. */
   readonly accessor?: ((record: R) => unknown) | undefined;
   /** Formats a member label (caller data, shown as is). A day member's value is a Date at midnight
    *  UTC of that day, so format it with `timeZone: 'UTC'`. */
@@ -76,6 +77,10 @@ export const PIVOT_MAX_AXIS_FIELDS = 32;
 
 /** The most entries read from `fields`, `measures`, `rows`, `columns` or `collapsedKeys`. */
 export const PIVOT_MAX_CONFIG_ENTRIES = 10_000;
+
+/** @internal The most values one build keeps per measure and record, and per measure and tree member.
+ *  Trailing measures past it are left out whole, so every total that is shown stays exact. */
+export const PIVOT_MAX_VALUES = 2 ** 24;
 
 const AGGREGATIONS: ReadonlySet<string> = new Set(['sum', 'count', 'avg', 'min', 'max', 'distinct']);
 const FIELD_TYPES: ReadonlySet<string> = new Set(['string', 'number', 'date']);
@@ -168,6 +173,8 @@ export interface PivotInput {
   readonly locale: string;
   /** Lowers {@link PIVOT_MAX_RECORDS}, for tests; a non-finite or negative limit is ignored. */
   readonly recordLimit?: number;
+  /** Replaces {@link PIVOT_MAX_VALUES}, for tests. */
+  readonly valueLimit?: number;
 }
 
 /** The aggregated pivot: trees, margins and per-record paths. */
@@ -176,6 +183,8 @@ export interface PivotModel {
   readonly rowFields: readonly PivotFieldInfo[];
   readonly columnFields: readonly PivotFieldInfo[];
   readonly measures: readonly PivotMeasureInfo[];
+  /** Every valid measure given, also those past {@link PIVOT_MAX_VALUES} that `measures` leaves out. */
+  readonly configuredMeasures: readonly PivotMeasureInfo[];
   /** Whether no valid measure was given, so the model counts records. */
   readonly implicitCount: boolean;
   /** The admitted sort, or `null`. */
@@ -265,13 +274,21 @@ function readKey(entry: object, key: string): unknown {
   }
 }
 
-/** A record's own value for `key`, or a class getter's, never an inherited method or prototype link. */
+/** Whether `key` is a getter of the record's class, not a plain value or the prototype link. */
+function inheritsGetter(record: object, key: string): boolean {
+  if (key === '__proto__') return false;
+  for (let proto = Object.getPrototypeOf(record) as object | null; proto; proto = Object.getPrototypeOf(proto) as object | null) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, key);
+    if (descriptor) return descriptor.get !== undefined;
+  }
+  return false;
+}
+
+/** A record's own value for `key`, or a class getter's, never an inherited value, method or prototype link. */
 function ownValue(record: object, key: string): unknown {
   const value = (record as Record<string, unknown>)[key];
-  if (value === undefined) return undefined;
-  if (key === '__proto__') return Object.hasOwn(record, key) ? value : undefined;
-  if (typeof value !== 'function') return value;
-  return Object.hasOwn(record, key) ? value : undefined;
+  if (value === undefined || Object.hasOwn(record, key)) return value;
+  return typeof value !== 'function' && inheritsGetter(record, key) ? value : undefined;
 }
 
 function readField(field: PivotFieldInfo, record: object): unknown {
@@ -381,7 +398,7 @@ function growTyped<T extends Uint8Array | Int32Array | Float64Array>(
  */
 class MeasureAccumulatorBank {
   readonly aggregation: LyraPivotAggregation;
-  private capacity: number;
+  capacity: number;
   private touched?: Uint8Array;
   private present?: Int32Array;
   private finite?: Int32Array;
@@ -919,7 +936,7 @@ export function buildPivotModel(input: PivotInput): PivotModel {
   const columnFields = admitAxis(input.columns, fields, used);
   const admitted = admitMeasures(input.measures, fields);
   const implicitCount = admitted.length === 0;
-  const measures = implicitCount ? [IMPLICIT_COUNT] : admitted;
+  const measures = implicitCount ? [IMPLICIT_COUNT] : [...admitted];
   const limit = typeof input.recordLimit === 'number' && Number.isFinite(input.recordLimit) && input.recordLimit >= 0
     ? Math.min(Math.floor(input.recordLimit), PIVOT_MAX_RECORDS) : PIVOT_MAX_RECORDS;
 
@@ -936,7 +953,10 @@ export function buildPivotModel(input: PivotInput): PivotModel {
   }
   const scanLimit = Math.min(sourceCount, limit);
 
-  const M = measures.length;
+  const valueLimit = input.valueLimit ?? PIVOT_MAX_VALUES;
+  const measuresFor = (entries: number): number => Math.max(1, Math.floor(valueLimit / Math.max(1, entries)));
+  let M = Math.min(measures.length, measuresFor(scanLimit));
+  measures.length = M;
   const R = rowFields.length;
   const C = columnFields.length;
 
@@ -962,17 +982,15 @@ export function buildPivotModel(input: PivotInput): PivotModel {
   const rowMarginBanks = measures.map((measure) => new MeasureAccumulatorBank(measure.aggregation, 64));
   const colMarginBanks = measures.map((measure) => new MeasureAccumulatorBank(measure.aggregation, 64));
 
-  // Assign each unique referenced field an integer slot and pre-compute direct property keys.
+  // Assign each unique referenced field an integer slot.
   const activeFieldSlots = new Map<PivotFieldInfo, number>();
   const activeFields: PivotFieldInfo[] = [];
-  const directKeys: (string | null)[] = [];
   const slotOf = (field: PivotFieldInfo): number => {
     let slot = activeFieldSlots.get(field);
     if (slot === undefined) {
       slot = activeFields.length;
       activeFieldSlots.set(field, slot);
       activeFields.push(field);
-      directKeys.push(!field.accessor && field.id !== '__proto__' ? field.id : null);
     }
     return slot;
   };
@@ -1016,7 +1034,15 @@ export function buildPivotModel(input: PivotInput): PivotModel {
       parent.children.push(child);
       nodes.push(child);
       lookups.push({ seen: parent.children.length - 1, rank: member.rank, sortValue: member.sortValue });
-      for (let m = 0; m < M; m += 1) banks[m]!.ensureCapacity(childIndex + 1);
+      if (childIndex >= banks[0]!.capacity) {
+        // These banks are about to double: drop the measures that no longer fit first.
+        const fitting = measuresFor(rowMarginBanks[0]!.capacity + colMarginBanks[0]!.capacity + childIndex);
+        if (fitting < M) {
+          M = fitting;
+          for (const list of [measures, measureColumns, rowMarginBanks, colMarginBanks]) list.length = M;
+        }
+        for (let m = 0; m < M; m += 1) banks[m]!.ensureCapacity(childIndex + 1);
+      }
       if (member.blank) parentLookup.blankChild = child;
       else if (member.rank === 4 && typeof member.value === 'string') {
         (parentLookup.byString ??= new Map()).set(member.value, child);
@@ -1152,21 +1178,7 @@ export function buildPivotModel(input: PivotInput): PivotModel {
       const record = descriptor.value;
       if (!isRecord(record)) continue;
 
-      try {
-        const obj = record as Record<string, unknown>;
-        for (let f = 0; f < fieldCount; f += 1) {
-          const key = directKeys[f];
-          if (key != null) {
-            const v = obj[key];
-            slotValues[f] = typeof v !== 'function' || Object.hasOwn(obj, key) ? v : undefined;
-          } else {
-            const field = activeFields[f]!;
-            slotValues[f] = field.accessor ? field.accessor(record) : ownValue(record, field.id);
-          }
-        }
-      } catch {
-        for (let f = 0; f < fieldCount; f += 1) slotValues[f] = readField(activeFields[f]!, record);
-      }
+      for (let f = 0; f < fieldCount; f += 1) slotValues[f] = readField(activeFields[f]!, record);
 
       for (let m = 0; m < M; m += 1) {
         const col = measureColumns[m]!;
@@ -1293,7 +1305,7 @@ export function buildPivotModel(input: PivotInput): PivotModel {
   }
 
   const baseModel: ModelInternals = {
-    fields, rowFields, columnFields, measures, implicitCount, sort: null, rowRoot, colRoot,
+    fields, rowFields, columnFields, measures, configuredMeasures: admitted, implicitCount, sort: null, rowRoot, colRoot,
     recordCount, sourceCount, recordLimited: sourceCount > limit, memberPath,
     rowNodes, colNodes,
     rowPaths: finalRowPaths,
@@ -1326,7 +1338,7 @@ export interface PivotGrid {
   readonly totalRows: number;
   /** Value-column groups (each spans every measure), capped; the grand total is always last. */
   readonly columns: readonly PivotColumn[];
-  /** Value columns (groups x measures) before the cap. */
+  /** Value columns (groups x configured measures) before any limit. */
   readonly totalValueColumns: number;
   /** Value columns rendered. */
   readonly shownValueColumns: number;
@@ -1372,8 +1384,8 @@ export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string
   if (C > 0) visit(model.colNodes[0]!);
   const total: PivotColumn = { kind: 'total', node: model.colRoot };
   let columns = [...all, total];
-  const totalValueColumns = columns.length * M;
-  if (totalValueColumns > maxColumns) {
+  const totalValueColumns = columns.length * Math.max(M, model.configuredMeasures.length);
+  if (columns.length * M > maxColumns) {
     const keep = Math.max(1, Math.floor(maxColumns / M));
     columns = [...all.slice(0, keep - 1), total];
   }

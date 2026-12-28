@@ -553,19 +553,30 @@ describe('server-rendered parent-child hydration', () => {
     ]);
   });
 
+  it('serves the tab stop of an lr-accordion on its own first item, not on one inside a card', async () => {
+    const template = html`<lr-accordion><lr-card><lr-accordion-item label="Own">Own</lr-accordion-item></lr-card>
+      <lr-accordion-item label="First">One</lr-accordion-item><lr-accordion-item label="Second">Two</lr-accordion-item></lr-accordion>`;
+    const stops = (root: ParentNode) => [...root.querySelectorAll('lr-accordion-item')].map((item) =>
+      item.shadowRoot!.querySelector('[part~="button"]')!.getAttribute('tabindex'));
+    expect(stops(await ssrStaticDocument(template))).to.deep.equal(['0', '0', '-1']);
+    const accordion = await ssrFixture<HTMLElement>(template);
+    for (const item of accordion.querySelectorAll<Host>('lr-accordion-item')) await settled(item);
+    expect(stops(accordion)).to.deep.equal(['0', '0', '-1']);
+  });
+
   it('serves step numbers on lr-timeline-item inside an ordered lr-timeline and hydrates without mismatch', async () => {
     const template = html`<lr-timeline ordered start="3">
-      <lr-timeline-item>Collect</lr-timeline-item>
+      <lr-timeline-item>Collect<lr-card><lr-timeline-item>Own</lr-timeline-item></lr-card></lr-timeline-item>
       <lr-timeline-item>Verify</lr-timeline-item>
     </lr-timeline>`;
     const readNumbers = (root: ParentNode) => [...root.querySelectorAll('lr-timeline-item')].map((item) =>
       item.shadowRoot!.querySelector('[part="marker-number"]')?.textContent?.trim() ?? null,
     );
     const served = await ssrStaticDocument(template);
-    expect(readNumbers(served)).to.deep.equal(['3', '4']);
+    expect(readNumbers(served)).to.deep.equal(['3', null, '4']);
     const timeline = await ssrFixture<HTMLElement>(template);
     for (const item of timeline.querySelectorAll<Host>('lr-timeline-item')) await settled(item);
-    expect(readNumbers(timeline)).to.deep.equal(['3', '4']);
+    expect(readNumbers(timeline)).to.deep.equal(['3', null, '4']);
   });
 });
 

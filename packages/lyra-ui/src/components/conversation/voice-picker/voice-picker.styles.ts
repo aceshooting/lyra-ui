@@ -84,6 +84,9 @@ export const styles: CSSResultGroup = [
     flex-direction: column;
     overflow: hidden;
   }
+  [part='option']:where([data-browsed-preview]) [part='option-label'] > :first-child {
+    text-decoration: underline;
+  }
   [part='option-label'] > :first-child {
     overflow: hidden;
     text-overflow: ellipsis;

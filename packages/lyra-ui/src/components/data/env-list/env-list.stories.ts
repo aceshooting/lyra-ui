@@ -117,7 +117,7 @@ export const RetintedRevealToggle: Story = {
     docs: {
       description: {
         story:
-          "Click a secret entry's reveal toggle to see it: `--lr-env-list-reveal-active-bg` and `--lr-env-list-reveal-active-border-color` retint the pressed (revealed) toggle. `::part(reveal-button)[aria-pressed]` is invalid CSS, so without these props the pressed state could only be restyled by overriding the library-wide brand tokens. Unset, it renders exactly as before.",
+          "Click a secret entry's reveal toggle to see it: `--lr-env-list-reveal-active-bg` and `--lr-env-list-reveal-active-border-color` retint the revealed toggle. `::part(reveal-button)[data-revealed]` is invalid CSS, so without these props the revealed state could only be restyled by overriding the library-wide brand tokens. Unset, it renders exactly as before.",
       },
     },
   },

@@ -102,7 +102,7 @@ export const commands = () => {
           ></lr-map>
           <div
             aria-hidden="true"
-            style="position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 12rem; block-size: 100%; background: var(--lr-color-surface-overlay); border-inline-end: 1px solid var(--lr-color-border); padding: var(--lr-space-s); pointer-events: none"
+            style="position: absolute; top: 0; left: 0; box-sizing: border-box; width: 192px; height: 100%; background: var(--lr-color-surface-overlay); border-right: 1px solid var(--lr-color-border); padding: var(--lr-space-s); pointer-events: none"
           >
             Side panel
           </div>

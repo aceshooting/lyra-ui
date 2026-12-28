@@ -194,9 +194,9 @@ describe('lr-sparkline edge cases', () => {
 it('reads a small list once, so one that fails afterwards still renders', async () => {
   let reads = 0;
   const once = new Proxy([1, 5, 3], {
-    get(target, key, receiver) {
+    getOwnPropertyDescriptor(target, key) {
       if (typeof key === 'string' && /^\d+$/u.test(key) && ++reads > 3) throw new Error('read again');
-      return Reflect.get(target, key, receiver) as unknown;
+      return Reflect.getOwnPropertyDescriptor(target, key);
     },
   });
   const el = await fixture<LyraSparkline>(html`<lr-sparkline .values=${once}></lr-sparkline>`);
@@ -259,4 +259,17 @@ it('rejects typed arrays with throwing Symbol.toStringTag, arrays with throwing 
 
   el.appearance = 'solid';
   expect(el.appearance).to.equal('solid');
+});
+
+it('skips numeric accessors in short and long lists without calling them', async () => {
+  const el = await fixture<LyraSparkline>(html`<lr-sparkline></lr-sparkline>`);
+  for (const length of [3, 600]) {
+    const values = Array.from({ length }, (_, index) => index + 1);
+    let calls = 0;
+    Object.defineProperty(values, length - 1, { get() { calls += 1; return 90; } });
+    el.values = values;
+    await el.updateComplete;
+    expect(calls, `${length}`).to.equal(0);
+    expect(el.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal(`Trend of ${length - 1} values, last ${length - 1}`);
+  }
 });

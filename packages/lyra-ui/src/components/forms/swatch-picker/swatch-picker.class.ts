@@ -179,6 +179,8 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
 
   private readonly stateInternals = attachInternalsSafely(this);
   private _items: readonly SwatchPickerItem[] = Object.freeze([]);
+  // A button's data-index names an occurrence in the last render, even during a live reorder.
+  private renderedItems = this._items;
   private itemsSource?: unknown;
   /** Bumped per assignment so a nested assignment made by an item getter wins over the outer one. */
   private itemsGeneration = 0;
@@ -392,10 +394,23 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     return true;
   }
 
+  private liveIndex(button: HTMLElement): number {
+    const index = Number(button.dataset['index']);
+    const option = this.renderedItems[index];
+    if (!option) return -1;
+    return this.items[index] === option ? index : this.items.indexOf(option);
+  }
+
+  private renderedIndex(index: number): number {
+    const option = this.items[index];
+    if (!option) return -1;
+    return this.renderedItems[index] === option ? index : this.renderedItems.indexOf(option);
+  }
+
   private focusSwatch(index: number): void {
     if (this.disabled) return;
     const button = this.renderRoot.querySelector(
-      `[part~="swatch"][data-index="${index}"]`
+      `[part~="swatch"][data-index="${this.renderedIndex(index)}"]`
     ) as HTMLElement | null;
     this.cancelFocusReveal();
     const view = this.ownerDocument.defaultView;
@@ -488,7 +503,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
   private tabbableSwatch(): HTMLElement | null {
     return (
       this.renderRoot?.querySelector(
-        `[part~="swatch"][data-index="${this.tabbableIndex()}"]`
+        `[part~="swatch"][data-index="${this.renderedIndex(this.tabbableIndex())}"]`
       ) ?? null
     );
   }
@@ -532,7 +547,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
    * move selection while real focus deliberately remains on a different occurrence, so selection
    * is only the fallback when neither the event path nor the current shadow focus identifies a
    * swatch. */
-  private keyboardOriginIndex(event: KeyboardEvent): number {
+  private keyboardOriginIndex(event: KeyboardEvent): number | undefined {
     const fromEvent = event
       .composedPath()
       .find(
@@ -547,10 +562,9 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
       (focused?.part?.contains('swatch')
         ? (focused as HTMLElement)
         : undefined);
-    const index = Number(candidate?.dataset['index']);
-    return Number.isInteger(index) && index >= 0 && index < this.items.length
-      ? index
-      : this.resolveSelectedIndex();
+    if (!candidate) return this.resolveSelectedIndex();
+    const index = this.liveIndex(candidate);
+    return index < 0 ? undefined : index;
   }
 
   private onBaseClick = (event: MouseEvent): void => {
@@ -558,8 +572,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     const element = isElementNode(rawTarget) ? rawTarget : rawTarget?.parentElement ?? null;
     const button = element?.closest<HTMLButtonElement>('[part~="swatch"]');
     if (!button || button.getRootNode() !== this.renderRoot || button.disabled) return;
-    const index = Number(button.dataset['index']);
-    if (!Number.isInteger(index) || index < 0 || index >= this.items.length) return;
+    const index = this.liveIndex(button);
     const option = this.items[index];
     if (!option || option.disabled) return;
     this.select(option, index);
@@ -572,19 +585,21 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     if (this.disabled || shouldIgnoreNavigationKey(e)) return;
     const navigable = this.items;
     if (navigable.length === 0) return;
+    const current = this.keyboardOriginIndex(e);
+    if (current === undefined) return;
     const targetIndex = resolveListMove(e.key, {
       count: navigable.length,
-      current: this.keyboardOriginIndex(e),
+      current,
       orientation: 'both',
       direction: this.effectiveDirection,
       isAvailable: (index) => navigable[index]!.disabled !== true,
     }) ?? -1;
-    if (targetIndex < 0) return;
+    if (targetIndex < 0 || this.renderedIndex(targetIndex) < 0) return;
     e.preventDefault();
     const target = navigable[targetIndex]!;
     // The request runs first, so a refused or redirected one leaves focus in place.
     const retainsFocus = captureFocusContinuity(this);
-    if (this.select(target, targetIndex) && retainsFocus()) this.focusSwatch(targetIndex);
+    if (this.select(target, targetIndex) && retainsFocus()) this.focusSwatch(this.items.indexOf(target));
   };
 
   private usesAutomaticGemstones(): boolean {
@@ -605,6 +620,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     // radiogroup stays keyboard-reachable.
     const selectedIndex = this.resolveSelectedIndex();
     const tabbableIndex = this.tabbableIndex();
+    this.renderedItems = this.items;
     const gemstoneGlyph = this.mode === 'gemstone' ? getSwatchGemstoneAssets()?.gemstoneGlyph : undefined;
     return html`
       <div
@@ -615,7 +631,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
         @keydown=${this.onKeyDown}
       >
         ${repeat(
-          this.items,
+          this.renderedItems,
           (option) => option,
           (option, index) => {
             const color = sanitizeCssColor(option.color);

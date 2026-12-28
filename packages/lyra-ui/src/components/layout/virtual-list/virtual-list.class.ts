@@ -419,7 +419,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     formatLocaleNumber: (value) => this.formatLocaleNumber(value),
     groupTopAt: (index) => this.#measurements.groupTopAt(index),
     physicalRowOffset: (logical, anchor) => this.#physicalRowOffset(logical, anchor),
-    onStickyHeightChanged: (height) => { this.stickyHeight = height; },
+    onStickyHeightChanged: (height) => { this.stickyHeight = height; this.#resolveStickyOffset(); },
     onBeginResizeDelivery: () => this.#measurements.beginResizeDelivery(),
   });
 
@@ -552,7 +552,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   #activeIndexForKeyFn?: (item: T, index: number) => string | number;
   #activeIndexCache = -1;
 
-  // @internal test seams preserving direct inspection on LyraVirtualList after controller split.
+  // Measurement test accessors.
   /** @internal */
   protected get offsetIndex(): PackedOffsetBuffer {
     return this.#measurements.offsetIndex;
@@ -861,9 +861,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const resized = previousHeight !== metrics.viewportHeight;
     this.viewportHeight = metrics.viewportHeight;
     this.#replayHiddenJump(previousHeight);
-    if (this.#containerScrollTop !== metrics.scrollTop) {
-      this.#containerScrollTop = metrics.scrollTop;
-    }
+    this.#containerScrollTop = metrics.scrollTop;
     this.#resolveStickyOffset();
     this.#noteRawScrollTop(metrics.rawScrollTop);
     if (resized || previousScrollTop !== this.#containerScrollTop || previousStickyLine !== this.#stickyLine) {
@@ -1092,7 +1090,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.#isFirstUpdate = !this.hasUpdated;
     const contentRefresh = this.contentRefreshPending;
     this.contentRefreshPending = false;
-    if (contentRefresh) this.#activeIndexFor = undefined;
+    if (contentRefresh || this.activeItemId === '') {
+      this.#activeIndexFor = undefined;
+      this.#activeIndexForKeyFn = undefined;
+      this.#activeIndexForId = '';
+    }
     if (changed.has('rowProjection')) this.#clearRowPool();
     if (changed.has('columns') && this.#needsViewportWidth() && this.viewportWidth === 0) {
       const base = this.scrollContainer;

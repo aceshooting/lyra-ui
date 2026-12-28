@@ -21,7 +21,7 @@ import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
 export type { LyraEntity } from '../entity-card/entity-card.class.js';
 import { styles } from './community-card.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_communityDrillIn, LYRA_DEFAULT_communityDrillInWithContext, LYRA_DEFAULT_communityMemberCount, LYRA_DEFAULT_untitledCommunity } from '../../../internal/default-strings/retrieval.generated.js';
@@ -118,7 +118,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
 
   /** Semantic level of the title heading, matching the other retrieval panels; `none` keeps the
    *  visible title without heading semantics. Unset, the host `aria-level` (or level 3) applies. */
-  @property({ attribute: 'heading-level' }) headingLevel?: LyraHeadingLevel;
+  @property({ attribute: 'heading-level', converter: optionalStringConverter }) headingLevel?: LyraHeadingLevel;
 
   /** `null` renders the `noData` empty state. */
   @property({ attribute: false }) community: LyraCommunity | null = null;

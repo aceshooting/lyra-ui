@@ -81,4 +81,14 @@ describe('lr-segmented label-break', () => {
     expect(segments(el)).to.have.length(3);
     await expect(el).to.be.accessible();
   });
+
+  for (const layout of ['wrap', 'grid'] as const) {
+    it(`word keeps the minimum segment width of the token in layout=${layout}`, async () => {
+      const el = await mount(layout, 'word', 400);
+      el.style.setProperty('--lr-segmented-segment-min-inline-size', '100px');
+      el.items = [{ value: 'a', label: 'I' }, { value: 'b', label: 'II' }];
+      await el.updateComplete;
+      for (const segment of segments(el)) expect(segment.getBoundingClientRect().width).to.be.at.least(99.5);
+    });
+  }
 });

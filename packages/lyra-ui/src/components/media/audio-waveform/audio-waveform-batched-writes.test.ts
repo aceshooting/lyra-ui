@@ -1,0 +1,69 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { wav } from '../../../../test/wav-fixture.js';
+import '../../lr-audio-waveform.js';
+import type { LyraAudioWaveform } from '../../lr-audio-waveform.js';
+
+const urls: string[] = [];
+const clip = (seconds: number): string => {
+  const url = URL.createObjectURL(wav(seconds));
+  urls.push(url);
+  return url;
+};
+afterEach(() => {
+  while (urls.length > 0) URL.revokeObjectURL(urls.pop()!);
+});
+const media = (el: LyraAudioWaveform): HTMLAudioElement => el.shadowRoot!.querySelector('audio')!;
+const near = (value: number, seconds: number): boolean => Math.abs(value - seconds) < 0.05;
+
+async function loaded(seconds: number): Promise<LyraAudioWaveform> {
+  const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform src=${clip(seconds)}></lr-audio-waveform>`);
+  await waitUntil(() => el.duration > 0, 'metadata', { timeout: 5000 });
+  return el;
+}
+
+for (const write of ['currentTime', 'seek'] as const) {
+  it(`applies ${write} to the clip set just before it, also past the end of the old one`, async () => {
+    const el = await loaded(1);
+    const old = media(el);
+    el.src = clip(4);
+    if (write === 'seek') el.seek(3);
+    else el.currentTime = 3;
+    expect(old.currentTime, 'the old clip does not move').to.equal(0);
+    expect(el.currentTime).to.equal(3);
+    await el.updateComplete;
+    expect(media(el) === old).to.equal(false);
+    await waitUntil(() => el.duration > 2 && near(media(el).currentTime, 3), 'the new clip starts at 3 s', { timeout: 5000 });
+    expect(near(el.currentTime, 3)).to.equal(true);
+  });
+}
+
+it('drops a waiting position when yet another clip replaces its source', async () => {
+  const el = await loaded(1);
+  el.src = clip(4);
+  el.currentTime = 3;
+  el.src = clip(5);
+  await waitUntil(() => el.duration > 4, 'metadata', { timeout: 5000 });
+  expect([el.currentTime, media(el).currentTime]).to.deep.equal([0, 0]);
+});
+
+it('reads a controlled position the same in either order of currentTime and duration', async () => {
+  for (const order of [['currentTime', 'duration'], ['duration', 'currentTime']] as const) {
+    const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform duration="10" current-time="10"></lr-audio-waveform>`);
+    for (const name of order) el[name] = name === 'duration' ? 100 : 50;
+    await el.updateComplete;
+    expect(el.currentTime, order.join()).to.equal(50);
+    expect(el.shadowRoot!.querySelector('[part="seek"]')!.getAttribute('aria-valuenow'), order.join()).to.equal('50');
+
+    el.duration = 20;
+    await el.updateComplete;
+    el.duration = 100;
+    await el.updateComplete;
+    expect(el.currentTime, 'a position that was clamped stays clamped').to.equal(20);
+    el.duration = 20;
+    await el.updateComplete;
+    el.currentTime = 80;
+    await el.updateComplete;
+    el.duration = 100;
+    expect(el.currentTime, 'also when the write changed nothing visible').to.equal(20);
+  }
+});

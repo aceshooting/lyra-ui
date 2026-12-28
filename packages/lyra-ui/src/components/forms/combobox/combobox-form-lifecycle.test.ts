@@ -2150,3 +2150,36 @@ describe("JavaScript form API edges", () => {
     );
   });
 });
+
+describe('combobox opened before its first render', () => {
+  const create = (): LyraCombobox => {
+    const el = document.createElement('lr-combobox');
+    el.innerHTML = '<lr-option value="a">Apple</lr-option>';
+    return el;
+  };
+  const cases: [string, boolean, (el: LyraCombobox) => Promise<unknown>][] = [
+    ['show()', true, (el) => el.show()],
+    ['show() and hide()', false, (el) => Promise.all([el.show(), el.hide()])],
+    ['hide() of an initially open list', false, (el) => { el.open = true; return el.hide(); }],
+  ];
+  for (const [name, open, act] of cases) {
+    it(`settles ${name} without lifecycle events`, async () => {
+      const el = create();
+      const seen: string[] = [];
+      for (const type of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']) el.addEventListener(type, () => seen.push(type));
+      document.body.append(el);
+      try {
+        const settled = await Promise.race([act(el).then(() => 'settled'), new Promise(resolve => setTimeout(resolve, 3000, 'pending'))]);
+        expect(settled).to.equal('settled');
+        expect(el.open).to.equal(open);
+        expect(seen).to.deep.equal([]);
+        if (open) {
+          await el.hide();
+          expect(seen).to.deep.equal(['lr-hide', 'lr-after-hide']);
+        }
+      } finally {
+        el.remove();
+      }
+    });
+  }
+});

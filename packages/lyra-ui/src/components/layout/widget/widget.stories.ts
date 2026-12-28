@@ -204,7 +204,7 @@ export const NarrowLongHeaderContent: Story = {
                 .views=${[{ viewId: 'long', label: longView }]}
               >
                 <button slot="actions" style="white-space: nowrap;">${longAction}</button>
-                Panel body.
+                <p slot="view-long">Panel body.</p>
               </lr-widget>
             </div>
           `,
@@ -339,7 +339,7 @@ export const OmittedViews: Story = {
     const widget = document.createElement('lr-widget') as LyraWidget;
     widget.label = 'Many views';
     widget.views = Array.from({ length: 260 }, (_, index) => ({ viewId: `view-${index}`, label: `View ${index + 1}` }));
-    widget.append(Object.assign(document.createElement('p'), { textContent: 'Panel body' }));
+    widget.append(Object.assign(document.createElement('p'), { textContent: 'Panel body', slot: 'view-view-0' }));
     return html`<div>
       ${widget}
       <p>Kept ${widget.views.length} views; omittedViews = ${widget.omittedViews}.</p>

@@ -190,6 +190,43 @@ for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
       expect(second.hasAttribute('data-active')).equal(true);
     } finally { el.remove(); }
   });
+
+  it(`${tag} brings no highlight role back after the highlight was cleared on highlighted code`, async () => {
+    const el = document.createElement(tag);
+    el.code = 'first\nsecond'; el.lineNumbers = true; el.activatableLines = true; el.highlightLines = '1';
+    document.body.append(el);
+    const line = () => el.shadowRoot!.querySelector('.line[data-line="1"]')!;
+    try {
+      await el.updateComplete; await nextFrame(); await el.updateComplete;
+      expect(line().getAttribute('role')).equal('mark');
+      const seam = el as unknown as { highlightedHtml: string | null; plainTemplate: unknown };
+      seam.highlightedHtml = '<pre part="pre"><code part="code"><span class="line" data-line="1">first</span></code></pre>';
+      await el.updateComplete;
+      expect(seam.plainTemplate === undefined, 'the replaced lines are released').equal(true);
+      el.highlightLines = ''; await el.updateComplete;
+      seam.highlightedHtml = null; await el.updateComplete;
+      expect(line().hasAttribute('role')).equal(false);
+      expect(line().hasAttribute('aria-roledescription')).equal(false);
+    } finally { el.remove(); }
+  });
+
+  it(`${tag} finds many newly highlighted lines in one pass`, async () => {
+    const el = document.createElement(tag);
+    el.code = Array.from({ length: 1000 }, (_, index) => `line ${index}`).join('\n'); el.highlightLines = '1';
+    document.body.append(el);
+    const original = Element.prototype.querySelector;
+    try {
+      await el.updateComplete; await nextFrame(); await el.updateComplete;
+      let lookups = 0;
+      Element.prototype.querySelector = function (this: Element, selector: string) {
+        if (selector.startsWith('.line[data-line=')) lookups += 1;
+        return original.call(this, selector);
+      } as typeof original;
+      el.highlightLines = '1-1000'; await el.updateComplete;
+      expect(lookups).equal(0);
+      expect(el.shadowRoot!.querySelectorAll('.line[data-highlighted]').length).equal(1000);
+    } finally { Element.prototype.querySelector = original; el.remove(); }
+  });
 }
 
 for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {

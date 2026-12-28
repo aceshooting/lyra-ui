@@ -513,6 +513,24 @@ describe('<lr-element-picker>', () => {
     expect(Boolean(outline(picker))).to.equal(false);
   });
 
+  it('does not pick a highlighted element the page has excluded since', async () => {
+    const { picker, root } = await stage('.toolbar');
+    const picks: string[] = [];
+    picker.addEventListener('lr-element-pick', (event) => picks.push(event.detail.element.id));
+    await activate(picker);
+    await moveTo(root.querySelector('#first')!);
+    await waitUntil(() => highlightedId(picker) === 'first', 'highlighted');
+    root.classList.add('toolbar');
+    await sendKeys({ press: 'Enter' });
+    expect([picks, highlightedId(picker), picker.active]).to.deep.equal([[], '', true]);
+    root.classList.remove('toolbar');
+    await settlePointer();
+    const [x, y] = center(root.querySelector('#last')!);
+    await sendMouse({ type: 'click', position: [x, y] });
+    await waitUntil(() => picks.length === 1, 'the session goes on');
+    expect(picks).to.deep.equal(['last']);
+  });
+
   it('releases its top-layer promotion on disconnect and restores it on reconnect', async () => {
     const { picker, root } = await stage();
     await activate(picker);
@@ -711,4 +729,46 @@ it('describes and walks a form whose controls are named like DOM members', async
   } finally {
     await resetMouse();
   }
+});
+
+describe('<lr-element-picker> in a closed shadow root', () => {
+  afterEach(() => resetMouse());
+
+  it('picks elements of its own root, by pointer and by keyboard', async () => {
+    const host = await fixture<HTMLElement>(html`<div id="shell"></div>`);
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = `<button id="one" type="button" style="display:block;inline-size:120px;block-size:32px">One</button>
+      <button id="two" type="button" style="display:block;inline-size:120px;block-size:32px">Two</button>
+      <button id="three" type="button" data-skip style="display:block;inline-size:120px;block-size:32px">Three</button>`;
+    const picker = document.createElement('lr-element-picker') as LyraElementPicker;
+    picker.exclude = '[data-skip]';
+    root.append(picker);
+    await activate(picker);
+    await moveTo(root.querySelector('#one')!);
+    await waitUntil(() => highlightedId(picker) === 'one', 'the element of the closed root');
+    await sendKeys({ press: 'ArrowRight' });
+    expect(highlightedId(picker)).to.equal('two');
+    await moveTo(root.querySelector('#three')!);
+    await waitUntil(() => highlightedId(picker) !== 'two');
+    expect(highlightedId(picker), 'excluded').to.not.equal('three');
+    picker.active = false;
+    await picker.updateComplete;
+    root.querySelector<HTMLElement>('#two')!.focus();
+    await activate(picker);
+    await sendKeys({ press: 'ArrowDown' });
+    expect(highlightedId(picker), 'starts at the focus').to.equal('two');
+  });
+
+  it('takes no input after it was turned off in the same task', async () => {
+    const { root, picker } = await stage();
+    await activate(picker);
+    const events: string[] = [];
+    for (const name of ['lr-element-hover', 'lr-element-pick', 'lr-element-pick-cancel']) picker.addEventListener(name, () => events.push(name));
+    picker.active = false;
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true });
+    root.querySelector('#first')!.dispatchEvent(click);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true });
+    root.querySelector('#first')!.dispatchEvent(escape);
+    expect([events, click.defaultPrevented]).to.deep.equal([[], false]);
+  });
 });

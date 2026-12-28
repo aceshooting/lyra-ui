@@ -18,6 +18,7 @@ import { guard } from 'lit/directives/guard.js';
 import { property, state, query } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { retrievalLabelOr } from '../retrieval-semantic-owner.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
@@ -33,7 +34,7 @@ import {
   type PlacedTopic,
 } from './mind-map-layout.js';
 import { styles } from './mind-map.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_mindMapCollapsed, LYRA_DEFAULT_mindMapExpanded, LYRA_DEFAULT_mindMapInputLimit, LYRA_DEFAULT_mindMapLabel, LYRA_DEFAULT_mindMapLeafStatus, LYRA_DEFAULT_mindMapNodeLimit, LYRA_DEFAULT_mindMapTopicStatus } from '../../../internal/default-strings/retrieval.generated.js';
@@ -318,7 +319,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
         connected.set(row.key, row); topics.set(row.key, topic);
         if (row !== root) topics.get(row.parentKey!)!.children.push(topic);
       }
-      const hubLabel = this.label ?? this.localize('mindMapLabel');
+      const hubLabel = retrievalLabelOr(this.label, this.localize('mindMapLabel'));
       const direction = this.effectiveDirection;
       const context = `${hubLabel}\u0000${direction}`;
       if (!this.layoutInvalidated && context === this.sourceDiagramContext && connected.size === previous.size && [...connected].every(([key, row]) => previous.get(key) === row) && this.sourceDiagramCurrent()) return;
@@ -362,7 +363,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
   /** Accessible name for the SVG group *and* the implicit hub's text; falls back to the localized
    *  `mindMapLabel` when omitted. An explicitly empty override stays empty. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Initial expansion depth (root + first ring). Expansion state is component-managed
    *  afterward, keyed by topic id, and survives `topics` reassignment. */
   @property({ converter: blankNumberConverter(1), attribute: 'expand-depth' }) expandDepth = 1;
@@ -372,7 +373,8 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   /** Explicit user overrides only -- the default (`depth < expandDepth`) is computed at read time
    *  in `isExpanded()`, so a user can override in either direction without losing the override on
    *  a later `topics` reassignment that reintroduces the same id. */
-  @state() private expandedOverrides = new Map<string, boolean>();
+  @state() private expandedOverrides = new Map<string | null, boolean>();
+  private hubId: string | null = null;
   @state() private focusedId: string | null = null;
   @state() private liveText = '';
 
@@ -479,7 +481,10 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
 
   private isExpanded(id: string, depth: number): boolean {
-    return this.expandedOverrides.get(id) ?? depth < this.effectiveExpandDepth;
+    // The first retained topic is the root unless layout inserted an implicit
+    // hub. Its generated id belongs only to this layout, never to stored state.
+    const hub = depth === 0 && id !== this.topics[0]?.id;
+    return this.expandedOverrides.get(hub ? null : id) ?? depth < this.effectiveExpandDepth;
   }
 
   /** Resolves `--lr-mind-map-ring-gap` to a real used pixel value for whatever unit it carries --
@@ -508,13 +513,16 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   private topicLayout?: { source: readonly LyraTopic[]; compute: ReturnType<typeof createMindMapLayout> };
   private relayout(): void {
     if (this.topicLayout?.source !== this.topics) this.topicLayout = { source: this.topics, compute: createMindMapLayout(this.topics) };
-    const hubLabel =
-      this.label == null ? this.localize('mindMapLabel') : this.label;
+    const hubLabel = retrievalLabelOr(this.label, this.localize('mindMapLabel'));
     const fullLayout = this.topicLayout.compute(hubLabel, {
       ringGap: this.ringGapPx(),
       rtl: this.effectiveDirection === 'rtl',
       isExpanded: (id, depth) => this.isExpanded(id, depth),
     });
+    const rootId = fullLayout.placed[0]?.id ?? null;
+    const wasHub = this.focusedId !== null && this.focusedId === this.hubId;
+    this.hubId = rootId === this.topics[0]?.id ? null : rootId;
+    if (wasHub) this.focusedId = rootId;
     this.laidOutInputs = this.layoutInputs();
     const decimated = decimateMindMapLayout(
       fullLayout.placed,
@@ -533,6 +541,10 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.sourceHost.sync();
+    // Discard the previous model's description silently. Only user gestures
+    // should publish a new announcement.
+    if (changed.has('topics') || changed.has('treeSource') || changed.has('label') ||
+        changed.has('expandDepth') || changed.has('strings') || changed.has('locale')) this.liveText = '';
     if (this.treeSource !== undefined) {
       if (changed.has('label') || changed.has('strings') || changed.has('locale')) this.layoutInvalidated = true;
       if (this.sourceControl) this.scheduleSourceDiagram();
@@ -548,12 +560,12 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
         this.laidOutInputs = undefined;
         this.layoutContext = '';
         this.focusedId = null;
+        this.hubId = null;
       }
       this.layoutInvalidated = false;
       return;
     }
-    const hubLabel =
-      this.label == null ? this.localize('mindMapLabel') : this.label;
+    const hubLabel = retrievalLabelOr(this.label, this.localize('mindMapLabel'));
     // The ring gap is re-read only by a relayout (connect, resize, dir/lang, structural change).
     const context = `${hubLabel}\u0000${this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr'}`;
     const structuralChange =
@@ -576,6 +588,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
         !this.cachedLayout.placed.some((topic) => topic.id === this.focusedId)
       ) {
         this.focusedId = this.cachedLayout.placed[0]?.id ?? null;
+        this.liveText = '';
       }
     }
   }
@@ -590,7 +603,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   private toggle(node: PlacedTopic, announce = true): void {
     const expanded = !this.isExpanded(node.id, node.depth);
     const next = new Map(this.expandedOverrides);
-    next.set(node.id, expanded);
+    next.set(node.id === this.hubId ? null : node.id, expanded);
     this.expandedOverrides = next;
     this.emit('lr-topic-toggle', { topicId: node.id, expanded });
     if (announce) {
@@ -802,7 +815,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     const projection = control.projection;
     const numberFormat = getPlainNumberFormat(this.effectiveLocale);
     return html`${this.sourceHost.renderView({
-      label: this.label ?? this.localize('mindMapLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
+      label: retrievalLabelOr(this.label, this.localize('mindMapLabel')), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
       retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
       summary: projection ? this.localize('treeSourceSummary', undefined, {
@@ -843,8 +856,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     // A host aria-label names the complete component. The interactive SVG keeps
     // a purpose-specific name and the parallel semantic tree is unnamed so each
     // representation has one distinct semantic owner.
-    const ariaLabel =
-      this.label == null ? this.localize('mindMapLabel') : this.label;
+    const ariaLabel = retrievalLabelOr(this.label, this.localize('mindMapLabel'));
     const { byId, childrenByParent } = this.layoutIndex();
     const focused = this.focusedId ? byId.get(this.focusedId) : undefined;
     return html`

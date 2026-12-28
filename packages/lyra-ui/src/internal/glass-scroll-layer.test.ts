@@ -147,6 +147,32 @@ describe('lazy glass scroll measurements', () => {
     }
   });
 
+  it('measures once a solid surface becomes glass or a surface that was not displayed appears', async () => {
+    const host = await fixture<LazyGlassFixture>(
+      html`<test-lazy-glass-layer style="--_lr-surface-enabled: 0" visible></test-lazy-glass-layer>`,
+    );
+    const surface = host.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+    const width = (): string =>
+      surface.querySelector<HTMLElement>('.glass-scroll-layer')!.style.getPropertyValue('--_lr-glass-viewport-width');
+    await nextFrame();
+    await nextFrame();
+    expect(width()).to.equal('');
+    host.style.removeProperty('--_lr-surface-enabled');
+    window.dispatchEvent(new CustomEvent('lr-style-change'));
+    await waitUntil(() => width() === '160px', 'the switch to glass is measured');
+
+    const second = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer></test-lazy-glass-layer>`);
+    const late = second.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+    late.style.display = 'none';
+    second.visible = true;
+    await second.updateComplete;
+    await nextFrame();
+    await nextFrame();
+    late.style.removeProperty('display');
+    const layer = late.querySelector<HTMLElement>('.glass-scroll-layer')!;
+    await waitUntil(() => layer.style.getPropertyValue('--_lr-glass-viewport-width') === '160px', 'the display is measured');
+  });
+
   it('coalesces repeated hostUpdated() measurements into one layout pass', async () => {
     const host = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer visible></test-lazy-glass-layer>`);
     for (let i = 0; i < 2; i++) await nextFrame();

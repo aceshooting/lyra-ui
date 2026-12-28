@@ -115,7 +115,7 @@ export const styles: CSSResultGroup = [
     padding-inline: var(--lr-space-xs);
     border-inline-end: var(--lr-border-width-thin) solid
       var(--lr-code-editor-gutter-border-color, var(--lr-color-border));
-    background: var(--lr-code-editor-gutter-bg, var(--lr-code-editor-fill, var(--lr-color-surface)));
+    background: var(--lr-code-editor-gutter-bg, var(--lr-code-editor-fill, var(--_lr-form-control-fill)));
     color: var(--lr-code-editor-gutter-color, var(--lr-color-text-quiet));
     text-align: end;
     white-space: pre;
@@ -124,6 +124,10 @@ export const styles: CSSResultGroup = [
     font-family: var(--_lr-code-editor-font-family);
     font-size: var(--_lr-code-editor-font-size);
     line-height: var(--_lr-code-editor-line-height);
+  }
+  /* Opaque here too: scrolled text passes under the gutter. */
+  :host([appearance='plain']) [part='gutter'] {
+    background: var(--lr-code-editor-gutter-bg, var(--lr-code-editor-fill, var(--lr-color-surface)));
   }
   .editor-content {
     grid-area: 1 / 2;
@@ -312,7 +316,7 @@ export const styles: CSSResultGroup = [
   }
   [part='diagnostic-line'] {
     flex: 0 0 auto;
-    font-family: var(--_lr-code-editor-font-family);
+    font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
     font-variant-numeric: tabular-nums;
     font-weight: var(--lr-font-weight-semibold);
   }

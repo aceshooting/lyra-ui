@@ -541,6 +541,42 @@ describe('lr-tour: target, tab', () => {
     }
   });
 
+  for (const available of [true, false]) {
+    it(`${available ? 'focuses' : 'ends'} a step whose distance changes while placement is ${available ? 'loading' : 'failing'}`, async () => {
+      const el = await fixture<HTMLElement>(html`<div><lr-tour .steps=${makeSteps(1)}></lr-tour>${targetButtons(1)}</div>`);
+      const tour = el.querySelector<LyraTour>('lr-tour')!;
+      const ends: string[] = [];
+      tour.addEventListener('lr-tour-end', (event) => ends.push(event.detail.reason));
+      let settle!: () => void;
+      const cold = new Promise<AnchoredOverlayRuntime>((resolve, reject) => {
+        settle = () => (available ? resolve({
+          place: (_anchor, _popup, options = {}) => {
+            options.onPlaced?.({ placement: 'bottom-start' });
+            return () => undefined;
+          },
+          trackRect: () => () => undefined,
+        }) : reject(new Error('positioning unavailable')));
+      });
+      __setAnchoredOverlayRuntimeLoaderForTesting(() => cold);
+      try {
+        tour.start();
+        await tour.updateComplete;
+        tour.distance = 24;
+        await tour.updateComplete;
+        settle();
+        if (available) {
+          await waitUntil(() => tour.shadowRoot!.activeElement?.getAttribute('part') === 'popover', 'the step takes focus');
+        } else {
+          await waitUntil(() => !tour.open, 'the hidden step does not stay open');
+        }
+        expect(ends).to.deep.equal(available ? [] : ['unavailable']);
+      } finally {
+        __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+        tour.end();
+      }
+    });
+  }
+
   it('repositions and repaints live when placement, distance, or spotlightPadding changes', async () => {
     const el = (await fixture(
       html`<div>

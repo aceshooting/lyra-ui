@@ -43,8 +43,9 @@ import {
   statusSuccessIcon,
 } from '../../../internal/icons.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { styles } from './task-list.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -119,7 +120,6 @@ function projectTaskItems(source: readonly TaskItem[]): TaskProjection {
   let completed = 0;
   let unique = true;
   const flat: TaskItem[] = [];
-  const ids = new Set<string>();
   const parentById = new Map<string, TaskItem>();
   const entryById = new Map<string, TaskEntryLocation>();
 
@@ -147,9 +147,8 @@ function projectTaskItems(source: readonly TaskItem[]): TaskProjection {
       Object.freeze(item);
       result.push(item);
       flat.push(item);
-      if (ids.has(id)) unique = false;
+      if (entryById.has(id)) unique = false;
       else {
-        ids.add(id);
         entryById.set(id, { item, parentId });
       }
     }
@@ -180,9 +179,8 @@ function projectTaskItems(source: readonly TaskItem[]): TaskProjection {
       if (typeof detail === 'string') item.detail = detail;
       if (status === 'success') completed += 1;
       flat.push(item);
-      if (ids.has(id)) unique = false;
+      if (entryById.has(id)) unique = false;
       else {
-        ids.add(id);
         parentById.set(id, item);
         entryById.set(id, { item, parentId: null });
       }
@@ -568,7 +566,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
 
   /** Optional visible section title. Omission localizes `taskListLabel`; any supplied string,
    *  including `'Tasks'` or `''`, is rendered verbatim. */
-  @property() heading?: string;
+  @property({ converter: optionalStringConverter }) heading?: string;
 
   /** Semantic level of the visible header. Use `none` to keep the visual header without exposing
    *  it to heading navigation. Invalid untyped values resolve to that default `none`.
@@ -688,7 +686,11 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     super.updated(changed);
     const wasMounting = this.isMounting || !this.isConnected;
     this.isMounting = !this.isConnected;
-    if (this.treeSource !== undefined) { this.sourceHost.updateEffects(); return; }
+    if (this.treeSource !== undefined) {
+      this.detachVirtualScroll();
+      this.sourceHost.updateEffects();
+      return;
+    }
     const virtualized = this.isVirtualized();
     if (virtualized) {
       this.attachVirtualScroll();
@@ -800,28 +802,22 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     // Emit at most one polite and one assertive announcement per synchronous batch so bulk updates
     // stay responsive while retaining both channels and hearing the latest transition immediately.
     if (lastPolite) {
+      let politeText: string;
       if (lastPolite.status === 'running') {
-        politeRegion?.announce(this.localize('taskListStepStartedAnnounce', undefined, { label: lastPolite.label }), {
-          force: true,
-        });
+        politeText = this.localize('taskListStepStartedAnnounce', undefined, { label: lastPolite.label });
       } else if (lastPolite.status === 'success') {
-        politeRegion?.announce(this.localize('taskListStepCompletedAnnounce', undefined, { label: lastPolite.label }), {
-          force: true,
-        });
+        politeText = this.localize('taskListStepCompletedAnnounce', undefined, { label: lastPolite.label });
       } else {
-        politeRegion?.announce(
-          this.localize('taskListStepIncompleteAnnounce', undefined, {
-            label: lastPolite.label,
-            status: this.localize('statusIncomplete'),
-          }),
-          { force: true },
-        );
+        politeText = this.localize('taskListStepIncompleteAnnounce', undefined, {
+          label: lastPolite.label,
+          status: this.localize('statusIncomplete'),
+        });
       }
+      announceVia(politeRegion, this.limitAnnouncements, politeText);
     }
     if (lastAssertiveLabel !== undefined) {
-      assertiveRegion?.announce(this.localize('taskListStepFailedAnnounce', undefined, { label: lastAssertiveLabel }), {
-        force: true,
-      });
+      announceVia(assertiveRegion, this.limitAnnouncements,
+        this.localize('taskListStepFailedAnnounce', undefined, { label: lastAssertiveLabel }), 'assertive');
     }
   }
 
@@ -943,13 +939,14 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
       return;
     }
     const moved = siblings[pending.toIndex]!;
-    this.politeLiveRegion?.announce(
+    announceVia(
+      this.politeLiveRegion,
+      this.limitAnnouncements,
       this.localize('treeNodeMoved', undefined, {
         label: moved.label,
         index: getPlainNumberFormat(this.effectiveLocale).format(pending.toIndex + 1),
         total: getPlainNumberFormat(this.effectiveLocale).format(siblings.length),
       }),
-      { force: true },
     );
     if (restoreFocus) this.focusItem(pending.id);
   }

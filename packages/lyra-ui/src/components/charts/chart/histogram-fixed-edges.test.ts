@@ -232,3 +232,10 @@ it('accepts -Infinity and +Infinity outer edges in prepared distribution descrip
     expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
   }
 });
+
+it('labels a single right-closed interval without an upper bound with the lower edge it counts', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram renderer="builtin" locale="en" bin-closure="right"
+    .binEdges=${[0, Infinity]} .values=${[0]}></lr-histogram>`);
+  expect(binnedBuckets(el).map(b => b.count)).to.deep.equal([1]);
+  expect([...el.labels]).to.deep.equal(['≥ 0']);
+});

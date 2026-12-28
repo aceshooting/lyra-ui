@@ -29,7 +29,7 @@ export const NativeMethods: Story = {
     docs: {
       description: {
         story:
-          '`focus()` and `blur()` forward to the first enabled owned checkbox. `click()` has native activation semantics and toggles that checkbox; it is not a focus shorthand. `reportValidity()` validates the aggregate and focuses the first enabled checkbox when the required group is empty.',
+          '`focus()` forwards to the first enabled owned checkbox; `blur()` takes focus from whichever owned checkbox has it. `click()` has native activation semantics and toggles the first enabled checkbox; it is not a focus shorthand. `reportValidity()` validates the aggregate and focuses the first enabled checkbox when the required group is empty.',
       },
     },
   },
@@ -69,7 +69,7 @@ export const ValueIsReadOnly: Story = {
     docs: {
       description: {
         story:
-          '`value` is a defensive readonly snapshot of child state. Direct child checked/value writes update it, FormData and validity in the same task without emitting user events. A user edit also supplies `previousValue` and the initiating checkbox in `lr-change.detail.option`. Preselect by setting `checked` on the children, and give each child a distinct `value` so submitted FormData can tell them apart.',
+          '`value` is a frozen snapshot of child state; assign a new array to change the selection. Direct child checked/value writes update it, FormData and validity in the same task without emitting user events. A user edit also supplies `previousValue` and the initiating checkbox in `lr-change.detail.option`. Preselect with `checked` on the children or with `value`, and give each child a distinct `value` so submitted FormData can tell them apart.',
       },
     },
   },

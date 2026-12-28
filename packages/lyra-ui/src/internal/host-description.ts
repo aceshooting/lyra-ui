@@ -1,6 +1,7 @@
 import type { ReactiveControllerHost } from 'lit';
 import type { HostDescriptionController } from './aria-controls.js';
 import { observeLyraHostAttribute } from './lyra-element.js';
+import { getRootNodeOf } from './safe-dom-read.js';
 
 let Bridge: typeof HostDescriptionController | undefined;
 let loading: Promise<void> | undefined;
@@ -33,8 +34,8 @@ const sameElements = (a: readonly Element[] | undefined, b: readonly Element[]):
 
 /** Whether `target` can refer to `element`: it is in the tree of `target` or of a host around it. */
 function reaches(target: Element, element: Element): boolean {
-  const wanted = element.getRootNode();
-  let root: Node | undefined = target.getRootNode();
+  const wanted = getRootNodeOf(element);
+  let root: Node | undefined = getRootNodeOf(target);
   while (root && root !== wanted) root = (root as Partial<ShadowRoot>).host?.getRootNode();
   return root !== undefined;
 }
@@ -86,6 +87,8 @@ export class HostDescription {
   private unobserve(): void {
     this.stopObserving?.();
     this.stopObserving = undefined;
+    // Nothing asks for the load again, and a removed help element must not stay in memory.
+    this.attempted = undefined;
   }
 
   /** An update can wait for the bridge, so a control that is rendered already gets the change now. */

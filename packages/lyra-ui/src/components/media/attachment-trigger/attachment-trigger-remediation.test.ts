@@ -239,3 +239,11 @@ it('suppresses spurious host blur and focus events when moving focus inside the 
   outside.focus();
   expect(hostBlur).to.equal(1);
 });
+
+it('keeps the input event of its hidden file picker inside', async () => {
+  const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger></lr-attachment-trigger>`);
+  let leaked = 0;
+  el.addEventListener('input', () => { leaked++; });
+  el.shadowRoot!.querySelector('input[type="file"]')!.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  expect(leaked).to.equal(0);
+});

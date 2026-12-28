@@ -373,8 +373,9 @@ export function applyStoredStyleBeforePaint(
     return flags & 4 ? `var(${styleSlot(name, mode, true)},${result})` : result;
   }
   function styleResolvedInput(name: string): string {
-    const input = `var(--_lr-dark-on,${styleBranch(name, 'light')})var(--_lr-light-on,${styleBranch(name, 'dark')})`;
-    if (!(membership.get(name)! & 1)) return input;
+    if (!(membership.get(name)! & 1)) return `var(--_lr-dark-on,${styleBranch(name, 'light')})var(--_lr-light-on,${styleBranch(name, 'dark')})`;
+    // One slot for both modes, as in theme.css.
+    const input = `var(${styleSlot(name, 'light')})`;
     const spacing = name.startsWith('--lr-theme-space-');
     return `var(--_lr-dense-on,${input})var(--_lr-dense-off,max(calc((${input}) * var(--_lr-density-${spacing ? 'space' : 'control'},1)),${spacing ? '0px' : 'var(--_lr-density-target-min,0px)'}))`;
   }
@@ -469,12 +470,20 @@ export function applyStoredStyleBeforePaint(
             const follows = !accentPass && channel && value === `var(--lr-theme-color-brand-${channel})`;
             const suffix = name.slice(11);
             const key = branch === 'light' ? 'l' : 'd';
-            if (!follows) desired.set(styleSlot(name, branch, accentPass), value);
+            if (flags & 1) {
+              // A per-mode pair becomes a switch in the one slot; a missing branch uses the other one.
+              const light = modeValue((tokens as Record<string, unknown>)[name], 'light') ?? value;
+              const dark = modeValue((tokens as Record<string, unknown>)[name], 'dark') ?? value;
+              desired.set(styleSlot(name, 'light'), light === dark ? value : `var(--_lr-dark-on,${light as string})var(--_lr-light-on,${dark as string})`);
+            } else if (!follows) desired.set(styleSlot(name, branch, accentPass), value);
             if (!accentPass && (flags & 2)) {
               desired.set(`--_lr-f${key}-${suffix}`, follows ? ' ' : 'initial');
               desired.set(`--_lr-o${key}-${suffix}`, follows ? 'initial' : ' ');
             }
-            if (branch === resolved) desired.set(name, resolver ? styleResolvedInput(name) : value);
+            // An input with one slot for both modes also takes the value of the only branch a pair has.
+            if (branch === resolved || (flags & 1 && resolved && modeValue((tokens as Record<string, unknown>)[name], resolved) == null)) {
+              desired.set(name, resolver ? styleResolvedInput(name) : value);
+            }
           } else if (branch === resolved) desired.set(name, value);
         }
       }
@@ -492,7 +501,7 @@ export function applyStoredStyleBeforePaint(
       if (!ownership.attributes.has(name)) root.removeAttribute(name);
     }
     const s = root.style;
-    const props = ownership.properties;
+    let props = ownership.properties;
     const drop = (k: string, o: { before: string | null; priority: string; written: string | null }, next?: string): void => {
       if (s.getPropertyValue(k) === o.written && !s.getPropertyPriority(k)) {
         if (next) { s.setProperty(k, next, ''); o.written = s.getPropertyValue(k); return; }
@@ -540,11 +549,17 @@ export function applyStoredStyleBeforePaint(
       const sync = () => {
         if (done || getComputedStyle(root).getPropertyValue('--_lr-style-resolver').trim() !== '1') return;
         done = true;
-        for (const [name, value] of desired) {
-          const old = props.get(name);
-          if (!old) continue;
+        // The runtime may have started before the stylesheet arrived; it then keeps the current record.
+        let current = ownership;
+        try { current = (node[ownershipKey] as StyleOwnership | undefined) ?? ownership; } catch { /* Keep the own record. */ }
+        props = current.properties;
+        // Without a mode the plain values stay, as painted first. The runtime may have changed the mode since.
+        const unset = !current.attributes.has('data-lr-mode') && (mode === 'unset' || has('mode'));
+        // Only an input with an own slot can follow the mode through the stylesheet.
+        const slots = new Set([...props.keys()].filter(name => name[2] === '_').map(name => name.slice(9)));
+        for (const [name, old] of props) {
           if (name[2] === '_' && name[8] !== '-') drop(name, old);
-          else if (mode !== 'unset' && membership.has(name) && allowed(name, value, STYLE_SLOTTED)) drop(name, old, styleResolvedInput(name));
+          else if (!unset && membership.has(name) && slots.has(name.slice(11)) && old.written && allowed(name, old.written, STYLE_SLOTTED)) drop(name, old, styleResolvedInput(name));
         }
       };
       document.addEventListener?.('DOMContentLoaded', sync);
@@ -598,9 +613,21 @@ function styleBranch(name: string, mode: 'light' | 'dark'): string {
   return ALL_RAMP_PROPERTIES.includes(name) ? `var(${styleSlot(name, mode, true)},${result})` : result;
 }
 
+/**
+ * The slot value of an input that has one slot for both modes. A per-mode pair becomes a switch inside
+ * that slot; a missing branch uses the other one.
+ */
+export function styleSingleSlot(value: LyraThemeTokenValue | null | undefined): string | undefined {
+  if (value == null || typeof value === 'string') return value ?? undefined;
+  const light = value.light ?? value.dark ?? undefined;
+  const dark = value.dark ?? light;
+  return light === dark ? light : `var(--_lr-dark-on,${light})var(--_lr-light-on,${dark})`;
+}
+
 export function styleResolvedInput(name: string): string {
-  const input = `var(--_lr-dark-on,${styleBranch(name, 'light')})var(--_lr-light-on,${styleBranch(name, 'dark')})`;
-  if (!STYLE_DENSITY.includes(name)) return input;
+  if (!STYLE_DENSITY.includes(name)) return `var(--_lr-dark-on,${styleBranch(name, 'light')})var(--_lr-light-on,${styleBranch(name, 'dark')})`;
+  // One slot for both modes, as in theme.css.
+  const input = `var(${styleSlot(name, 'light')})`;
   const spacing = name.startsWith('--lr-theme-space-');
   return `var(--_lr-dense-on,${input})var(--_lr-dense-off,max(calc((${input}) * var(--_lr-density-${spacing ? 'space' : 'control'},1)),${spacing ? '0px' : 'var(--_lr-density-target-min,0px)'}))`;
 }

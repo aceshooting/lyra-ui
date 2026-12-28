@@ -393,6 +393,33 @@ describe("lr-button: named submitter and form-submission overrides", () => {
     expect(seen['target']).to.equal("_blank");
   });
 
+  for (const reset of ["removed", "null"] as const) {
+    it(`submits as the form says after each form attribute is ${reset}`, async () => {
+      const rows = [
+        ["formaction", "formAction", "/other"],
+        ["formenctype", "formEnctype", "text/plain"],
+        ["formmethod", "formMethod", "get"],
+        ["formtarget", "formTarget", "_blank"],
+      ] as const;
+      const seen: unknown[] = [];
+      for (const [attribute, property, value] of rows) {
+        const form = await fixture<HTMLFormElement>(html`
+          <form action="/save" method="post"><lr-button type="submit" name="act" value="1">Save</lr-button></form>
+        `);
+        const el = form.querySelector("lr-button") as LyraButton;
+        el.setAttribute(attribute, value);
+        if (reset === "removed") el.removeAttribute(attribute);
+        else (el as unknown as Record<string, unknown>)[property] = null;
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          seen.push([attribute, form.method, event.submitter!.getAttributeNames().filter((name) => name.startsWith("form"))]);
+        });
+        el.click();
+      }
+      expect(seen).to.deep.equal(rows.map(([attribute]) => [attribute, "post", []]));
+    });
+  }
+
   it("preserves present-empty native submitter overrides instead of inheriting the form values", async () => {
     const form = (await fixture(html`
       <form

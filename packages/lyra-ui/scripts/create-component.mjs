@@ -1,7 +1,7 @@
 import { isMainModule } from './is-main-module.mjs';
 import { readAuthoredDoc } from './lib/family-docs.mjs';
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path, { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -26,12 +26,6 @@ const PROFILE_GRADUATION =
 // The first segment starts with a letter; later segments may start with a digit so a dimension suffix
 // such as `chart-3d` scaffolds (`lr-chart-3d` is a valid custom element name).
 const NAME_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-let temporaryFileCounter = 0;
-
-/** Whether `file` lies below `directory`, with the separator of the platform that joined them. */
-export function isBelow(directory, file, { sep } = path) {
-  return file.startsWith(`${directory}${sep}`);
-}
 
 function usage() {
   return 'Usage: pnpm create:component --family <family> --name <unprefixed-kebab-name>';
@@ -78,17 +72,6 @@ export function parseCreateComponentArgs(argv) {
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
-}
-
-function atomicWrite(file, source) {
-  const temporary = `${file}.create-component-${process.pid}-${temporaryFileCounter++}`;
-  try {
-    writeFileSync(temporary, source, { flag: 'wx' });
-    renameSync(temporary, file);
-  } catch (error) {
-    rmSync(temporary, { force: true });
-    throw error;
-  }
 }
 
 function jsonSource(value) {
@@ -330,7 +313,7 @@ function validateRequest({ packageDir, family, name }) {
   if (indexSource.includes(`'../${tag}.js'`)) collisions.push('family barrel');
   if (existsSync(join(packageDir, 'src/components', `${tag}.ts`))) collisions.push('tag-shaped registration entry');
   const familyDocs = readAuthoredDoc(packageDir, `llms/${family}.md`);
-  if (existsSync(paths.docs) || familyDocs.includes(`\`${tag}\``) || familyDocs.includes(`<${tag}`)) collisions.push('authored docs');
+  if (existsSync(paths.docs) || familyDocs.includes(`\`${tag}\``) || new RegExp(`<${tag}(?=[\\s/>])`, 'u').test(familyDocs)) collisions.push('authored docs');
   if (
     Object.values(metadata.assignments ?? {}).some(
       (assignments) => Array.isArray(assignments) && assignments.includes(tag),
@@ -427,54 +410,64 @@ export async function scaffoldComponent({
     displayName,
     familyLabel: state.familyEntry.label,
   };
-  const snapshotPaths = [
-    state.paths.familyCatalog,
-    state.paths.familyIndex,
-    state.paths.docs,
-    state.paths.docsOrder,
-    state.paths.inventory,
-    state.paths.metadata,
-    ...state.metadataSources.snapshots.map(entry => entry.file),
-    state.paths.manifest,
-    state.paths.rootBarrel,
-    state.paths.allBarrel,
-    state.paths.ssrAllBarrel,
-    state.paths.allowlist,
-    state.paths.packageJson,
-    // The tag-shaped registration entry lives outside the component directory, so removing that
-    // directory alone would leave the entry behind.
-    join(packageDir, 'src/components', `${tag}.ts`),
-  ];
-  // A missing file snapshots as `null` and is DELETED on rollback rather than restored, so a
-  // generator that creates one of these on its first run cannot leave it behind after a failure.
-  const snapshots = new Map(
-    snapshotPaths.map((file) => [file, existsSync(file) ? readFileSync(file, 'utf8') : null]),
-  );
-  const metadataDirectory = join(packageDir, 'scripts/fixtures/component-metadata');
-  const metadataFiles = new Set(state.metadataSources.snapshots
-    .filter(entry => isBelow(metadataDirectory, entry.file) || entry.file === state.paths.metadata)
-    .map(entry => entry.file));
-  metadataFiles.add(state.paths.inventory);
-  const metadataWrites = new Map();
-  const recordMetadataWrites = entries => {
+  const registrationEntry = join(packageDir, 'src/components', `${tag}.ts`);
+  // What a step rewrites besides the metadata sources, which it reports itself.
+  const stepOutputs = {
+    manifest: [state.paths.manifest],
+    registrations: [state.paths.allBarrel, state.paths.ssrAllBarrel, state.paths.allowlist, state.paths.packageJson],
+  };
+  const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
+  // Every write of this run with the content it replaced (`null` for a new file). Rollback undoes a
+  // write only while the file still holds it, so work saved meanwhile by anybody else stays.
+  const writes = new Map();
+  const recordWrites = entries => {
     for (const entry of entries ?? []) {
       if (entry.original === entry.expected) continue;
-      const previous = metadataWrites.get(entry.file);
-      metadataWrites.set(entry.file, {
+      const previous = writes.get(entry.file);
+      writes.set(entry.file, {
         ...entry,
         original: previous ? previous.original : entry.original,
         conflicted: previous?.conflicted || Boolean(previous && previous.expected !== entry.original),
       });
-      metadataFiles.add(entry.file);
     }
   };
+  const commitWrites = entries => {
+    commitSourceWritePlan({ root: packageDir, entries });
+    recordWrites(entries);
+  };
+  const createFile = (file, source) => {
+    writeFileSync(file, source, { flag: 'wx' });
+    recordWrites([{ file, original: null, expected: source }]);
+  };
+  const execute = async step => {
+    const before = (stepOutputs[step.id] ?? []).map(file => ({ file, original: read(file) }));
+    let completed = false;
+    try {
+      const result = await runStep(step);
+      completed = true;
+      return result;
+    } finally {
+      // package.json is also edited by hand: after a failed step, a change in it may not be ours.
+      recordWrites(before.filter(({ file }) => completed || file !== state.paths.packageJson)
+        .map(entry => ({ ...entry, expected: read(entry.file) })));
+    }
+  };
+  const authored = [
+    [state.paths.familyCatalog, jsonSource({ ...state.familyCatalog, directories: { ...state.familyCatalog.directories, [name]: family } })],
+    [state.paths.familyIndex, addIndexExport(state.indexSource, tag)],
+    [state.paths.docs, docsTemplate(details)],
+    [state.paths.docsOrder, jsonSource([...state.docsOrder, tag])],
+  ].map(([file, expected]) => ({ file, original: read(file), expected }));
+  const inventorySource = read(state.paths.inventory);
 
+  let createdDirectory = false;
   try {
     mkdirSync(state.paths.componentDirectory);
+    createdDirectory = true;
     for (const [file, source] of componentFiles(details)) {
-      writeFileSync(join(state.paths.componentDirectory, file), source, { flag: 'wx' });
+      createFile(join(state.paths.componentDirectory, file), source);
     }
-    writeFileSync(join(packageDir, 'src/components', `${tag}.ts`), registrationTemplate(details), { flag: 'wx' });
+    createFile(registrationEntry, registrationTemplate(details));
 
     state.metadata.assignments[PROFILE] = [...state.metadata.assignments[PROFILE], tag].sort((a, b) =>
       a.localeCompare(b),
@@ -484,15 +477,11 @@ export async function scaffoldComponent({
       familyByTag: { ...state.metadataSources.familyByTag, [tag]: family },
     });
     commitComponentMetadataWritePlan(metadataPlan);
-    recordMetadataWrites(metadataPlan.entries);
-    state.familyCatalog.directories[name] = family;
-    atomicWrite(state.paths.familyCatalog, jsonSource(state.familyCatalog));
-    atomicWrite(state.paths.familyIndex, addIndexExport(state.indexSource, tag));
-    atomicWrite(state.paths.docs, docsTemplate(details));
-    atomicWrite(state.paths.docsOrder, jsonSource([...state.docsOrder, tag]));
+    recordWrites(metadataPlan.entries);
+    commitWrites(authored);
 
     const steps = verificationSteps(`src/components/${family}/${name}/${name}.test.ts`);
-    await runStep(steps[0]);
+    await execute(steps[0]);
 
     // The generated manifest is compact (a subclass omits inherited members), while the inventory
     // records -- and `check:component-inventory` validates -- the inheritance-expanded surface.
@@ -507,17 +496,11 @@ export async function scaffoldComponent({
     }
     state.inventory.components.push(inventoryEntry({ tag, family, name, surface: component.surface }));
     state.inventory.components.sort((left, right) => left.tag.localeCompare(right.tag));
-    const inventoryWrite = {
-      file: state.paths.inventory,
-      original: snapshots.get(state.paths.inventory),
-      expected: jsonSource(state.inventory),
-    };
-    commitSourceWritePlan({ root: packageDir, entries: [inventoryWrite] });
-    recordMetadataWrites([inventoryWrite]);
+    commitWrites([{ file: state.paths.inventory, original: inventorySource, expected: jsonSource(state.inventory) }]);
 
     for (const step of steps.slice(1)) {
-      const result = await runStep(step);
-      if (step.id === 'component-metadata') recordMetadataWrites(result?.metadataWrites);
+      const result = await execute(step);
+      if (step.id === 'component-metadata') recordWrites(result?.metadataWrites);
     }
 
     const materialized = readJson(state.paths.inventory).components.find((entry) => entry.tag === tag);
@@ -532,22 +515,21 @@ export async function scaffoldComponent({
 
     return { tag, className, componentDirectory: state.paths.componentDirectory };
   } catch (error) {
-    rmSync(state.paths.componentDirectory, { recursive: true, force: true });
-    for (const [file, source] of snapshots) {
-      if (metadataFiles.has(file)) continue;
-      if (source === null) rmSync(file, { force: true });
-      else atomicWrite(file, source);
-    }
     const preserved = [];
-    for (const entry of metadataWrites.values()) {
-      if (isBelow(state.paths.componentDirectory, entry.file)) continue;
+    for (const entry of writes.values()) {
+      if (entry.original === null && !existsSync(entry.file)) continue;
       if (entry.conflicted) { preserved.push(entry.file); continue; }
       try {
-        const current = readSourceSnapshot(packageDir, entry.file.slice(packageDir.length + 1), { missing: true });
+        const current = readSourceSnapshot(packageDir, path.relative(packageDir, entry.file), { missing: true });
         if (current.original !== entry.expected) { preserved.push(entry.file); continue; }
         if (entry.original === null) rmSync(entry.file, { force: true });
         else commitSourceWritePlan({ root: packageDir, entries: [{ ...current, expected: entry.original }] });
       } catch { preserved.push(entry.file); }
+    }
+    if (createdDirectory) {
+      // Fails on a directory that still holds somebody's file, which is what keeps that file.
+      try { rmdirSync(state.paths.componentDirectory); }
+      catch (failure) { if (failure.code !== 'ENOENT') preserved.push(state.paths.componentDirectory); }
     }
     if (preserved.length) throw new Error(`${error.message}; rollback preserved concurrent changes at ${preserved.join(', ')}`, { cause: error });
     throw error;

@@ -306,19 +306,23 @@ export const HoverCard: Story = {
     docs: {
       description: {
         story:
-          '`trigger="hover-card"` is a supplementary preview: it opens after the pointer rests on its owner (or on keyboard focus), stays open while the pointer is over the owner or the card, never pins on click (the click goes to the row and dismisses the card), and adds no disclosure ARIA to the owner. One popover serves every row: `forElement` is re-pointed at the hovered row, no ids needed.',
+          '`trigger="hover-card"` is a supplementary preview: it opens after the pointer rests on its owner (or on keyboard focus), stays open while the pointer is over the owner or the card, never pins on click (the click goes to the row and dismisses the card), and adds no disclosure ARIA to the owner. One popover serves every row: `forElement` is re-pointed at the hovered or focused row, no ids needed. The first focus on a row comes before the popover knows it, so this story calls `show()` for keyboard focus.',
       },
     },
   },
   render: () => {
-    const point = (event: PointerEvent): void => {
+    const point = async (event: Event): Promise<void> => {
       const row = (event.target as Element).closest('li');
-      const card = (event.currentTarget as HTMLElement).querySelector('lr-popover') as
-        (HTMLElement & { forElement: HTMLElement | null }) | null;
-      if (row && card && card.forElement !== row) card.forElement = row;
+      const card = (event.currentTarget as HTMLElement).querySelector<LyraPopover>('lr-popover');
+      if (!row || !card || card.forElement === row) return;
+      card.forElement = row;
+      if (event.type !== 'focusin' || !row.matches(':focus-visible')) return;
+      await card.updateComplete;
+      await card.hide();
+      if (row.matches(':focus')) await card.show();
     };
     return html`
-      <div @pointerover=${point} style="max-inline-size: 16rem;">
+      <div @pointerover=${point} @focusin=${point} style="max-inline-size: 16rem;">
         <ul style="display: grid; gap: var(--lr-space-xs); margin: 0; padding: 0; list-style: none;">
           ${['Research', 'Design', 'Support'].map(
             (name) => html`<li tabindex="0" style="padding: var(--lr-space-xs) var(--lr-space-s);">${name}</li>`,

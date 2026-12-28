@@ -6,6 +6,8 @@ import '../../lr-approval-queue.js';
 import type { LyraApprovalQueue, ToolApprovalRequest } from './approval-queue.class.js';
 import type { LyraToolApprovalDialog } from '../tool-approval-dialog/tool-approval-dialog.class.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 
 function politeAnnouncements(): string[] {
   return Array.from(
@@ -1018,4 +1020,20 @@ describe('outcome announcements of a held decision', () => {
       expect(spoken).to.deep.equal(['Approved']);
     });
   }
+});
+
+it('names the shown requests, not an empty queue, when the collection limits left requests out', async () => {
+  expectDevWarning(collectionTruncationWarningKey('lr-approval-queue', 'requests'));
+  const huge: ToolApprovalRequest = { id: 'huge', toolName: 'import', args: { ids: Array.from({ length: 60_000 }, (_, id) => id) } };
+  const el = await fixture<LyraApprovalQueue>(html`<lr-approval-queue lang="en" .requests=${[...requests, huge]}></lr-approval-queue>`);
+  const text = (name: string): string | undefined => el.shadowRoot!.querySelector(`[part="${name}"]`)?.textContent ?? undefined;
+  expect([text('limit'), text('count')]).to.deep.equal(['Only the first 1 requests are shown.', 'Pending approvals: 1']);
+  el.requests = [huge];
+  await el.updateComplete;
+  expect([text('limit'), text('count'), text('empty')]).to.deep.equal(['Only the first 0 requests are shown.', '', undefined]);
+  expect(politeAnnouncements()).to.include('Only the first 0 requests are shown.');
+  el.requests = [];
+  await el.updateComplete;
+  expect([text('limit'), text('count')]).to.deep.equal([undefined, 'Pending approvals: 0']);
+  expect(text('empty')).to.be.a('string');
 });

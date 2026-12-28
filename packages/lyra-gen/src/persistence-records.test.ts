@@ -125,3 +125,30 @@ test('data is resolved only for a source the published definition names', async 
   assert.equal(await store.data(context, id, 'sales', async reference => reference.source), 'warehouse');
   await assert.rejects(store.data(context, id, 'other', async () => 1), refused('missing'));
 });
+
+test('a definition that is stored is also returned, however deep it is', async () => {
+  const { store, records } = setup({ allowSourceParameters: () => true });
+  const parameters = Array.from({ length: 45 }).reduce<unknown>(inner => ({ a: inner }), null);
+  const input = definition({ dataSources: [{ id: 'sales', source: 'warehouse', parameters }] });
+  const created = await store.create(context, input);
+  const { id } = created.metadata;
+  assert.deepEqual(created.definition, input);
+  assert.ok(Object.isFrozen(created) && Object.isFrozen(created.definition.view));
+  const revisions = [await store.update(context, id, 1, input), await store.publish(context, id, 2), await store.rollback(context, id, 3, 3)].map(document => document.metadata.revision);
+  assert.deepEqual(revisions, [2, 3, 4]);
+  assert.equal(records.get(id)?.metadata.revision, 4);
+});
+
+test('a rollback to a publication that cannot be opened any more changes nothing', async () => {
+  let allow = true;
+  const { store } = setup({ allowSourceParameters: () => allow });
+  const { metadata: { id } } = await store.create(context, definition({ dataSources: [{ id: 'sales', source: 'warehouse', parameters: { year: 2026 } }] }));
+  await store.publish(context, id, 1);
+  await store.update(context, id, 2, definition());
+  await store.publish(context, id, 3);
+  allow = false;
+  await assert.rejects(store.rollback(context, id, 4, 2), refused('invalid'));
+  assert.equal((await store.resolve(context, id)).selectedRevision, 4);
+  allow = true;
+  assert.equal((await store.rollback(context, id, 4, 2)).metadata.publishedRevision, 2);
+});

@@ -2,6 +2,7 @@ import { html, nothing, type PropertyDeclarations, type PropertyValues, type Tem
 import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { hostAriaLabel, nextId } from '../../internal/a11y.js';
+import { normalizeLabel } from '../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../internal/announcer.js';
 import { VALIDITY_ANCHOR } from '../../internal/anchored-validity.js';
 import {
@@ -379,7 +380,7 @@ export abstract class LyraCatalogPickerElement<
   }
 
   protected get hasVisibleLabel(): boolean {
-    return (this.label ?? '').length > 0 || this.slotPresence.has('label');
+    return normalizeLabel(this.label) !== undefined || this.slotPresence.has('label');
   }
 
   protected renderHintError(hasError: boolean, hasHint: boolean): TemplateResult {
@@ -614,7 +615,7 @@ export abstract class LyraCatalogPickerElement<
   }
 
   protected controlName(hasLabel: boolean): string | typeof nothing {
-    return hostAriaLabel(this) ?? (hasLabel ? nothing : this.placeholder || this.fallbackControlLabel());
+    return hostAriaLabel(this) ?? (hasLabel ? nothing : normalizeLabel(this.placeholder) ?? this.fallbackControlLabel());
   }
 
   /** @internal */

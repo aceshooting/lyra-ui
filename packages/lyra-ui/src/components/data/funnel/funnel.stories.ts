@@ -24,12 +24,12 @@ export const Default: StoryObj = {
   `,
 };
 
-/** Exact 320px allocation with long content exercises the narrow container-query branch. */
+/** Long content at 320px, and at 17rem, where each stage name takes a line of its own. */
 export const Narrow320: StoryObj = {
-  render: () => html`
+  render: () => html`${['320px', '17rem'].map((size) => html`
     <lr-funnel
-      label="Self-serve subscription conversion in a narrow dashboard panel"
-      style="inline-size: 320px; max-inline-size: 100%"
+      label=${`Self-serve subscription conversion in a ${size} dashboard panel`}
+      style=${`inline-size: ${size}; max-inline-size: 100%; margin-block-end: var(--lr-space-l)`}
       .stages=${[
         { label: 'Visited the enterprise pricing comparison page', value: 12_480 },
         { label: 'Started a fourteen-day collaborative workspace trial', value: 4310 },
@@ -37,7 +37,7 @@ export const Narrow320: StoryObj = {
         { label: 'Converted to an annual paid organization plan', value: 512 },
       ]}
     ></lr-funnel>
-  `,
+  `)}`,
 };
 
 /** The comparison cohort is normalized to its own first stage, so shapes compare even when the

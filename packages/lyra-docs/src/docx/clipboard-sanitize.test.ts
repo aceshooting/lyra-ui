@@ -47,7 +47,7 @@ function miniHtmlParser(html: string): Document {
     elements.push(element);
   }
   // Like a browser: text is decoded, and quotes stay bare when it is serialized again.
-  const visibleText = html.replace(/<[^>]*>/g, '').replace(/&#101;/g, 'e').replace(/&quot;/g, '"');
+  const visibleText = html.replace(/<[^>]*>/g, '').replace(/&#101;/g, 'e').replace(/&#45;/g, '-').replace(/&quot;/g, '"');
   const serialize = () => elements
     .filter(el => !el.removed)
     .map(el => {
@@ -217,4 +217,20 @@ test('a fragment that only serialization turns into a readable attribute never r
   // A single admitted fragment survives the same rewrite.
   const kept = await sanitizeClipboardHtml(`<div data-docx-fragment="${valid}">Safe</div>${remote}`, undefined, parser);
   assert.equal(engineReads(kept!), valid);
+});
+
+test('prose that names the clipboard attributes keeps its words, and the engine still finds no payload in it', async () => {
+  const payload = toBase64(hostileSvgDocx()), remote = '<img src="https://files.test/x.png">';
+  for (const [name, html, words] of [
+    ['fragment', '<p>Use data-docx-fragment here</p>', 'Use data-docx-fragment here'],
+    ['every name', `<p>DATA-docx-fragment-end, data-docx-fragment-rows and data-docx-cut</p>${remote}`, 'DATA-docx-fragment-end, data-docx-fragment-rows and data-docx-cut'],
+    ['cut alone', `<p>Use data-docx-cut="x"</p>${remote}`, 'Use data-docx-cut="x"'],
+    ['escaped text', `<p>data-docx-fragm&#101;nt=&quot;${payload}&quot;</p>${remote}`, `data-docx-fragment="${payload}"`],
+    ['beside a refused fragment', `<div data-docx-fragment="${payload}">See data-docx-fragment</div>`, 'See data-docx-fragment'],
+  ] as const) {
+    const cleaned = await sanitizeClipboardHtml(html, undefined, parser);
+    assert.ok(cleaned !== null, name);
+    assert.doesNotMatch(cleaned, /data-docx-(?:fragment|cut)/iu, name);
+    assert.equal(parser(cleaned).body.textContent, words, name);
+  }
 });

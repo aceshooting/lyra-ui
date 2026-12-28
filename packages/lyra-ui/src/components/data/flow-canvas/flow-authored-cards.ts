@@ -56,7 +56,7 @@ export class FlowAuthoredCards {
   sync(nodeIds: ReadonlyMap<string, unknown>): void {
     const adopted = new Set<Element>();
     for (const child of Array.from(this.host.children)) {
-      const nodeId = child.getAttribute('node-id');
+      const nodeId = attributeOf(child, 'node-id');
       if (nodeId && nodeIds.has(nodeId)) {
         this.lease(child, nodeId);
         adopted.add(child);
@@ -87,7 +87,7 @@ export class FlowAuthoredCards {
       return;
     }
     const slot = `node-${nodeId}`;
-    if (attributeOf(child, 'slot') !== slot) child.setAttribute('slot', slot);
+    if (attributeOf(child, 'slot') !== slot) Element.prototype.setAttribute.call(child, 'slot', slot);
     lease.appliedSlot = attributeOf(child, 'slot');
   }
 
@@ -95,8 +95,8 @@ export class FlowAuthoredCards {
     const lease = this.leases.get(child);
     if (!lease) return;
     if (!lease.authorOwnsSlot && attributeOf(child, 'slot') === lease.appliedSlot) {
-      if (lease.authoredSlot === null) child.removeAttribute('slot');
-      else child.setAttribute('slot', lease.authoredSlot);
+      if (lease.authoredSlot === null) Element.prototype.removeAttribute.call(child, 'slot');
+      else Element.prototype.setAttribute.call(child, 'slot', lease.authoredSlot);
     }
     this.leases.delete(child);
   }
@@ -112,7 +112,7 @@ export class FlowAuthoredCards {
   push({ nodes, nodesChanged, handles, decorationsChanged, decorationOf, orientation, selectedNodeIds: selected }: FlowCardPush): void {
     const cardsByNodeId = new Map<string, FlowNodeCardEl>();
     for (const child of Array.from(this.host.children)) {
-      const nodeId = child.getAttribute('node-id');
+      const nodeId = attributeOf(child, 'node-id');
       if (nodeId && this.leases.has(child)) {
         cardsByNodeId.set(nodeId, child as FlowNodeCardEl);
       }

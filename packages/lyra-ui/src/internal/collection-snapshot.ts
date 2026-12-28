@@ -259,7 +259,10 @@ function snapshotReadonlyDate(
   time: number,
   budget: CollectionSnapshotBudget
 ): Date {
-  const target = new budget.realm.Date(time);
+  // The snapshot lives as long as its row: it must hold neither the budget nor, through it, the
+  // whole assigned collection.
+  const DateConstructor = budget.realm.Date;
+  const target = new DateConstructor(time);
   const boundMethods = new Map<PropertyKey, Function>();
   const rejectMutation = () => {
     throw new TypeError('Cannot mutate a readonly Date snapshot');
@@ -267,7 +270,7 @@ function snapshotReadonlyDate(
   const snapshot = new Proxy(target, {
     get(date, key) {
       if (MUTATING_DATE_METHODS.has(key)) return rejectMutation;
-      if (key === 'constructor') return budget.realm.Date;
+      if (key === 'constructor') return DateConstructor;
       const value = Reflect.get(date, key, date) as unknown;
       if (typeof value !== 'function') return value;
       const cached = boundMethods.get(key);
@@ -277,7 +280,7 @@ function snapshotReadonlyDate(
       return bound;
     },
   });
-  readonlySnapshotWrappers.set(snapshot, { kind: 'date', time, dateConstructor: budget.realm.Date });
+  readonlySnapshotWrappers.set(snapshot, { kind: 'date', time, dateConstructor: DateConstructor });
   registerReadonlyDateSnapshot(snapshot, time);
   rememberSnapshot(budget, source, snapshot);
   return Object.freeze(snapshot);

@@ -103,7 +103,7 @@ export const ConstrainedByBoundaries: StoryObj = {
     docs: {
       description: {
         story:
-          '`flip-boundary`, `shift-boundary` and `auto-size-boundary` swap the viewport for an element of your choosing, each with its own padding knob (`flip-padding`, `shift-padding`, `auto-size-padding`). Here the popup flips and shrinks to stay inside the dashed box rather than the page. `flip-fallback-placements` lists the placements `flip` tries in order, and `flip-fallback-strategy` decides what happens when none of them fit.',
+          'The `flipBoundary`, `shiftBoundary` and `autoSizeBoundary` properties (no attributes) swap the viewport for an element of your choosing, each with its own padding knob (`flip-padding`, `shift-padding`, `auto-size-padding`). Here the popup flips and shrinks to stay inside the dashed box rather than the page. `flip-fallback-placements` lists the placements `flip` tries in order, and `flip-fallback-strategy` decides what happens when none of them fit.',
       },
     },
   },

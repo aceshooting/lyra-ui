@@ -12,6 +12,7 @@ import {
   normalizeQuoteText,
   type TextQuoteLimits,
 } from './text-selection.js';
+import { childNodesOf, nextSiblingOf, parentNodeOf } from './safe-dom-read.js';
 
 export type { TextQuoteLimits } from './text-selection.js';
 
@@ -607,9 +608,9 @@ export class IncrementalTextQuoteScope {
         if ([...record.removedNodes].some(node => this.retainedRoots.has(node)) ||
           record.nextSibling && this.retainedRoots.has(record.nextSibling)) this.dirty = true;
       } else {
-        let node: Node | null = record.target;
-        while (node?.parentNode && node.parentNode !== this.root) node = node.parentNode;
-        if (node && this.retainedRoots.has(node)) this.dirty = true;
+        let node: Node = record.target;
+        for (let parent = parentNodeOf(node); parent && parent !== this.root; parent = parentNodeOf(node)) node = parent;
+        if (this.retainedRoots.has(node)) this.dirty = true;
       }
     }
   }
@@ -617,10 +618,10 @@ export class IncrementalTextQuoteScope {
   update(stop: ChildNode | null = null): TextQuoteScope {
     this.observe(this.observer.takeRecords());
     const generation = ++this.generation;
-    if (this.lastRoot && this.lastRoot.parentNode !== this.root) this.dirty = true;
+    if (this.lastRoot && parentNodeOf(this.lastRoot) !== this.root) this.dirty = true;
     const prefix = this.dirty ? undefined : this.scan;
     if (!prefix) this.scopeIdentity = {};
-    const start = prefix && this.lastRoot ? this.lastRoot.nextSibling : this.root.firstChild;
+    const start = prefix && this.lastRoot ? nextSiblingOf(this.lastRoot) : this.root.firstChild;
     // Trailing comment markers (Lit parts) never settle: scan them with the unsettled tail, so a
     // later update does not recount them into the retained prefix's traversal budget.
     let settledStop = stop;
@@ -635,7 +636,7 @@ export class IncrementalTextQuoteScope {
     this.scannedNodes += next.traversalNodesVisited - (prefix?.traversalNodesVisited ?? 0);
     this.scan = next; this.dirty = false;
     if (!prefix) { this.retainedRoots.clear(); this.lastRoot = undefined; }
-    for (let node = start as ChildNode | null; node && node !== settledStop; node = node.nextSibling) {
+    for (let node = start as ChildNode | null; node && node !== settledStop; node = nextSiblingOf(node)) {
       this.retainedRoots.add(node); this.lastRoot = node;
     }
     const complete = settledStop ? scanElementScope(this.root, this.limits, undefined, next, settledStop) : next;
@@ -803,13 +804,13 @@ function commonAncestorOfSegments(segments: readonly TextQuoteSegment[]): Node |
   let visited = 0;
   while (cursor && visited++ < TEXT_QUOTE_LIMITS.maxTraversalNodes) {
     ancestors.add(cursor);
-    cursor = cursor.parentNode;
+    cursor = parentNodeOf(cursor);
   }
   if (cursor) return null;
   cursor = last;
   visited = 0;
   while (cursor && !ancestors.has(cursor) && visited++ < TEXT_QUOTE_LIMITS.maxTraversalNodes) {
-    cursor = cursor.parentNode;
+    cursor = parentNodeOf(cursor);
   }
   return cursor && ancestors.has(cursor) ? cursor : null;
 }
@@ -1122,7 +1123,7 @@ function resolveBoundaryTextNode(
   end: boolean,
 ): { node: Text; offset: number } | null {
   if (container.nodeType === Node.TEXT_NODE) return { node: container as Text, offset };
-  const child = container.childNodes[end ? offset - 1 : offset];
+  const child = childNodesOf(container)[end ? offset - 1 : offset];
   if (!child) return null;
   let traversalRemaining = TEXT_QUOTE_LIMITS.maxTraversalNodes;
   const { segments } = scope;
@@ -1133,7 +1134,7 @@ function resolveBoundaryTextNode(
       traversalRemaining--;
       if (cursor === child) return { node: segment.node, offset: end ? segment.node.data.length : 0 };
       if (cursor === container) break;
-      cursor = cursor.parentNode;
+      cursor = parentNodeOf(cursor);
     }
     if (traversalRemaining === 0) return null;
   }

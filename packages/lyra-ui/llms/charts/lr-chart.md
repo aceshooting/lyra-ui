@@ -148,8 +148,8 @@ canvas capability becomes available.
     `[1, 3]` for dots), copied on admission. An empty array draws solid; an array with a negative
     or non-finite entry, or with more than 16 entries, falls back to the default dash. An authored
     dash wins over the forced-colors dash cycle. Every Chart.js-backed line or area chart
-    (`lr-chart`, `lr-line-chart`, a mixed-type line series) honors it; `lr-lite-chart` series have
-    no dash option.
+    (`lr-chart`, `lr-line-chart`, a mixed-type line series) honors it; a line series of
+    `lr-lite-chart` has its own `dash`, whose `true` draws `6 4`.
   - `segmentColors` colors each *segment* (the line drawn between two consecutive points) by the
     segment's **starting** point index, so `['red', 'green']` over 3 points paints the first
     segment red and the second green; a shorter array cycles. When rows are sampled, each
@@ -224,7 +224,8 @@ canvas capability becomes available.
   indexes are ignored when applied or emitted. Programmatic changes are silent; accepted datum
   legend toggles write the complete next snapshot. Data and type replacements, reconnection and
   sampling retain source-index meaning. This state is independent of `hiddenDatasets`; hiding a
-  whole dataset continues to hide its ring. Accessible data and CSV export retain hidden values.
+  whole dataset continues to hide its ring. Accessible data and CSV export retain hidden values;
+  the keys on the canvas leave out hidden datasets and slices.
 - `legendDisplay: LyraChartLegendDisplay = 'auto'` (attribute `legend-display`) — `auto` preserves
   the existing label with optional legend formatting. `label` always shows labels alone, even when
   `formatter`/`valueFormatter` supplies values for tooltips or axes. `value` appends the formatted
@@ -357,7 +358,7 @@ canvas capability becomes available.
   axis: two stack groups sharing one axis each get their own total, drawn above their own topmost
   dataset, and a dataset on an axis that isn't stacked (e.g. an unstacked `stackedAxes` overlay)
   never gets one. Null/undefined points are skipped; a category whose every value is null shows no
-  total (not `0`). The generated accessible table receives one formatted total column per stacked
+  total (not `0`). Bands belong to no stack and are not counted. The generated accessible table receives one formatted total column per stacked
   axis (a dual-axis stack gets separately labelled primary- and secondary-axis columns); with
   multiple stack groups on one axis, that column still totals only the implicit group of series
   that never set their own `stack` id — a per-group breakdown is available programmatically but not

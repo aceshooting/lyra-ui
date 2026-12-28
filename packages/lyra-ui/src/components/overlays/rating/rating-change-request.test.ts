@@ -5,6 +5,23 @@ import '../../lr-rating.js';
 import type { LyraRating } from '../../lr-rating.js';
 
 describe('lr-rating change request', () => {
+  for (const [name, change, key, expected] of [
+    ['a smaller max', { max: 2 }, 'End', []],
+    ['a coarser precision', { precision: 2 }, 'ArrowRight', []],
+    ['a max that still allows it', { max: 4 }, 'ArrowRight', ['lr-input:3', 'lr-change:3', 'lr-activate:3']],
+  ] as const) {
+    it(`checks the proposal again after a listener set ${name}`, async () => {
+      const el = await fixture<LyraRating>(html`<lr-rating label="Score" value="2" max="5"></lr-rating>`);
+      const log: string[] = [];
+      for (const type of ['lr-input', 'lr-change', 'lr-activate'] as const) el.addEventListener(type, (event) => log.push(`${type}:${event.detail.value}`));
+      el.addEventListener('lr-change-request', () => { Object.assign(el, change); }, { once: true });
+      await focusByKeyboard(el);
+      await sendKeys({ press: key });
+      expect(log).to.deep.equal(expected);
+      expect(el.value).to.equal(expected.length ? 3 : 2);
+    });
+  }
+
   it('lets a listener veto or resolve a rating before anything commits', async () => {
     const el = await fixture<LyraRating>(html`<lr-rating label="Score" value="2"></lr-rating>`);
     const log: string[] = [];

@@ -1,3 +1,4 @@
+import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import { sendKeys } from "@web/test-runner-commands";
@@ -101,14 +102,14 @@ function textDocuments(
   }));
 }
 
-it("defaults to an empty path, empty types, and withoutFocusButton=false", async () => {
+it("defaults to an empty path, empty types, and withoutFocus=false", async () => {
   const el = (await fixture(
     html`<lr-drilldown-panel></lr-drilldown-panel>`
   )) as LyraDrilldownPanel;
   expect(el.path).to.deep.equal([]);
   expect(el.types).to.deep.equal([]);
   expect(el.communityLabel).to.equal("");
-  expect(el.withoutFocusButton).to.be.false;
+  expect(el.withoutFocus).to.be.false;
 });
 
 it("announces post-mount schema limits through the shared light-DOM sink", async () => {
@@ -830,12 +831,12 @@ it("renders lr-document-preview per normalized LyraDrilldownDocument", async () 
   expect(preview.filename).to.equal("contract.pdf");
 });
 
-it("renders lr-entity-card per entity with entity/types/communityLabel/withoutFocusButton forwarded", async () => {
+it("renders lr-entity-card per entity with entity/types/communityLabel/withoutFocus forwarded", async () => {
   const el = await populated();
   el.activeCategory = "entities";
   el.types = [{ id: "person", label: "Person" }];
   el.communityLabel = "Nobel laureates";
-  el.withoutFocusButton = true;
+  el.withoutFocus = true;
   await el.updateComplete;
   const card = el.shadowRoot!.querySelector("lr-entity-card") as LyraEntityCard;
   expect(card.entity).to.deep.equal({
@@ -845,7 +846,7 @@ it("renders lr-entity-card per entity with entity/types/communityLabel/withoutFo
   });
   expect(card.types).to.deep.equal([{ id: "person", label: "Person" }]);
   expect(card.communityLabel).to.equal("Nobel laureates");
-  expect(card.withoutFocusButton).to.be.true;
+  expect(card.withoutFocus).to.be.true;
 });
 
 it("pages a 1k-document category truthfully and keeps fetch concurrency, replacement, and disconnect ownership bounded", async () => {
@@ -991,19 +992,19 @@ it("reports category input omitted by the 1k schema ceiling without mounting it"
   ).to.equal("1–1,000 of 1,005 Documents");
 });
 
-it('honors the plain without-focus-button attribute form, not just a property binding', async () => {
+it('honors the plain without-focus attribute form, not just a property binding', async () => {
   const el = (await fixture(
-    html`<lr-drilldown-panel without-focus-button></lr-drilldown-panel>`
+    html`<lr-drilldown-panel without-focus></lr-drilldown-panel>`
   )) as LyraDrilldownPanel;
-  expect(el.withoutFocusButton).to.be.true;
+  expect(el.withoutFocus).to.be.true;
   el.path = [nodeWithAllCategories];
   el.activeCategory = "entities";
   await el.updateComplete;
   const card = el.shadowRoot!.querySelector("lr-entity-card") as LyraEntityCard;
-  expect(card.withoutFocusButton).to.be.true;
+  expect(card.withoutFocus).to.be.true;
 });
 
-describe("lr-drilldown-panel: without-focus-button and the retired show-focus-button attribute", () => {
+describe("lr-drilldown-panel: without-focus and the retired show-focus-button attribute", () => {
   async function entitiesCard(el: LyraDrilldownPanel): Promise<LyraEntityCard> {
     el.path = [nodeWithAllCategories];
     el.activeCategory = "entities";
@@ -1011,29 +1012,29 @@ describe("lr-drilldown-panel: without-focus-button and the retired show-focus-bu
     return el.shadowRoot!.querySelector("lr-entity-card") as LyraEntityCard;
   }
 
-  it('ignores show-focus-button="false" while canonical without-focus-button hides the action', async () => {
+  it('ignores show-focus-button="false" while canonical without-focus hides the action', async () => {
     const canonical = await entitiesCard(
-      (await fixture(html`<lr-drilldown-panel without-focus-button></lr-drilldown-panel>`)) as LyraDrilldownPanel
+      (await fixture(html`<lr-drilldown-panel without-focus></lr-drilldown-panel>`)) as LyraDrilldownPanel
     );
     const cards: LyraEntityCard[] = [];
     for (let index = 0; index < 2; index += 1) {
       const el = (await fixture(
         html`<lr-drilldown-panel show-focus-button="false"></lr-drilldown-panel>`
       )) as LyraDrilldownPanel;
-      expect(el.withoutFocusButton).to.be.false;
+      expect(el.withoutFocus).to.be.false;
       cards.push(await entitiesCard(el));
     }
-    for (const card of cards) expect(card.withoutFocusButton).to.not.equal(canonical.withoutFocusButton);
+    for (const card of cards) expect(card.withoutFocus).to.not.equal(canonical.withoutFocus);
   });
 
-  it("uses the canonical state regardless of attribute order between without-focus-button and show-focus-button", async () => {
+  it("uses the canonical state regardless of attribute order between without-focus and show-focus-button", async () => {
     const results: boolean[] = [];
     for (const markup of [
-      html`<lr-drilldown-panel show-focus-button without-focus-button></lr-drilldown-panel>`,
-      html`<lr-drilldown-panel without-focus-button show-focus-button></lr-drilldown-panel>`,
+      html`<lr-drilldown-panel show-focus-button without-focus></lr-drilldown-panel>`,
+      html`<lr-drilldown-panel without-focus show-focus-button></lr-drilldown-panel>`,
     ]) {
       const el = (await fixture(markup)) as LyraDrilldownPanel;
-      results.push(el.withoutFocusButton);
+      results.push(el.withoutFocus);
     }
     expect(results).to.deep.equal([true, true]);
   });
@@ -1042,11 +1043,11 @@ describe("lr-drilldown-panel: without-focus-button and the retired show-focus-bu
     const el = (await fixture(
       html`<lr-drilldown-panel show-focus-button="false"></lr-drilldown-panel>`
     )) as LyraDrilldownPanel;
-    expect(el.withoutFocusButton).to.be.false;
+    expect(el.withoutFocus).to.be.false;
     el.removeAttribute("show-focus-button");
     await el.updateComplete;
-    expect(el.withoutFocusButton).to.be.false;
-    expect((await entitiesCard(el)).withoutFocusButton).to.be.false;
+    expect(el.withoutFocus).to.be.false;
+    expect((await entitiesCard(el)).withoutFocus).to.be.false;
   });
 });
 
@@ -1714,4 +1715,18 @@ describe("drilldown paging and trail hooks", () => {
       await resetMouse();
     }
   });
+});
+
+it('keeps the deprecated without-focus-button in step with without-focus and warns once', async () => {
+  const warnings = await captureDeprecationWarnings(
+    [{ tag: 'lr-drilldown-panel', kind: 'property', name: 'withoutFocusButton' }],
+    async () => {
+      const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel without-focus-button></lr-drilldown-panel>`);
+      expect([el.withoutFocus, el.hasAttribute('without-focus')]).to.deep.equal([true, true]);
+      el.withoutFocusButton = false;
+      await el.updateComplete;
+      expect([el.withoutFocus, el.hasAttribute('without-focus')]).to.deep.equal([false, false]);
+    },
+  );
+  expect(warnings.map(warning => warning.key)).to.deep.equal(['lyra-deprecated:lr-drilldown-panel:property:withoutFocusButton']);
 });

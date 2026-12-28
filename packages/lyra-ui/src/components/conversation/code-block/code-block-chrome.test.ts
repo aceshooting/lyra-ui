@@ -260,3 +260,24 @@ for (const name of ['lr-code-block', 'lr-code-block-core']) {
     expect(Math.abs((ink.top + ink.height / 2) - (box.top + box.height / 2))).to.be.at.most(0.5);
   });
 }
+
+for (const dir of ['ltr', 'rtl'] as const) {
+  it(`keeps the copy button in a 320px header beside a very long language name in ${dir}`, async () => {
+    const el = await fixture<LyraCodeBlock>(`<lr-code-block dir="${dir}" style="inline-size:320px" language="${'W'.repeat(100)}" filename="a.ts" code="x"></lr-code-block>`);
+    const box = (selector: string) => el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+    const [header, copy] = [box('[part="header"]'), box('[part~="copy-button"]')];
+    expect(copy.width).to.be.greaterThan(0);
+    expect(copy.left).to.be.at.least(header.left - 0.5);
+    expect(copy.right).to.be.at.most(header.right + 0.5);
+  });
+}
+
+it('keeps part and line colors of a plain block in a dark theme', async () => {
+  const root = await fixture<HTMLElement>(`<div><style>.themed::part(pre) { background: rgb(1, 2, 3); color: rgb(4, 5, 6); }</style>
+    <lr-code-block class="themed" data-lr-theme-scope code="a" line-numbers highlight-lines="1" style="--lr-theme-color-text-normal:#f2f2f2; --lr-theme-color-surface-default:#1a1a1a; --lr-code-block-line-number-color: rgb(7, 8, 9)"></lr-code-block></div>`);
+  const shadow = root.querySelector('lr-code-block')!.shadowRoot!;
+  await waitUntil(() => shadow.querySelector('[part="body"]')?.getAttribute('data-dark-theme') === 'true', 'the dark theme is known');
+  const pre = getComputedStyle(shadow.querySelector('[part="pre"]')!);
+  expect([pre.backgroundColor, pre.color]).to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6)']);
+  expect(getComputedStyle(shadow.querySelector('.line-number')!).color).to.equal('rgb(7, 8, 9)');
+});

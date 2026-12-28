@@ -15,7 +15,7 @@ import {
   type Placement,
   type SideObject,
 } from '@floating-ui/dom';
-import { appendOf, ownerDocumentOf, shadowRootOf } from './safe-dom-read.js';
+import { appendOf, ownerDocumentOf, safeNodeType, shadowRootOf } from './safe-dom-read.js';
 import {
   literalSetConverter,
   optionalLiteralSetConverter,
@@ -530,7 +530,7 @@ async function absoluteInlineCoordinates(containingBlock: HTMLElement): Promise<
   origin: { left: number; top: number };
   scale: { x: number; y: number };
 } | undefined> {
-  const view = containingBlock.ownerDocument.defaultView;
+  const view = ownerDocumentOf(containingBlock)?.defaultView;
   let node: Node = containingBlock;
   while (view && isHtmlElement(node)) {
     const css = view.getComputedStyle(node);
@@ -606,6 +606,16 @@ function validatePlaceInput(anchor: Element | VirtualAnchor, opts: PlaceOptions)
   }
 }
 
+/** The caller may reuse or change its options and their lists while the placement still reads them. */
+function ownOptions<T extends PlaceOptions>(opts: T): T {
+  const own = { ...opts };
+  for (const name of ['boundary', 'flipBoundary', 'shiftBoundary', 'autoSizeBoundary', 'flipFallbackPlacements'] as const) {
+    const value: unknown = own[name];
+    if (Array.isArray(value)) Object.assign(own, { [name]: [...value] });
+  }
+  return own;
+}
+
 /**
  * Position `popup` relative to `anchor` with flip/shift, keeping it updated on scroll/resize.
  * Returns a cleanup function that stops updating. Re-calling `place()` on the same popup with
@@ -617,8 +627,9 @@ function validatePlaceInput(anchor: Element | VirtualAnchor, opts: PlaceOptions)
 export function place(
   anchor: Element | VirtualAnchor,
   popup: HTMLElement,
-  opts: PlaceOptions = {},
+  options: PlaceOptions = {},
 ): () => void {
+  const opts = ownOptions(options);
   validatePlaceInput(anchor, opts);
   return placeImpl(anchor, popup, opts);
 }
@@ -636,6 +647,8 @@ interface PlacementEscapeHooks {
   afterResolve(offsetParent: Element | Window, data: MiddlewareData): boolean;
   /** Once per committed pass, after any rolled-back reruns, with the data that pass commits. */
   commitResolved?(data: MiddlewareData): void;
+  /** The run disposed itself, because its geometry is invalid or could not be computed. */
+  failed?: (() => void) | undefined;
 }
 
 /** Consecutive roll-back-and-rerun passes one run may take before it commits regardless. */
@@ -715,6 +728,10 @@ function placeImpl(
     visualViewport?.removeEventListener('resize', updateFromVisualViewport);
     for (const transaction of [...openStyleTransactions].reverse()) transaction.rollback();
     openStyleTransactions.clear();
+  };
+  const fail = (): void => {
+    dispose();
+    hooks?.failed?.();
   };
   const session: AnchoredSurfaceSession = Object.assign(dispose, {
     isActive(): boolean { return !disposed; },
@@ -866,7 +883,7 @@ function placeImpl(
     try {
       validatedClientRect(anchor.getBoundingClientRect(), 'place() anchor rect');
     } catch {
-      dispose();
+      fail();
       return;
     }
     if (!isCurrent()) return;
@@ -1038,7 +1055,7 @@ function placeImpl(
             // Like afterResolve: an unavailable optional style write never blocks placement.
           }
         } catch {
-          if (isCurrent()) dispose();
+          if (isCurrent()) fail();
           else rollback();
           return;
         }
@@ -1048,13 +1065,13 @@ function placeImpl(
         opts.onPlaced?.({ placement, arrow: middlewareData.arrow });
       },
       () => {
-        if (isCurrent()) dispose();
+        if (isCurrent()) fail();
         else rollback();
       },
     );
   }
 
-  const reference = (anchor as Element).nodeType === 1
+  const reference = safeNodeType(anchor) === 1
     ? anchor as Element
     : (anchor as VirtualAnchor).contextElement;
   const scrollTargets = new Set<EventTarget>([
@@ -1132,6 +1149,8 @@ export interface AnchoredSurfaceOptions extends PlaceOptions {
    *  strategy: an `absolute` popup is never promoted. Like every promotion, it lasts until the
    *  popup settles with `[hidden]` or `releaseTopLayer()` is called. */
   topLayer?: boolean;
+  /** Runs when the placement ends by itself, because its geometry is invalid or could not be computed. */
+  onFailed?: (() => void) | undefined;
 }
 
 /**
@@ -1160,8 +1179,9 @@ export function placeAnchoredSurface(
 export function placeAnchoredSurfaceSession(
   anchor: Element | VirtualAnchor,
   popup: HTMLElement,
-  opts: AnchoredSurfaceOptions = {},
+  options: AnchoredSurfaceOptions = {},
 ): AnchoredSurfaceSession {
+  const opts = ownOptions(options);
   // Validate before any escape write, exactly like place() itself.
   validatePlaceInput(anchor, opts);
   const bridge = opts.hoverBridge;
@@ -1192,6 +1212,7 @@ export function placeAnchoredSurfaceSession(
   escape(popup, fixed, bridgeUntrapped && bridge !== undefined &&
     fixedContainingBlockParentNode(bridge) === fixedContainingBlockParentNode(popup));
   return placeImpl(anchor, popup, opts, {
+    failed: opts.onFailed,
     beforeCompute() {
       if (bridge) escape(bridge, true);
       if (fixed) compensateAncestorZoom(popup, null);
@@ -1256,7 +1277,7 @@ export function placeAnchoredSurfaceSession(
 export function trackRect(target: HTMLElement, onUpdate: (rect: DOMRect) => void): () => void {
   const update = () => onUpdate(target.getBoundingClientRect());
   const stopAutoUpdate = autoUpdate(target, target, update);
-  const visualViewport = target.ownerDocument.defaultView?.visualViewport;
+  const visualViewport = ownerDocumentOf(target)?.defaultView?.visualViewport;
   const onVisualViewportChange = () => update();
   visualViewport?.addEventListener('resize', onVisualViewportChange);
   visualViewport?.addEventListener('scroll', onVisualViewportChange);
@@ -1278,7 +1299,7 @@ interface PlacedSizes {
 function hasPlacedSize(entry: ResizeObserverEntry, size: { width: number; height: number }): boolean {
   const box = entry.borderBoxSize?.[0];
   if (!box) return false;
-  const vertical = !(entry.target.ownerDocument.defaultView?.getComputedStyle(entry.target).writingMode ?? 'horizontal-tb').startsWith('horizontal');
+  const vertical = !(ownerDocumentOf(entry.target)?.defaultView?.getComputedStyle(entry.target).writingMode ?? 'horizontal-tb').startsWith('horizontal');
   const same = (observed: number, placed: number): boolean =>
     Math.abs(observed - placed) < 0.05 || Math.round(observed) === placed;
   return same(vertical ? box.blockSize : box.inlineSize, size.width) &&
@@ -1306,7 +1327,7 @@ function observeElementResize(
       if (active) update();
     });
   }) : undefined;
-  const reference = (anchor as Element).nodeType === 1
+  const reference = safeNodeType(anchor) === 1
     ? anchor as Element
     : (anchor as VirtualAnchor).contextElement;
   if (reference) observer?.observe(reference);

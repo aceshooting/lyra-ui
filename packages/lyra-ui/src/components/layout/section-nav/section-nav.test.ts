@@ -513,3 +513,33 @@ it('keeps Highlight fill and HighlightText foreground on hovered current links u
     await setForcedColors('none');
   }
 });
+
+for (const name of ['getRootNode', 'contains', 'getBoundingClientRect', 'querySelectorAll', 'closest']) {
+  it(`links and jumps to the sections of a form with a control named ${name}`, async () => {
+    const page = await fixture<HTMLElement>(html`<div><lr-section-nav for="survey"></lr-section-nav>
+      <form id="survey"><input name=${name} aria-label="Field"><section id="profile" aria-label="Profile">Text</section></form></div>`);
+    const root = page.querySelector('lr-section-nav')!.shadowRoot!;
+    expect([...root.querySelectorAll('a')].map(a => a.textContent)).to.deep.equal(['Profile']);
+    await waitUntil(() => root.querySelector('a[aria-current="location"]') !== null, 'the section is measured');
+    root.querySelector('a')!.click();
+    expect(document.activeElement?.id).to.equal('profile');
+  });
+}
+
+for (const attribute of ['hidden', 'inert']) {
+  it(`follows ${attribute} on an element around the container, and a move out of it`, async () => {
+    const page = await fixture<HTMLElement>(html`<div><lr-section-nav for="topics"></lr-section-nav>
+      <div class="wrapper"><article id="topics"><section id="a" aria-label="A"></section></article></div></div>`);
+    const wrapper = page.querySelector('.wrapper')!;
+    const count = () => page.querySelector('lr-section-nav')!.shadowRoot!.querySelectorAll('a').length;
+    expect(count()).to.equal(1);
+    wrapper.toggleAttribute(attribute, true);
+    await waitUntil(() => count() === 0, 'the link leaves');
+    wrapper.toggleAttribute(attribute, false);
+    await waitUntil(() => count() === 1, 'the link returns');
+    wrapper.toggleAttribute(attribute, true);
+    await waitUntil(() => count() === 0, 'the link leaves again');
+    page.append(page.querySelector('#topics')!);
+    await waitUntil(() => count() === 1, 'the moved container is read again');
+  });
+}

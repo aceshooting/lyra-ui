@@ -116,8 +116,9 @@ Two things deliberately **survive** the reset, matching native semantics:
   restores the user's edits, not the component's configuration.
 
 The reset **emits nothing**: like a native control, it is the form's edit rather than the user's, so
-no `input`/`change`/`lr-input`/`lr-change` fires. Read `start`/`end` in a `reset` listener on the
-form if you need to react. There is deliberately no `formStateRestoreCallback()` beside it — this
+no `input`/`change`/`lr-input`/`lr-change` fires. The form's `reset` event comes before the values are
+restored, so read `start`/`end` after `form.reset()` returns, or in a `setTimeout()` from a `reset`
+listener. There is deliberately no `formStateRestoreCallback()` beside it — this
 control never calls `setFormValue()`, so the browser has no serialized state to hand back for
 autofill or back/forward restore.
 
@@ -161,9 +162,9 @@ The three selected-preset properties exist because the active preset is marked w
 `::part(preset-button)[data-active]` is **invalid CSS** — an attribute selector cannot follow
 `::part()`.
 
-They are written as **inline `var()` fallbacks at the point of use, never declared on `:host`** —
+All preset paint properties are read **on the button itself, never declared on `:host`** —
 deliberately, because a `:host` declaration would shadow any value an ancestor set. Setting one on
-any ancestor of the `<lr-time-range>` therefore reaches it. (The same technique is used for
+any ancestor of the `<lr-time-range>`, or with `::part(preset-button)`, therefore reaches it. (The same technique is used for
 `lr-emoji-picker`'s `--lr-emoji-picker-active-bg`.)
 
 **Optional peer deps:** none.

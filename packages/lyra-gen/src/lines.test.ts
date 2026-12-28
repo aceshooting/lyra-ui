@@ -325,3 +325,16 @@ test('a line that breaks the grammar is refused with its code and never becomes 
   assert.deepEqual(parser.push(`${LINES_HEADER} l 1\n`), { status: 'incomplete', diagnostics: [] }, 'a header alone has nothing to show');
   assert.equal(parser.push('text#a | Hi\n').partial?.view.root.id, 'a');
 });
+
+test('encoding refuses a view that no Lines reader accepts, and keeps one at the limit', () => {
+  const text = (id: string, value = 'x'): LyraGenNode => ({ id, type: 'text', text: value });
+  const nested = (levels: number): LyraGenNode => Array.from({ length: levels - 1 }).reduce<LyraGenNode>((child, _, index) => ({ id: `s${index}`, type: 'stack', children: [child] }), text('leaf'));
+  const wide = (count: number): LyraGenNode => ({ id: 'root', type: 'stack', children: Array.from({ length: count - 1 }, (_, index) => text(`t${index}`)) });
+  const long = (length: number): LyraGenNode => text('a', 'x'.repeat(length - 'text#a | '.length));
+  for (const [at, over] of [[nested(32), nested(33)], [wide(1000), wide(1001)], [long(65536), long(65537)]] as const) {
+    assert.equal(parseLines(encoded(viewOf(at)), catalog, context).ok, true);
+    assert.deepEqual(codes(encodeLines(viewOf(over), catalog)), ['lines.encode.limit']);
+  }
+  const bytes: LyraGenNode = { id: 'root', type: 'stack', children: Array.from({ length: 5 }, (_, index) => ({ ...long(60000), id: `t${index}` })) };
+  assert.deepEqual(codes(encodeLines(viewOf(bytes), catalog)), ['lines.encode.limit']);
+});

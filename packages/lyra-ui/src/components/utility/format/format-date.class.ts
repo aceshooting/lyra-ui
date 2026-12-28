@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { readServerTime, type ServerTime } from './server-time.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -46,30 +46,30 @@ export class LyraFormatDate extends LyraElement {
   /** Construction-time instant by default. Removing the date attribute restores that instant. */
   @property({ converter: dateSourceConverter, useDefault: true }) date: string | number | Date = new Date();
   /** Weekday style: `'narrow'`, `'short'` or `'long'`. Ignored when `date-style` or `time-style` is set. */
-  @property() weekday?: LyraFormatDateText;
+  @property({ converter: optionalStringConverter }) weekday?: LyraFormatDateText;
   /** Era style: `'narrow'`, `'short'` or `'long'`. Ignored when `date-style` or `time-style` is set. */
-  @property() era?: LyraFormatDateText;
+  @property({ converter: optionalStringConverter }) era?: LyraFormatDateText;
   /** Year style: `'numeric'` or `'2-digit'`. Ignored when `date-style` or `time-style` is set. */
-  @property() year?: LyraFormatDateNumeric;
+  @property({ converter: optionalStringConverter }) year?: LyraFormatDateNumeric;
   /** Month style: `'numeric'`, `'2-digit'`, `'narrow'`, `'short'` or `'long'`. Ignored when `date-style` or `time-style` is set. */
-  @property() month?: LyraFormatDateMonth;
+  @property({ converter: optionalStringConverter }) month?: LyraFormatDateMonth;
   /** Day style: `'numeric'` or `'2-digit'`. Ignored when `date-style` or `time-style` is set. */
-  @property() day?: LyraFormatDateNumeric;
+  @property({ converter: optionalStringConverter }) day?: LyraFormatDateNumeric;
   /** Hour style: `'numeric'` or `'2-digit'`. Ignored when `date-style` or `time-style` is set. */
-  @property() hour?: LyraFormatDateNumeric;
+  @property({ converter: optionalStringConverter }) hour?: LyraFormatDateNumeric;
   /** Minute style: `'numeric'` or `'2-digit'`. Ignored when `date-style` or `time-style` is set. */
-  @property() minute?: LyraFormatDateNumeric;
+  @property({ converter: optionalStringConverter }) minute?: LyraFormatDateNumeric;
   /** Second style: `'numeric'` or `'2-digit'`. Ignored when `date-style` or `time-style` is set. */
-  @property() second?: LyraFormatDateNumeric;
+  @property({ converter: optionalStringConverter }) second?: LyraFormatDateNumeric;
   /** Time-zone name style (attribute `time-zone-name`): `'short'` or `'long'`. Ignored when `date-style` or `time-style` is set. */
-  @property({ attribute: 'time-zone-name' })
+  @property({ attribute: 'time-zone-name', converter: optionalStringConverter })
   timeZoneName?: LyraFormatDateTimeZoneName;
   /** Preset date style (attribute `date-style`): `'full'`, `'long'`, `'medium'` or `'short'`. When set, it replaces the granular field options. */
-  @property({ attribute: 'date-style' }) dateStyle?: LyraFormatDateStyle;
+  @property({ attribute: 'date-style', converter: optionalStringConverter }) dateStyle?: LyraFormatDateStyle;
   /** Preset time style (attribute `time-style`): `'full'`, `'long'`, `'medium'` or `'short'`. When set, it replaces the granular field options. */
-  @property({ attribute: 'time-style' }) timeStyle?: LyraFormatDateStyle;
+  @property({ attribute: 'time-style', converter: optionalStringConverter }) timeStyle?: LyraFormatDateStyle;
   /** IANA time-zone name forwarded to `Intl.DateTimeFormat` (attribute `time-zone`). */
-  @property({ attribute: 'time-zone' })
+  @property({ attribute: 'time-zone', converter: optionalStringConverter })
   timeZone?: Intl.DateTimeFormatOptions['timeZone'];
   /** Hour cycle (attribute `hour-format`): `'auto'` (default) follows the locale, `'12'` forces a 12-hour clock, `'24'` a 24-hour clock. */
   @property({ attribute: 'hour-format', converter: declaredDefaultConverter('auto') }) hourFormat: LyraFormatDateHour = 'auto';

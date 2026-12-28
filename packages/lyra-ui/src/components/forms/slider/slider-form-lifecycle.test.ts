@@ -1,4 +1,5 @@
 // Focused native form lifecycle cases. Test bodies and titles were moved intact from the prior suite.
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { fixture, expect, html, elementUpdated } from "@open-wc/testing";
 import "../../lr-slider.js";
@@ -103,6 +104,39 @@ describe("mapped numeric and form contract", () => {
     el.maxValue = 10;
     expect(el.minValue).to.equal(10);
     expect(el.maxValue).to.equal(10);
+  });
+
+  it('keeps steps made during a pending range write, including a pushed handle', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-slider range name="window"></lr-slider></form>`);
+    const el = form.querySelector<LyraSlider>('lr-slider')!;
+    await el.updateComplete;
+    const check = async (min: number, max: number) => {
+      const verify = () => {
+        expect([el.minValue, el.maxValue]).to.deep.equal([min, max]);
+        expect(new FormData(form).getAll('window')).to.deep.equal([String(min), String(max)]);
+      };
+      verify();
+      await el.updateComplete;
+      verify();
+    };
+    el.minValue = 10;
+    el.stepUp();
+    await check(11, 50);
+    await focusByKeyboard(handles(el)[1]!);
+    el.maxValue = 20;
+    el.stepDown();
+    await check(11, 19);
+    el.maxValue = 11;
+    el.stepDown();
+    el.stepUp();
+    await check(10, 11);
+    el.maxValue = 5;
+    el.stepUp();
+    await check(5, 6);
+    el.minValue = -20;
+    el.stepUp();
+    el.min = -50;
+    await check(-20, 7);
   });
 
   it("implements silent stepUp/stepDown against the focused handle", async () => {

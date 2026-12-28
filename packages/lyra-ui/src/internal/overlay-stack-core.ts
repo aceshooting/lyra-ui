@@ -8,6 +8,7 @@ import {
   leaseInlineStyleProperty,
   type InlineStylePropertyLease,
 } from './style-property-lease.js';
+import { ownerDocumentOf } from './safe-dom-read.js';
 
 /**
  * The document's stack of open overlays: order, stacking index, Escape and native modals. It is all
@@ -51,8 +52,9 @@ export interface OverlayStackActivationOptions {
   auxiliaryRoots?: () => readonly HTMLElement[];
   onEscape: () => void;
   onBackdrop?: () => void;
-  /** The target may be passed to `markAvailable` when the caller has just found it focusable. */
-  preferredInitialFocus?: (markAvailable: (target: HTMLElement) => void) => HTMLElement | null;
+  /** Asked before `preferredInitialFocus`, for a target that the caller has just found focusable. */
+  availableInitialFocus?: () => HTMLElement | null;
+  preferredInitialFocus?: () => HTMLElement | null;
   beforeInitialFocus?: () => boolean;
   restoreFocusTo?: OverlayStackRestoreFocusTarget;
   onTab?: () => void;
@@ -88,8 +90,12 @@ export interface OverlayEntry {
   stackOrder: number;
   state: OverlayDocumentState;
   stackStyleLease?: InlineStylePropertyLease;
+  /** Kept for the current task only: a theme can change an inherited base at any time. */
   cachedStackBase?: number;
   cachedStackBaseInline?: string;
+  /** Kept while registered: an enclosing host that opens later leases an index that already counts
+   *  this entry, so reading it again would raise both at every stack change. */
+  inheritedStackBase?: number;
   lastStackIndex?: string;
   deferredResourceRelease?: OverlayResourceRelease;
   handle: PassiveOverlayHandle;
@@ -258,13 +264,26 @@ function resolveEntryStackBase(entry: OverlayEntry, doc: Document): number {
   if (entry.cachedStackBase !== undefined && entry.cachedStackBaseInline === inline) {
     return entry.cachedStackBase;
   }
-  const base = resolveStackBase(entry.options.host, doc);
+  const base = resolveStackBase(entry, doc);
   entry.cachedStackBase = base;
   entry.cachedStackBaseInline = inline;
+  queueMicrotask(() => { entry.cachedStackBase = undefined; });
   return base;
 }
 
-function resolveStackBase(host: HTMLElement, doc: Document): number {
+/** The index of an overlay around `host`, which counts when no explicit base is set. */
+function inheritedStackIndex(host: HTMLElement): number {
+  const parent = flattenedParentElement(host);
+  const inherited = parent && ownerDocumentOf(parent)?.defaultView
+    ?.getComputedStyle(parent)
+    .getPropertyValue(STACK_PROPERTY)
+    .trim();
+  const parsed = inherited ? Number(inherited) : NaN;
+  return Number.isFinite(parsed) ? Math.max(STACK_BASE, Math.trunc(parsed)) : STACK_BASE;
+}
+
+function resolveStackBase(entry: OverlayEntry, doc: Document): number {
+  const { host } = entry.options;
   const view = doc.defaultView;
   if (!view) return STACK_BASE;
   try {
@@ -275,19 +294,8 @@ function resolveStackBase(host: HTMLElement, doc: Document): number {
       const parsed = Number(raw);
       return Number.isFinite(parsed) ? Math.trunc(parsed) : STACK_BASE;
     }
-    // Respect an enclosing non-managed overlay's inherited stack index when no explicit base is set.
-    const parent = host.isConnected ? flattenedParentElement(host) : null;
-    if (parent) {
-      const inherited = parent.ownerDocument.defaultView
-        ?.getComputedStyle(parent)
-        .getPropertyValue(STACK_PROPERTY)
-        .trim();
-      if (inherited) {
-        const parsed = Number(inherited);
-        if (Number.isFinite(parsed)) return Math.max(STACK_BASE, Math.trunc(parsed));
-      }
-    }
-    return STACK_BASE;
+    if (!host.isConnected) return STACK_BASE;
+    return entry.inheritedStackBase ??= inheritedStackIndex(host);
   } catch {
     return STACK_BASE;
   }
@@ -397,6 +405,7 @@ function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boo
   entry.wasTopmostOnSuspend = wasTopmost;
   entry.cachedStackBase = undefined;
   entry.cachedStackBaseInline = undefined;
+  entry.inheritedStackBase = undefined;
   entry.lastStackIndex = undefined;
   readStackBases(state, state.stack);
   state.flushDepth += 1;

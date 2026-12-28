@@ -1197,7 +1197,9 @@ export function migrateText(original, contract, options = {}) {
   // CSS changes are limited to rules whose selector names the mapped upstream component.
   // A selector starts at a rule boundary; trying every later character too would be quadratic.
   const cssRule = /(?<=^|[{}])(?<selector>[^{}]+)\{(?<body>[^{}]*)\}/g;
+  const standardTags = [...contract.mappings.values()].every(({ upstreamTag }) => /^(?:wa|sl)-[a-z0-9-]+$/.test(upstreamTag));
   for (const match of original.matchAll(cssRule)) {
+    if (standardTags && !/(?:wa|sl)-/.test(match.groups.selector)) continue;
     // The selector text may start with a comment, so the opening brace decides whether the rule is live.
     const openBrace = match.index + match.groups.selector.length;
     if (insideRanges(openBrace, ignoredRanges)) continue;

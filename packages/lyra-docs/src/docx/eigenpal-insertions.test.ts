@@ -9,6 +9,8 @@ type Scope = { kind: 'body' } | { kind: 'headerFooter'; rId: string };
 /** A document of plain paragraphs whose paste, like the engine's, inserts at the selection and leaves the caret behind it. */
 function model(...lines: string[]) {
   const text = new Map(lines.map((line, index) => [`p${index}`, line]));
+  /** Like the engine's, an element stays the same object until its text changes. */
+  let elements: { id: string; kind: string; text: string; children: never[] }[] = [];
   let anchor: Position = { paragraphId: 'p0', offset: lines[0]!.length }, head = anchor, revision = 0, next = lines.length;
   let scope: Scope = { kind: 'body' }, cells: object | null = null;
   const state = { quiet: true, alive: true, readable: true, silent: 0, pasted: [] as (string | null)[], cellSelections: [] as object[],
@@ -30,7 +32,10 @@ function model(...lines: string[]) {
   };
   const select = (from: Position, to = from) => { anchor = from; head = to; cells = null; };
   const surface = {
-    session: { packageRevision: () => revision, part: () => ({}) },
+    session: { packageRevision: () => revision, part: () => {
+      elements = [...text].map(([id, line]) => elements.find(element => element.id === id && element.text === line) ?? { id, kind: 'paragraph', text: line, children: [] });
+      return { root: { id: 'body', kind: 'body', children: elements } };
+    } },
     flushPendingInput() {},
     activeScope: () => scope,
     setActiveScope(value: Scope) { scope = value; return true; },
@@ -127,6 +132,55 @@ test('a selection across paragraphs is given up when one of them changes', async
   content.resolve('-');
   await m.settled();
   assert.equal(m.text(), 'a-b|cd!');
+});
+
+test('a selection across paragraphs is replaced only while everything in it is unchanged', async () => {
+  const at = (paragraph: number, offset: number): Position => ({ paragraphId: `p${paragraph}`, offset });
+  for (const [name, typed, expected] of [['between its ends', at(1, 1), 'aXb|cKEEPd|ef|gh'], ['after it', at(3, 1), 'aXf|gKEEPh']] as const) for (const backwards of [false, true]) {
+    const m = model('ab', 'cd', 'ef', 'gh'), content = checked();
+    // The model replaces from the first position to the second, so only the unchanged forward selection is replaced here.
+    if (backwards && name === 'after it') continue;
+    if (backwards) m.select(at(2, 1), at(0, 1)); else m.select(at(0, 1), at(2, 1));
+    m.insertions.add('', content.promise);
+    m.select(typed);
+    m.replace('KEEP');
+    content.resolve('X');
+    await m.settled();
+    assert.equal(m.text(), expected, `${name}, ${backwards}`);
+  }
+});
+
+test('content whose place is gone replaces nothing that is selected now', async () => {
+  const cells = { cellIds: ['p1'] };
+  for (const [name, act] of [
+    ['forwards', m => { m.select({ paragraphId: 'p1', offset: 0 }, { paragraphId: 'p1', offset: 4 }); }],
+    ['backwards', m => { m.select({ paragraphId: 'p1', offset: 4 }, { paragraphId: 'p1', offset: 0 }); }],
+    ['cells', m => { m.select({ paragraphId: 'p1', offset: 0 }); m.selectCells(cells); }],
+  ] satisfies [string, (m: ReturnType<typeof model>) => void][]) {
+    const m = model('doomed', 'KEEP'), content = checked();
+    m.insertions.add('', content.promise);
+    m.remove('p0');
+    act(m);
+    content.resolve('X');
+    await m.settled();
+    assert.deepEqual([m.text(), m.caret(), m.state.cellSelections],
+      ['XKEEP', { forwards: ['p1', 1, 5], backwards: ['p1', 5, 1], cells: ['p1', 1, 1] }[name], name === 'cells' ? [cells] : []], name);
+  }
+});
+
+test('an edit among equal characters moves the place by where it was made', async () => {
+  for (const [from, to, typed, expected] of [
+    [0, 0, 'a', 'aaXa'], [2, 2, 'a', 'aXaa'], [1, 1, 'a', 'aXaa'], [0, 1, '', 'Xa'], [1, 2, '', 'aX'], [0, 0, 'aa', 'aaaXa'],
+  ] as const) {
+    const m = model('aa'), content = checked();
+    m.select({ paragraphId: 'p0', offset: 1 });
+    m.insertions.add('', content.promise);
+    m.select({ paragraphId: 'p0', offset: from }, { paragraphId: 'p0', offset: to });
+    m.replace(typed);
+    content.resolve('X');
+    await m.settled();
+    assert.equal(m.text(), expected, `${from}-${to} ${typed}`);
+  }
 });
 
 test('content returns to the story and the cells it was put in, and the reader stays elsewhere', async () => {

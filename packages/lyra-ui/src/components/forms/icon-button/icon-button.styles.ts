@@ -1,6 +1,6 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
-import { disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { disabledAction, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 export const styles = css`
@@ -58,7 +58,7 @@ export const styles = css`
   [part~='button']:not(:disabled):not([aria-disabled='true']):active { ${iconActionActive} }
   [part~='button']:focus-visible { ${focusRing} }
   [part~='button']:disabled,
-  [part~='button'][aria-disabled='true'] { ${disabledControl} }
+  [part~='button'][aria-disabled='true'] { ${disabledAction} }
   /* Font-relative on purpose: an icon button has its own 1.25rem visual-glyph contract,
      independent of the button label font-size the nested component inherits, so the integration
      boundary uses the existing rem token. A consumer's inherited --lr-icon-size still wins on the

@@ -51,6 +51,18 @@ function finiteAggregateValue(value: unknown): number | undefined {
   return undefined;
 }
 
+/** Adds with a running correction, so rounding errors do not add up; not finite when a partial sum overflows. */
+function preciseSum(values: readonly number[]): number {
+  let total = 0;
+  let lost = 0;
+  for (const value of values) {
+    const next = total + value;
+    lost += Math.abs(total) >= Math.abs(value) ? (total - next) + value : (value - next) + total;
+    total = next;
+  }
+  return total + lost;
+}
+
 /** @internal Computes a column group aggregation over a bucket's rows and extracted column values. */
 export function aggregateValues<Row>(
   aggregation: DataGridAggregation<Row>,
@@ -65,15 +77,14 @@ export function aggregateValues<Row>(
   const numeric = defined.map(finiteAggregateValue).filter((value): value is number => value !== undefined);
   if (numeric.length === 0) return aggregation === 'extent' ? [] : undefined;
   if (aggregation === 'sum' || aggregation === 'mean') {
-    let scale = 0;
-    for (const value of numeric) scale = Math.max(scale, Math.abs(value));
-    let scaledTotal = 0;
-    if (scale > 0) {
-      for (const value of numeric) scaledTotal += value / scale;
+    const count = aggregation === 'sum' ? 1 : numeric.length;
+    let result = preciseSum(numeric) / count;
+    if (!Number.isFinite(result)) {
+      // Only the partial sums may be too large: add shares of the largest value instead.
+      let scale = 0;
+      for (const value of numeric) scale = Math.max(scale, Math.abs(value));
+      result = (preciseSum(numeric.map((value) => value / scale)) / count) * scale;
     }
-    const result = scale === 0 ? 0 : aggregation === 'sum'
-      ? scaledTotal * scale
-      : (scaledTotal / numeric.length) * scale;
     return Number.isFinite(result) ? result : undefined;
   }
   if (aggregation === 'median') {
@@ -162,8 +173,10 @@ export function renderGroupRow<Row>(
           cursor.row = rowPosition;
           cursor.column = 0;
         }}
-        @keydown=${(event: KeyboardEvent) =>
-          cells.onGridKeyDown(event, rowPosition, 0)}
+        @keydown=${(event: KeyboardEvent) => {
+          const position = cells.displayPositionOf(event.currentTarget as HTMLElement);
+          if (position >= 0) cells.onGridKeyDown(event, position, 0);
+        }}
       >
         ${host.selectionMode === 'multiple'
           // live-binding-exempt: liveBooleanProperty() provides live() semantics with SSR-safe bare-attribute serialization

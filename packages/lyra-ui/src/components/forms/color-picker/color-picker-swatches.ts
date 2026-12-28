@@ -13,6 +13,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import {
   cssColor,
   formatColor,
+  hsva,
   parseColor,
   type LyraColorHsva,
 } from './color-core.js';
@@ -38,7 +39,9 @@ export interface LyraColorPickerSwatch {
 /** A palette entry with its colour parsed once, so rendering never re-parses it. */
 export interface ProjectedSwatch extends LyraColorPickerSwatch {
   readonly parsed: LyraColorHsva | null;
+  /** The paint value, and the opaque one for a picker without `opacity`. */
   readonly css: string;
+  readonly opaqueCss: string;
   readonly hexa: string;
 }
 
@@ -51,12 +54,20 @@ export function isSwatchUnavailable(entry: ProjectedSwatch): boolean {
   return entry.disabled === true || entry.parsed === null;
 }
 
+/** Whether `entry` is the color in use. Without `opacity` a pick is opaque, so alpha does not count. */
+export function swatchMatches(entry: ProjectedSwatch, color: LyraColorHsva, opacity: boolean): boolean {
+  return opacity
+    ? entry.hexa === formatColor(color, 'hexa')
+    : entry.hexa.slice(0, 7) === formatColor(color, 'hex');
+}
+
 function projectedSwatch(entry: LyraColorPickerSwatch, ownerDocument?: Document): ProjectedSwatch {
   const parsed = parseColor(entry.color, ownerDocument);
   return Object.freeze({
     ...entry,
     parsed,
     css: parsed ? cssColor(parsed) : '',
+    opaqueCss: parsed ? cssColor(hsva(parsed.h, parsed.s, parsed.v)) : '',
     hexa: parsed ? formatColor(parsed, 'hexa') : '',
   });
 }
@@ -150,6 +161,7 @@ export function resolveSwatchKeyTarget(
 export interface RenderSwatchesOptions {
   readonly entries: readonly ProjectedSwatch[];
   readonly currentColor: LyraColorHsva;
+  readonly opacity: boolean;
   readonly disabled: boolean;
   readonly readonly: boolean;
   readonly locale: string;
@@ -160,9 +172,8 @@ export interface RenderSwatchesOptions {
 }
 
 export function renderColorPickerSwatches(options: RenderSwatchesOptions): TemplateResult {
-  const { entries, currentColor, disabled, readonly, locale, strings, localize, onKeyDown, onClick } = options;
-  const current = formatColor(currentColor, 'hexa');
-  const selected = entries.findIndex((entry) => entry.parsed !== null && entry.hexa === current);
+  const { entries, currentColor, opacity, disabled, readonly, locale, strings, localize, onKeyDown, onClick } = options;
+  const selected = entries.findIndex((entry) => swatchMatches(entry, currentColor, opacity));
   const tabbable = selected >= 0 && !isSwatchUnavailable(entries[selected]!)
     ? selected
     : entries.findIndex((entry) => !isSwatchUnavailable(entry));
@@ -177,6 +188,7 @@ export function renderColorPickerSwatches(options: RenderSwatchesOptions): Templ
       entries,
       selected,
       tabbable,
+      opacity,
       disabled,
       readonly,
       locale,
@@ -198,7 +210,8 @@ export function renderColorPickerSwatches(options: RenderSwatchesOptions): Templ
           aria-label=${name}
           tabindex=${index === tabbable ? '0' : '-1'}
           ?disabled=${disabled || readonly || isSwatchUnavailable(entry)}
-          style=${styleMap(entry.parsed ? { '--lr-color-picker-swatch-color': entry.css } : {})}
+          ?data-unavailable=${isSwatchUnavailable(entry)}
+          style=${styleMap(entry.parsed ? { '--lr-color-picker-swatch-color': opacity ? entry.css : entry.opaqueCss } : {})}
         >${entry.icon == null ? nothing : renderInertPresentation(entry.icon, { part: 'swatch-icon' })}${
           index === selected ? html`<span part="swatch-check" aria-hidden="true">${checkIcon()}</span>` : nothing
         }</button>

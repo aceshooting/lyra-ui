@@ -7,6 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { chevronIcon } from '../../../internal/icons.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteRange } from '../../../internal/numbers.js';
@@ -238,7 +239,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
       horizontal &&
       scrollLeft !== 0 &&
       viewport.scrollWidth - viewport.clientWidth > 1 &&
-      this.effectiveDirection === 'rtl';
+      isRtl(viewport);
     const { atStart, atEnd } = scrollEdgePosition(viewport, horizontal, rtl);
     return {
       scrollStart: atStart,
@@ -310,7 +311,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
         ? Math.max(1, viewport.clientWidth * 0.8)
         : Math.max(1, viewport.clientHeight * 0.8);
     const physicalDirection =
-      horizontal && this.effectiveDirection === 'rtl' ? -direction : direction;
+      horizontal && isRtl(viewport) ? -direction : direction;
     // `auto` defers to the viewport's computed `scroll-behavior` (smooth by default, an author
     // `::part(viewport)` override otherwise); reduced motion, including an inherited
     // `data-lr-motion="reduce"`, scrolls instantly.
@@ -328,7 +329,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
     const behavior = motionScrollBehavior(this, 'auto');
     if (horizontal) {
       const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-      const rtl = this.effectiveDirection === 'rtl';
+      const rtl = isRtl(viewport);
       viewport.scrollTo({ left: edge === 'start' ? 0 : rtl ? -max : max, behavior });
     } else {
       viewport.scrollTo({ top: edge === 'start' ? 0 : viewport.scrollHeight, behavior });

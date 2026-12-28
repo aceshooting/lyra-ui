@@ -404,3 +404,27 @@ describe('lr-chart coalesced ring-buffer streaming', () => {
     }
   });
 });
+
+it('completes a zoom and labels new points after a bounded stream', async () => {
+  const labelled = new Set<string>();
+  const el = await fixture<LyraChart>(html`<lr-line-chart zoomable data-labels without-animation
+    .formatter=${(context: { value: number; surface: string; label?: string }) => {
+      if (context.surface === 'visual') labelled.add(String(context.label));
+      return String(context.value);
+    }}
+    .labels=${['a', 'b', 'c']} .datasets=${[{ label: 'CPU', data: [1, 2, 3] }]}></lr-line-chart>`);
+  await waitUntil(() => typeof (el.chart as { zoomScale?: unknown } | undefined)?.zoomScale === 'function' && labelled.has('c'),
+    'zoom and labels did not load', { timeout: 5000 });
+  el.appendData('d', [4], 3);
+  await waitUntil(() => labelled.has('d'), 'the appended point has no label');
+  await el.updateComplete;
+  const details: unknown[] = [];
+  el.addEventListener('lr-zoom', (event) => details.push((event as CustomEvent).detail));
+  const peer = el.chart as unknown as {
+    zoomScale(axis: string, range: { min: number; max: number }, mode: string): void;
+    options: { plugins: { zoom: { zoom: { onZoomComplete(context: { chart: unknown }): void } } } };
+  };
+  peer.zoomScale('x', { min: 1, max: 2 }, 'none');
+  peer.options.plugins.zoom.zoom.onZoomComplete({ chart: peer });
+  expect(details).to.deep.equal([{ zoomed: true, range: { startIndex: 1, endIndex: 2 } }]);
+});

@@ -836,3 +836,16 @@ it('returns a frozen empty list without mutating candidates or emitting when ran
   expect(freshChanges).to.equal(0);
   expect(child.hasAttribute('hidden') || child.hasAttribute('aria-hidden')).to.equal(false);
 });
+
+it('reports and announces a wrapping sequence in the order it is shown', async () => {
+  const el = await fixture<LyraRandomContent>(html`
+    <lr-random-content mode="sequence" items="2"><div id="w0">A</div><div id="w1">B</div><div id="w2">C</div></lr-random-content>
+  `);
+  const changes: string[][] = [];
+  el.addEventListener('lr-content-change', (event) => changes.push(event.detail.items.map((item) => item.id)));
+  const returned = el.randomize().map((item) => item.id);
+  expect(returned).to.deep.equal(['w0', 'w2']);
+  expect(changes).to.deep.equal([returned]);
+  expect(shownIds(el)).to.deep.equal(returned);
+  expect(el.randomize().map((item) => item.id), 'the sequence goes on after the last pick').to.deep.equal(['w1', 'w2']);
+});

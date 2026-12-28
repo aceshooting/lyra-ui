@@ -519,7 +519,7 @@ export const RichAsyncRows: Story = {
 /**
  * `<lr-option data>` is the light-DOM counterpart of an async row's own `data` field: an opaque
  * per-option payload, never rendered, reached by reference (never deep-cloned) through
- * `selectedRows` and the `input`/`change`/`lr-change` event details.
+ * `selectedRows` and the `lr-input`/`lr-change` event details.
  */
 export const OptionDataPayload: Story = {
   render: () => {
@@ -822,7 +822,7 @@ export const OptionAdornments: Story = {
 };
 
 export const MountedOptionSelection: Story = {
-  parameters: { docs: { description: { story: 'Mounted selected writes update the live value and submission immediately; reset restores Alpha. Switching to single selection exposes one selected row while keeping the multiple selection history. Composition keys remain with the filter. Source adornment edits and inert options update the popup presentation.' } } },
+  parameters: { docs: { description: { story: 'Mounted selected writes update the live value and submission in the next microtask, which the output awaits; reset restores Alpha. Switching to single selection exposes one selected row while keeping the multiple selection history. Composition keys remain with the filter. Source adornment edits and inert options update the popup presentation.' } } },
   render: () => {
     const control = (event: Event) => (event.currentTarget as HTMLElement).closest('form')!.querySelector('lr-combobox') as LyraCombobox;
     return html`
@@ -833,9 +833,13 @@ export const MountedOptionSelection: Story = {
           <lr-option value="b"><span slot="start">B</span>Beta</lr-option>
           <lr-option value="c" inert>Gamma</lr-option>
         </lr-combobox>
-        <button type="button" @click=${(event: Event) => {
-          const option = control(event).querySelectorAll('lr-option')[1]!;
+        <button type="button" @click=${async (event: Event) => {
+          const el = control(event);
+          const option = el.querySelectorAll('lr-option')[1]!;
           option.selected = !option.selected;
+          await Promise.resolve();
+          const form = el.closest('form')!;
+          form.querySelector('output')!.textContent = `Submitted: ${new FormData(form).getAll('choice').join(', ')}`;
         }}>Toggle Beta selection</button>
         <button type="button" @click=${(event: Event) => {
           const el = control(event);
@@ -846,6 +850,7 @@ export const MountedOptionSelection: Story = {
           badge.textContent = badge.textContent === 'B' ? 'Updated B' : 'B';
         }}>Update Beta adornment</button>
         <button type="reset">Reset selection</button>
+        <output></output>
       </form>
     `;
   },

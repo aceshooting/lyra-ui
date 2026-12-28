@@ -241,6 +241,30 @@ describe('declarative dialog and drawer actions', () => {
     expect(drawer.open).to.equal(false);
   });
 
+  it('opens and closes an overlay inside a closed shadow root, once', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = ['dialog', 'drawer'].map((kind) =>
+      `<button id="open-${kind}" data-${kind}="open the-${kind}">Open</button>
+       <lr-${kind} id="the-${kind}" label="Edit" style="${FAST}"><button id="close-${kind}" data-${kind}="close">Close</button></lr-${kind}>`).join('');
+    for (const kind of ['dialog', 'drawer']) {
+      const overlay = root.querySelector<LyraDialog>(`#the-${kind}`)!;
+      await overlay.updateComplete;
+      const events: string[] = [];
+      for (const name of ['lr-show', 'lr-close'] as const) overlay.addEventListener(name, () => events.push(name));
+      root.querySelector<HTMLElement>(`#open-${kind}`)!.click();
+      expect(overlay.open).to.equal(true);
+      await overlay.updateComplete;
+      root.querySelector<HTMLElement>(`#close-${kind}`)!.click();
+      expect(overlay.open).to.equal(false);
+      expect(events).to.deep.equal(['lr-show', 'lr-close']);
+    }
+    const cancel = (event: Event): void => event.preventDefault();
+    host.addEventListener('click', cancel);
+    root.querySelector<HTMLElement>('#open-dialog')!.click();
+    expect(root.querySelector<LyraDialog>('#the-dialog')!.open, 'a cancelled click does nothing').to.equal(false);
+  });
+
   it('installs one document listener for every overlay and removes it with the last one', async () => {
     const added: EventListenerOrEventListenerObject[] = [];
     const removed: EventListenerOrEventListenerObject[] = [];

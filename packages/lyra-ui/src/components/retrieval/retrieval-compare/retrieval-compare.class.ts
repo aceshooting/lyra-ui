@@ -34,7 +34,7 @@ import {
   retrievalSemanticRole,
   retrievalLabelOr,
 } from '../retrieval-semantic-owner.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -189,7 +189,7 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
   /** Fallback name for the comparison region. Omitting it falls back to a localized default; an
    *  explicit empty string clears it. A non-empty host `aria-label` makes the host the sole
    *  overall owner; an explicitly empty host label stays empty on the region. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens chunk-button padding; `m` (the default) and larger keep the full padding. A removed attribute or unsupported value reads and reflects as `m`.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';

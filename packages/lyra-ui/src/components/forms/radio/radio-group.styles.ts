@@ -58,6 +58,14 @@ export const groupStyles: CSSResultGroup = [
   :host(:disabled) [part="error"] {
     opacity: var(--lr-opacity-disabled);
   }
+  @media (forced-colors: active) {
+    :host(:disabled) [part~="label"],
+    :host(:disabled) [part~="hint"],
+    :host(:disabled) [part="error"] {
+      opacity: 1;
+      color: GrayText;
+    }
+  }
   [part="base"],
   [part="form-control"],
   [part~="label"],

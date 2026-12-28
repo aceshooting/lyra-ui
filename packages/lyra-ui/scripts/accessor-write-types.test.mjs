@@ -746,6 +746,13 @@ test('formAssociatedMixinMembersPlugin honors explicit reflect: false, attribute
 
         export class PlainInput extends FormAssociated(LyraElement) {}
 
+        export class Reflecting extends LyraElement {
+          static override properties = { quiet: { type: Boolean, reflect: true } };
+        }
+        export class Quiet extends Reflecting {
+          static override properties = { quiet: { type: Boolean, reflect: false } };
+        }
+
         export class Omitting extends FormAssociated(LyraElement, adapter, ['value', 'defaultValue']) {}
         `,
         ts.ScriptTarget.Latest,
@@ -775,6 +782,12 @@ test('formAssociatedMixinMembersPlugin honors explicit reflect: false, attribute
   const sameAttrDefault = sameAttr.members.find((m) => m.kind === 'field' && m.name === 'defaultValue');
   assert.equal(sameAttrDefault.attribute, 'value');
   assert.equal(sameAttrDefault.reflects, undefined, 'explicit reflect: false suppresses mixin reflection even on value attribute');
+
+  assert.deepEqual(
+    ['Reflecting', 'Quiet'].map((name) => decls.get(name).members.find((m) => m.name === 'quiet').reflects),
+    [true, undefined],
+    'a redeclaration with reflect: false does not inherit the reflection of its superclass',
+  );
 
   const attrFalse = decls.get('AttrFalse');
   const attrFalseDefault = attrFalse.members.find((m) => m.kind === 'field' && m.name === 'defaultValue');

@@ -18,7 +18,7 @@ export const DEFAULT_MAX_DEPTH = 3;
 /** Upper bound on visual nesting depth so extreme inputs cannot collapse layout width. */
 export const MAX_THREAD_DEPTH = 10;
 /** Maximum distinct reactions admitted per comment. */
-const MAX_REACTIONS_PER_COMMENT = 64;
+export const MAX_REACTIONS_PER_COMMENT = 64;
 
 /** A single reaction pill on a comment. */
 export interface LyraCommentReaction {
@@ -39,24 +39,25 @@ export interface LyraComment {
   readonly timestamp?: LyraTimestamp;
   readonly body: string;
   readonly edited?: boolean;
+  /** The first 64 are shown, with a notice when there are more. */
   readonly reactions?: readonly LyraCommentReaction[];
   readonly editable?: boolean;
   readonly deletable?: boolean;
 }
 
-/** Detail carried by `lr-comment-submit`. */
+/** Detail carried by `lr-comment-submit-request` and `lr-comment-submit`. */
 export interface LyraCommentSubmitDetail {
   readonly body: string;
   readonly parentId: string | null;
 }
 
-/** Detail carried by `lr-comment-edit`. */
+/** Detail carried by `lr-comment-edit-request` and `lr-comment-edit`. */
 export interface LyraCommentEditDetail {
   readonly commentId: string;
   readonly body: string;
 }
 
-/** Detail carried by `lr-comment-delete`. */
+/** Detail carried by `lr-comment-delete-request` and `lr-comment-delete`. */
 export interface LyraCommentDeleteDetail {
   readonly commentId: string;
 }
@@ -75,8 +76,11 @@ export interface LyraThreadResolveDetail {
 
 /** Typed event map for `<lr-comment-thread>`. */
 export interface LyraCommentThreadEventMap {
+  'lr-comment-submit-request': CustomEvent<LyraCommentSubmitDetail>;
   'lr-comment-submit': CustomEvent<LyraCommentSubmitDetail>;
+  'lr-comment-edit-request': CustomEvent<LyraCommentEditDetail>;
   'lr-comment-edit': CustomEvent<LyraCommentEditDetail>;
+  'lr-comment-delete-request': CustomEvent<LyraCommentDeleteDetail>;
   'lr-comment-delete': CustomEvent<LyraCommentDeleteDetail>;
   'lr-comment-react': CustomEvent<LyraCommentReactDetail>;
   'lr-thread-resolve-request': CustomEvent<LyraThreadResolveDetail>;
@@ -103,6 +107,8 @@ export interface NormalizedComment {
   readonly body: string;
   readonly edited: boolean;
   readonly reactions: readonly NormalizedCommentReaction[];
+  /** Whether the comment has more reactions than are read. */
+  readonly reactionsTruncated: boolean;
   readonly editable: boolean;
   readonly deletable: boolean;
 }
@@ -223,7 +229,10 @@ export function normalizeComments(
     const edited = readOwnDataValue(entry, 'edited') === true;
     const editable = readOwnDataValue(entry, 'editable') === true;
     const deletable = readOwnDataValue(entry, 'deletable') === true;
-    const reactions = normalizeReactions(readOwnDataValue(entry, 'reactions'));
+    const rawReactions = readOwnDataValue(entry, 'reactions');
+    const reactions = normalizeReactions(rawReactions);
+    const reactionsTruncated =
+      isRuntimeArray(rawReactions) && (readOwnArrayLength(rawReactions) ?? 0) > MAX_REACTIONS_PER_COMMENT;
 
     seenIds.add(rawId);
     output.push(Object.freeze({
@@ -237,6 +246,7 @@ export function normalizeComments(
       body: rawBody,
       edited,
       reactions,
+      reactionsTruncated,
       editable,
       deletable,
     }));

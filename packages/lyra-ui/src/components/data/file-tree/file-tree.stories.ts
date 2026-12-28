@@ -60,8 +60,8 @@ export const Narrow320: Story = {
   render: () => html`<div style="max-width:320px"><lr-file-tree .nodes=${nodes}></lr-file-tree></div>`,
 };
 
-/** `hasChildren` with no `children` array renders a placeholder row and fires `lr-load-children`
- *  on first expand; the host is expected to call `setChildren()` once the real listing arrives. */
+/** Expanding a directory with `hasChildren` and no `children` shows a busy spinner and fires
+ *  `lr-load-children`; it opens once the host calls `setChildren()`. */
 export const LazyLoading: Story = {
   render: () => {
     const el = document.createElement('lr-file-tree') as HTMLElement & {

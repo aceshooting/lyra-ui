@@ -3,6 +3,8 @@ const BUILDER_GROUPS = Object.freeze(['imported', 'motion', 'typography', 'shape
 export const BUILDER_ACCENTS = Object.freeze(['emerald', 'peridot', 'topaz', 'ruby', 'tourmaline', 'amethyst', 'aquamarine', 'sapphire', 'hematite']);
 const axes = { mode: ['light', 'dark', 'system', 'unset'], surface: ['solid', 'glass'], density: ['compact', 'comfortable', 'touch'] };
 const defaults = Object.freeze({ mode: 'light', surface: 'solid', density: 'comfortable', accent: null, accentBackground: null });
+/** Optional fields that `exportLyraStyle()` writes. The builder has no control for most of them and keeps them as they are. */
+const styleOptionKeys = ['contrast', 'motion', 'shape', 'elevation', 'typography', 'chartPalette', 'surfaceOpacity'];
 const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const freeze = value => {
   if (value && typeof value === 'object') {
@@ -13,6 +15,7 @@ const freeze = value => {
 };
 const issue = (code, path = '') => Object.assign(new TypeError(code), { code, path });
 const own = (object, key) => Object.hasOwn(object, key);
+const pick = (object, keys) => Object.fromEntries(keys.filter(key => own(object, key)).map(key => [key, object[key]]));
 const sameData = (left, right) => left === right || Boolean(left && right && typeof left === 'object' && typeof right === 'object' && Object.keys(left).length === Object.keys(right).length && Object.keys(left).every(key => own(right, key) && sameData(left[key], right[key])));
 function record(value, allowed, path = '') {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw issue('record', path);
@@ -58,6 +61,12 @@ export function createBuilderModel(contracts) {
     lyraPreferenceAttributes(value);
     return freeze({ ...value });
   }
+  function styleOptions(value) {
+    record(value, styleOptionKeys, 'options');
+    const normalized = parseLyraStyleRecord({ version: 2, ...value });
+    for (const key of Object.keys(value)) if (normalized[key] !== value[key]) throw issue('choice', key);
+    return freeze({ ...value });
+  }
   function color(value, path) {
     if (value === null) return null;
     if (typeof value === 'string') {
@@ -78,7 +87,7 @@ export function createBuilderModel(contracts) {
     return freeze(Object.fromEntries(Object.entries(value).map(([key, branch]) => [key, color(branch, `accent.${key}`)])));
   }
   function styleRecord(value, catalog) {
-    record(value, ['version', 'mode', 'look', 'density', 'treatment', 'accent', 'accentName', 'surface', 'tokens', 'overrides']);
+    record(value, ['version', 'mode', 'look', 'density', 'treatment', 'accent', 'accentName', 'surface', 'tokens', 'overrides', ...styleOptionKeys]);
     if (value.version !== 2) throw issue('version');
     for (const [field, name] of [['mode', 'mode'], ['density', 'density'], ['treatment', 'surface']]) {
       if (own(value, field) && !axes[name].includes(value[field])) throw issue('choice', field);
@@ -93,6 +102,7 @@ export function createBuilderModel(contracts) {
     if (own(value, 'overrides')) tokens(value.overrides);
     if (own(value, 'accent')) accent(value.accent);
     if (own(value, 'surface')) color(value.surface, 'surface');
+    styleOptions(pick(value, styleOptionKeys));
     return { kind: 'style-record', value: structuredClone(value), look: selected, normalized, storedLook };
   }
   function parseImport(text, kind, catalog) {
@@ -131,7 +141,11 @@ export function createBuilderModel(contracts) {
         }
         break;
       }
-      case 'preferences': next.preferences = preferences(command.value); break;
+      case 'preferences':
+        next.preferences = preferences(command.value);
+        // A record that carries these two keeps following the controls.
+        if (draft.options) next.options = styleOptions({ ...draft.options, ...pick(next.preferences, Object.keys(draft.options)) });
+        break;
       case 'group':
         if (!BUILDER_GROUPS.includes(command.group)) throw issue('group');
         next.groups[command.group] = tokens(command.tokens); break;
@@ -154,6 +168,9 @@ export function createBuilderModel(contracts) {
             accent: own(input.value, 'accent') ? input.value.accent : null, accentBackground: input.value.surface ?? null };
           next.accentName = input.value.accentName ?? null;
           next.groups = { ...next.groups, imported: tokens(input.value.overrides ?? {}) };
+          const options = styleOptions(pick(input.value, styleOptionKeys));
+          if (Object.keys(options).length) next.options = options;
+          next.preferences = preferences({ ...draft.preferences, ...pick(options, ['contrast', 'motion']) });
         } else throw issue('format');
         break;
       }
@@ -164,7 +181,7 @@ export function createBuilderModel(contracts) {
   const overrides = draft => Object.assign({}, ...BUILDER_GROUPS.map(group => draft.groups[group]));
   function validateDraft(value, catalog) {
     const required = ['look', 'runtime', 'axes', 'accentName', 'preferences', 'groups', 'revision'];
-    record(value, [...required, 'storedLook']);
+    record(value, [...required, 'storedLook', 'options']);
     if (required.some(key => !own(value, key))) throw issue('field');
     look(value.look);
     const installed = catalog.looks.find(item => item.id === value.look.id);
@@ -177,6 +194,7 @@ export function createBuilderModel(contracts) {
     if (value.accentName === null || value.axes.accent !== value.accentName) accent(value.axes.accent);
     color(value.axes.accentBackground, 'accentBackground');
     preferences(value.preferences);
+    if (own(value, 'options')) styleOptions(value.options);
     record(value.groups, BUILDER_GROUPS);
     for (const key of BUILDER_GROUPS) tokens(value.groups[key]);
     if (!Number.isSafeInteger(value.revision) || value.revision < 0) throw issue('range');
@@ -185,7 +203,9 @@ export function createBuilderModel(contracts) {
   function compose(draft) {
     const selectedAccent = draft.accentName ?? (typeof draft.axes.accent === 'string' && BUILDER_ACCENTS.includes(draft.axes.accent)
       ? { brand: draft.axes.accent } : draft.axes.accent);
-    return { ...draft.axes, ...(draft.axes.mode === 'unset' ? { mode: undefined } : {}),
+    // Contrast and motion are applied as preferences.
+    const { contrast: _contrast, motion: _motion, ...options } = draft.options ?? {};
+    return { ...options, ...draft.axes, ...(draft.axes.mode === 'unset' ? { mode: undefined } : {}),
       look: draft.runtime ? defineLyraLook(draft.look) : draft.look.id, accent: selectedAccent, overrides: overrides(draft) };
   }
   function exportDraft(draft, kind, id = 'my-look') {
@@ -203,7 +223,7 @@ export function createBuilderModel(contracts) {
     const record = { version: 2, mode: draft.axes.mode, look: draft.storedLook ?? draft.look.id, density: draft.axes.density,
       treatment: draft.axes.surface, accent: gemstones[draft.accentName]?.fill ?? draft.axes.accent, surface: draft.axes.accentBackground,
       ...(draft.accentName ? { accentName: draft.accentName } : {}), ...(draft.runtime ? { tokens: draft.look.tokens } : {}),
-      ...(Object.keys(overrides(draft)).length ? { overrides: overrides(draft) } : {}) };
+      ...(Object.keys(overrides(draft)).length ? { overrides: overrides(draft) } : {}), ...draft.options };
     let value;
     if (kind === 'look') value = merged;
     else if (kind === 'tokens') value = overrides(draft);

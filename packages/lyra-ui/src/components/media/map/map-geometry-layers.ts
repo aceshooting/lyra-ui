@@ -317,6 +317,7 @@ export function applyPointIcons(symbols: MapGeometryLayers, session: Session, ho
       'icon-allow-overlap': true, 'icon-ignore-placement': true,
     },
   });
+  paintPointIcons(symbols, session, host, sourceId, layer);
   if (icons.length === point.icons.length) applied.signature = signature;
 }
 

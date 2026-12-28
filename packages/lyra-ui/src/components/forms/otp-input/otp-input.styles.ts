@@ -179,8 +179,10 @@ export const styles: CSSResultGroup = [
     [part~='active'] {
       border-color: Highlight;
       outline-color: Highlight;
+      /* Inside: the scrolling row clips an outer outline. */
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
-    [part~='invalid'],
+    :host(:where(:not([appearance='contained']))) [part~='invalid']:where(:not([part~='active'])),
     :host([appearance='contained'][data-invalid]) [part~='segments'] {
       border-style: dashed;
       border-color: LinkText;

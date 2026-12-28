@@ -63,6 +63,29 @@ describe('tree changes during an operation', () => {
     expect(await authored.revealNode('One')).to.equal(false);
   });
 
+  for (const [form, data, focused, target] of [
+    ['nested', [...chain, { id: 'd', label: 'D' }], 'd', 'c'],
+    ['windowed', folders(20, 49), 'f1', 'f19-40'],
+  ] as const) {
+    it(`leaves focus on a row of a ${form} tree chosen while it reveals another`, async () => {
+      const tree = await mount([...data]);
+      expect(windowed(tree)).to.equal(form === 'windowed');
+      const revealed = tree.revealNode(target);
+      item(tree, focused)!.focus();
+      expect(await revealed).to.equal(false);
+      expect((document.activeElement as LyraTreeItem).nodeId).to.equal(focused);
+    });
+
+    it(`follows the last of two reveals in a ${form} tree`, async () => {
+      const tree = await mount([...data]);
+      const first = tree.revealNode(target);
+      const second = tree.revealNode(focused);
+      expect(await Promise.all([first, second])).to.deep.equal([false, true]);
+      await settled(tree);
+      expect((document.activeElement as LyraTreeItem).nodeId).to.equal(focused);
+    });
+  }
+
   it('reveals a node of a source by its key', async () => {
     const tree = await mount([], { treeSource: rowsSource() });
     await waitUntil(() => sourceRows(tree) === 3);
@@ -339,6 +362,36 @@ describe('rows of a windowed tree', () => {
     await settled(tree);
     const childSlot = item(tree, 'f0-0')!.assignedSlot;
     expect(childSlot?.hasAttribute('inert')).to.equal(false);
+  });
+
+  for (const [attribute, value] of [['inert', ''], ['aria-hidden', 'true'], ['hidden', '']] as const) {
+    it(`follows ${attribute} set on a branch only after it left the window`, async () => {
+      const tree = await mount(folders(20, 49, { expanded: true }));
+      const port = tree.parentElement!;
+      const f0 = item(tree, 'f0')!;
+      port.scrollTop = 600;
+      await twoFrames();
+      await settled(tree);
+      expect(f0.parentNode === null).to.equal(true);
+      expect(item(tree, 'f0-20')!.assignedSlot!.hasAttribute('inert')).to.equal(false);
+      f0.setAttribute(attribute, value);
+      await settled(tree);
+      const row = item(tree, 'f0-20');
+      if (attribute === 'hidden') expect(row === undefined).to.equal(true);
+      else expect(row!.assignedSlot!.getAttribute(attribute)).to.equal(value);
+    });
+  }
+
+  it('shows an icon of the tree that changed in place on mounted windowed rows', async () => {
+    const tree = await mount(folders(20));
+    const icon = Object.assign(document.createElement('i'), { slot: 'collapse-icon', textContent: 'closed' });
+    tree.append(icon);
+    await settled(tree);
+    const drawn = (): string => item(tree, 'f1')!.shadowRoot!.querySelector('[part="toggle"]')!.textContent!.trim();
+    expect(drawn()).to.equal('closed');
+    icon.textContent = 'shut';
+    await settled(tree);
+    expect(drawn()).to.equal('shut');
   });
 
   it('clears stale collapsed selection in single mode when another row becomes selected via property', async () => {

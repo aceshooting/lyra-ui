@@ -13,6 +13,7 @@ it('maps irregular timestamps without reordering or fabricating samples', () => 
   expect(index.locate(2000)?.upperIndex).to.equal(2);
   expect(index.instantAt(1)).to.equal(200);
   expect(createTimeIndex([]).locate(10)).to.equal(undefined);
+  expect(createTimeIndex([-8e15, 8e15 - 1]).locate(0)?.nearestIndex).to.equal(1);
 });
 
 it('rejects malformed timestamp identity without reading accessors or truncating', () => {

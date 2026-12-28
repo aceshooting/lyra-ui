@@ -83,8 +83,9 @@ valid dates by their instant, so `200 €` sorts before `1 000 €`.
 `unit` names it in its header (`Revenue (EUR)`). A `currencyKey` column keeps its plain label and is
 followed by a `Revenue (Unit)` column (the `unit` export heading) holding each row's effective code:
 the row's valid code, else the column `currency`, else empty, the same precedence as the display.
-When the `currencyKey` field is itself an exported column, that column already carries the codes and
-no companion column is added. A number column with an explicit
+When the `currencyKey` field is itself an exported column and holds the effective code of every row,
+no companion column is added. One missing or invalid code there brings the companion back, so each
+amount keeps its currency. A number column with an explicit
 `style` aligns at the inline end.
 
 Table columns also take an optional `wrap` of `wrap` or `nowrap` (the `lr-table` column `wrap`). A

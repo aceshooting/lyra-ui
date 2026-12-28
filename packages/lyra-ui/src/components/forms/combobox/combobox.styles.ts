@@ -57,11 +57,10 @@ export const styles: CSSResultGroup = [
       --_lr-combobox-fill: var(--lr-color-surface);
       --_lr-combobox-border-color: var(--lr-color-border);
       --_lr-combobox-text-color: inherit;
-      --_lr-form-control-focus-shadow: var(
-        --lr-form-control-focus-shadow,
-        var(--lr-combobox-trigger-shadow, none)
-      );
       --_lr-form-control-transition: var(--lr-form-control-transition, none);
+    }
+    [part~='tag'],
+    [part~='option'] {
       --_lr-unknown-value-border-style: var(--lr-combobox-unknown-value-border-style, dashed);
       --_lr-unknown-value-border-color: var(
         --lr-combobox-unknown-value-border-color,
@@ -159,6 +158,7 @@ export const styles: CSSResultGroup = [
       ${formControlFieldTransition}
     }
     [part='combobox']:focus-within {
+      --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, var(--lr-combobox-trigger-shadow, none));
       border-color: var(--lr-combobox-open-border-color, var(--lr-color-brand));
       outline: var(--lr-border-width-medium) solid transparent;
       ${formControlFocusHalo}
@@ -412,16 +412,6 @@ export const styles: CSSResultGroup = [
         background: Canvas;
         color: CanvasText;
         border-color: HighlightText;
-      }
-      [part='option'][aria-disabled='true'] {
-        background-color: Canvas;
-        border-color: transparent;
-        color: GrayText;
-        opacity: 1;
-      }
-      [part='option'][aria-disabled='true'][aria-selected='true'] {
-        outline: var(--lr-border-width-thin) solid GrayText;
-        outline-offset: calc(-1 * var(--lr-border-width-thin));
       }
       [part='option'][aria-disabled='true'] [part='option-badge'] {
         background: Canvas;

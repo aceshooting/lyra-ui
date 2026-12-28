@@ -244,7 +244,8 @@ export class MapDrawingController {
     this.#clear(keepMode || sticky);
     if (state) this.host.emitCancel(Object.freeze({ ...state, reason } satisfies LyraMapDrawingCancelDetail));
     if (sticky) this.sync();
-    else if (user && resume && this.host.element.drawingSticky) this.host.rearm(resume);
+    // A listener that armed another mode or opened another edit keeps it.
+    else if (user && resume && this.host.element.drawingSticky && !this.#session && this.host.element.drawMode === 'none') this.host.rearm(resume);
     return true;
   }
 
@@ -296,8 +297,9 @@ export class MapDrawingController {
       onEscape: () => {
         const origin = activeElementIn(element.shadowRoot);
         this.cancel('escape', false, element.drawMode);
-        // Escape removes every handle, so a focused one hands its focus to the map surface.
-        if (origin?.matches('[part="drawing-vertex"]') && !this.#session && activeElementIn(element.shadowRoot) === origin) {
+        // Escape removes every handle, so a focused one hands its focus to the map surface. A sticky
+        // mode has started a new drawing by now, which has no vertex yet.
+        if (origin?.matches('[part="drawing-vertex"]') && !this.#session?.snapshot().vertices.length && activeElementIn(element.shadowRoot) === origin) {
           host.map()?.getCanvas().focus({ preventScroll: true });
         }
       }, beforeInitialFocus: () => false,

@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import { lyraLookCss } from './look-css.js';
 import {
   applyLyraThemeBootstrapForTesting,
@@ -437,5 +438,103 @@ describe('theme pre-paint bootstrap (module functions, called directly)', () => 
     window.dispatchEvent(new Event('load'));
     expect(root.style.getPropertyValue('--_lr-surface-enabled')).to.equal('0');
     root.style.removeProperty('--_lr-surface-enabled');
+  });
+
+  it('hands its inline values over to a runtime that starts before theme.css', () => {
+    const root = document.documentElement;
+    const input = '--lr-theme-color-surface-default';
+    for (const run of [applyLyraThemeBootstrapForTesting, () => new Function(lyraThemeBootstrap)()]) {
+      clearRoot();
+      document.adoptedStyleSheets = [];
+      localStorage.setItem(KEY, JSON.stringify({ version: 2, mode: 'dark', overrides: { [input]: { light: '#f4f4f5', dark: '#111827' } } }));
+      run();
+      startLyraStyle();
+      expect(root.style.getPropertyValue(input)).to.equal('#111827');
+      document.adoptedStyleSheets = [...previousSheets, ...sheets];
+      window.dispatchEvent(new Event('load'));
+      expect(root.style.getPropertyValue(input)).to.include('var(--_lr-dark-on');
+      setLyraStyle({ overrides: null });
+      expect(root.style.getPropertyValue(input)).to.equal('');
+    }
+  });
+
+  it('keeps a per-mode spacing right when only the mode attribute changes', () => {
+    const root = document.documentElement;
+    const read = () => getComputedStyle(root).getPropertyValue('--lr-theme-space-m').trim();
+    const flip = (mode: string) => { root.setAttribute('data-lr-mode', mode); root.setAttribute('data-lr-theme', mode); return read(); };
+    for (const [pair, dark, light] of [
+      [{ light: '10px', dark: '20px' }, '20px', '10px'], [{ light: '10px' }, '10px', '10px'], [{ dark: '20px' }, '20px', '20px'],
+    ] as const) {
+      const choices: LyraStyleChoices = { mode: 'dark', density: 'comfortable', overrides: { '--lr-theme-space-m': pair } };
+      const record = storedRecord(choices);
+      for (const run of [() => { setLyraStyle(choices); }, applyLyraThemeBootstrapForTesting, () => new Function(lyraThemeBootstrap)()]) {
+        clearRoot();
+        localStorage.setItem(KEY, record);
+        run();
+        const px = (value: string) => { const probe = document.createElement('i'); probe.style.cssText = `position:absolute;width:${value}`; document.body.append(probe); const { width } = getComputedStyle(probe); probe.remove(); return width; };
+        expect([px(read()), px(flip('light')), px(flip('dark'))]).to.deep.equal([dark, light, dark]);
+      }
+    }
+  });
+
+  const bootstraps = [applyLyraThemeBootstrapForTesting, () => new Function(lyraThemeBootstrap)()];
+  const space = '--lr-theme-space-m';
+  const onRoot = (name: string) => document.documentElement.style.getPropertyValue(name);
+  const start = (record: object, run: () => void) => {
+    clearRoot();
+    document.adoptedStyleSheets = [];
+    localStorage.setItem(KEY, JSON.stringify({ version: 2, ...record }));
+    run();
+  };
+  const arrive = (target: EventTarget, type: string) => {
+    document.adoptedStyleSheets = [...previousSheets, ...sheets];
+    target.dispatchEvent(new Event(type));
+  };
+
+  it('keeps plain values without a mode when theme.css arrives after the bootstrap', () => {
+    // The runtime starts before any stylesheet is there.
+    expectDevWarning('lyra-style:resolver');
+    expectDevWarning('lyra-style:--_lr-density-installed:1');
+    const text = '--lr-theme-color-text-normal';
+    const record = { mode: 'unset', density: 'compact', overrides: { [text]: '#aaaaaa', [space]: '16px' } };
+    const read = () => [text, space].map(name => getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+    for (const run of bootstraps) {
+      for (const runtime of [false, true]) {
+        for (const [target, type] of [[document, 'DOMContentLoaded'], [window, 'load']] as const) {
+          start(record, run);
+          if (runtime) startLyraStyle();
+          expect(read(), 'before load').to.deep.equal(['#aaaaaa', '16px']);
+          arrive(target, type);
+          expect(read(), `after ${type}, runtime ${runtime}`).to.deep.equal(['#aaaaaa', '16px']);
+        }
+      }
+    }
+  });
+
+  it('follows a mode that the runtime set or cleared before theme.css arrived', () => {
+    for (const run of bootstraps) {
+      for (const [from, to] of [['unset', 'dark'], ['dark', 'unset']] as const) {
+        start({ mode: from, overrides: { [space]: '16px' } }, run);
+        startLyraStyle();
+        setLyraStyle({ mode: to });
+        arrive(window, 'load');
+        expect(onRoot(space).includes('var('), `${from} to ${to}`).to.equal(to === 'dark');
+      }
+    }
+  });
+
+  it('paints a pair with one branch in both modes before theme.css arrives', () => {
+    for (const run of [...bootstraps, () => { startLyraStyle(); }]) {
+      for (const mode of ['light', 'dark']) {
+        for (const pair of [{ light: '10px' }, { dark: '10px' }]) {
+          start({ mode, density: 'comfortable', overrides: { [space]: pair } }, run);
+          expect(onRoot(space), `${mode} ${JSON.stringify(pair)}`).to.equal('10px');
+        }
+        start({ mode, overrides: { [space]: { light: '10px', dark: '20px' } } }, run);
+        expect(onRoot(space), mode).to.equal(mode === 'light' ? '10px' : '20px');
+      }
+      start({ mode: 'unset', overrides: { [space]: { light: '10px' } } }, run);
+      expect(onRoot(space), 'without a mode').to.equal('');
+    }
   });
 });

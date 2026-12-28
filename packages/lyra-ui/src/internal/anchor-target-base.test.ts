@@ -26,6 +26,8 @@ class RegionTarget extends DocumentAnchorTargetBase(RegionTargetBase) {
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['region'];
   applied: LyraAnchor[] = [];
   allowRegion = true;
+  replaceSource(): void { this.cancelPendingAnchor(); }
+  moveOn(): void { this.yieldAnchor(); }
   setTiming(intervalMs: number, timeoutMs: number): void {
     this.anchorRetryIntervalMs = intervalMs;
     this.anchorTimeoutMs = timeoutMs;
@@ -162,6 +164,48 @@ describe('DocumentAnchorTargetBase', () => {
       expect((await result).detail.found).to.equal(true);
     } finally {
       el.remove();
+    }
+  });
+
+  it('keeps an anchor assigned to a viewer that leaves the page until the viewer is back', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-anchor-target-base-test-region></lr-anchor-target-base-test-region></div>`);
+    const el = wrapper.firstElementChild as RegionTarget;
+    const results: boolean[] = [];
+    el.addEventListener('lr-anchor-result', (event) => { results.push(event.detail.found); });
+    el.anchor = { kind: 'region', page: 1, rect: { x: 0, y: 0, width: 0.5, height: 0.5 } };
+    el.remove();
+    await el.updateComplete;
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    expect([el.applied.length, results.length]).to.deep.equal([0, 0]);
+    wrapper.append(el);
+    await waitUntil(() => results.length === 1, 'the jump runs after the reconnect');
+    el.remove();
+    wrapper.append(el);
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    expect([el.applied.length, results]).to.deep.equal([1, [true]]);
+  });
+
+  it('drops an anchor that waits for the page when something newer replaces it', async () => {
+    const anchor: LyraAnchor = { kind: 'region', page: 1, rect: { x: 0, y: 0, width: 0.5, height: 0.5 } };
+    const cases: [act: (el: RegionTarget) => void, results: boolean[], applied: number][] = [
+      [(el) => { el.replaceSource(); }, [], 0],
+      [(el) => { el.moveOn(); }, [false], 0],
+      [(el) => { el.anchor = null; }, [], 0],
+      [(el) => { el.replaceSource(); el.anchor = { ...anchor }; }, [true], 1],
+    ];
+    for (const [index, [act, expected, applied]] of cases.entries()) {
+      const wrapper = await fixture<HTMLDivElement>(html`<div><lr-anchor-target-base-test-region></lr-anchor-target-base-test-region></div>`);
+      const el = wrapper.firstElementChild as RegionTarget;
+      const results: boolean[] = [];
+      el.addEventListener('lr-anchor-result', (event) => { results.push(event.detail.found); });
+      el.remove();
+      el.anchor = anchor;
+      await el.updateComplete;
+      act(el);
+      await el.updateComplete;
+      wrapper.append(el);
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+      expect([el.applied.length, results], `case ${index}`).to.deep.equal([applied, expected]);
     }
   });
 

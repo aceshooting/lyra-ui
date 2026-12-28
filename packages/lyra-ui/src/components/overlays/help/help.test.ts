@@ -317,3 +317,59 @@ it('removes or restores the open attribute when the change is refused', async ()
   await el.hide();
   expect(el.hasAttribute('open')).to.equal(false);
 });
+
+describe('requests before the first render', () => {
+  const open = (setup: (el: LyraHelp) => void, act: (el: LyraHelp) => void): Promise<LyraHelp> =>
+    fixture<HTMLElement>(html`<div></div>`).then(async (host) => {
+      const el = document.createElement('lr-help') as LyraHelp;
+      el.textContent = 'Body';
+      setup(el);
+      host.append(el);
+      act(el);
+      await el.updateComplete;
+      await parts(el).popover.updateComplete;
+      await nextFrame();
+      return el;
+    });
+
+  it('run only the latest one, with its options', async () => {
+    const first = document.createElement('button');
+    document.body.append(first);
+    try {
+      const shown = await open(() => {}, (el) => { void el.show({ returnFocusTo: first }); void el.hide(); void el.show(); });
+      expect(shown.open).to.equal(true);
+      await shown.hide({ focusTrigger: true });
+      expect(document.activeElement === first, 'the target of the replaced call is not used').to.equal(false);
+    } finally { first.remove(); }
+    const popover = customElements.get('lr-popover')!.prototype as LyraPopover;
+    const { hide } = popover;
+    const options: unknown[] = [];
+    popover.hide = function (this: LyraPopover, value) { options.push(value); return hide.call(this, value); };
+    try {
+      const hidden = await open((el) => { el.open = true; }, (el) => { void el.hide({ focusTrigger: false }); void el.hide({ focusTrigger: true }); });
+      expect([hidden.open, options]).to.deep.equal([false, [{ focusTrigger: true }]]);
+    } finally { popover.hide = hide; }
+  });
+
+  it('drop a waiting show() when disabled is set, and settle every call', async () => {
+    const calls: Promise<void>[] = [];
+    const el = await open(() => {}, (help) => { calls.push(help.show(), help.show()); help.disabled = true; help.disabled = false; });
+    await Promise.all(calls);
+    expect(el.open).to.equal(false);
+    await el.show();
+    expect(el.open).to.equal(true);
+  });
+});
+
+for (const [calls, open] of [[1, true], [2, false], [3, true]] as const) {
+  it(`is ${open ? 'open' : 'closed'} after ${calls} toggle() calls before the first render`, async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-help') as LyraHelp;
+    el.textContent = 'Explanation.';
+    host.append(el);
+    await Promise.all(Array.from({ length: calls }, () => el.toggle()));
+    expect(el.open).to.equal(open);
+    await el.toggle();
+    expect(el.open).to.equal(!open);
+  });
+}

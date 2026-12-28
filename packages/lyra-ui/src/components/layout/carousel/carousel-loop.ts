@@ -34,6 +34,8 @@ const LOOP_CLONE_STRIPPED_ATTRIBUTES = [
   'aria-controls',
   'aria-describedby',
   'aria-labelledby',
+  // The carousel's own mark on a slide placed after the last one; the copy never moves.
+  'data-carousel-wrapped',
 ] as const;
 
 /**

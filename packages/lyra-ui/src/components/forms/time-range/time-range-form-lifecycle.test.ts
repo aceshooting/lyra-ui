@@ -633,6 +633,19 @@ describe("lr-time-range form reset", () => {
     expect(el.validationMessage).to.equal("Server says no");
   });
 
+  it('drops the keyboard commit when an input listener resets the form', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-time-range></lr-time-range></form>`);
+    const el = form.querySelector<LyraTimeRange>('lr-time-range')!;
+    await el.updateComplete;
+    const handle = el.shadowRoot!.querySelector('[part="handle-start"]')!;
+    const events: string[] = [];
+    for (const name of ['lr-input', 'change', 'lr-change']) el.addEventListener(name, () => events.push(name));
+    el.addEventListener('lr-input', () => form.reset(), { once: true });
+    for (const type of ['keydown', 'keyup']) handle.dispatchEvent(new KeyboardEvent(type, { key: 'ArrowRight', bubbles: true }));
+    expect(el.start).to.equal(0);
+    expect(events).to.deep.equal(['lr-input']);
+  });
+
   it("does not commit a pending keyboard step after the reset", async () => {
     const form = (await fixture(html`
       <form>

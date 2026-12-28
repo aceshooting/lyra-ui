@@ -83,7 +83,7 @@ export interface LyraEditableCommitDetail {
 export interface LyraEditableCancelDetail {
   /** The value from before the edit, which the control holds again. */
   readonly value: string;
-  /** The discarded text. It was never the value. */
+  /** The discarded text. It was never committed. */
   readonly draft: string;
 }
 
@@ -327,7 +327,8 @@ export class LyraEditable extends FormAssociated(LyraEditableBase) {
   /** Validation or guidance error text rendered below the control. */
   @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
-  /** Explicit host `aria-label` forwarded onto the active preview or editor control. */
+  /** Explicit host `aria-label`: names the editor, an empty preview button, or the group around a
+   *  preview button that shows a value. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   /** Forwarded to the internal editor's native `spellcheck` attribute. Defaults to `true`. */

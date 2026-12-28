@@ -31,7 +31,7 @@ export const pickerWebkitSearchResetStyles = css`
  * Shared Constructable Stylesheet for embedded picker filter rows (`[part='search']`,
  * `[part='search-icon']`, `[part='search-input']`, `[part='search-clear']`) used by
  * `lr-tree-select` and `lr-transfer-list`. Adopting sheets map their component-scoped clear hover
- * token onto `--_lr-picker-search-clear-hover-bg` on `:host`.
+ * token onto `--_lr-picker-search-clear-hover-bg` on `[part='search-clear']`.
  */
 export const pickerSearchBoxStyles = css`
   [part='search'] {

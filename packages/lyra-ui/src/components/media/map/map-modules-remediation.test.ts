@@ -127,7 +127,7 @@ describe('lazy image provider runtime failure', () => {
       const owner = await fixture<HTMLElement>(html`<div></div>`);
       const rejections: unknown[] = []; const onRejection = (event: PromiseRejectionEvent) => { rejections.push(event.reason); event.preventDefault(); };
       window.addEventListener('unhandledrejection', onRejection);
-      const context: MapImageProviderContext = { owner, ownedIds: () => new Set(), ownedUsage: () => ({ count: 0, encodedBytes: 0, decodedPixels: 0 }),
+      const context: MapImageProviderContext = { owner, ownedIds: () => new Set(), ownedUsage: () => ({ count: 0, encodedBytes: 0, decodedPixels: 0, backingPixels: 0 }),
         prepare: async () => { throw new Error('chunk unavailable'); } };
       const map = new ProviderMap(); let resolver: ((id: string) => Promise<void>) | undefined;
       if (!legacy) Object.assign(map, { setMissingStyleImageResolver: (value: typeof resolver) => { resolver = value; } });

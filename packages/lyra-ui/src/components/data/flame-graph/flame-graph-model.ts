@@ -213,6 +213,7 @@ export function buildFlameTree(data: unknown, limits?: FlameBuildLimits): FlameP
   let invalid = false;
   let collected = 0;
   let inspected = 0;
+  const authoredIds = new Set<string>();
   const activeAncestors = new WeakSet<object>();
 
   const parseNode = (raw: unknown, depth: number): DraftNode | null => {
@@ -329,6 +330,7 @@ export function buildFlameTree(data: unknown, limits?: FlameBuildLimits): FlameP
       ? Math.min(effectiveValue, explicitSelf)
       : Math.max(0, finiteNumber(effectiveValue - childSum, 0));
 
+    if (rawId !== undefined) authoredIds.add(rawId);
     return {
       rawId,
       name,
@@ -358,7 +360,7 @@ export function buildFlameTree(data: unknown, limits?: FlameBuildLimits): FlameP
 
   const allocateId = (preferred: string | undefined): string => {
     if (preferred !== undefined && !byId.has(preferred)) return preferred;
-    while (byId.has(`frame-${nextSyntheticId}`)) nextSyntheticId += 1;
+    while (authoredIds.has(`frame-${nextSyntheticId}`)) nextSyntheticId += 1;
     const synthetic = `frame-${nextSyntheticId}`;
     nextSyntheticId += 1;
     return synthetic;
@@ -451,10 +453,16 @@ export function buildFlameZoomView(
   focusedId: string | undefined,
   search: string,
 ): FlameZoomView {
-  const focusIndex = focusedId !== undefined && tree.byId.has(focusedId)
+  let focusIndex = focusedId !== undefined && tree.byId.has(focusedId)
     ? tree.byId.get(focusedId)!
     : tree.rootIndex;
-  const focusFrame = tree.frames[focusIndex]!;
+  // A positive child can round to a point at its parent's scale. Zoom to the nearest
+  // representable ancestor so painting, hit testing and navigation share a real interval.
+  let focusFrame = tree.frames[focusIndex]!;
+  while (focusFrame.end <= focusFrame.start && focusFrame.parentIndex !== -1) {
+    focusIndex = focusFrame.parentIndex;
+    focusFrame = tree.frames[focusIndex]!;
+  }
   const focusStart = focusFrame.start;
   const focusEnd = focusFrame.end;
   const focusSpan = Math.max(Number.MIN_VALUE, focusEnd - focusStart);
@@ -668,12 +676,12 @@ export function navigateFlameTree(
 
   if (key === 'Home') {
     const row = visibleRowFrames(tree, view, current.depth);
-    return row[0]!;
+    return row[0] ?? current.index;
   }
 
   if (key === 'End') {
     const row = visibleRowFrames(tree, view, current.depth);
-    return row[row.length - 1]!;
+    return row[row.length - 1] ?? current.index;
   }
 
   return null;

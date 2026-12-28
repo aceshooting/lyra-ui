@@ -656,6 +656,9 @@ function paintDataLayer(
   if (layer.label && layers.appliedGeoLabels.has(sourceId)) {
     const descriptor = layerRuntime().buildMapLabelLayer(`${sourceId}-label`, sourceId, layer.label, value => resolvedLayerColor(host, value, layer.tone));
     for (const [property, value] of Object.entries(descriptor['paint'] as Record<string, unknown>)) session.paint.setPaint(descriptor.id, property, value);
+    // The next update compares with the colors that are shown now.
+    const applied = JSON.parse(layers.appliedGeoLabels.get(sourceId)!) as Record<string, unknown>;
+    layers.appliedGeoLabels.set(sourceId, JSON.stringify({ ...applied, paint: descriptor['paint'] }));
   }
 }
 

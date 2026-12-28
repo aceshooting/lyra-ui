@@ -31,6 +31,11 @@ for (const [tag, type, replacement] of [
   });
 }
 
+it('stays silent about an event named like an Object member', async () => {
+  const warnings = await retired(() => document.createElement('lr-tour').addEventListener('constructor', () => {}));
+  expect(warnings).to.have.length(0);
+});
+
 it('knows every event the migration ledger lists as removed in this major', async () => {
   const ledger = (await import(new URL('../../scripts/fixtures/lyra-renames.json', import.meta.url).href) as {
     default: { profiles: { origin: string; retiredEvents: { tag: string; event: string; replacement: string }[] }[] };

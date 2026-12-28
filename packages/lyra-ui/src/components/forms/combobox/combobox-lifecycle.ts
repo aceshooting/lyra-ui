@@ -443,6 +443,7 @@ export class ComboboxLifecycleController {
   }
 
   afterMultipleChange(): void {
+    this.catalog.restoreFullDefault();
     this.catalog.reflectSelected();
     this.syncFormValue();
     this.validity.updateValidity();
@@ -596,8 +597,8 @@ export class ComboboxLifecycleController {
       else this.state.optionsObserved = true;
     });
     if (
-      !this.host.multiple &&
-      this.catalog.requested[0] === '' &&
+      // An empty value is selected only while an option offers it.
+      (this.host.multiple ? this.catalog.requested.includes('') : this.catalog.requested[0] === '') &&
       (changed.has('options') || changed.has('asyncRows') || changed.has('source'))
     ) {
       this.syncFormValue();
@@ -624,7 +625,7 @@ export class ComboboxLifecycleController {
     if (changed.has('open') && !this.openVetoed) {
       if (this.host.open && this.host.isConnected) {
         this.listbox.activate();
-        if (!this.isFirstUpdate) void this.settleTransition('lr-after-show');
+        void this.settleTransition('lr-after-show', this.isFirstUpdate);
         if (this.sourceController.refreshQueued) {
           this.sourceController.refreshQueued = false;
           this.runSource();
@@ -637,9 +638,9 @@ export class ComboboxLifecycleController {
         }
       } else if (!this.host.open) {
         this.listbox.close();
-        if (this.interactionBarred || this.minimumQueryCloseUnpainted) {
+        if (this.isFirstUpdate || this.interactionBarred || this.minimumQueryCloseUnpainted) {
           this.listbox.cancelTransition();
-        } else if (!this.isFirstUpdate) {
+        } else {
           void this.settleTransition('lr-after-hide');
         }
       } else {
@@ -859,8 +860,9 @@ export class ComboboxLifecycleController {
     if (listbox && row) revealRow(listbox, row);
   }
 
-  private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
+  private settleTransition(event: 'lr-after-show' | 'lr-after-hide', silent = false): Promise<void> {
     return this.listbox.settle(event, {
+      silent,
       waitForPosition: async (stale) => {
         while (this.host.open && !this.state.listboxPositioned) {
           const readiness = this.listbox.ready;

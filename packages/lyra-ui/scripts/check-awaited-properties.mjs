@@ -14,6 +14,7 @@ const TEST_CALLS = new Set(['it', 'test', 'specify', 'before', 'after', 'beforeE
 const SYNCHRONOUS_CALLERS = new Set(['describe', 'suite', 'context', 'forEach', 'some', 'every', 'filter', 'find']);
 // These return an array of promises, which only a joining call such as `Promise.all` waits for.
 const ARRAY_CALLERS = new Set(['map', 'flatMap']);
+const JOINING_CALLERS = new Set(['all', 'allSettled']);
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'coverage']);
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 const TRANSPARENT = new Set([
@@ -154,7 +155,7 @@ export function floatingProperties(file, source) {
       const tested = (parent.type === 'ConditionalExpression' && parent.test === node) || (parent.type === 'LogicalExpression' && parent.left === node);
       if (!chained && !passed && (tested || !TRANSPARENT.has(parent.type))) break;
       if (parent.type === 'ArrayExpression') inArray = true;
-      else if (parent.type === 'CallExpression' && parent.arguments.includes(node)) inArray = false;
+      else if (parent.type === 'CallExpression' && parent.arguments.includes(node) && JOINING_CALLERS.has(calledName(parent))) inArray = false;
     }
     findings.push({ origin, expression: node, owner: enclosingFunction(node), caller: arrayCaller });
     // The caller of a helper has to wait as well once the helper itself does.

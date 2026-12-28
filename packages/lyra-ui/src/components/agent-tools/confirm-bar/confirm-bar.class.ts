@@ -5,6 +5,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { statusErrorIcon, statusSuccessIcon } from '../../../internal/icons.js';
 import { property, query } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { renderDenyAction } from '../approval-action-buttons.js';
@@ -17,10 +18,13 @@ import {
   repairComposedFocus,
 } from '../../../internal/focus-navigation.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
+import { sameProposal, type ApprovalProposal } from '../../../internal/approval-args.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
 import { declaredDefaultConverter, literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
-import type { ButtonAppearance } from '../../forms/button/button.class.js';
+import type { ButtonAppearance, LyraButton } from '../../forms/button/button.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { styles } from './confirm-bar.styles.js';
 import {
   approvalAction,
@@ -275,16 +279,27 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   private _decision: ConfirmBarDecision = null;
   private _pending: ApprovalAction | null = null;
   private focusHandedOff = false;
+  /** The proposal the rendered buttons ask about. */
+  private shownProposal?: ApprovalProposal;
+  /** Counts replaced proposals. Each gets new buttons, so a press begun on the old ones ends nowhere. */
+  private proposalRevision = 0;
+  private restartFocus = false;
   private readonly approval = new ApprovalRequestController<ApprovalAction>(this, {
     tag: 'confirm-bar',
     pending: () => this.pendingAction,
     setPending: action => { this.pendingAction = action; },
     canRequest: () => !this.disabled && this.decision == null,
     stillOpen: () => this.decision == null,
+    unchanged: () => this.proposalUnchanged,
     onDecide: (action, sync) => {
       if (sync) {
         this.focusHandedOff = true;
         this.handOffDecidedFocus();
+        // Moving focus runs page code, which can replace the proposal too.
+        if (!this.proposalUnchanged) {
+          this.focusHandedOff = false;
+          return;
+        }
       }
       this.decision = action === 'approve' ? 'approved' : 'denied';
     },
@@ -403,14 +418,23 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   @query('[part="status"]') private statusEl?: HTMLElement;
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
 
+  private readonly announcements = new AnnouncementSinkController(this);
   private readonly shownArguments = new ApprovalArguments(
     this, 'confirm-bar', () => this.localize('toolTimelineLoadError'),
-    (message) => { this.liveRegion?.announce(message, { force: true }); },
+    (message) => { announceVia(this.liveRegion, this.announcements, message); },
   );
   private readonly slotPresence = new SlotPresenceController(this);
 
   private readonly headingId = nextId('confirm-bar-heading');
   private readonly approveDisabledReasonId = nextId('confirm-bar-approve-disabled-reason');
+
+  private get proposal(): ApprovalProposal {
+    return { identity: [this.toolName, this.heading], args: this.args };
+  }
+
+  private get proposalUnchanged(): boolean {
+    return this.shownProposal !== undefined && sameProposal(this.shownProposal, this.proposal);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -419,6 +443,11 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
       this.loadChildren();
       if (hasUndefined) this.requestUpdate();
     }
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
   }
 
   override disconnectedCallback(): void {
@@ -446,10 +475,15 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     if (
       this.hasUpdated &&
       this.decision == null &&
-      this.pendingAction != null &&
       (changed.has('toolName') || changed.has('heading') || changed.has('args'))
     ) {
-      this.pendingAction = null;
+      const held = this.pendingAction != null;
+      if (held) this.pendingAction = null;
+      if (!this.proposalUnchanged) {
+        this.proposalRevision += 1;
+        const focused = shadowFocusTarget(this)?.getAttribute('part');
+        this.restartFocus = focused === 'approve-button' || focused === 'deny-button' || (held && focused === 'status');
+      }
     }
     if (changed.has('pendingAction') && this.pendingAction != null && this.decision == null) {
       const focused = shadowFocusTarget(this);
@@ -573,6 +607,14 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     });
   }
 
+  /** The focused button belonged to the replaced question. Deny, the safe answer, takes the focus. */
+  private async focusReplacedQuestion(): Promise<void> {
+    const deny = this.renderRoot.querySelector<LyraButton>('[part="deny-button"]');
+    this.statusEl?.focus();
+    await deny?.updateComplete;
+    if (this.isConnected && shadowFocusTarget(this) === this.statusEl) focusFirstAvailable([deny, this.statusEl]);
+  }
+
   /** Resolves `returnFocusTo`, which may be a thunk, at the moment focus is actually handed over. */
   private resolvedReturnFocusTarget(): HTMLElement | null {
     const target = this.returnFocusTo;
@@ -601,11 +643,16 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.shownProposal = this.proposal;
     this.loadChildren();
+    if (this.restartFocus) {
+      this.restartFocus = false;
+      void this.focusReplacedQuestion();
+    }
     const decision = this.decision;
     if (changed.has('decision') && changed.get('decision') !== undefined && decision != null) {
       const key = decision === 'approved' ? 'confirmApprovedAnnounce' : 'confirmDeniedAnnounce';
-      this.liveRegion?.announce(this.localize(key), { force: true });
+      announceVia(this.liveRegion, this.announcements, this.localize(key));
       // A listener can remove the bar as soon as settlement fires.
       this.emit('lr-decision-settled', { decision });
     }
@@ -674,7 +721,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
           ><slot name="footer"></slot
           >${decided
             ? nothing
-            : html`${renderDenyAction({
+            : keyed(this.proposalRevision, html`${renderDenyAction({
                   label: this.localize('deny'), loading: this.pendingAction === 'deny',
                   disabled: this.disabled || this.pendingAction === 'approve',
                   appearance: this.denyAppearance,
@@ -692,7 +739,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
                   ?disabled=${this.disabled || this.approveDisabled || this.argumentsHidden || this.pendingAction === 'deny'}
                   exportparts="base:approve-button-base, button:approve-button-base, label:approve-button-label, start:approve-button-start, end:approve-button-end, spinner:approve-button-spinner"
                   @click=${() => this.decide('approved')}
-                >${this.localize('approve')}</lr-button>`
+                >${this.localize('approve')}</lr-button>`)
         }</div
         ><div
           part="approve-disabled-reason"

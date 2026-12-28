@@ -392,3 +392,27 @@ it('stacks slotted sibling cards on their own while the map has no legend', asyn
   expect(root.querySelector('[part="legend"]') === null).to.equal(true);
   expect(query(root, '[part="legend-stack"]').contains(root.querySelector('slot[name="legend-before"]'))).to.equal(true);
 });
+
+it('keeps the authored edges and height cap of the legend while picking is on', async () => {
+  const restore = installMapTestEnv();
+  try {
+    const { map, root } = await mountChrome(480, el => {
+      el.legend = Array.from({ length: 12 }, (_, index) => ({ color: '#16a34a', label: `Class ${index}`, pattern: 'solid' as const }));
+      el.legendClearance = 'none';
+      el.style.setProperty('--lr-map-legend-max-block-size', '64px');
+      el.style.setProperty('--lr-map-legend-inset-inline', '48px');
+    });
+    const legend = () => query(root, '[part="legend"]').getBoundingClientRect();
+    const before = legend();
+    expect(before.height).to.be.at.most(64.5);
+    map.pickMode = true;
+    await waitUntil(() => root.querySelector('[part="pick-controls"]') !== null, 'the pick bar is shown');
+    await map.updateComplete;
+    expect(legend().height).to.be.closeTo(before.height, 1);
+    expect(legend().left).to.be.closeTo(before.left, 1);
+    expect(legend().bottom).to.be.at.most(query(root, '[part="pick-controls"]').getBoundingClientRect().top + 0.5);
+  } finally {
+    fixtureCleanup();
+    restore();
+  }
+});

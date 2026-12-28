@@ -153,7 +153,7 @@ function buildRowPartNames(
 function renderHighlightedText(
   text: string,
   matcher: CompiledLogMatcher,
-  isActiveRow: boolean,
+  marksActive: boolean,
 ): TemplateResult | string {
   if (!matcher.active || !text) return text;
   const ranges = findTextMatches(text, matcher);
@@ -166,7 +166,7 @@ function renderHighlightedText(
     if (range.start > cursor) segments.push(text.slice(cursor, range.start));
     const piece = text.slice(range.start, range.end);
     segments.push(
-      html`<mark part=${isActiveRow && index === 0 ? 'match match-active' : 'match'}>${piece}</mark>`,
+      html`<mark part=${marksActive && index === 0 ? 'match match-active' : 'match'}>${piece}</mark>`,
     );
     cursor = range.end;
   }
@@ -352,6 +352,8 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
   const timestamp = ctx.timestampFormatter ? formatLogTimestamp(record, ctx.timestampFormatter) : '';
   const rowParts = buildRowPartNames(level, isSelected, isMatch, isActiveMatch, record.hasFields);
   const source = ctx.showSources ? record.source : undefined;
+  // The first match of the active row is the active one: in the source, else in the message.
+  const activeInSource = isActiveMatch && !!source && findTextMatches(source, ctx.matcher).length > 0;
   const id = (name: string): string => `${name}-${record.key}`;
   // The short facts name the row and the message describes it, so its text is not one long name.
   const facts = [timestamp && 'time', level && 'level', source && 'source', record.note && 'note'];
@@ -388,10 +390,10 @@ export function renderLogRow(ctx: LogViewerRowContext): TemplateResult {
             ${timestamp ? renderTimestamp(record, id('time'), timestamp) : nothing}
             ${level ? html`<span id=${id('level')} part=${badgeLevelPart(level)}>${ctx.levelLabel}</span>` : nothing}
             ${source
-              ? html`<span id=${id('source')} part="source" dir="auto">${renderHighlightedText(source, ctx.matcher, isActiveMatch)}</span>`
+              ? html`<span id=${id('source')} part="source" dir="auto">${renderHighlightedText(source, ctx.matcher, activeInSource)}</span>`
               : nothing}
             ${record.note ? html`<span id=${id('note')} part="note" dir="auto">${record.note}</span>` : nothing}
-            <span id=${id('message')} part="message" dir="auto">${renderHighlightedText(record.message, ctx.matcher, isActiveMatch)}</span>
+            <span id=${id('message')} part="message" dir="auto">${renderHighlightedText(record.message, ctx.matcher, isActiveMatch && !activeInSource)}</span>
           </div>
         </div>
         ${ctx.withoutCopy

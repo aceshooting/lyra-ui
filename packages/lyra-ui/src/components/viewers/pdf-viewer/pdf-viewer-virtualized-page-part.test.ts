@@ -671,13 +671,17 @@ describe("virtualized page part styling", () => {
       const inactive = marks.find(
         (mark) => !mark.getAttribute("part")!.includes("search-match-active")
       )!;
-      expect(getComputedStyle(inactive).backgroundColor).to.equal(
-        tokenColor(el, "--lr-color-warning-quiet")
-      );
+      // The layer lies over the page, so an opaque fill would hide the found word.
+      const opacity = (mark: HTMLElement): number =>
+        Number(/[,/]\s*([\d.]+)\)$/.exec(getComputedStyle(mark).backgroundColor)?.[1]);
+      expect(opacity(inactive)).to.be.closeTo(0.3, 0.01);
       expect(getComputedStyle(inactive).color).to.equal("rgba(0, 0, 0, 0)");
-      expect(getComputedStyle(active).backgroundColor).to.equal(
+      expect(opacity(active)).to.be.closeTo(0.45, 0.01);
+      expect(getComputedStyle(active).outlineStyle).to.equal("solid");
+      expect(getComputedStyle(active).outlineColor).to.equal(
         tokenColor(el, "--lr-color-warning")
       );
+      expect(getComputedStyle(inactive).outlineStyle).to.equal("none");
     } finally {
       restore();
     }

@@ -574,6 +574,31 @@ describe('portable style definitions', () => {
     expect(getLyraStyle().look).to.equal('shadcn');
   });
 
+  it('keeps further data fields of a definition and never runs an accessor', () => {
+    let reads = 0;
+    const input = Object.defineProperty({ id: 'sunrise', tokens: {}, name: 'Sunrise' }, 'extra', {
+      enumerable: true, get() { reads += 1; return 1; },
+    });
+    const look = defineLyraLook(input);
+    expect(look.name).to.equal('Sunrise');
+    expect(Object.keys(look)).to.have.members(['id', 'tokens', 'name']);
+    expect([Object.isFrozen(look), look.tokens === input.tokens, reads]).to.deep.equal([true, false, 0]);
+  });
+
+  it('switches between accent maps of one role each and announces every change', () => {
+    const changes: string[][] = [];
+    const listen = (event: WindowEventMap['lr-style-change']) => { changes.push([...event.detail.changed]); };
+    window.addEventListener('lr-style-change', listen);
+    try {
+      const pair = { brand: { light: '#123456', dark: '#abcdef' } };
+      for (const accent of [pair, { success: '#123456' }, pair]) setLyraStyle({ accent });
+    } finally {
+      window.removeEventListener('lr-style-change', listen);
+    }
+    expect(changes.length).to.equal(3);
+    for (const changed of changes) expect(changed).to.include('accent');
+  });
+
   it('rejects accessor inputs without executing them', () => {
     let reads = 0;
     const tokens = Object.defineProperty({}, '--lr-theme-color-focus', {

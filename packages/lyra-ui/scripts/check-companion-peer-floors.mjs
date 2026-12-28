@@ -25,6 +25,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
+import { resolveExportEntry } from './lib/package-exports.mjs';
 
 const defaultRepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const UI_DIRECTORY = 'packages/lyra-ui';
@@ -75,22 +76,14 @@ export function specifierSubpath(specifier, packageName) {
   return undefined;
 }
 
-/** Whether a package manifest's `exports` map exposes `subpath` (exact or single-`*` pattern keys). */
+/** Whether a package manifest's `exports` map exposes `subpath`; the most specific entry decides, and `null` closes it. */
 export function exportsSubpath(manifest, subpath) {
   const { exports } = manifest;
   if (exports === undefined) return true;
   if (exports === null) return false;
   const keys = typeof exports === 'object' && !Array.isArray(exports) ? Object.keys(exports) : [];
   if (!keys.some(key => key.startsWith('.'))) return subpath === '.';
-  if (Object.hasOwn(exports, subpath)) return exports[subpath] !== null;
-  return keys.some(key => {
-    const star = key.indexOf('*');
-    if (star < 0 || key.indexOf('*', star + 1) >= 0) return false;
-    const prefix = key.slice(0, star);
-    const suffix = key.slice(star + 1);
-    return subpath.length > prefix.length + suffix.length - 1 &&
-      subpath.startsWith(prefix) && subpath.endsWith(suffix) && exports[key] !== null;
-  });
+  return resolveExportEntry(exports, subpath) !== null;
 }
 
 /** Package names released by the pending changesets (frontmatter keys only), or only by those of one `level`. */

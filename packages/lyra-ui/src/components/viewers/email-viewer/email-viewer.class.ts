@@ -90,7 +90,6 @@ interface RecipientProjectionBudget {
   positions: number;
   /** Recipient-list positions dropped by the position ceiling. */
   omitted: number;
-  nodes: number;
   readonly seen: WeakSet<object>;
 }
 
@@ -149,9 +148,12 @@ function projectAddressList(
   )
     return [];
   const addresses: Address[] = [];
-  const count = Math.min(length.value, Math.max(0, MAX_EMAIL_RECIPIENT_POSITIONS - budget.positions));
-  budget.omitted += length.value - count;
-  for (let index = 0; index < count; index += 1) {
+  for (let index = 0; index < length.value; index += 1) {
+    // A preceding group may have used the remaining positions, including in an outer list.
+    if (budget.positions >= MAX_EMAIL_RECIPIENT_POSITIONS) {
+      budget.omitted += length.value - index;
+      break;
+    }
     budget.positions += 1;
     const descriptor = getOwnDataDescriptor(value, String(index));
     if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
@@ -170,13 +172,11 @@ function projectAddress(
 ): Address | undefined {
   if (
     depth > MAX_EMAIL_RECIPIENT_DEPTH
-    || budget.nodes >= MAX_EMAIL_RECIPIENT_POSITIONS
     || !isSafeRecord(value)
     || budget.seen.has(value)
   )
     return undefined;
   budget.seen.add(value);
-  budget.nodes += 1;
   const name = optionalOwnString(value, 'name');
   const address = optionalOwnString(value, 'address');
   const groupValue = optionalOwnValue(value, 'group');
@@ -256,7 +256,7 @@ function projectAttachments(value: unknown): readonly ParsedEmailAttachment[] {
  * independently recoverable so one malformed address or attachment cannot discard valid text. */
 function normalizeParsedEmail(value: unknown): NormalizedParsedEmail | null {
   if (!isSafeRecord(value)) return null;
-  const budget: RecipientProjectionBudget = { positions: 0, omitted: 0, nodes: 0, seen: new WeakSet() };
+  const budget: RecipientProjectionBudget = { positions: 0, omitted: 0, seen: new WeakSet() };
   const htmlValue = optionalOwnValue(value, 'html');
   const textValue = optionalOwnValue(value, 'text');
   const subjectValue = optionalOwnValue(value, 'subject');
@@ -265,7 +265,7 @@ function normalizeParsedEmail(value: unknown): NormalizedParsedEmail | null {
   const text = typeof textValue === 'string' ? textValue : undefined;
   const subject = typeof subjectValue === 'string' ? subjectValue : undefined;
   const date = typeof dateValue === 'string' ? dateValue : undefined;
-  const from = projectAddress(optionalOwnValue(value, 'from'), budget, 0);
+  const from = projectAddress(optionalOwnValue(value, 'from'), { positions: 0, omitted: 0, seen: new WeakSet() }, 0);
   const to = projectAddressList(optionalOwnValue(value, 'to'), budget, 0);
   return Object.freeze({
     ...(html === undefined ? {} : { html }),

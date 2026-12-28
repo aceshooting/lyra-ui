@@ -11,7 +11,7 @@ import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { tag } from '../../../internal/prefix.js';
-import { serverSlotOwner } from '../../../internal/server-ancestor.js';
+import { serverParentOwner } from '../../../internal/server-ancestor.js';
 import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -253,7 +253,7 @@ export class LyraAccordionItem extends LyraElement {
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (typeof Node === 'undefined') {
-      const owner = serverSlotOwner(this, tag('accordion')) as ServerAccordionOwner | null;
+      const owner = serverParentOwner(this, tag('accordion')) as ServerAccordionOwner | null;
       this.serverAccordion = owner;
       if (owner) {
         let tracker = serverAccordionRoving.get(owner);

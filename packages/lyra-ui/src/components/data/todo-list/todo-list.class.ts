@@ -201,22 +201,23 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
 
   override render() {
     const { items, remaining } = this.resolvedItems();
+    const truncation = publicCollectionTruncation(this, 'items');
+    const limit = truncation ? html`<p part="limit">${this.localize('treeLimit', undefined, {
+      count: this.formatLocaleNumber(truncation.retained),
+    })}</p>` : nothing;
     if (items.length === 0) {
-      return html`<div part="base"><div part="empty"><slot name="empty">${this.localize('todoListEmpty')}</slot></div></div>`;
+      return html`<div part="base"><div part="empty"><slot name="empty">${this.localize('todoListEmpty')}</slot></div></div>${limit}`;
     }
     const summary = this.localize('todoListSummary', undefined, {
       remaining: this.formatLocaleNumber(remaining),
       total: this.formatLocaleNumber(items.length),
     });
-    const truncation = publicCollectionTruncation(this, 'items');
     // The host name labels the disclosure group, so the control keeps its visible counts as its name.
     return html`<details part="base" .open=${liveBooleanProperty(this.open)} aria-label=${ifDefined(normalizeLabel(hostAriaLabel(this)))}
       @toggle=${this.onToggle}>
       <summary part="summary">${summary}</summary>
       <ol part="list" role="list">${items.map(item => this.renderItem(item))}</ol>
-    </details>${truncation ? html`<p part="limit">${this.localize('treeLimit', undefined, {
-      count: this.formatLocaleNumber(truncation.retained),
-    })}</p>` : nothing}`;
+    </details>${limit}`;
   }
 }
 

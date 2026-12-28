@@ -269,3 +269,23 @@ it('preserves cached merged map identity when unregistering an unknown language'
     unregisterCodeGrammar('zz-reg');
   }
 });
+
+for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
+  it(`${tag} highlights when an unrelated grammar is registered while its own loads`, async function () {
+    this.timeout(20_000);
+    let deliver: ((module: { default: typeof jsonGrammar }) => void) | undefined;
+    const loader = () => new Promise<{ default: typeof jsonGrammar }>((resolve) => { deliver = resolve; });
+    const el = document.createElement(tag);
+    Object.assign(el, { code: '{"a": 1}', language: 'json', [tag === 'lr-code-block' ? 'languageLoaders' : 'languages']: { json: loader } });
+    try {
+      (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+      await waitUntil(() => deliver !== undefined, 'loader started', SLOW);
+      registerCodeGrammar('zz-late', jsonGrammar);
+      deliver!({ default: jsonGrammar });
+      await waitUntil(() => highlighted(el), 'highlighted', SLOW);
+      expect(el.getAttribute('aria-busy')).to.not.equal('true');
+    } finally {
+      cleanup();
+    }
+  });
+}

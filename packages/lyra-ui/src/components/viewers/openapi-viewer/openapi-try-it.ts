@@ -44,7 +44,7 @@ export function formatHttpStatus(code: number, locale: string | undefined): stri
 export function checkJsonFields(form: HTMLFormElement, message: string): boolean {
   let first: HTMLTextAreaElement | undefined;
   for (const field of form.querySelectorAll<HTMLTextAreaElement>('textarea[data-json]')) {
-    if (isJsonField(field.value)) continue;
+    if ((!field.required || field.value.trim()) && isJsonField(field.value)) continue;
     field.setCustomValidity(message);
     first ??= field;
   }

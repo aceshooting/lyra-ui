@@ -6,6 +6,7 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-manager.js';
 import { ControlMapEngine, installWebgl2Stub, type FakeMapControl } from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
+import { loadedLayersControlModule } from './map-presentation.js';
 import { projectMapLayers } from './map-layers-control.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapLayerChangeDetail, type LyraMapLayersControlOptions } from '../../lr-map.js';
 
@@ -70,8 +71,8 @@ afterEach(() => {
   restoreWebgl2 = undefined;
 });
 
-async function mount(directory?: LyraMapLayersControlOptions): Promise<LyraMap> {
-  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+async function mount(directory?: LyraMapLayersControlOptions, parent?: ShadowRoot): Promise<LyraMap> {
+  const wrapper = parent ?? await fixture<HTMLDivElement>(html`<div></div>`);
   const map = document.createElement('lr-map');
   map.style.inlineSize = '320px';
   map.style.blockSize = '360px';
@@ -88,6 +89,30 @@ async function mount(directory?: LyraMapLayersControlOptions): Promise<LyraMap> 
   await map.updateComplete;
   return map;
 }
+
+it('fails controls readiness while the layers control cannot be loaded or installed, and tries again', async () => {
+  const map = await mount();
+  await map.whenControlsReady();
+  const outcome = () => map.whenControlsReady().then(() => 'ready', (error: Error) => error.name);
+  const assign = () => { map.controls = { attribution: false, layers: { ...layers } }; };
+  const { view } = map['session'], lazyPart = view.lazyPart.bind(view);
+  expect(loadedLayersControlModule() === undefined, 'the first test that needs the control').to.equal(true);
+  view.lazyPart = async <T>(name: string, work: Promise<T | undefined>) => { await work; return lazyPart<T>(name, Promise.resolve(undefined)); };
+  assign();
+  expect(await outcome()).to.equal('MapReadinessError');
+  view.lazyPart = lazyPart;
+  // The update that shows the failure has tried again already.
+  map.controls = { attribution: false };
+  await map.whenControlsReady();
+  const peer = map.map as unknown as CornerMap, add = peer.addControl.bind(peer);
+  peer.addControl = () => { throw new Error('refused'); };
+  assign();
+  expect(await outcome()).to.equal('MapReadinessError');
+  peer.addControl = add;
+  assign();
+  expect(await outcome()).to.equal('ready');
+  expect(map.shadowRoot!.querySelectorAll('[part="layers-control"]').length).to.equal(1);
+});
 
 it('uses native groups and emits a controlled choice only when the user changes a value', async () => {
   const map = await mount(layers);
@@ -244,6 +269,14 @@ it('renders standalone, multiple and independently disabled pickers with glyphs 
   const swatches = kinds!.querySelectorAll<HTMLElement>('.map-layers-swatch');
   expect(swatches.length).to.equal(1);
   expect(getComputedStyle(swatches[0]!).backgroundColor).to.equal('rgb(200, 0, 0)');
+  await setForcedColors('active');
+  try {
+    if (matchMedia('(forced-colors: active)').matches) {
+      expect(getComputedStyle(swatches[0]!).backgroundColor, 'the color key stays').to.equal('rgb(200, 0, 0)');
+    }
+  } finally {
+    await setForcedColors('none');
+  }
   expect(kinds!.querySelectorAll('svg').length).to.equal(0);
   await expect(map).to.be.accessible();
 
@@ -284,6 +317,33 @@ it('renders standalone, multiple and independently disabled pickers with glyphs 
   map.controls = { attribution: false, layers: settings(false, ['shop']) };
   await map.updateComplete;
   expect(kinds!.open).to.equal(false);
+});
+
+it('distinguishes choices from sibling presses through nested closed application roots', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+  const outer = wrapper.attachShadow({ mode: 'closed' });
+  const innerHost = document.createElement('div');
+  outer.append(innerHost);
+  const inner = innerHost.attachShadow({ mode: 'closed' });
+  const map = await mount(layers, inner);
+  const root = map.shadowRoot!;
+  const details = root.querySelector<HTMLDetailsElement>('[part="layers-control"] > details')!;
+  const press = (target: EventTarget) => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+  const innerSibling = document.createElement('button');
+  const outerSibling = document.createElement('button');
+  inner.append(innerSibling);
+  outer.append(outerSibling);
+  for (const outside of [innerSibling, outerSibling, inner.host, outer.host]) {
+    const opened = oneEvent(details, 'toggle');
+    details.open = true;
+    await opened;
+    press(root.querySelector('[part="layers-panel"] input')!);
+    expect(details.open).to.equal(true);
+    const closed = oneEvent(details, 'toggle');
+    press(outside);
+    expect(details.open).to.equal(false);
+    await closed;
+  }
 });
 
 it('closes the open control on a press outside it, but not inside it', async () => {

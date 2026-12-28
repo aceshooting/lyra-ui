@@ -17,6 +17,7 @@ import {
   falseDefaultSpellcheckConverter,
   normalizeAutocorrect,
   declaredDefaultConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
@@ -307,7 +308,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
 
   /** Placeholder displayed in the text input when no draft text is present. */
-  @property() placeholder?: string;
+  @property({ converter: optionalStringConverter }) placeholder?: string;
 
   /** Host `aria-label` forwarded to the internal combobox input. */
   @property({ attribute: 'aria-label', converter: declaredDefaultConverter('') }) accessibleLabel = '';

@@ -67,8 +67,8 @@ record is drawn simultaneously or that a global minimap is available. Source edi
 read-only; existing editing/drag mutation controls do not become provider write operations.
 
 `sourcePageNumber: number = 1` (`source-page-number`) is the child's one-based global record page;
-`sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500, and size changes reset page
-zero. Readonly `sourceTotal: number | null` is the exact active filtered node/edge record total,
+`sourcePageSize: number = 100` (`source-page-size`) normalizes to 1–500, and size changes reset to
+page 1. Readonly `sourceTotal: number | null` is the exact active filtered node/edge record total,
 distinct from the complete graph summary. It is null without an accepted current total, without a
 source, or for an invalid type catalog. The child retains at most 500 page records, diagram scenes
 of at most 500 nodes/1,000 edges, and at most 32 active/focused lookup reservations. Lookup for
@@ -260,7 +260,9 @@ described above, after clearing the toolbar query and hidden types.
 - Bubbling straight through from composed children, unmodified: `lr-node-activate`
   (`detail: { nodeId, x, y, z? }`, world coordinates with z in spatial/list views), `lr-edge-activate` (`detail: { sourceNodeId, targetNodeId, edgeId? }`), `lr-community-activate`
   (`detail: { communityId }`), `lr-node-expand` (`detail: { nodeId }`, from `lr-graph` and/or `lr-neighbor-list`),
-  `lr-relation-activate` (`detail: { relation, sourceNodeId?, targetNodeId?, occurrenceIndex }`, from `lr-path-strip`).
+  `lr-relation-activate` (`detail: { relation, sourceNodeId?, targetNodeId?, occurrenceIndex }`, from `lr-path-strip`),
+  `lr-node-enter` and `lr-node-leave` (`detail: { nodeId }`), `lr-edge-enter` and `lr-edge-leave`
+  (`detail: { sourceNodeId, targetNodeId, edgeId? }`), and `lr-viewport-change` (`detail: { zoom, x, y }`).
 - `lr-engine-fallback` (`detail: { from, to, reason }`) — forwarded from the graph when `engine="webgl"`
   steps down the fallback chain.
 - `lr-node-render-error` (`detail: LyraGraphNodeRenderErrorDetail { reason, nodeId? }`) — forwarded from the graph when a

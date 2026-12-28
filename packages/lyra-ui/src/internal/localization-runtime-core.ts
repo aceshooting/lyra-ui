@@ -65,6 +65,7 @@ interface LocaleRegistry {
   readonly hostContextCaches: WeakMap<Element, HostContextCache>;
   readonly listeners: Set<() => void>;
   readonly registryListeners: Set<() => void>;
+  deferredFailures?: WeakSet<unknown[]>;
   readonly hostLocaleListeners: Set<HostLocaleSubscription>;
   readonly hostLocaleFinalizer: FinalizationRegistry<HostLocaleSubscription>;
   readonly ownerDocumentsWithBrowsingContext: WeakSet<Document>;
@@ -448,12 +449,12 @@ export function safeMessageAt(source: unknown, key: string): LyraMessage | undef
   return snapshotMessage(readOwnDataValue(source, key));
 }
 
-/** Without an `operation`, a delivery inside another one: its errors are thrown as an array, which the outer one adds to its own. */
+/** Only deferred host delivery groups failures. Share the marker across copies using the same registry. */
 export function deliverLocaleListeners(
   groups: readonly (readonly (() => void)[])[],
   operation?: string,
 ): void {
-  let errors: unknown[] = [];
+  const errors: unknown[] = [];
   for (const group of groups) {
     // Each group arrives as a starting snapshot. Unsubscribing or subscribing during delivery does
     // not strand a listener that was eligible when the committed state change began.
@@ -461,12 +462,19 @@ export function deliverLocaleListeners(
       try {
         listener();
       } catch (error) {
-        errors = errors.concat(error);
+        if (peekLocaleRegistry()?.deferredFailures?.has(error as unknown[])) {
+          for (const failure of error as unknown[]) errors.push(failure);
+        } else {
+          errors.push(error);
+        }
       }
     }
   }
   if (errors.length > 0) {
-    if (!operation) throw errors;
+    if (!operation) {
+      (ensureLocaleRegistry().deferredFailures ??= new WeakSet()).add(errors);
+      throw errors;
+    }
     throw new AggregateError(
       errors,
       `${operation} committed, but ${errors.length} locale subscriber${

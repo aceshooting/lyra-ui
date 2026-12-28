@@ -17,6 +17,14 @@ describe('lr-tooltip full-width-trigger', () => {
     expect([width(full!), width(trigger), width(full!.querySelector('button')!)]).to.deep.equal([400, 400, 400]);
   });
 
+  it('stretches a trigger in the default slot', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      `<div style="inline-size: 400px"><lr-tooltip full-width-trigger content="Full title"><button>Card</button></lr-tooltip></div>`,
+    );
+    await wrapper.querySelector<LyraTooltip>('lr-tooltip')!.updateComplete;
+    expect(Math.round(wrapper.querySelector('button')!.getBoundingClientRect().width)).to.equal(400);
+  });
+
   it('reflects the property and lets a truncated block trigger ellipsize inside a grid column', async () => {
     const grid = await fixture<HTMLDivElement>(
       `<div style="display: grid; grid-template-columns: 160px 160px"><lr-tooltip content="A very long suggestion title that cannot fit"><div slot="trigger" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A very long suggestion title that cannot fit</div></lr-tooltip></div>`,

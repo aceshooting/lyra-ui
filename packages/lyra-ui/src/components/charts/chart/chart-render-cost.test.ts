@@ -127,6 +127,23 @@ describe('canvas color resolution', () => {
     expect(probes).to.equal(0);
   });
 
+  it('resolves a token color once per draw', async () => {
+    const scope = await fixture<HTMLElement>(html`<div></div>`);
+    const root = scope.attachShadow({ mode: 'open' });
+    const cache = new ChartTokenCache(scope);
+    for (const color of ['rgb(1, 2, 3)', 'rgb(4, 5, 6)']) {
+      scope.style.setProperty('--dot', color);
+      const resolved: string[] = [];
+      const probes = await countProbes(root, async () => {
+        cache.beginThemeDraw();
+        for (let index = 0; index < 50; index += 1) resolved.push(cache.resolve('var(--dot)', 'transparent'));
+        cache.rememberTheme();
+      });
+      expect(probes).to.be.lessThan(2);
+      expect(new Set(resolved)).to.deep.equal(new Set([color]));
+    }
+  });
+
   it('automatically refreshes array series, point and segment colors when their inherited variables change', async () => {
     const host = await fixture<HTMLElement>(html`<div style="--series-tint: rgb(10, 20, 30); --point-tint: rgb(40, 50, 60); --segment-tint: rgb(70, 80, 90)">
       <lr-line-chart without-animation without-legend .labels=${['A', 'B']}

@@ -81,14 +81,14 @@ describe('map declared attribution order', () => {
       expect([result.controls.has('attribution'), result.diagnostics.length]).to.deep.equal([false, 1]);
     }
   });
-  it('exports custom credits first in declared order and keeps the existing order when unset', async () => {
+  it('exports custom credits first in declared order and the shortest first when unset', async () => {
     const peer = { getStyle: () => ({ sources: { osm: { attribution: osm }, base: { attribution: tiles } } }), getSource: () => ({}) };
     const sanitizer = async () => ({ sanitize: (value: string) => value });
     const custom = normalizeMapControlOptions({ attribution: { customAttribution: ['Survey team', '© OpenStreetMap contributors'] } }).controls.get('attribution')!.attributionText;
     expect(await collectMapExportAttribution(peer, { document, current: () => true, customAttribution: custom, loadSanitizer: sanitizer, attributionOrder: 'declared' }))
       .to.equal(`Survey team | © OpenStreetMap contributors | ${tiles}`);
     expect(await collectMapExportAttribution(peer, { document, current: () => true, customAttribution: custom, loadSanitizer: sanitizer }))
-      .to.equal(`© OpenStreetMap contributors | ${tiles} | Survey team`);
+      .to.equal(`Survey team | ${tiles} | © OpenStreetMap contributors`);
   });
 });
 

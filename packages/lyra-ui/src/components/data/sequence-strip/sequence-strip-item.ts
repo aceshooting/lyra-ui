@@ -8,8 +8,8 @@ export interface SequenceStripItem {
    *  (falls back to the category's own `label`, or the localized unnamed-category label). */
   readonly label?: string;
   /**
-   * Marks this item non-actionable: `aria-disabled="true"` replaces the selected/active
-   * affordances of the cell that represents it, activating it (click, or Enter/Space while
+   * Marks this item non-actionable: the cell that represents it gets `aria-disabled="true"` and no
+   * hover or press styling, but still shows the selection while `selectedIndex` points at it. Activating it (click, or Enter/Space while
    * roving-focused) emits nothing, and roving keyboard navigation (arrow keys, Home/End) steps
    * past it instead of landing on it. Above `MAX_RENDERED_CELLS`, one cell paints a whole RANGE of
    * items and activating it always resolves to that range's first item (`cell.start`), so a range cell's disabled state follows that same first item. Omitted or

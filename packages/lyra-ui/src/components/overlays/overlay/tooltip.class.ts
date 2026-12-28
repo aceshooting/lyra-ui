@@ -1,5 +1,5 @@
 import { setCustomState } from '../../../internal/custom-states.js';
-import { attributeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, safeNodeType } from '../../../internal/safe-dom-read.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { AnchoredDisclosureController } from './anchored-disclosure-controller.js';
 import {
@@ -13,6 +13,7 @@ import { property, state } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import {
   acquireAriaOwnership,
@@ -86,7 +87,7 @@ const DEFAULT_DISTANCE = 8;
 function safelyComposedContains(container: Element, candidate: unknown): boolean {
   try {
     return (
-      (candidate as Partial<Node> | null)?.nodeType === 1 &&
+      safeNodeType(candidate) === 1 &&
       composedContains(container, candidate as Element)
     );
   } catch {
@@ -191,7 +192,8 @@ export interface LyraTooltipEventMap {
  * @slot content - Shoelace shape: tooltip content when the default slot owns the trigger.
  * @event lr-show - The tooltip is about to open. Cancelable — `preventDefault()` keeps it closed.
  * @event lr-after-show - The tooltip is open and its transition has finished.
- * @event lr-hide - The tooltip is about to close. Cancelable — `preventDefault()` keeps it open.
+ * @event lr-hide - The tooltip is about to close. Conditionally cancelable: `preventDefault()` keeps
+ *   it open, unless the tooltip is disabled.
  * @event lr-after-hide - The tooltip is closed and its transition has finished.
  * @method show - `show(options?: { returnFocusTo?: FocusReturnTarget | null }): Promise<void>` — open
  *   immediately and settle after `lr-after-show`. `options.returnFocusTo` sets where a
@@ -255,10 +257,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     const normalized = Boolean(next);
     if (!normalized) this.cancelPendingTransition();
     if (normalized === this._open) {
-      if (this.hasUpdated) this.disclosure.keep(normalized);
+      this.disclosure.keep(normalized);
       return;
     }
-    if (!this.hasUpdated) {
+    if (!this.hasUpdated && !this.disclosure.requesting) {
       this.applyOpenState(normalized);
       return;
     }
@@ -469,15 +471,20 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if ((changed.has('manual') || changed.has('trigger')) && this.triggerElement) {
       this.syncClickListeners(this.triggerElement);
     }
-    if ((changed.has('manual') || changed.has('trigger')) && this.isManual) this.cancelPendingTransition();
+    if (
+      (changed.has('manual') || changed.has('trigger')) &&
+      (this.isManual || (this.delayTimer.pendingDirection === 'show' && !this.triggerHoldsOpen()))
+    ) {
+      this.cancelPendingTransition();
+    }
     if ((changed.has('manual') || changed.has('trigger')) && this.focusDescribesTrigger && !this.opensOn('focus')) {
-      this.focusDescribesTrigger = false;
+      this.endFocusDescription();
       this.syncTriggerA11y();
     }
     if (changed.has('disabled') && this.disabled) {
       this.cancelPendingTransition();
       if (this.focusDescribesTrigger) {
-        this.focusDescribesTrigger = false;
+        this.endFocusDescription();
         this.syncTriggerA11y();
       }
       if (this._open) {
@@ -548,18 +555,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
           if (this.isConnected && this.requiresOverlayManager) this.activateTooltipOverlay();
         } else {
           this.positionedAnchor = undefined;
-          const restoreFocus = this.restoreFocusOnClose;
-          this.suppressTriggerFocusOpen = restoreFocus;
-          try {
-            this.overlayHandle?.deactivate({ restoreFocus });
-          } finally {
-            this.suppressTriggerFocusOpen = false;
-          }
-          this.overlayHandle = undefined;
-          this.restoreFocusOnClose = false;
-          this.virtualAnchor = undefined;
-          this.callReturnFocusTo = undefined;
-          this.syncInteractionTrigger();
+          this.finishClose();
           this.contentController.resyncObservation();
         }
       } else if (changed.has('interactiveContent') && this.open && this.isConnected) {
@@ -568,9 +564,31 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       this.syncTriggerA11y();
     }
     if (changed.has('labelMode')) this.syncTriggerA11y();
-    if (changed.has('content') || changed.has('accessibleLabel')) {
+    // An empty host `aria-label` suppresses the text, but reads like an absent one as a property.
+    if (changed.has('content') || changed.has('accessibleLabel') || changed.has(LYRA_CONTEXT_UPDATE)) {
       this.contentController.updateDescriptionProxy();
     }
+  }
+
+  /** Returns the focus of a closed tooltip and gives the interactions back to its trigger. */
+  private finishClose(): void {
+    const restoreFocus = this.restoreFocusOnClose;
+    this.suppressTriggerFocusOpen = restoreFocus;
+    try {
+      this.overlayHandle?.deactivate({ restoreFocus });
+    } finally {
+      this.suppressTriggerFocusOpen = false;
+    }
+    this.overlayHandle = undefined;
+    this.restoreFocusOnClose = false;
+    this.syncInteractionTrigger();
+  }
+
+  /** Before an opening: a `showAt()` tooltip that closed but has not rendered since is still wired
+   *  without its trigger. */
+  private finishVirtualClose(): void {
+    if (this.open || !this.isConnected || this.disclosure.requesting) return;
+    if (this.resolveInteractionTrigger() !== this.triggerElement) this.finishClose();
   }
 
   override connectedCallback(): void {
@@ -683,9 +701,14 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   }
 
   private shouldRestoreFocusAfterEscape(): boolean {
-    if (this.virtualAnchor) return (this.callReturnFocusTo ?? this.returnFocusTo) != null;
+    if (this.virtualAnchor) return this.returnsVirtualFocus;
     const active = activeFocusFromHost(this);
     return safelyComposedContains(this, active);
+  }
+
+  /** Whether a `showAt()` tooltip was given a target that gets the focus on every close. */
+  private get returnsVirtualFocus(): boolean {
+    return this.virtualAnchor !== undefined && (this.callReturnFocusTo ?? this.returnFocusTo) != null;
   }
 
   private get requiresOverlayManager(): boolean {
@@ -699,6 +722,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
+    this.finishVirtualClose();
     const restore = this.keepOpenTarget();
     this.virtualAnchor = virtualAnchorFromRect(normalizedRect);
     this.callReturnFocusTo = options?.returnFocusTo ?? undefined;
@@ -731,6 +755,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     this.cancelPendingTransition();
+    this.finishVirtualClose();
     if (this.disabled || this.triggerExpanded()) return Promise.resolve();
     if (this.open) {
       if (returnFocusTo) {
@@ -748,9 +773,10 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   /** Close immediately, bypassing `hide-delay`. */
   hide(options?: { restoreFocus?: boolean | undefined }): Promise<void> {
+    const restoreFocus = options?.restoreFocus;
     this.cancelPendingTransition();
     return this.disclosure.hide(() => {
-      if (options?.restoreFocus) this.restoreFocusOnClose = true;
+      this.restoreFocusOnClose = restoreFocus ?? this.returnsVirtualFocus;
     });
   }
 
@@ -766,6 +792,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       this.contentController.cancelShadowContentScan();
       this.placementPending = false;
       this.openedByPointer = false;
+      // Only for the opening that ends here. Its overlay keeps the focus target it was given.
+      this.virtualAnchor = undefined;
+      this.callReturnFocusTo = undefined;
     }
     this.requestUpdate('open', old);
   }
@@ -888,7 +917,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       this.delayTimer.pendingDirection === 'show' ||
       contribution.labels.length > 0 ||
       contribution.descriptions.length > 0;
-    const restoresFocus = this.overlayHandle?.isActive() === true && !this.virtualAnchor;
+    const restoresFocus = this.open && this.overlayHandle?.isActive() === true && !this.virtualAnchor;
     if (!observe && !restoresFocus) {
       // At rest nothing refers to the control inside the trigger, and finding it reads its styles.
       this.releaseTriggerA11y();
@@ -1001,13 +1030,28 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     trigger.removeEventListener('pointercancel', this.onTriggerPointerCancel);
     trigger.removeEventListener('contextmenu', this.onTriggerPointerCancel);
     this.touchActivation = undefined;
+    this.endFocusDescription();
+  }
+
+  /** The focus no longer needs the content as a description, so a closed tooltip stops watching it. */
+  private endFocusDescription(): void {
+    if (!this.focusDescribesTrigger) return;
     this.focusDescribesTrigger = false;
+    this.contentController.resyncObservation();
   }
 
   private isTriggerHeld(trigger: HTMLElement): boolean {
     if (isHovered(trigger)) return true;
     const active = activeFocusFromHost(this);
     return safelyComposedContains(trigger, active);
+  }
+
+  /** Whether the pointer or the focus is on the trigger and opens the tooltip there. */
+  private triggerHoldsOpen(): boolean {
+    const trigger = this.triggerElement;
+    if (!trigger) return false;
+    return (this.opensOn('hover') && isHovered(trigger)) ||
+      (this.opensOn('focus') && safelyComposedContains(trigger, activeFocusFromHost(this)));
   }
 
   private adoptTrigger(next: HTMLElement | undefined): void {
@@ -1059,17 +1103,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   private onLeave = (event: Event): void => {
     if (event.type === 'focusout' ? !this.opensOn('focus') : !this.opensOn('hover')) return;
     const next = (event as FocusEvent | MouseEvent).relatedTarget;
-    if (
-      next !== null &&
-      (next as Node).nodeType === 1 &&
-      this.triggerElement &&
-      composedContains(this.triggerElement, next as Element)
-    ) {
-      return;
-    }
+    if (this.triggerElement && safelyComposedContains(this.triggerElement, next)) return;
     if (event.type === 'focusout') {
-      this.focusDescribesTrigger = false;
-      this.contentController.resyncObservation();
+      this.endFocusDescription();
       this.syncTriggerA11y();
     }
     if (

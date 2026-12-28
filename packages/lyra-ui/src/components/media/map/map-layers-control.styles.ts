@@ -136,6 +136,10 @@ export const mapLayersControlStyles = css`
     span.map-layers-trigger-icon {
       forced-color-adjust: none;
     }
+    .map-layers-swatch {
+      forced-color-adjust: none;
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
     details:where(:not([inert])) > [part='layers-trigger']:where(:not(:focus-visible)):is(:hover, :active),
     .map-layers-picker:where(:not([data-disabled])) > summary:where(:not(:focus-visible)):is(:hover, :active),
     .map-layers-option:where(:not(:has(input:disabled)):not(:focus-within)):is(:hover, :active) {

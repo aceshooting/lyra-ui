@@ -140,7 +140,7 @@ it('retains context-free color resolutions across width changes', async () => {
   expect(work.scene.resolvedCssColorCache.has('var(--responsive-color)')).to.equal(false);
 });
 
-it('pauses a large force layout while hidden, under reduced motion and on hover, and resumes it after each', async function () {
+it('pauses a large force layout while hidden and on hover, settles it under reduced motion, and animates again after each', async function () {
   this.timeout(30_000);
   const observer = stubIntersectionObserver();
   const section = await fixture<HTMLElement>(html`<section></section>`);
@@ -171,7 +171,12 @@ it('pauses a large force layout while hidden, under reduced motion and on hover,
     section.setAttribute('data-lr-motion', 'reduce');
     await twoFrames();
     await still();
+    const { simulation } = work.scene as unknown as { simulation: { alpha(): number; alphaMin(): number } };
+    expect(simulation.alpha(), 'nothing is left to animate').to.be.at.most(simulation.alphaMin());
     section.removeAttribute('data-lr-motion');
+    await twoFrames();
+    graph.edgeDistance = 90;
+    await graph.updateComplete;
     await moves('motion allowed again');
 
     graph.width = Number(graph.width) + 40;

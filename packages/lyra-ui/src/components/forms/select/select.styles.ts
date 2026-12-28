@@ -55,6 +55,9 @@ export const styles: CSSResultGroup = [
         --_lr-motion-transition,
         var(--lr-form-control-transition, none)
       );
+    }
+    [part~='tag'],
+    [part~='option'] {
       --_lr-unknown-value-border-style: var(--lr-select-unknown-value-border-style, dashed);
       --_lr-unknown-value-border-color: var(
         --lr-select-unknown-value-border-color,

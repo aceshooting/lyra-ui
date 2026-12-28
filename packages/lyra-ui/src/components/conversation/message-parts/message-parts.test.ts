@@ -1104,7 +1104,8 @@ it('preserves whole-word intrinsic width in a shrink-to-fit message', async () =
 
 it('applies the shared button radius and external resume part to the operable control', async () => {
   const wrapper = await fixture(html`<div>
-    <style>.resume-theme::part(resume) { border-top-color: rgb(12, 34, 56); }</style>
+    <style>.resume-theme::part(resume) { border-top-color: rgb(12, 34, 56); }
+      .resume-theme::part(resume-host) { margin-top: 7px; }</style>
     <lr-message-parts class="resume-theme" style="--lr-button-radius: 13px" .parts=${[{ id: 't', type: 'text', text: 'Draft', state: 'interrupted', interruption: { resumable: true } }]}></lr-message-parts>
   </div>`);
   const host = wrapper.querySelector('lr-message-parts')!;
@@ -1114,6 +1115,7 @@ it('applies the shared button radius and external resume part to the operable co
   const style = getComputedStyle(control);
   expect([style.borderTopLeftRadius, style.borderTopColor]).to.deep.equal(['13px', 'rgb(12, 34, 56)']);
   expect(getComputedStyle(resume).borderTopColor, 'the part names one box').to.not.equal('rgb(12, 34, 56)');
+  expect([getComputedStyle(resume).marginTop, style.marginTop]).to.deep.equal(['7px', '0px']);
 });
 
 it("names each part-level retry by its own failure text", async () => {

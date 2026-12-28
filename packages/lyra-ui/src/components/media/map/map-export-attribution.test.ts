@@ -19,7 +19,7 @@ describe('map export attribution collection', () => {
   it('includes style, resolved TileJSON and normalized custom credits without a native control', async () => {
     let loads = 0;
     const result = await collectMapExportAttribution(peer(), context({ customAttribution: ['Custom', 'Provider'], loadSanitizer: async () => { loads++; return null; } }));
-    expect(result).to.equal('Provider | Resolved TileJSON | Custom'); expect(loads).to.equal(0);
+    expect(result).to.equal('Custom | Provider | Resolved TileJSON'); expect(loads).to.equal(0);
   });
   it('returns empty without loading a sanitizer when there are no credits', async () => {
     let loads = 0;
@@ -29,7 +29,7 @@ describe('map export attribution collection', () => {
   it('sanitizes HTML and decodes entities into detached plaintext once per collection', async () => {
     let loads = 0;
     const result = await collectMapExportAttribution(peer('<a href="https://example.com">Provider &amp; contributors</a>'), context({ customAttribution: '<b>Custom</b>', loadSanitizer: async () => { loads++; return { sanitize: value => value }; } }));
-    expect(result).to.equal('Provider & contributors | Resolved TileJSON | Custom'); expect(loads).to.equal(1);
+    expect(result).to.equal('Custom | Resolved TileJSON | Provider & contributors'); expect(loads).to.equal(1);
   });
   it('sanitizes every credit before declared-order deduplication', async () => {
     const seen: string[] = [];
@@ -91,8 +91,10 @@ describe('map export attribution collection', () => {
     const normalized = normalizeMapControlOptions({ attribution: { customAttribution: [
       { label: 'Survey <team> & contributors', url: 'https://example.com/credits' }, 'Other credit',
     ] } });
-    const result = await collectMapExportAttribution(peer(), context({ customAttribution: normalized.controls.get('attribution')!.attributionText }));
-    expect(result).to.equal('Provider | Resolved TileJSON | Survey <team> & contributors | Other credit');
+    const { attributionText, options } = normalized.controls.get('attribution')!;
+    // A linked credit is placed by its markup, as in the control.
+    const result = await collectMapExportAttribution(peer('Provider with a long description'), context({ customAttribution: attributionText, customMarkup: options['customAttribution'] as string[] }));
+    expect(result).to.equal('Other credit | Resolved TileJSON | Provider with a long description | Survey <team> & contributors');
     expect(result).not.to.include('https://'); expect(result).not.to.include('<a');
   });
 
@@ -135,7 +137,7 @@ describe('map export attribution boundaries', () => {
 
   it('rejects a custom credit list above the source ceiling', async () => {
     await failure(collectMapExportAttribution(peer(), context({ customAttribution: new Array<string>(257).fill('Credit') })), 'attribution-failed');
-    expect(await collectMapExportAttribution(peer(), context({ customAttribution: new Array<string>(256).fill('Credit') }))).to.equal('Provider | Resolved TileJSON | Credit');
+    expect(await collectMapExportAttribution(peer(), context({ customAttribution: new Array<string>(256).fill('Credit') }))).to.equal('Credit | Provider | Resolved TileJSON');
   });
 
   it('rejects markup that leaves no readable credit after sanitizing', async () => {

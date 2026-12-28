@@ -175,6 +175,14 @@ test('an engine that arrives after the caller aborted is destroyed without ever 
   assert.equal(f.destroyed, 1); assert.equal(f.subscriptions, 0); assert.equal(f.claimsReleased, 1);
 });
 
+test('an abort while the source is read leaves the session idle', async () => {
+  const { f, create } = fixture(), session = value(create()), controller = new AbortController();
+  refusal(await session.open({ get kind() { controller.abort(); return 'blank' as const; } }, { signal: controller.signal }), 'aborted');
+  assert.equal(session.snapshot().status, 'idle');
+  value(await session.open({ kind: 'blank' }));
+  assert.equal(f.destroyed, 0);
+});
+
 test('aborting while the engine is being attached ends in error and releases what was acquired', async () => {
   for (const phase of ['subscribe', 'inspect'] as const) {
     const { f, engine, create } = fixture();

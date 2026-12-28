@@ -14,6 +14,7 @@ import {
   findToolRenderer,
   getDefaultToolRendererRegistry,
   loadToolRenderer,
+  toolRendererLoads,
   type DirectToolRendererDefinition,
   type LazyToolRendererDefinition,
   type ToolRendererDefinition,
@@ -172,8 +173,9 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   // resolved (post-load) definition. Keyed by `def.load` function identity (which
   // survives owned-registry snapshot cloning) so an unrelated property change or a
   // replacement `registry` Map carrying the same lazy renderer reuses the
-  // already-loaded module instead of flashing the loading skeleton again.
-  private resolvedLazy?: { load: LazyToolRendererDefinition['load']; resolved: DirectToolRendererDefinition };
+  // already-loaded module instead of flashing the loading skeleton again. `loads` ends that reuse
+  // once `clearToolRenderers()` has run.
+  private resolvedLazy?: { load: LazyToolRendererDefinition['load']; loads: object; resolved: DirectToolRendererDefinition };
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -268,7 +270,8 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     }
 
     if (def.load) {
-      if (this.resolvedLazy?.load === def.load) {
+      const loads = toolRendererLoads();
+      if (this.resolvedLazy?.load === def.load && this.resolvedLazy.loads === loads) {
         this.renderWith(this.resolvedLazy.resolved);
         return;
       }
@@ -283,7 +286,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
         return;
       }
       if (generation !== this.generation) return;
-      this.resolvedLazy = { load: def.load, resolved };
+      this.resolvedLazy = { load: def.load, loads, resolved };
       this.renderWith(resolved);
       return;
     }

@@ -1,5 +1,5 @@
 Viewer loading contract: `lr-archive-viewer`, `lr-calendar-viewer`, `lr-contact-viewer`,
-`lr-csv-viewer`, `lr-dataset-viewer`, `lr-document-viewer`, `lr-docx-viewer`, `lr-ebook-viewer`,
+`lr-csv-viewer`, `lr-dataset-viewer`, `lr-diagram-viewer`, `lr-document-viewer`, `lr-docx-viewer`, `lr-ebook-viewer`,
 `lr-email-viewer`, `lr-html-viewer`, `lr-notebook-viewer`, `lr-openapi-viewer`, `lr-pdf-viewer`,
 `lr-pptx-viewer`, `lr-spreadsheet-viewer`, `lr-svg-viewer`, and `lr-xml-viewer` use one shared
 visible `[part="spinner"]` treatment. Under forced colors its moving segment keeps a distinct

@@ -77,6 +77,11 @@ const RUBRIC_CHILD_EVENTS = Object.freeze([
 ]);
 const TRAILING_STOPS = new Set(['.', '。', '۔']);
 
+// A registry may wait forever for a child definition. Only the rubric owns the focus request.
+function weakFocusRequest(request: WeakRef<() => void>): () => void {
+  return () => request.deref()?.();
+}
+
 function stripTrailingStops(text: string): string {
   let end = text.length;
   while (end > 0 && TRAILING_STOPS.has(text[end - 1]!)) end -= 1;
@@ -208,7 +213,7 @@ function projectRubricOptions(value: unknown): readonly RubricKeyOption[] {
   }
 }
 
-function projectRubricKey(candidate: unknown): RubricKey | undefined {
+function projectRubricKey(candidate: unknown, seen: ReadonlySet<string>): RubricKey | undefined {
   try {
     if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return undefined;
     const key = getOwnDataDescriptor(candidate, 'key');
@@ -224,7 +229,8 @@ function projectRubricKey(candidate: unknown): RubricKey | undefined {
       description === UNSAFE_OWN_DATA_DESCRIPTOR ||
       required === UNSAFE_OWN_DATA_DESCRIPTOR ||
       typeof key.value !== 'string' ||
-      key.value.trim().length === 0
+      key.value.trim().length === 0 ||
+      seen.has(key.value)
     )
       return undefined;
     const typeValue = type === MISSING_OWN_DATA_DESCRIPTOR ? '' : type.value;
@@ -306,8 +312,8 @@ function normalizeRubricKeys(next: unknown): NormalizedRubricKeys {
     for (let index = 0; index < Math.min(length, MAX_RUBRIC_COLLECTION_ENTRIES); index += 1) {
       const candidate = getOwnDataDescriptor(next, String(index));
       if (candidate === MISSING_OWN_DATA_DESCRIPTOR || candidate === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-      const key = projectRubricKey(candidate.value);
-      if (!key || seen.has(key.key)) continue;
+      const key = projectRubricKey(candidate.value, seen);
+      if (!key) continue;
       if (normalized.length === MAX_RUBRIC_KEYS)
         return Object.freeze({ keys: Object.freeze(normalized), truncatedFrom: length });
       seen.add(key.key);
@@ -674,8 +680,7 @@ export class LyraRubricForm extends FormAssociated(
     barred: () => this.validationBarred,
   });
   private pendingFocusFirst = false;
-  /** Retires an item-transition focus that is still waiting when the rubric moves or a newer one starts. */
-  private focusGeneration = 0;
+  private pendingControlFocus?: () => void;
 
   constructor() {
     super();
@@ -1066,7 +1071,7 @@ export class LyraRubricForm extends FormAssociated(
    *  `focus()` waits for its first render and skips its disabled parts; a category control that is
    *  still registering is focused once defined, unless focus has moved on in the meantime. */
   private focusFirstControl(options?: FocusOptions): void {
-    const generation = ++this.focusGeneration;
+    this.pendingControlFocus = undefined;
     if (!this.isConnected || isLiveDisabled(this)) return;
     for (const key of this._keys) {
       // A checkbox group without options has no box to focus.
@@ -1074,26 +1079,30 @@ export class LyraRubricForm extends FormAssociated(
       const control = this.fieldElement(key.key)?.querySelector<HTMLElement>('.control');
       if (!control) continue;
       if (control.matches(':defined')) control.focus(options);
-      else this.focusWhenDefined(control, generation, options);
+      else this.focusWhenDefined(control, options);
       return;
     }
   }
 
-  private focusWhenDefined(control: HTMLElement, generation: number, options?: FocusOptions): void {
+  private focusWhenDefined(control: HTMLElement, options?: FocusOptions): void {
     const ownerDocument = this.ownerDocument;
     const registry = ownerDocument.defaultView?.customElements;
     if (!registry) return;
     const origin = activeFocusFromHost(this);
-    void registry.whenDefined(control.localName).then(() => {
+    const resume = (): void => {
+      if (this.pendingControlFocus !== resume) return;
+      this.pendingControlFocus = undefined;
       // A newer focus request, a move, an adoption, a re-render or disablement retires this one.
       if (
-        generation !== this.focusGeneration || !this.isConnected || this.ownerDocument !== ownerDocument ||
+        !this.isConnected || this.ownerDocument !== ownerDocument ||
         !control.isConnected || !this.renderRoot.contains(control) || isLiveDisabled(this)
       ) return;
       const active = activeFocusFromHost(this);
       if (active !== origin && active !== null && active !== ownerDocument.body) return;
       control.focus(options);
-    });
+    };
+    this.pendingControlFocus = resume;
+    void registry.whenDefined(control.localName).then(weakFocusRequest(new WeakRef(resume)));
   }
 
   /** Moves focus to the first field with a focusable control, matching {@link click}'s target -- the same forwarder
@@ -1121,13 +1130,13 @@ export class LyraRubricForm extends FormAssociated(
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.focusGeneration += 1;
+    this.pendingControlFocus = undefined;
     this.description.adopted();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.focusGeneration += 1;
+    this.pendingControlFocus = undefined;
     this.pendingFocusFirst = false;
   }
 

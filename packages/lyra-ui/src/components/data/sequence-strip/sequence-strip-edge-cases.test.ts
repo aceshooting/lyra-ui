@@ -122,7 +122,8 @@ describe('sequence strip item tab stop', () => {
       { id: 'a', categoryId: 'x' }, { id: 'b', categoryId: 'x' }, { id: 'c', categoryId: 'x', disabled: true },
     ]}></lr-sequence-strip>`);
     expect(cells(el).map(cell => cell.getAttribute('tabindex'))).to.deep.equal(['-1', '0', '-1']);
-    expect(cells(el)[2]!.getAttribute('aria-current')).to.equal('true');
+    // The selection is controlled, so a disabled item keeps showing it.
+    expect(['aria-current', 'aria-disabled'].map(name => cells(el)[2]!.getAttribute(name))).to.deep.equal(['true', 'true']);
   });
 
   it('keeps focus in place when Home or End finds no enabled cell', async () => {

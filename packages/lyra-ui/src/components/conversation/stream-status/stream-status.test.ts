@@ -236,6 +236,20 @@ it('recordActivity() recovers from stalled, firing lr-recover, and can stall aga
   expect(el.phase, 'the recovered timer must have been armed fresh, not left disarmed').to.equal('stalled');
 });
 
+for (const [name, leaveAndReturn] of [
+  ['a recovery', (el: LyraStreamStatus) => { el.markStalled(); el.recordActivity(); }],
+  ['a restart after a stall', (el: LyraStreamStatus) => { el.markStalled(); el.connectionState = 'idle'; el.connectionState = 'streaming'; }],
+] as const) {
+  it(`still detects a stall after ${name} in the same task`, async () => {
+    const el = await renderFixture<LyraStreamStatus>(html`<lr-stream-status connection-state="streaming" stall-threshold-ms="120"></lr-stream-status>`);
+    await el.updateComplete;
+    leaveAndReturn(el);
+    await el.updateComplete;
+    expect(el.phase).to.equal('streaming');
+    await waitUntil(() => el.phase === 'stalled', 'the silent stream is reported', { timeout: 3000 });
+  });
+}
+
 it('clears the stall timer when the host reassigns connectionState away from streaming', async () => {
   const el = (await fixture(
     html`<lr-stream-status connection-state="streaming" stall-threshold-ms="40"></lr-stream-status>`,
@@ -1002,7 +1016,8 @@ it('announces localized non-stall phase changes without firing stall or recovery
 
 it('applies the shared button radius and external resume part to the operable control', async () => {
   const wrapper = await fixture(html`<div>
-    <style>.resume-theme::part(resume) { border-top-color: rgb(12, 34, 56); }</style>
+    <style>.resume-theme::part(resume) { border-top-color: rgb(12, 34, 56); }
+      .resume-theme::part(resume-host) { margin-top: 7px; }</style>
     <lr-stream-status class="resume-theme" style="--lr-button-radius: 13px" connection-state="interrupted" resumable></lr-stream-status>
   </div>`);
   const host = wrapper.querySelector('lr-stream-status')!;
@@ -1012,6 +1027,7 @@ it('applies the shared button radius and external resume part to the operable co
   const style = getComputedStyle(control);
   expect([style.borderTopLeftRadius, style.borderTopColor]).to.deep.equal(['13px', 'rgb(12, 34, 56)']);
   expect(getComputedStyle(resume).borderTopColor, 'the part names one box').to.not.equal('rgb(12, 34, 56)');
+  expect([getComputedStyle(resume).marginTop, style.marginTop]).to.deep.equal(['7px', '0px']);
 });
 
 it('keeps the indicator in place when a stall begins', async () => {
@@ -1024,4 +1040,22 @@ it('keeps the indicator in place when a stall begins', async () => {
   expect(el.hasAttribute('data-stalled')).to.equal(true);
   const after = { host: el.getBoundingClientRect(), dot: dot.getBoundingClientRect() };
   expect(Math.abs(after.dot.left - before.dot.left)).to.be.lessThan(1);
+});
+
+it('applies the public dot opacity to the running pulse', async () => {
+  const el = (await fixture(html`<lr-stream-status style="--lr-stream-status-dot-opacity: 0"></lr-stream-status>`)) as LyraStreamStatus;
+  el.connectionState = 'streaming';
+  await el.updateComplete;
+  const dot = el.shadowRoot!.querySelector<HTMLElement>('[part="indicator"]')!;
+  const [pulse] = dot.getAnimations().filter(animation => (animation as CSSAnimation).animationName === 'lr-stream-status-pulse');
+  expect(pulse === undefined).to.equal(false);
+  pulse!.pause();
+  const opacityAt = (progress: number) => {
+    pulse!.currentTime = Number(pulse!.effect!.getComputedTiming().duration) * progress;
+    return Number(getComputedStyle(dot).opacity);
+  };
+  expect([opacityAt(0), opacityAt(0.5)]).to.deep.equal([0, 0]);
+  el.style.removeProperty('--lr-stream-status-dot-opacity');
+  expect(opacityAt(0)).to.be.closeTo(0.6, 0.01);
+  expect(opacityAt(0.5)).to.be.closeTo(1, 0.01);
 });

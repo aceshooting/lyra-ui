@@ -79,7 +79,7 @@ function isBuiltInSet(value: LyraFilterBarFieldValue): boolean {
 
 export function filterValueEqualsDefault(
   value: LyraFilterBarFieldValue,
-  defaultValue: LyraFilterBarCheckboxMenuDefinition['defaultValue'],
+  defaultValue: LyraFilterBarFieldValue,
 ): boolean {
   const valueIsArray = Array.isArray(value);
   const defaultIsArray = Array.isArray(defaultValue);
@@ -91,6 +91,17 @@ export function filterValueEqualsDefault(
     );
   }
   return Object.is(value, defaultValue);
+}
+
+/** The declared default as `value` would admit it, or `undefined` where the control of this filter
+ *  could not show it: a list for a single value, or the reverse. */
+export function admittedDefault(
+  def: LyraFilterBarFilterDefinition,
+): LyraFilterBarFilterDefinition['defaultValue'] {
+  const value = snapshotFilterFieldValue(def.defaultValue);
+  if (def.type === 'chip' || def.type === 'custom') return value;
+  const list = def.type === 'checkbox-menu' || (def.type === 'combobox' && Boolean(def.multiple));
+  return (list ? Array.isArray(value) : typeof value === 'string') ? value : undefined;
 }
 
 export function ownFieldValue(record: LyraFilterBarValue, id: string): LyraFilterBarFieldValue {

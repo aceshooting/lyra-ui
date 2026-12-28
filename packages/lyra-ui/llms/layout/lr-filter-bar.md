@@ -60,7 +60,10 @@ until something else registers it, the same trade `icon-button-register.js` docu
   empty array. Definitions and options are copied from their own enumerable data properties even
   when they are class instances; one whose prototype cannot be read (a revoked or trapping Proxy)
   is omitted. A declared `defaultValue` is normalized like `value`, so a foreign default (`{}`,
-  `[123]`) reads as unset instead of keeping Reset enabled with nothing to restore.
+  `[123]`) reads as unset instead of keeping Reset enabled with nothing to restore. So does one of the
+  wrong shape: `'checkbox-menu'` and a `multiple` `'combobox'` take a string array, `'chip'` and
+  `'custom'` any field value, every other type a string. A read returns the admitted definitions as a
+  readonly array and not the assigned tuple, so find one by its `filterId`.
 - `value: LyraFilterBarValue = {}` (attribute: false) — sparse current values keyed by `filterId`.
   Cleared fields are omitted. Reads, writes, event details, and string-array fields are immutable
   snapshots rather than references to caller-owned data, capped at 10,000 record keys and 10,000
@@ -84,10 +87,10 @@ until something else registers it, the same trade `icon-button-register.js` docu
 - `hasChangedFilters: boolean` (read-only) — whether any filter's value differs from its own
   declared `defaultValue`, using the same equality `activeFiltersDisplay: 'changed'` filters its
   chip row on: a `readonly string[]` default compares positionally, everything else compares with
-  `Object.is`. This is the counterpart to `hasActiveFilters`, not a synonym — a bar whose filters
-  were all declared with non-empty defaults and never touched reads `hasActiveFilters === true` and
-  `hasChangedFilters === false`, because a bar whose defaults narrow the view on load has not been
-  narrowed by the user. A filter with no declared `defaultValue` counts as changed the moment it
+  `Object.is`. This is the counterpart to `hasActiveFilters`, not a synonym — a bar whose `value`
+  starts at its filters' non-empty defaults reads `hasActiveFilters === true` and
+  `hasChangedFilters === false`, because the user has not narrowed the view. Declaring a
+  `defaultValue` does not fill `value`; only `reset()` does, so set both. A filter with no declared `defaultValue` counts as changed the moment it
   holds any value at all (there is nothing for it to still equal), and clearing a filter that *does*
   declare one counts as changed too, since `reset()` would restore it — which is the one case where
   this getter and the `'changed'` chip row differ, the row's entries being non-empty by

@@ -572,3 +572,86 @@ describe('style-panel-owner-document helpers', () => {
     expect(failureCalls).to.equal(0);
   });
 });
+
+for (const outcome of ['loads', 'fails', 'failed before the move'] as const) {
+  it(`leaves a pick of the former document there when its sheet ${outcome}`, async () => {
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const frameDoc = iframe.contentDocument!;
+    adoptThemeSheets(frameDoc);
+    setLyraStyle({ surface: 'solid' });
+    const slots = document as unknown as Record<symbol, unknown>;
+    const previousLoader = slots[OPTIONAL_LOOK_LOADER_KEY];
+    let settle!: (loaded: boolean) => void;
+    const loaded = new Promise<boolean>((resolve) => { settle = resolve; });
+    slots[OPTIONAL_LOOK_LOADER_KEY] = {
+      failed: '', pending: '', ensure: () => undefined,
+      ensureField: (field: string) => (field === 'surface' ? loaded : undefined),
+    };
+    try {
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="surface"></lr-style-panel>`);
+      await settled(panel);
+      const events: string[] = [];
+      const errors: string[] = [];
+      panel.addEventListener('lr-style-error', () => errors.push('error'));
+      const shown = (): string | null | undefined => panel.shadowRoot!.querySelector<LyraSegmented>('[part="surface"]')!.value;
+      const segmented = panel.shadowRoot!.querySelector<LyraSegmented>('[part="surface"]')!;
+      segmented.dispatchEvent(new CustomEvent('lr-change', { detail: { value: 'glass' }, bubbles: true, composed: true }));
+      if (outcome === 'failed before the move') {
+        settle(false);
+        await waitUntil(() => errors.length === 1, 'the failure is reported');
+      }
+      frameDoc.body.append(panel);
+      await settled(panel);
+      const before = shown();
+      const frameSurface = readOwnerDocumentStyle(frameDoc).surface;
+      for (const name of ['lr-change', 'lr-style-error']) panel.addEventListener(name, () => events.push(name));
+      settle(outcome === 'loads');
+      await waitUntil(() => outcome !== 'loads' || getLyraStyle().surface === 'glass', 'the former document gets its pick');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      panel.retry();
+      await settled(panel);
+      expect(events).to.deep.equal([]);
+      expect(shown()).to.equal(before);
+      expect(readOwnerDocumentStyle(frameDoc).surface).to.equal(frameSurface);
+    } finally {
+      if (previousLoader === undefined) delete slots[OPTIONAL_LOOK_LOADER_KEY];
+      else slots[OPTIONAL_LOOK_LOADER_KEY] = previousLoader;
+    }
+  });
+}
+
+it('clears the choices that the page itself had set in its markup', async () => {
+  const names = ['contrast', 'motion', 'shape', 'elevation', 'typography', 'chart-palette'].map((name) => `data-lr-${name}`);
+  const values = ['more', 'reduce', 'square', 'flat', 'arabic', 'material'];
+  for (const mode of ['dark', null]) {
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size: 640px; block-size: 480px"></iframe>`);
+    const doc = iframe.contentDocument!;
+    const page = doc.documentElement;
+    adoptThemeSheets(doc);
+    names.forEach((name, index) => page.setAttribute(name, values[index]!));
+    if (mode) page.setAttribute('data-lr-mode', mode);
+    page.setAttribute('data-theme', 'dark');
+    const panel = document.createElement('lr-style-panel') as LyraStylePanel;
+    panel.axes = 'mode contrast motion shape elevation typography chart-palette';
+    doc.body.append(panel);
+    await settled(panel);
+    panel.shadowRoot!.querySelector<HTMLElement>('[part="reset"]')!.click();
+    await settled(panel);
+    expect(names.filter((name) => page.hasAttribute(name))).to.deep.equal([]);
+  }
+});
+
+it('clears a mode of the page, but not a theme of its own', async () => {
+  for (const [mode, theme, left] of [['dark', 'dark', null], [null, 'dark', 'dark'], ['dark', 'corporate', 'corporate']] as const) {
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe style="inline-size: 400px; block-size: 200px"></iframe>`);
+    const doc = iframe.contentDocument!;
+    if (mode) doc.documentElement.setAttribute('data-lr-mode', mode);
+    doc.documentElement.setAttribute('data-theme', theme);
+    applyOwnerDocumentStyle(doc, { mode: 'unset', shape: 'square' });
+    expect(doc.documentElement.hasAttribute('data-lr-mode')).to.equal(false);
+    expect(doc.documentElement.getAttribute('data-theme')).to.equal(left);
+    applyOwnerDocumentStyle(doc, { mode: 'light' });
+    applyOwnerDocumentStyle(doc, { mode: 'unset' });
+    expect(doc.documentElement.getAttribute('data-theme'), 'after another mode').to.equal(left);
+  }
+});

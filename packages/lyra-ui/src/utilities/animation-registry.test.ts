@@ -20,6 +20,26 @@ function stubReducedMotion(matches: boolean): () => void {
   };
 }
 
+it('reads the direction only for an animation with a right-to-left sequence', () => {
+  const element = document.createElement('div');
+  element.dir = 'rtl';
+  document.body.append(element);
+  const original = window.getComputedStyle;
+  let reads = 0;
+  window.getComputedStyle = ((...args: Parameters<typeof original>) => { reads += 1; return original.apply(window, args); }) as typeof original;
+  const rtlKeyframes = [{ opacity: 0.5 }];
+  const cleanups = [setAnimation(element, 'test.one', animation(1)), setAnimation(element, 'test.two', { ...animation(1), rtlKeyframes })];
+  try {
+    expect(getAnimation(element, 'test.one', { respectReducedMotion: false }).keyframes).to.have.length(2);
+    expect(reads).to.equal(0);
+    expect(getAnimation(element, 'test.two', { respectReducedMotion: false }).keyframes).to.deep.equal(rtlKeyframes);
+  } finally {
+    window.getComputedStyle = original;
+    for (const cleanup of cleanups) cleanup();
+    element.remove();
+  }
+});
+
 it('reduces a registered animation in an inherited scope and respects a local system reset', () => {
   const restore = stubReducedMotion(false);
   const scope = document.createElement('section');

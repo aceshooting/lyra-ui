@@ -156,7 +156,7 @@ function memberDescriptors(module, members) {
   });
 }
 
-function addMemberSurfaces(entries, base, surface, label, module, members) {
+function addMemberSurfaces(entries, base, surface, label, module, members, ofClass = false) {
   const descriptors = memberDescriptors(module, members);
   for (const descriptor of descriptors) {
     const memberBase = `${base}:${descriptor.kind}:${descriptor.idName}`;
@@ -172,6 +172,11 @@ function addMemberSurfaces(entries, base, surface, label, module, members) {
       descriptor.accessibility,
       memberBase,
     );
+    // A subclass may not redeclare a field as an accessor or an accessor as a field (TS2610, TS2611).
+    if (ofClass && descriptor.kind === 'property') {
+      addEntry(entries, `${memberBase}:declaration`, surface, 'declaration',
+        descriptor.access ? 'accessor' : 'field', memberBase);
+    }
     if (descriptor.parameters) {
       addEntry(
         entries,
@@ -326,9 +331,11 @@ function scopeSafeInheritedMember(graph, ancestor, derived, member) {
   return visit(member);
 }
 
-/** Member names a mixin's constructor type adds, or undefined when one cannot be resolved. */
-function mixinInstanceMemberNames(graph, owner, constructorType, seen = new Set()) {
-  const names = new Set();
+/** Members a mixin's constructor type adds, by name and with their owner, or undefined when one
+ * cannot be resolved. A name declared more than once maps to null. */
+function mixinInstanceMembers(graph, owner, constructorType, seen = new Set()) {
+  const members = new Map();
+  const add = (name, owner, member) => members.set(name, members.has(name) ? null : { owner, member });
   const unwrap = (node) => {
     while (node?.type === 'TSParenthesizedType' || node?.type === 'TSTypeAnnotation') node = node.typeAnnotation;
     return node;
@@ -346,7 +353,7 @@ function mixinInstanceMemberNames(graph, owner, constructorType, seen = new Set(
       for (const member of node.members) {
         const name = propertyName(member.key, resolvedOwner.module);
         if (name === undefined) return false;
-        names.add(name);
+        add(name, resolvedOwner, member);
       }
       return true;
     } else return false;
@@ -361,7 +368,7 @@ function mixinInstanceMemberNames(graph, owner, constructorType, seen = new Set(
     for (const member of declaration.body?.body ?? []) {
       const name = propertyName(member.key, target.module);
       if (name === undefined) return false;
-      names.add(name);
+      add(name, target, member);
     }
     if (declaration.type === 'ClassDeclaration' && declaration.superClass) return false;
     return (declaration.extends ?? []).every((heritage) => collect(target, {
@@ -370,17 +377,17 @@ function mixinInstanceMemberNames(graph, owner, constructorType, seen = new Set(
   };
   const constructor = unwrap(constructorType);
   if (constructor?.type !== 'TSConstructorType') return undefined;
-  return collect(owner, constructor.returnType) ? names : undefined;
+  return collect(owner, constructor.returnType) ? members : undefined;
 }
 
 /** The next class up a heritage chain. A `typeof Base & (new (...) => Mixin)` constant, the
  * declaration a mixin call leaves behind, continues at `Base`; the mixin's own members are
- * returned so they shadow, rather than inherit, anything `Base` declares under those names. */
+ * returned so they shadow anything `Base` declares under those names. */
 function nextHeritageClass(graph, owner, reference, seen) {
   const dependencies = resolveTypeDependencies(graph, owner, reference);
   if (dependencies.length === 0) {
     const external = externalBaseClass(owner.module, reference);
-    return external ? { ancestor: external, node: external.records[0].node, mixinNames: [] } : undefined;
+    return external ? { ancestor: external, node: external.records[0].node, mixinMembers: [] } : undefined;
   }
   if (dependencies.length !== 1) return undefined;
   const ancestor = dependencies[0].resolved;
@@ -388,7 +395,7 @@ function nextHeritageClass(graph, owner, reference, seen) {
   if (seen.has(identity) || ancestor.records.length !== 1) return undefined;
   seen.add(identity);
   const node = ancestor.records[0].node;
-  if (node.type === 'ClassDeclaration') return { ancestor, node, mixinNames: [] };
+  if (node.type === 'ClassDeclaration') return { ancestor, node, mixinMembers: [] };
   let type = node.type === 'VariableDeclarator' ? node.id?.typeAnnotation?.typeAnnotation : undefined;
   while (type?.type === 'TSParenthesizedType') type = type.typeAnnotation;
   if (type?.type !== 'TSIntersectionType') return undefined;
@@ -397,15 +404,15 @@ function nextHeritageClass(graph, owner, reference, seen) {
     ? entityNameParts(queries[0].exprName).join('.')
     : '';
   if (!baseName) return undefined;
-  const mixinNames = [];
+  const mixinMembers = [];
   for (const part of type.types) {
     if (part === queries[0]) continue;
-    const names = mixinInstanceMemberNames(graph, ancestor, part);
-    if (!names) return undefined;
-    mixinNames.push(...names);
+    const members = mixinInstanceMembers(graph, ancestor, part);
+    if (!members) return undefined;
+    mixinMembers.push(...members);
   }
   const next = nextHeritageClass(graph, ancestor, baseName, seen);
-  return next && { ...next, mixinNames: [...mixinNames, ...next.mixinNames] };
+  return next && { ...next, mixinMembers: [...mixinMembers, ...next.mixinMembers] };
 }
 
 /** Project inherited members into the effective class contract when their text provably means
@@ -416,7 +423,7 @@ function nextHeritageClass(graph, owner, reference, seen) {
 function addClassMemberSurfaces(entries, base, surface, label, resolved, primary, graph) {
   const ownMembers = (primary.body?.body ?? []).filter((member) =>
     !inheritedParameterForwarder(graph, resolved, primary, member));
-  addMemberSurfaces(entries, base, surface, label, resolved.module, ownMembers);
+  addMemberSurfaces(entries, base, surface, label, resolved.module, ownMembers, true);
   if (!graph || !primary.superClass) return;
   // Member entry IDs share a name across static and instance sides. Do not project an
   // inherited entry over a same-named own member; its static flag remains part of the diff.
@@ -425,13 +432,19 @@ function addClassMemberSurfaces(entries, base, surface, label, resolved, primary
     memberKey(resolved.module, member)));
   let ancestor = resolved;
   let ancestorNode = primary;
+  // Properties of mixin interfaces that no class of the chain declares as well.
+  const mixed = new Map();
   const seen = new Set([declarationIdentity(resolved)]);
   while (ancestorNode.superClass) {
     const reference = entityNameParts(ancestorNode.superClass).join('.');
     if (!reference) break;
     const step = nextHeritageClass(graph, ancestor, reference, seen);
     if (!step || step.node.type !== 'ClassDeclaration') break;
-    for (const name of step.mixinNames) shadowed.add(name);
+    for (const [name, source] of step.mixinMembers) {
+      if (!shadowed.has(name)) mixed.set(name, source);
+      else if (mixed.has(name)) mixed.set(name, null);
+      shadowed.add(name);
+    }
     ancestor = step.ancestor;
     ancestorNode = step.node;
     const groups = new Map();
@@ -442,11 +455,20 @@ function addClassMemberSurfaces(entries, base, surface, label, resolved, primary
       groups.set(key, group);
     }
     for (const [key, inherited] of groups) {
+      if (mixed.has(key)) mixed.set(key, null);
       if (shadowed.has(key)) continue;
       shadowed.add(key);
       if (inherited.every((member) => scopeSafeInheritedMember(graph, ancestor, resolved, member))) {
-        addMemberSurfaces(entries, base, surface, label, ancestor.module, inherited);
+        addMemberSurfaces(entries, base, surface, label, ancestor.module, inherited, true);
       }
+    }
+  }
+  // A class may override an interface property with a field or an accessor, so these carry no
+  // `declaration` entry.
+  for (const source of mixed.values()) {
+    if (source?.member.type === 'TSPropertySignature'
+      && scopeSafeInheritedMember(graph, source.owner, resolved, source.member)) {
+      addMemberSurfaces(entries, base, surface, label, source.owner.module, [source.member]);
     }
   }
 }

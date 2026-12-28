@@ -7,6 +7,7 @@ import {
 import { composedContains, flattenedParentElement } from './composed-tree.js';
 import { isHtmlElement } from './dom-guards.js';
 import { activeFocusFromHost, isFocusLost } from './active-element.js';
+import { getRootNodeOf, isConnectedOf, nextElementSiblingOf, ownerDocumentOf, previousElementSiblingOf } from './safe-dom-read.js';
 
 /** Focusing a control in an inactive frame takes focus back from the surrounding page.
  *  A top-level page still needs its return when its window is in the background. */
@@ -29,7 +30,7 @@ export function resolveFocusReturnTarget(target: FocusReturnTarget | undefined, 
     return null;
   }
   return isHtmlElement(element) &&
-    element.isConnected && element.ownerDocument === document &&
+    isConnectedOf(element) && ownerDocumentOf(element) === document &&
     element !== document.body && element !== document.documentElement
     ? element
     : null;
@@ -88,7 +89,7 @@ export function recordOpenerSurroundings(opener: HTMLElement): void {
   let child: Element = opener;
   for (let parent = flattenedParentElement(child); parent && parent !== documentElement;
     parent = flattenedParentElement(child)) {
-    surroundings.push({ parent, next: child.nextElementSibling, previous: child.previousElementSibling });
+    surroundings.push({ parent, next: nextElementSiblingOf(child), previous: previousElementSiblingOf(child) });
     child = parent;
   }
   openerSurroundings.set(opener, surroundings);
@@ -245,7 +246,7 @@ class DeferredFocusReturn {
     const view = doc.defaultView;
     const landed = activeFocusFromHost(host);
     // A host that was removed no longer leads to a closed shadow root around it; what had the focus still does.
-    const origin = (): Element => (landed?.isConnected && !host.isConnected ? landed : host);
+    const origin = (): Element => (landed && isConnectedOf(landed) && !host.isConnected ? landed : host);
     const focusNow = (): Element | null => activeFocusFromHost(origin());
     const isStranded = (active: Element): boolean => request.stranded?.(active) ?? composedContains(host, active);
     let movedOn = false;
@@ -256,7 +257,7 @@ class DeferredFocusReturn {
     // A move between two controls of one shadow root is not reported outside that root.
     const roots: Node[] = [];
     for (let node: Element | undefined = origin(); node;) {
-      const root = node.getRootNode();
+      const root = getRootNodeOf(node);
       roots.push(root);
       node = root.nodeType === 11 ? (root as ShadowRoot).host : undefined;
     }
@@ -323,13 +324,13 @@ class DeferredFocusReturn {
       // `<body>` and the document element are where lost focus already sits, never a place to return
       // it to -- and focusing either reads back as success, since every focused element is inside it.
       const returnable = candidates.filter((c) =>
-        c !== doc.body && c !== doc.documentElement && (!c || c.ownerDocument === doc));
+        c !== doc.body && c !== doc.documentElement && (!c || ownerDocumentOf(c) === doc));
       // Focus already sits on the preferred target: nothing to repair.
       if (active && returnable.find(Boolean) === active) return;
       if (focusFirstAvailable(returnable)) return;
       if (request.fallback) request.fallback();
       else if (focusLost) {
-        const removed = candidates.find((candidate) => candidate && !candidate.isConnected);
+        const removed = candidates.find((candidate) => candidate && !isConnectedOf(candidate));
         if (removed) focusFirstAvailable(targetNearRemoved(removed, host));
       }
     };

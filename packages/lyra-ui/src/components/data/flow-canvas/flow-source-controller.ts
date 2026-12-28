@@ -3,7 +3,7 @@ import { needsLocalizedNumberField } from '../../../internal/native-number-local
 import { graphSourceCountText } from '../../../internal/graph-source-messages.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import type { LyraGraphSource, LyraGraphScene, LyraGraphSourceQuery, LyraGraphSourceSummary, LyraGraphOverview, LyraSourceRecord, LyraSourceBounds } from '../../../data-sources.js';
-import { SourcePageController } from '../../../internal/source-page-controller.js';
+import { SourcePageController, sourceFailure } from '../../../internal/source-page-controller.js';
 import { SourceRequestController, sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { GraphSceneController, SceneReader } from '../../../internal/graph-scene-controller.js';
 import { flowSceneDomain } from './flow-scene-envelope.js';
@@ -206,7 +206,7 @@ export class FlowSourceController {
         this.#pagePromise = this.#pages.request(this.#query, page, size);
       }
     } catch (error) {
-      if (owned()) { this.#error = error; this.#pages.bind(undefined); this.#scene.bind(undefined); this.#inputs = undefined; }
+      if (owned()) { this.#error = sourceFailure(error); this.#pages.bind(undefined); this.#scene.bind(undefined); this.#inputs = undefined; }
     } finally { this.#syncing = false; }
   }
   requestScene(): void {

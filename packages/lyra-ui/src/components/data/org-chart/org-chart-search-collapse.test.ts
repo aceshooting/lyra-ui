@@ -52,6 +52,46 @@ describe('lr-org-chart branches closed during a search', () => {
     });
   }
 
+  it('stay closed after "Collapse all", also when a host stores the branches one at a time', async () => {
+    const chart = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team" query="Bob" .nodes=${[
+      { id: 'a', name: 'Ada' }, { id: 'c', parentId: 'a', name: 'Cid' }, { id: 'b', parentId: 'c', name: 'Bob' }]}></lr-org-chart>`);
+    const press = async (part: string): Promise<void> => {
+      chart.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${part}"]`)!.click();
+      await chart.updateComplete;
+    };
+    for (const stores of [false, true]) {
+      const events: string[] = [];
+      const stored = new Set<string>();
+      const listener = (event: CustomEvent<{ key: string; expanded: boolean }>): void => {
+        const { key, expanded } = event.detail;
+        events.push(`${key} ${expanded}`);
+        if (!stores) return;
+        if (expanded) stored.delete(key);
+        else stored.add(key);
+        chart.collapsedKeys = [...stored];
+      };
+      chart.addEventListener('lr-toggle', listener);
+      await press('collapse-all');
+      expect([cards(chart), chart.collapsedKeys.join()], `stores: ${stores}`).to.deep.equal([1, 'a,c']);
+      await press('collapse-all');
+      await press('expand-all');
+      expect([cards(chart), chart.collapsedKeys.length], `stores: ${stores}`).to.deep.equal([3, 0]);
+      await press('expand-all');
+      expect(events).to.deep.equal(['a false', 'c false', 'a true', 'c true']);
+      chart.removeEventListener('lr-toggle', listener);
+    }
+  });
+
+  it('open with the * key before its events, whose listener has the last word', async () => {
+    el.query = '';
+    await el.updateComplete;
+    const seen: string[] = [];
+    el.addEventListener('lr-toggle', () => { seen.push(el.collapsedKeys.join()); el.collapsedKeys = ['a']; });
+    card('a').dispatchEvent(new KeyboardEvent('keydown', { key: '*', bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect([seen, [...el.collapsedKeys], cards(el)]).to.deep.equal([[''], ['a'], 1]);
+  });
+
   it('are shown for the match again after their person left the chart and came back', async () => {
     const chart = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team" query="Bob" default-expanded-depth="0"
       .nodes=${[{ id: 'a', name: 'Ada' }, { id: 'b', parentId: 'a', name: 'Bob' }]}></lr-org-chart>`);

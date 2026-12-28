@@ -548,8 +548,9 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       // A cross-origin document is intentionally opaque. Native iframe focus events and the
       // owner-document reconciliation path remain authoritative in that case.
     }
-    if (!target || target === this.focusBoundaryDocument) return;
+    if (target === this.focusBoundaryDocument) return;
     this.resetFocusBoundaryDocument();
+    if (!target) return;
     this.focusBoundaryDocument = target;
     target.addEventListener('keydown', this.onFocusBoundaryKeyDown, true);
     target.addEventListener('pointerdown', this.scheduleFrameFocusReconciliation, true);
@@ -614,8 +615,12 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       // the engine kept the outgoing element focused; a no-op when no host focus was emitted.
       this.emitHostBlur(undefined, activeFocusFromHost(this, activeElementIn));
       this.setFrameFocused(false);
-      this.resetFocusBoundaryDocument();
       this.navigationGeneration++;
+    }
+    // An empty srcdoc presence change can replace the frame without changing a property.
+    if (this.renderedFrameMeta.generation !== this.navigationGeneration) {
+      this.resetFocusBoundaryDocument();
+      this.resetThemeSyncState();
     }
     if (changed.has('withoutInteraction') && this.withoutInteraction) {
       this.releaseFrameFocus(this.iframe);
@@ -812,6 +817,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     if (!this.withThemeSync || !this.isConnected) return;
     const target = this.contentDocument?.documentElement;
     const source = this.ownerDocument.documentElement;
+    if (!target) this.resetThemeSyncState();
     if (!target || !source) return;
 
     try {

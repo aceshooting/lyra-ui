@@ -402,7 +402,8 @@ export function scanSearchQuery(
     const negationAllowed = !negated || facet?.negated !== false;
     let parsedFacet: LyraSearchFacetToken | undefined;
 
-    if (candidateKey.length > 0 && negationAllowed && pos < end) {
+    // A key that is too long to be one is text, so that serializing the tokens keeps it.
+    if (isValidFacetKey(candidateKey) && negationAllowed && pos < end) {
       let operator: LyraSearchOperator | null = null;
       let valueStart = -1;
 

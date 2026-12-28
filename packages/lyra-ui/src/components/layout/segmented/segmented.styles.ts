@@ -247,18 +247,13 @@ export const styles: CSSResultGroup = [css`
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  /* label-break="word": text wraps only between words. Each segment's floor is its longest word
-     (min-content, never below the hit-area floor), and grid tracks may grow to it, so a word
-     is never split; the track overflows only when a single word is wider than the host. */
+  /* label-break="word": text wraps only between words. A segment is at least as wide as its longest word:
+     a wrapped row never shrinks its segments and grid tracks grow to min-content, so a word is
+     never split; the track overflows only when a single word is wider than the host. */
   :host([layout='wrap'][label-break='word']) [part="segment"],
   :host([layout='grid'][label-break='word']) [part="segment"] {
     overflow-wrap: normal;
     word-break: normal;
-    min-inline-size: max(
-      min-content,
-      var(--lr-size-24px),
-      var(--lr-segmented-segment-min-inline-size, var(--lr-segmented-segment-min-size, var(--lr-size-24px)))
-    );
   }
   :host([layout='wrap'][label-break='word']) [part="segment-label"],
   :host([layout='wrap'][label-break='word']) .segment-label-text,

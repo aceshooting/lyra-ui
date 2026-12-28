@@ -36,9 +36,11 @@ except tab/CR/LF, bidi formatting/isolation controls and Unicode noncharacters r
 less-than signs begin markup; raw ampersands must be escaped. Unicode normalization is never
 performed. Offsets count original UTF-16 code units before entity decoding.
 
-Every element requires a nonempty string `id`; duplicate identities reject the whole document.
-No inferred identities or implicit closing tags exist. `slot`, `text`, `bindings` and `action`
-are reserved node fields. Other attributes become exact, case-sensitive property names; no
+Every element requires a string `id` of 1 to 128 ASCII characters: a letter or digit, then letters,
+digits, `_`, `.`, `:` or `-`. Duplicate identities reject the whole document.
+No inferred identities or implicit closing tags exist. `slot`, `text`, `bindings`, `reads`,
+`liveReads`, `dataQuery`, `repeat`, `itemReads`, `visible`, `checks`, `computes`, `a11y` and `action`
+are reserved node fields, never component properties. Other attributes become exact, case-sensitive property names; no
 kebab/camel conversion, coercion or default insertion occurs. Boolean absence and `{false}`
 remain distinct; `"false"` remains a string. Numbers must be finite. JSON duplicate keys and
 prototype-sensitive keys reject. JSON values have bounded depth and entry counts.
@@ -62,7 +64,7 @@ policy before use. Parser success confers no capability.
 
 `parseMarkup(source, options)` and `createMarkupParser(options).finish()` use the same parser.
 `push(chunk)` retains only a bounded source and reports `incomplete`, without publishing a
-view. `finish()` is the sole publication point and is idempotent. All chunkings of the same
+view; a push that exceeds a size limit reports `error` at once, and the caller can stop. `finish()` is the sole publication point and is idempotent. All chunkings of the same
 source produce the same final view, diagnostics and node/attribute ranges. Appending after
 finish is a programmer error represented by a diagnostic. `cancel()` discards retained input,
 never publishes a view and prevents resume; resume requires a new parser with the complete
@@ -78,7 +80,7 @@ attribute spellings, preserving original positions through entities and surrogat
 ## Markdown islands
 
 Only a fence whose complete opening line is zero to three spaces followed by at least three
-backticks or tildes, then `lyra` and optional horizontal whitespace starts an island. The closing
+backticks or tildes, then `lyra` with optional horizontal whitespace before and after it, starts an island. The closing
 fence uses the same character and at least the opening length, with optional indentation up
 to three spaces and trailing horizontal whitespace. Other fenced blocks remain prose, including
 nested-looking Lyra fences inside them. Four-space indentation, escaped fences, inline fences

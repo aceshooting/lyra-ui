@@ -41,4 +41,37 @@ describe('lr-stepper data-stepper invoker commands', () => {
     await waitUntil(() => changes.length === 1, 'the case-insensitive goto command moved the stepper');
     expect([el.active, changes]).to.deep.equal(['c', ['c']]);
   });
+
+  for (const [outer, inner] of [['closed', undefined], ['open', undefined], ['closed', 'open'], ['open', 'closed']] as const) {
+    it(`moves one step per click in ${inner ? `an ${inner} root inside ` : ''}a root with mode ${outer}`, async () => {
+      const wrap = await fixture<HTMLElement>(html`<div data-stepper="next elsewhere"><div></div></div>`);
+      let root = wrap.firstElementChild!.attachShadow({ mode: outer });
+      if (inner) root = root.appendChild(document.createElement('div')).attachShadow({ mode: inner });
+      root.innerHTML = `<button data-stepper="next wizard">Next</button><lr-stepper id="wizard" active="a">
+        <lr-step name="a">A</lr-step><lr-step name="b">B</lr-step><lr-step name="c">C</lr-step></lr-stepper>`;
+      const el = root.querySelector<LyraStepper>('lr-stepper')!;
+      await settled(el);
+      root.querySelector('button')!.click();
+      expect(el.active).to.equal('b');
+    });
+  }
+
+  it('listens to the document only while connected', async () => {
+    const el = await fixture<LyraStepper>(html`<lr-stepper><lr-step name="a">A</lr-step></lr-stepper>`);
+    await settled(el);
+    el.remove();
+    const added: string[] = [];
+    const original = document.addEventListener;
+    document.addEventListener = function (this: Document, ...args: Parameters<Document['addEventListener']>) {
+      added.push(args[0]);
+      return original.apply(this, args);
+    } as typeof document.addEventListener;
+    try {
+      el.label = 'Changed';
+      await el.updateComplete;
+      expect(added.filter((type) => type === 'click')).to.deep.equal([]);
+    } finally {
+      document.addEventListener = original;
+    }
+  });
 });

@@ -3,7 +3,7 @@ import { html } from 'lit';
 import type { LyraOption } from '../../lr-option.js';
 import '../../lr-option.js';
 
-const meta: Meta = { title: 'Combobox/Option', component: 'lr-option', tags: ['autodocs'], parameters: { docs: { description: { component: 'The selected property changes live state. When mounted in a select or combobox it immediately updates the owner and submission while preserving the selected attribute and reset default. Named adornment content changes refresh combobox proxy rows.' } } } };
+const meta: Meta = { title: 'Combobox/Option', component: 'lr-option', tags: ['autodocs'], parameters: { docs: { description: { component: 'The selected property changes live state. When mounted in a select or combobox it updates the owner and submission in the next microtask while preserving the selected attribute and reset default. Named adornment content changes refresh combobox proxy rows.' } } } };
 export default meta;
 
 export const Default: StoryObj = {

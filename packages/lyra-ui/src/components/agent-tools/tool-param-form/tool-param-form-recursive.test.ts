@@ -366,3 +366,51 @@ describe('lr-tool-param-form recursive schemas, arrays, patterns, and local $ref
     expect(Boolean(el.formError)).to.equal(true);
   });
 });
+
+describe('lr-tool-param-form at the edges of its value model', () => {
+  const mount = async (schema: unknown, value: unknown): Promise<LyraToolParamForm> => {
+    const form = await fixture<HTMLFormElement>(html`<form>
+      <lr-tool-param-form name="args" .schema=${schema as FlatToolParamSchema} .value=${value as Record<string, never>}></lr-tool-param-form>
+    </form>`);
+    return form.querySelector('lr-tool-param-form')!;
+  };
+  const text = { type: 'string' };
+
+  it('submits nothing instead of a value that its defaults pushed past the limit', async () => {
+    const properties = Object.fromEntries(Array.from({ length: 5 }, (_, index) => [`f${index}`, { ...text, default: 'x' }]));
+    const schema = { type: 'object', properties: { rows: { type: 'array', items: { type: 'object', properties } }, destination: text } };
+    const el = document.createElement('lr-tool-param-form') as LyraToolParamForm;
+    el.schema = schema as FlatToolParamSchema;
+    el.value = { rows: Array.from({ length: 9_000 }, () => ({})), destination: 'chosen' } as never;
+    expect([el.checkValidity(), el.formError !== '', el.effectiveValue]).to.deep.equal([false, true, {}]);
+    el.value = { rows: [{}], destination: 'chosen' } as never;
+    expect([el.checkValidity(), el.formError, el.effectiveValue['destination']]).to.deep.equal([true, '', 'chosen']);
+  });
+
+  it('keeps a literal dotted name apart from the nested path that reads the same', async () => {
+    const el = await mount({
+      type: 'object',
+      properties: { 'a.b': text, a: { type: 'object', properties: { b: text }, required: ['b'] } },
+    }, { 'a.b': 'ok', a: {} });
+    el.reportValidity();
+    await el.updateComplete;
+    expect(Object.keys(el.errors)).to.deep.equal(['["a","b"]']);
+    const invalid = [...el.shadowRoot!.querySelectorAll('input')].map((input) => input.getAttribute('aria-invalid'));
+    expect(invalid).to.deep.equal(['false', 'true']);
+    inputFor(el, '["a","b"]')!.value = 'set';
+    inputFor(el, '["a","b"]')!.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    expect([el.value, el.checkValidity()]).to.deep.equal([{ 'a.b': 'ok', a: { b: 'set' } }, true]);
+  });
+
+  it('shows and focuses the error for an undeclared required property of a row', async () => {
+    const el = await mount({
+      type: 'object',
+      properties: { rows: { type: 'array', items: { type: 'object', properties: {}, required: ['name'] } } },
+    }, { rows: [{}] });
+    el.reportValidity();
+    await el.updateComplete;
+    const error = el.shadowRoot!.querySelector<HTMLElement>('[data-missing-property]');
+    expect([error?.dataset['key'], error?.textContent!.includes('rows[0].name')]).to.deep.equal(['rows[0].name', true]);
+    expect(el.shadowRoot!.activeElement === error).to.equal(true);
+  });
+});

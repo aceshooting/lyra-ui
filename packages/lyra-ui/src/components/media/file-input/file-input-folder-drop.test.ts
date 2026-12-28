@@ -554,6 +554,9 @@ it("contains the native picker change and publishes one committed host event seq
   });
   el.addEventListener("lr-files", () => events.push("lr-files"));
   const result = oneEvent(el, "lr-files");
+  // A browser sends both events, and `input` crosses the shadow boundary.
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  expect(events, "no input before the selection is committed").to.deep.equal([]);
   input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   const ev = await result;
   expect(ev.detail.files[0].name).to.equal("picked.csv");

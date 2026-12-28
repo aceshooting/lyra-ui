@@ -44,10 +44,12 @@ function resolveScatterAxisDomain(
       let lo = 10 ** Math.floor(Math.log10(minPositive));
       let hi = 10 ** Math.ceil(Math.log10(max));
       if (!Number.isFinite(lo) || lo <= 0) lo = minPositive;
-      if (!Number.isFinite(hi) || hi <= lo) {
+      // The next power of ten can be past the largest number.
+      if (!Number.isFinite(hi)) hi = max;
+      if (hi <= lo) {
         lo = decadeBelow(minPositive);
-        hi = max * 10;
-        if (!Number.isFinite(hi) || hi <= lo) hi = lo * 10;
+        hi = Number.isFinite(max * 10) ? max * 10 : max;
+        if (hi <= lo) hi = lo * 10;
       }
       const ticks = logarithmicTicks(lo, hi, TICK_COUNT) ?? [lo, hi];
       return { lo, hi, ticks, isLog: true };
@@ -192,6 +194,7 @@ export function renderScatterPlot(
   plot.syncPlot = { y: plotY, height: plotH };
   plot.bandRanges = [];
   plot.syncCategoryPositions.clear();
+  plot.canvasCategories = undefined;
   plot.setZoomGeometry([], { x: plotX, y: plotY, width: plotW, height: plotH });
 
   const yGrid = formattedYTicks.map(({ value, label }) => {

@@ -42,9 +42,12 @@ export type LiteChartCanvasHost = LiteChartHost & {
 
 export class LiteChartCanvasController {
   #canvasFast?: LiteChartCanvasFast;
+  /** The browser gives this chart no 2D context. */
+  #unavailable = false;
   #geometry?: LiteChartCanvasGeometry;
   #lastHit?: CanvasHitResult;
   #cursorIndex = 0;
+  #cursorDataset?: number;
   readonly #streamFrame: OwnedFrame;
   #cancelStreamSettle?: () => void;
 
@@ -71,9 +74,9 @@ export class LiteChartCanvasController {
     return this.#streamFrame.pending;
   }
 
-  /** Whether to paint on the canvas. The marks stay SVG while the canvas code cannot be fetched. */
+  /** Whether to paint on the canvas. The marks stay SVG while the canvas code or its context cannot be had. */
   isEligible(): boolean {
-    return !this.plot.partFailed('canvas') && this.#wantsCanvas();
+    return !this.#unavailable && !this.plot.partFailed('canvas') && this.#wantsCanvas();
   }
 
   #wantsCanvas(): boolean {
@@ -145,7 +148,7 @@ export class LiteChartCanvasController {
     );
     this.#geometry = next.geometry;
     if (this.#canvasFast) {
-      this.#canvasFast.paintStream(canvas, this.#geometry, buffer, this.model, this.host, this.paintOptions());
+      this.#checkPaint(this.#canvasFast.paintStream(canvas, this.#geometry, buffer, this.model, this.host, this.paintOptions()));
     } else {
       this.syncPaint();
     }
@@ -165,7 +168,15 @@ export class LiteChartCanvasController {
     const geom = this.#geometry;
     const canvas = this.hooks.canvasEl();
     if (!geom || !canvas || !this.#canvasFast) return;
-    this.#canvasFast.paint(canvas, geom, this.model, this.host, this.paintOptions());
+    this.#checkPaint(this.#canvasFast.paint(canvas, geom, this.model, this.host, this.paintOptions()));
+  }
+
+  /** Draws the marks as SVG once painting has failed. */
+  #checkPaint(painted: boolean): void {
+    if (painted || this.#unavailable) return;
+    this.#unavailable = true;
+    // A request during the update that painted would run a second update right after it.
+    queueMicrotask(() => { if (this.host.isConnected) this.hooks.requestStreamUpdate(); });
   }
 
   syncPaint(): void {
@@ -202,6 +213,7 @@ export class LiteChartCanvasController {
   dispose(): void {
     this.#lastHit = undefined;
     this.#geometry = undefined;
+    this.#unavailable = false;
     this.#canvasFast?.dispose();
     this.#canvasFast = undefined;
   }
@@ -218,7 +230,8 @@ export class LiteChartCanvasController {
     }
     const pos = pointerSvgPosition(this.hooks.svgEl(), event);
     if (!pos) return;
-    this.#lastHit = this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.hooks.crosshairEl());
+    this.#lastHit = this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.hooks.crosshairEl(), this.paintOptions());
+    this.#publishHit();
   }
 
   onPointerLeave(): void {
@@ -232,11 +245,19 @@ export class LiteChartCanvasController {
     if (!geom || !this.#canvasFast) return;
     const pos = pointerSvgPosition(this.hooks.svgEl(), event);
     const hit = pos
-      ? this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.hooks.crosshairEl())
+      ? this.#canvasFast.hoverAt(pos.x, pos.y, geom, this.model, this.hooks.crosshairEl(), this.paintOptions())
       : this.#lastHit;
     if (!hit) return;
     this.#lastHit = hit;
+    this.#cursorIndex = hit.index;
+    this.#cursorDataset = hit.datasetIndex;
+    this.#publishHit();
     this.hooks.emitPoint(hit.datasetIndex, hit.index);
+  }
+
+  /** In a sync group, the shared crosshair takes the place of the chart's own. */
+  #publishHit(): void {
+    if (this.plot.publishCanvasIndex(this.#lastHit?.index)) this.hideCrosshair();
   }
 
   onKeyDown(event: KeyboardEvent): void {
@@ -245,6 +266,7 @@ export class LiteChartCanvasController {
     if (!geom || !this.#canvasFast) return;
     const next = this.#canvasFast.handleKeyDown(event, geom, this.model, this.hooks.crosshairEl(), {
       cursorIndex: this.#cursorIndex,
+      cursorDataset: this.#cursorDataset,
       lastHit: this.#lastHit,
       locale: this.hooks.effectiveLocale(),
       emitPoint: this.hooks.emitPoint,
@@ -255,6 +277,8 @@ export class LiteChartCanvasController {
     if (next) {
       this.#cursorIndex = next.cursorIndex;
       this.#lastHit = next.lastHit;
+      this.#cursorDataset = next.lastHit?.datasetIndex ?? this.#cursorDataset;
+      this.#publishHit();
     }
   }
 }

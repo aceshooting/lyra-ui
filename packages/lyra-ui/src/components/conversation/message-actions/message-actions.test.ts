@@ -144,6 +144,8 @@ it("surfaces the embedded copy button's complete clipboard failure contract", as
   try {
     let genericErrors = 0;
     el.addEventListener("lr-error", () => genericErrors++);
+    // A capturing listener hears an event before any inner listener could stop it.
+    el.parentElement!.addEventListener("lr-error", () => genericErrors++, true);
     const detailedFailure = oneEvent(el, "lr-copy-error");
     copyControl(el.shadowRoot!.querySelector("lr-copy-button")!).click();
     const detailedEvent = await detailedFailure;

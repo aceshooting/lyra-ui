@@ -413,6 +413,32 @@ it('paints forced-colors hover and press outlines on poster play and toolbar con
   }
 });
 
+it('uses the scrolled timeline to pick the next preview cue', async () => {
+  const scroller = await fixture<HTMLDivElement>(html`
+    <div style="width: 300px; overflow: auto"><lr-video style="width: 400px; min-width: 400px"></lr-video></div>
+  `);
+  const el = scroller.querySelector('lr-video')!;
+  const media = el.getVideoElement()!;
+  Object.defineProperty(media, 'duration', { configurable: true, value: 100 });
+  media.dispatchEvent(new Event('durationchange'));
+  const second = `${POSTER}#second`;
+  Object.assign(el, { thumbnailCues: [{ start: 0, end: 50, src: POSTER }, { start: 50, end: 100, src: second }] });
+  await el.updateComplete;
+  const timeline = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline"]')!;
+  const rect = timeline.getBoundingClientRect();
+  const clientX = rect.left + rect.width * 0.4;
+  timeline.dispatchEvent(new PointerEvent('pointermove', { clientX }));
+  const preview = () => el.shadowRoot!.querySelector<HTMLImageElement>('[part="thumbnail"] img');
+  await waitUntil(() => preview()?.complete === true, 'first preview loaded');
+  await nextFrame();
+  expect(preview()?.src).to.equal(POSTER);
+  scroller.scrollLeft = rect.width * 0.2;
+  timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: clientX + 1 }));
+  await nextFrame();
+  await el.updateComplete;
+  expect(preview()?.src).to.equal(second);
+});
+
 it('coalesces intra-cue thumbnail pointermove bursts without extra Lit renders and reads geometry before writing styles', async () => {
   const sheet = new Blob([`WEBVTT\n\n00:00.000 --> 00:10.000\n${POSTER}\n`], { type: 'text/vtt' });
   const url = URL.createObjectURL(sheet);

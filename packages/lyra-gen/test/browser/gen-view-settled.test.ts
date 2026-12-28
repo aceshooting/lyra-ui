@@ -33,6 +33,22 @@ describe('lr-gen-view revision settlement', () => {
     } finally { element.remove(); }
   });
 
+  it('still settles when the edit controls are switched while a child is updating', async () => {
+    let finish!: () => void;
+    const updated = new Promise<void>(resolve => { finish = resolve; });
+    customElements.define('gen-settled-slow', class extends HTMLElement { updateComplete = updated; });
+    const slow = createCatalog({ id: 'settled', version: '1', components: { slow: { tag: 'gen-settled-slow', properties: {} } } });
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${slow} .document=${view(1, { id: 'slow', type: 'slow' })}></lr-gen-view>`);
+    const seen = record(element);
+    const settled = element.whenSettled(1);
+    await waitUntil(() => element.shadowRoot!.querySelector('gen-settled-slow'));
+    for (const editable of [true, false]) { element.editable = editable; await element.updateComplete; }
+    expect(named(seen)).to.deep.equal([]);
+    finish();
+    expect((await settled).outcome).to.equal('ready');
+    expect([named(seen), element.status]).to.deep.equal([['settled:1:ready'], 'ready']);
+  });
+
   it('reports a revision replaced before it settled as superseded and the replacement as ready', async () => {
     const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog}></lr-gen-view>`);
     const seen = record(element);

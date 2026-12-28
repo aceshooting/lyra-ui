@@ -1,4 +1,5 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import '../../lr-combobox.js';
 import '../../lr-select.js';
 import '../../lr-option.js';
 import type { LyraSelect } from '../../lr-select.js';
@@ -282,4 +283,57 @@ it('settles hide() after disabling the control interrupted an opening', async ()
   void el.show();
   void el.hide().then(() => { hidden = true; });
   await waitUntil(() => hidden, 'hide() stayed pending');
+});
+
+for (const name of ['lr-select', 'lr-combobox'] as const) {
+  it(`${name} settles a show() that reverses hide() right after the first silent opening`, async () => {
+    const el = document.createElement(name);
+    el.innerHTML = '<lr-option value="a">Apple</lr-option>';
+    document.body.append(el);
+    try {
+      const act = async (): Promise<string> => {
+        await el.show();
+        void el.hide();
+        await el.show();
+        return 'settled';
+      };
+      expect(await Promise.race([act(), new Promise((resolve) => setTimeout(resolve, 3000, 'pending'))])).to.equal('settled');
+      expect(el.open).to.equal(true);
+    } finally {
+      el.remove();
+    }
+  });
+}
+
+describe('select opened before its first render', () => {
+  const create = (): LyraSelect => {
+    const el = document.createElement('lr-select');
+    el.innerHTML = '<lr-option value="a">Apple</lr-option>';
+    return el;
+  };
+  const cases: [string, boolean, (el: LyraSelect) => Promise<unknown>][] = [
+    ['show()', true, (el) => el.show()],
+    ['show() and hide()', false, (el) => Promise.all([el.show(), el.hide()])],
+    ['hide() of an initially open list', false, (el) => { el.open = true; return el.hide(); }],
+  ];
+  for (const [name, open, act] of cases) {
+    it(`settles ${name} without lifecycle events`, async () => {
+      const el = create();
+      const seen: string[] = [];
+      for (const type of ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide']) el.addEventListener(type, () => seen.push(type));
+      document.body.append(el);
+      try {
+        const settled = await Promise.race([act(el).then(() => 'settled'), new Promise(resolve => setTimeout(resolve, 3000, 'pending'))]);
+        expect(settled).to.equal('settled');
+        expect(el.open).to.equal(open);
+        expect(seen).to.deep.equal([]);
+        if (open) {
+          await el.hide();
+          expect(seen).to.deep.equal(['lr-hide', 'lr-after-hide']);
+        }
+      } finally {
+        el.remove();
+      }
+    });
+  }
 });

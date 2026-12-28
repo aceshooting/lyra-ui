@@ -104,6 +104,25 @@ test('text budgets clip without dividing a surrogate pair and stop the fragment'
   assert.deepEqual([exact.blocks.map(block => block.text), exact.truncated, exact.next], [['second'], false, 2]);
 });
 
+test('a table fragment is truncated only when text or a delimiter of it is missing', () => {
+  const table = (...cells: string[]) => fixture([el('tbl', [el('tr', cells.map(cell => el('tc', [paragraph(cell)])))])]);
+  for (const [cells, maxText, text, truncated] of [
+    [['A'], 1, 'A', false], [['AB'], 1, 'A', true], [['A', 'B'], 3, 'A\tB', false], [['A', 'B'], 2, 'A\t', true], [['A', ''], 1, 'A', true],
+  ] as const) {
+    const fragment = read(table(...cells).helper, { maxText }), [block] = fragment.blocks;
+    assert.deepEqual([block!.text, block!.textTruncated, fragment.truncated], [text, truncated, truncated], `${cells.join('|')} in ${maxText}`);
+  }
+});
+
+test('excerpts keep a share of the nodes for every block that follows', () => {
+  const heavy = () => el('p', [...Array.from({ length: 1000 }, () => el('r', [el('rPr', [el('b')])])), run(t('late'))]);
+  for (const count of [10, DOCX_FRAGMENT_LIMITS.blocks - 1]) {
+    const excerpts = fixture([...Array.from({ length: count }, heavy), paragraph('Total due')]).helper.blockExcerpts(0, count + 1);
+    assert(excerpts.ok);
+    assert.deepEqual([excerpts.value.length, excerpts.value.at(-1)!.excerpt], [count + 1, 'Total due']);
+  }
+});
+
 test('a block larger than the node budget is truncated and ends the slice instead of refusing it', () => {
   const runs = [run(t('start')), ...Array.from({ length: DOCX_FRAGMENT_LIMITS.nodes - 1 }, () => el('r'))];
   const h = fixture([el('p', runs), paragraph('after')]);

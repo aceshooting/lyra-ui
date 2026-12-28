@@ -12,7 +12,8 @@ export const styles = css`
     display: block;
     min-inline-size: 0;
   }
-  [part="list"] {
+  /* Not the virtual list, which carries the same part and scrolls by itself. */
+  div[part="list"] {
     display: flex;
     flex-direction: column;
     max-block-size: var(

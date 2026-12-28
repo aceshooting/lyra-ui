@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import '../../lr-histogram.js';
 import type { LyraHistogram, LyraHistogramDistribution } from './histogram.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
@@ -69,6 +71,21 @@ for (const renderer of ['chartjs', 'builtin'] as const) {
     await el.updateComplete;
     expect(el.withoutLimitSummary).to.equal(false);
     expect(getComputedStyle(limit()!).display).not.to.equal('none');
+  });
+}
+
+for (const [name, properties] of [
+  ['dropped values', { values: Array.from({ length: 10_001 }, (_, index) => index % 50) }],
+  ['a distribution with an authored description', { distribution: moneyDistribution(), description: 'Payments' }],
+] as [string, Partial<LyraHistogram>][]) {
+  it(`keeps a hidden notice about ${name} readable when the description does not contain it`, async () => {
+    if (properties.values) expectDevWarning(collectionTruncationWarningKey('lr-histogram', 'values'));
+    const el = await fixture<LyraHistogram>(html`<lr-histogram without-animation without-limit-summary></lr-histogram>`);
+    Object.assign(el, properties);
+    await waitUntil(() => limitText(el) !== '', 'limit notice missing', { timeout: 5000 });
+    const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]')!;
+    expect(getComputedStyle(limit).display).not.to.equal('none');
+    expect(limit.getBoundingClientRect().width).to.be.at.most(1);
   });
 }
 

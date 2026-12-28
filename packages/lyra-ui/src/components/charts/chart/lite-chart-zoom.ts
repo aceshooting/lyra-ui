@@ -80,8 +80,11 @@ export class LiteChartZoom {
     const detail: LyraLiteChartZoomDetail = full
       ? { zoomed: false }
       : { zoomed: true, range: { startIndex: range.startIndex, endIndex: range.endIndex } };
-    const event = this.controls.propose(detail);
-    if (event.defaultPrevented) return false;
+    const { xRange, type, labels, datasets } = this.host;
+    if (this.controls.propose(detail).defaultPrevented) return false;
+    // What a listener changed wins over the proposed window.
+    if (!this.host.isConnected || this.host.xRange !== xRange || this.host.type !== type || this.host.labels !== labels ||
+      this.host.datasets !== datasets || this.model.recordCount() !== count) return false;
     // With a narrower resting window, the full range has to be stated explicitly.
     this.host.xRange = options.reset ? null
       : full ? (this.model.defaultZoomWindow(count) ? Object.freeze({ startIndex: 0, endIndex: count - 1 }) : null)
@@ -319,8 +322,9 @@ export class LiteChartZoom {
     const shown = this.model.zoomWindow() ?? { start: 0, end: count - 1 };
     const width = shown.end - shown.start;
     const page = Math.max(1, Math.round(count / 10));
-    // The strip paints left-to-right like the category plot above it, so the arrows stay visual.
-    const steps: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: page, PageDown: -page };
+    // The strip paints in the order of the category plot above it, so the arrows stay visual.
+    const right = this.model.categoriesReversed ? -1 : 1;
+    const steps: Record<string, number> = { ArrowRight: right, ArrowUp: 1, ArrowLeft: -right, ArrowDown: -1, PageUp: page, PageDown: -page };
     const step = steps[event.key];
     let { start, end } = shown;
     if (control === 'start') {
@@ -355,7 +359,8 @@ export class LiteChartZoom {
     if (!part.includes('overview-window') && control === 'window') {
       // A press on the track outside the window centres the window there, then drags it.
       const width = shown.end - shown.start;
-      const index = Math.floor((event.clientX - rect.left) / rect.width * count);
+      const distance = this.model.categoriesReversed ? rect.right - event.clientX : event.clientX - rect.left;
+      const index = Math.floor(distance / rect.width * count);
       const start = Math.min(count - 1 - width, Math.max(0, index - Math.floor(width / 2)));
       this.#proposeWindow(start, start + width, false);
       shown = this.model.zoomWindow() ?? { start: 0, end: count - 1 };
@@ -373,7 +378,8 @@ export class LiteChartZoom {
     const count = this.model.recordCount();
     if (count < 2 || !drag.rect.width) return;
     // Measure from the press so separated handles do not jump.
-    const shift = Math.round((event.clientX - drag.clientX) / drag.rect.width * count);
+    const travel = this.model.categoriesReversed ? drag.clientX - event.clientX : event.clientX - drag.clientX;
+    const shift = Math.round(travel / drag.rect.width * count);
     const dragEnd = Math.max(0, Math.min(count - 1, drag.end));
     const dragStart = Math.max(0, Math.min(dragEnd, drag.start));
     if (drag.control === 'start') {
@@ -417,9 +423,11 @@ export class LiteChartZoom {
     const width = shown.end - shown.start;
     const percent = (value: number) => `${(value / count) * 100}%`;
     // Offset handles visually while retaining exact slider and keyboard values.
-    const middle = percent((shown.start + shown.end + 1) / 2);
-    const startLeft = `clamp(0%, min(${percent(shown.start)}, ${middle} - var(--lr-icon-button-size) * 0.75), 100% - var(--lr-icon-button-size) * 1.5)`;
-    const endLeft = `clamp(var(--lr-icon-button-size) * 1.5, max(${percent(shown.end + 1)}, ${middle} + var(--lr-icon-button-size) * 0.75), 100%)`;
+    const reversed = model.categoriesReversed;
+    const left = reversed ? count - 1 - shown.end : shown.start;
+    const middle = percent(left + (width + 1) / 2);
+    const leftHandle = `clamp(0%, min(${percent(left)}, ${middle} - var(--lr-icon-button-size) * 0.75), 100% - var(--lr-icon-button-size) * 1.5)`;
+    const rightHandle = `clamp(var(--lr-icon-button-size) * 1.5, max(${percent(left + width + 1)}, ${middle} + var(--lr-icon-button-size) * 0.75), 100%)`;
     const sample = model.recordSample();
     const { seriesIndexes } = sample;
     const stream = model.activeStream();
@@ -472,7 +480,8 @@ export class LiteChartZoom {
       @pointercancel=${this.#onOverviewPointerEnd}
     >
       <svg part="overview-track" aria-hidden="true" viewBox="0 0 ${count} 100" preserveAspectRatio="none">
-        ${guard([paths], () => paths.map(d => svg`<path part="overview-line" d=${d}></path>`))}
+        ${guard([paths, reversed], () => paths.map(d => svg`<path part="overview-line" d=${d}
+          transform=${reversed ? `matrix(-1 0 0 1 ${count} 0)` : nothing}></path>`))}
       </svg>
       <div
         part="overview-handle overview-handle-start"
@@ -483,7 +492,7 @@ export class LiteChartZoom {
         aria-valuemax=${Math.max(shown.start, shown.end - 1)}
         aria-valuenow=${shown.start}
         aria-valuetext=${this.label(shown.start)}
-        style=${styleMap({ left: startLeft })}
+        style=${styleMap({ left: reversed ? rightHandle : leftHandle })}
         @keydown=${(event: KeyboardEvent) => this.#overviewKeyDown(event, 'start')}
       ></div>
       <!-- hit-area-exempt: the window's painted width is the data window it represents; the two
@@ -497,7 +506,7 @@ export class LiteChartZoom {
         aria-valuemax=${Math.max(0, count - 1 - width)}
         aria-valuenow=${shown.start}
         aria-valuetext=${this.rangeText(shown.start, shown.end)}
-        style=${styleMap({ left: percent(shown.start), width: percent(width + 1) })}
+        style=${styleMap({ left: percent(left), width: percent(width + 1) })}
         @keydown=${(event: KeyboardEvent) => this.#overviewKeyDown(event, 'window')}
       ></div>
       <div
@@ -509,7 +518,7 @@ export class LiteChartZoom {
         aria-valuemax=${count - 1}
         aria-valuenow=${shown.end}
         aria-valuetext=${this.label(shown.end)}
-        style=${styleMap({ left: endLeft })}
+        style=${styleMap({ left: reversed ? leftHandle : rightHandle })}
         @keydown=${(event: KeyboardEvent) => this.#overviewKeyDown(event, 'end')}
       ></div>
     </div>`;

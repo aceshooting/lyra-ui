@@ -153,7 +153,7 @@ export const DataRemovalUsesValues: Story = {
 
 export const LateExtrema: Story = {
   parameters: { docs: { description: { story: 'A bounded endpoint and bucket-extrema sample preserves the late spike while the accessible summary counts the complete finite input.' } } },
-  render: () => html`<lr-sparkline label="Late peak in a long series" .values=${Array.from({ length: 2_000 }, (_, index) => index === 1_998 ? 100 : 0)}></lr-sparkline>`,
+  render: () => html`<lr-sparkline .values=${Array.from({ length: 2_000 }, (_, index) => index === 1_998 ? 100 : 0)}></lr-sparkline>`,
 };
 
 /** A prepared overview preserves whole-source counts while rendering bounded original coordinates. */

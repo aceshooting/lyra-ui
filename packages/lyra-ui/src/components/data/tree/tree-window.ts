@@ -141,7 +141,7 @@ export class TreeWindow {
   /** The scroll-then-focus step in progress, awaited by the tree's `updateComplete`. */
   pendingFocus?: Promise<unknown>;
   private readonly findText: TreeFindText;
-  /** Excluded rows that left the window: the tree's own observer no longer sees their attributes. */
+  /** Rows with an item outside the window: the tree's own observer no longer sees their attributes. */
   private readonly watched = new WeakSet<Element>();
   private exclusions?: MutationObserver;
   private readonly profile = { maxRows: MAX_MOUNTED_ROWS, beforeRender: (demand: Readonly<VirtualListRenderDemand>) => this.onDemand(demand) };
@@ -406,22 +406,28 @@ export class TreeWindow {
   }
 
   private readonly childRows = (element: HTMLElement): LyraTreeItem[] =>
-    this.rowOf(element)?.childItems().map((row) => this.elementFor(row)) ?? [];
+    this.rowOf(element)?.childItems().map((row) => this.watchDetached(this.elementFor(row))) ?? [];
 
   /** Pushes the shared context to every attached row. */
   configureMounted(): void {
     for (const row of this.mounted) if (row.element) this.configure(row, row.element);
   }
 
-  /** Follows the exclusion attributes of a row that leaves the document with one of them set. */
-  private watchExclusion(element: LyraTreeItem): void {
+  /** Renders every attached row again, for an icon of the tree that changed in place. */
+  refreshMounted(): void {
+    for (const row of this.mounted) row.element?.requestUpdate();
+  }
+
+  /** Follows the exclusion attributes of an item outside the document: it can still get one there. */
+  private watchDetached(element: LyraTreeItem): LyraTreeItem {
     const Observer = this.host.ownerDocument.defaultView?.MutationObserver;
-    if (!Observer || !exclusionOf(element) || this.watched.has(element)) return;
+    if (!Observer || element.parentNode === this.host || this.watched.has(element)) return element;
     this.watched.add(element);
     this.exclusions ??= new Observer((records) => {
       if (records.filter((record) => this.relevant(record)).length > 0) this.deps.onExclusion?.();
     });
     this.exclusions.observe(element, { attributes: true, attributeFilter: ['inert', 'hidden', 'aria-hidden'] });
+    return element;
   }
 
   private slotName(row: TreeWindowRow): string { return `${tag('tree')}-row-${row.nodeId}`; }
@@ -448,8 +454,8 @@ export class TreeWindow {
       this.findText.setMounted(row.nodeId, false);
       const element = row.element!;
       this.mounted.delete(row);
-      this.watchExclusion(element);
       element.remove();
+      this.watchDetached(element);
       element[TREE_ITEM_RELEASE]();
     }
     // Backwards, so a new row goes before the next attached one and the children keep display order.
@@ -486,7 +492,7 @@ export class TreeWindow {
       this.configure(row, element);
       element[TREE_ITEM_SYNC_EXPANDED](row.expanded);
     }
-    return element;
+    return this.watchDetached(element);
   }
 
   /** While the active row is outside the window the tree itself is the tab stop. */
@@ -504,6 +510,9 @@ export class TreeWindow {
 
   isMounted(row: TreeWindowRow): boolean { return Boolean(row.element?.isConnected && row.element.assignedSlot); }
 
+  /** Ends a scroll-then-focus step that has not focused its row yet. */
+  cancelFocus(): void { this.jump++; }
+
   /** Focuses `row`, first scrolling it into the window when it is not mounted. */
   focus(row: TreeWindowRow): Promise<boolean> {
     const jump = ++this.jump;
@@ -516,7 +525,7 @@ export class TreeWindow {
     const doc = this.host.ownerDocument;
     const origin = activeFocusFromHost(this.host);
     const task = this.bringIntoWindow(row, jump, doc).then((ready) => {
-      if (!ready || !this.host.isConnected || this.host.ownerDocument !== doc) return false;
+      if (!ready || jump !== this.jump || !this.host.isConnected || this.host.ownerDocument !== doc) return false;
       this.ensureRows();
       if (this.byId.get(row.nodeId) !== row || !this.isMounted(row) || !row.navigable) return false;
       const active = activeFocusFromHost(this.host);

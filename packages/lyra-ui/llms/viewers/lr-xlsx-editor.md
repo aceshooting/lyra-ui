@@ -15,8 +15,9 @@ editor.addEventListener('lr-save', async ({ detail: { receipt } }) => {
 });
 ```
 
-Only edited cells change in the file; styles, charts, comments, macros and custom data are copied
-without a change. Formulas are kept and can be written with English function names and commas, but
+Only edited cells change; existing styles, charts, comments, macros and custom data are kept. A save
+can also add a date format to the styles, and it updates the stored results and calculation settings of
+formulas. Formulas are kept and can be written with English function names and commas, but
 never calculated: a spreadsheet program calculates the results when it opens the saved file.
 Macros are kept and never run.
 

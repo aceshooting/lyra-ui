@@ -1016,7 +1016,7 @@ it('still retunes chargeStrength/edgeDistance when width/height change in the sa
 });
 
 it('recenters the simulation and bumps alpha when width/height change post-mount', async () => {
-  // Seeding cools the layout synchronously. A resize must still recenter and restart it.
+  // Seeding cools the layout synchronously. A resize must still recenter it, and settles it again.
   const el = (await fixture(html`<lr-graph seed="7"></lr-graph>`)) as LyraGraph;
   el.nodes = nodes;
   el.edges = links;
@@ -1043,7 +1043,8 @@ it('recenters the simulation and bumps alpha when width/height change post-mount
   const center = simulation.force('center');
   expect(center.x()).to.equal(500);
   expect(center.y()).to.equal(200);
-  expect(simulation.alpha()).to.be.greaterThan(simulation.alphaMin());
+  expect(simulation.alpha()).to.be.at.most(simulation.alphaMin());
+  expect((el.getNodePosition('a')!.x + el.getNodePosition('b')!.x) / 2).to.be.closeTo(500, 5);
 });
 
 // Guards in src/internal/numbers.ts keep NaN out of d3 forces, zoom extents and the SVG viewBox.

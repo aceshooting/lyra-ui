@@ -18,8 +18,8 @@ a missing feature.
   genuinely incompatible with a generic label/hint/error frame (e.g. a chat composer is a composite input, not a labeled
   field) — silence isn't an exception on its own; a component relying on this carve-out states it
   explicitly in its class doc comment the next time it's touched.
-- **Reuse form chrome.** `formControlChrome` and `formControlSupportingText` in
-  `src/internal/form-control.styles.ts` own matching label/hint/error rules; `formControlTextWrap`
+- **Reuse form chrome.** `formControlChrome` (`src/internal/form-control/chrome.styles.ts`) and
+  `formControlSupportingText` (`src/internal/form-control.styles.ts`) own matching label/hint/error rules; `formControlTextWrap`
   supplies the shared shrink/wrap declarations. Preserve component-specific tokens and layout
   overrides. `renderFormControlHintError()` in `src/internal/form-control-template.ts` preserves
   supporting-text ids and optional `help-text` compatibility slots. Use `SlotPresenceController`
@@ -90,8 +90,10 @@ a missing feature.
 - **A `type="submit"|"reset"` control needs real form wiring, not just the attribute.** A
   shadow-internal `<button type="submit">` does not reach an ancestor `<form>` on its own. Any
   component exposing a submit/reset-capable `type` adds `static formAssociated = true`,
-  `attachInternals()`, and explicit `closest('form')?.requestSubmit()`/`.reset()` handling,
-  matching `lr-button`. Exposing the property without the wiring gives consumers an attribute
+  `attachInternals()`, and submits or resets the form that owns it (`getForm()`, which also honors the
+  `form` attribute) through `requestFormSubmit()`/`resetForm()`, once listeners had the chance to
+  cancel the click, matching `lr-button`. Never call `form.requestSubmit()` directly: a field named
+  `requestSubmit` shadows it. Exposing the property without the wiring gives consumers an attribute
   that silently does nothing.
 
 Range controls share `RangeDragController` for concurrent pointer state and capture cleanup,

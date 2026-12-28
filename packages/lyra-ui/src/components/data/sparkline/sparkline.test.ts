@@ -691,7 +691,7 @@ it('renders the gradient fill without inline style attribute writes (style-src C
   });
   expect(writes).to.deep.equal([]);
   const fill = el.shadowRoot!.querySelector<SVGPathElement>('[part~="fill"]')!;
-  expect(fill.style.getPropertyValue('fill')).to.match(/^url\(/);
+  expect(fill.getAttribute('mask')).to.match(/^url\(/);
 });
 
 it('normalizes reflected fill-style, curve, and trend attributes on removal and bogus tokens', async () => {

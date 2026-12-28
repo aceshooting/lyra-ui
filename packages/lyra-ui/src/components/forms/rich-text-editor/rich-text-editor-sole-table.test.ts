@@ -28,6 +28,15 @@ describe('lr-rich-text-editor whose only block is a table', () => {
     });
   }
 
+  for (const header of ['<th colspan="2">Span</th>', '<th>Short</th>']) {
+    it(`keeps the other body column when deleting from ${header}`, async () => {
+      const el = await mounted(`<table><tbody><tr>${header}</tr><tr><td>Left</td><td>Right</td></tr></tbody></table>`);
+      expect(el.applyFormat('table', { operation: 'delete-column' })).to.equal(true);
+      expect(content(el).querySelector('table')?.textContent).to.equal('Right');
+      expect(el.value).to.include('<td><p>Right</p></td>');
+    });
+  }
+
   it('adds a column after the last one and refuses table operations outside a table', async () => {
     const el = await mounted(CELL);
     expect(el.applyFormat('table', { operation: 'add-column-after' })).to.equal(true);

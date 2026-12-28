@@ -57,6 +57,8 @@ naming an unknown column (or, with lanes, an unknown lane) is not shown, and a b
 back to the id. The card's `label` names it in every announcement, including with `renderCard`.
 When `cards` exceeds the 10,000-entry collection limit, the first 10,000 render with a localized
 `limit` note, and no card can be moved: a commit would drop the entries past the limit.
+A board has at most 10,000 cells (columns times lanes). With more, it shows the leading lanes that fit
+and a `limit` note with their number, counts only the cards of those lanes, and moves no card.
 
 Every move is proposed first. Unless an `lr-card-move-request` listener calls `preventDefault()`,
 the board assigns a new `cards` array — the moved card becomes a shallow copy with its new

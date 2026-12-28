@@ -809,6 +809,24 @@ describe('poll-status timer and adoption hardening', () => {
   });
 });
 
+for (const [name, stop, spoken] of [
+  ['stays quiet about a refresh that its listener paused', (el: LyraPollStatus) => { el.paused = true; }, false],
+  ['announces a refresh', () => undefined, true],
+] as const) {
+  it(name, async () => {
+    const el = await fixture<LyraPollStatus>(html`<lr-poll-status next-in-ms="20" .strings=${{ pollRefreshingAnnounce: 'Refresh marker' }}></lr-poll-status>`);
+    const said: unknown[] = [];
+    const seam = el as unknown as { announce(...args: unknown[]): void };
+    const announce = seam.announce.bind(el);
+    seam.announce = (...args) => { said.push(args); announce(...args); };
+    let due = 0;
+    el.addEventListener('lr-poll-due', () => { due++; said.length = 0; stop(el); }, { once: true });
+    await waitUntil(() => due === 1);
+    await el.updateComplete;
+    expect(said.flat().includes('Refresh marker')).to.equal(spoken);
+  });
+}
+
 it('applies the action hover and pressed colors to the rendered buttons', async () => {
   const el = await fixture<HTMLElement>(html`<lr-poll-status with-refresh></lr-poll-status>`);
   el.style.setProperty('--lr-transition-interactive', 'none');

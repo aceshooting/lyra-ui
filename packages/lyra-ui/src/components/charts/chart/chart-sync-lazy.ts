@@ -40,8 +40,19 @@ export class LazyChartSyncController {
     this.#startLoading();
   }
 
+  // An unchanged chart never updates again, so the next visit retries a failed fetch.
+  readonly #retry = (): void => this.#startLoading();
+
+  #watchForRetry(watch: boolean): void {
+    for (const type of ['pointerenter', 'focusin']) {
+      if (watch) this.host.addEventListener(type, this.#retry);
+      else this.host.removeEventListener(type, this.#retry);
+    }
+  }
+
   #startLoading(): void {
     if (this.#loading || !this.#pending) return;
+    this.#watchForRetry(false);
     this.#loading = true;
     const generation = this.#generation;
     void this.importController().then(({ ChartSyncController }) => {
@@ -55,7 +66,9 @@ export class LazyChartSyncController {
       this.#controller.update(pending.name, pending.compatible, pending.invalidateOwner);
       this.onReady?.();
     }).catch(() => {
-      if (generation === this.#generation) this.#loading = false;
+      if (generation !== this.#generation) return;
+      this.#loading = false;
+      if (this.host.isConnected) this.#watchForRetry(true);
     });
   }
 
@@ -67,6 +80,7 @@ export class LazyChartSyncController {
     this.#generation += 1;
     this.#pending = undefined;
     this.#loading = false;
+    this.#watchForRetry(false);
     this.#controller?.disconnect();
     if (wasEnabled !== this.enabled) this.onReady?.();
   }

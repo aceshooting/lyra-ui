@@ -295,8 +295,10 @@ export class OpenapiTryItBridge {
     const execution = this.#ensureExecution(mod);
     if (execution.running || !options.isCurrent()) return;
     if (!mod.checkJsonFields(options.form, options.invalidJsonMessage)) return;
-    options.onFocusInForm();
     const data = new options.view.FormData(options.form);
+    // Constructing FormData dispatches formdata, which can retire the operation.
+    if (execution.running || !options.isCurrent()) return;
+    options.onFocusInForm();
     await execution.run(
       options.handler,
       (signal) => mod.buildRequest(data, {

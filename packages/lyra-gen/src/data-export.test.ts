@@ -278,6 +278,10 @@ test('per-row currency columns export each row\'s effective code beside the raw 
   const shown = exportOne(sample('table', { columns: net({ currency: 'EUR', currencyKey: 'c1' }, [{ key: 'c1', label: 'Currency' }]), rows: rows.slice(0, 2) }));
   assert.deepEqual(shown.columns, ['Net', 'Currency']);
   assert.deepEqual(shown.rows, [[8, 'USD'], [9, 'GBP']]);
+  // It is not enough when a code is missing or invalid: the amounts would lose their currency.
+  const gaps = exportOne(sample('table', { columns: net({ currency: 'EUR', currencyKey: 'c1' }, [{ key: 'c1', label: 'Currency' }]), rows }));
+  assert.deepEqual(gaps.columns, ['Net', 'Net (Unit)', 'Currency']);
+  assert.deepEqual(gaps.rows, [[8, 'USD', 'USD'], [9, 'GBP', 'GBP'], [10, 'EUR', null], [11, 'EUR', 'usd']]);
   // Data grids follow the same rule, keyed by field.
   const grid = exportOne(sample('data-grid', { label: 'Orders', columns: [{ field: 'c2', label: 'Customer' }, { field: 'c0', label: 'Total', format: { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: 'c1' } }], data: [{ c0: 1250, c1: 'USD', c2: 'Acme' }, { c0: 7, c2: 'Beta' }] }));
   assert.deepEqual(grid.columns, ['Customer', 'Total', 'Total (Unit)']);
@@ -445,7 +449,7 @@ test('printable HTML shows formatted numbers and dates as on screen while CSV ke
   for (const shown of ['$1,234.50', '€10.00', '12/01/2026', 'soon', '1.2%', '1.2M', '€200']) assert.ok(printed.includes(`|${shown}|`) || printed.includes(shown), `prints ${shown}`);
   for (const raw of ['1234.5|', '0.012', '1200000']) assert.ok(!printed.includes(raw), `does not print ${raw}`);
   const [orders, rate] = ok(exportViewData(live));
-  assert.deepEqual(orders!.rows[0]!.slice(0, 2), [1234.5, '2026-12-01']);
+  assert.deepEqual(orders!.rows[0]!.slice(0, 3), [1234.5, 'USD', '2026-12-01']);
   assert.ok(rate!.rows[0]!.includes(0.012));
 });
 

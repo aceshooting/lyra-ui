@@ -10,6 +10,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { isShadowRootNode } from '../../../internal/dom-guards.js';
+import { getRootNodeOf } from '../../../internal/safe-dom-read.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraMapControlPosition } from './map-control-options.js';
@@ -256,7 +258,7 @@ function choiceGlyph(choice: Choice): TemplateResult | typeof nothing {
 export class MapLayersControl {
   private root?: HTMLDivElement;
   private configuration?: Layers;
-  private outsideDocument?: Document;
+  private outsidePress?: AbortController;
   private overlayHandle?: OverlayHandle;
 
   constructor(private readonly host: HTMLElement, private readonly change: (detail: LyraMapLayerChangeDetail) => void) {}
@@ -287,7 +289,7 @@ export class MapLayersControl {
   }
 
   /** A press outside the open control closes it without moving focus, like a dropdown menu. */
-  private readonly closeOnOutsidePress = (event: Event): void => {
+  private closeOnOutsidePress(event: Event): void {
     const root = this.root;
     const details = this.details();
     if (!root || !details?.open) { this.syncOverlay(false); return; }
@@ -296,7 +298,35 @@ export class MapLayersControl {
       details.open = false;
       this.syncOverlay(false);
     }
-  };
+  }
+
+  private watchOutsidePress(doc: Document, details: HTMLDetailsElement): void {
+    this.outsidePress?.abort();
+    const controller = this.outsidePress = new (doc.defaultView?.AbortController ?? AbortController)();
+    const pending = new WeakSet<Event>();
+    const watch = (tree: EventTarget, innerHost?: Element): void => {
+      tree.addEventListener('pointerdown', event => {
+        // Only the inner root can tell a choice from a sibling behind its closed host.
+        if (innerHost && event.composedPath()[0] === innerHost) { pending.add(event); return; }
+        pending.delete(event);
+        this.closeOnOutsidePress(event);
+      }, { capture: true, signal: controller.signal });
+      // A press on the host's own padding never enters the inner root.
+      innerHost?.addEventListener('pointerdown', event => {
+        if (pending.delete(event)) this.closeOnOutsidePress(event);
+      }, { signal: controller.signal });
+    };
+    let innerHost: Element | undefined;
+    let tree = getRootNodeOf(details);
+    while (isShadowRootNode(tree)) {
+      if (tree.mode === 'closed') {
+        watch(tree, innerHost);
+        innerHost = tree.host;
+      }
+      tree = getRootNodeOf(tree.host);
+    }
+    watch(doc, innerHost);
+  }
 
   private handleEscape(): void {
     const details = this.details();
@@ -333,20 +363,14 @@ export class MapLayersControl {
           restoreFocusTo: null,
         });
       }
-      if (this.outsideDocument !== doc) {
-        this.outsideDocument?.removeEventListener('pointerdown', this.closeOnOutsidePress, true);
-        this.outsideDocument = doc;
-        doc.addEventListener('pointerdown', this.closeOnOutsidePress, true);
-      }
+      this.watchOutsidePress(doc, details);
       return;
     }
     const handle = this.overlayHandle;
     this.overlayHandle = undefined;
     handle?.deactivate({ restoreFocus: false });
-    if (this.outsideDocument) {
-      this.outsideDocument.removeEventListener('pointerdown', this.closeOnOutsidePress, true);
-      this.outsideDocument = undefined;
-    }
+    this.outsidePress?.abort();
+    this.outsidePress = undefined;
   }
 
   private notify(detail: LyraMapLayerChangeDetail): void {

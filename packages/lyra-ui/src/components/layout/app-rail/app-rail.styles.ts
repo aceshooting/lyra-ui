@@ -194,7 +194,7 @@ export const styles: CSSResultGroup = [css`
      Both properties transition with the same timing, so their sum -- the footprint -- is constant
      at every frame of the expansion. Logical properties only: the overlay grows toward the inline
      end and mirrors under dir="rtl" with no second rule. */
-  :host([auto-hide]:not([mode="mobile"])) [part="base"] {
+  :host([auto-hide]:not([mode="mobile"], [dragging])) [part="base"] {
     transition: var(--_lr-motion-animation,
       inline-size var(--lr-transition-base),
       margin-inline-end var(--lr-transition-base));
@@ -218,7 +218,7 @@ export const styles: CSSResultGroup = [css`
     border-radius: var(--lr-app-rail-peek-radius, var(--lr-app-rail-frame-radius, var(--lr-radius)));
   }
   /* placement="end" peeks toward the content at its inline start instead. */
-  :host([auto-hide][placement="end"]:not([mode="mobile"])) [part="base"] {
+  :host([auto-hide][placement="end"]:not([mode="mobile"], [dragging])) [part="base"] {
     transition: var(--_lr-motion-animation,
       inline-size var(--lr-transition-base),
       margin-inline-start var(--lr-transition-base));

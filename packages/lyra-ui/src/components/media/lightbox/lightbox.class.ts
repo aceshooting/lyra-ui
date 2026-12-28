@@ -25,7 +25,7 @@ import type { LyraLightboxItem } from './lightbox-item.class.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import type { LyraImageFit } from '../../../internal/image-view.js';
+import { normalizeImageZoom, type LyraImageFit } from '../../../internal/image-view.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './lightbox.styles.js';
 import { LightboxSourceController, SOURCE_THUMBNAIL_WINDOW } from './lightbox-source.js';
@@ -228,7 +228,8 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  *   `detail: { zoom }`.
  * @csspart surface - The viewer's viewport layer. Only positioned and shown while open (slotted mode).
  * @csspart backdrop - The full-viewport scrim, positioned behind `panel`.
- * @csspart panel - Also exposed as `dialog`. `role="dialog"` while open, `aria-modal="true"`, `tabindex="-1"`. Fills the
+ * @csspart panel - Also exposed as `dialog`. `role="dialog"` while open, `aria-modal="true"`, `tabindex="-1"`.
+ *   Over a native modal `<dialog>`, the internal native dialog has the role and name instead. Fills the
  *   padded safe area -- unlike `<lr-dialog>`, it does not shrink-wrap to content, since
  *   maximizing image real estate is the point.
  * @csspart dialog - The same element as `panel`.
@@ -273,7 +274,7 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  * @csspart navigation-button-previous - The same element as `previous-button`.
  * @csspart navigation-button-next - The same element as `next-button`.
  * @csspart caption - The current image's caption text. Only rendered when the current image's
- *   `caption` is non-empty. Its `id` is the `aria-describedby` target on `panel`.
+ *   `caption` is non-empty. Its `id` is the dialog's `aria-describedby` target.
  * @cssprop --lr-lightbox-overlay-color - The backdrop scrim color.
  * @cssprop [--backdrop-color=var(--lr-color-overlay-strong)] - The backdrop scrim color; `--lr-lightbox-overlay-color` wins when both are set.
  * @cssprop [--backdrop-filter=none] - A filter applied to the page behind the backdrop, e.g. `blur(1rem)`.
@@ -501,7 +502,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   private itemObserver?: MutationObserver;
   private renderedIndex = 0;
   private renderedRecord?: LightboxItemRecord;
-  private lastShownSrc = '';
+  private lastShownSlide = '';
   private firstUpdateDone = false;
   private lastItemSignature = '';
   private readonly motion = new LightboxMotionController(this, {
@@ -852,6 +853,13 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     return this.slotPresence.has('details') && this.hasActiveSlide();
   }
 
+  /** What the stage shows, independent of its texts; empty with `imageSource`. */
+  private shownSlide(): string {
+    if (this.imageSource !== undefined) return '';
+    const current = this.currentIndex();
+    return `${this.itemMode ? this.itemRecords[current]?.type : 'image'} ${this.activeImages[current]?.src ?? ''}`;
+  }
+
   private hasActiveSlide(): boolean {
     return this.imageSource === undefined
       ? this.imageCount() > 0
@@ -870,7 +878,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     }
     // Clamping the frame to one zoom level emits no zoom change, so turning zoom off or closing resets it here.
     const zoomTurnedOff = (changed.has('withoutZoom') && this.withoutZoom) || !this.open;
-    if ((changed.has('index') || changed.has('imageSource') || changed.has('itemsVersion') || zoomTurnedOff) && this.zoomLevel !== 1) this.zoomLevel = 1;
+    if ((changed.has('index') || changed.has('imageSource') || zoomTurnedOff) && this.zoomLevel !== 1) this.zoomLevel = 1;
+    // The frame also clamps to new bounds without an event.
+    else if (changed.has('minZoom') || changed.has('maxZoom')) this.zoomLevel = normalizeImageZoom(this.zoomLevel, this.minZoom, this.maxZoom);
     if (this.sourceBindingCurrent && (changed.has('itemsVersion') || changed.has('images') || changed.has('index') || changed.has('imageSource') || changed.has('sourceState'))) {
       const index = changed.has('index') ? undefined : this.index;
       const intent = this.navigationIntent + 1;
@@ -879,6 +889,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
         this.pendingIndexChange = intent;
       }
     }
+    // An edited caption leaves the frame, and so its zoom, alone; another slide resets both.
+    if (changed.has('itemsVersion') && this.shownSlide() !== this.lastShownSlide) this.zoomLevel = 1;
     if (this.sourceBindingCurrent && this.imageSource !== undefined) {
       this.sourceController.select(this.currentIndex());
       const count = this.sourceController.count;
@@ -997,9 +1009,9 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const sourceImage = this.imageSource === undefined ? undefined : this.sourceController.image;
     currentSourceChanged ||= changed.has('imageSource') || (sourceImage !== undefined && sourceImage !== this.lastSourceImage);
     this.lastSourceImage = sourceImage;
-    const shownSrc = this.imageSource === undefined ? this.activeImages[this.currentIndex()]?.src ?? '' : '';
-    if (this.itemMode && changed.has('itemsVersion') && shownSrc !== this.lastShownSrc) currentSourceChanged = true;
-    this.lastShownSrc = shownSrc;
+    const shownSlide = this.shownSlide();
+    if (this.itemMode && changed.has('itemsVersion') && shownSlide !== this.lastShownSlide) currentSourceChanged = true;
+    this.lastShownSlide = shownSlide;
     if (this.open && (changed.has('open') || changed.has('index') || currentSourceChanged)) {
       this.frameEl?.resetView();
     } else if ((changed.has('withoutZoom') && this.withoutZoom) || (changed.has('open') && !this.open && this.isConnected)) {
@@ -1022,9 +1034,11 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const intent = this.pendingIndexChange;
     this.pendingIndexChange = undefined;
     if (intent === this.navigationIntent) {
-      this.emit('lr-index-change', { index: this.index });
+      // Both events describe this rendered navigation, also when a listener of the first one writes `index`.
+      const index = this.index;
+      this.emit('lr-index-change', { index });
       this.emit('lr-item-change', {
-        index: this.index,
+        index,
         previousIndex: this.renderedIndex,
         item: record?.element ?? null,
         previousItem: this.renderedRecord?.element ?? null,
@@ -1049,7 +1063,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (Observer) {
       this.itemObserver?.disconnect();
       this.itemObserver = new Observer(this.onItemMutations);
-      this.itemObserver.observe(this, { childList: true, subtree: true });
+      this.itemObserver.observe(this, { childList: true, subtree: true, characterData: true });
     }
     this.captureAnnouncementBaseline();
     // Moving an open host reconnects it without another Lit update. The move can change whether

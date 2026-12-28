@@ -258,3 +258,33 @@ it('resolves the explicit canvas even when the observer cannot attach to the roo
     controller.disconnect();
   }
 });
+
+it('waits once for a canvas in the registry that the canvas belongs to', async () => {
+  const root = await fixture<HTMLElement>(html`<div><section id="late"></section><div id="companion-host"></div></div>`);
+  const canvas = document.createElementNS('http://www.w3.org/1999/xhtml', 'lr-flow-canvas') as LyraFlowCanvas;
+  const capable = canvas.registerCompanion;
+  let waits = 0;
+  let define!: () => void;
+  const defined = new Promise<void>((resolve) => { define = resolve; });
+  // The page has the class already; only this registry, which upgrades the canvas, lacks it.
+  Object.defineProperty(canvas, 'customElementRegistry', {
+    value: { get: () => undefined, whenDefined: () => { waits += 1; return defined; } },
+  });
+  Object.defineProperty(canvas, 'registerCompanion', { configurable: true, value: undefined });
+  canvas.id = 'scoped';
+  root.append(canvas);
+  const host = root.querySelector('#companion-host') as HTMLElement & { for: string };
+  host.for = 'scoped';
+  const controller = new FlowCanvasCompanionController(host, isCapable, () => {});
+  controller.connect();
+  for (let index = 0; index < 5; index += 1) {
+    root.append(document.createElement('i'));
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  expect([waits, controller.target === null]).to.deep.equal([1, true]);
+  Object.defineProperty(canvas, 'registerCompanion', { configurable: true, value: capable });
+  define();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(controller.target === canvas).to.equal(true);
+  controller.disconnect();
+});

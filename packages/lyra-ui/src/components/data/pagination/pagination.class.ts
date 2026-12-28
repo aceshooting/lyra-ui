@@ -17,7 +17,7 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -142,10 +142,10 @@ const STEP_PARTS = {
  * @slot previous-icon - Replacement for the previous-page icon.
  * @slot next-icon - Replacement for the next-page icon.
  * @slot last-icon - Replacement for the last-page icon.
- * @event {FocusEvent} blur - Re-dispatched from an internal pagination control as one bubbling,
- *   composed native `FocusEvent`, preserving its focus payload.
- * @event {FocusEvent} focus - Re-dispatched from an internal pagination control as one bubbling,
- *   composed native `FocusEvent`, preserving its focus payload.
+ * @event {FocusEvent} blur - Re-dispatched when focus leaves the pager as one bubbling,
+ *   composed native `FocusEvent`, preserving its focus payload. Not fired between two of its controls.
+ * @event {FocusEvent} focus - Re-dispatched when focus enters the pager as one bubbling,
+ *   composed native `FocusEvent`, preserving its focus payload. Not fired between two of its controls.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart base - Compatibility name for the navigation wrapper; use `pagination`.
  * @csspart pagination - The navigation wrapper. It is the same node as `base`.
@@ -253,13 +253,15 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   /** Number of items represented by one page. Non-positive values produce no pages. */
   @property({ converter: blankNumberConverter(10), attribute: 'page-size' }) pageSize = 10;
   private _offset?: number;
+  /** Whether `page` was assigned since the last update, also with the value it already had. */
+  private pageWritten = false;
   /** Whether `offset` is the last value that positioned the page (see `applyOffset`). */
   private offsetDrivesPage = false;
   /** Zero-based index of the first item on the applied page, for offset/limit back ends. While
    *  set to a finite non-negative number it derives `page` as `floor(offset / pageSize) + 1` (a
    *  non-multiple floors to the page containing it) whenever it changes, and again on a `pageSize`
    *  change until `page` is written on its own; `page` wins when both are set in the same update,
-   *  and a `page` written without `offset` leaves the stale offset inert until `offset` is written
+   *  and a `page` written without `offset`, also with the value it has, leaves the stale offset inert until `offset` is written
    *  again (even with the same value). Negative and non-finite values normalize to
    *  `undefined`, which leaves `page` alone. Change events report the matching `offset`. */
   @property({ converter: blankNumberConverter(undefined) })
@@ -349,29 +351,29 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   }
   /** Accessible-name override for the page-size selector. Omitting it, or an empty or
    *  whitespace-only value, localizes the `paginationPageSize` message. */
-  @property({ attribute: 'page-size-label' }) pageSizeLabel?: string;
+  @property({ attribute: 'page-size-label', converter: optionalStringConverter }) pageSizeLabel?: string;
 
   /** Optional item noun used in the summary. Omitted, the localized `items` message is used; an
    *  explicit empty string is used as given. */
-  @property({ attribute: 'item-label' }) itemLabel?: string;
+  @property({ attribute: 'item-label', converter: optionalStringConverter }) itemLabel?: string;
   /** Accessible name forwarded from the host to the internal navigation landmark. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Accessible-name override for the internal navigation landmark, applied when no host
    *  `aria-label` is set. Optional. Omitting it localizes the default `paginationLabel` message;
    *  an explicit empty string renders no visible/accessible label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Optional control-label overrides. Omission localizes the matching message key; supplied
    * strings, including the built-in English text, render verbatim. An empty or whitespace-only
    * value is treated as unset, because these controls have no visible text to name them. */
-  @property({ attribute: 'page-label' }) pageLabel?: string;
+  @property({ attribute: 'page-label', converter: optionalStringConverter }) pageLabel?: string;
   /** Accessible name for the previous-page control. */
-  @property({ attribute: 'previous-label' }) previousLabel?: string;
+  @property({ attribute: 'previous-label', converter: optionalStringConverter }) previousLabel?: string;
   /** Accessible name for the next-page control. */
-  @property({ attribute: 'next-label' }) nextLabel?: string;
+  @property({ attribute: 'next-label', converter: optionalStringConverter }) nextLabel?: string;
   /** Accessible name for the first-page control. */
-  @property({ attribute: 'first-label' }) firstLabel?: string;
+  @property({ attribute: 'first-label', converter: optionalStringConverter }) firstLabel?: string;
   /** Accessible name for the last-page control. */
-  @property({ attribute: 'last-label' }) lastLabel?: string;
+  @property({ attribute: 'last-label', converter: optionalStringConverter }) lastLabel?: string;
 
   @state() private draftPage = '';
   @state() private invalidDraft = false;
@@ -590,12 +592,20 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     this.initialized = true;
   }
 
-  /** Derives `page` from `offset` before anything reads it. On the first update `page` is in the
-   *  change set with its default, so only an authored `page` attribute or a non-default value
-   *  there counts as "page set in the same update". */
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    super.requestUpdate(...args);
+    if (args[0] !== 'page') return;
+    // The field initializer runs before `pageWritten` gets its own initial value, so it never counts.
+    this.pageWritten = true;
+    // An unchanged value schedules nothing by itself, and the write must not outlive its update.
+    if (!this.isUpdatePending) super.requestUpdate();
+  }
+
+  /** Derives `page` from `offset` before anything reads it. */
   private applyOffset(changed: PropertyValues): void {
     const offset = this._offset;
-    const pageSet = changed.has('page') && (this.hasUpdated || this.hasAttribute('page') || this.page !== 1);
+    const pageSet = this.pageWritten;
+    this.pageWritten = false;
     // A `page` written on its own (or winning over `offset`) leaves `offset` stale, so a later
     // `pageSize`-only change must not rederive the page from it.
     if (changed.has('offset')) this.offsetDrivesPage = offset !== undefined && !pageSet;
@@ -603,6 +613,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (offset === undefined || !this.offsetDrivesPage || !(changed.has('offset') || changed.has('pageSize'))) return;
     if (this.normalizedPageSize === 0) return;
     this.page = pageForOffset(offset, this.normalizedPageSize);
+    this.pageWritten = false;
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -736,15 +747,18 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       restore();
       return;
     }
-    const page = remapPageForSize(
+    const remap = (): number => remapPageForSize(
       Math.max(1, this.currentPage),
       this.normalizedPageSize,
       pageSize,
       this.indeterminate ? 0 : this.normalizedTotalItems,
     );
+    const page = remap();
     const detail = (): LyraPaginationChangeDetail => changeDetail(page, pageSize);
     const vetoed = this.emit('lr-before-page-size-change', detail(), { cancelable: true }).defaultPrevented;
-    if (vetoed || !this.isConnected || this.controlsDisabled || this.page !== previousPage || this.pageSize !== previousSize) {
+    if (vetoed || !this.isConnected || this.controlsDisabled || this.page !== previousPage || this.pageSize !== previousSize ||
+      // A listener that changed the total can leave the proposed page outside the new range.
+      remap() !== page) {
       restore();
       return;
     }

@@ -73,9 +73,9 @@ export const styles: CSSResultGroup = [
       --_lr-tree-select-tag-padding: var(--lr-size-0-1rem) var(--lr-size-0-4rem);
       --_lr-tree-select-tag-font-size: var(--lr-font-size-sm);
       --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
-      --_lr-tree-select-indent: var(--lr-tree-select-indent, var(--lr-size-1-25rem));
-      /* Not inherited from a surrounding picker. */
-      --_lr-picker-search-border-color: initial;
+    }
+
+    [part='search-clear'] {
       --_lr-picker-search-clear-hover-bg: var(
         --lr-tree-select-search-clear-hover-bg,
         var(--lr-color-brand-quiet)
@@ -204,7 +204,7 @@ export const styles: CSSResultGroup = [
       color: inherit;
     }
     :host([appearance='accent']) [part~='tag'] {
-      background: color-mix(in srgb, currentColor 20%, transparent);
+      background: var(--lr-tree-select-tag-bg, color-mix(in srgb, currentColor 20%, transparent));
       color: var(--lr-tree-select-tag-color, var(--lr-color-on-brand));
     }
     :host([appearance='accent']) :is([part~='tag__remove-button'], [part='clear-button']),
@@ -213,10 +213,10 @@ export const styles: CSSResultGroup = [
       color: var(--lr-color-on-brand);
     }
     :host([appearance='accent']) [part='clear-button']:hover:where(:not(:disabled)) {
-      background: color-mix(in srgb, currentColor 16%, transparent);
+      background: var(--lr-tree-select-clear-hover-bg, color-mix(in srgb, currentColor 16%, transparent));
     }
     :host([appearance='accent']) [part='clear-button']:active:where(:not(:disabled)) {
-      background: ${activeFill('color-mix(in srgb, currentColor 16%, transparent)')};
+      background: ${activeFill('var(--lr-tree-select-clear-hover-bg, color-mix(in srgb, currentColor 16%, transparent))')};
     }
 
     :host(:is([appearance='filled'], [appearance='filled-outlined'], [appearance='plain']))
@@ -548,7 +548,7 @@ export const styles: CSSResultGroup = [
 
     [part='indentation'] {
       flex: 0 0 auto;
-      inline-size: calc(var(--_lr-tree-select-depth, 0) * var(--_lr-tree-select-indent));
+      inline-size: calc(var(--_lr-tree-select-depth, 0) * var(--lr-tree-select-indent, var(--lr-size-1-25rem)));
     }
 
     [part='toggle'] {

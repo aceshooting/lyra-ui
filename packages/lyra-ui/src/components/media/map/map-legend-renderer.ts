@@ -93,7 +93,9 @@ function toggleCategory(
       host.hiddenCategories = next;
       const { view } = session;
       view.announcements.announcePolite(
-        view.localize(wasHidden ? 'legendTypeShown' : 'legendTypeHidden', undefined, { label: entry.label }),
+        host.hiddenCategories.includes(value) === wasHidden
+          ? view.localize('keyValueInputLimitReached', undefined, { max: view.formatLocaleNumber(hidden.length) })
+          : view.localize(wasHidden ? 'legendTypeShown' : 'legendTypeHidden', undefined, { label: entry.label }),
       );
     },
   });

@@ -86,6 +86,23 @@ describe('lr-map declarative owned resources', () => {
     expect([...peer.sources.keys()].sort()).to.deep.equal(['alerts', 'base', 'sensors']);
   });
 
+  it('retires the hit lookup when the last overlay group is removed', async () => {
+    const { element, peer } = await mount();
+    await load(element, peer);
+    element.setOverlayGroup('locations', {
+      sources: [{ id: 'locations', source: { type: 'geojson', data: POINTS } }],
+      layers: [{ layer: { id: 'dots', type: 'circle', source: 'locations' } }],
+    });
+    await waitUntil(() => peer.layers.has('dots'), 'group installed');
+    const { pointer, model } = element['session'];
+    const previous = model.ownedOverlayInput();
+    expect(model.ownedOverlayInput() === previous).to.equal(true);
+    pointer.lookupCache = previous;
+    element.removeOverlayGroup('locations');
+    expect(model.ownedOverlayInput().overlays === element.overlays).to.equal(true);
+    await waitUntil(() => !peer.layers.has('dots') && pointer.lookupCache === undefined, 'group and lookup removed');
+  });
+
   it('coalesces rapid group writes into one idle without rejecting superseded work', async () => {
     const { element, peer } = await mount();
     await load(element, peer);

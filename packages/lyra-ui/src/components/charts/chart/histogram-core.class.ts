@@ -7,7 +7,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { tag } from '../../../internal/prefix.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { prepareChartModel } from './chart-prepared-data.js';
@@ -198,7 +198,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   @property({ type: Boolean, attribute: 'without-limit-summary', reflect: true }) withoutLimitSummary = false;
   /** Dataset label used for the legend, tooltip, table, and summary. Omitted uses the localized
    *  frequency name; an explicit empty string leaves the series unnamed. */
-  @property({ attribute: 'series-label' }) seriesLabel: string | undefined;
+  @property({ attribute: 'series-label', converter: optionalStringConverter }) seriesLabel: string | undefined;
 
   /** Accessible chart label. A host `aria-label` still has highest precedence. */
   @property() label: string | null = null;
@@ -456,12 +456,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   }
 
   readonly #onLegendRequest = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
-    forwardHistogramLegendRequest(event, {
-      isConnected: this.isConnected,
-      hiddenDatasets: this.hiddenDatasets,
-      datasets: this.datasets,
-      datasetKeys: this.datasetKeys,
-      hiddenDatasetKeys: this.hiddenDatasetKeys,
+    forwardHistogramLegendRequest(event, this, {
       proposal: detail => this.#visibilityProposal(detail),
       emit: detail => this.emit('lr-legend-visibility-change-request', detail, { cancelable: true }),
     });

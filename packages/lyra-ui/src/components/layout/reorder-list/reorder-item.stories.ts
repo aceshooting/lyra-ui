@@ -40,8 +40,8 @@ export const Boundaries: StoryObj = {
     <lr-reorder-list style="display:flex; flex-direction:column; gap:var(--lr-space-2xs);">
       <lr-reorder-item value="a">First row (move-up disabled)</lr-reorder-item>
       <lr-reorder-item value="b">Middle row</lr-reorder-item>
-      <lr-reorder-item value="c">Last row (move-down disabled)</lr-reorder-item>
-      <lr-reorder-item value="d" disabled>Disabled row</lr-reorder-item>
+      <lr-reorder-item value="c" disabled>Disabled row (others can move past it)</lr-reorder-item>
+      <lr-reorder-item value="d">Last row (move-down disabled)</lr-reorder-item>
     </lr-reorder-list>
   `,
 };
@@ -72,7 +72,7 @@ export const NarrowLongContent: StoryObj = {
     docs: {
       description: {
         story:
-          'Each exact 320px list allocation retains both 40px movement controls while an unbroken localized row label wraps within the remaining logical inline space.',
+          'Each exact 320px list allocation retains the full hit area of both movement controls while an unbroken localized row label wraps within the remaining logical inline space.',
       },
     },
   },

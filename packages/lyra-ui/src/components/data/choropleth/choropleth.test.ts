@@ -804,3 +804,34 @@ it('reflects without-legend and omits the built-in legend while keeping regions 
   expect(el.hasAttribute('with-data-table')).to.equal(false);
   expect(el.hasAttribute('data-table-toggle')).to.equal(false);
 });
+
+it('fills overlapping polygons of one region everywhere but in their own holes', async () => {
+  const square = (from: number, to: number, clockwise = false) => {
+    const ring = [[from, 0], [to, 0], [to, 2], [from, 2], [from, 0]];
+    return clockwise ? ring.reverse() : ring;
+  };
+  const hole = (clockwise: boolean) => {
+    const ring = [[0.2, 0.5], [0.6, 0.5], [0.6, 1.5], [0.2, 1.5], [0.2, 0.5]];
+    return clockwise ? ring.reverse() : ring;
+  };
+  for (const [first, inner, second] of [[false, true, false], [true, true, false], [false, false, true], [true, false, true]]) {
+    const el = await fixture<LyraChoropleth>(html`<lr-choropleth .geography=${{
+      type: 'Feature', id: 'both', properties: { name: 'Both', value: 1 },
+      geometry: { type: 'GeometryCollection', geometries: [
+        { type: 'Polygon', coordinates: [square(0, 2, first), hole(inner!)] },
+        { type: 'Polygon', coordinates: [square(1, 3, second)] },
+      ] },
+    }}></lr-choropleth>`);
+    await waitUntil(() => regions(el).length === 1);
+    const svg = await settledPlot(el);
+    const shape = path(el, 'Both');
+    const box = shape.getBBox();
+    const filled = [0.1, 0.4, 1.5, 2.5].map(longitude => {
+      const point = svg.createSVGPoint();
+      point.x = box.x + box.width * longitude / 3;
+      point.y = box.y + box.height / 2;
+      return shape.isPointInFill(point);
+    });
+    expect(filled, `${first}, ${inner}, ${second}`).to.deep.equal([true, false, true, true]);
+  }
+});

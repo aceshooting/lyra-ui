@@ -103,6 +103,8 @@ export type { LyraChartGrid } from './chart-axis-options.js';
 export type { LyraChartLegendKey, LyraChartLegendVisibilityChangeDetail, LyraChartDatumVisibilityChangeDetail } from './chart-legend-visibility.js';
 export type { LyraChartCategoryRange } from './chart-category-zoom.js';
 export type {
+  ChartHit,
+  RuntimeChart,
   LyraChartBandPoint,
   LyraChartBorderRadius,
   LyraChartZoomAxis,

@@ -87,21 +87,21 @@ function staticGlobPrefixSegments(target) {
 
 export function collectConsumerSourceFiles(targets, allowedExtensions = extensions, cwd = process.cwd()) {
   const files = new Set();
-  const visit = (target, found) => {
-    // Only an explicitly named target can be a symlink here; the recursion skips linked entries.
-    const info = statSync(target);
+  // Only an explicitly named target can be a symlink here; the recursion skips linked entries.
+  const visit = (target, found, info) => {
     if (info.isFile() && allowedExtensions.has(extname(target).toLowerCase())) found.add(resolve(target));
     if (!info.isDirectory()) return;
     for (const entry of readdirSync(target, { withFileTypes: true })) {
       if (entry.isSymbolicLink() || entry.name.startsWith('.') || (entry.isDirectory() && ignoredDirectory(entry.name))) continue;
-      visit(join(target, entry.name), found);
+      visit(join(target, entry.name), found, entry);
     }
   };
   for (const target of targets) {
     const found = new Set();
     const resolvedTarget = resolve(cwd, target);
-    if (statSync(resolvedTarget, { throwIfNoEntry: false })) {
-      visit(resolvedTarget, found);
+    const info = statSync(resolvedTarget, { throwIfNoEntry: false });
+    if (info) {
+      visit(resolvedTarget, found, info);
     } else {
       const prefix = staticGlobPrefixSegments(target);
       const matches = globSync(target, {

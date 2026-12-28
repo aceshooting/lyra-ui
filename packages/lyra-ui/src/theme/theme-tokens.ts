@@ -262,7 +262,8 @@ export function accentsEqual(left: LyraThemeAccent, right: LyraThemeAccent): boo
   const leftKeys = Object.keys(left) as LyraThemeSemanticRole[];
   const rightKeys = Object.keys(right) as LyraThemeSemanticRole[];
   if (leftKeys.length !== rightKeys.length) return false;
-  return leftKeys.every((role) => accentValueEqual(left[role] as LyraThemeAccentValue, right[role] as LyraThemeAccentValue));
+  return leftKeys.every((role) => Object.hasOwn(right, role) &&
+    accentValueEqual(left[role] as LyraThemeAccentValue, right[role] as LyraThemeAccentValue));
 }
 
 export function parseResolvedRgb(value: string, background: Rgb, owner: Document = document): Rgb | null {

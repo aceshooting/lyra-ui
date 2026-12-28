@@ -5,7 +5,7 @@ import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import type { EvalRunResult } from './eval-run-result.js';
 export type { EvalRunResult } from './eval-run-result.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord, LyraSourceRevision } from '../../../data-sources.js';
-import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
+import { SourcePageController, resolveSourceSelection, sourceFailure } from '../../../internal/source-page-controller.js';
 
 import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../internal/source-paging.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -23,7 +23,7 @@ import type { RubricKey, RubricValue } from '../../forms/rubric-form/rubric-form
 import type { AgentRunActivateDetail } from '../run-events.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import type { LyraTableEventMap, TableColumn } from '../../data/table/table.class.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_evaluationDashboardRunsLabel } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -90,7 +90,7 @@ export interface LyraEvalResultEventMap {
  *
  * `dataSource` opts into server pages of at most 500 rows; explicit selected/baseline IDs
  * resolve through a separate lookup of at most two IDs. Null selection remains the first global
- * row of the current query, including when an initial nonzero page needs a size-one primer.
+ * row of the current query, including when an initial page past 1 needs a size-one primer.
  * Provider rows are immutable for their revision. Fixed run fields are projected and frozen;
  * source activation events retain complete opaque scores/review dictionaries by identity.
  * Custom column callbacks receive original provider records; built-in review reads configured
@@ -255,7 +255,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       const projected = projectEvalSourceReview(selected.review, keys, current);
       if (current()) this.sourceReviewMemo = { run: selected, keys, value: projected };
     } catch (error) {
-      if (current()) this.pairFailure = error;
+      if (current()) this.pairFailure = sourceFailure(error);
     }
   }
   private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
@@ -319,7 +319,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       if (current()) {
         this.sourceVersion++; this.pairVersion++; this.sourceRows = []; this.sourceResult = undefined; this.sourcePair = [];
         this.sourcePriming = false; this.sortRequest = undefined;
-        this.sourceFailure = error; this.sourcePages.bind(undefined);
+        this.sourceFailure = sourceFailure(error); this.sourcePages.bind(undefined);
       }
     } finally {
       this.sourceSyncing = false;
@@ -411,7 +411,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
   /** Accessible name for the independently interactive comparison grid. Omitted, it is
    *  the localized evaluation-runs label; explicit text is used as given, and an explicit empty
    *  string leaves the grid without a name. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   private get normalizedRuns(): readonly EvalRunResult[] {
     return firstByIdentityMemo(Array.isArray(this.runs) ? this.runs : [], runId);

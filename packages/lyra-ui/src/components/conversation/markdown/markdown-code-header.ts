@@ -329,6 +329,6 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     });
     this.feedback.set(index, feedback);
     this.dirtyButtons.add(index);
-    return feedback.write(record.source);
+    return feedback.write(record.original?.() ?? record.source);
   }
 }

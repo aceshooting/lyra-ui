@@ -9,6 +9,8 @@ import { activatePassiveOverlay, type PassiveOverlayHandle } from '../../../inte
 
 /** Interaction and description ownership for rows with tooltip hints. */
 export class BarListHints {
+  /** The anchor under the pointer, also after Escape has closed its hint. */
+  private pointed?: HTMLElement;
   private hovered?: HTMLElement;
   private keyboard?: HTMLElement;
   private visible?: HTMLElement;
@@ -56,9 +58,21 @@ export class BarListHints {
   }
 
   hover(anchor: HTMLElement, entered: boolean): void {
-    if (entered) this.hovered = anchor;
-    else if (this.hovered === anchor) this.hovered = undefined;
+    if (entered === (this.pointed === anchor)) return;
+    this.pointed = entered ? anchor : undefined;
+    this.hovered = this.pointed;
     this.paint();
+  }
+
+  /** Follows the pointer over a row whose label lets clicks through, so the label itself reports no hover. */
+  point(row: HTMLElement, event: PointerEvent): void {
+    const anchor = row.querySelector<HTMLElement>('.hint-anchor');
+    if (!anchor) return;
+    const box = anchor.getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    const inside = (x >= box.left && x < box.right && y >= box.top && y < box.bottom) ||
+      anchor.contains(event.target as Node | null);
+    this.hover(anchor, inside && event.type !== 'pointerleave' && event.pointerType !== 'touch');
   }
 
   focus(anchor: HTMLElement, target: Element | null, keyboard: boolean): void {
@@ -105,7 +119,7 @@ export class BarListHints {
   }
 
   sync(root: ParentNode, initial: boolean): void {
-    if (!this.hovered?.isConnected) this.hovered = undefined;
+    if (!this.pointed?.isConnected) this.pointed = this.hovered = undefined;
     if (!this.keyboard?.isConnected) this.keyboard = undefined;
     const focused = this.description;
     if (focused && composedContains(focused.anchor, focused.lease.target) && focused.anchor.isConnected) {
@@ -115,7 +129,7 @@ export class BarListHints {
     }
     for (const slot of root.querySelectorAll<HTMLSlotElement>('[data-tooltip] slot')) this.syncSlot(slot);
     if (initial) {
-      this.hovered = root.querySelector<HTMLElement>('.hint-anchor:hover') ?? undefined;
+      this.pointed = this.hovered = root.querySelector<HTMLElement>('.hint-anchor:hover') ?? undefined;
       const active = activeFocusFromHost(this.host);
       const anchor = root.querySelector<HTMLElement>('.hint-anchor:focus-within');
       if (active && anchor && composedContains(anchor, active)) {
@@ -126,7 +140,7 @@ export class BarListHints {
   }
 
   disconnect(): void {
-    this.hovered = undefined;
+    this.pointed = this.hovered = undefined;
     this.keyboard = undefined;
     this.clearDescription();
     this.paint();

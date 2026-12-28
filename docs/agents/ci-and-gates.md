@@ -219,7 +219,8 @@ reviewed re-measurement.
 
 `ci.yml` is the authoritative gate list and reproduction sequence: read it, and reproduce a CI
 failure locally with the same commands in the same order. A `changes` job first classifies the pushed
-paths (`scripts/ci-change-scope.mjs`; an unknown path or unreadable diff runs everything), and an
+paths (`scripts/ci-change-scope.mjs`; an unknown path or unreadable diff runs everything, and every push
+builds the docs site, because only the head of main deploys it), and an
 aggregate accepts a skipped lane only when that job ruled it out. Six primary check families are split
 along real data dependencies, so a red check names the phase to reproduce:
 

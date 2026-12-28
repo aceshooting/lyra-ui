@@ -47,8 +47,8 @@ attribute now, so a stat left on `appearance="plain"` silently renders full card
   `null` hides the trend pill and any non-finite assignment normalizes to `null`
 - `caption: string = ''`
 - `goodDirection: 'up'|'down' = 'up'` (attribute `good-direction`) — which trend direction counts
-  as "good"; inverts arrow/color polarity for cost/latency/error-rate-style metrics where a
-  _decrease_ is the win. `null`, an unsupported value or a removed attribute normalizes to `up`.
+  as "good"; `down` is for cost/latency/error-rate-style metrics where a _decrease_ is the win. It
+  changes the color and the announced judgment, never the arrow. `null`, an unsupported value or a removed attribute normalizes to `up`.
 - `rows: readonly StatRow[] = []` (attribute: false) — `StatRow { readonly label: string; readonly
 value: string; readonly exactValue?: string }`; at most the first 10,000 rows are snapshotted and
   frozen at assignment. Only own data elements and fields are read: accessors are never invoked, a
@@ -58,7 +58,8 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   `[part="row-label"]`/`[part="row-value"]`) beneath the caption, hidden entirely when empty. A row's
   optional `exactValue` mirrors the headline `exactValue`/`exact-value` pattern: rendered as a `title`
   tooltip on that row's `[part="row-value"]` and gives it `tabindex="0"`, independently per row —
-  unset rows are unaffected. If the input exceeds the admission limit, `[part="limit"]` displays
+  unset rows are unaffected. In a linked stat the card link is the only tab stop and reveals every
+  exact value while it has keyboard focus. If the input exceeds the admission limit, `[part="limit"]` displays
   the retained and supplied counts using the `statRowsInputLimit` message. Later limit changes are
   announced politely.
 - `emphasis: boolean = false` (reflected) — visual emphasis (e.g. for a "headline" stat in a group):

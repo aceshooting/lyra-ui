@@ -97,11 +97,11 @@ export const styles = css`
     0%,
     100% {
       transform: scale(0.85);
-      opacity: 0.6;
+      opacity: var(--lr-stream-status-dot-opacity, 0.6);
     }
     50% {
       transform: scale(1);
-      opacity: 1;
+      opacity: var(--lr-stream-status-dot-opacity, 1);
     }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -20,7 +20,8 @@ export const styles = css`
   }
   [part="mount"] {
     flex: 1 1 auto;
-    min-block-size: var(--lr-size-10rem);
+    /* A lower cap wins over the minimum. */
+    min-block-size: min(var(--lr-size-10rem), var(--lr-ebook-viewer-max-height, var(--lr-size-10rem)));
     max-block-size: var(--lr-ebook-viewer-max-height, none);
     overflow: hidden;
   }

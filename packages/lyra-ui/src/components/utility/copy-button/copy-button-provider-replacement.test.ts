@@ -61,3 +61,41 @@ it('returns to rest without copying when the provider itself makes its request o
     }
   });
 });
+
+for (const [name, assign] of [
+  ['value', (el: LyraCopyButton) => { el.value = 'new'; }],
+  ['value over a running copy', (el: LyraCopyButton) => { el.click(); el.value = 'new'; }],
+  ['provider over a pending one', (el: LyraCopyButton) => {
+    Object.assign(el, { value: '', valueProvider: () => new Promise<string>(() => {}) });
+    el.click();
+    el.valueProvider = () => 'new';
+  }],
+] as const) {
+  it(`reports the copy of a source assigned just before the click: ${name}`, async () => {
+    const settle: (() => void)[] = [];
+    await withClipboard({ writeText: () => new Promise<void>((resolve) => { settle.push(resolve); }) }, async () => {
+      const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" value="old"></lr-copy-button>`);
+      const copied: string[] = [];
+      el.addEventListener('lr-copy', (event) => copied.push(event.detail.text));
+      assign(el);
+      el.click();
+      await el.updateComplete;
+      await waitUntil(() => settle.length > 0);
+      for (const resolve of settle) resolve();
+      await waitUntil(() => copied.length > 0, 'the new copy is reported');
+      expect(copied).to.deep.equal(['new']);
+      expect(el.matches(':state(success)')).to.equal(true);
+      el.value = 'later';
+      await el.updateComplete;
+      expect(el.matches(':state(success)'), 'a later source clears the feedback').to.equal(false);
+    });
+  });
+}
+
+it('keeps the failure of a missing source assigned just before the click', async () => {
+  const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none" value="old"></lr-copy-button>`);
+  el.from = 'no-such-element';
+  el.click();
+  await el.updateComplete;
+  expect(el.matches(':state(error)')).to.equal(true);
+});

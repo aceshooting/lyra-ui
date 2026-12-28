@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { mentionBindings } from './mention-binding.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
@@ -434,7 +434,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
 
   /** Message shown when `items` (post-`query`-filtering) is empty. `undefined` uses the localized
    * default; every supplied string, including `''` and `'No matches'`, is caller-owned. */
-  @property({ attribute: 'empty-text' }) emptyText?: string;
+  @property({ attribute: 'empty-text', converter: optionalStringConverter }) emptyText?: string;
 
   /** Accessible name for the `role="listbox"` popup. `undefined` and a whitespace-only string use
    *  the localized default; every other supplied string, including `''` and `'Suggestions'`, is
@@ -442,7 +442,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    *  a plain `aria-label` attribute on `<lr-mention-popover>` itself, which takes precedence over
    *  this property when present -- matches `<lr-combobox>`'s/`<lr-table>`'s identical host
    *  `aria-label` fallback. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   // Highlighted row, opens pre-highlighted on the top match (index 0) so a
   // bare Enter right after opening commits immediately.
@@ -964,8 +964,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     const memo = this.filteredMemo;
     if (memo && memo[0] === items && memo[1] === query && memo[2] === filter && memo[3] === locale) return memo[4];
     const q = (query ?? '').trim().toLocaleLowerCase(locale);
-    const labels = filter ? undefined : this.labelKeys(items, locale);
-    const descriptions = filter ? undefined : this.descriptionKeys(items, locale);
+    const labels = !q || filter ? undefined : this.labelKeys(items, locale);
+    const descriptions = !q || filter ? undefined : this.descriptionKeys(items, locale);
     const rows = items.filter((item, index) => {
       if (typeof item.label !== 'string' || item.label.trim().length === 0) return false;
       if (!q) return true;
@@ -1196,7 +1196,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   }
 
   private commit(item: Readonly<LyraMentionItem>): void {
-    if (item.disabled) return;
+    if (item.disabled || !this.open || !this.isConnected) return;
     const index = this.itemPositions.get(item)!; // committed rows are snapshots normalizeItems() indexed
     const relationshipControl = this.anchorRelationship?.control;
     if (relationshipControl && isTextareaAnchor(relationshipControl)) {
@@ -1205,6 +1205,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       // listener-owned values. The established single-line route remains unchanged.
       this.detachAnchorRelationship();
     }
+    // A listener may close the list itself; that is still this selection, not a dismissal.
+    this._silentClose = true;
     const binding = mentionBindings.get(this);
     const complete = binding?.prepare();
     const selection = this.emit(
@@ -1219,9 +1221,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     if (binding === mentionBindings.get(this) && !selection.defaultPrevented) {
       complete?.(typeof item.insertText === 'string' ? item.insertText : item.label, item.replaceTrigger === true);
     }
-    if (!this.isConnected || !this.open) return;
-    this._silentClose = true;
-    this.open = false;
+    if (this.isConnected) this.open = false;
   }
 
   private reposition(): void {
@@ -1308,7 +1308,12 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     const optionEl = (e.target as HTMLElement).closest('[part="option"]') as HTMLElement | null;
     const index = Number(optionEl?.dataset['index']);
     if (!Number.isInteger(index)) return;
-    const item = this.visibleItems[index];
+    // The items may have changed since this row was drawn: commit what the row shows, if it is still offered.
+    const shown = this.renderedRows[index];
+    const same = (item: Readonly<LyraMentionItem> | undefined): boolean =>
+      item !== undefined && item.suggestionId === shown?.suggestionId && item.label === shown?.label;
+    const rows = this.visibleItems;
+    const item = same(rows[index]) ? rows[index] : rows.find(same);
     if (item) this.commit(item);
   };
 
@@ -1367,8 +1372,10 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   }
 
   @state() private inputLimited = false;
+  private renderedRows: readonly Readonly<LyraMentionItem>[] = [];
   override render(): TemplateResult {
     const rows = this.listboxHidden ? [] : this.visibleItems;
+    this.renderedRows = rows;
     const remaining = this.listboxHidden ? 0 : this.filteredItems.length - rows.length;
     const idx = this.clampedIndex(rows);
     const activeId = idx >= 0 ? this.rowId(idx) : '';

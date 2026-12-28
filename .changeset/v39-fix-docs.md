@@ -21,9 +21,9 @@
 - `<lr-xlsx-editor>`: the selected cell stays in the grid and takes focus when an undo makes the sheet smaller and the width, the locale or the sheet changes afterwards.
 - `<lr-xlsx-editor>` and `createXlsxSession()`: many single edits one after the other no longer become slower with each edit.
 - `<lr-docx-editor>` and `createDocxSession()`: when the code for a batch of edits cannot be loaded, `applyEdits()` returns `unsupported` and the document stays open; before, it was lost.
-- `<lr-docx-editor>`: `save()` and `exportBytes()` right after a paste wait for the pasted content. Several pastes and drops are inserted in their order, each at its place, also when typing or a batch of edits follows at once. If content cannot be inserted, the next save returns `save-failed` once.
+- `<lr-docx-editor>`: `save()` and `exportBytes()` right after a paste wait for the pasted content. Several pastes and drops are inserted in their order, each at its place, also when typing or a batch of edits follows at once. If content is lost because it cannot be prepared or the document keeps changing, the next save returns `save-failed` once. Content that the document refuses at its place, for example in a locked place, is left out, and saving goes on. Pasted content never replaces text that was typed or selected after the paste.
 - `<lr-docx-editor>`: a command that is called while pasted content goes in returns `busy`, so it cannot change another place than the selected one. Input that has already gone in no longer counts as pending.
-- `<lr-docx-editor>`: a request that is aborted in or after `lr-before-open`, or that names a file that is refused, no longer closes a document with unsaved changes. An edit made after `lr-before-open` refuses the request with `stale-revision`.
+- `<lr-docx-editor>`: a request that is aborted in or after `lr-before-open`, or that names a file that is refused, no longer closes a document with unsaved changes, also while a picture is inserted or replaced. An edit made after `lr-before-open` refuses the request with `stale-revision`.
 - `<lr-docx-editor>`: `lr-ready` and `lr-error` are no longer left out when an `lr-change` listener edits or exports the new document at once.
 - `<lr-docx-editor>`: a file that an `lr-before-open` listener opens is no longer replaced by the file that was asked for first.
 - `<lr-docx-editor>`: `readonly` and the locale apply as they were when a document was opened, not when the editor code arrived.
@@ -33,3 +33,11 @@
 - A document is refused when a compressed SVG (`.svgz`) is used as a picture, or when an SVG under `word/` breaks the rules for SVG images although nothing refers to it.
 - The notice of the package lists the four engine files that the build changes.
 - `<lr-docx-editor>`: a chart with more than 16 series or 500 points is no longer painted without the rest of its data. Up to 64 series and 2,000 points are painted; a larger chart, or one that combines several chart kinds, keeps the placeholder.
+- `<lr-docx-editor>`: a percentage-stacked chart keeps the placeholder. Before, it was painted with its raw values, so the proportions were wrong.
+- `<lr-docx-editor>`: turning tracked changes on or off, or deciding on a change, no longer clears a comment that is not sent yet.
+- `<lr-docx-editor>`: pasted web content that is nested deeper than the editor reads goes in as plain text. Before, the text below that depth was missing.
+- `previewEdits()` shows the text of every block of a move, also after blocks with very many formatting changes, and shows a move to the end in the order that `applyEdits()` leaves.
+- `readFragment()` no longer reports a table as truncated when its whole text fits, and reading a table no longer expires the paragraph ids that were read before.
+- `createDocxSession()`: `open()` returns `aborted` and leaves the session idle when the request is aborted while its source is read.
+- `<lr-docx-editor>`: a table divider ends where the pointer is released, and after a click without a move it can be dragged at once.
+- `<lr-docx-editor>`: in columns of different widths, text after a page break takes the width of the first column. Before, it could run into the next column.

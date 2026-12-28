@@ -203,11 +203,12 @@ export const styles: CSSResultGroup = [
   /* Text-transparent like every other text-layer run above, so only the highlighted background
      shows and the canvas's own painted glyphs stay the visible text. ::part() matches with part~=
      semantics, so the active match's two-name part list is reached by naming each part
-     separately. */
+     separately. The layer lies over the canvas, so an opaque fill would hide the found word: the
+     default fills are translucent and an outline marks the active match. */
   lr-virtual-list::part(search-match) {
     background: var(
       --lr-pdf-viewer-search-match-bg,
-      var(--lr-color-warning-quiet)
+      color-mix(in srgb, var(--lr-color-warning) 30%, transparent)
     );
     color: transparent;
     border-radius: var(--lr-radius-xs);
@@ -215,8 +216,9 @@ export const styles: CSSResultGroup = [
   lr-virtual-list::part(search-match-active) {
     background: var(
       --lr-pdf-viewer-search-match-active-bg,
-      var(--lr-color-warning)
+      color-mix(in srgb, var(--lr-color-warning) 45%, transparent)
     );
+    outline: var(--lr-border-width-medium) solid var(--lr-color-warning);
   }
   /* Annotation tools: a second toolbar row with the same button treatment as the pager row. */
   [part="annotation-toolbar"] {
@@ -247,6 +249,7 @@ export const styles: CSSResultGroup = [
     ${interactiveTransition}
   }
   [part~="annotation-tool-pressed"] {
+    --_lr-pdf-viewer-button-hover-bg: var(--lr-pdf-viewer-toolbar-button-hover-bg, ${hoverFill('var(--lr-color-surface)')});
     border-color: var(--lr-color-brand);
     background: var(--lr-color-surface);
   }
@@ -502,8 +505,16 @@ export const styles: CSSResultGroup = [
     lr-virtual-list::part(search-match-active) {
       outline: var(--lr-border-width-thick) solid Highlight;
     }
+    [part="toolbar"] button:disabled,
+    [part~="annotation-tool"][aria-disabled='true'],
+    .signature-actions button[aria-disabled='true'] {
+      opacity: 1;
+      color: GrayText;
+    }
   }
-  ${forcedColorsInteractiveOutline('lr-virtual-list::part(pdf-link)')}
+  ${forcedColorsInteractiveOutline(`lr-virtual-list::part(pdf-link), lr-virtual-list::part(form-field-signature):not(:disabled),
+    [part="toolbar"] button:not(:disabled), [part="comment-editor"] button, .signature-actions button:not([aria-disabled='true']),
+    [part~="annotation-tool"]:not([part~="annotation-tool-pressed"], [aria-disabled='true'])`)}
   ${forcedColorsPart('[part~="annotation-tool-pressed"], [part~="annotation-tool-pressed"]:hover:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:active:not([aria-disabled="true"])')}
 `,
 ];

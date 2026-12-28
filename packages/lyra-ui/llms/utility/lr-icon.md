@@ -33,7 +33,8 @@ Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).
 - Sprite sheets: `registerIconLibrary(name, { resolver, spriteSheet: true })` makes the resolver
   return a same-origin `sheet.svg#symbol-id` URL, rendered as `<svg part="svg"><use part="use"
   href>`. Nothing is fetched or sanitized, so cross-origin, `data:`, `blob:` and fragment-less
-  results fail with `lr-error` (the library `mutator` does not run). A page served from its own
+  results fail with `lr-error` (the library `mutator` does not run). The origin is that of the page itself: where
+  a `<base>` points to another origin, return an absolute URL of your page. A page served from its own
   custom scheme (`app://host/`) may reference a sheet on that same origin.
 - `src: string = ''` — URL of a single SVG document to fetch. It applies only when no registered
   library owns the icon: no `library` set, an unregistered one, or an empty `name`. Once a
@@ -266,7 +267,7 @@ const unregister = registerFontAwesomeIconLibrary(); // library name "fa"
 // Pro and Pro+ families: a kit code (Font Awesome's kit SVG host) or a self-hosted copy.
 registerFontAwesomeIconLibrary({ name: "fa-pro", kitCode: "abc123" });
 registerFontAwesomeIconLibrary({ name: "fa-local", basePath: "/assets/fontawesome/svgs" });
-setDefaultIconFamily("sharp", "light"); // used by icons whose family/variant are unset
+setDefaultIconFamily("classic", "solid"); // for icons whose family/variant are unset, in every library
 ```
 
 ```html

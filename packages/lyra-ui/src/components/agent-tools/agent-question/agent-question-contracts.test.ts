@@ -116,3 +116,17 @@ it('retargets submitted announcements when adopted into another document', async
     el.remove();
   }
 });
+
+it('does not carry an assignment that changed nothing over to a later request', async () => {
+  const value = { name: 'Ada' };
+  const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="q" .schema=${schema} .value=${value}></lr-agent-question>`);
+  el.value = value;
+  await Promise.resolve();
+  el.requestId = 'next';
+  await el.updateComplete;
+  expect(el.value).to.deep.equal({});
+  el.value = value;
+  el.requestId = 'third';
+  await el.updateComplete;
+  expect(el.value, 'assigned together with the request').to.deep.equal(value);
+});

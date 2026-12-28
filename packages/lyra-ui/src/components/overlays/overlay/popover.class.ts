@@ -11,6 +11,8 @@ import { property, query, state } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { isConnectedOf, ownerDocumentOf, safeNodeType } from '../../../internal/safe-dom-read.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import {
@@ -128,8 +130,8 @@ export interface LyraPopoverEventMap {
  * owner or the popup, never pins on click (a click on the owner passes through and dismisses it)
  * and adds no disclosure ARIA to the owner. Its content should also be reachable elsewhere.
  * Assign `forElement` to point one popover at any element, such as the hovered row of a list,
- * without giving it an id; re-pointing it at an element the pointer is already over starts the
- * `showDelay` timer, and an open card moves to the new owner without closing.
+ * without giving it an id; re-pointing it at an element that the pointer is already over or that has
+ * keyboard focus starts the `showDelay` timer, and an open card moves to the new owner without closing.
  *
  * Interaction/ARIA ownership is resolved separately from positioning. A slotted trigger wins and
  * receives the click listener; without one, a connected `forElement`, then a live HTML element
@@ -294,11 +296,12 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   set open(next: boolean) {
     const normalized = Boolean(next) && this.canOpen;
     if (normalized === this._open) {
-      if (this.hasUpdated) this.disclosure.keep(normalized);
+      this.disclosure.keep(normalized);
       return;
     }
-    // Before the first render this is initial markup state, not a transition.
-    if (!this.hasUpdated) {
+    // Before the first render this is initial markup state, not a transition, unless a listener of a
+    // running `show()` or `hide()` writes it.
+    if (!this.hasUpdated && !this.disclosure.requesting) {
       this.setOpen(normalized);
       if (this.isConnected && this.peers.connectionSequence > 0) {
         this.updateBrowserDerivedState(() => this.peers.reconcileInitialPeers());
@@ -454,6 +457,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     }
   }
   private triggerElement?: HTMLElement;
+  /** A reconnect to the same trigger is no change of owner. */
+  private triggerBeforeDisconnect?: HTMLElement;
   private slottedTrigger?: HTMLElement;
   @query('slot[name="trigger"]') private triggerSlotElement?: HTMLSlotElement;
   protected get openedByInteraction(): boolean {
@@ -633,8 +638,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const boundary = this.virtualAnchor ? this.virtualInteractionBoundary : this.interactionBoundary;
     return path.includes(this)
       || (this.triggerElement != null && path.includes(this.triggerElement))
-      || (boundary != null && boundary.isConnected
-        && boundary.ownerDocument === this.ownerDocument && path.includes(boundary));
+      || (boundary != null && isConnectedOf(boundary)
+        && ownerDocumentOf(boundary) === this.ownerDocument && path.includes(boundary));
   }
 
   protected onPopupPositioned(): void {
@@ -723,29 +728,37 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
         if (this.open) {
           if (this.isConnected) {
             this.interactions.startLightDismiss();
-            this.activatePopoverOverlay();
+            // A popover that closed and opened again before this render still has its overlay.
+            this.updatePopoverRestoreFocusTarget();
           }
         } else {
           this.interactions.resetTransientOnClose();
           this.positionedAnchor = undefined;
           this._resolvedPlacement = null;
           this.interactions.stopLightDismiss();
-          const restoreFocus =
-            this.pendingRestoreFocus ?? this.interactions.hasFocusWithinPopup();
-          this.pendingRestoreFocus = undefined;
-          this.interactions.runWithSuppressedFocusOpen(() => {
-            this.overlayHandle?.deactivate({ restoreFocus });
-          });
-          this.overlayHandle = undefined;
-          this.virtualAnchor = undefined;
-          this.callReturnFocusTo = undefined;
-          this.virtualInteractionBoundary = undefined;
-          this.peers.syncMembership();
-          this.syncInteractionTrigger();
+          this.finishClose();
         }
       }
       if (this.isConnected) this.syncTriggerA11y();
     }
+  }
+
+  /** Returns the focus of a closed popover and gives the interactions back to its trigger. */
+  private finishClose(): void {
+    const restoreFocus = this.pendingRestoreFocus ?? this.interactions.hasFocusWithinPopup();
+    this.pendingRestoreFocus = undefined;
+    this.interactions.runWithSuppressedFocusOpen(() => {
+      this.overlayHandle?.deactivate({ restoreFocus });
+      this.overlayHandle = undefined;
+      this.syncInteractionTrigger();
+    });
+  }
+
+  /** Before an opening: a `showAt()` popover that closed but has not rendered since is still wired
+   *  without its trigger. */
+  private finishVirtualClose(): void {
+    if (this.open || !this.isConnected || this.disclosure.requesting) return;
+    if (this.resolveInteractionTrigger() !== this.triggerElement) this.finishClose();
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -799,7 +812,10 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this.interactions.stopLightDismiss();
     this.pendingRestoreFocus = undefined;
     this.overlayHandle?.suspend();
-    if (this.triggerElement) this.interactions.unbindTrigger(this.triggerElement);
+    if (this.triggerElement) {
+      this.interactions.unbindTrigger(this.triggerElement);
+      this.triggerBeforeDisconnect = this.triggerElement;
+    }
     this.releaseTriggerA11y();
     this.triggerElement = undefined;
     this.interactions.unbindHostFocus();
@@ -837,7 +853,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   private get connectedForElement(): HTMLElement | undefined {
     const element = this.forElement;
-    return element?.isConnected && element.ownerDocument === this.ownerDocument ? element : undefined;
+    return element && isConnectedOf(element) && ownerDocumentOf(element) === this.ownerDocument ? element : undefined;
   }
 
   private resolveInteractionTrigger(): HTMLElement | undefined {
@@ -866,6 +882,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const previous = this.triggerElement;
     if (previous) this.interactions.unbindTrigger(previous);
     this.triggerElement = next;
+    const sameOwner = next === this.triggerBeforeDisconnect;
+    if (next) this.triggerBeforeDisconnect = undefined;
     this.triggerObserver.disconnectUpgrades();
     if (this.triggerElement) {
       this.interactions.bindTrigger(this.triggerElement, this.triggerElement !== this.slottedTrigger);
@@ -881,7 +899,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       }
       this.updatePopoverRestoreFocusTarget();
       if (reposition) this.positionPopup();
-    } else if (this.isHoverCard && next && next !== previous && isHovered(next)) {
+    } else if (this.isHoverCard && next && next !== previous &&
+      (isHovered(next) || (!sameOwner && this.interactions.hasKeyboardFocus(next)))) {
       this.interactions.requestDelayedTransition(true, true);
     }
   }
@@ -894,18 +913,22 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       onEscape: () => {
         const doc = this.ownerDocument;
         const activeBefore = activeFocusFromHost(this);
+        const path: Element[] = [];
+        for (let node = activeBefore; node; node = flattenedParentElement(node)) path.push(node);
+        const popup = this.renderRoot.querySelector('[part~="popup"]');
+        // Focus inside the trigger is where it belongs, unless the application names another target.
+        const staysOnTrigger = this.triggerElement !== undefined && path.includes(this.triggerElement) &&
+          (this.callReturnFocusTo ?? this.returnFocusTo) == null;
         const insideBoundary =
-          activeBefore !== null &&
-          (this.isInsideLightDismissBoundary([activeBefore]) ||
-            (this.anchor instanceof Element &&
-              (activeBefore === this.anchor || this.anchor.contains(activeBefore))));
+          !staysOnTrigger && !(popup && path.includes(popup)) &&
+          (this.isInsideLightDismissBoundary(path) || path.includes(this.anchor as Element));
         const target = this.restoreFocusTarget();
         void this.hide({ focusTrigger: true });
         // When Escape dismissed a popover while focus sat on its own external anchor or boundary
         // (not inside the host), return focus to the trigger unless a close listener moved focus.
         if (insideBoundary && !this.open && activeFocusFromHost(this) === activeBefore) {
           const resolved = typeof target === 'function' ? target() : target;
-          if (resolved?.isConnected && resolved.ownerDocument === doc) {
+          if (resolved && isConnectedOf(resolved) && ownerDocumentOf(resolved) === doc) {
             this.interactions.runWithSuppressedFocusOpen(() => {
               resolved.focus();
             });
@@ -945,6 +968,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
+    this.finishVirtualClose();
     const restore = this.keepOpenTarget();
     this.virtualAnchor = virtualAnchorFromRect(normalizedRect);
     this.callReturnFocusTo = options?.returnFocusTo ?? undefined;
@@ -981,7 +1005,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     trigger: Element | null | undefined = this.triggerElement,
   ): Element | VirtualAnchor | null {
     const direct = this.anchor;
-    const liveDirect = direct !== null && ((direct as Partial<Element>).nodeType !== 1 || direct.isConnected);
+    const liveDirect = direct !== null && (safeNodeType(direct) !== 1 || isConnectedOf(direct));
     const anchor = liveDirect ? direct : this.connectedForElement ?? direct;
     return resolveOverlayAnchor(this, {
       virtualAnchor: this.virtualAnchor,
@@ -1156,7 +1180,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     } else {
       this.accessibleTriggerAria = acquireAriaOwnership(semanticTrigger, contribution);
     }
-    if (this.overlayHandle?.isActive() && !this.virtualAnchor) {
+    if (this.open && this.overlayHandle?.isActive() && !this.virtualAnchor) {
       this.overlayHandle.updateRestoreFocusTo(this.restoreFocusTarget());
     }
   }
@@ -1183,6 +1207,12 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const old = this._open;
     this.openingFocus = next ? captureOpeningFocus(this) : undefined;
     this._open = next;
+    if (!next) {
+      // Only for the opening that ends here. Its overlay keeps the focus target it was given.
+      this.virtualAnchor = undefined;
+      this.callReturnFocusTo = undefined;
+      this.virtualInteractionBoundary = undefined;
+    }
     this.peers.syncMembership();
     setCustomState(this.popoverInternals, 'open', next);
     this.requestUpdate('open', old);
@@ -1197,6 +1227,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   show(options?: { returnFocusTo?: FocusReturnTarget | null | undefined }): Promise<void> {
     const returnFocusTo = options?.returnFocusTo ?? undefined;
     if (!this.canOpen) return Promise.resolve();
+    this.finishVirtualClose();
     if (this.open) {
       if (returnFocusTo) {
         this.callReturnFocusTo = returnFocusTo;
@@ -1213,7 +1244,8 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   /** Programmatically close the popover and return focus to its trigger by default. */
   hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
-    return this.disclosure.hide(() => this.prepareClose(options));
+    const focusTrigger = options?.focusTrigger;
+    return this.disclosure.hide(() => this.prepareClose({ focusTrigger }));
   }
 
   private closeForInitialPeerReconciliation(): void {
@@ -1227,7 +1259,6 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     this._resolvedPlacement = null;
     this.anchorPositioned = false;
     this.popupHidden = true;
-    this.callReturnFocusTo = undefined;
     this.setOpen(false);
     this.syncOpenAttribute();
   }
@@ -1236,7 +1267,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     return this.disclosure.forceClose(() => this.prepareClose(options));
   }
 
-  private prepareClose(options?: { focusTrigger?: boolean }): void {
+  private prepareClose(options?: { focusTrigger?: boolean | undefined }): void {
     if (options?.focusTrigger === false) {
       this.pendingRestoreFocus = false;
       this.overlayHandle?.deactivate({ restoreFocus: false });

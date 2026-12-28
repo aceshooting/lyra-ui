@@ -144,6 +144,19 @@ describe('lr-filter-bar control height and font tokens', () => {
     expect(getComputedStyle(input.shadowRoot!.querySelector('[part="input"]')!).fontSize).to.equal('21px');
   });
 
+  it('treats a height tier set on an ancestor as the same control does outside the bar', async () => {
+    const el = await mount('--lr-form-control-height-m: 70px');
+    for (const control of controls(el).filter((item) => !item.hasAttribute('size') || item.getAttribute('size') === 'm')) {
+      const plain = document.createElement(control.localName);
+      const box = document.createElement('div');
+      box.style.setProperty('--lr-form-control-height-m', '70px');
+      box.append(plain);
+      el.parentElement!.append(box);
+      await (plain as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+      expect(height(control), control.localName).to.equal(height(plain));
+    }
+  });
+
   it('themes active-filter chips and leading control adornments through public tokens', async () => {
     const iconFilters: LyraFilterBarFilterDefinition[] = [
       { filterId: 'select', label: 'Select', type: 'select', options, icon: 'S' },

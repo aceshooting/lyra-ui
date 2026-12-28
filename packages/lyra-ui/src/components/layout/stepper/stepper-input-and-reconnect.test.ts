@@ -1,6 +1,7 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import type { LyraStepper, LyraStepItem } from './stepper.class.js';
 import '../../lr-stepper.js';
+import '../../lr-step.js';
 
 const validSteps: LyraStepItem[] = [
   { stepId: 'review', label: 'Review', state: 'current' },
@@ -66,4 +67,46 @@ describe('lr-stepper reconnect', () => {
     await waitUntil(() => el.effectiveOrientation === 'horizontal', 'the reconnected stepper observes its wider container');
     expect(el.getAttribute('orientation')).to.equal('horizontal');
   });
+});
+
+describe('lr-stepper steps that changed before their render', () => {
+  const steps: LyraStepItem[] = [{ stepId: 'a', label: 'A', state: 'current' }, { stepId: 'b', label: 'B', state: 'pending' }];
+  for (const [name, type, second] of [
+    ['a click on a step that was just disabled', 'click', { ...steps[1]!, disabled: true }],
+    ['a click on a step that was just replaced', 'click', { ...steps[1]!, stepId: 'c' }],
+    ['Enter on a step that was just replaced', 'keydown', { ...steps[1]!, stepId: 'c' }],
+  ] as const) {
+    it(`ignores ${name}`, async () => {
+      const el = await fixture<LyraStepper>(html`<lr-stepper .steps=${steps}></lr-stepper>`);
+      const button = el.shadowRoot!.querySelector<HTMLElement>('[data-step-id="b"]')!;
+      const selected: string[] = [];
+      el.addEventListener('lr-step-select', (event) => selected.push(event.detail.stepId));
+      const activate = (): unknown => type === 'click'
+        ? button.click()
+        : button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+      button.focus();
+      activate();
+      expect(selected).to.deep.equal(['b']);
+      el.addEventListener(type, () => { el.steps = [steps[0]!, second]; }, { capture: true, once: true });
+      activate();
+      expect(selected).to.deep.equal(['b']);
+    });
+  }
+});
+
+it('makes a step that leaves its clickable stepper a standalone one, also when the stepper changes in the same task', async () => {
+  const wrap = await fixture<HTMLElement>(html`<div><lr-stepper clickable active="a">
+    <lr-step name="a">A</lr-step><lr-step name="b">B</lr-step></lr-stepper><div role="list"></div></div>`);
+  const stepper = wrap.querySelector('lr-stepper')!;
+  const step = wrap.querySelector('lr-step')!;
+  await waitUntil(() => step.shadowRoot!.querySelector('button') !== null, 'the step is a button');
+  stepper.active = 'b';
+  wrap.querySelector('[role="list"]')!.append(step);
+  await stepper.updateComplete;
+  await nextFrame();
+  await step.updateComplete;
+  expect(step.shadowRoot!.querySelectorAll('button').length).to.equal(0);
+  expect([step.active, step.position, step.getAttribute('aria-current')]).to.deep.equal([false, 0, null]);
+  stepper.append(step);
+  await waitUntil(() => step.position === 2, 'the stepper owns the step again');
 });

@@ -9,7 +9,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
-import { blankNumberConverter, repairReflectedNumber, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, repairReflectedNumber, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
@@ -306,7 +306,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   @property({ useDefault: true }) name = '';
   /** Forces exact `audio`/`video` rendering, overriding the `mime-type`-based auto-detection.
    *  Unrecognized runtime or attribute values continue MIME auto-detection. */
-  @property() kind?: LyraAvKind;
+  @property({ converter: optionalStringConverter }) kind?: LyraAvKind;
   /** Drives auto-detection: an `audio/*` mime type renders `<audio>`; anything else renders
    *  `<video>`. Ignored once `kind` is set explicitly. Attribute removal is consumed as an absent hint. */
   @property({ attribute: 'mime-type' }) mimeType: string | null = '';
@@ -708,9 +708,24 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     return this.preload === 'none' || this.preload === 'auto' ? this.preload : 'metadata';
   }
 
+  /** Identifies the native element, as the `keyed()` render does. */
+  private mediaIdentity = '';
+  private mediaReplaced = false;
+
+  private resolveMediaIdentity(): string {
+    const src = this.authoredSrc;
+    const safe = src ? safeMediaSrcFor(this, src) : '';
+    return safe ? `${this.detectedKind()}:${safe}` : safe === null ? `refused:${src}` : `${this.detectedKind()}:`;
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
+    const identity = this.resolveMediaIdentity();
+    // An ignored `mime-type` or an equal URL keeps the element, and with it the metadata and playback.
+    this.mediaReplaced = this.hasUpdated && identity !== this.mediaIdentity &&
+      (changed.has('src') || changed.has('kind') || changed.has('mimeType'));
+    this.mediaIdentity = identity;
     // Cancel seeks waiting for old metadata before the anchor mixin sees the new source.
-    if (this.hasUpdated && (changed.has('src') || changed.has('kind') || changed.has('mimeType'))) this.cancelPendingAnchor();
+    if (this.mediaReplaced) this.cancelPendingAnchor();
     super.willUpdate(changed);
     this.captureWaveform();
     this.captureCueSource();
@@ -733,10 +748,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     }
     // The virtual list needs a new row callback when only localized strings change.
     if (changed.has('strings')) refreshTranscript = true;
-    if (
-      this.hasUpdated &&
-      (changed.has('src') || changed.has('kind') || changed.has('mimeType'))
-    ) {
+    if (this.mediaReplaced) {
       this.duration = 0;
       this.currentTimeState = 0;
       this.activeCueId = null;
@@ -750,6 +762,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.lastEmittedTime = null;
       this.lastReportedSourceError = NO_REPORTED_ERROR;
       this.mediaController.startGeneration();
+      this.cueSourceController.resetActive();
       if (changed.has('src') && this.authoredSrc && !safeMediaSrcFor(this, this.authoredSrc)) {
         const error = new TypeError('The media source URL is not allowed.');
         if (mayEmitConnectionTransition) this.refusedSourceError = error;
@@ -787,10 +800,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     }
     if (changed.has('volume')) this.mediaController.volume = this.volume;
     if (changed.has('muted')) this.mediaController.muted = this.muted;
-    if (
-      !this.connectionEventBaselinePending &&
-      (changed.has('src') || changed.has('kind') || changed.has('mimeType'))
-    ) {
+    if (!this.connectionEventBaselinePending && this.mediaReplaced) {
       this.mediaSessionController.handlePause();
     }
     if (changed.has('mediaSession')) this.mediaSessionController.syncConfig();

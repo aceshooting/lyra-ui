@@ -71,11 +71,13 @@ export function parseTsv(text: string, maxCells = DATA_GRID_PASTE_CELL_LIMIT): s
 
 const NEEDS_TSV_QUOTING = /[\t\r\n\x22]/;
 
-/** Serializes a matrix as spreadsheet TSV; fields holding a tab, line break or quote are quoted. */
+/** Serializes a matrix as spreadsheet TSV; fields holding a tab, line break or quote are quoted. A last
+ *  row that is one empty cell is quoted too, or its line break would read as the end of the row before. */
 export function serializeTsv(rows: readonly (readonly string[])[]): string {
   return rows
-    .map((row) =>
-      row.map((field) => (NEEDS_TSV_QUOTING.test(field) ? `"${field.replace(/"/g, '""')}"` : field)).join('\t'))
+    .map((row, index) => index === rows.length - 1 && row.length === 1 && row[0] === ''
+      ? '""'
+      : row.map((field) => (NEEDS_TSV_QUOTING.test(field) ? `"${field.replace(/"/g, '""')}"` : field)).join('\t'))
     .join('\r\n');
 }
 

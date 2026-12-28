@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import {
@@ -342,4 +343,20 @@ describe('lr-pivot-table hardening', () => {
       el.remove();
     }
   });
+});
+
+it('shows hover on its controls in forced colors', async () => {
+  const el = await builder();
+  if (!(await enterForcedColors())) return;
+  try {
+    for (const selector of ['[part="sort-button"]', '[part="aggregation"]', '[part~="chip"]']) {
+      const target = root(el).querySelector<HTMLElement>(selector)!;
+      expect(getComputedStyle(target).outlineStyle, selector).to.equal('none');
+      await hoverUntilMatched(target, `${selector} never matched :hover`);
+      expect(getComputedStyle(target).outlineStyle, selector).to.equal('solid');
+    }
+  } finally {
+    await setForcedColors('none');
+    await resetMouse();
+  }
 });

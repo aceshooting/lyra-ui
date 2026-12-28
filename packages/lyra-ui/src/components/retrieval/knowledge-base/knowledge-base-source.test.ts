@@ -122,6 +122,8 @@ it('rejects inconsistent counts, unsafe fields and overlong text without invokin
     (_value, summary) => { summary.syncing = 1; },
     (_value, summary) => { summary.synced = 0; },
     (_value, summary) => { summary.attention = 0; },
+    value => { value.syncStatus = 'idle'; },
+    value => { value.indexingHealth = 'healthy'; },
     (_value, summary) => { summary.total = NaN; },
     value => { value.id = 'wrong'; },
     value => { value.syncStatus = 'other' as never; },

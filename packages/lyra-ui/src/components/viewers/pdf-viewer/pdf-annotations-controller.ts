@@ -13,15 +13,12 @@ import { resolveListMove } from '../../../internal/list-navigation.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { tag } from '../../../internal/prefix.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
-import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import {
   createPdfAnnotationId,
   isPdfAnnotationTool,
   PDF_ANNOTATION_LIMITS,
   snapshotPdfAnnotation,
-  snapshotPdfAnnotations,
   type LyraPdfAnnotation,
   type LyraPdfAnnotationKind,
   type LyraPdfAnnotationTool,
@@ -29,6 +26,7 @@ import {
   type LyraPdfRect,
   type PdfPageGeometry,
 } from './pdf-annotation-model.js';
+import type { PdfAnnotationStore } from './pdf-annotation-store.js';
 import type { PdfDrawingController } from './pdf-annotation-runtime.js';
 import type { PdfLoadState } from './pdf-page-renderer.js';
 
@@ -53,11 +51,6 @@ export interface LyraPdfAnnotationChangeDetail {
   readonly annotation: LyraPdfAnnotation;
   readonly source: LyraPdfAnnotationRequestSource;
 }
-
-type PdfAnnotationOperation =
-  | { readonly action: 'create'; readonly index?: number; readonly annotation: LyraPdfAnnotation }
-  | { readonly action: 'delete'; readonly index?: number; readonly annotation: LyraPdfAnnotation }
-  | { readonly action: 'update'; readonly annotation: LyraPdfAnnotation; readonly previous: LyraPdfAnnotation };
 
 export type PdfAnnotationRuntime = typeof import('./pdf-annotation-runtime.js');
 
@@ -98,14 +91,6 @@ const ANNOTATION_KIND_KEYS = {
 
 const EMPTY_PAGE_ANNOTATIONS: readonly LyraPdfAnnotation[] = Object.freeze([]);
 
-function inverseOperation(operation: PdfAnnotationOperation): PdfAnnotationOperation {
-  switch (operation.action) {
-    case 'create': return { action: 'delete', annotation: operation.annotation };
-    case 'delete': return { action: 'create', index: operation.index, annotation: operation.annotation };
-    case 'update': return { action: 'update', annotation: operation.previous, previous: operation.annotation };
-  }
-}
-
 export interface PdfAnnotationsHost extends HTMLElement {
   readonly annotate: boolean;
   annotationTool: LyraPdfAnnotationTool;
@@ -145,23 +130,13 @@ export interface PdfAnnotationsHooks {
   readonly emitActivate: (annotationId: string | null) => void;
 }
 
-/** Owns PDF annotation data, undo/redo history, comment editor, signature dialog, drawing runtime,
- *  and per-page annotation rendering. */
+/** Owns the comment editor, signature dialog, drawing runtime and per-page annotation rendering. */
 export class PdfAnnotationsController implements ReactiveController {
-  #_annotations: readonly LyraPdfAnnotation[] = Object.freeze([]);
-  #annotationsSource: unknown = this.#_annotations;
   #annotationsByPageSource?: readonly LyraPdfAnnotation[];
   #annotationsByPage?: Map<number, readonly LyraPdfAnnotation[]>;
-  #annotationsDropped = 0;
-  #annotationsMounted = false;
-  readonly #annotationGuard = new VetoWriteGuard();
-
   runtimeState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   #annotationRuntime?: PdfAnnotationRuntime;
   drawingController?: PdfDrawingController;
-  #annotationHistory: PdfAnnotationOperation[] = [];
-  #annotationHistoryIndex = 0;
-
   #commentEditor?: PdfCommentEditorState;
   #commentDraft = '';
   commentOpener: HTMLElement | null = null;
@@ -178,6 +153,7 @@ export class PdfAnnotationsController implements ReactiveController {
   constructor(
     private readonly host: PdfAnnotationsHost,
     private readonly hooks: PdfAnnotationsHooks,
+    private readonly store: PdfAnnotationStore,
   ) {
     host.addController(this);
   }
@@ -185,25 +161,17 @@ export class PdfAnnotationsController implements ReactiveController {
   hostConnected(): void {}
 
   syncInitialState(initial: {
-    readonly annotations: readonly LyraPdfAnnotation[];
-    readonly source: unknown;
-    readonly dropped: number;
-    readonly mounted: boolean;
     readonly lastTextSelection?: Range | undefined;
     readonly commentEditor?: PdfCommentEditorState | undefined;
     readonly commentOpener: HTMLElement | null;
     readonly signatureRequest?: PdfSignatureRequestState | undefined;
     readonly signatureDrawn: boolean;
   }): void {
-    this.#_annotations = initial.annotations;
-    this.#annotationsSource = initial.source;
-    this.#annotationsDropped = initial.dropped;
-    this.#annotationsMounted = initial.mounted;
     this.lastTextSelection = initial.lastTextSelection;
     const editor = initial.commentEditor;
     this.#commentEditor = editor;
     this.#commentDraft = editor && 'id' in editor
-      ? initial.annotations.find((annotation) => annotation.id === editor.id)?.text ?? ''
+      ? this.store.annotations.find((annotation) => annotation.id === editor.id)?.text ?? ''
       : '';
     this.commentOpener = initial.commentOpener;
     this.#signatureRequest = initial.signatureRequest;
@@ -215,23 +183,6 @@ export class PdfAnnotationsController implements ReactiveController {
     return this.#annotationRuntime;
   }
 
-  get annotations(): readonly LyraPdfAnnotation[] {
-    return this.#_annotations;
-  }
-
-  set annotations(value: readonly LyraPdfAnnotation[]) {
-    markVetoGuardWrite(this.#annotationGuard);
-    if (value === this.#_annotations || value === this.#annotationsSource) return;
-    const previous = this.#_annotations;
-    const snapshot = snapshotPdfAnnotations(value);
-    this.#annotationsSource = value;
-    this.#_annotations = snapshot.annotations;
-    this.#annotationsDropped = snapshot.dropped;
-    this.#annotationHistory = [];
-    this.#annotationHistoryIndex = 0;
-    this.host.requestUpdate('annotations', previous);
-  }
-
   get commentEditor(): PdfCommentEditorState | undefined {
     return this.#commentEditor;
   }
@@ -240,7 +191,7 @@ export class PdfAnnotationsController implements ReactiveController {
     if (this.#commentEditor === value) return;
     this.#commentEditor = value;
     this.#commentDraft = value && 'id' in value
-      ? this.#_annotations.find((annotation) => annotation.id === value.id)?.text ?? ''
+      ? this.store.annotations.find((annotation) => annotation.id === value.id)?.text ?? ''
       : '';
     this.host.requestUpdate();
   }
@@ -278,7 +229,7 @@ export class PdfAnnotationsController implements ReactiveController {
 
   /** Lazily loads the drawing/form runtime when first needed. */
   ensureRuntime(): void {
-    if (!(this.host.annotate || this.host.forms || this.#_annotations.length > 0)) return;
+    if (!(this.host.annotate || this.host.forms || this.store.annotations.length > 0)) return;
     if (this.runtimeState !== 'idle') return;
     this.runtimeState = 'loading';
     let attempt: Promise<PdfAnnotationRuntime>;
@@ -307,7 +258,7 @@ export class PdfAnnotationsController implements ReactiveController {
     }).catch(() => {
       this.runtimeState = 'failed';
       this.host.requestUpdate();
-      if (this.host.isConnected && (this.host.annotate || this.host.forms || this.#_annotations.length)) {
+      if (this.host.isConnected && (this.host.annotate || this.host.forms || this.store.annotations.length)) {
         this.hooks.announcePolite(this.hooks.localize('pdfViewerAnnotationsUnavailable'));
       }
     });
@@ -330,17 +281,9 @@ export class PdfAnnotationsController implements ReactiveController {
     }
   }
 
-  onUpdated(changed: Map<PropertyKey, unknown>): void {
+  onUpdated(): void {
     this.ensureRuntime();
-    // Not on the mounting update: a page that renders with bad data must not speak on load.
-    if (changed.has('annotations') && this.#annotationsDropped > 0 && this.host.isConnected && this.#annotationsMounted) {
-      this.hooks.announcePolite(this.hooks.localize('pdfViewerAnnotationLimit', undefined, {
-        count: getNumberFormat(this.hooks.locale()).format(PDF_ANNOTATION_LIMITS.annotations),
-      }));
-    }
-    if (changed.has('annotations')) this.#annotationsDropped = 0;
     if (this.#signatureRequest) ensureLazyChildren(this.host, PDF_SIGNATURE_CHILDREN, true);
-    this.#annotationsMounted = true;
   }
 
   awaitUpdateComplete(updated: Promise<boolean>): Promise<boolean> {
@@ -358,8 +301,6 @@ export class PdfAnnotationsController implements ReactiveController {
 
   resetDocumentState(): void {
     this.drawingController?.reset();
-    this.#annotationHistory = [];
-    this.#annotationHistoryIndex = 0;
     this.lastTextSelection = undefined;
     this.#commentEditor = undefined;
     this.#commentDraft = '';
@@ -372,16 +313,16 @@ export class PdfAnnotationsController implements ReactiveController {
   }
 
   #annotationsOnPage(page: number): readonly LyraPdfAnnotation[] {
-    if (this.#_annotations.length === 0) return EMPTY_PAGE_ANNOTATIONS;
-    if (this.#annotationsByPageSource !== this.#_annotations) {
+    if (this.store.annotations.length === 0) return EMPTY_PAGE_ANNOTATIONS;
+    if (this.#annotationsByPageSource !== this.store.annotations) {
       const grouped = new Map<number, LyraPdfAnnotation[]>();
-      for (const annotation of this.#_annotations) {
+      for (const annotation of this.store.annotations) {
         const list = grouped.get(annotation.page);
         if (list) list.push(annotation);
         else grouped.set(annotation.page, [annotation]);
       }
       this.#annotationsByPage = grouped;
-      this.#annotationsByPageSource = this.#_annotations;
+      this.#annotationsByPageSource = this.store.annotations;
     }
     return this.#annotationsByPage!.get(page) ?? EMPTY_PAGE_ANNOTATIONS;
   }
@@ -392,128 +333,7 @@ export class PdfAnnotationsController implements ReactiveController {
 
   #createAnnotation(fields: Omit<LyraPdfAnnotation, 'id'>, image?: string): boolean {
     const annotation = snapshotPdfAnnotation({ ...fields, id: createPdfAnnotationId() });
-    return annotation ? this.#requestAnnotation({ action: 'create', annotation }, 'user', image) : false;
-  }
-
-  deleteAnnotation(id: string): boolean {
-    const annotation = this.#_annotations.find((candidate) => candidate.id === id);
-    return annotation ? this.#requestAnnotation({ action: 'delete', annotation }, 'user') : false;
-  }
-
-  undo(): boolean {
-    const operation = this.#annotationHistory[this.#annotationHistoryIndex - 1];
-    return operation ? this.#requestAnnotation(inverseOperation(operation), 'undo') : false;
-  }
-
-  redo(): boolean {
-    const operation = this.#annotationHistory[this.#annotationHistoryIndex];
-    return operation ? this.#requestAnnotation(operation, 'redo') : false;
-  }
-
-  #requestAnnotation(
-    operation: PdfAnnotationOperation,
-    source: LyraPdfAnnotationRequestSource,
-    image?: string,
-  ): boolean {
-    let committed = false;
-    const initial = this.hooks.sourceIdentity();
-    const commit = (): void => {
-      const current = this.hooks.sourceIdentity();
-      if (
-        initial.source === current.source
-        && initial.workerSrc === current.workerSrc
-        && initial.cMapUrl === current.cMapUrl
-        && initial.standardFontDataUrl === current.standardFontDataUrl
-      ) {
-        committed = this.#commitAnnotation(operation, source);
-      }
-    };
-    const guard = this.#annotationGuard;
-    switch (operation.action) {
-      case 'create':
-        requestThenCommit({
-          requestDetail: Object.freeze(image
-            ? { annotation: operation.annotation, source, image }
-            : { annotation: operation.annotation, source }),
-          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-create-request', detail, init),
-          commit,
-          guard,
-        });
-        break;
-      case 'update':
-        requestThenCommit({
-          requestDetail: Object.freeze({ annotation: operation.annotation, previous: operation.previous, source }),
-          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-update-request', detail, init),
-          commit,
-          guard,
-        });
-        break;
-      case 'delete':
-        requestThenCommit({
-          requestDetail: Object.freeze({ annotation: operation.annotation, source }),
-          emitRequest: (detail, init: { cancelable: true }) => this.hooks.emitRequest('lr-annotation-delete-request', detail, init),
-          commit,
-          guard,
-        });
-        break;
-    }
-    return committed;
-  }
-
-  #commitAnnotation(operation: PdfAnnotationOperation, source: LyraPdfAnnotationRequestSource): boolean {
-    const current = this.#_annotations;
-    const index = current.findIndex((annotation) => annotation.id === operation.annotation.id);
-    let next: readonly LyraPdfAnnotation[];
-    if (operation.action === 'create') {
-      if (index >= 0) return false;
-      if (current.length >= PDF_ANNOTATION_LIMITS.annotations) {
-        if (this.host.isConnected) {
-          this.hooks.announcePolite(this.hooks.localize('pdfViewerAnnotationLimit', undefined, {
-            count: getNumberFormat(this.hooks.locale()).format(PDF_ANNOTATION_LIMITS.annotations),
-          }));
-        }
-        return false;
-      }
-      const inserted = [...current];
-      inserted.splice(operation.index ?? current.length, 0, operation.annotation);
-      next = Object.freeze(inserted);
-    } else {
-      if (index < 0) return false;
-      next = operation.action === 'delete'
-        ? Object.freeze(current.filter((_, at) => at !== index))
-        : Object.freeze(current.map((annotation, at) => (at === index ? operation.annotation : annotation)));
-    }
-    this.#_annotations = next;
-    this.#annotationsSource = next;
-    this.host.requestUpdate('annotations', current);
-    if (source === 'user') {
-      const history = this.#annotationHistory.slice(0, this.#annotationHistoryIndex);
-      history.push(operation.action === 'delete' ? { ...operation, index } : operation);
-      this.#annotationHistory = history.slice(-PDF_ANNOTATION_LIMITS.history);
-      this.#annotationHistoryIndex = this.#annotationHistory.length;
-    } else if (source === 'undo') {
-      this.#annotationHistoryIndex = Math.max(0, this.#annotationHistoryIndex - 1);
-    } else {
-      this.#annotationHistoryIndex = Math.min(this.#annotationHistory.length, this.#annotationHistoryIndex + 1);
-    }
-    const clearsActive = operation.action === 'delete' && this.host.activeAnnotationId === operation.annotation.id;
-    if (clearsActive) this.host.activeAnnotationId = null;
-    this.hooks.emitChange(Object.freeze({
-      annotations: next,
-      action: operation.action,
-      annotation: operation.annotation,
-      source,
-    }));
-    if (clearsActive) this.hooks.emitActivate(null);
-    if (this.host.isConnected) {
-      const key = source === 'undo' ? 'pdfViewerAnnotationUndone'
-        : source === 'redo' ? 'pdfViewerAnnotationRedone'
-          : operation.action === 'create' ? 'pdfViewerAnnotationAdded'
-            : operation.action === 'delete' ? 'pdfViewerAnnotationRemoved' : 'pdfViewerAnnotationUpdated';
-      this.hooks.announcePolite(this.hooks.localize(key));
-    }
-    this.hooks.refreshPageRows();
-    return true;
+    return annotation ? this.store.requestAnnotation({ action: 'create', annotation }, 'user', image) : false;
   }
 
   #activateAnnotation(id: string | null): void {
@@ -524,22 +344,24 @@ export class PdfAnnotationsController implements ReactiveController {
 
   // highlight -----------------------------------------------------------------------------------------
 
+  /** Requests one highlight per page; false when the range covers no text. */
   #highlightRange(range: Range, text: string): boolean {
     const runtime = this.#annotationRuntime;
-    if (!runtime || range.collapsed) return false;
+    const ready = this.hooks.currentDocument();
+    if (!runtime || !ready || range.collapsed) return false;
     const geometries = this.hooks.pageGeometries();
     const boxesByPage = runtime.selectionBoxes(range, this.hooks.textLayerContainers(), geometries);
-    let created = false;
     for (const [page, boxes] of boxesByPage) {
+      if (this.hooks.currentDocument() !== ready) break;
       const geometry = geometries.get(page)!;
-      if (this.#createAnnotation({
+      this.#createAnnotation({
         kind: 'highlight',
         page,
         rects: runtime.viewportBoxesToPdfRects(geometry, boxes),
         text: text.trim(),
-      })) created = true;
+      });
     }
-    return created;
+    return boxesByPage.size > 0;
   }
 
   #highlightCurrentSelection = (): void => {
@@ -564,7 +386,7 @@ export class PdfAnnotationsController implements ReactiveController {
       this.commentOpener = isHtmlElement(active) ? active : null;
     }
     this.#commentDraft = 'id' in target
-      ? this.#_annotations.find((annotation) => annotation.id === target.id)?.text ?? ''
+      ? this.store.annotations.find((annotation) => annotation.id === target.id)?.text ?? ''
       : '';
     this.#commentEditor = target;
     this.host.requestUpdate();
@@ -605,9 +427,9 @@ export class PdfAnnotationsController implements ReactiveController {
     const value = textarea ? textarea.value : this.#commentDraft;
     if (!editor || !this.host.annotate || !this.hooks.currentDocument()) return;
     if ('id' in editor) {
-      const previous = this.#_annotations.find((annotation) => annotation.id === editor.id);
+      const previous = this.store.annotations.find((annotation) => annotation.id === editor.id);
       const annotation = previous && snapshotPdfAnnotation({ ...previous, text: value || undefined });
-      if (previous && annotation) this.#requestAnnotation({ action: 'update', annotation, previous }, 'user');
+      if (previous && annotation) this.store.requestAnnotation({ action: 'update', annotation, previous }, 'user');
     } else {
       this.#createAnnotation({ kind: 'note', page: editor.page, point: editor.point, text: value });
     }
@@ -752,14 +574,14 @@ export class PdfAnnotationsController implements ReactiveController {
 
   renderAnnotationToolbar(): TemplateResult | typeof nothing {
     if (this.hooks.loadState().kind !== 'ready') return nothing;
-    if (this.runtimeState === 'failed' && (this.host.annotate || this.host.forms || this.#_annotations.length)) {
+    if (this.runtimeState === 'failed' && (this.host.annotate || this.host.forms || this.store.annotations.length)) {
       return html`<p part="annotation-error">${this.hooks.localize('pdfViewerAnnotationsUnavailable')}</p>`;
     }
     if (!this.host.annotate) return nothing;
     const tool = this.effectiveTool;
     const active = this.host.activeAnnotationId === null
       ? undefined
-      : this.#_annotations.find((annotation) => annotation.id === this.host.activeAnnotationId);
+      : this.store.annotations.find((annotation) => annotation.id === this.host.activeAnnotationId);
     const ready = this.runtimeState === 'ready';
     const items: { label: string; pressed?: boolean; disabled: boolean; run: () => void }[] =
       PDF_ANNOTATION_TOOLS.map((candidate, index) => ({
@@ -773,9 +595,9 @@ export class PdfAnnotationsController implements ReactiveController {
     items.push(
       { label: this.hooks.localize('pdfViewerHighlightSelection'), disabled: !ready, run: this.#highlightCurrentSelection },
       { label: this.hooks.localize('pdfViewerEditComment'), disabled: !active, run: () => this.openCommentEditor({ id: active!.id }) },
-      { label: this.hooks.localize('pdfViewerDeleteAnnotation'), disabled: !active, run: () => this.deleteAnnotation(active!.id) },
-      { label: this.hooks.localize('pdfViewerUndo'), disabled: this.#annotationHistoryIndex <= 0, run: () => { this.undo(); } },
-      { label: this.hooks.localize('pdfViewerRedo'), disabled: this.#annotationHistoryIndex >= this.#annotationHistory.length, run: () => { this.redo(); } },
+      { label: this.hooks.localize('pdfViewerDeleteAnnotation'), disabled: !active, run: () => this.store.deleteAnnotation(active!.id) },
+      { label: this.hooks.localize('pdfViewerUndo'), disabled: !this.store.canUndo, run: () => { this.store.undo(); } },
+      { label: this.hooks.localize('pdfViewerRedo'), disabled: !this.store.canRedo, run: () => { this.store.redo(); } },
     );
     const stop = Math.min(this.#annotationToolbarStop, items.length - 1);
     return html`<div part="annotation-toolbar" role="toolbar" aria-label=${this.hooks.localize('pdfViewerAnnotationTools')} @keydown=${this.#onAnnotationToolbarKeydown}>${items.map((item, index) => html`<button
@@ -826,8 +648,8 @@ export class PdfAnnotationsController implements ReactiveController {
     if (keyEventOwnedByInnerControl(event, { container: event.currentTarget as Element })) return;
     event.preventDefault();
     if (this.drawingController?.drawing) return;
-    if (action === 'undo') this.undo();
-    else this.redo();
+    if (action === 'undo') this.store.undo();
+    else this.store.redo();
   };
 
   // per-page annotation layer ---------------------------------------------------------------------------
@@ -836,7 +658,7 @@ export class PdfAnnotationsController implements ReactiveController {
     const siblings = Array.from(target.parentNode!.querySelectorAll<HTMLElement>('[part~="annotation"]'));
     const index = siblings.indexOf(target);
     const neighbour = (siblings[index + 1] ?? siblings[index - 1])?.dataset['annotationId'] ?? null;
-    if (!this.deleteAnnotation(annotation.id)) return;
+    if (!this.store.deleteAnnotation(annotation.id)) return;
     this.#focusedAnnotationId = neighbour;
     const list = this.host.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
     void Promise.resolve(list?.updateComplete).then(() => {

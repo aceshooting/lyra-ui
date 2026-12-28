@@ -228,6 +228,7 @@ describe('LiteChartStreamBuffer unit contract', () => {
     const barNext = resolveStreamCanvasGeometry(barGeom, buf, [0], false);
     expect(barNext.domainChanged).to.equal(false);
     expect(barNext.geometry.slot).to.equal(100);
+    expect(resolveStreamCanvasGeometry({ ...barGeom, bandCentered: false }, buf, [0], false).geometry.slot, 'edge-aligned').to.equal(150);
     expect(barNext.geometry.endIndex).to.equal(2);
 
     // canDirectStreamLiteCanvas rejects withOverview and active zoomWindow.

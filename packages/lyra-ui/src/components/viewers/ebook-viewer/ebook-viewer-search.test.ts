@@ -71,6 +71,27 @@ describe("lr-ebook-viewer search", () => {
     }
   });
 
+  it('ignores steps while a new query replaces the previous results', async () => {
+    const fake = fakeBookWithFeatures({ 'one.xhtml': 'map', 'two.xhtml': 'map' });
+    __setEpubJsForTesting(fake.factory as never);
+    const restore = stubFetch();
+    try {
+      const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+      await twoFrames();
+      expect(await el.search('map')).to.equal(2);
+      const repeated = el.search('map');
+      expect(await el.searchNext()).to.equal(true);
+      await repeated;
+      const changes: unknown[] = [];
+      el.addEventListener('lr-search-change', event => changes.push(event.detail));
+      const replacement = el.search('absent');
+      expect(await Promise.all([el.searchNext(), el.searchPrevious()])).to.deep.equal([false, false]);
+      expect(await replacement).to.equal(0);
+      expect(changes).to.deep.equal([{ query: 'absent', matchCount: 0, matchCountExact: true, activeIndex: -1 }]);
+      expect(fake.displayedCfis).to.have.lengthOf(2);
+    } finally { restore(); }
+  });
+
   it("finds matches across spine sections in order and navigates", async () => {
     const fake = fakeBookWithFeatures({
       "ch1.xhtml": "no match",

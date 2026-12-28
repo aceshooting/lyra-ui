@@ -11,7 +11,7 @@
     word-break: var(--lr-word-break, var(--lr-theme-word-break, inherit));
   }
 
-  /* Typography. Role classes (.lr-heading-1..4, .lr-inline-code) style the element that carries
+  /* Typography. Role classes (.lr-heading-1..6, .lr-inline-code) style the element that carries
      them. The .lr-typography scope styles bare descendants except named-slot children, anything
      inside an .lr-not-typography boundary, and elements carrying a heading role class (the role
      wins). These rules open the layer so every later lr-* utility on the same element wins. */
@@ -1215,6 +1215,14 @@
   }
 
   :where(.lr-frame, .lr-frame-square, .lr-frame-landscape, .lr-frame-portrait) > :where(img, picture, video, canvas, svg, iframe) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  /* The picture is only a wrapper: its image is what fills the frame. */
+  :where(.lr-frame, .lr-frame-square, .lr-frame-landscape, .lr-frame-portrait) > :where(picture) > :where(img) {
+    display: block;
     inline-size: 100%;
     block-size: 100%;
     object-fit: cover;

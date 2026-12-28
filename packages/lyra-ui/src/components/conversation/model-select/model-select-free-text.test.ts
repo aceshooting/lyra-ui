@@ -437,3 +437,43 @@ it("does not revive a stale free-text query after an open mode round trip", asyn
   expect(input(el).value).to.equal("mistral");
   expect((el as unknown as { activeIndex: number }).activeIndex).to.equal(-1);
 });
+
+for (const [name, start, replaced] of [
+  ['is disabled', [{ id: 'gpt', label: 'GPT', disabled: true }], undefined],
+  ['a change request listener disables', [{ id: 'gpt', label: 'GPT' }], [{ id: 'gpt', label: 'GPT', disabled: true }]],
+] as const) {
+  it(`never commits a typed id that ${name}`, async () => {
+    const el = await fixture<LyraModelSelect>(html`<lr-model-select allow-custom .catalog=${start}></lr-model-select>`);
+    const events: string[] = [];
+    el.addEventListener('lr-change', (event) => events.push(event.detail.value));
+    el.addEventListener('lr-change-request', () => { if (replaced) el.catalog = [...replaced]; });
+    const type = (value: string): void => {
+      const field = input(el);
+      field.focus();
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    };
+    type('gpt');
+    expect([el.value, ...events]).to.deep.equal(['']);
+    type('own-model');
+    expect([el.value, ...events]).to.deep.equal(['own-model', 'own-model']);
+    el.value = 'gpt';
+    expect(el.value, 'an assignment is taken').to.equal('gpt');
+  });
+}
+
+for (const [title, label, placeholder, name] of [
+  ['a blank label', '   ', '', 'Model'],
+  ['a blank placeholder', '', '   ', 'Model'],
+  ['a blank label beside a placeholder', '   ', 'Pick one', 'Pick one'],
+  ['a real label', ' Engine ', '', null],
+] as const) {
+  it(`names the field with ${title}`, async () => {
+    const el = (await fixture(html`
+      <lr-model-select allow-custom label=${label} placeholder=${placeholder} .catalog=${CATALOG}></lr-model-select>
+    `)) as LyraModelSelect;
+    expect(input(el).getAttribute('aria-label')).to.equal(name);
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="form-control-label"]')!.hidden).to.equal(name !== null);
+  });
+}

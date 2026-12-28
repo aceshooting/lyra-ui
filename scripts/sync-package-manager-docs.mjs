@@ -898,57 +898,15 @@ async function closePrivateEvidenceHandle(evidence, operations) {
       const privacyError = new Error(
         `private transaction evidence ${evidence.path} lost owner-only mode while its handle closed`,
       );
-      let recoveryHandle;
       let restorationError;
       try {
-        const flags = directoryHandleFlags();
-        if (flags === undefined) {
-          throw new Error('no safe directory-handle flags are available for privacy restoration');
-        }
-        recoveryHandle = await operations.open(evidence.path, flags);
-        const recoveryStats = await recoveryHandle.stat({ bigint: true });
-        assertDirectoryStats(recoveryStats, `private transaction evidence ${evidence.path} recovery handle`);
-        if (objectIdentity(recoveryStats) !== evidence.identity) {
-          throw new Error(`private transaction evidence ${evidence.path} recovery handle bound the wrong inode`);
-        }
-        await recoveryHandle.chmod(0o700);
-        const restoredHandleStats = await recoveryHandle.stat({ bigint: true });
-        const restoredPathStats = await operations.lstat(evidence.path, { bigint: true });
-        if (
-          objectIdentity(restoredHandleStats) !== evidence.identity ||
-          objectIdentity(restoredPathStats) !== evidence.identity ||
-          !hasOwnerOnlyDirectoryMode(restoredHandleStats) ||
-          !hasOwnerOnlyDirectoryMode(restoredPathStats)
-        ) {
-          throw new Error(`private transaction evidence ${evidence.path} privacy restoration was not durable`);
-        }
+        await restorePrivateEvidenceDirectoryPrivacy(
+          evidence,
+          operations,
+          `private transaction evidence ${evidence.path} after its handle closed`,
+        );
       } catch (error) {
         restorationError = error;
-      }
-      if (recoveryHandle) {
-        try {
-          await recoveryHandle.close();
-        } catch (error) {
-          restorationError = restorationError
-            ? new AggregateError(
-              [restorationError, error],
-              'private evidence privacy restoration and recovery-handle close both failed',
-            )
-            : error;
-        }
-      }
-      if (!restorationError) {
-        try {
-          const afterRecoveryClose = await operations.lstat(evidence.path, { bigint: true });
-          if (
-            objectIdentity(afterRecoveryClose) !== evidence.identity ||
-            !hasOwnerOnlyDirectoryMode(afterRecoveryClose)
-          ) {
-            throw new Error(`private transaction evidence ${evidence.path} lost privacy after recovery close`);
-          }
-        } catch (error) {
-          restorationError = error;
-        }
       }
       const privacyFailure = restorationError
         ? new AggregateError(
@@ -1151,16 +1109,36 @@ async function closeBoundPublicTargets(transactions) {
   return failures;
 }
 
+/**
+ * Whether `current` is what this transaction left in the file: its complete contents, or its first bytes
+ * over the original when a write stopped partway. Anything else was saved by somebody else meanwhile.
+ */
+function holdsOnlyOwnWrite(transaction, current) {
+  if (current.mode !== transaction.snapshot.mode) return false;
+  if (current.contents.equals(transaction.contents)) return true;
+  if (transaction.committedSnapshot) return false;
+  const shared = Math.min(current.contents.byteLength, transaction.contents.byteLength);
+  let written = 0;
+  while (written < shared && current.contents[written] === transaction.contents[written]) written += 1;
+  return current.contents.equals(Buffer.concat([
+    transaction.contents.subarray(0, written),
+    transaction.snapshot.contents.subarray(written),
+  ]));
+}
+
 async function rollbackBoundPublicTargets(transactions, operations) {
   const failures = [];
   for (const transaction of [...transactions].reverse()) {
     if (!transaction.mutationStarted || !transaction.handle) continue;
     try {
-      await snapshotBoundPublicTarget(
+      const current = await snapshotBoundPublicTarget(
         transaction,
         operations,
         `pre-rollback target ${transaction.snapshot.relativePath}`,
       );
+      if (!holdsOnlyOwnWrite(transaction, current)) {
+        throw new Error(`rollback preserved concurrent changes at ${transaction.snapshot.relativePath}`);
+      }
       await assertRetainedWritableHandleReady(
         transaction,
         `package-manager documentation pre-rollback target ${transaction.snapshot.relativePath}`,
@@ -1230,8 +1208,9 @@ function buildBoundTransactionError(primaryError, {
 // Node has no portable openat/renameat2 compare-and-swap primitive. Keep every
 // public inode retained and mutate it sequentially instead: a path replacement
 // is never touched, and an ordinary later failure restores already-written
-// inodes through those same handles. Process-crash multi-file atomicity is not
-// claimed by this maintenance helper.
+// inodes through those same handles, unless somebody else saved the file in the
+// meantime. Process-crash multi-file atomicity is not claimed by this
+// maintenance helper.
 async function writeDocumentsWithBoundHandles({ entries, operations, stableSnapshots }) {
   let evidence;
   const evidenceChildren = [];

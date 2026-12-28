@@ -65,8 +65,9 @@ exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-mark
   `codeBlockHeader` to enable the code label and source-copy action. See the
   `<lr-markdown>` **Properties** section for both options.
   Use progressive rendering with `content-mode="markdown"`: in `auto` mode the element
-  switches from plain text to Markdown when detection first succeeds, which replaces the displayed
-  reply once, mid-stream.
+  switches from plain text to Markdown when detection succeeds, which replaces the displayed reply
+  mid-stream. A match at the end of the text received so far is provisional: the next characters can
+  undo it, so one reply can switch more than once.
 - `withoutSyntaxHighlighting: boolean = false` (attribute `without-syntax-highlighting`) —
   forwarded to the composed `<lr-markdown>`'s own `withoutSyntaxHighlighting`.
 - `headingAnchors: boolean = false` (attribute `heading-anchors`) — forwarded to the composed
@@ -105,9 +106,8 @@ outcomes. With `internal-link-prefix` set, its intercepted links also pass throu
 
 **Slots:** none — content renders from `content`, not a slot.
 
-**CSS parts:** `base`, `cursor` (only rendered while `streaming` is `true`), plus every part
-`<lr-markdown>` documents forwarded verbatim (no aliasing — none collides with `base`/`cursor`)
-from the composed `<lr-markdown>` in Markdown mode via `exportparts`: `content`, `heading`,
+**CSS parts:** `base`, `cursor` (only rendered while `streaming` is `true`), plus these
+`<lr-markdown>` parts, forwarded verbatim from the composed `<lr-markdown>` in Markdown mode via `exportparts`: `content`, `heading`,
 `paragraph`, `list`, `task-item`, `code-block`, `code-block-header`, `code-block-language`,
 `code-block-copy`, `inline-code`, `link`, `table-wrapper`, `table`, `blockquote`, `img`, `math`,
 `task-list`, `task-item-checked`, `task-checkbox`, `code-block-frame`, `code-block-copy-success`,
@@ -122,8 +122,8 @@ exactly as the same rule does applied directly to `<lr-markdown>`.
 `--lr-space-xs` (cursor's `margin-inline-start`) and `--lr-transition-ambient` (blink animation
 cycle length).
 
-**Optional peer deps:** the registration entry imports and auto-registers `<lr-markdown>` (the host
-does not register it separately), so its optional-peer module graph includes `marked`, `dompurify`,
+**Optional peer deps:** the entry loads and registers `<lr-markdown>` when it first shows Markdown
+(import `components/lr-markdown.js` yourself if your own markup uses it), so its optional-peer module graph includes `marked`, `dompurify`,
 `shiki`, and `katex`. The runtime matrix is narrower: `content-mode="plain"` and auto-detected plain text
 stay on the peer-free plain-text path; Markdown rendering lazy-loads `marked` plus the default
 `dompurify` sanitizer and falls back to readable plain text if either is unavailable. Fenced code
@@ -187,8 +187,8 @@ happens to end with.
   `content-mode="markdown"` forces the Markdown path.
 - It does not announce anything to assistive tech itself — a host that needs streamed text
   announced needs `<lr-live-region>` for that (e.g. composed inside `<lr-chat-message>`).
-- Removing the `content` attribute, or assigning `null`/`undefined`, renders empty text; the
-  property keeps the assigned value. Content assigned while the element is detached renders when
+- Removing the `content` attribute resets the property to `''`. Assigning `null` or `undefined`
+  renders empty text, and the property keeps that value. Content assigned while the element is detached renders when
   it reconnects.
 
 ---

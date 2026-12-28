@@ -335,6 +335,26 @@ try {
   assert.deepEqual(staleServerWrappers([...tags, 'lr-shell'], fixtureRoot), ['src/ssr/shell.ts']);
   writeServerWrappers([...tags, 'lr-shell'], fixtureRoot);
   assert.match(readFileSync(join(fixtureRoot, 'src', 'ssr', 'shell.ts'), 'utf8'), /cannot wait\.\nimport '\.\/inner\.js';\n\nexport \* from/);
+
+  // A family barrel gets a server entry while one of its entries defers a child outside the family.
+  const allTags = [...tags, 'lr-shell'];
+  const shell = join(entries, 'family', 'shell.class.ts');
+  writeFileSync(shell, 'export class Shell {}\n');
+  assert.deepEqual(staleServerWrappers(allTags, fixtureRoot), ['src/ssr/shell.ts']);
+  writeServerWrappers(allTags, fixtureRoot);
+  writeFileSync(shell, "import '../lr-inner.js';\n");
+  assert.deepEqual(staleServerWrappers(allTags, fixtureRoot), ['src/ssr/shell.ts']);
+  writeServerWrappers(allTags, fixtureRoot);
+  writeFileSync(join(entries, 'family', 'index.ts'), "export * from '../lr-inner.js';\nexport * from '../lr-leaf.js';\n");
+  assert.deepEqual(staleServerWrappers(allTags, fixtureRoot), []);
+  mkdirSync(join(entries, 'short'));
+  writeFileSync(join(entries, 'short', 'index.ts'), "export * from '../lr-inner.js';\n");
+  assert.deepEqual(staleServerWrappers(allTags, fixtureRoot), ['src/ssr/family-short.ts']);
+  writeServerWrappers(allTags, fixtureRoot);
+  assert.match(
+    readFileSync(join(fixtureRoot, 'src', 'ssr', 'family-short.ts'), 'utf8'),
+    /import '\.\/inner\.js';\n\nexport \* from '\.\.\/components\/short\/index\.js';/,
+  );
 } finally {
   rmSync(fixtureRoot, { recursive: true, force: true });
 }

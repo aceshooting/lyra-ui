@@ -32,6 +32,7 @@ import {
 import type {
   DataGridCellAddress,
   DataGridCellPatch,
+  DataGridColumn,
   DataGridCsvOptions,
   DataGridExportOptions,
   DataGridFacets,
@@ -184,14 +185,17 @@ export function serializeGridState<Row>(
   model: DataGridProjection<Row>,
   settings: GridColumnState,
 ): DataGridState {
+  const query = host.query ?? '';
   return Object.freeze({
+    formatVersion: 2,
     order: freezeSnapshot(host.columnOrder),
     widths: Object.freeze(Object.fromEntries(settings.widths)),
     visibility: Object.freeze(Object.fromEntries(settings.visibility)),
     pinning: Object.freeze(Object.fromEntries(settings.pinning)),
     sort: snapshotSort(host.sort),
     filters: snapshotFilters(host.filters),
-    search: host.query ?? '',
+    query,
+    search: query,
     selectedRowKeys: freezeSnapshot(host.selectedRowKeys),
     expandedRowKeys: freezeSnapshot(host.expandedKeys),
     selectedKeys: freezeSnapshot(host.selectedRowKeys),
@@ -237,7 +241,8 @@ export function applyGridState<Row>(
     target.sort = boundedEntries(state.sort, knownRecord<DataGridSortingState[number]>);
   if (isList(state.filters))
     target.filters = boundedEntries(state.filters, knownRecord<DataGridFilter>);
-  if (typeof state.search === 'string') target.query = state.search;
+  if (typeof state.query === 'string') target.query = state.query;
+  else if (typeof state.search === 'string') target.query = state.search;
   const selectedRowKeys = isList(state.selectedRowKeys)
     ? state.selectedRowKeys
     : isList(state.selectedKeys)
@@ -379,9 +384,59 @@ export interface GridCellPatchTarget<Row> {
   readonly editingCell: DataGridCellAddress | null;
   readonly hasTruncatedSource: boolean;
   readonly patchCellText: (rowPosition: number, columnId: string, text: string, title?: string, align?: string) => boolean;
-  readonly recordRowPatch: (key: DataGridKey, nextRow: Row) => void;
-  readonly applyFullDataPatch: (updatedRows: ReadonlyMap<DataGridKey, Row>) => void;
+  readonly recordRowPatch: (key: DataGridKey, previous: Row, nextRow: Row) => void;
+  /** Receives each replacement under the row it replaces. */
+  readonly applyFullDataPatch: (replaced: ReadonlyMap<Row, Row>) => void;
   readonly requestRender: () => void;
+}
+
+interface PatchedRow<Row> {
+  readonly previous: Row;
+  row: Row;
+  readonly columnIds: Set<string>;
+}
+
+type GridColumnEntry<Row> = DataGridProjection<Row>['visibleColumns'][number];
+
+/** Whether a cell can change when only other fields of its row do. A formatter that declares one
+ *  parameter reads the value alone. */
+function readsWholeRow<Row>({ formatter, cellTitle, cellAlign }: DataGridColumn<Row>): boolean {
+  return Boolean(cellTitle || cellAlign || (formatter && formatter.length !== 1));
+}
+
+/** The columns whose cells can depend on fields that another column writes. */
+function dependentColumns<Row>(model: DataGridProjection<Row>): readonly GridColumnEntry<Row>[] {
+  const columns = model.visibleColumns;
+  return model.memoize('patchDependents', [columns], () => {
+    const fields = new Map<string | undefined, number>();
+    const root = (field: string | undefined): string | undefined => field?.split('.', 1)[0];
+    for (const { column } of columns) fields.set(root(column.field), (fields.get(root(column.field)) ?? 0) + 1);
+    return columns.filter(({ column }) =>
+      column.value !== undefined || readsWholeRow(column) || (column.field && fields.get(root(column.field))! > 1));
+  });
+}
+
+/** Whether the class, selection control or open detail panel of a row can differ after a patch. */
+function rowChromeChanged<Row>(host: GridHost<Row>, key: DataGridKey, previous: Row, row: Row): boolean {
+  const { rowClass, selectableRows } = host;
+  return (
+    (host.rowDetail !== null && arrayHasKey(host.expandedKeys, key)) ||
+    (selectableRows !== null && selectableRows(previous) !== selectableRows(row)) ||
+    callerFormattedOptionalText(rowClass, [previous], () => undefined) !==
+      callerFormattedOptionalText(rowClass, [row], () => undefined)
+  );
+}
+
+function shownCell<Row>(column: DataGridColumn<Row>, row: Row) {
+  const value = columnValue(column, row);
+  const own = column.cellAlign ? callerFormatted(column.cellAlign, [row], () => undefined) : undefined;
+  return {
+    content: callerFormatted(column.formatter, [value, row], () => safeText(value)),
+    title: column.cellTitle
+      ? (callerFormattedOptionalText(column.cellTitle, [row], () => undefined) ?? '')
+      : undefined,
+    align: column.cellAlign ? (isCellAlignment(own) ? own : column.align ?? 'start') : undefined,
+  };
 }
 
 /** Applies targeted cell patches in O(k) when active sort/filter/search/grouping/footers are unaffected. */
@@ -392,8 +447,11 @@ export function applyCellPatches<Row>(
   if (!Array.isArray(patches) || patches.length === 0) return 0;
   const { host, model } = target;
   const byKey = model.sourceProjection().byKey;
-  const updatedRows = new Map<DataGridKey, Row>();
-  const appliedCells: Array<{ readonly rowKey: DataGridKey; readonly columnId: string }> = [];
+  // `data` holds the root rows only; a nested row belongs to its parent and has nowhere to be written.
+  const roots = host.childRows ? new Set(model.canonicalRootRows) : undefined;
+  const updated = new Map<DataGridKey, PatchedRow<Row>>();
+  let applied = 0;
+  let wroteThroughSetter = false;
   let requiresFullRefresh =
     host.childRows !== null ||
     host.groupBy !== null ||
@@ -401,8 +459,10 @@ export function applyCellPatches<Row>(
     host.loading ||
     (host.query ?? '').trim() !== '' ||
     target.hasTruncatedSource;
-  const sortedIds = host.sort.length > 0 ? new Set(host.sort.map((entry) => entry.id)) : undefined;
-  const filteredIds = host.filters.length > 0 ? new Set(host.filters.map((entry) => entry.id)) : undefined;
+  const ordering = new Set([...host.sort, ...host.filters].map((entry) => entry.id));
+  /** Whether a new value in this column can change more than its own cell. */
+  const affectsOthers = (column: DataGridColumn<Row>, id: string): boolean =>
+    ordering.has(id) || column.footer !== undefined || column.aggregation !== undefined;
 
   for (let index = 0; index < patches.length; index += 1) {
     const patch = patches[index];
@@ -411,74 +471,76 @@ export function applyCellPatches<Row>(
     if (!columnEntry) continue;
     const column = columnEntry.column;
     if (!column.valueSetter && !column.field) continue;
-    const currentRow = updatedRows.get(patch.rowKey) ?? byKey.get(patch.rowKey);
+    const entry = updated.get(patch.rowKey);
+    const currentRow = entry?.row ?? byKey.get(patch.rowKey);
     if (!currentRow || typeof currentRow !== 'object') continue;
+    if (!entry && roots && !roots.has(currentRow)) continue;
     let nextRow: Row | undefined;
     if (column.valueSetter) {
       const copy = shallowCloneRow(currentRow as object) as Row;
       nextRow = column.valueSetter(copy, patch.value) ?? copy;
+      wroteThroughSetter = true;
     } else if (column.field) {
       nextRow = patchRowPath(currentRow, column.field, patch.value);
     }
     if (!nextRow || nextRow === currentRow) continue;
     model.transferRowIdentity(currentRow, nextRow);
-    updatedRows.set(patch.rowKey, nextRow);
-    appliedCells.push({ rowKey: patch.rowKey, columnId: patch.columnId });
-    if (
-      !requiresFullRefresh &&
-      (sortedIds?.has(patch.columnId) ||
-        filteredIds?.has(patch.columnId) ||
-        column.footer !== undefined ||
-        column.aggregation !== undefined)
-    ) {
-      requiresFullRefresh = true;
+    if (entry) {
+      entry.row = nextRow;
+      entry.columnIds.add(patch.columnId);
+    } else {
+      updated.set(patch.rowKey, { previous: currentRow, row: nextRow, columnIds: new Set([patch.columnId]) });
     }
+    applied += 1;
+    requiresFullRefresh ||= affectsOthers(column, patch.columnId);
   }
 
-  if (appliedCells.length === 0) return 0;
+  if (applied === 0) return 0;
+  // Every other column, hidden ones included, can show, sort or sum what a patch wrote.
+  const rows = [...updated.values()];
+  requiresFullRefresh ||= model.orderedColumns.some(({ column, id }) => affectsOthers(column, id) &&
+    rows.some(({ previous, row }) => !Object.is(columnValue(column, previous), columnValue(column, row))));
   if (requiresFullRefresh) {
-    target.applyFullDataPatch(updatedRows);
-    return appliedCells.length;
+    target.applyFullDataPatch(new Map(rows.map(({ previous, row }) => [previous, row])));
+    return applied;
   }
 
-  const patchedPositions = new Map<DataGridKey, number>();
-  for (const [key, nextRow] of updatedRows) {
-    target.recordRowPatch(key, nextRow);
-    patchedPositions.set(key, model.patchRowInPlace(key, nextRow));
-  }
-
+  const dependents = wroteThroughSetter ? model.visibleColumns : dependentColumns(model);
   let needsRender = false;
   const { editingCell } = target;
-  for (let index = 0; index < appliedCells.length; index += 1) {
-    const { rowKey, columnId: colId } = appliedCells[index]!;
-    if (editingCell && keysEqual(editingCell.rowKey, rowKey) && editingCell.columnId === colId) {
-      needsRender = true;
-      continue;
+  for (const [key, { previous, row, columnIds }] of updated) {
+    target.recordRowPatch(key, previous, row);
+    const position = model.patchRowInPlace(key, row);
+    const isEditing = (id: string): boolean =>
+      editingCell !== null && keysEqual(editingCell.rowKey, key) && editingCell.columnId === id;
+    for (const id of columnIds) {
+      if (isEditing(id)) {
+        needsRender = true;
+        continue;
+      }
+      if (position < 0) continue;
+      const { column } = model.columnIndex.get(id)!;
+      const { content, title, align } = shownCell(column, row);
+      if (typeof content !== 'string') needsRender = true;
+      else if (!target.patchCellText(position, id, content, title, align) && align !== undefined) needsRender = true;
     }
-    const position = patchedPositions.get(rowKey) ?? -1;
     if (position < 0) continue;
-    const column = model.columnIndex.get(colId)!.column;
-    const nextRow = updatedRows.get(rowKey)!;
-    const rawValue = columnValue(column, nextRow);
-    const formatted = callerFormatted(column.formatter, [rawValue, nextRow], () => safeText(rawValue));
-    if (typeof formatted !== 'string') {
-      needsRender = true;
-      continue;
-    }
-    const title = column.cellTitle
-      ? (callerFormattedOptionalText(column.cellTitle, [nextRow], () => undefined) ?? '')
-      : undefined;
-    let align: string | undefined;
-    if (column.cellAlign) {
-      const own = callerFormatted(column.cellAlign, [nextRow], () => undefined);
-      align = isCellAlignment(own) ? own : column.align ?? 'start';
-    }
-    if (!target.patchCellText(position, colId, formatted, title, align) && column.cellAlign) {
-      needsRender = true;
+    needsRender ||= rowChromeChanged(host, key, previous, row);
+    for (const { column, id } of dependents) {
+      if (columnIds.has(id)) continue;
+      if (!readsWholeRow(column) && Object.is(columnValue(column, previous), columnValue(column, row))) continue;
+      const before = shownCell(column, previous);
+      const { content, title, align } = shownCell(column, row);
+      if (content === before.content && title === before.title && align === before.align) continue;
+      const changedAlign = align === before.align ? undefined : align;
+      if (typeof content !== 'string' || typeof before.content !== 'string' || isEditing(id)) needsRender = true;
+      else if (!target.patchCellText(position, id, content, title, changedAlign) && changedAlign !== undefined) {
+        needsRender = true;
+      }
     }
   }
   if (needsRender) target.requestRender();
-  return appliedCells.length;
+  return applied;
 }
 
 /** Manages asynchronous clipboard writes, legacy textarea fallback, and copy announcements. */

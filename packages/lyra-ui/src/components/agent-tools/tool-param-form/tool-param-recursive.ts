@@ -74,6 +74,69 @@ export function encodeFieldPath(segments: readonly FieldPathSegment[]): string {
   return out;
 }
 
+const punctuatedSchemas = new WeakMap<FlatToolParamSchema, boolean>();
+
+/** Whether a property name contains the punctuation that joins a path, so that two paths can read alike. */
+function hasPunctuatedNames(schema: FlatToolParamSchema): boolean {
+  let found = punctuatedSchemas.get(schema);
+  if (found === undefined) {
+    const visit = (
+      properties: Readonly<Record<string, ToolParamFormProperty>>,
+      required: readonly string[] | undefined,
+    ): boolean =>
+      [...Object.keys(properties), ...(required ?? [])].some((name) => /[.[]/.test(name))
+      || Object.values(properties).some(visitProperty);
+    const visitProperty = (prop: ToolParamFormProperty): boolean =>
+      isNestedObjectProperty(prop)
+        ? visit(prop.properties!, prop.required)
+        : isRepeatableArrayProperty(prop) && visitProperty(prop.items as ToolParamFormProperty);
+    found = visit(schema.properties, schema.required);
+    punctuatedSchemas.set(schema, found);
+  }
+  return found;
+}
+
+/** Every path of the schema that {@link encodeFieldPath} writes as `key`. */
+function pathsWrittenAs(schema: FlatToolParamSchema, key: string): FieldPathSegment[][] {
+  const paths: FieldPathSegment[][] = [];
+  const readNames = (
+    properties: Readonly<Record<string, ToolParamFormProperty>>,
+    required: readonly string[] | undefined,
+    rest: string,
+    path: FieldPathSegment[],
+  ): void => {
+    for (const name of new Set([...Object.keys(properties), ...(required ?? [])])) {
+      if (!rest.startsWith(name)) continue;
+      const prop = Object.hasOwn(properties, name) ? properties[name] : undefined;
+      readRest(prop, rest.slice(name.length), [...path, name]);
+    }
+  };
+  const readRest = (prop: ToolParamFormProperty | undefined, rest: string, path: FieldPathSegment[]): void => {
+    if (rest === '') {
+      paths.push(path);
+    } else if (prop && isNestedObjectProperty(prop)) {
+      if (rest.startsWith('.')) readNames(prop.properties!, prop.required, rest.slice(1), path);
+    } else if (prop && isRepeatableArrayProperty(prop)) {
+      const index = /^\[(\d+)\]/.exec(rest);
+      if (index) readRest(prop.items as ToolParamFormProperty, rest.slice(index[0].length), [...path, Number(index[1])]);
+    }
+  };
+  readNames(schema.properties, schema.required, key, []);
+  return paths;
+}
+
+/** The public key of a field: its encoded path. When punctuation in property names makes several
+ * paths read alike, the one with the fewest segments keeps that key, and each other one is keyed by
+ * the JSON text of its segments. */
+export function fieldKey(schema: FlatToolParamSchema, segments: readonly FieldPathSegment[]): string {
+  const key = encodeFieldPath(segments);
+  if (segments.length === 1 || !hasPunctuatedNames(schema)) return key;
+  const owner = pathsWrittenAs(schema, key)
+    .reduce<FieldPathSegment[] | undefined>((best, path) => (best && best.length <= path.length ? best : path), undefined);
+  const own = JSON.stringify(segments);
+  return !owner || JSON.stringify(owner) === own ? key : own;
+}
+
 function decodePointerToken(token: string): string {
   return token.replace(/~1/g, '/').replace(/~0/g, '~');
 }
@@ -236,73 +299,76 @@ export function schemaPropertyFallback(prop: ToolParamFormProperty): unknown {
   return supportsConstFallback && prop.const !== undefined ? prop.const : prop.default;
 }
 
+/** The snapshot boundary keeps this many entries of one value. */
+const MAX_VALUE_ENTRIES = 50_000;
+
+interface MaterializeBudget {
+  remaining: number;
+}
+
+/** Charges entries before they are built, so repeated defaults cannot grow a value without end. */
+function chargeEntries(budget: MaterializeBudget, entries: number): void {
+  budget.remaining -= entries;
+  if (budget.remaining < 0) throw new RangeError('The value and its defaults exceed the snapshot boundary.');
+}
+
 function materializeObjectValue(
   properties: Readonly<Record<string, ToolParamFormProperty>>,
   source: Record<string, unknown>,
   depth: number,
+  budget: MaterializeBudget,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = { ...source };
+  chargeEntries(budget, Object.keys(out).length);
   if (depth > MAX_SCHEMA_DEPTH) return out;
   for (const [key, prop] of Object.entries(properties)) {
-    const hasOwn = Object.prototype.hasOwnProperty.call(source, key);
-    if (!hasOwn) {
-      const fallback = schemaPropertyFallback(prop);
-      if (fallback !== undefined) {
-        let resolvedFallback: unknown = fallback;
-        if (isNestedObjectProperty(prop) && isPlainRecord(fallback)) {
-          resolvedFallback = materializeObjectValue(prop.properties!, fallback, depth + 1);
-        } else if (isRepeatableArrayProperty(prop) && Array.isArray(fallback)) {
-          const itemProp = prop.items as ToolParamFormProperty;
-          if (isNestedObjectProperty(itemProp)) {
-            resolvedFallback = fallback.map((entry) =>
-              isPlainRecord(entry)
-                ? materializeObjectValue(itemProp.properties!, entry, depth + 1)
-                : entry,
-            );
-          }
-        }
-        Object.defineProperty(out, key, {
-          configurable: true,
-          enumerable: true,
-          writable: true,
-          value: resolvedFallback,
-        });
-      }
-      continue;
+    const present = Object.hasOwn(source, key);
+    const current = present ? source[key] : schemaPropertyFallback(prop);
+    if (!present) {
+      if (current === undefined) continue;
+      chargeEntries(budget, 1);
     }
-    const existing = source[key];
-    if (isNestedObjectProperty(prop) && isPlainRecord(existing)) {
-      Object.defineProperty(out, key, {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value: materializeObjectValue(prop.properties!, existing, depth + 1),
-      });
-    } else if (isRepeatableArrayProperty(prop) && Array.isArray(existing)) {
-      const itemProp = prop.items as ToolParamFormProperty;
-      if (isNestedObjectProperty(itemProp)) {
-        Object.defineProperty(out, key, {
-          configurable: true,
-          enumerable: true,
-          writable: true,
-          value: existing.map((entry) =>
-            isPlainRecord(entry)
-              ? materializeObjectValue(itemProp.properties!, entry, depth + 1)
-              : entry,
-          ),
-        });
-      }
-    }
+    Object.defineProperty(out, key, {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: materializeNestedValue(prop, current, depth, budget),
+    });
   }
   return out;
 }
 
+/** Fills the defaults inside an object, or inside each object row of an array. */
+function materializeNestedValue(
+  prop: ToolParamFormProperty,
+  value: unknown,
+  depth: number,
+  budget: MaterializeBudget,
+): unknown {
+  if (isNestedObjectProperty(prop) && isPlainRecord(value)) {
+    return materializeObjectValue(prop.properties!, value, depth + 1, budget);
+  }
+  if (!isRepeatableArrayProperty(prop) || !Array.isArray(value)) return value;
+  const itemProp = prop.items as ToolParamFormProperty;
+  if (!isNestedObjectProperty(itemProp)) return value;
+  chargeEntries(budget, value.length);
+  return value.map((entry) =>
+    isPlainRecord(entry) ? materializeObjectValue(itemProp.properties!, entry, depth + 1, budget) : entry,
+  );
+}
+
+/** `value` with every default filled in. Throws when the result does not fit the snapshot boundary,
+ * because a shortened value would drop arguments the caller has set. */
 export function resolveEffectiveSchemaValue(
   schema: FlatToolParamSchema,
   value: ToolParamFormValue,
 ): ToolParamFormValue {
-  const materialized = materializeObjectValue(schema.properties, value, 0);
-  return snapshotFormValue(materialized).value;
+  const materialized = materializeObjectValue(schema.properties, value, 0, { remaining: MAX_VALUE_ENTRIES });
+  const snapshot = snapshotFormValue(materialized);
+  if (snapshot.invalid || snapshot.truncated) {
+    throw new RangeError('The value and its defaults exceed the snapshot boundary.');
+  }
+  return snapshot.value;
 }
 
 /** Builds a safe initial item value when the user adds a row to a repeatable array. */
@@ -328,7 +394,7 @@ function defaultRepeatableItemValue(
       return false;
     case 'object':
       return isNestedObjectProperty(itemProp)
-        ? materializeObjectValue(itemProp.properties!, {}, depth + 1)
+        ? materializeObjectValue(itemProp.properties!, {}, depth + 1, { remaining: Infinity })
         : {};
     case 'array':
       return [];
@@ -508,36 +574,6 @@ function hasInvalidSchemaSubtree(prop: ToolParamFormProperty, depth: number): bo
   return false;
 }
 
-/** Collects missing-property required keys at root and nested object levels that have active errors. */
-export function collectMissingRequiredKeys(
-  schema: FlatToolParamSchema,
-  errors: Readonly<Record<string, string>>,
-): string[] {
-  const missing: string[] = [];
-  const walk = (
-    properties: Readonly<Record<string, ToolParamFormProperty>>,
-    requiredList: readonly string[] | undefined,
-    parentSegments: readonly FieldPathSegment[],
-    depth: number,
-  ): void => {
-    for (const key of requiredList ?? []) {
-      if (Object.hasOwn(properties, key)) continue;
-      const pathKey = encodeFieldPath([...parentSegments, key]);
-      if (Object.hasOwn(errors, pathKey) && Boolean(errors[pathKey])) {
-        missing.push(pathKey);
-      }
-    }
-    if (depth >= MAX_SCHEMA_DEPTH) return;
-    for (const [key, prop] of Object.entries(properties)) {
-      if (isNestedObjectProperty(prop)) {
-        walk(prop.properties!, prop.required, [...parentSegments, key], depth + 1);
-      }
-    }
-  };
-  walk(schema.properties, schema.required, [], 0);
-  return missing;
-}
-
 function selectionMessage(
   prop: ToolParamFormProperty,
   effectiveLocale: string,
@@ -593,10 +629,13 @@ export function validateToolParamSchema(
 ): {
   errors: Record<string, string>;
   flags: ValidityStateFlags;
+  /** Keys of required properties that the schema does not declare, so no field can show their error. */
+  missing: string[];
 } {
   const { schema, effective, numberDrafts, effectiveLocale } = options;
   const out: Record<string, string> = Object.create(null);
   const flags: ValidityStateFlags = {};
+  const missing: string[] = [];
 
   const addError = (key: string, message: string): void => {
     Object.defineProperty(out, key, {
@@ -615,7 +654,7 @@ export function validateToolParamSchema(
     if (depth > MAX_SCHEMA_DEPTH) return;
     for (const [key, prop] of Object.entries(properties)) {
       const segments = [...parentSegments, key];
-      const pathKey = encodeFieldPath(segments);
+      const pathKey = fieldKey(schema, segments);
       const type = (prop as unknown as { type?: unknown })?.type;
       const supportedNestedObject = isNestedObjectProperty(prop);
       if (
@@ -652,7 +691,7 @@ export function validateToolParamSchema(
     isRequired: boolean,
     depth: number,
   ): void => {
-    const pathKey = encodeFieldPath(segments);
+    const pathKey = fieldKey(schema, segments);
     const type = (prop as unknown as { type?: unknown })?.type;
     const supportedNestedObject = isNestedObjectProperty(prop);
 
@@ -795,12 +834,14 @@ export function validateToolParamSchema(
     for (const key of required) {
       if (Object.prototype.hasOwnProperty.call(properties, key)) continue;
       if (!Object.prototype.hasOwnProperty.call(record, key) || record[key] === undefined) {
-        addError(encodeFieldPath([...parentSegments, key]), localize('fieldRequired'));
+        const pathKey = fieldKey(schema, [...parentSegments, key]);
+        missing.push(pathKey);
+        addError(pathKey, localize('fieldRequired'));
         flags.valueMissing = true;
       }
     }
   };
 
   validateObjectRecord(schema.properties, schema.required ?? [], effective, [], 0);
-  return { errors: out, flags };
+  return { errors: out, flags, missing };
 }

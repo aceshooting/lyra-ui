@@ -137,7 +137,7 @@ When a focused Previous or Next button becomes disabled at a page boundary, focu
 an available pager control.
 
 **CSS parts:** `base`, `plot`, `point`, `legend`, `legend-item`, `legend-swatch`, `legend-label`,
-`limit` (the "showing N of M" sampling notice; spatial loading text or summary in source mode), `empty`.
+`limit` (the "showing N of M" sampling notice, with `engine="webgl"` for an assignment over the snapshot limit; spatial loading text or summary in source mode), `empty`.
 Spatial-source parts: `bin` (a focusable density region, separate from representative point
 overlays) and `error` (invalid or unavailable spatial-source feedback).
 WebGL parts (with `engine="webgl"`): `engine` (the canvas container), `engine-notice` (localized

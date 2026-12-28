@@ -15,7 +15,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { LYRA_SIZE_VALUES, type LyraSize } from '../../../internal/variants.js';
-import { literalSetConverter, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalLiteralSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { cancelDeferredFocusReturn, captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
 import {
@@ -334,7 +334,8 @@ type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number,
  *   toggles live in this shadow root, so a retargeted `click` names no view. When an activation
  *   does move the view, `lr-widget-view-change-request` and `lr-widget-view-change` are emitted first. Not fired when a
  *   consumer sets `activeViewId` directly.
- * @csspart base - The panel root (dialog role + backdrop when fullscreen).
+ * @csspart base - The panel root. Carries the dialog role while fullscreen, unless an internal native
+ * modal presents the widget.
  * @csspart header - The header row containing the title, actions, and toggle buttons.
  * @csspart title - The wrapper around the `start` icon and the label/sublabel.
  * @csspart icon - Wrapper around the `start` slot. Hidden entirely when empty.
@@ -534,7 +535,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
    *  -- including a binding that pins it to `false`, its own default. The same "explicit beats
    *  persisted" guarantee as `lr-app-rail`'s and `lr-table`'s `storage-key` restores, which share
    *  this one's write-tracking mechanism. Unset (the default) touches storage not at all. */
-  @property({ attribute: 'storage-key' }) storageKey?: string;
+  @property({ attribute: 'storage-key', converter: optionalStringConverter }) storageKey?: string;
   /** Renders a header button that toggles the widget's fullscreen presentation. */
   @property({ type: Boolean, reflect: true }) expandable = false;
   /** Displays the widget as a fullscreen dialog.

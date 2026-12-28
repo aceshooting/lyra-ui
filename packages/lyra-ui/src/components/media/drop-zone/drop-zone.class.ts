@@ -7,7 +7,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { fileIcon } from '../../../internal/icons.js';
-import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { subscribeInheritedAttributes } from '../../../internal/inherited-attribute-hub.js';
 import {
@@ -42,11 +42,9 @@ export interface LyraDropZoneFilesDetail {
   readonly remainingTotalSize: number | null;
 }
 
-/** `lr-files`' event type on `lr-drop-zone`, narrowing `target`/`currentTarget` to `LyraDropZone`
- *  so a listener reads them without casting -- same convention as `lr-file-input`'s
- *  `LyraFileInputFilesEvent`. */
+/** `lr-files`' event type on `lr-drop-zone`. While a listener on the zone runs, `currentTarget` is
+ *  the zone. `target` can be a file control inside the zone, whose own `lr-files` bubbles through it. */
 export interface LyraDropZoneFilesEvent extends CustomEvent<LyraDropZoneFilesDetail> {
-  readonly target: LyraDropZone;
   readonly currentTarget: LyraDropZone;
 }
 
@@ -91,8 +89,8 @@ export interface LyraDropZoneEventMap {
  * detached readonly sequences and rejected-file records, fired on drop.
  * `remainingFiles`/`remainingTotalSize` report the allowance still left under `maxFiles`/
  * `maxTotalSize` after this drop (`null` while that limit is unset). Immutable `File` items retain
- * identity. Typed as {@linkcode LyraDropZoneFilesEvent}, so
- * `event.target`/`event.currentTarget` are `LyraDropZone` without a cast.
+ * identity. In a listener on the zone, `event.currentTarget` is `LyraDropZone` without a cast; the
+ * event of a file control inside the zone also reaches that listener, with the control as `target`.
  * @csspart base - The wrapping element wrapping the default slot and the overlay.
  * @csspart overlay - The drag-over overlay, layered above the slotted content (or, while targeting,
  * fixed over the target's box, clamped to the viewport). Hidden outside an active drag session.
@@ -206,10 +204,10 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   }
   /** Message announced after an accepted drop; `{count}` becomes the accepted-file count.
    *  `undefined` uses the localized default; any supplied string, including `''`, is caller-owned. */
-  @property({ attribute: 'accepted-message' }) acceptedMessage?: string;
+  @property({ attribute: 'accepted-message', converter: optionalStringConverter }) acceptedMessage?: string;
   /** Message announced after rejected files; `{count}` becomes the rejected-file count.
    *  `undefined` uses the localized default; any supplied string, including `''`, is caller-owned. */
-  @property({ attribute: 'rejected-message' }) rejectedMessage?: string;
+  @property({ attribute: 'rejected-message', converter: optionalStringConverter }) rejectedMessage?: string;
   /** Largest accepted file size in bytes. `0` (the default) disables the check -- identical
    *  contract to `lr-file-input`'s `maxFileSize`, including its invalid-override fallback. */
   // numeric-guard-exempt: normalized by classifyFiles() in file-intake.ts

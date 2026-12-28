@@ -184,7 +184,10 @@ export const styles = css`
     position: absolute; inset-inline: 0; inset-block-end: 0;
     block-size: var(--lr-space-xs);
     cursor: ns-resize;
+    ${interactiveTransition}
   }
+  [part='event-resize-handle']:hover { background: ${hoverFill('transparent')}; }
+  [part='event-resize-handle']:active { background: ${activeFill('transparent')}; }
   [part='now-indicator'] {
     position: absolute; inset-inline: 0; z-index: var(--lr-layer-content);
     inset-block-start: calc(var(--_lr-scheduler-at) * var(--_lr-scheduler-slot));
@@ -218,9 +221,14 @@ export const styles = css`
     [part~='slot-selected']:where(:not([aria-disabled='true'])):hover,
     [part~='slot-selected']:where(:not([aria-disabled='true'])):active { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     [part~='slot'][aria-disabled='true'] { background: Canvas; color: GrayText; opacity: 1; }
-    [part~='slot-selected'][aria-disabled='true'] { outline: var(--lr-border-width-thin) solid GrayText; outline-offset: calc(var(--lr-border-width-thin) * -1); }
+    [part~='slot-selected'][aria-disabled='true']:where(:not(:focus-visible)) { outline: var(--lr-border-width-thin) solid GrayText; outline-offset: calc(var(--lr-border-width-thin) * -1); }
     [part~='slot']:where(:not([aria-disabled='true'], :focus-visible)):hover { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
     [part~='slot']:where(:not([aria-disabled='true'], :focus-visible)):active { outline-color: CanvasText; }
+    /* On the Highlight fill of a selected slot, outlines use the text color of the fill and stay inside it. */
+    [part~='slot-selected']:where(:not([aria-disabled='true'])):is(:hover, :active, :focus-visible) { outline-color: HighlightText; }
+    [part~='slot-selected']:where(:not([aria-disabled='true'])):focus-visible { outline-offset: calc(-1 * var(--lr-focus-ring-width)); }
+    [part='event-resize-handle']:hover { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
+    [part='event-resize-handle']:active { outline-color: CanvasText; }
     /* Fills are dropped, so the header buttons show hover and press as an outline too. */
     :is(button[part~='nav'], [part~='day-header'], [part~='all-day-limit']):hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1);

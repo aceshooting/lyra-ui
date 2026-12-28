@@ -783,6 +783,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         return;
       }
       this.setRatingFromInteraction(null);
+      this.reasonDraftDirty = false;
+      this.selectedReasonIds = [];
+      this.commentDraft = '';
       this.emit('lr-feedback-change', { rating: null });
       if (!this.feedbackIsCurrent(null)) return;
       this.requestSubmission(

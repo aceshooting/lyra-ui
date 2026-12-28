@@ -254,7 +254,8 @@ export async function typeIntoSearch(
   text: string,
 ): Promise<void> {
   await settleRender(host);
-  const field = host.renderRoot?.querySelector<HTMLInputElement>('input[type="search"]');
+  const searchField = (): HTMLInputElement | null | undefined => host.renderRoot?.querySelector<HTMLInputElement>('input[type="search"]');
+  const field = searchField();
   const view = host.ownerDocument.defaultView;
   if (!field || !view || !host.isConnected || host.effectiveDisabled || field.disabled || field.readOnly) {
     throw new Error('typeIntoSearch(): the host must be mounted and enabled and render a writable search field.');
@@ -264,7 +265,7 @@ export async function typeIntoSearch(
   const init = { bubbles: true, composed: true, inputType: 'insertReplacementText', data: text };
   const accepted = field.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }));
   await settleRender(host);
-  if (!accepted || !host.isConnected || !field.isConnected || host.effectiveDisabled || field.disabled ||
+  if (!accepted || !host.isConnected || searchField() !== field || host.effectiveDisabled || field.disabled ||
       field.readOnly || field.value !== previous) return;
   field.value = text;
   field.dispatchEvent(new view.InputEvent('input', init));

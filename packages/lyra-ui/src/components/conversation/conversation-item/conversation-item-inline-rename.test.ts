@@ -1040,3 +1040,37 @@ describe("active-state cssprop escape hatch", () => {
     ));
   });
 });
+
+for (const way of ['blur', 'Enter'] as const) {
+  it(`drops a draft when the row gets another conversation right after ${way}`, async () => {
+    const el = (await fixture(
+      html`<lr-conversation-item conversation-id="a" label="Alpha"></lr-conversation-item>`
+    )) as LyraConversationItem;
+    const renames: unknown[] = [];
+    el.addEventListener('lr-rename', (event) => renames.push((event as CustomEvent).detail));
+    const edit = async (): Promise<HTMLInputElement> => {
+      el.shadowRoot!.querySelector<HTMLElement>('[part="rename-button"]')!.click();
+      await el.updateComplete;
+      const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="label-input"]')!;
+      input.value = 'Draft';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await el.updateComplete;
+      return input;
+    };
+    const commit = (input: HTMLInputElement): unknown => way === 'blur'
+      ? input.dispatchEvent(new FocusEvent('blur'))
+      : input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+
+    const input = await edit();
+    if (way === 'Enter') el.conversationId = 'b';
+    commit(input);
+    el.conversationId = 'b';
+    await el.updateComplete;
+    expect(renames).to.deep.equal([]);
+    expect(el.shadowRoot!.querySelector('[part="label-input"]') === null).to.equal(true);
+
+    commit(await edit());
+    await el.updateComplete;
+    expect(renames).to.deep.equal([{ conversationId: 'b', label: 'Draft' }]);
+  });
+}

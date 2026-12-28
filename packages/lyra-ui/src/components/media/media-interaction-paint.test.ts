@@ -57,7 +57,7 @@ describe('pressed fill follows an authored hover fill', () => {
 
 describe('forced-colors focus ring survives hover', () => {
   for (const setup of [
-    ['lr-av-player', 'rate-select', { src: 'data:,', playbackRates: [1, 2] }],
+    ['lr-av-player', 'rate-select', { src: 'data:,', rates: [1, 2] }],
     ['lr-image-viewer', 'rotate-button', { src: pixel, alt: 'Dot' }],
     ['lr-sequence-playback', 'rate', { itemCount: 5, withRate: true }],
   ] as readonly Setup[]) {

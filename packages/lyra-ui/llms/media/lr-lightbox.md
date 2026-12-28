@@ -158,7 +158,8 @@ element to receive drawing gestures or clicks. The gallery navigation buttons re
 </script>
 ```
 
-**CSS parts:** `backdrop`, `panel` (`role="dialog"` + `aria-modal="true"` while open; fills the
+**CSS parts:** `backdrop`, `panel` (`role="dialog"` + `aria-modal="true"` while open, except over a native modal
+`<dialog>`, where the internal native dialog has the role, name and description instead; fills the
 padded safe area rather than shrink-wrapping), `toolbar`, `counter` (visible localized "Image N of
 Total"), `live-region` (an `aria-hidden` shadow text mirror; each post-mount `index` change,
 including a consumer-driven one, appends the localized position to the document's shared
@@ -168,7 +169,7 @@ including a consumer-driven one, appends the localized position to the document'
 embedded `<lr-pan-zoom>`), forwarded aliases `frame-viewport`, `frame-content`, `frame-controls`,
 `previous-button`,
 `previous-glyph`, `next-button`, `next-glyph`, `caption` (only when the current image has one; its
-`id` is the panel's `aria-describedby` target), `details` (scrollable details wrapper),
+`id` is the dialog's `aria-describedby` target), `details` (scrollable details wrapper),
 `source-loading`, `source-error`, and `source-retry`
 (the current source image's retry button). `stage` exposes `aria-busy="true"` while source
 descriptor or native image loading is pending.

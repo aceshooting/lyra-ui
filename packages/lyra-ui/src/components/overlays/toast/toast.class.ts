@@ -479,6 +479,9 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
         `${itemTag} does not expose the bounded toast-region protocol.`
       );
     }
+    // The icon factory is caller code: it can have removed the region.
+    if (!this.isConnected)
+      throw new TypeError('A toast region must be connected before create().');
     this[TOAST_REGION_ENQUEUE](item);
     this.syncVisibleState();
     await item.updateComplete;

@@ -8,14 +8,14 @@ export const BatchedPaste: Story = {
     docs: {
       description: {
         story:
-          'Paste or type several comma-separated values and press Enter. The control deduplicates and commits once; lr-token-add-request reports the final token plus the complete ordered added batch in detail.values.',
+          'Paste several comma-separated values and press Enter: the control deduplicates and commits once. A comma that you type commits the token before it at once. lr-token-add-request reports the final token plus the complete ordered added batch in detail.values.',
       },
     },
   },
   render: () => html`
     <lr-token-input
       label="Recipients"
-      hint="Try Ada,Grace,Ada,Linus and press Enter."
+      hint="Paste Ada,Grace,Ada,Linus and press Enter."
       @lr-token-add-request=${(event: CustomEvent<{ value: string; values: readonly string[] }>) =>
         console.log('batched lr-token-add-request', event.detail)}
     ></lr-token-input>
@@ -24,7 +24,7 @@ export const BatchedPaste: Story = {
 /**
  * The `size` property scales the input-wrapper's row height across six tiers, matching `lr-input`'s
  * own height ladder (`2xs`–`xl`), and automatically adjusts padding and text size to stay visually
- * balanced at each tier. The remove button's hit area stays fixed at `40px` across all sizes.
+ * balanced at each tier. The remove button's hit area keeps the shared `--lr-icon-button-size` minimum at every tier.
  */
 export const Sizes: Story = {
   render: () => {

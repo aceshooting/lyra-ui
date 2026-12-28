@@ -226,6 +226,12 @@ export const disabledControl = css`
   cursor: not-allowed;
 `;
 
+/** {@link disabledControl} for a button: under forced colors the system's gray marks it instead of dimming. */
+export const disabledAction = css`
+  ${disabledControl}
+  @media (forced-colors: active) { opacity: 1; color: GrayText; border-color: GrayText; }
+`;
+
 /**
  * Minimum target for an icon action inside a form field: the icon-button floor capped at the
  * field's own tier height (so a compact field does not grow), never below the 24px WCAG 2.5.8

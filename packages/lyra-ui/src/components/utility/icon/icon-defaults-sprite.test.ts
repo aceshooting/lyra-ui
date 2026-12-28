@@ -75,6 +75,18 @@ describe('resolveSpriteSheetHref', () => {
       expect(resolveSpriteSheetHref(value, base), String(value)).to.equal(null);
     }
   });
+  it('compares with the page itself when its base URL points elsewhere', () => {
+    const page = { protocol: 'https:', host: 'app.test', origin: 'https://app.test' };
+    const cdn = 'https://assets.test/';
+    expect(resolveSpriteSheetHref('https://app.test/s.svg#a', cdn, page)).to.equal('https://app.test/s.svg#a');
+    // The browser draws no symbol from another origin, whether named directly or through the base.
+    for (const value of ['s.svg#a', 'https://assets.test/s.svg#a', 'https://evil.test/s.svg#a', 'http://app.test/s.svg#a', 'https://app.test/s.svg']) {
+      expect(resolveSpriteSheetHref(value, cdn, page), value).to.equal(null);
+    }
+    // A frame without a URL of its own takes the origin of its base.
+    const blank = { protocol: 'about:', host: '', origin: 'null' };
+    expect(resolveSpriteSheetHref('s.svg#a', 'https://app.test/', blank)).to.equal('https://app.test/s.svg#a');
+  });
   it('accepts a sheet on the document\'s own custom-scheme origin and nowhere else on that scheme', () => {
     const app = { protocol: 'app:', host: 'host', origin: 'app://host' };
     expect(resolveSpriteSheetHref('/s.svg#a', 'app://host/dir/', app)).to.equal('app://host/s.svg#a');

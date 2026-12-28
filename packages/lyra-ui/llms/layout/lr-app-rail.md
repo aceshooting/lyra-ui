@@ -101,7 +101,7 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   be tracked automatically regardless — e.g. a user's manual collapse toggle that should still yield
   to a genuinely too-narrow-for-any-inline-rail viewport. Only consulted while `forceMode` is
   `'auto'` or unset (see above); an explicit `forceMode` value takes full priority.
-  Unset (the default, `null`) reproduces the original breakpoint-only behavior exactly. Any other
+  Unset (the default) reproduces the original breakpoint-only behavior exactly. Any other
   value, including an empty string or `'mobile'` (written directly or restored from storage), is
   treated as unset.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — forwards `top-layer` to every

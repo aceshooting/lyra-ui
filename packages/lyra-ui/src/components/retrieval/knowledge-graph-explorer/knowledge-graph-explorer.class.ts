@@ -13,6 +13,7 @@ import { ref } from 'lit/directives/ref.js';
 import type { GraphSource } from '../graph/graph.class.js';
 import type { LyraGraphNodeRenderer, LyraGraphNodeRenderErrorDetail } from '../graph/graph.class.js';
 export type KnowledgeGraphExplorerSource = GraphSource;
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { collectionSupport, observeOwnedCollectionWrites, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -61,7 +62,7 @@ import type { LyraPathElement } from '../path-strip/path-strip.class.js';
 export type { LyraPathElement } from '../path-strip/path-strip.class.js';
 import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import {
@@ -140,6 +141,12 @@ export interface LyraKnowledgeGraphExplorerEventMap {
   'lr-graph-view-change': CustomEvent<{ view: LyraGraphView }>;
   'lr-edge-activate': CustomEvent<{ sourceNodeId: string; targetNodeId: string; edgeId?: string }>;
   'lr-node-expand': CustomEvent<{ nodeId: string }>;
+  /** These five bubble unchanged from the composed `lr-graph`. */
+  'lr-node-enter': CustomEvent<{ nodeId: string }>;
+  'lr-node-leave': CustomEvent<{ nodeId: string }>;
+  'lr-edge-enter': CustomEvent<{ sourceNodeId: string; targetNodeId: string; edgeId?: string }>;
+  'lr-edge-leave': CustomEvent<{ sourceNodeId: string; targetNodeId: string; edgeId?: string }>;
+  'lr-viewport-change': CustomEvent<{ zoom: number; x: number; y: number }>;
   /** Bubbles unchanged from the composed `lr-graph`. */
   'lr-community-activate': CustomEvent<{ communityId: string }>;
   'lr-relation-activate': CustomEvent<{
@@ -186,6 +193,11 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @event lr-graph-view-change - Bubbles from the graph toolbar with `{ view }`.
  * @event lr-edge-activate - Bubbles unchanged from the composed graph.
  * @event lr-node-expand - Bubbles through from `lr-graph` and/or `lr-neighbor-list`.
+ * @event lr-node-enter - Bubbles unchanged from the composed graph. `detail: { nodeId }`.
+ * @event lr-node-leave - Bubbles unchanged from the composed graph. `detail: { nodeId }`.
+ * @event lr-edge-enter - Bubbles unchanged from the composed graph. `detail: { sourceNodeId, targetNodeId, edgeId? }`.
+ * @event lr-edge-leave - Bubbles unchanged from the composed graph. `detail: { sourceNodeId, targetNodeId, edgeId? }`.
+ * @event lr-viewport-change - Bubbles unchanged from the composed graph. `detail: { zoom, x, y }`.
  * @event lr-community-activate - Bubbles unchanged from the composed `lr-graph`.
  * @event lr-relation-activate - Bubbles unchanged from the composed `lr-path-strip`.
  * @cssprop [--lr-knowledge-graph-explorer-source-action-hover-bg=var(--lr-color-brand-quiet)] - Background of the hovered control.
@@ -520,7 +532,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   /** Requested height of the composed graph viewport. */
   @property({ converter: graphLengthConverter(600) }) height: number | string = 600;
   /** Fallback name for the root group; defaults to localized `graphExplorerLabel`. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** What drives dimming on top of search-match dimming.
    * @default 'selection' */
@@ -845,6 +857,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     if (!isNonBlankIdentity(id)) return;
     const pinnedNodeIds = this.canonicalPinnedNodeIds;
     const wasPinned = pinnedNodeIds.includes(id);
+    if (!wasPinned && pinnedNodeIds.length >= PUBLIC_COLLECTION_ENTRY_LIMIT) return;
     const next = wasPinned
       ? pinnedNodeIds.filter((existing) => existing !== id)
       : [...pinnedNodeIds, id];
@@ -949,7 +962,8 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   };
 
   private onGraphNodeLeave = (event: CustomEvent<{ nodeId: string }>): void => {
-    if (this.highlight === 'hover' && this.hoveredNodeId === event.detail.nodeId) {
+    // Also outside hover mode: the pointer is gone when the mode comes back.
+    if (this.hoveredNodeId === event.detail.nodeId) {
       this.hoveredNodeId = null;
     }
   };
@@ -1225,6 +1239,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
                     ></lr-neighbor-list><slot name="detail-body"></slot><lr-button
                       slot="actions"
                       size="s"
+                      ?disabled=${!isPinned && pinnedNodeIds.length >= PUBLIC_COLLECTION_ENTRY_LIMIT}
                       .strings=${this.strings}
                       @focus=${stopOwnedEvent}
                       @blur=${stopOwnedEvent}

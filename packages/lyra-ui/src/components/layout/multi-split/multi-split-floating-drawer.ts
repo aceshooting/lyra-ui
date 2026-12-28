@@ -116,7 +116,8 @@ export class MultiSplitFloatingDrawerController {
   }
 
   setPendingCloseOptions(options: LyraMultiSplitCollapsePaneOptions | undefined): void {
-    this.pendingCloseOptions = options;
+    // Copied, because the close reads them a microtask later and the caller may reuse the object.
+    this.pendingCloseOptions = options && { restoreFocus: options.restoreFocus, returnFocusTo: options.returnFocusTo };
   }
 
   clearPendingCloseOptions(): void {

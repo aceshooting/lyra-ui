@@ -157,6 +157,20 @@ describe('lr-transfer-manager row icons, directions and announcements', () => {
     expect(heard()).to.deep.equal(['loud.tif: Paused', 'loud.tif: Planned', 'loud.tif: Failed', 'plain.tif: Failed']);
   });
 
+  it('announces a finished row whose own status text goes away', async () => {
+    const own = [file('done', { status: 'done', statusText: 'Awaiting confirmation' }), file('mute', { status: 'done', statusText: 'Checking', announce: false })];
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager .transfers=${own}></lr-transfer-manager>`);
+    const before = sinkTexts('polite').length;
+    for (let round = 0; round < 2; round += 1) {
+      el.transfers = [file('done', { status: 'done' }), file('mute', { status: 'done', announce: false })];
+      await el.updateComplete;
+    }
+    await waitUntil(() => sinkTexts('polite').length > before, 'the new words are announced');
+    const heard = sinkTexts('polite').slice(before);
+    expect(heard).to.have.length(1);
+    expect(heard[0]).to.contain('done.tif').and.to.contain(part(el.shadowRoot!, 'status').textContent!.trim());
+  });
+
   it('shows the built-in row actions as named icons and keeps text for the whole queue', async () => {
     const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager actions-icon-only .transfers=${[
       file('a', { allowedActions: ['pause', 'resume', 'cancel', 'retry', 'remove'] })]}></lr-transfer-manager>`);

@@ -110,6 +110,10 @@ export class PopupController {
     hooks: {
       waitForPosition?: (stale: () => boolean) => Promise<boolean>;
       conceal?: () => void;
+      /** Only releases the callers, for a popup that was open from its first render. */
+      silent?: boolean;
+      /** Runs before the callers are released and the after-event is sent, also when `silent`. */
+      settled?: () => void;
     } = {},
   ): Promise<void> {
     const token = ++this.token;
@@ -122,8 +126,9 @@ export class PopupController {
       waitForPosition: event === 'lr-after-show' && waitForPosition ? () => waitForPosition(stale) : undefined,
       conceal: event === 'lr-after-hide' ? hooks.conceal : undefined,
       onSettled: () => {
+        hooks.settled?.();
         this.waiters.resolve(event);
-        this.options.emit?.(event, false);
+        if (!hooks.silent) this.options.emit?.(event, false);
       },
     });
   }

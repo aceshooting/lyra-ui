@@ -1,3 +1,5 @@
+import { matchesOf, nodeTypeOf, querySelectorOf } from './safe-dom-read.js';
+
 /**
  * One owner per node for the forwarded `icon-only` presentation attribute.
  *
@@ -9,6 +11,12 @@
  * leaves every owner still loses the attribute it no longer reflects.
  */
 const owners = new WeakMap<Element, Element>();
+
+/** Whether a child-list change added or removed an element matching `selector`, itself or inside what moved. */
+export function movesMatchingElement(record: MutationRecord, selector: string): boolean {
+  return [...record.addedNodes, ...record.removedNodes].some((node) =>
+    nodeTypeOf(node) === 1 && (matchesOf(node as Element, selector) || querySelectorOf(node as Element, selector) !== null));
+}
 
 /** Records `owner` as the node's owner and applies its presentation. */
 export function claimIconOnly(node: Element, owner: Element, iconOnly: boolean): void {

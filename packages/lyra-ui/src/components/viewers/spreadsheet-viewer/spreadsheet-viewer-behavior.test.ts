@@ -1380,6 +1380,26 @@ describe('lr-spreadsheet-viewer', () => {
       }
     });
 
+    it('names highlighted cells anew when the catalog of the same locale is replaced', async () => {
+      const register = (word: string) =>
+        registerLyraLocale('x-sheeth', { ...LYRA_DEFAULT_STRINGS, highlightWithLabel: `${word} {label}` });
+      register('First');
+      const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer locale="x-sheeth"
+        .highlights=${['A1', 'A2'].map((range) => ({ id: range, anchor: { kind: 'cell-range' as const, range } }))}></lr-spreadsheet-viewer>`);
+      const restore = fetchBuffer(buffer(GRID_WORKBOOK));
+      const names = () => [el.shadowRoot!, el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot].map((root) =>
+        root?.querySelector('[part~="cell-highlight-action"]')?.getAttribute('aria-label')?.split(' ')[0]);
+      try {
+        el.src = 'https://example.test/book.xlsx';
+        await waitUntil(() => names().every((name) => name === 'First'));
+        register('Second');
+        el.requestUpdate();
+        await waitUntil(() => names().every((name) => name === 'Second'), 'a cell keeps the old words');
+      } finally {
+        restore();
+      }
+    });
+
     it('places keyboard focus on the nested native highlight action', async () => {
       const el = (await fixture(
         html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`

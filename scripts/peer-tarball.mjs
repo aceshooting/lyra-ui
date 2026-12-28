@@ -110,7 +110,8 @@ function validateArchivePath(entryPath, type) {
   return canonicalPath.toLowerCase();
 }
 
-function assertNoPortableArchiveCollision(entries, key, entryPath, type) {
+/** `parents` maps the key of every ancestor to the first entry below it. */
+function assertNoPortableArchiveCollision(entries, parents, key, entryPath, type) {
   const existing = entries.get(key);
   if (existing) {
     throw new Error(
@@ -119,21 +120,19 @@ function assertNoPortableArchiveCollision(entries, key, entryPath, type) {
   }
   const segments = key.split('/');
   for (let count = 1; count < segments.length; count += 1) {
-    const ancestor = entries.get(segments.slice(0, count).join('/'));
+    const ancestorKey = segments.slice(0, count).join('/');
+    const ancestor = entries.get(ancestorKey);
     if (ancestor?.type === '0') {
       throw new Error(
         `Portable tar archive file/descendant collision between ${JSON.stringify(ancestor.path)} and ${JSON.stringify(entryPath)}.`,
       );
     }
+    if (!parents.has(ancestorKey)) parents.set(ancestorKey, entryPath);
   }
-  if (type === '0') {
-    for (const [existingKey, value] of entries) {
-      if (existingKey.startsWith(`${key}/`)) {
-        throw new Error(
-          `Portable tar archive file/descendant collision between ${JSON.stringify(entryPath)} and ${JSON.stringify(value.path)}.`,
-        );
-      }
-    }
+  if (type === '0' && parents.has(key)) {
+    throw new Error(
+      `Portable tar archive file/descendant collision between ${JSON.stringify(entryPath)} and ${JSON.stringify(parents.get(key))}.`,
+    );
   }
   entries.set(key, { path: entryPath, type });
 }
@@ -190,6 +189,7 @@ export function inspectPeerTarballArchive(compressed, { expectedPackage, limits:
   let entryCount = 0;
   let sawEndMarker = false;
   const archiveEntries = new Map();
+  const archiveParents = new Map();
   const files = [];
   while (offset + 512 <= archive.length) {
     const header = archive.subarray(offset, offset + 512);
@@ -232,7 +232,7 @@ export function inspectPeerTarballArchive(compressed, { expectedPackage, limits:
     const linkName = tarField(header, 157, 257, `${entryPath} link name`);
     if (linkName !== '') throw new Error(`Unsafe archive link target on ${entryPath}.`);
     const portableKey = validateArchivePath(entryPath, type);
-    assertNoPortableArchiveCollision(archiveEntries, portableKey, entryPath, type);
+    assertNoPortableArchiveCollision(archiveEntries, archiveParents, portableKey, entryPath, type);
     entryCount += 1;
     if (entryCount > limits.maxEntries) {
       throw new Error(`Peer tarball exceeds archive entry limit ${limits.maxEntries}.`);

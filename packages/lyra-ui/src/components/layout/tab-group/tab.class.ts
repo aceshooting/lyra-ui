@@ -7,7 +7,7 @@ import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
-import { serverSlotOwner, type ServerTabGroup } from '../../../internal/server-ancestor.js';
+import { serverParentOwner, type ServerTabGroup } from '../../../internal/server-ancestor.js';
 import { styles } from './tab.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -127,7 +127,7 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (typeof Node !== 'undefined') return;
-    const group = serverSlotOwner(this, tag('tab-group'), 'nav') as ServerTabGroup | null;
+    const group = serverParentOwner(this, tag('tab-group'), 'nav') as ServerTabGroup | null;
     if (!group) return;
     const { panel } = this;
     const tabs = (group.serverTabs ??= []);

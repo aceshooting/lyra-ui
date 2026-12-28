@@ -253,13 +253,8 @@ describe('search text reuse by row mutability', () => {
     expect(el.viewRows.length).to.equal(3);
   });
 
-  it('skips nested JSON serialization after a mutable-row match while still rejecting throwing nested getters', async () => {
-    let nestedToJsonCalls = 0;
+  it('reads nested values as JSON does after a mutable-row match', async () => {
     const nested = {
-      toJSON() {
-        nestedToJsonCalls += 1;
-        return { heavy: 'payload' };
-      },
       child: { deep: [1, { tag: 'ok' }, new Date(0)] },
     };
     const cyclic: Record<string, unknown> = { list: [] as unknown[] };
@@ -273,15 +268,21 @@ describe('search text reuse by row mutability', () => {
         },
       ],
     };
+    // A toJSON() replaces the fields around it, so only its own result counts.
+    const readable = { toJSON: () => 'ok', get broken(): never { throw new Error('unreadable'); } };
+    const unreadable = { toJSON(): never { throw new Error('unreadable'); } };
     const el = await table([
       { id: 'hit', name: 'needle', data: nested },
       { id: 'cyc', name: 'needle', data: cyclic },
       { id: 'bad', name: 'needle', data: throwingNested },
+      { id: 'own', name: 'needle', data: { list: [readable] } },
+      { id: 'own-first', data: { list: [readable] }, name: 'needle' },
+      { id: 'throws', name: 'needle', data: unreadable },
+      { id: 'throws-first', data: unreadable, name: 'needle' },
     ]);
     el.query = 'needle';
     await el.updateComplete;
-    expect(el.viewRows.map(row => row.id)).to.deep.equal(['hit', 'cyc']);
-    expect(nestedToJsonCalls, 'nested serialization must not run once the row already matched').to.equal(0);
+    expect(el.viewRows.map(row => row.id)).to.deep.equal(['hit', 'cyc', 'own', 'own-first']);
   });
 
   it('evicts cold cellStyle verdicts in LRU order without flushing hot entries past the cache cap', async () => {

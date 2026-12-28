@@ -30,10 +30,9 @@
 @layer lr-reservations {
   /* Baseline: an undefined custom element is inline with no box. Every Lyra component that is
      block-level once defined needs to be block-level before it, or its reservation cannot apply.
-     Deliberately scoped to `lr-` and to `:not(:defined)` only, at zero specificity so it never
+     Deliberately lists Lyra tags and matches `:not(:defined)` only, at zero specificity so it never
      outranks an inline or flex reservation below. */
   :where(
-    [class*='lr-'],
     lr-chart, lr-line-chart, lr-bar-chart, lr-scatter-chart, lr-pie-chart, lr-doughnut-chart,
     lr-radar-chart, lr-polar-area-chart, lr-bubble-chart, lr-histogram, lr-histogram-core,
     lr-box-plot, lr-lite-chart, lr-map, lr-heatmap, lr-flow-canvas, lr-graph,
@@ -277,8 +276,8 @@
 
   /* Badge. Matches badge.styles.ts's default 'm' size: a thin-bordered inline box padded and set in
      the badge's own font size. --lr-badge-min-height already includes both borders; the upgraded
-     host is one border width taller than it, because its inline box sits on a line of the
-     surrounding text. The border is transparent here; the reservation paints nothing. */
+     host is a line of text around that box and can be a little taller, depending on the font, so
+     one border width is added. The border is transparent here; the reservation paints nothing. */
   lr-badge:not(:defined) {
     display: inline-flex;
     align-items: center;

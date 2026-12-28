@@ -2,7 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { columnCount, type KanbanModel, type LyraKanbanCard, type LyraKanbanColumn, type LyraKanbanLane } from './kanban-model.js';
+import { cellKey, columnCount, type KanbanModel, type LyraKanbanCard, type LyraKanbanColumn, type LyraKanbanLane } from './kanban-model.js';
 import type { LyraKanban } from './kanban.class.js';
 import '../../lr-kanban.js';
 
@@ -230,7 +230,7 @@ describe('lr-kanban edge cases', () => {
       columns: [{ id: 'c1', label: 'Col', limit: null }],
       lanes: [{ id: null, label: '' }],
       hasLanes: false,
-      cells: new Map([['c1\u0000', [{ id: 'x', column: 'c1', label: 'X' }]]]),
+      cells: new Map([[cellKey('c1', null), [{ id: 'x', column: 'c1', label: 'X' }]]]),
       placements: new Map(),
     };
     expect(columnCount(manualModel, 'c1')).to.equal(1);

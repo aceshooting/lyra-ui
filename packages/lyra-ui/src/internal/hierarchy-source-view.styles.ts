@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { forcedColorsPart } from './forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from './forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill } from './interactive-control.styles.js';
 
 /** Flat hierarchy chrome shared by the source adapters. */
@@ -37,19 +37,26 @@ export const hierarchySourceStyles = css`
   .source-toggle-space { inline-size: var(--lr-icon-button-size); flex-shrink: 0; }
   [part~='source-status'], [part~='source-error'] { padding: var(--lr-space-xs); overflow-wrap: anywhere; }
   [part~='source-error'] { color: var(--lr-color-danger); }
-  ${forcedColorsPart("[part~='source-row'][aria-selected='true']:where(:not([aria-disabled='true']))")}
+  /* A host marks its current row with [data-active]; it takes the same fill as a selected one. */
+  ${forcedColorsPart("[part~='source-row']:is([aria-selected='true'], [data-active]):where(:not([aria-disabled='true']))")}
+  ${forcedColorsInteractiveOutline("[part~='source-row']:not([aria-selected='true'], [data-active], [aria-disabled='true']), [part~='source-toggle']:where(:not(:disabled))")}
   @media (forced-colors: active) {
-    [part~='source-row']:where([aria-disabled='true']) {
+    [part~='source-row'][aria-disabled='true'] {
       background: Canvas;
       color: GrayText;
       opacity: 1;
     }
-    [part~='source-row']:where([aria-disabled='true'][aria-selected='true']) {
+    [part~='source-row']:where([aria-disabled='true']:not(:focus-visible)):where([aria-selected='true'], [data-active]) {
       outline: var(--lr-border-width-thin) solid GrayText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part~='source-row'][aria-selected='true']:where(:not([aria-disabled='true'])) :is([part~='source-toggle'], [part~='source-label']) {
+    [part~='source-row']:is([aria-selected='true'], [data-active]):where(:not([aria-disabled='true'])) :is([part~='source-toggle'], [part~='source-label']) {
       color: inherit;
+    }
+    /* The toggle lies on that fill, so its own states are drawn in the text color. */
+    [part~='source-row']:is([aria-selected='true'], [data-active]):where(:not([aria-disabled='true'])) [part~='source-toggle'] {
+      background: transparent;
+      outline-color: HighlightText;
     }
   }
 `;

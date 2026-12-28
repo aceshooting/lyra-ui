@@ -14,7 +14,7 @@ import {
   publicCollectionTruncation,
 } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { blankNumberConverter, trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, trueDefaultBooleanConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -32,6 +32,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import {
   DEFAULT_MAX_DEPTH,
+  MAX_REACTIONS_PER_COMMENT,
   MAX_THREAD_DEPTH,
   buildCommentTree,
   formatCommentTimestamp,
@@ -52,7 +53,7 @@ import { styles } from './comment-thread.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_commentThreadCancelReply, LYRA_DEFAULT_commentThreadCommentAdded, LYRA_DEFAULT_commentThreadCommentDeleted, LYRA_DEFAULT_commentThreadCommentEdited, LYRA_DEFAULT_commentThreadComposerPlaceholder, LYRA_DEFAULT_commentThreadDelete, LYRA_DEFAULT_commentThreadEditLabel, LYRA_DEFAULT_commentThreadEdited, LYRA_DEFAULT_commentThreadEmpty, LYRA_DEFAULT_commentThreadInputLimit, LYRA_DEFAULT_commentThreadLabel, LYRA_DEFAULT_commentThreadPost, LYRA_DEFAULT_commentThreadReactionLabel, LYRA_DEFAULT_commentThreadReactionsLabel, LYRA_DEFAULT_commentThreadReopen, LYRA_DEFAULT_commentThreadReopenedAnnounce, LYRA_DEFAULT_commentThreadReply, LYRA_DEFAULT_commentThreadReplyTo, LYRA_DEFAULT_commentThreadResolve, LYRA_DEFAULT_commentThreadResolved, LYRA_DEFAULT_commentThreadResolvedAnnounce, LYRA_DEFAULT_commentThreadResolvedCount, LYRA_DEFAULT_commentThreadSave, LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_feedbackCommentLabel } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_edit, LYRA_DEFAULT_expand } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_collapse, LYRA_DEFAULT_edit, LYRA_DEFAULT_expand, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -102,9 +103,12 @@ const invert: LyraAliasMapping = (value) => !value;
  * @slot anchor - Optional quoted excerpt or file/line badge displayed at the top of the thread.
  * @slot empty - Custom empty state displayed when `comments` has no valid entries.
  * @slot header-actions - Additional controls placed at the end of the thread header.
- * @event lr-comment-submit - Fired when the user submits a new comment or reply. `detail: { body, parentId }`.
- * @event lr-comment-edit - Fired when the user saves an inline edit. `detail: { commentId, body }`.
- * @event lr-comment-delete - Fired when the user activates Delete on a deletable comment. `detail: { commentId }`.
+ * @event lr-comment-submit-request - Cancelable. Fired before a new comment or reply is submitted. `detail: { body, parentId }`. `preventDefault()` keeps the text in the composer, and `lr-comment-submit` does not fire.
+ * @event lr-comment-submit - Fired when the user submitted a new comment or reply. Not cancelable. `detail: { body, parentId }`.
+ * @event lr-comment-edit-request - Cancelable. Fired before an inline edit is saved. `detail: { commentId, body }`. `preventDefault()` keeps the editor open with its text, and `lr-comment-edit` does not fire.
+ * @event lr-comment-edit - Fired when the user saved an inline edit. Not cancelable. `detail: { commentId, body }`.
+ * @event lr-comment-delete-request - Cancelable. Fired when the user activates Delete on a deletable comment, for example to ask for confirmation. `detail: { commentId }`. After `preventDefault()`, `lr-comment-delete` does not fire.
+ * @event lr-comment-delete - Fired after a delete request that no listener canceled. Not cancelable. `detail: { commentId }`.
  * @event lr-comment-react - Fired when the user toggles a reaction pill. `detail: { commentId, emoji, reacted }`.
  * @event lr-thread-resolve-request - Cancelable. Fired before the user resolves or reopens the thread. `detail: { resolved }`. `preventDefault()` keeps `resolved` as it is, so the host can set it later.
  * @event lr-thread-resolve - Fired after the user resolved or reopened the thread. `detail: { resolved }`. Not cancelable, and not fired when the host sets `resolved`.
@@ -202,6 +206,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     edit: LYRA_DEFAULT_edit,
     expand: LYRA_DEFAULT_expand,
     feedbackCommentLabel: LYRA_DEFAULT_feedbackCommentLabel,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -264,7 +269,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   maxDepth = 3;
 
   /** Custom placeholder for the composer textarea. */
-  @property() placeholder?: string;
+  @property({ converter: optionalStringConverter }) placeholder?: string;
 
   /** Disables all interactive controls in the thread. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -273,7 +278,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   @property({ type: Boolean, reflect: true }) readonly = false;
 
   /** Accessible region label. A host `aria-label` attribute takes precedence. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @state() private resolvedCollapsed = true;
   @state() private composerDraft = '';
@@ -508,8 +513,13 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     this.resolvedCollapsed = !this.resolvedCollapsed;
   };
 
+  /** Whether the Resolve or Reopen action is offered now. A listener can withdraw it. */
+  private canResolve(nextResolved: boolean): boolean {
+    return !this.disabled && !this.readonly && (!nextResolved || this.allowResolve);
+  }
+
   private requestResolve(nextResolved: boolean): void {
-    if (this.disabled || this.readonly) return;
+    if (!this.canResolve(nextResolved)) return;
     const owner = this.ownerDocument;
     const generation = this.lifecycleGeneration;
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
@@ -521,7 +531,12 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
         this.emit('lr-thread-resolve-request', detail, init),
       guard: this.resolvedGuard,
       commit: () => {
-        if (!this.isConnected || this.ownerDocument !== owner || this.lifecycleGeneration !== generation) {
+        if (
+          !this.isConnected ||
+          this.ownerDocument !== owner ||
+          this.lifecycleGeneration !== generation ||
+          !this.canResolve(nextResolved)
+        ) {
           return;
         }
         this.resolved = nextResolved;
@@ -634,6 +649,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const commentId = this.editingCommentId!;
     const body = this.editDraft.trim();
     if (body === '') return;
+    if (this.emit('lr-comment-edit-request', { commentId, body }, { cancelable: true }).defaultPrevented) return;
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
     this.editingCommentId = null;
     this.editDraft = '';
@@ -653,6 +669,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
 
   private onDeleteClick(commentId: string, entryIndex: number, entries: readonly CommentThreadEntry[]): void {
     if (this.disabled || this.readonly) return;
+    if (this.emit('lr-comment-delete-request', { commentId }, { cancelable: true }).defaultPrevented) return;
     const neighborId =
       entries[entryIndex + 1]?.comment.id ?? entries[entryIndex - 1]?.comment.id ?? null;
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
@@ -699,6 +716,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const body = this.composerDraft.trim();
     if (body === '') return;
     const parentId = this.replyToCommentId;
+    if (this.emit('lr-comment-submit-request', { body, parentId }, { cancelable: true }).defaultPrevented) return;
     this.composerDraft = '';
     this.replyToCommentId = null;
     this.emit('lr-comment-submit', { body, parentId });
@@ -739,7 +757,11 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
         ?disabled=${this.disabled || this.readonly}
         @click=${() => this.onReactionClick(comment.id, reaction)}
       ><span class="reaction-emoji" aria-hidden="true">${reaction.emoji}</span><span class="reaction-count">${reactionCount}</span></button>`;
-    })}</div>`;
+    })}</div>${comment.reactionsTruncated
+      ? html`<p class="limit-notice">${this.localize('treeLimit', undefined, {
+          count: this.formatLocaleNumber(MAX_REACTIONS_PER_COMMENT),
+        })}</p>`
+      : nothing}`;
   }
 
   private renderComment(

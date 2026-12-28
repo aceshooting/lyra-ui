@@ -129,6 +129,7 @@ export class ChartCanvasRenderer {
   discardChart(announceZoomReset: boolean, preserveZoom = false): void {
     this.model.appliedLegendVisibility = undefined;
     this.model.builtPrepared = undefined;
+    this.model.drawnData = undefined;
     this.#lastPreparedStyleKey = undefined;
     this.chartSync.disconnect();
     const retiring = this.host.chart;
@@ -377,6 +378,7 @@ export class ChartCanvasRenderer {
       host.chart.data = config.data;
       host.chart.options = config.options ?? {};
       model.builtPrepared = model.prepared;
+      model.drawnData = model.effectiveData();
       this.#lastPreparedStyleKey = preparedStyleKey;
       model.applyDatasetVisibility();
       host.chart.update('none');
@@ -390,6 +392,7 @@ export class ChartCanvasRenderer {
     }
     this.discardChart(!model.spatialActive, model.spatialActive && host.viewport !== null);
     model.builtPrepared = model.prepared;
+    model.drawnData = model.effectiveData();
     const candidate = createCanvasChart(
       state.chartJsModule.Chart,
       canvasEl,
@@ -482,6 +485,7 @@ export class ChartCanvasRenderer {
         : '') || state.localize('chart')
     );
     const description = surface.chartDescription();
+    const inputLimit = state.inputLimitMessage();
     const hasCustomDataTable = surface.hasCustomDataTable();
     const nonInteractive = isNonInteractiveChartCanvas(host, state.effectiveConfig());
     return html`
@@ -533,7 +537,7 @@ export class ChartCanvasRenderer {
         ${model.spatialActive ? html`<p part="feature-warning">${state.localize('chartSpatialDensityLegend')}</p>` : nothing}
         ${model.pending ? html`<p part="feature-warning">${state.localize('loading')}</p>` : nothing}
         ${model.failed ? html`<p part="error">${state.localize('chartPreparedUnavailable')}</p>` : nothing}
-        ${state.inputLimitMessage() ? html`<p part="limit">${state.inputLimitMessage()}</p>` : nothing}
+        ${inputLimit ? html`<p part="limit" ?data-described=${description.includes(inputLimit)}>${inputLimit}</p>` : nothing}
         ${this.features.featureWarningMessages().map(
           (warning) => html`<p part="feature-warning">${warning}</p>`
         )}

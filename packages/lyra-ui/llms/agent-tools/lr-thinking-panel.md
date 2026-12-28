@@ -66,7 +66,7 @@ to the disclosure header.
 before it scrolls internally; not
 exposed as a component property since it's a pure layout knob, not something a template branches
 on), and `--lr-thinking-panel-pending-color` (default `var(--lr-color-brand)`) — the live-mode
-pending duration/toggle accent without changing the shared brand token;
+color of the pending duration and its dot, without changing the shared brand token;
 `--lr-thinking-panel-compact-header-padding` (default `var(--lr-space-2xs) var(--lr-space-s)`) —
 `[part="header"]` padding while `size` is `s` or smaller; `--lr-thinking-panel-compact-header-gap`
 (default `var(--lr-space-2xs)`) — gap between the toggle, label, and duration at that size; and
@@ -122,7 +122,7 @@ user has manually scrolled up to re-read earlier content (tracked via a `scroll`
 `[part="body"]`: every user-driven scroll records whether the body was left within 48px of its own
 max scroll position, and only a mutation that arrives while that's still true triggers a follow-up
 scroll). Opening an already-`'live'` panel — or a still-`expanded` panel later becoming `'live'` —
-always resets this to "anchored" and jumps to the latest content. New content is detected two
+resets this to "anchored" and jumps to the latest content, unless the same update turns `follow` off. New content is detected two
 ways, both feeding the same coalesced (at most one per animation frame) scroll-to-bottom:
 
 - A `MutationObserver` on this element's own light DOM (`childList`+`subtree`+`characterData`),
@@ -149,8 +149,7 @@ ways, both feeding the same coalesced (at most one per animation frame) scroll-t
 - Either half of the pair can trigger the jump-to-bottom/reset-stickiness behavior, as long as the
   _other_ half already holds: an `expanded` transition to `true` while `mode` is already `'live'`,
   **or** a `mode` transition to `'live'` while the panel is already `expanded`, both jump to the
-  bottom and reset stickiness. Only a change that leaves the panel in some other combination
-  (collapsed, or `mode !== 'live'`) skips it.
+  bottom and reset stickiness, unless the same update turns `follow` off.
 - The sticky-bottom flag starts `true` internally, so a panel that mounts already `expanded` and
   `mode="live"` follows its very first content mutation even before any `scroll` event has fired.
 

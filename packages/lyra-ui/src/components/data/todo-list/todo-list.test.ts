@@ -123,6 +123,10 @@ describe('lr-todo-list', () => {
     el.items = items.slice(0, 2);
     await el.updateComplete;
     expect(root.querySelectorAll('[part="limit"]').length).to.equal(0);
+    el.items = items.map((item, index) => index < 10_000 ? { text: ' ' } : item);
+    await el.updateComplete;
+    expect(root.querySelectorAll('[part="empty"]').length).to.equal(1);
+    expect(root.querySelector('[part="limit"]')?.textContent).to.equal('Only the first 10,000 items are shown.');
   });
 
   it('centres the summary text, lets the host shrink, and keeps state edges in forced colors', async () => {

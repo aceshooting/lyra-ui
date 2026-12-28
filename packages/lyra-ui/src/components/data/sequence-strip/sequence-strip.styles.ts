@@ -190,7 +190,8 @@ export const styles = css`
   @media (forced-colors: active) {
     [part='cell'] {
       forced-color-adjust: none;
-      border: var(--lr-border-width-thin) solid CanvasText;
+      /* No inline borders: 200 cells would need more than the whole strip for them. */
+      border-block: var(--lr-border-width-thin) solid CanvasText;
     }
     [part='cell'][data-selected] {
       outline-color: Highlight;

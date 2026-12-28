@@ -74,6 +74,30 @@ describe('Markdown whose code arrives late or not at all', () => {
       await waitUntil(() => content(el).querySelector('h1')?.textContent === 'Next', 'the next stream is progressive again');
     });
 
+    it('asks once per stream for a missing code header and reports it', async () => {
+      const header = await import('./markdown-code-header.js');
+      let attempts = 0;
+      let online = false;
+      setMarkdownRuntimeLoadersForTest({ codeHeader: () => { attempts += 1; return online ? Promise.resolve(header) : Promise.reject(new Error('chunk unavailable')); } });
+      const el = await mount('Before');
+      let errors = 0;
+      el.addEventListener('lr-render-error', () => { errors += 1; });
+      el.streaming = true;
+      await el.updateComplete;
+      el.codeBlockHeader = true;
+      let text = '```js\n';
+      for (const line of ['a\n', 'b\n', 'c\n', '```\n']) {
+        el.content = text += line;
+        await el.updateComplete;
+        await nextFrame();
+      }
+      expect([attempts, errors]).to.deep.equal([1, 1]);
+      online = true;
+      el.streaming = false;
+      await waitUntil(() => content(el).querySelector('[part="code-block-copy"]') !== null, 'settled content asks again');
+      expect([attempts, errors]).to.deep.equal([2, 1]);
+    });
+
     for (const arrives of [true, false]) it(`reports no selection of text that was replaced while the quote code ${arrives ? 'loads' : 'fails to load'}`, async () => {
       const quote = await import('./markdown-quote-runtime.js');
       const pending: Array<() => void> = [];

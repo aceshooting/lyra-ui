@@ -1123,3 +1123,13 @@ it('settles a load in a frame document it was moved into', async () => {
     frame.remove();
   }
 });
+
+it('loads again when the same source is assigned after an error', async () => {
+  const el = await fixture<LyraAnimatedImage>(html`<lr-animated-image alt="Preview"></lr-animated-image>`);
+  for (const assign of [() => { el.src = BROKEN_DATA_URI; }, () => { el.src = BROKEN_DATA_URI; }, () => { el.setAttribute('src', BROKEN_DATA_URI); }]) {
+    const failed = oneEvent(el, 'lr-error');
+    assign();
+    await failed;
+    await el.updateComplete;
+  }
+});

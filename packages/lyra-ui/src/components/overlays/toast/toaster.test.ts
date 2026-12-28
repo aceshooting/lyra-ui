@@ -288,3 +288,23 @@ describe('toast() inside native modal dialogs', () => {
   });
 
 });
+
+describe('toast() options', () => {
+  it('shows what the options said at the call, also when the caller reuses the object', async () => {
+    const clicked: string[] = [];
+    const action = { label: 'First', onClick: () => clicked.push('first') };
+    const options: Parameters<typeof toast>[0] & object = { message: 'One', placement: 'top-start', action };
+    const first = toast(options);
+    options.placement = 'bottom-end';
+    action.label = 'Second';
+    action.onClick = () => clicked.push('second');
+    const second = toast(options);
+    const items = await Promise.all([first.item, second.item]);
+    expect(items.map((item) => (item.parentElement as unknown as { placement: string }).placement)).to.deep.equal(['top-start', 'bottom-end']);
+    for (const item of items) item.querySelector('button')!.click();
+    expect(items.map((item) => item.querySelector('button')!.textContent)).to.deep.equal(['First', 'Second']);
+    expect(clicked).to.deep.equal(['first', 'second']);
+    first.dismiss();
+    second.dismiss();
+  });
+});

@@ -508,3 +508,36 @@ it('settles popup animations without waiting for a looping animation inside the 
     host.remove();
   }
 });
+
+it('does not wait for animations that never end by themselves', async () => {
+  const popup = document.createElement('div');
+  document.body.append(popup);
+  const steps = [{ opacity: 0 }, { opacity: 1 }];
+  popup.animate(steps, 60_000).pause();
+  popup.animate(steps, 60_000).playbackRate = 0;
+  const running = popup.animate(steps, 50);
+  try {
+    expect(await awaitPopupAnimations(popup, () => popup, () => true)).to.equal(true);
+    expect(running.playState, 'the running transition was awaited').to.equal('finished');
+  } finally {
+    popup.remove();
+  }
+});
+
+for (const [name, start] of [['deferredPlaceReady', deferredPlaceReady], ['deferredPlaceSession', deferredPlaceSession]] as const) {
+  for (const validReads of [1, 2]) {
+    it(`${name} reports an anchor that turns invalid after ${validReads} reads and before the first placement`, async () => {
+      const popup = document.createElement('div');
+      document.body.append(popup);
+      let reads = 0;
+      const operation = start({ getBoundingClientRect: () => new DOMRect(reads++ < validReads ? 20 : NaN, 20, 10, 10) }, popup);
+      try {
+        expect(await operation.ready).to.equal(false);
+        expect(reads).to.be.greaterThan(validReads);
+      } finally {
+        operation();
+        popup.remove();
+      }
+    });
+  }
+}

@@ -47,10 +47,8 @@ component pages, so this is the list:
 
 Three behaviours are worth knowing because they differ from the naive expectation:
 
-- **A control is in `FormData` from construction.** The shared form-associated base calls
-  `internals.setFormValue('')` in its constructor, so an untouched field is present as `""` rather
-  than absent — matching native `<input>`. Server code that distinguishes "empty" from "missing"
-  sees the same shape a plain form would produce.
+- **An untouched text field is in `FormData`.** It is present as `""` rather than absent, as a
+  native `<input>` is. An unchecked checkbox, radio or switch has no entry, also as in a plain form.
 - **Read `effectiveDisabled`, not `disabled`, for the merged state.** `disabled` always reflects
   only what *you* set, exactly as a native `<input>`'s own `disabled` property does; an ancestor
   `<fieldset disabled>` is tracked separately so the control's own state survives the fieldset being

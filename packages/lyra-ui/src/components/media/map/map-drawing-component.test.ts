@@ -341,6 +341,21 @@ describe('lr-map drawing integration', () => {
     expect(element.cancelDrawing()).to.equal(true); await settle(element, peer);
     expect(element.drawMode).to.equal('line');
   });
+  it('keeps what a cancel listener chose instead of re-arming the mode before the edit', async () => {
+    for (const choice of ['polygon', 'edit'] as const) {
+      const { element, peer } = await drawing('line', el => { el.drawingSticky = true; el.drawingCompleteBehavior = 'edit'; });
+      await vertex(element, peer, 0, 0); await vertex(element, peer, 1, 0);
+      expect(element.completeDrawing()).to.equal(true); await settle(element, peer);
+      const cancels = capture(element, 'lr-map-draw-cancel');
+      element.addEventListener('lr-map-draw-cancel', () => {
+        if (choice === 'polygon') element.drawMode = 'polygon';
+        else expect(element.editDrawing(completed())).to.equal(true);
+      }, { once: true });
+      expect(element.cancelDrawing()).to.equal(true); await settle(element, peer);
+      expect([element.drawMode, cancels.length], choice).to.deep.equal([choice === 'polygon' ? 'polygon' : 'none', 1]);
+      if (choice === 'edit') expect(element.completeDrawing(), 'the new edit is open').to.equal(true);
+    }
+  });
   it('does not re-arm when drawing-sticky is cleared while the completion edit is open', async () => {
     for (const end of ['cancel', 'finish'] as const) {
       const { element, peer } = await drawing('polygon', el => { el.drawingSticky = true; el.drawingCompleteBehavior = 'edit'; });

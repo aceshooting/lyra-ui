@@ -53,3 +53,46 @@ describe('color-picker change request', () => {
     expect(log, 're-picking the current colour proposes nothing').to.deep.equal([]);
   });
 });
+
+it('reports no change for a held key whose color a listener replaced', async () => {
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Accent" value="#ff0000"></lr-color-picker>`);
+  const handle = el.shadowRoot!.querySelector<HTMLElement>('[part~="hue-slider-handle"]')!;
+  const press = (type: string): boolean => handle.dispatchEvent(new KeyboardEvent(type, { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  const changes: string[] = [];
+  el.addEventListener('change', () => changes.push(el.value));
+  el.addEventListener('input', () => { el.value = '#0000ff'; }, { once: true });
+  handle.focus();
+  press('keydown');
+  press('keyup');
+  expect(changes).to.deep.equal([]);
+  await el.updateComplete;
+  press('keydown');
+  press('keyup');
+  expect(changes.length).to.equal(1);
+});
+
+it('ignores a press on a swatch whose palette was replaced, until the new one is shown', async () => {
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Accent" value="#000000" .swatches=${['#f00', '#0f0']}></lr-color-picker>`);
+  const requests: string[] = [];
+  el.addEventListener('lr-change-request', (event) => requests.push(event.detail.value));
+  const right = (): void => { swatches(el)[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); };
+  el.swatches = ['#00f', '#ff0'];
+  swatches(el)[0]!.click();
+  right();
+  expect(requests).to.deep.equal([]);
+  await el.updateComplete;
+  // The same colors in a new list are what the user sees.
+  el.swatches = ['#00f', '#ff0'];
+  swatches(el)[0]!.click();
+  expect(requests).to.deep.equal(['#0000ff']);
+});
+
+it('moves on from a translucent swatch while opacity is off', async () => {
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Accent" value="#ff0000" swatches="#f00;#00ff0080;#00f"></lr-color-picker>`);
+  swatches(el)[0]!.focus();
+  for (const value of ['#00ff00', '#0000ff']) {
+    el.shadowRoot!.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+    expect(el.value).to.equal(value);
+  }
+});

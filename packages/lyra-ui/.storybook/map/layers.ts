@@ -18,7 +18,7 @@ import { offlineStyle, osmStyle, legend } from './basemaps.js';
 
 export const switcher = () => {
   let basemap = 'street';
-  let visible = true;
+  const shown = { stops: true, amenities: true };
   let stop = 'museum';
   let tone = 'brand';
   let kinds: readonly string[] = ['cafe', 'park'];
@@ -35,22 +35,23 @@ export const switcher = () => {
         { id: 'tone', label: 'Stop color', toggle: false, picker: {
           value: tone, choices: [{ id: 'brand', label: 'Theme', color: 'var(--lr-color-brand)' }, { id: 'red', label: 'Red', color: stopColor }],
         } },
-        { id: 'stops', label: 'Tour stop', visible, icon: pin, picker: {
+        { id: 'stops', label: 'Tour stop', visible: shown.stops, icon: pin, picker: {
           label: 'Stop', value: stop, choices: [{ id: 'museum', label: 'Museum' }, { id: 'garden', label: 'Garden' }],
         } },
-        { id: 'amenities', label: 'Amenities', visible, picker: {
-          label: 'Kinds', multiple: true, values: kinds, disabled: !visible,
+        { id: 'amenities', label: 'Amenities', visible: shown.amenities, picker: {
+          label: 'Kinds', multiple: true, values: kinds, disabled: !shown.amenities,
           choices: [{ id: 'cafe', label: 'Cafes', color: cafeColor }, { id: 'park', label: 'Parks', color: parkColor }],
         } },
       ],
     }],
   });
   const markers = (): readonly LyraMapMarker[] => {
-    if (!visible) return [];
     const color = tone === 'red' ? stopColor : undefined;
-    const list: LyraMapMarker[] = [stop === 'museum'
+    const list: LyraMapMarker[] = [];
+    if (shown.stops) list.push(stop === 'museum'
       ? { id: 'museum', lngLat: [2.3358, 48.8615], label: 'Museum', color }
-      : { id: 'garden', lngLat: [2.327, 48.8638], label: 'Garden', color }];
+      : { id: 'garden', lngLat: [2.327, 48.8638], label: 'Garden', color });
+    if (!shown.amenities) return list;
     if (kinds.includes('cafe')) list.push({ id: 'cafe', lngLat: [2.3372, 48.8598], label: 'Cafe', color: cafeColor });
     if (kinds.includes('park')) list.push({ id: 'park', lngLat: [2.3305, 48.8645], label: 'Park', color: parkColor });
     return list;
@@ -66,7 +67,7 @@ export const switcher = () => {
           basemap = change.id;
           map.mapStyle = basemap === 'street' ? offlineStyle : emptyStyle;
         } else if (change.kind === 'overlay') {
-          visible = change.visible;
+          shown[change.id as keyof typeof shown] = change.visible;
         } else if (change.id === 'amenities') {
           kinds = change.values ?? kinds;
         } else if (change.id === 'tone') {

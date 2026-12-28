@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -20,6 +21,7 @@ import {
   runtimeToolchainProvenance,
   styleMetricDelta,
   summarizeSamples,
+  withBrowser,
   writeReceiptWithLock,
 } from './packed-performance.mjs';
 
@@ -134,6 +136,32 @@ test('production timing remains opt-in and requires an explicit archive plus rec
     LYRA_PACKED_PERFORMANCE_ARTIFACTS: '/receipts/perf',
     LYRA_PACKED_HYDRATION_SMOKE_ARTIFACTS: '/receipts/smoke',
   }), /set exactly one/);
+  for (const blank of ['', '  ']) {
+    for (const [mode, set, unset] of [
+      ['qualification', 'LYRA_PACKED_PERFORMANCE_ARTIFACTS', 'LYRA_PACKED_HYDRATION_SMOKE_ARTIFACTS'],
+      ['hydration-smoke', 'LYRA_PACKED_HYDRATION_SMOKE_ARTIFACTS', 'LYRA_PACKED_PERFORMANCE_ARTIFACTS'],
+    ]) {
+      const parsed = parsePerformanceQualificationOptions({
+        LYRA_PACKED_PERFORMANCE_BASELINE_TARBALL: '/v23.tgz', [set]: '/receipts', [unset]: blank,
+      });
+      assert.deepEqual([parsed.mode, parsed.artifactsDir], [mode, resolve('/receipts')], `${unset}=${JSON.stringify(blank)}`);
+    }
+  }
+});
+
+test('the performance server closes when the browser fails to launch, to work or to close', async () => {
+  const fail = (message) => async () => { throw new Error(message); };
+  const browser = { close: async () => {} };
+  for (const [message, use, launch] of [
+    ['launch', async () => {}, fail('launch')],
+    ['use', fail('use'), async () => browser],
+    ['close', async () => {}, async () => ({ close: fail('close') })],
+  ]) {
+    const server = createServer();
+    await new Promise((accept) => server.listen(0, '127.0.0.1', accept));
+    await assert.rejects(withBrowser({ server }, use, launch), new RegExp(message, 'u'));
+    assert.equal(server.listening, false, message);
+  }
 });
 
 test('browser fixture requests remain inside their package or dependency mount', () => {

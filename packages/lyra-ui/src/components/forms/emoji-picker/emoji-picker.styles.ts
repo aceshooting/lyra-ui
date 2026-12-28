@@ -48,12 +48,12 @@ export const styles = composeStyleGroup(
       --_lr-emoji-picker-control-gap-default: var(--lr-space-xs);
       --_lr-emoji-picker-radius-default: var(--lr-radius);
       --_lr-emoji-picker-item-radius-default: var(--lr-radius-xs);
-      --_lr-emoji-picker-row-height-default: calc(max(var(--lr-icon-button-size), var(--_lr-emoji-picker-item-size)) + var(--lr-space-l));
       --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
     }
     /* On the parts too, so a token set through ::part() counts there. */
     :host,
     [part~="form-control"],
+    [part~="form-control-label"],
     [part~="error"],
     [part~="hint"],
     [part~="base"],
@@ -63,6 +63,7 @@ export const styles = composeStyleGroup(
     [part~="emoji"],
     [part~="virtual-items"] {
       --_lr-emoji-picker-item-size: var(--lr-emoji-picker-item-size, var(--_lr-emoji-picker-item-size-default));
+      --_lr-emoji-picker-row-height-default: calc(max(var(--lr-icon-button-size), var(--_lr-emoji-picker-item-size)) + var(--lr-space-l));
       --_lr-emoji-picker-gap: var(--lr-emoji-picker-gap, var(--_lr-emoji-picker-gap-default));
       --_lr-emoji-picker-control-gap: var(--lr-emoji-picker-control-gap, var(--_lr-emoji-picker-control-gap-default));
       --_lr-emoji-picker-item-radius: var(--lr-emoji-picker-item-radius, var(--_lr-emoji-picker-item-radius-default));
@@ -127,6 +128,7 @@ export const styles = composeStyleGroup(
       ${disabledControl}
     }
     [part='search']:disabled,
+    [part='search-clear']:disabled,
     [part='emoji']:disabled {
       cursor: not-allowed;
     }
@@ -188,9 +190,6 @@ export const styles = composeStyleGroup(
     }
     [part='search-clear']:focus-visible {
       ${focusRingInset}
-    }
-    [part='search-clear']:disabled {
-      ${disabledControl}
     }
 
     [part='grid'] {
@@ -360,6 +359,11 @@ export const styles = composeStyleGroup(
       [part='emoji'][data-active]:not(:disabled, :focus-visible) {
         outline: var(--lr-border-width-thin) dotted Highlight;
       }
+      /* Both are filled with Highlight here, so the pointer cue takes the text color of that fill. */
+      [part='emoji']:where([aria-selected='true'], [data-active]):hover:not(:disabled, :focus-visible) {
+        outline: var(--lr-border-width-thin) solid HighlightText;
+        outline-offset: calc(-1 * var(--lr-border-width-medium));
+      }
       [part='emoji']:active:not(:disabled) {
         forced-color-adjust: none;
         color: HighlightText;
@@ -368,6 +372,16 @@ export const styles = composeStyleGroup(
       [part='emoji']:active:not(:disabled, :focus-visible) {
         outline: var(--lr-border-width-medium) double HighlightText;
         outline-offset: calc(-1 * var(--lr-border-width-medium));
+      }
+      [part='emoji']:is([aria-selected='true'], [data-active]:hover, :active):not(:disabled):focus-visible {
+        outline-color: HighlightText;
+      }
+      :host(:disabled) [part='base'] {
+        border-color: GrayText;
+        opacity: 1;
+      }
+      [part='search-clear']:disabled {
+        color: GrayText;
       }
       [part='emoji']:disabled {
         background: Canvas;

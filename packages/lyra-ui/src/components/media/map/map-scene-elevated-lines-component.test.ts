@@ -83,6 +83,22 @@ describe('lr-map elevated scene paths and arcs', () => {
     await waitUntil(() => flatIds(peer).join() === 'raised', 'ground-track fallback', { timeout: 2000 });
   });
 
+  it('displays the localized partial status and restores all tracks after an elevated resource limit', async () => {
+    const runtime = fakeRuntime(); env.setLayerImporter(async () => runtime.module);
+    let reported: StateDetail[] = [];
+    const { element, peer } = await env.mount(element => {
+      reported = states(element);
+      element.strings = { mapScenePartial: 'Ground tracks only' };
+      element.scene = { objects: [sceneArc('first'), sceneArc('second'), scenePath('ground')] };
+    }, recordSourceData);
+    await waitUntil(() => runtime.live().length === 1, 'elevated layer created');
+    runtime.live()[0]!.host.onState?.('unavailable', 'resource');
+    await settled(reported, 'partial', 'altitude');
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('[part="scene-status"]')?.textContent?.trim()).to.equal('Ground tracks only');
+    expect(flatIds(peer)).to.deep.equal(['first', 'second', 'ground']);
+  });
+
   it('falls back to ground tracks when the elevated renderer fails, and keeps context loss distinct', async () => {
     const runtime = fakeRuntime(); env.setLayerImporter(async () => runtime.module);
     let reported: StateDetail[] = [];

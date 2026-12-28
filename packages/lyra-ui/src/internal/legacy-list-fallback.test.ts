@@ -23,5 +23,11 @@ for (const [name, mount, assign] of [
     await host.updateComplete;
     expect(host.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
     expect(attempts).to.equal(1);
+    const parent = host.parentElement!;
+    host.remove();
+    parent.append(host);
+    await waitUntil(() => attempts === 2 && rows(host) >= COUNT, 'a reconnect asks once more', { timeout: 5000 });
+    await host.updateComplete;
+    expect(attempts).to.equal(2);
   });
 }

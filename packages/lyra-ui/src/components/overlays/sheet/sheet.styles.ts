@@ -23,6 +23,8 @@ export const styles: CSSResultGroup = [css`
     /* @internalcssprop --lr-overlay-stack-index - Leased by the overlay stack manager. */
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-modal));
     pointer-events: none;
+    /* The drag sizes the panel of its own sheet, not of a sheet inside it. */
+    --_lr-sheet-drag-size: initial;
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,

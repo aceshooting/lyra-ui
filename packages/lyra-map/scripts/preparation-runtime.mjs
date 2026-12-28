@@ -68,14 +68,15 @@ export function createPreparationRuntime({
   }
 
   async function prepareMapFeatures(map, requirements, options = {}) {
-    options.signal?.throwIfAborted();
+    const { signal } = options;
+    signal?.throwIfAborted();
     const state = snapshotFeatureRequirements(requirements);
     map._lazyInitEmptyStyle();
     const style = map.style;
     const controller = new AbortController();
     const abort = () => controller.abort();
-    options.signal?.addEventListener('abort', abort, { once: true });
-    if (options.signal?.aborted) abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    if (signal?.aborted) abort();
     (style._modularFeaturePreparations ??= new Set()).add(controller);
     try {
       await abortable(Promise.resolve(style._modularReady), controller.signal);
@@ -83,7 +84,7 @@ export function createPreparationRuntime({
       if (map.style !== style || map._removed)
         throw new DOMException('Map removed or style replaced', 'AbortError');
     } finally {
-      options.signal?.removeEventListener('abort', abort);
+      signal?.removeEventListener('abort', abort);
       style._modularFeaturePreparations.delete(controller);
     }
   }

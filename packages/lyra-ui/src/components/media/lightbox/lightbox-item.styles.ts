@@ -55,14 +55,18 @@ export const styles = css`
     inline-size: var(--lr-icon-button-size);
     block-size: var(--lr-icon-button-size);
     border-radius: var(--lr-radius-pill);
-    background: var(--lr-lightbox-control-bg, var(--lr-color-neutral));
-    color: var(--lr-lightbox-control-color, var(--lr-color-on-neutral));
+    background: var(--lr-lightbox-control-bg, var(--controls-background, var(--lr-color-neutral)));
+    color: var(--lr-lightbox-control-color, var(--controls-color, var(--lr-color-on-neutral)));
   }
   /* Forced colors drop the brightness filter and the pill fill, so hover gets an outline, the
      current item a Highlight ring and the play pill an edge of its own. */
   @media (forced-colors: active) {
     :where([part="trigger"]):hover {
       outline: var(--lr-border-width-thin) dashed Highlight;
+      ${focusRingOffset}
+    }
+    :where([part="trigger"]):active:where(:not(:focus-visible)) {
+      outline: var(--lr-border-width-medium) double Highlight;
       ${focusRingOffset}
     }
     :host([data-active]) [part="trigger"] {

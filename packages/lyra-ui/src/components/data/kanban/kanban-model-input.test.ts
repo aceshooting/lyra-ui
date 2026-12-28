@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { applyKanbanMove, buildKanbanModel, cellKey, columnCount, previewCells, type LyraKanbanCard } from './kanban-model.js';
+import { applyKanbanMove, buildKanbanModel, cardLabel, cellKey, columnCount, previewCells, type LyraKanbanCard } from './kanban-model.js';
 
 const columns = [{ id: 'todo', label: 'To do', limit: 3 }, { id: 'done', label: 'Done' }];
 const cards = [{ id: 'a', column: 'todo', label: 'A' }, { id: 'b', column: 'done', label: 'B' }] as LyraKanbanCard[];
@@ -34,3 +34,27 @@ describe('kanban model input edges', () => {
     expect(model.cells.get(cellKey('done', null))!.map((card) => card.id)).to.deep.equal(['b']);
   });
 });
+
+it('keeps cells apart whose ids contain the key separator', () => {
+  const pairs = [['a', 'b\u0000c'], ['a\u0000b', 'c']] as const;
+  const model = buildKanbanModel(
+    pairs.map(([id]) => ({ id, label: id })), pairs.map(([, id]) => ({ id, label: id })),
+    pairs.map(([column, lane], index) => ({ id: `k${index}`, column, lane, label: 'Card' })),
+  );
+  expect(pairs.map(([column, lane]) => model.cells.get(cellKey(column, lane))!.map((card) => card.id))).to.deep.equal([['k0'], ['k1']]);
+});
+
+it('uses the id for every blank label and skips every blank id', () => {
+  const blanks = ['', ' ', '\u00a0', '\u2003', '\u3000'];
+  expect(blanks.map((label) => cardLabel({ id: 'a', column: 'todo', label }))).to.deep.equal(blanks.map(() => 'a'));
+  expect(buildKanbanModel(blanks.map((id) => ({ id, label: 'Blank' })), [], []).columns.length).to.equal(0);
+});
+
+for (const [columnCount, laneCount, shown] of [[10_000, 10_000, 1], [100, 101, 100], [100, 100, 100], [10_000, 0, 1]] as const) {
+  it(`admits ${shown} of ${laneCount} lanes beside ${columnCount} columns`, () => {
+    const list = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `i${index}`, label: `Item ${index}` }));
+    const model = buildKanbanModel(list(columnCount), list(laneCount), []);
+    expect([model.lanes.length, model.cells.size, model.lanesTruncated])
+      .to.deep.equal([shown, columnCount * shown, laneCount > shown]);
+  });
+}

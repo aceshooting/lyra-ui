@@ -188,7 +188,8 @@ export class HeatmapSelection {
   }
 
   toggleAxis(index: number, row: boolean): void {
-    if (!this.host.multiple || !Number.isInteger(index) || index < 0) return;
+    // A matrix source has no row or column expansion; `cells` still holds the plain data before it.
+    if (this.host.matrixSource || !this.host.multiple || !Number.isInteger(index) || index < 0) return;
     this.cancelGesture();
     this.rangeBase = undefined;
     this.toggle(this.cells.positions().filter((pos) => {

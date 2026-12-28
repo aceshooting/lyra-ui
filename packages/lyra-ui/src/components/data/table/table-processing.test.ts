@@ -628,6 +628,17 @@ describe('lr-table sorted-header theming and specificity', () => {
     expect(getComputedStyle(stickyHeader).backgroundColor).to.equal('rgb(200, 0, 0)');
   });
 
+  it('shows the pointer cursor on sortable headers only, sorted or not', async () => {
+    const el = (await fixture(html`<lr-table .rows=${rows}
+      .columns=${[...columns.map(column => ({ ...column, sortable: true })), { key: 'fixed', label: 'Fixed', cell: () => '' }]}></lr-table>`)) as LyraTable<Row>;
+    const cursors = () => [...el.shadowRoot!.querySelectorAll('[part="header-cell"]')].map(cell => getComputedStyle(cell).cursor);
+    const expected = [...columns.map(() => 'pointer'), 'default'];
+    expect(cursors()).to.deep.equal(expected);
+    el.sortKey = 'score';
+    await el.updateComplete;
+    expect(cursors()).to.deep.equal(expected);
+  });
+
   it('lets a consumer ::part(header-cell) cursor override win over the internal sort/cursor rule', async () => {
     const el = (await fixture(html` <lr-table></lr-table> `)) as LyraTable<Row>;
     // Consumer stylesheet targeting the part from the light DOM.

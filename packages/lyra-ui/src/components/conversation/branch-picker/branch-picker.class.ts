@@ -13,10 +13,12 @@ import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { leaseTabIndex } from '../../../internal/roving-toolbar.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { deferClick } from '../../../internal/deferred-click.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_branchNext, LYRA_DEFAULT_branchPickerLabel, LYRA_DEFAULT_branchPosition, LYRA_DEFAULT_branchPrevious } from '../../../internal/default-strings/conversation.generated.js';
@@ -89,7 +91,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
   /** Accessible name for the group. Omitting it localizes the default `branchPickerLabel`
    *  message; an explicit empty string (`label=""` or `.label = ''`) suppresses that default and
    *  renders no label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @query('[part="previous-button"]') private previousButtonEl?: HTMLButtonElement;
   @query('[part="next-button"]') private nextButtonEl?: HTMLButtonElement;
@@ -102,6 +104,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
   private lastNormalizedIndex?: number;
   private mountedLiveRegion?: LyraLiveRegion;
   private readonly deferredAnnouncement = new OwnedTimeout(this);
+  private readonly announcements = new AnnouncementSinkController(this);
 
   constructor() {
     super();
@@ -213,10 +216,10 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
       this.deferredAnnouncement.cancel();
       if (defer) {
         this.deferredAnnouncement.schedule(0, () => {
-          if (this.liveRegion === liveRegion) liveRegion.announce(message, { force: true });
+          if (this.liveRegion === liveRegion) announceVia(liveRegion, this.announcements, message);
         });
       } else {
-        liveRegion.announce(message, { force: true });
+        announceVia(liveRegion, this.announcements, message);
       }
     }
     if (changed.has('index') || changed.has('count') || changed.has('disabled')) {

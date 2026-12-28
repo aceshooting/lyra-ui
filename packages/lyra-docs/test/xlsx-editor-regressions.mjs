@@ -10,6 +10,7 @@ import { addCoverage, collectPageErrors, paints } from '../scripts/lib/harness.m
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const names = (process.env.DOCX_BROWSERS ?? 'chromium,firefox,webkit').split(',').map(name => name.trim()).filter(Boolean);
+assert.ok(names.length > 0, 'DOCX_BROWSERS names no browser');
 const id = 'sheet';
 
 const position = name => {

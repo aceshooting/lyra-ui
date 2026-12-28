@@ -187,8 +187,7 @@ describe('overflow behavior', () => {
     expect(badge.textContent!.trim()).to.equal('+2');
     // The ordinary (not-sole-visible) case keeps the normal overlap margin --
     // contrasted against the max=0 regression test below.
-    const visual = badge.querySelector('[part="overflow-badge-visual"]') as HTMLElement;
-    expect(getComputedStyle(visual).marginInlineStart).to.equal('-6px');
+    expect(getComputedStyle(badge).marginInlineStart).to.equal('-6px');
   });
 
   it('hides every avatar and shows a "+{childCount}" badge with zero own margin when max=0', async () => {
@@ -208,8 +207,7 @@ describe('overflow behavior', () => {
     // The badge is the first *visible* thing in the row here (every avatar is
     // hidden), so its own margin-inline-start must be zeroed rather than
     // carrying the normal overlap value.
-    const visual = badge.querySelector('[part="overflow-badge-visual"]') as HTMLElement;
-    expect(getComputedStyle(visual).marginInlineStart).to.equal('0px');
+    expect(getComputedStyle(badge).marginInlineStart).to.equal('0px');
   });
 
   it('restores each child’s author-owned hidden state when overflow ownership ends or the group disconnects', async () => {
@@ -1264,13 +1262,27 @@ it('gives the avatars and the overflow badge the same ring, size and overlap fro
   </lr-avatar-group>`);
   await el.updateComplete;
   const visual = el.shadowRoot!.querySelector('[part="overflow-badge-visual"]')!;
-  const paint = (element: Element): string[] => [getComputedStyle(element).boxShadow, getComputedStyle(element).marginInlineStart];
+  const badge = el.shadowRoot!.querySelector('[part="overflow-badge"]')!;
+  const paint = (element: Element, spaced = element): string[] => [getComputedStyle(element).boxShadow, getComputedStyle(spaced).marginInlineStart];
   const second = el.querySelectorAll('lr-avatar')[1]!;
   const resting = paint(second);
   const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
   base.style.setProperty('--lr-avatar-group-ring-width', '5px');
   base.style.setProperty('--lr-avatar-group-overlap', '-9px');
-  await waitUntil(() => paint(second).join() === paint(visual).join(), 'the badge ends its transition with the ring of the avatars');
+  await waitUntil(() => paint(second).join() === paint(visual, badge).join(), 'the badge ends its transition with the ring of the avatars');
   expect(paint(second)[1]).to.equal('-9px');
   expect(paint(second)[0]).to.contain('5px').and.not.equal(resting[0]);
 });
+
+for (const direction of ['ltr', 'rtl']) {
+  it(`keeps the whole overflow disc inside its button (${direction})`, async () => {
+    const el = await fixture<LyraAvatarGroup>(html`<lr-avatar-group max="1" dir=${direction} style="--lr-avatar-group-overlap: -12px">
+      <lr-avatar initials="AB"></lr-avatar><lr-avatar initials="CD"></lr-avatar>
+    </lr-avatar-group>`);
+    await el.updateComplete;
+    const button = el.shadowRoot!.querySelector('[part="overflow-badge"]')!.getBoundingClientRect();
+    const disc = el.shadowRoot!.querySelector('[part="overflow-badge-visual"]')!.getBoundingClientRect();
+    expect(disc.left - button.left, 'left edge').to.be.at.least(-0.5);
+    expect(button.right - disc.right, 'right edge').to.be.at.least(-0.5);
+  });
+}

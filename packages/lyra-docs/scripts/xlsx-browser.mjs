@@ -12,8 +12,9 @@ import { contractSuites } from './xlsx-contracts-browser.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const names = (process.env.DOCX_BROWSERS ?? 'chromium,firefox,webkit').split(',').map(name => name.trim()).filter(Boolean);
+assert.ok(names.length > 0, 'DOCX_BROWSERS names no browser');
 for (const name of names) assert.ok(['chromium', 'firefox', 'webkit'].includes(name), `Unknown browser ${name}`);
-const only = process.env.XLSX_ONLY;
+const only = process.env.XLSX_ONLY?.split(',').map(name => name.trim()).filter(Boolean) ?? [];
 const id = 'sheet', requests = ['lr-cell-edit-request', 'lr-before-open', 'lr-open-request'];
 
 /** Mounts a fresh editor, records its events and announcements, and opens a fixture. */
@@ -906,6 +907,7 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
   },
   ...contractSuites({ id, mount, editor, part, textOf, field, cell, select, until, value, log, heard, paste }),
 };
+for (const suite of only) assert.ok(suite in suites, `Unknown XLSX_ONLY suite ${suite}`);
 
 async function runBrowser(name, url) {
   const browser = await ({ chromium, firefox, webkit })[name].launch({ headless: true });
@@ -926,7 +928,7 @@ async function runBrowser(name, url) {
       try { await work(); passed++; console.log(`PASS ${name}: ${label}`); }
       catch (error) { failures.push(label); console.error(`FAIL ${name}: ${label}\n${error.stack ?? error}\nLast events: ${JSON.stringify(await page.evaluate(() => window.__log?.slice(-5)).catch(() => null))}`); await picture(page, `xlsx-failure-${failures.length}`); }
     };
-    for (const [suite, run] of Object.entries(suites)) if (!only || only.split(',').includes(suite)) await run(page, check);
+    for (const [suite, run] of Object.entries(suites)) if (!only.length || only.includes(suite)) await run(page, check);
     if (measured) await addCoverage(root, 'xlsx', await page.coverage.stopJSCoverage());
   } finally { await browser.close(); }
   if (errors.length) { failures.push('page errors'); console.error(`FAIL ${name}: page errors\n${[...new Set(errors)].join('\n')}`); }

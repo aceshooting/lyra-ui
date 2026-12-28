@@ -11,6 +11,13 @@ const spec = { openapi: '3.1.0', components: {
   '/two': { post: { requestBody: { content: { 'application/json': {
     schema: { $ref: '#/components/schemas/Book~1Title' }, example: { $ref: '#/components/schemas/Author' },
   } } } } },
+  '/four': { get: { responses: { default: {
+    headers: { example: { schema: { $ref: '#/components/schemas/HeaderType' } } },
+    content: { 'application/json': { schema: { properties: {
+      example: { $ref: '#/components/schemas/Problem' },
+      other: { default: { $ref: '#/components/schemas/Author' } },
+    } } } },
+  } } } },
   '/three': { get: { parameters: [{ $ref: '#/%' }, { $ref: '#/components/schemas/%' }] } },
 } };
 const operations = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('[data-operation]')].map(entry => entry.dataset['operation']);
@@ -22,6 +29,7 @@ const open = async (host: LyraOpenapiViewer, index = 0): Promise<void> => {
 describe('OpenAPI search field', () => {
   it('takes focus through focusSearch() and does nothing without operations', async () => {
     const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer></lr-openapi-viewer>`);
+    document.createElement('lr-openapi-viewer').focusSearch();
     host.focusSearch();
     expect(host.shadowRoot!.activeElement === null).to.equal(true);
     host.spec = spec;
@@ -33,7 +41,10 @@ describe('OpenAPI search field', () => {
   it('finds descriptions and the schemas an operation refers to, but not sample data', async () => {
     const host = await fixture<LyraOpenapiViewer>(html`<lr-openapi-viewer .spec=${spec}></lr-openapi-viewer>`);
     const root = host.shadowRoot!;
-    for (const [text, found] of [['OVERDUE', ['GET /one']], ['author', ['GET /one']], ['book/title', ['POST /two']], ['Found', []]] as const) {
+    for (const [text, found] of [
+      ['OVERDUE', ['GET /one']], ['author', ['GET /one']], ['book/title', ['POST /two']],
+      ['Problem', ['GET /four']], ['HeaderType', ['GET /four']], ['Found', []],
+    ] as const) {
       const input = root.querySelector('input')!;
       input.value = text;
       input.dispatchEvent(new Event('input'));

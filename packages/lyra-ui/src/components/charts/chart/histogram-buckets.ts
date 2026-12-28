@@ -299,7 +299,8 @@ function fixedBuckets(
   ];
   // Explicit thresholds can have fractional digits even when the interval spans whole decades.
   const formatter = getNumberFormat(resolveActiveOrExplicitLocale(locale), { maximumSignificantDigits: 17 });
-  const lowerOpenExclusive = hasOverflowTail || closure === 'right';
+  // The first authored interval includes its lower edge under either closure.
+  const lowerOpenExclusive = hasOverflowTail || (closure === 'right' && interiorCount > 1);
   return {
     buckets: edgeBuckets(resolvedEdges, resolvedCounts, locale, formatter, upperInclusive, lowerOpenExclusive),
     resolvedEdges,

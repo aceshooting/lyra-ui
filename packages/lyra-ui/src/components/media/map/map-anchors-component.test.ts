@@ -183,6 +183,15 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     expect(base(anchor).getBoundingClientRect().bottom).to.be.lessThan(origin.top + 160);
     // The default 6px arrow leaves a 6px gap to the coordinate; a larger arrow keeps that gap.
     expect(origin.top + 160 - tip.bottom).to.be.closeTo(6, 1);
+    // So does one whose size changes while it is shown.
+    for (const [size, height] of [['8px', 8], ['20px', 20]] as const) {
+      anchor.style.setProperty('--lr-map-anchor-arrow-size', size);
+      await waitUntil(() => {
+        const live = arrow()!.getBoundingClientRect();
+        return getComputedStyle(arrow()!).visibility === 'visible' && Math.abs(live.height - height) < 1 &&
+          Math.abs(origin.top + 160 - live.bottom - 6) < 1;
+      }, `the panel follows an arrow of ${size}`);
+    }
   });
 
   it('keeps the arrow the configured distance from the panel corners', async () => {
@@ -422,6 +431,10 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     moved.addEventListener('lr-map-anchor-dismiss-request', () => { moved.lngLat = [2, 2]; }, { once: true });
     expect(moved.close()).to.equal(false); expect(log.closes.length).to.equal(0); expect(moved.open).to.equal(true);
     await placed(moved);
+    const reopened = addAnchor(map), reopenedLog = captureCloses(reopened);
+    await placed(reopened);
+    reopened.addEventListener('lr-map-anchor-dismiss-request', () => { reopened.open = false; reopened.open = true; }, { once: true });
+    expect(reopened.close()).to.equal(false); expect(reopenedLog.closes.length).to.equal(0); expect(reopened.open).to.equal(true);
     const removed = addAnchor(map, { lngLat: [-4, 0] }), removedLog = captureCloses(removed);
     await placed(removed);
     removed.addEventListener('lr-map-anchor-dismiss-request', () => { removed.remove(); }, { once: true });

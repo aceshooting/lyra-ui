@@ -1,4 +1,6 @@
 import { flattenedParentElement } from './composed-tree.js';
+import { isShadowRootNode } from './dom-guards.js';
+import { getRootNodeOf, isConnectedOf, nodeTypeOf, ownerDocumentOf } from './safe-dom-read.js';
 
 /**
  * Reads `activeElement` off a shadow root (or document) without letting a throwing getter escape.
@@ -74,7 +76,7 @@ function isUsableActiveElement(value: unknown): value is Element {
     return false;
   try {
     const candidate = value as Node;
-    if (candidate.nodeType !== 1) return false;
+    if (nodeTypeOf(candidate) !== 1) return false;
     const NodeConstructor = candidate.ownerDocument?.defaultView?.Node ?? globalThis.Node;
     NodeConstructor.prototype.getRootNode.call(candidate);
     return true;
@@ -94,7 +96,9 @@ export function safeDeepActiveElement(
   while (true) {
     let shadowRoot: ShadowRoot | null;
     try {
-      shadowRoot = active.shadowRoot;
+      const own = active.shadowRoot;
+      // A focused form with a field of that name has no shadow root.
+      shadowRoot = isShadowRootNode(own) ? own : null;
     } catch {
       return null;
     }
@@ -116,13 +120,13 @@ export function composedParentElement(element: Element): Element | null {
  *  hop with safeDeepActiveElement, or request the retargeted element with activeElementIn. */
 export function activeFocusFromHost(host: Element, read: typeof safeDeepActiveElement = deepActiveElementIn): Element | null {
   for (let node: Element | undefined = host; node; ) {
-    const root = node.getRootNode() as Document | ShadowRoot;
+    const root = getRootNodeOf(node) as Document | ShadowRoot;
     const active = read(root);
-    if (active || root === host.ownerDocument) return active;
+    if (active || root === ownerDocumentOf(host)) return active;
     // Only a shadow root leads on: a removed link is a root too, and its `host` is a string.
     node = root.nodeType === 11 ? (root as ShadowRoot).host : undefined;
   }
-  return read(host.ownerDocument);
+  return read(ownerDocumentOf(host));
 }
 
 /** Whether another element than `origin` took the focus since: a newer intent, never to be undone. */
@@ -197,5 +201,5 @@ export function hasOwnAutofocusAccessor(host: HTMLElement): boolean {
 
 /** Whether `active` holds no focus worth keeping: nothing, the page itself, or a removed element. */
 export function isFocusLost(active: Element | null, doc: Document): boolean {
-  return !active || active === doc.body || active === doc.documentElement || !active.isConnected;
+  return !active || active === doc.body || active === doc.documentElement || !isConnectedOf(active);
 }

@@ -2,11 +2,10 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { variants } from '../../../internal/variants.styles.js';
 import { LyraProgressBase, type LyraProgressVariant } from './progress-base.js';
 import { joinAccessibleVisibleText, progressLabelLightNodes } from './progress-shared.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { styles } from './progress.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -71,7 +70,7 @@ export class LyraProgressBar extends LyraProgressBase {
    *  same height, from a slender `0.25rem` at `2xs` up to a bold `1.5rem` at `xl`; an explicit
    *  `--lr-progress-track-height` (or the upstream `--track-height`/`--height` aliases) still wins
    *  over any tier. */
-  @property({ reflect: true, converter: declaredDefaultConverter('m') }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
 
   protected override computeVisibleLabelText(): string {
     const renderRoot = (this as unknown as { renderRoot?: ParentNode }).renderRoot;
@@ -95,7 +94,7 @@ export class LyraProgressBar extends LyraProgressBase {
     }
   }
 
-  /** Unfilled share of the track in percent (`65` while indeterminate, like the ring's partial arc). */
+  /** Unfilled share of the track in percent (a fixed `65` while indeterminate, not the painted position). */
   override get indicatorOffset(): number {
     return this.indeterminate ? 65 : 100 - this.percent;
   }

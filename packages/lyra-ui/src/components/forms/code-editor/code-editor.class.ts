@@ -349,8 +349,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private diagnosticsByLine: ReadonlyMap<number, LineDiagnosticSummary> = new Map();
   private hasMeasuredGutter = false;
   /** Line-scoped diagnostics rendered as gutter severity markers and an accessible diagnostic list
-   *  associated with the textarea via `aria-describedby`. Entries with non-integer/out-of-range
-   *  lines, unsupported severities, or blank messages are ignored.
+   *  associated with the textarea via `aria-describedby`. Entries whose line is not a whole number
+   *  from 1 up, unsupported severities, or blank messages are ignored. An entry past the last line
+   *  stays in the list and has no gutter marker.
    * @default [] */
   @property({ attribute: false })
   get diagnostics(): readonly CodeEditorDiagnostic[] {
@@ -679,7 +680,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     return String(value ?? '').replace(/\r\n?/g, '\n');
   }
   /** Uses the owner realm's native textarea serializer for `wrap="hard"`; the live value and
-   * restoration state remain unwrapped, exactly like a native textarea's IDL value. */
+   * restoration state remain unwrapped, exactly like a native textarea's IDL value. The measuring
+   * form sits in a shadow tree, so that its `formdata` event stays out of the page. */
   private submissionValue(value = this.value): string {
     if (this.wrap !== 'hard') return value;
     const view = this.ownerDocument?.defaultView;
@@ -691,15 +693,16 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     textarea.cols = this.cols;
     textarea.value = value;
     form.append(textarea);
-    const mount = this.isConnected ? this.ownerDocument.body : null;
-    mount?.append(form);
+    const host = this.ownerDocument.createElement('div');
+    host.attachShadow({ mode: 'closed' }).append(form);
+    if (this.isConnected) this.ownerDocument.body?.append(host);
     try {
       const serialized = new view.FormData(form).get('value');
       return typeof serialized === 'string' ? serialized : value;
     } catch {
       return value;
     } finally {
-      form.remove();
+      host.remove();
     }
   }
   private syncSubmissionValue(): void {

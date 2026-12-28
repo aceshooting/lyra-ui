@@ -124,12 +124,12 @@ not replace the separate Quality tools A/B job.
    tarball with the pinned Node and pnpm (the same command publish verification rebuilds with) and
    fails if packing changes tracked files. A job with no checkout then pushes the annotated tags
    atomically, creates each GitHub Release with the tarball, canonical source archive, `CHANGELOG.md` and the
-   package's CycloneDX SBOM (plus `custom-elements.json`, `llms.txt` and `llms-full.txt` for packages
-   with a manifest generator) and dispatches `publish.yml` per tag. A release made with `GITHUB_TOKEN` emits no `release: published`
+   package's CycloneDX SBOM (plus `custom-elements.json`, `llms.txt` and `llms-full.txt` for `lyra-ui`
+   and `custom-elements.json` for `lyra-live`) and dispatches `publish.yml` per tag. A release made with `GITHUB_TOKEN` emits no `release: published`
    event, so that dispatch is the only publish trigger.
-4. **Publish.** Approve the `npm-publish` environment on each Publish run. UI releases also need a
+4. **Publish.** Approve the `npm-publish` environment on each Publish run. UI and flag releases also need a
    website deployment so `release-feed-freshness.yml` can confirm the upgrade feed matches npm;
-   document-companion releases skip that automatic check.
+   the other companions skip that automatic check.
 
    If npm accepted the tarball and only the read-only `confirm-registry` job timed out, wait
    for the exact version to appear and rerun that failed job within the verified artifact's
@@ -184,8 +184,8 @@ Git archive of the exact tagged commit, prefixed `lyra-ui-<source-sha>/`. GitHub
 these attestations. Git tags themselves remain unsigned.
 
 Every release payload has `.sigstore.json` and `.intoto.jsonl` sidecars: the package `.tgz`, canonical
-source `.tar`, `CHANGELOG.md`, the CycloneDX SBOM `<package>-<version>.cdx.json`, and, for packages
-with a manifest generator, `custom-elements.json`, `llms.txt` and `llms-full.txt`. The standalone
+source `.tar`, `CHANGELOG.md`, the CycloneDX SBOM `<package>-<version>.cdx.json`, and the reference files that
+`REFERENCE_ASSETS` in `scripts/release-artifacts.mjs` lists for the package. The standalone
 assets byte-match their committed versions at the qualified source SHA. The SBOM is not committed:
 `scripts/release-artifacts.mjs` derives it from the tagged checkout (`pnpm sbom --prod` for the
 package, sorted, with a serial number and timestamp taken from the commit), so the pack job writes it

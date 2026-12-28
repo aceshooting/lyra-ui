@@ -94,8 +94,11 @@ test('self-loops are drawn from a list of their rows, which is replaced only whe
   assert.equal(draws(() => engine.setCamera(camera)).length, 3);
   assert.equal(browser.gl.callsOf('bufferData').length, uploads);
   const focus = (item) => engine.setState({ selected: new Set(), dimmed: new Set(), hover: -1, focus: item });
-  assert.deepEqual(draws(() => focus(80 + 7)), [[1024, 1], [96, 2], [6, 1], [512, 1]], 'a focused line gets a ribbon');
-  assert.equal(draws(() => focus(7)).length, 3);
+  assert.deepEqual(draws(() => focus(80 + 7)), [[1024, 1], [96, 3], [512, 1]], 'a focused line gets a ribbon');
+  assert.deepEqual(draws(() => focus(7))[1], [96, 2], 'a node adds none');
+  // Edges 1, 2 and 5 stand out; edge 3 is a loop and drawn already.
+  assert.deepEqual(draws(() => engine.setState({ selected: new Set([4, 81, 82, 83]), dimmed: new Set(), hover: 85, focus: 82 }))[1], [96, 5]);
+  focus(-1); browser.flushFrames();
   const hidden = new Float32Array(100).fill(3); hidden[60] = 0;
   assert.deepEqual(draws(() => engine.setAppearance({ spatialAppearance: { edgeWidths: hidden } }))[1], [96, 1]);
   assert.deepEqual(draws(() => engine.pick(5, 5))[1], [96, 1], 'and they are hit');

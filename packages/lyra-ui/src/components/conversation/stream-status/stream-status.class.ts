@@ -109,6 +109,7 @@ export interface LyraStreamStatusEventMap {
  * @event lr-resume - Requests host-managed resume of an interrupted, resumable connection. `detail: null`.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart resume - The interrupted connection's resume button.
+ * @csspart resume-host - The element around the resume button, for its place in the row.
  * @event lr-stall - Fired after the connected element enters the effective `stalled` phase.
  * @event lr-recover - Fired after the connected element leaves the effective `stalled` phase.
  * @csspart base - The root layout container; takes focus from a focused resume button that unmounts.
@@ -236,7 +237,9 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
 
     if (
       current === 'streaming' &&
-      (previous !== current || changed.has('stallThresholdMs'))
+      (previous !== current || changed.has('stallThresholdMs') ||
+        // Left and entered again within one update, so the rendered phase looks unchanged.
+        changed.has('_stalled') || changed.has('connectionState'))
     ) {
       // Unlike `phase` itself, `stallThresholdMs` has no dedicated handler --
       // the already-armed timer was scheduled against the *old* value and
@@ -412,7 +415,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
             </div>`
           : nothing}
         ${renderMissingNotice(this)}${this.phase === 'interrupted' && this.resumable
-          ? html`<lr-button .strings=${this.strings} class="resume" exportparts="base:resume" wrap size="s" variant="neutral" type="button" ?disabled=${this.disabled}
+          ? html`<lr-button .strings=${this.strings} class="resume" part="resume-host" exportparts="base:resume" wrap size="s" variant="neutral" type="button" ?disabled=${this.disabled}
               @click=${this.requestResume}>${this.localize('streamResume')}</lr-button>`
           : nothing}
         <div part="actions" ?hidden=${!this.slots.has('actions')}>

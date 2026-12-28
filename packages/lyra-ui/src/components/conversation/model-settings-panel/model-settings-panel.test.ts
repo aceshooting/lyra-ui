@@ -946,3 +946,13 @@ it('normalizes negative zero temperature without rendering -0 or emitting a spur
   expect(thumb.getAttribute('aria-valuetext')).to.equal('0');
   expect(changes).to.equal(0);
 });
+
+for (const [value, text] of [[1e-21, '1E-21'], [-1e-21, '-1E-21'], [1e-20, '0.00000000000000000001'], [0, '0']] as const) {
+  it(`shows the temperature ${value} as ${text}`, async () => {
+    const el = (await fixture(html`
+      <lr-model-settings-panel locale="en-US" .temperatureMin=${Math.min(0, value)} .temperatureMax=${Math.max(1e-20, value)}
+        .temperatureStep=${0} .temperature=${value}></lr-model-settings-panel>
+    `)) as LyraModelSettingsPanel;
+    expect(el.shadowRoot!.querySelector('[part="temperature-value"]')!.textContent).to.equal(text);
+  });
+}

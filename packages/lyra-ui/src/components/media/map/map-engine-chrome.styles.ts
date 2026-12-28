@@ -1,14 +1,18 @@
-import { css } from 'lit';
+import { css, unsafeCSS } from 'lit';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { glassSurfaceRules } from '../../../internal/glass-surface.styles.js';
 import {
   activeFill,
   disabledControl,
   focusRing,
+  focusRingOffsetInset,
   focusRingShorthandInward,
   hoverFill,
   interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
+
+/** Controls that forced colors fill with Highlight: a pressed one, and the toggle of open credits. */
+const HIGHLIGHTED = ".maplibregl-ctrl-group button:is([aria-pressed='true'], [aria-pressed='mixed']):where(:not(:disabled)), .maplibregl-ctrl-attrib[open] .maplibregl-ctrl-attrib-button";
 
 /**
  * Peer map engine canvas and control chrome adopted lazily when the map engine attaches, so
@@ -244,7 +248,7 @@ export const mapEngineChromeStyles = css`
     color: var(--_lr-map-engine-ctl-pressed);
   }
   .maplibregl-ctrl-group button:where([aria-pressed='true'], [aria-pressed='mixed']):active:where(:not(:disabled)) {
-    background: var(--lr-map-control-active-bg, ${activeFill('var(--_map-scene-control-fill)')});
+    background: var(--lr-map-control-active-bg, ${activeFill('var(--lr-map-control-hover-bg, var(--_map-scene-control-fill))')});
     color: var(--_lr-map-engine-ctl-pressed);
   }
   .maplibregl-ctrl-icon {
@@ -451,7 +455,9 @@ export const mapEngineChromeStyles = css`
     .maplibregl-ctrl-attrib-button {
       color: ButtonText;
     }
-    .maplibregl-ctrl-attrib-button::before {
+    .maplibregl-ctrl-attrib-button::before,
+    .maplibregl-ctrl-icon::before,
+    .maplibregl-ctrl-compass .maplibregl-ctrl-icon::after {
       forced-color-adjust: none;
     }
     .maplibregl-ctrl-group button:where(:not(:disabled):not(:focus-visible)):is(:hover, :active),
@@ -460,5 +466,19 @@ export const mapEngineChromeStyles = css`
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
-  ${forcedColorsPart(".maplibregl-ctrl-group button:is([aria-pressed='true'], [aria-pressed='mixed']), .maplibregl-ctrl-attrib[open] .maplibregl-ctrl-attrib-button")}
+  ${forcedColorsPart(HIGHLIGHTED, { insetFocus: true })}
+  /* The ring lies inside the Highlight fill, whatever offset the theme sets. */
+  @media (forced-colors: active) {
+    :is(${unsafeCSS(HIGHLIGHTED)}):focus-visible {
+      ${focusRingOffsetInset}
+    }
+    .maplibregl-ctrl-group button:is([aria-pressed='true'], [aria-pressed='mixed']):disabled {
+      background: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+      opacity: 1;
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+  }
 `;

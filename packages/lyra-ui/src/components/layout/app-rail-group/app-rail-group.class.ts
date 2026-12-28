@@ -7,9 +7,10 @@ import { collectFocusableElements, repairComposedFocus } from '../../../internal
 import { chevronIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
-import { claimIconOnly, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
+import { slotHoldsHeading, SlottedRoleObserver } from '../../../internal/heading-semantics.js';
+import { claimIconOnly, movesMatchingElement, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
 import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -218,6 +219,15 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
    *  neither flashes through its empty state and whitespace forwarded into a slot is not content. */
   private readonly slots = new SlotPresenceController(this);
 
+  constructor() {
+    super();
+    // An item moved inside an element that stays assigned raises no slotchange.
+    new HostChildrenObserver(this, { subtree: true, onChange: (records) => {
+      const owned = `${tag('app-rail-group')}, ${tag('app-rail-item')}`;
+      if (records.some((record) => movesMatchingElement(record, owned))) this.syncOwnedItems();
+    } });
+  }
+
   private readonly headingId = nextId('app-rail-group-heading');
   private readonly contentId = nextId('app-rail-group-content');
 
@@ -293,8 +303,8 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    // Later additions arrive through the default slot's slotchange and icon-only changes through
-    // attributeChangedCallback, so only the first render needs this catch-up.
+    // Later additions arrive through the default slot's slotchange or the children observer, and
+    // icon-only changes through attributeChangedCallback, so only the first render needs this catch-up.
     this.syncOwnedItems();
   }
 
@@ -343,7 +353,10 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
    *  heading semantics are re-checked here. */
   private onHeadingSlotChange = (): void => {
     if (slotHoldsHeading(this, 'heading') !== this.slottedHeadingSemantics) this.requestUpdate();
+    this.headingRoles.sync();
   };
+
+  private readonly headingRoles = new SlottedRoleObserver(this, 'heading', this.onHeadingSlotChange);
 
   /** Whether the last render saw a heading element in the heading slot. */
   private slottedHeadingSemantics = false;

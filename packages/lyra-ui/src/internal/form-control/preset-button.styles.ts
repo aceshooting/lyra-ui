@@ -2,7 +2,7 @@ import { css } from 'lit';
 import { activeFill, focusRing, hoverFill } from '../interactive-control.styles.js';
 
 /**
- * Preset-button paint shared by the quick-range rows. The adopter's `:host` resolves its public
+ * Preset-button paint shared by the quick-range rows. The adopter resolves, on the button itself, its public
  * `--lr-<tag>-preset-*` tokens (no fallback) into the private `--_lr-preset-hover-bg`, `-hover-border-color`,
  * `-pressed-bg`, `-pressed-border-color`, `-selected-bg`, `-selected-border-color` and `-selected-color`;
  * unset ones fall through to the defaults here. Geometry stays with the adopter.

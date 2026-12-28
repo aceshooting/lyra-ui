@@ -17,10 +17,6 @@ export const styles = css`
   :host(:where([size])) {
     font-size: var(--lr-form-control-font-size);
   }
-  :host([data-effective-variant='neutral']),
-  :host([data-effective-variant='neutral']) [part='fill'] {
-    --_lr-gauge-variant-fill: var(--lr-gauge-neutral-fill, var(--lr-color-neutral));
-  }
   :host([data-effective-variant='brand']),
   :host([data-effective-variant='brand']) [part='fill'] {
     --_lr-gauge-variant-fill: var(--lr-gauge-brand-fill, var(--lr-color-brand));
@@ -47,21 +43,21 @@ export const styles = css`
     fill: none;
     stroke: var(--lr-gauge-track-color, var(--lr-color-border));
   }
-  [part='base'],
   [part='fill'] {
     --_lr-gauge-fill: var(--lr-gauge-fill, var(--_lr-gauge-variant-fill, var(--lr-color-brand)));
   }
-  [part='fill'] {
+  [part='fill'],
+  .uncertain-hatch {
     fill: none;
-    stroke: var(--_lr-gauge-fill);
     stroke-linecap: round;
     transition: var(--_lr-motion-animation, stroke-dashoffset var(--lr-transition-base));
   }
-  :host([uncertain]) [part='fill'] {
-    stroke: url(#gauge-uncertain-pattern) var(--_lr-gauge-fill);
+  [part='fill'] {
+    stroke: var(--_lr-gauge-fill);
   }
-  .uncertain-background {
-    fill: var(--_lr-gauge-fill);
+  /* The stripes lie over the fill: a pattern inherits nothing from the part that it paints. */
+  .uncertain-hatch {
+    stroke: url(#gauge-uncertain-pattern);
   }
   .uncertain-stripe {
     stroke: var(--lr-gauge-uncertain-pattern, var(--lr-color-surface));
@@ -102,7 +98,7 @@ export const styles = css`
   [part='label'] {
     unicode-bidi: plaintext;
   }
-  :host([shape='linear']) [part='fill'] {
+  :host([shape='linear']) :is([part='fill'], .uncertain-hatch) {
     stroke-linecap: butt;
   }
   :host([shape='linear']) [part='value'],
@@ -129,13 +125,6 @@ export const styles = css`
     [part='fill'] {
       forced-color-adjust: none;
       stroke: Highlight;
-    }
-    :host([uncertain]) [part='fill'] {
-      stroke: url(#gauge-uncertain-pattern) Highlight;
-    }
-    .uncertain-background {
-      forced-color-adjust: none;
-      fill: Highlight;
     }
     .uncertain-stripe {
       forced-color-adjust: none;

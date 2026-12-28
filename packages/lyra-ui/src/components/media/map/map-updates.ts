@@ -288,6 +288,8 @@ export class MapUpdates {
   prepare(changed: PropertyValues): void {
     const session = this.session;
     const { view, anchors, model, legend, engine } = session;
+    // Drop the previous provider's warning in the render that replaces it.
+    if (changed.has('imageProvider')) view.imageBudgetIssue = false;
     // A disabled coordinate menu closes in this update, never by scheduling another one.
     if (!this.host.coordinateMenu) {
       if (view.coordinateTarget) session.pointer.dismissCoordinateMenu();

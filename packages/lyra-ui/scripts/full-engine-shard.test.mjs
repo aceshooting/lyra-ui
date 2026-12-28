@@ -87,6 +87,7 @@ test('runs the native verification coverage-free only after its owner shard pass
       SENTINEL: 'preserved',
       WTR_COVERAGE: '1',
       WTR_COVERAGE_REPORT_DIR: 'coverage/shards/coverage-shard-1',
+      WTR_TIMING_REPORT: 'timings.jsonl',
     },
     packageDirectory: '/tmp/lyra-native-scrollbar',
     spawn: (command, args, options) => {
@@ -112,6 +113,7 @@ test('runs the native verification coverage-free only after its owner shard pass
   assert.equal(calls[0].options.env.WTR_NATIVE_SCROLLBAR, '1');
   assert.equal('WTR_COVERAGE' in calls[0].options.env, false);
   assert.equal('WTR_COVERAGE_REPORT_DIR' in calls[0].options.env, false);
+  assert.equal('WTR_TIMING_REPORT' in calls[0].options.env, false);
 });
 
 test('fails clearly when the native Firefox lane cannot launch Xvfb', () => {

@@ -106,3 +106,11 @@ it('emits nothing when the vote already held is pressed again', async () => {
   await el.updateComplete;
   expect(events).to.deep.equal(['lr-vote-request', 'lr-vote-change']);
 });
+
+it('starts the next pair without the vote when a vote-change listener moves on', async () => {
+  const el = await fixture<LyraComparePanel>(html`<lr-compare-panel item-id="one"></lr-compare-panel>`);
+  el.addEventListener('lr-vote-change', () => { el.itemId = 'two'; }, { once: true });
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="vote-button"]')!.click();
+  await el.updateComplete;
+  expect([el.itemId, el.vote]).to.deep.equal(['two', null]);
+});

@@ -1,5 +1,6 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraImageEditor } from './image-editor.class.js';
 import '../../lr-image-editor.js';
 
@@ -47,4 +48,20 @@ describe('<lr-image-editor> reduced motion qualification', () => {
     expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
     expect(maxTransitionSeconds(button)).to.be.below(0.001);
   });
+});
+
+it('replaces the hover outline by the press outline under forced colors', async () => {
+  if (!(await enterForcedColors())) return;
+  try {
+    const el = await fixture<LyraImageEditor>(html`<lr-image-editor .src=${sampleDataUrl()}></lr-image-editor>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="controls"] button:not(:disabled)') !== null, 'editor controls ready');
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="controls"] button:not(:disabled)')!;
+    await hoverUntilMatched(button, 'the button was never hovered');
+    await waitUntil(() => getComputedStyle(button).outlineStyle === 'solid', 'hover outline');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => getComputedStyle(button).outlineStyle === 'double', 'press outline');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

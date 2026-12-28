@@ -68,7 +68,8 @@ The required summary describes the complete inventory on every page, even with `
 `synced + syncing <= total`. Attention counts each source with sync status `'error'` or indexing
 health `'degraded'`/`'failed'`, and may overlap synced or syncing. For example, total 10, synced 8,
 syncing 2 and attention 4 is valid. Loaded-page category counts cannot exceed the corresponding
-global counts. Empty total requires all counts zero. Missing, malformed or inconsistent summaries
+global counts, and the rest of `synced + syncing`, like the rest of attention, must fit into the
+sources that the page does not contain. Empty total requires all counts zero. Missing, malformed or inconsistent summaries
 fail visibly; page rows never supply a substitute global summary. These checks detect local
 contradictions but cannot verify unseen provider records.
 
@@ -128,9 +129,9 @@ errorMessage?: string }` (all four types exported here), where
   as-is. `lastSyncedAt` follows this library's `Date | string` timestamp convention (a `Date` or an
   ISO-8601 string); absent, unparseable or any other value (`null`, a number, a boolean)
   renders "never synced". With `dataSource` unset, a
-  `syncStatus`, `indexingHealth` or
-  `permission` outside these unions renders a neutral localized "Unknown" badge, offers no "Sync now",
-  and is left out of the synced/syncing/needs-attention counts. `errorMessage` shows only while
+  `syncStatus`, `indexingHealth` or `permission` outside these unions renders a neutral localized
+  "Unknown" badge. An unknown `syncStatus` also disables "Sync now" and leaves the source out of the
+  synced and syncing counts. `errorMessage` shows only while
   `syncStatus === 'error'`. `id`/`name` follow `DocumentRef`'s spirit, but a source is a _connector
   feeding_ documents, not a document, so the rest of the fields are its own
 - `label?: string` — heading text and the table's accessible name; omission uses the localized
@@ -196,7 +197,7 @@ The row and error-state parts — `name-cell`, `source-name`, `source-type`, `sy
 `retry-button` — are forwarded from the composed table through `[part="table"]`/`exportparts`, so
 they are styleable as `lr-knowledge-base::part(actions-trigger)`. `actions-trigger` is the forwarded
 kebab button: it inherits the row font, has the shared `--lr-icon-button-size` minimum hit area
-(40px by default), and keeps independent hover, pressed, and focus treatment.
+(`2.25rem` by default), and keeps independent hover, pressed, and focus treatment.
 
 **Themeable custom properties:** the row action trigger accepts
 `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,

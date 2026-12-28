@@ -60,6 +60,7 @@ import {
   resolveSwatchKeyTarget,
   type LyraColorPickerSwatch,
   type ProjectedSwatch,
+  swatchMatches,
 } from './color-picker-swatches.js';
 import {
   ColorSurfaceDragController,
@@ -735,7 +736,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     // Other writes supersede pointer checkpoints so capture loss cannot restore stale values.
     this.dragController.end();
     this.cancelEyeDropper();
-    // Cancel a held slider key commit when a consumer replaces its value.
+    // Cancel a held slider key commit when a consumer replaces its value, also from its own event.
+    this.interactionGeneration += 1;
     this.keyboardStartValue = undefined;
     super.value = next ?? '';
     this.valueNeedsParse = true;
@@ -976,6 +978,12 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   // Value plumbing
   // -------------------------------------------------------------------------
 
+  /** The color as `value` reports it: opaque while `opacity` is unset. `color` keeps the alpha, so
+   *  setting `opacity` later brings it back. */
+  private get shownColor(): LyraColorHsva {
+    return this.opacity ? this.color : hsva(this.color.h, this.color.s, this.color.v);
+  }
+
   private activeFormat(): LyraColorPickerOutputFormat {
     return withAlphaFormat(this.format, this.opacity);
   }
@@ -1068,6 +1076,16 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       this.projectedSwatches = projectColorPickerSwatches(source, ownerDocument);
     }
     return this.projectedSwatches;
+  }
+
+  private renderedSwatches: readonly ProjectedSwatch[] = EMPTY_COLOR_PICKER_SWATCHES;
+
+  /** The palette for a press on a rendered swatch: none while other colors wait for their render. */
+  private pressableSwatches(): readonly ProjectedSwatch[] {
+    const entries = this.normalizedSwatches();
+    const rendered = this.renderedSwatches;
+    return entries.length === rendered.length && entries.every((entry, index) => entry.hexa === rendered[index]!.hexa)
+      ? entries : EMPTY_COLOR_PICKER_SWATCHES;
   }
 
   // -------------------------------------------------------------------------
@@ -1219,8 +1237,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const generation = this.interactionGeneration;
     const previousValue = this.value;
     const changed = this.applyColor(next);
-    // An input listener can reparent the picker. Disconnection
-    // cancels the gesture and its later keyup commit.
+    // An input listener can reparent the picker or replace its
+    // value. Both cancel the gesture and its later keyup commit.
     if (generation !== this.interactionGeneration) return;
     if (changed) this.keyboardStartValue ??= previousValue;
   }
@@ -1366,7 +1384,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   private surfaceRenderOptions(): RenderColorSurfaceOptions {
     return {
-      color: this.color,
+      color: this.shownColor,
       disabled: this.effectiveDisabled,
       readonly: this.readonly,
       direction: this.effectiveDirection,
@@ -1382,7 +1400,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   private onSwatchKeyDown = (event: KeyboardEvent): void => {
     if (isLiveDisabled(this) || this.readonly || shouldIgnoreNavigationKey(event)) return;
-    const entries = this.normalizedSwatches();
+    const entries = this.pressableSwatches();
     const originIndex = Number((event.target as HTMLElement).dataset['index']);
     if (!Number.isInteger(originIndex)) return;
     const target = resolveSwatchKeyTarget(event.key, originIndex, entries, isRtl(this));
@@ -1397,10 +1415,10 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     // has not run. Treat a cleared value as black.
     const written = !this.valueNeedsParse ? null
       : this.value === '' ? hsva(0, 0, 0, 1) : parseColor(this.value, this.ownerDocument);
-    const current = formatColor(written ?? this.color, 'hexa');
-    const focusIndex = entries[target]!.hexa === current
+    const current = written ?? this.color;
+    const focusIndex = swatchMatches(entries[target]!, current, this.opacity)
       ? target
-      : entries.findIndex((entry) => entry.hexa === current && !isSwatchUnavailable(entry));
+      : entries.findIndex((entry) => swatchMatches(entry, current, this.opacity) && !isSwatchUnavailable(entry));
     if (focusIndex < 0 || focusIndex === originIndex) return;
     this.renderRoot.querySelectorAll<HTMLElement>('[part~="swatch"]')[focusIndex]?.focus();
   };
@@ -1409,6 +1427,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     return renderColorPickerSwatches({
       entries,
       currentColor: this.color,
+      opacity: this.opacity,
       disabled: this.effectiveDisabled,
       readonly: this.readonly,
       locale: this.effectiveLocale,
@@ -1423,7 +1442,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const swatch = event
       .composedPath()
       .find((node): node is Element => isElementNode(node) && node.matches('[part~="swatch"]'));
-    const entry = swatch ? this.normalizedSwatches()[Number(swatch.getAttribute('data-index'))] : undefined;
+    const entry = swatch ? this.pressableSwatches()[Number(swatch.getAttribute('data-index'))] : undefined;
     if (entry) this.onSwatchClick(entry);
   };
 
@@ -1446,7 +1465,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   private renderPanelBody(invalid: boolean): TemplateResult {
-    const entries = this.normalizedSwatches();
+    const entries = this.renderedSwatches = this.normalizedSwatches();
     const fieldValue = this.pendingInput ?? this.getFormattedValue(this.activeFormat());
     const rejected = this.inputRejected && this.pendingInput !== undefined;
     const surface = this.surfaceRenderOptions();
@@ -1457,7 +1476,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
         <div
           part="preview"
           aria-hidden="true"
-          style=${styleMap({ '--lr-color-picker-swatch-color': cssColor(this.color) })}
+          style=${styleMap({ '--lr-color-picker-swatch-color': cssColor(this.shownColor) })}
         ></div>
         <div class="sliders">${renderHueSlider(surface)}${this.opacity ? renderOpacitySlider(surface) : nothing}</div>
       </div>
@@ -1555,7 +1574,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
           aria-describedby=${triggerDescribedBy}
           aria-invalid=${invalid ? 'true' : 'false'}
           ?disabled=${this.effectiveDisabled}
-          style=${styleMap({ '--lr-color-picker-swatch-color': cssColor(this.color) })}
+          style=${styleMap({ '--lr-color-picker-swatch-color': cssColor(this.shownColor) })}
           @click=${this.onTriggerClick}
         ></button>
       </div>`}

@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraCatalogPickerElement } from '../catalog-picker-element.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -66,7 +67,8 @@ export interface LyraVoicePickerEventMap {
  * form-association verbatim (see that class's own doc for the full mode-switching contract this one
  * shares), extended with a TTS-agnostic preview affordance: a standalone, always-tab-reachable
  * `[part="preview-button"]` beside the trigger previews the active option while open, else the
- * committed value; per-row `[part="option-preview"]` icons are pointer-only duplicates
+ * committed value. While open, ArrowUp and ArrowDown on this button browse samples independently,
+ * including disabled voices, without selecting them. Per-row `[part="option-preview"]` icons are pointer-only duplicates
  * (`tabindex="-1"`, `aria-hidden="true"`) since a listbox option must not contain a focusable
  * descendant.
  *
@@ -307,6 +309,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<
   protected readonly idPrefix = 'voice-picker';
   /** The voiceId currently playing via the internal `<audio>` (`null` when nothing is). */
   @state() private previewingId: string | null = null;
+  @state() private browsedPreviewId = '';
 
   private audioEl?: HTMLAudioElement;
   private activePreview?: {
@@ -329,18 +332,29 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<
       optionalText(entry.description),
     ],
     beforeValueChange: (value) => {
+      this.browsedPreviewId = '';
       const previewTarget = this.internalPreviewTargetId;
       if (previewTarget !== null && previewTarget !== value) this.stopInternalPreview();
     },
-    beforeActiveIndexChange: (next) => this.reconcilePreviewForActiveIndex(next),
-    afterQueryChange: () => this.reconcilePreviewVisibility(this.open, this.catalogPicker.filteredEntries),
+    beforeActiveIndexChange: (next) => {
+      this.browsedPreviewId = '';
+      this.reconcilePreviewForActiveIndex(next);
+    },
+    afterQueryChange: () => {
+      this.browsedPreviewId = '';
+      this.reconcilePreviewVisibility(this.open, this.catalogPicker.filteredEntries);
+    },
     onOpenChange: (open) => {
+      this.browsedPreviewId = '';
       if (!open) this.reconcilePreviewVisibility(false, []);
     },
   });
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has('catalog') || changed.has('allowCustom') || changed.has('withoutPreview')) {
+      this.browsedPreviewId = '';
+    }
     const switchingMode = this.prepareModeFocus(this.closedMode);
     this.catalogPicker.suppressControlEvents = switchingMode;
     if (
@@ -444,15 +458,32 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<
     }
   }
 
-  /** The candidate the standalone preview button acts on: the active option while open, else the
-   *  committed value. */
+  /** Browsing samples never moves the listbox cursor onto a disabled option. */
   private get previewCandidateId(): string {
-    if (this.open && this.activeIndex >= 0) {
-      const rows = this.closedMode ? this.effectiveEntries : this.filteredEntries;
-      return rows[this.activeIndex]?.id ?? this.value;
-    }
-    return this.value;
+    if (!this.open) return this.value;
+    const rows = this.closedMode ? this.effectiveEntries : this.filteredEntries;
+    return this.browsedPreviewId || rows[this.activeIndex]?.id || this.value ||
+      rows.find(row => row.disabled && optionalText(row.previewUrl))?.id || '';
   }
+
+  private onPreviewKeyDown = (event: KeyboardEvent): void => {
+    if (!this.open || !this.previewAvailable || shouldIgnoreNavigationKey(event) || event.shiftKey) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const rows = this.closedMode ? this.effectiveEntries : this.filteredEntries;
+    const candidate = this.previewCandidateId;
+    const primary = rows[this.activeIndex]?.id || this.value;
+    const targets = rows.filter(row => row.id === primary || optionalText(row.previewUrl));
+    if (!targets.length) return;
+    event.preventDefault();
+    const index = targets.findIndex(row => row.id === candidate);
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    const next = index < 0 ? (step > 0 ? 0 : targets.length - 1) : (index + step + targets.length) % targets.length;
+    const id = targets[next]!.id;
+    if (id === candidate) return;
+    this.browsedPreviewId = id;
+    this.announcements.announcePolite(this.localize('voicePickerPreview', undefined, { name: this.labelFor(id) || id }));
+    this.stopInternalPreview();
+  };
 
   /** Whether a preview may start now: connected, enabled and with previews rendered. */
   private get previewAvailable(): boolean {
@@ -613,7 +644,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<
   }
 
   protected override optionGuardDeps(): readonly unknown[] {
-    return [this.withoutPreview, this.previewingId];
+    return [this.withoutPreview, this.previewingId, this.browsedPreviewId];
   }
 
   protected override wrapControlSurface(control: TemplateResult): TemplateResult {
@@ -636,6 +667,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<
         aria-selected=${selected ? 'true' : 'false'}
         aria-disabled=${entry.disabled === true ? 'true' : nothing}
         ?data-active=${id === activeId}
+        ?data-browsed-preview=${entry.id === this.browsedPreviewId}
       >
         ${icon ? html`<span part="option-icon" aria-hidden="true" inert>${icon}</span>` : nothing}
         <span part="option-label">
@@ -667,6 +699,8 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<
         ?data-playing=${playing}
         aria-label=${this.previewButtonLabel}
         ?disabled=${this.effectiveDisabled || !candidate}
+        aria-keyshortcuts=${this.open ? 'ArrowUp ArrowDown' : nothing}
+        @keydown=${this.onPreviewKeyDown}
         @click=${this.onPreviewButtonClick}
         @focus=${this.onControlFocus}
         @blur=${this.onControlBlur}

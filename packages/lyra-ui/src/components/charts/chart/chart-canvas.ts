@@ -6,7 +6,7 @@ import type { ChartJsModule } from './chart-core-loader.js';
 import type { DataLabelsPlugin, AnnotationPlugin } from './chart-feature-loader.js';
 import { callerFormatterText } from '../../../internal/caller-format.js';
 import { finiteAdd } from '../../../internal/numbers.js';
-import { CHART_BAND_LOWER_KEY } from './chart-band.js';
+import { CHART_BAND_LOWER_KEY, chartBandLowerValues } from './chart-band.js';
 import { MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import type { ChartThemeColors as ThemeColors } from './chart-colors.js';
 import { resolveRawDatasetColors } from './chart-raw-dataset-colors.js';
@@ -124,9 +124,9 @@ export class ChartCanvas {
         visualIndex < visualDatasetCount;
         visualIndex += 1
       ) {
-        const dataset = datasets[sourceDatasetIndex(visualIndex)];
+        const dataset = datasets[sourceDatasetIndex(visualIndex)]!;
         const axis = chartDatasetAxis(dataset);
-        if (!model.view.stacked(axis)) continue;
+        if (!model.view.stacked(axis) || chartBandLowerValues.has(dataset)) continue;
         let byGroup = topDatasetIndexByGroup.get(axis);
         if (!byGroup) {
           byGroup = new Map();
@@ -387,14 +387,15 @@ export class ChartCanvas {
     let tooltipIndexAxis = model.effectiveIndexAxis();
     const palette = paint.seriesPalette();
     const chartStyle = paint.chartStyleOptions(palette);
-    const rawDataEscapeHatch = model.hasExplicitConfigData();
-    // Raw config.data disables the default pie and doughnut tooltip.
+    const rawData = model.hasExplicitConfigData();
+    const rawDatasets = model.hasExplicitConfigDatasets();
+    // Raw config.data.datasets disables the default pie and doughnut tooltip.
     const prepared = model.prepared;
     // Prepared data carries no bands.
     const wantsTooltipLabelCallback =
       !!(host.formatter || host.valueFormatter || host.y2ValueFormatter) ||
-      (!prepared && !rawDataEscapeHatch && host.datasets.some(series => series.type === 'band')) ||
-      ((effectiveType === 'pie' || effectiveType === 'doughnut') && !rawDataEscapeHatch);
+      (!prepared && !rawDatasets && host.datasets.some(series => series.type === 'band')) ||
+      ((effectiveType === 'pie' || effectiveType === 'doughnut') && !rawDatasets);
     const labels = prepared ? model.effectiveData().labels : model.canonicalLabels();
     const inputSeries: readonly LyraChartSeries[] = prepared ? prepared.series.map(series => ({ label: series.label, data: series.values })) : host.datasets;
     let visualRows: readonly number[] | undefined;
@@ -408,8 +409,8 @@ export class ChartCanvas {
     const generated: RuntimeChartConfiguration = {
       type: effectiveType,
       data: {
-        labels: !rawDataEscapeHatch && visualRows ? visualRows.map((index) => labels[index] ?? '') : [...labels],
-        datasets: !rawDataEscapeHatch && visualSeries
+        labels: !rawData && visualRows ? visualRows.map((index) => labels[index] ?? '') : [...labels],
+        datasets: !rawDatasets && visualSeries
           ? visualSeries.map((sourceIndex) =>
               paint.seriesToDataset(
                 inputSeries[sourceIndex]!,
@@ -421,7 +422,7 @@ export class ChartCanvas {
               )
             )
           : inputSeries.map((s, i) =>
-              paint.seriesToDataset(s, i, palette, effectiveType, chartStyle, rawDataEscapeHatch ? undefined : visualRows)
+              paint.seriesToDataset(s, i, palette, effectiveType, chartStyle, rawDatasets ? undefined : visualRows)
             ),
       },
       // Register labels locally so they cannot draw on other charts.
@@ -446,6 +447,8 @@ export class ChartCanvas {
         interaction: { intersect: false, mode: effectiveType === 'scatter' || effectiveType === 'bubble' ? 'nearest' : 'index', },
         onClick: (event: unknown, _elements: unknown, chart: RuntimeChart) => {
           if (prepared !== model.prepared) return;
+          // New data that waits for its draw is not what the user clicked.
+          if (!prepared && !model.spatialActive && model.drawnData && model.drawnData !== model.effectiveData()) return;
           this.interaction.handlePointClick(event, chart);
         },
         plugins: {
@@ -526,7 +529,7 @@ export class ChartCanvas {
                   onZoomComplete: (context?: { chart: RuntimeChart & { scales?: Partial<Record<'x' | 'y', { min: number; max: number; type: string }>> } }) => {
                     if (this.layout.suppressZoomComplete || (context && (context.chart !== host.chart || !host.isConnected ||
                         model.visualRows !== visualRows || model.dataTableSample() !== sample))) return;
-                    const rangeAxis = model.zoomMode === 'y' ? 'y' : 'x';
+                    const rangeAxis = model.zoomRangeAxis;
                     const x = context?.chart.scales?.[rangeAxis];
                     this.layout.zoomed = true;
                     if (!x || !Number.isFinite(x.min) || !Number.isFinite(x.max)) {
@@ -541,7 +544,7 @@ export class ChartCanvas {
                       };
                       const range = { startIndex: at(x.min), endIndex: at(x.max) };
                       const full = range.startIndex === 0 && range.endIndex === sample.rowCount - 1;
-                      if (sources && rangeAxis === 'x') this.layout.setCategoryWindow(full ? undefined : range);
+                      if (sources) this.layout.setCategoryWindow(full ? undefined : range);
                       this.layout.zoomed = !full || (model.zoomMode === 'xy' && !!context?.chart.getZoomedScaleBounds?.()['y']);
                       this.layout.notify({ zoomed: this.layout.zoomed, range });
                     } else {
@@ -549,8 +552,8 @@ export class ChartCanvas {
                     }
                   },
                 },
-                limits: { ...(model.zoomMode.includes('x') ? { x: sample.window ? { min: 0, max: sample.window.rows.length - 1 } : { min: 'original', max: 'original' } } : {}),
-                  ...(model.zoomMode.includes('y') ? { y: { min: 'original', max: 'original' } } : {}) },
+                limits: Object.fromEntries((['x', 'y'] as const).filter(axis => model.zoomMode.includes(axis)).map(axis => [axis,
+                  sample.window && axis === model.zoomRangeAxis ? { min: 0, max: sample.window.rows.length - 1 } : { min: 'original', max: 'original' }])),
               }
             : undefined,
           datalabels: this.datalabelsOptions(theme, effectiveType),
@@ -591,13 +594,13 @@ export class ChartCanvas {
 
     const merged = deepMerge(generated, effectiveConfig);
     if (generated.options['animation'] === false) merged.options['animation'] = false;
-    if (rawDataEscapeHatch && (visualRows || visualSeries)) {
+    if (rawData && (visualRows || visualSeries)) {
       const sourceDatasets = merged.data.datasets;
       const sourceLabels = merged.data.labels;
       merged.data = {
         ...merged.data,
         labels: visualRows ? visualRows.map(index => sourceLabels[index] ?? '') : sourceLabels,
-        datasets: (visualSeries ?? sourceDatasets.map((_dataset, index) => index)).map(index => {
+        datasets: !rawDatasets ? sourceDatasets : (visualSeries ?? sourceDatasets.map((_dataset, index) => index)).map(index => {
           const dataset = sourceDatasets[index]!;
           const values = chartDatasetPeerValues(dataset);
           const sampled = { ...dataset, data: visualRows ? visualRows.map(row => values[row] ?? null) : [...values] };

@@ -433,16 +433,17 @@ export class ChartSurface {
     const datumMode = host.legendMode !== 'dataset' && model.isSliceChart();
     if (!sample.semanticSeries.length ||
       (datumMode && (!sample.semanticRows.length || chartDatasetValue(effective.datasets[0], 'legend') === false))) return nothing;
-    let palette = this.paint.seriesPalette();
-    if (datumMode) {
-      const computed = this.paint.computedStyle();
-      const rawFills = Array.from({ length: Math.min(6, palette.length) }, (_, index) =>
-        computed.getPropertyValue(`--fill-color-${index + 1}`).trim(),
-      );
-      palette = palette.map((fallback, index) =>
-        index < 6 ? this.paint.canvasTokens.resolveProperty(`--fill-color-${index + 1}`, rawFills[index]!, fallback) : fallback,
-      );
-    }
+    const seriesPalette = this.paint.seriesPalette();
+    // The plot paints spatial series and raw configuration datasets without the public color properties.
+    const themed = datumMode || (!model.spatialActive && !model.hasExplicitConfigDatasets());
+    const fills = themed ? this.paint.seriesHookColors('--fill-color', seriesPalette) : seriesPalette;
+    let borders: string[] | undefined;
+    const paletteOf = (dataset: LyraChartDatasetConfiguration, band: boolean): string[] => {
+      const type = chartDatasetValue(dataset, 'type') ?? model.type();
+      return themed && !datumMode && !band && (type === 'line' || type === 'radar')
+        ? borders ??= this.paint.seriesHookColors('--border-color', seriesPalette)
+        : fills;
+    };
     const forcedColors = forcedColorsActive(this.paint.ownerWindow);
     const hiddenDatums = new Set(model.hiddenDatumIndexes(sample.rowCount));
     const needValues = !model.spatialActive && host.legendDisplay !== 'label' &&
@@ -515,7 +516,7 @@ export class ChartSurface {
           const swatchColor = this.legendColor(
             dataset,
             datasetIndex,
-            palette,
+            paletteOf(dataset, band),
             datumMode ? index : undefined,
             colorCache,
           );

@@ -155,9 +155,10 @@ export const HugeCanvasViewportFloor: Story = {
     docs: {
       description: {
         story:
-          'Node bounds far larger than the visible viewport. The viewport rectangle is floored at ' +
-          '--lr-flow-minimap-viewport-min-size so it stays a usable drag target; the second map ' +
-          'opts out with 0 and shows the raw, near-invisible ratio.',
+          'Node bounds far larger than the visible viewport. Both maps paint the ' +
+          'viewport rectangle at its true, near-invisible size. In the first, its transparent drag target ' +
+          'is floored at --lr-flow-minimap-viewport-min-size; the second opts out with 0. Tab to each map ' +
+          'to see the target.',
       },
     },
   },

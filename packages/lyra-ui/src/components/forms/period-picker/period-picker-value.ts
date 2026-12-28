@@ -121,7 +121,7 @@ function periodFromBody(
     return freeze('custom', isoDayFromNumber(Math.min(a, b)), isoDayFromNumber(Math.max(a, b)));
   }
   // A coarser granularity reads the period containing a finer date; a week range keeps its start.
-  if (second !== undefined && granularity !== 'week') return null;
+  if (second !== undefined && (granularity !== 'week' || isoDayNumber(second) === undefined)) return null;
   if (granularity === 'year') {
     const day = leadingDay(first);
     return day === undefined ? null : yearPeriod(Number(first.slice(0, 4)));
@@ -190,13 +190,14 @@ export function formatPeriodValue(period: LyraPeriod | null): string {
  */
 export function normalizePeriod(value: unknown, firstDayOfWeek = 0): LyraPeriod | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { granularity, start, end } = value as Partial<Record<keyof LyraPeriod, unknown>>;
+  const { granularity: name, start, end } = value as Partial<Record<keyof LyraPeriod, unknown>>;
+  const granularity = typeof name === 'string' ? granularityAlias(name) : undefined;
   if (granularity === 'all') return ALL;
-  if (typeof granularity !== 'string' || typeof start !== 'string') return null;
+  if (!granularity || typeof start !== 'string') return null;
   if (granularity === 'custom') {
     return typeof end === 'string' ? parsePeriodValue(`custom:${start}/${end}`, firstDayOfWeek) : null;
   }
-  return granularityAlias(granularity) ? parsePeriodValue(`${granularity}:${start}`, firstDayOfWeek) : null;
+  return parsePeriodValue(`${granularity}:${start}`, firstDayOfWeek);
 }
 
 /** @internal Inclusive length of a period in days, or `undefined` for an open or `null` period. */

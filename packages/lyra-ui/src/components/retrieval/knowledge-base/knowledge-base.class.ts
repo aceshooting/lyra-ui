@@ -1,7 +1,7 @@
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { readOwnSourceField, SourcePageController } from '../../../internal/source-page-controller.js';
+import { readOwnSourceField, sourceFailure, SourcePageController } from '../../../internal/source-page-controller.js';
 import { sourceCount } from '../../../internal/source-request-controller.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { collectionSupport, getCollectionDateTime } from '../../../internal/collection-snapshot.js';
@@ -35,7 +35,7 @@ import { styles } from './knowledge-base.styles.js';
 import type { LyraTableEventMap, TableColumn } from '../../data/table/table.class.js';
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
 import type { LyraMenu, MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_knowledgeBaseActionsColumn, LYRA_DEFAULT_knowledgeBaseCreateSource, LYRA_DEFAULT_knowledgeBaseDeleteAction, LYRA_DEFAULT_knowledgeBaseDocumentCount, LYRA_DEFAULT_knowledgeBaseEmptyDescription, LYRA_DEFAULT_knowledgeBaseEmptyHeading, LYRA_DEFAULT_knowledgeBaseHeading, LYRA_DEFAULT_knowledgeBaseHealthColumn, LYRA_DEFAULT_knowledgeBaseHealthDegraded, LYRA_DEFAULT_knowledgeBaseHealthFailed, LYRA_DEFAULT_knowledgeBaseHealthHealthy, LYRA_DEFAULT_knowledgeBaseHealthUnknown, LYRA_DEFAULT_knowledgeBaseNameColumn, LYRA_DEFAULT_knowledgeBaseNeedsAttention, LYRA_DEFAULT_knowledgeBaseNeverSynced, LYRA_DEFAULT_knowledgeBasePauseAction, LYRA_DEFAULT_knowledgeBasePermissionColumn, LYRA_DEFAULT_knowledgeBasePermissionEditor, LYRA_DEFAULT_knowledgeBasePermissionOwner, LYRA_DEFAULT_knowledgeBasePermissionRestricted, LYRA_DEFAULT_knowledgeBasePermissionViewer, LYRA_DEFAULT_knowledgeBaseRowActionsLabel, LYRA_DEFAULT_knowledgeBaseSyncAction, LYRA_DEFAULT_knowledgeBaseSyncColumn, LYRA_DEFAULT_knowledgeBaseSyncError, LYRA_DEFAULT_knowledgeBaseSyncIdle, LYRA_DEFAULT_knowledgeBaseSyncPaused, LYRA_DEFAULT_knowledgeBaseSyncSynced, LYRA_DEFAULT_knowledgeBaseSyncSyncing, LYRA_DEFAULT_knowledgeBaseSyncedSources, LYRA_DEFAULT_knowledgeBaseSyncingSources, LYRA_DEFAULT_knowledgeBaseTotalSources, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
@@ -425,6 +425,9 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       if (summary.total !== result.total || summary.synced > summary.total || summary.syncing > summary.total || summary.attention > summary.total || summary.synced + summary.syncing > summary.total) throw new TypeError('Invalid source summary');
       const page = lifecycleCounts(result.rows, record => record.value);
       if (page.synced > summary.synced || page.syncing > summary.syncing || page.attention > summary.attention) throw new TypeError('Inconsistent source summary');
+      // What the page does not show must fit into the rows that it does not show.
+      const unseen = summary.total - result.rows.length;
+      if (summary.synced - page.synced + summary.syncing - page.syncing > unseen || summary.attention - page.attention > unseen) throw new TypeError('Impossible source summary');
     },
     onChange: () => { this.syncSourceSnapshot(); this.requestUpdate('sourceStateVersion', null); },
   });
@@ -508,7 +511,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       void this.loadSourcePage(version, Object.freeze({ sortKey: this.sourceSortKey, sortDir: this.sourceSortDir }), page, size);
     } catch (error) {
       // A reconnect or adoption has no pending update of its own, so the failure schedules one.
-      if (current()) { this.sourceVersion++; this.sourceRows = []; this.sourceResult = undefined; this.sourceFailure = error; this.closeActionMenus(); this.sourcePages.bind(undefined); this.requestUpdate('sourceStateVersion', null); }
+      if (current()) { this.sourceVersion++; this.sourceRows = []; this.sourceResult = undefined; this.sourceFailure = sourceFailure(error); this.closeActionMenus(); this.sourcePages.bind(undefined); this.requestUpdate('sourceStateVersion', null); }
     } finally {
       this.sourceSyncing = false;
       if (this.sourceResync) { this.sourceResync = false; this.syncSource(); }
@@ -534,7 +537,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
    *  names the complete component. Omitted falls back to a localized default. An explicitly
    *  empty `label` keeps the visible heading empty, but the nested table still receives the
    *  localized default as its accessible name so the grid is never left unnamed. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Semantic level of the heading; `none` keeps the visible text without heading semantics. */
   @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') }) headingLevel: LyraHeadingLevel = '3';
@@ -554,7 +557,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
 
   /** Failed-load heading override, forwarded to the nested table. Omitted localizes the table's
    *  own `tableLoadFailed` default. */
-  @property({ attribute: 'error-heading' }) errorHeading?: string;
+  @property({ attribute: 'error-heading', converter: optionalStringConverter }) errorHeading?: string;
 
   /** Failed-load supporting copy, forwarded to the nested table. */
   @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
@@ -588,7 +591,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   private sourcesCache?: { source: unknown; value: KnowledgeSource[] };
 
   private get normalizedSources(): KnowledgeSource[] {
-    if (this.sourcesCache?.source !== this.sources)
+    if (!this.sourcesCache || this.sourcesCache.source !== this.sources)
       this.sourcesCache = {
         source: this.sources,
         value: firstByRetrievalIdentity(

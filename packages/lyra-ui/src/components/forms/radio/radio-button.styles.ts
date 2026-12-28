@@ -196,7 +196,8 @@ const buttonChromeStyles = css`
       border-width: var(--lr-border-width-medium);
       border-color: LinkText;
     }
-    /* Disabled segments, checked or not, read in the system's disabled colour, never Highlight. */
+    /* Disabled segments, checked or not, read in the system's disabled colour, never Highlight; a
+       double edge marks the checked one. */
     :host(:disabled) [part~="button"],
     [part~="button"][part~="disabled"] {
       opacity: 1;
@@ -205,11 +206,9 @@ const buttonChromeStyles = css`
     }
     :host(:disabled) [part~="button"][part~="checked"],
     [part~="button"][part~="checked"][part~="disabled"] {
-      forced-color-adjust: none;
-      opacity: 1;
-      background: GrayText;
-      border-color: GrayText;
-      color: Canvas;
+      background: Canvas;
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
 `;

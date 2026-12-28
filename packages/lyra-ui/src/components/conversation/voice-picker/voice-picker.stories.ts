@@ -55,13 +55,14 @@ export const Default: Story = {
 /** A catalog row can be marked `disabled`, rendering it non-actionable: no selection by click or
  *  keyboard, and arrow-key/Home/End navigation steps past it instead of landing on it. Its own
  *  preview icon stays independently clickable, since previewing a voice is a separate affordance
- *  from selecting it. */
+ *  from selecting it. Open the list, Tab to the preview button and use ArrowUp or ArrowDown
+ *  to browse samples, including Legacy voice. */
 export const DisabledOption: Story = {
   render: () => html`
     <lr-voice-picker
       provider="elevenlabs"
       label="Voice"
-      .catalog=${[...catalog.slice(0, 2), { id: 'legacy', label: 'Legacy voice (retired)', disabled: true }]}
+      .catalog=${[...catalog.slice(0, 2), { id: 'legacy', label: 'Legacy voice (retired)', disabled: true, previewUrl: 'https://example.com/legacy.mp3' }]}
     ></lr-voice-picker>
   `,
 };
@@ -158,7 +159,7 @@ export const NoPreview: Story = {
   render: () => html`<lr-voice-picker label="Voice" .catalog=${catalog} without-preview></lr-voice-picker>`,
 };
 
-/** All six shared size tiers. Compact fields retain a 40px preview-action hit area; large tiers
+/** All six shared size tiers. Compact fields keep the preview action at `--lr-icon-button-size`; large tiers
  *  grow that action with the field. */
 export const Sizes: Story = {
   render: () => html`

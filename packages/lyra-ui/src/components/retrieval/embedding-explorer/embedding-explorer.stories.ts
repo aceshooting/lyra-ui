@@ -101,7 +101,7 @@ export const SpatialSource: Story = {
     bounds: { minX: 0, maxX: 999999, minY: 0, maxY: 1 },
     query: () => ({ matchedCount: 1000000,
       bins: [{ bounds: { minX: 0, maxX: 999999, minY: 0, maxY: 1 }, count: 1000000 }],
-      points: [{ id: '0', sourceIndex: 0, x: 0, y: 0, label: 'First observation' }],
+      points: [{ id: '0', sourceIndex: 0, x: 0, y: 0, label: 'Observation 0' }],
     }),
     getPoint: (id: string) => {
       const index = Number(id);

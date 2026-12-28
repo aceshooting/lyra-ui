@@ -34,8 +34,8 @@ export interface LyraAvatarEventMap {
  *
  * @customElement lr-avatar
  * @event lr-error - The image failed to load. `detail: { image }` carries the URL that failed, so
- *   a consumer can retry or report it; the avatar itself has already fallen back to the `icon`
- *   slot or the initials by the time this fires. Never fires when no `image` is set.
+ *   a consumer can retry or report it; the avatar itself falls back to the `icon` slot or
+ *   the initials in the update after this event. Never fires when no `image` is set.
  * @slot icon - A fallback glyph shown only when there is no loadable `image` — the same role
  *   `wa-avatar`'s `icon` slot fills, i.e. a stand-in for the
  *   `initials` text rather than an override of the photo. Also decorative (`aria-hidden`), so set

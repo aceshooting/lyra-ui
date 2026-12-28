@@ -26,12 +26,12 @@ import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
 import { RovingListController } from '../../../internal/roving-list-controller.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_evaluationDashboardLabel, LYRA_DEFAULT_evaluationDashboardMetricUnavailable, LYRA_DEFAULT_evaluationDashboardNoRuns, LYRA_DEFAULT_evaluationDashboardRunsLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_noData, LYRA_DEFAULT_ragEvalDashboardRunsLimit, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_noData, LYRA_DEFAULT_radialBarSegment, LYRA_DEFAULT_ragEvalDashboardRunsLimit, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type EvaluationMetricFormat = 'number' | 'percent' | 'milliseconds' | 'currency';
@@ -118,6 +118,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
     evaluationDashboardNoRuns: LYRA_DEFAULT_evaluationDashboardNoRuns,
     evaluationDashboardRunsLabel: LYRA_DEFAULT_evaluationDashboardRunsLabel,
     noData: LYRA_DEFAULT_noData,
+    radialBarSegment: LYRA_DEFAULT_radialBarSegment,
     ragEvalDashboardRunsLimit: LYRA_DEFAULT_ragEvalDashboardRunsLimit,
     statusError: LYRA_DEFAULT_statusError,
     statusRunning: LYRA_DEFAULT_statusRunning,
@@ -172,7 +173,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
   /** Accessible/visible heading override. Optional. Omitting it localizes the default
    *  `evaluationDashboardLabel` message; an explicit empty string renders no visible/accessible
    *  label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Level of the visible heading, with the run history heading one level below it: `'1'`-`'6'`, or
    *  `'none'` for no heading semantics. */
   @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
@@ -305,8 +306,14 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
             ><lr-stat .strings=${this.strings} frame="plain" .label=${metric.label} .value=${value}></lr-stat></button>`;
           })}</div>`
         : nothing}
-      ${allMetrics.length > MAX_RENDERED_METRICS
-        ? html`<p part="metrics-limit" role="note">${this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(MAX_RENDERED_METRICS) })}</p>`
+      ${allMetrics.length > metrics.length
+        ? html`<p part="metrics-limit" role="note">${metrics === baseMetrics
+          ? this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(metrics.length) })
+          : this.localize('radialBarSegment', undefined, {
+            label: label || this.localize('evaluationDashboardLabel'),
+            value: this.formatLocaleNumber(metrics.length),
+            max: this.formatLocaleNumber(allMetrics.length),
+          })}</p>`
         : nothing}
       ${this.metricId && active?.id !== this.metricId ? html`<p part="metric-unavailable" role="note">${this.localize('evaluationDashboardMetricUnavailable', undefined, { metric: this.metricId })}</p>` : nothing}
       ${!this.withoutChart && active && runs.length

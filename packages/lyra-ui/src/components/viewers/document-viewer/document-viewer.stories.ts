@@ -5,6 +5,7 @@ import { html } from "lit";
 import "../../lr-document-viewer.js";
 import { createDocumentRendererRegistry } from "./registry.js";
 import type { LyraDocumentRendererPayload } from "./registry.js";
+import type { LyraDocumentViewerEventMap } from './document-viewer.class.js';
 import "../../lr-pdf-viewer.js";
 import "../../lr-av-player.js";
 import "../../lr-citation-badge.js";
@@ -129,14 +130,15 @@ export const WithoutDownload: Story = {
     docs: {
       description: {
         story:
-          'Set `without-download` where readers may look at a document but the page offers no copy of it. It hides a control and protects nothing: the browser has already received the file.',
+          'Set `without-download` where readers may look at a document but the page offers no copy of it. It hides a control and protects nothing: the browser has already received the file. The first viewer shows the action, the second hides it.',
       },
     },
   },
-  render: () => html`
-    <lr-document-viewer inline without-download name="response.json" mime-type="application/json"
-      src=${textDataUrl}></lr-document-viewer>
-  `,
+  // A `data:` URL never offers a download, so this story uses a served file.
+  render: () => html`${[false, true].map((withoutDownload) => html`
+    <lr-document-viewer inline ?without-download=${withoutDownload} name="llms.txt" mime-type="text/plain"
+      src="llms.txt"></lr-document-viewer>
+  `)}`,
 };
 
 export const RegisteredRenderer: Story = {
@@ -186,6 +188,14 @@ const AV_PAYLOAD: LyraDocumentRendererPayload = {
   ],
 };
 
+function showLoadedMedia(event: LyraDocumentViewerEventMap['lr-load']): void {
+  const { detail } = event;
+  const output = (event.currentTarget as HTMLElement).nextElementSibling;
+  if (!detail || !output) return;
+  if ('format' in detail) output.textContent = detail.format;
+  if ('kind' in detail) output.textContent = `${detail.kind} (${detail.duration} s)`;
+}
+
 export const AudioVideoPayload: Story = {
   name: "Renderer-specific AV payload",
   parameters: {
@@ -203,7 +213,9 @@ export const AudioVideoPayload: Story = {
       mime-type="text/plain"
       src="/ignored.txt"
       .payload=${AV_PAYLOAD}
+      @lr-load=${showLoadedMedia}
     ></lr-document-viewer>
+    <output></output>
   `,
 };
 
@@ -358,7 +370,10 @@ export const CitationToDocument: Story = {
       },
     },
   },
-  render: () => {
+  loaders: [async () => ({
+    workerUrl: (await import('pdfjs-dist/build/pdf.worker.min.mjs?worker&url')).default,
+  })],
+  render: (_args, context) => {
     const onActivate = (e: Event) => {
       const detail = (e as CustomEvent<CitationActivateDetail>).detail;
       const source = CITATION_SOURCES[detail.sourceId];
@@ -402,6 +417,7 @@ export const CitationToDocument: Story = {
       </p>
       <lr-document-viewer
         id="citation-recipe-dv"
+        worker-src=${context.loaded['workerUrl']}
         @lr-anchor-result=${onAnchorResult}
       ></lr-document-viewer>
     `;

@@ -77,6 +77,14 @@ for (const [name, template, chevron] of [
   });
 }
 
+it('a served item in a card in the label of another item stays in the card', async () => {
+  await import(`/dist/components/${'lr-card'}.js`);
+  const item = await ssrFixture<Item>(html`<lr-tree-item>Outer <lr-card><lr-tree-item id="carded">Inside</lr-tree-item></lr-card></lr-tree-item>`);
+  const carded = item.querySelector('#carded')!;
+  expect(carded.getAttribute('slot')).to.equal(null);
+  expect(carded.getClientRects().length).to.be.greaterThan(0);
+});
+
 // No script runs in this document: what it shows is what a visitor sees before hydration.
 describe('a served tree before its script runs', () => {
   for (const expanded of [false, true]) {

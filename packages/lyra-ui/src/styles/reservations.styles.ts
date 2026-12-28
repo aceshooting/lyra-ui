@@ -23,7 +23,6 @@ export const reservationStyles: CSSResult = css`
 
   @layer lr-reservations {
     :where(
-      [class*='lr-'],
       lr-chart, lr-line-chart, lr-bar-chart, lr-scatter-chart, lr-pie-chart, lr-doughnut-chart,
       lr-radar-chart, lr-polar-area-chart, lr-bubble-chart, lr-histogram, lr-histogram-core,
       lr-box-plot, lr-lite-chart, lr-map, lr-heatmap, lr-flow-canvas, lr-graph,

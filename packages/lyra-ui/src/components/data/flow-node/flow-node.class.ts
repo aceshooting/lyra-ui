@@ -177,7 +177,8 @@ export class LyraFlowNode extends LyraElement {
   private _size?: LyraSize;
   /** Density on the library's one size ladder, in either spelling — `2xs`/`xs`/`s`/`m`/`l`/`xl`,
    *  or `small`/`medium`/`large`. `s` and the steps below it select the compact density: tighter
-   *  card padding and row gap, including the header's own icon-to-heading gap, for the dense
+   *  card padding and header icon-to-heading gap (the row gap has its own token,
+   *  `--lr-flow-node-compact-gap`, and keeps the regular default), for the dense
    *  canvases and palette previews these cards usually render in. `m` and the steps above it keep
    *  the full card padding. Purely a density knob: the border, background and shadow stay, as do
    *  the `selected` and `status="running"` treatments. Opt-in: with no size the card renders at the default density. Unsupported values normalize to the omitted state and remove the

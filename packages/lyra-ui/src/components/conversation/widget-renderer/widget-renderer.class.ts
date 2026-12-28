@@ -345,7 +345,7 @@ export interface LyraWidgetRendererEventMap {
  * hydration. Primitive mapped props remain property-only by contract: the server emits the stable
  * element/child shell, then hydration assigns props without converting them into attributes. Lit's
  * keyed reconciliation reuses the mapped element so focus, scroll position, and internal state
- * survive a streamed document update. Unchanged properties and event subscriptions are retained across binding updates.
+ * survive a streamed document update while its parent, element type and key stay the same. Unchanged properties and event subscriptions are retained across binding updates.
  *
  * The version-two `document` is the sole tree source. An allowlisted prop value shaped as
  * `{ $bind: '/json/pointer', fallback?: primitive }` reads from the explicit `bindingState`

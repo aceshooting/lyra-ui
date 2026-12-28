@@ -12,6 +12,18 @@ export interface Graph2dActionsOptions {
   emitEdgeHover(phase: 'enter' | 'leave', detail: EdgeDetail): void;
 }
 
+/** The painted element of an SVG item; its hit area is the element right before it. */
+function paintedPart(e: MouseEvent): Element {
+  const element = e.currentTarget as Element;
+  return element.hasAttribute('data-hit-area') ? element.nextElementSibling ?? element : element;
+}
+
+/** Whether the pointer only crosses between the painted element and its own hit area. */
+function staysOnItem(painted: Element, e: MouseEvent): boolean {
+  return e.relatedTarget !== null &&
+    (e.relatedTarget === painted || e.relatedTarget === painted.previousElementSibling);
+}
+
 /** Lazily loaded 2D hover state and roving keyboard navigation. */
 export class Graph2dActions {
   readonly #host: GraphHost;
@@ -49,14 +61,17 @@ export class Graph2dActions {
 
   onNodeEnter(node: SimNode, e: MouseEvent): void {
     if (this.#viewport.isDragging || this.#viewport.isPanning || this.#viewport.isCameraTweening) return;
-    (e.currentTarget as SVGElement).setAttribute('data-hovered', '');
+    const painted = paintedPart(e);
+    if (staysOnItem(painted, e) && this.svgHoverNodeId === node.id) return;
+    painted.setAttribute('data-hovered', '');
     this.svgHoverNodeId = node.id;
     this.#messages.emit('lr-node-enter', { nodeId: node.id });
   }
 
   onNodeLeave(node: SimNode, e: MouseEvent): void {
-    if (this.svgHoverNodeId !== node.id) return;
-    (e.currentTarget as SVGElement).removeAttribute('data-hovered');
+    const painted = paintedPart(e);
+    if (this.svgHoverNodeId !== node.id || staysOnItem(painted, e)) return;
+    painted.removeAttribute('data-hovered');
     this.svgHoverNodeId = undefined;
     this.#messages.emit('lr-node-leave', { nodeId: node.id });
   }
@@ -73,14 +88,16 @@ export class Graph2dActions {
 
   onLinkEnter(link: SimLink, e: MouseEvent): void {
     if (this.#viewport.isDragging || this.#viewport.isPanning || this.#viewport.isCameraTweening) return;
-    (e.currentTarget as SVGElement).setAttribute('data-hovered', '');
+    const painted = paintedPart(e);
+    if (staysOnItem(painted, e) && painted.hasAttribute('data-hovered')) return;
+    painted.setAttribute('data-hovered', '');
     this.#options.emitEdgeHover('enter', this.#options.linkHoverDetail(link));
   }
 
   onLinkLeave(link: SimLink, e: MouseEvent): void {
-    const element = e.currentTarget as SVGElement;
-    if (!element.hasAttribute('data-hovered')) return;
-    element.removeAttribute('data-hovered');
+    const painted = paintedPart(e);
+    if (!painted.hasAttribute('data-hovered') || staysOnItem(painted, e)) return;
+    painted.removeAttribute('data-hovered');
     this.#options.emitEdgeHover('leave', this.#options.linkHoverDetail(link));
   }
 

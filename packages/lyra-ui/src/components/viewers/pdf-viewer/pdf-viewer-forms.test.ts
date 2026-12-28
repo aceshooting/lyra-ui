@@ -94,6 +94,26 @@ describe('lr-pdf-viewer forms', () => {
     await expect(el).to.be.accessible();
   });
 
+  it('retries failed fields and links once when both are re-enabled on a mounted page', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer forms></lr-pdf-viewer>`);
+    await waitUntil(() => (el as unknown as { annotationRuntimeState: string }).annotationRuntimeState === 'ready');
+    let reads = 0;
+    await open(el, fakeDocument(async () => {
+      if (++reads === 1) throw new Error('read failed');
+      return [...widgets(), { subtype: 'Link', url: 'https://example.test/', rect: [10, 10, 20, 20] }];
+    }));
+    await waitUntil(() => rows(el)?.querySelector('[part="form-limit"]'));
+    el.links = 'off';
+    el.forms = false;
+    await el.updateComplete;
+    expect(reads).to.equal(1);
+    el.links = 'event';
+    el.forms = true;
+    await fields(el);
+    await waitUntil(() => rows(el)?.querySelector('[part="pdf-link"]'));
+    expect(reads).to.equal(2);
+  });
+
   it('paints the options of a drop-down field with the colours of its area', async () => {
     const area = await fixture<HTMLElement>(html`<div data-lr-theme-scope style="--lr-color-surface: rgb(10, 11, 12); --lr-color-text: rgb(240, 241, 242)">
       <lr-pdf-viewer forms></lr-pdf-viewer></div>`);

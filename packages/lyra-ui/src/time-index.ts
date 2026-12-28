@@ -36,8 +36,8 @@ export function createTimeIndex(timestamps: readonly number[]): TimeIndex {
     }
   } catch { throw new TimeIndexError('invalid-timestamps'); }
   Object.freeze(copy);
-  const location = (lowerIndex: number, upperIndex = lowerIndex, fraction = 0): TimeLocation => Object.freeze({
-    lowerIndex, upperIndex, fraction, nearestIndex: fraction <= 0.5 ? lowerIndex : upperIndex,
+  const location = (lowerIndex: number, upperIndex = lowerIndex, fraction = 0, nearestIndex = lowerIndex): TimeLocation => Object.freeze({
+    lowerIndex, upperIndex, fraction, nearestIndex,
   });
   const result: TimeIndex = Object.freeze({
     timestamps: copy, length: copy.length,
@@ -56,7 +56,9 @@ export function createTimeIndex(timestamps: readonly number[]): TimeIndex {
         if (copy[middle] === instant) return location(middle);
         if (copy[middle]! < instant) low = middle + 1; else high = middle - 1;
       }
-      return location(high, low, (instant - copy[high]!) / (copy[low]! - copy[high]!));
+      const before = instant - copy[high]!, after = copy[low]! - instant;
+      // The fraction can round to one half when the two distances still differ.
+      return location(high, low, before / (copy[low]! - copy[high]!), before <= after ? high : low);
     },
   });
   indexes.add(result);

@@ -166,9 +166,9 @@ export function sanitizeRichTextHtml(
   return { content: template.content, removed, degraded: false };
 }
 
-/** Serializes inert sanitized content back to markup (paste paths hand markup to the editor). */
+/** Consumes the inert sanitized fragment to return paste markup to the editor. */
 export function richTextFragmentHtml(content: DocumentFragment): string {
   const holder = content.ownerDocument.createElement('div');
-  holder.append(content.cloneNode(true));
+  holder.append(content);
   return holder.innerHTML;
 }

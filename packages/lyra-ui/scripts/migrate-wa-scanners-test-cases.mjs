@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blankComments } from './migration-lexer.mjs';
+import { blankComments, htmlCommentRanges } from './migration-lexer.mjs';
 import {
   buildMigrationContract,
   migrateText,
@@ -239,4 +239,28 @@ test('Lit attribute expressions stay intact across nested interpolations while d
     dynamicDefault.warnings.some((entry) => entry.warningCode === 'DYNAMIC_VALUE_REVIEW' && entry.upstreamMember === 'mode'),
     true,
   );
+});
+
+test('template comment ranges keep absolute positions and respect the end boundary', () => {
+  const text = 'xx<!--a-->aa<!--b-->';
+  assert.deepEqual(htmlCommentRanges(text, 2, 13), [[2, 10], [12, 13]]);
+  assert.deepEqual(htmlCommentRanges(text, 10, 12), []);
+  assert.deepEqual(htmlCommentRanges(text, 10), [[12, text.length]]);
+  assert.equal(blankComments('`x`;'.repeat(1000) + '`<!--y-->`;', 'ts'), '`x`;'.repeat(1000) + '`        `;');
+});
+
+test('unrelated CSS rules leave the next mapped selector and token eligible', () => {
+  const prefix = '.card { color: red; }\n'.repeat(1000);
+  const rule = 'wa-widget { color: var(--wa-old-color); }';
+  const result = migrateText(prefix + rule, contract, { file: 'card.css' });
+  assert.equal(result.content, prefix + 'lr-widget { color: var(--lr-new-color); }');
+});
+
+test('selector filtering retains case sensitivity and nonstandard inventory mappings', () => {
+  const options = { file: 'input.css' };
+  const upper = 'WA-WIDGET { color: red; }';
+  assert.equal(migrateText(upper, contract, options).content, upper);
+  const custom = { ...contract, mappings: new Map(contract.mappings) };
+  custom.mappings.set('x-widget', { ...contract.mappings.get('wa-widget'), upstreamTag: 'x-widget' });
+  assert.equal(migrateText('x-widget { color: red; }', custom, options).content, 'lr-widget { color: red; }');
 });

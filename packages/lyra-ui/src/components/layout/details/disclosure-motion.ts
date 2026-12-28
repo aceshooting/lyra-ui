@@ -2,7 +2,11 @@ import type { ReactiveElement } from 'lit';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 
-function isFiniteAnimation(animation: Animation): boolean {
+/** Whether time alone brings the animation to its end: not when it repeats forever, is paused, stands
+ *  still or follows a scroll position. */
+function finishesByItself(animation: Animation): boolean {
+  if (animation.playState === 'paused' || animation.playbackRate === 0) return false;
+  if (animation.timeline && 'source' in animation.timeline) return false;
   try {
     return animation.effect?.getComputedTiming().iterations !== Infinity;
   } catch {
@@ -13,6 +17,14 @@ function isFiniteAnimation(animation: Animation): boolean {
 /** Private rendered-motion coordinator shared by Details and Accordion Item. */
 export class DisclosureMotionController {
   private generation = 0;
+  /** Ends the wait of the running transition. */
+  private release?: () => void;
+
+  private abandon(): void {
+    this.generation += 1;
+    this.release?.();
+    setCustomState(this.internals, 'animating', false);
+  }
 
   constructor(
     private readonly host: ReactiveElement & HTMLElement,
@@ -26,20 +38,18 @@ export class DisclosureMotionController {
   cancelIfDetached(): void {
     const generation = this.generation;
     queueMicrotask(() => {
-      if (this.host.isConnected || this.generation !== generation) return;
-      this.generation += 1;
-      setCustomState(this.internals, 'animating', false);
+      if (!this.host.isConnected && this.generation === generation) this.abandon();
     });
   }
 
   /** Call on adoption: the transition belonged to the previous document. The disconnect reaction
    *  already sees the new document, so it cannot tell this move from a same-document one. */
   cancel(): void {
-    this.generation += 1;
-    setCustomState(this.internals, 'animating', false);
+    this.abandon();
   }
 
   async settle(afterRender?: () => void): Promise<boolean> {
+    this.release?.();
     const generation = ++this.generation;
     const document = this.host.ownerDocument;
     // A removed frame takes its window with it: no frame or animation there settles again, so
@@ -49,6 +59,7 @@ export class DisclosureMotionController {
     let onWindowGone = (): void => { windowGone = true; };
     const gone = new Promise<void>((resolve) => {
       onWindowGone = () => { windowGone = true; resolve(); };
+      this.release = resolve;
     });
     view?.addEventListener('pagehide', onWindowGone);
     // Moving to another document abandons the transition, even before the disconnect is seen.
@@ -67,10 +78,10 @@ export class DisclosureMotionController {
         await Promise.race([afterFrameOrHidden(this.host.ownerDocument), gone]);
         if (!current()) return false;
         const base = this.root().querySelector(this.animatedPartSelector);
-        // An infinite animation never finishes (a consumer can attach one through a public part),
-        // and a DOM without the Web Animations API has nothing to wait for.
+        // A consumer can attach an animation that never finishes through a public part, and a DOM
+        // without the Web Animations API has nothing to wait for.
         animations = typeof base?.getAnimations === 'function'
-          ? base.getAnimations({ subtree: true }).filter(isFiniteAnimation)
+          ? base.getAnimations({ subtree: true }).filter(finishesByItself)
           : [];
       }
       // A toggle listener can queue a detach cancellation even when there are no animations.

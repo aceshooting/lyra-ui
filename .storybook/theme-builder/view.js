@@ -101,7 +101,7 @@ export function mountThemeBuilder(host, options = {}) {
     state.raw = {};
     for (const name of Object.keys(state.errors)) if (name.startsWith('--')) delete state.errors[name];
   }
-  const isModified = () => draft.look.id !== 'lyra' || draft.runtime || Object.keys(model.overrides(draft)).length > 0 || draft.axes.mode !== 'light' || draft.axes.surface !== 'solid' || draft.axes.density !== 'comfortable' || draft.axes.accent !== null || draft.axes.accentBackground !== null || (draft.preferences.motion ?? 'system') !== 'system' || (draft.preferences.contrast ?? 'system') !== 'system';
+  const isModified = () => draft.look.id !== 'lyra' || draft.runtime || Boolean(draft.options) || Object.keys(model.overrides(draft)).length > 0 || draft.axes.mode !== 'light' || draft.axes.surface !== 'solid' || draft.axes.density !== 'comfortable' || draft.axes.accent !== null || draft.axes.accentBackground !== null || (draft.preferences.motion ?? 'system') !== 'system' || (draft.preferences.contrast ?? 'system') !== 'system';
   async function selectLocale(value, { restoreCurrent = false } = {}) {
     const revision = ++state.localeRevision; state.localeLoading = true; delete state.errors.locale; draw();
     try {
@@ -411,11 +411,12 @@ export function mountThemeBuilder(host, options = {}) {
       }}>${t(({ 'rendered brand button': 'renderedButton', 'focus / surface': 'focusSurface', 'glass / dynamic backdrop': 'dynamicGlass' })[row.name] ?? row.name)} · ${t(`state_${row.state}`)}</button></th><td><code>${row.foreground ?? '—'} / ${row.background ?? '—'}</code></td><td>${row.value === null ? '—' : number.format(row.value)}${row.threshold == null ? '' : ` / ${number.format(row.threshold)}`}</td><td>${t(row.result)}</td></tr>`)}</tbody></table></div>
       <p>${t('scaleHelp')}</p><p>${t('waiting')}</p><p>${t('diagnosticScope')}</p></section>`, target);
   }
+  const interactionEvents = ['pointerover', 'pointerout', 'pointerdown', 'pointerup', 'focusin', 'focusout'];
   const interaction = event => {
     if (!event.composedPath().some(node => node?.dataset?.preview)) return;
     clearTimeout(measurement); measurement = setTimeout(measure, event.type === 'pointerdown' ? 30 : 180);
   };
-  for (const type of ['pointerover', 'pointerdown', 'pointerup', 'focusin']) host.addEventListener(type, interaction);
+  for (const type of interactionEvents) host.addEventListener(type, interaction);
   media.forEach(query => query.addEventListener('change', schedule));
   const restored = restoreRecovery();
   draw(); applyPreview();
@@ -433,7 +434,7 @@ export function mountThemeBuilder(host, options = {}) {
     disposed = true; replayAnimation?.cancel(); replayAnimation = undefined; ++readRevision; ++state.localeRevision; cancelAnimationFrame(frame); clearTimeout(measurement);
     roots().forEach(root => { applyLyraStyleScope(root, null); applyLyraPreferences(root, null); });
     media.forEach(query => query.removeEventListener('change', schedule));
-    for (const type of ['pointerover', 'pointerdown', 'pointerup', 'focusin']) host.removeEventListener(type, interaction);
+    for (const type of interactionEvents) host.removeEventListener(type, interaction);
     recoveryRaw = undefined;
     render(nothing, host);
   } };

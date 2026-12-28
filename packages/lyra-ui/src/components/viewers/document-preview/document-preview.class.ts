@@ -42,6 +42,7 @@ import {
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { getLocalSourceBlob, localFileName, ViewerSourceController, ViewerSourceUrlNotAllowedError } from '../../../internal/viewer-source-controller.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import {
   snapshotLyraHighlightAnchorKind,
   snapshotLyraHighlights,
@@ -52,7 +53,7 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
 import { guard } from 'lit/directives/guard.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_download, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -268,7 +269,7 @@ export interface LyraDocumentPreviewEventMap {
  * @cssprop [--lr-document-preview-max-height=none] - Maximum body block size before the preview scrolls internally.
  * @cssprop [--lr-document-preview-font=var(--lr-font-mono)] - Font used for plain-text previews.
  * @cssprop [--lr-document-preview-download-link-hover-bg=color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] - Hover background of the generic download link.
- * @cssprop [--lr-document-preview-download-link-active-bg=color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background of the generic download link.
+ * @cssprop [--lr-document-preview-download-link-active-bg=color-mix(in oklab, var(--lr-document-preview-download-link-hover-bg, var(--lr-color-brand)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background of the generic download link.
  * @cssprop [--lr-document-preview-spin-duration=var(--lr-duration-ambient) var(--lr-easing-linear)] -
  *   Timing (duration and optional easing) of one indeterminate loading-ring turn.
  * @cssprop [--lr-document-preview-progress=0] - Unitless 0-100 completion of the determinate
@@ -337,7 +338,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   /** Alternative text for an image preview. When omitted, `filename` (or a
    * localized generic fallback) is used. Set this explicitly to an empty
    * string when the preview image is decorative. */
-  @property() alt?: string;
+  @property({ converter: optionalStringConverter }) alt?: string;
 
   /** Host-owned lifecycle state. `"converting"` shows the spinner regardless
    *  of `mime-type`/`src`; `"error"` shows `errorText` regardless of
@@ -354,7 +355,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   /** Shown (via `[part="error"]`) while `status="error"`. Caller-supplied text, not routed through
    *  `localize()` -- app/network data, not library copy. Unset shows the localized generic error;
    *  an explicit empty string shows none. */
-  @property({ attribute: 'error-text' }) errorText?: string;
+  @property({ attribute: 'error-text', converter: optionalStringConverter }) errorText?: string;
 
   /** A CSS length (e.g. `"24rem"`); once set, `[part="body"]` scrolls
    *  internally past this height instead of growing the page — same
@@ -371,8 +372,10 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
    * Property-only: this is a composition control rather than author-facing markup state. */
   @property({ attribute: false }) suppressDownload = false;
 
-  private _highlights: readonly LyraHighlight[] = snapshotLyraHighlights([]);
-  private highlightsSource?: readonly LyraHighlight[];
+  // Keeps the newest assignment when reading an older one runs a computed `id`.
+  private readonly highlightsStore = new SnapshotProperty<readonly LyraHighlight[]>(
+    snapshotLyraHighlights([]), snapshotLyraHighlights,
+  );
   private _regionHighlights: readonly ProjectedRegionHighlight[] = EMPTY_REGION_HIGHLIGHTS;
   /** Display-only region highlights over the image-format preview (see the class doc's format-
    * dispatch scope -- text/generic formats never render these). IDs are trimmed and must be
@@ -380,14 +383,11 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
    * At most 100 region highlights paint at once: the first ones in caller order, with the
    * `activeHighlightId` match always among them. Re-assigning the same array is a no-op. */
   @property({ attribute: false })
-  get highlights(): readonly LyraHighlight[] { return this._highlights; }
+  get highlights(): readonly LyraHighlight[] { return this.highlightsStore.read(); }
   set highlights(value: readonly LyraHighlight[]) {
-    if (value === this.highlightsSource || value === this._highlights) return;
-    this.highlightsSource = value;
-    const previous = this._highlights;
-    this._highlights = snapshotLyraHighlights(value);
-    this._regionHighlights = this.projectRegionHighlights(this._highlights);
-    this.requestUpdate('highlights', previous);
+    if (this.highlightsStore.assign(this, 'highlights', value)) {
+      this._regionHighlights = this.projectRegionHighlights(this.highlights);
+    }
   }
   /** Id of the region highlight drawn as active (image format only); `null` (the default) marks none. */
   @property({ attribute: 'active-highlight-id' }) activeHighlightId: string | null = null;

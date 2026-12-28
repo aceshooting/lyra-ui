@@ -566,26 +566,20 @@ export function createTableCommand(
 
     if (operation === 'delete-column') {
       if (dispatch) {
-        if (ctx.row.childCount <= 1) {
-          const tr = state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize);
-          if (tr.doc.childCount === 0) tr.insert(0, nodes['paragraph']!.create());
-          dispatch(tr.scrollIntoView());
-        } else {
-          const rows: PMNode[] = [];
-          ctx.table.forEach((rowNode) => {
-            const cells: PMNode[] = [];
-            rowNode.forEach((cellNode, _offset, idx) => {
-              if (idx !== ctx.colIndex) cells.push(cellNode);
-            });
-            if (cells.length > 0) rows.push(nodes['table_row']!.create(null, cells));
+        const rows: PMNode[] = [];
+        ctx.table.forEach((rowNode) => {
+          const cells: PMNode[] = [];
+          rowNode.forEach((cellNode, _offset, idx) => {
+            if (idx !== ctx.colIndex) cells.push(cellNode);
           });
-          if (rows.length === 0) {
-            dispatch(state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize).scrollIntoView());
-          } else {
-            const replacement = nodes['table']!.create(null, rows);
-            const tr = state.tr.replaceWith(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize, replacement);
-            dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.colIndex).scrollIntoView());
-          }
+          if (cells.length > 0) rows.push(nodes['table_row']!.create(null, cells));
+        });
+        if (rows.length === 0) {
+          dispatch(state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize).scrollIntoView());
+        } else {
+          const replacement = nodes['table']!.create(null, rows);
+          const tr = state.tr.replaceWith(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize, replacement);
+          dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.colIndex).scrollIntoView());
         }
       }
       return true;

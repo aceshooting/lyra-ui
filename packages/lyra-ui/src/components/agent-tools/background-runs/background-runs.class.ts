@@ -15,11 +15,13 @@ import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { normalizeAgentTerminalStatus } from '../../../internal/shared-unions.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_backgroundRunsCancelFor, LYRA_DEFAULT_backgroundRunsEmpty, LYRA_DEFAULT_backgroundRunsLabel, LYRA_DEFAULT_backgroundRunsLimit, LYRA_DEFAULT_backgroundRunsOpenFor, LYRA_DEFAULT_backgroundRunsStatusCompleted, LYRA_DEFAULT_backgroundRunsStatusFailed } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_open, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusUnknown } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 /** `queued`, `running`, `collecting` and the two `waiting-*` states are active (cancellable);
  *  `completed`, `failed` and `cancelled` are terminal. The active set matches `AgentStatusKind`. */
@@ -127,7 +129,7 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
   /** Ordered host-owned records. The component never mutates assigned runs. */
   @property({ attribute: false }) runs: readonly BackgroundRun[] = [];
   /** Accessible group name and visible legend. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Disables all run actions. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 

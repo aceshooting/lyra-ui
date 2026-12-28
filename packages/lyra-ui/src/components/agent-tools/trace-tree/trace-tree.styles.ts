@@ -1,5 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingInset, focusRingInsetOffset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { mediumContainerQuery, tightContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -414,9 +414,10 @@ export const styles = css`
     }
   }
 
-  ${forcedColorsPart("[part~='row'][data-active], [part~='source-row'][data-active]", { insetFocus: true })}
+  ${forcedColorsPart("[part~='row'][data-active]", { insetFocus: true })}
+  ${forcedColorsInteractiveOutline("[part='row']:not([data-active]), [part='toggle']")}
   @media (forced-colors: active) {
-    :is([part~='row'], [part~='source-row'])[data-active]
+    :is([part~='row'], [part~='source-row']:where(:not([aria-disabled='true'])))[data-active]
       :is(
         [part='detail'],
         [part='duration'],
@@ -428,10 +429,11 @@ export const styles = css`
         [part='status-text'],
         [part='status-text'][data-status]
       ),
-    [part~='source-row'][data-active] .source-span {
+    [part~='source-row']:where(:not([aria-disabled='true']))[data-active] .source-span {
       color: HighlightText;
     }
-    [part~='row'][data-active] [part='toggle']:focus-visible {
+    [part~='row'][data-active] [part='toggle'] {
+      background: transparent;
       outline-color: HighlightText;
     }
     [part='bar'][data-status] {

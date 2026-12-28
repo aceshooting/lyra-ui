@@ -3,11 +3,10 @@
 Assign a new `languages` map to update available grammars. The component takes a snapshot of the supplied map.
 
 A build-lean sibling of `<lr-code-block>` above, for a consumer whose `languages` map already
-covers every language it will ever render. Where `<lr-code-block>` can call
-`loadShikiHighlighter()` — the default ~200-language dynamic-import table loader, whose bundled
-lookup table a bundler can't statically narrow away even when a consumer never actually uses it —
-this component's own module never imports or calls that function at all. It only ever calls
-`loadShikiHighlighterCore(languages)` (shiki's "fine-grained bundle" recipe: `createHighlighterCore()`
+covers every language it will ever render. Where `<lr-code-block>` can load shiki's
+default ~200-language dynamic-import table, which a bundler can't statically narrow away even when a
+consumer never uses it, this component's module never imports that table. It only uses shiki's
+"fine-grained bundle" recipe ( `createHighlighterCore()`
 plus the JavaScript engine by default, seeded with the resolved grammars in `languages`; a lazy grammar
 is loaded only when requested), so a consumer
 importing this entry point instead of `components/lr-code-block.js` gets a build genuinely free of shiki's full
@@ -21,7 +20,8 @@ reads `''`, and a later value resumes normal rendering. Highlighted gutter label
 `.strings` and inherited or explicit locale changes. Unrelated updates retain the existing
 highlighted markup.
 
-A `language` value absent from `languages` always renders the plain `<pre><code>` fallback — there is
+A `language` value absent from `languages` and from the grammars registered with
+`registerCodeGrammar()` renders the plain `<pre><code>` fallback — there is
 no default/full-table highlighter here to fall back to, unlike `<lr-code-block>`'s dynamic-import
 path for an unmapped language, and reports `:state(error)` with an `lr-load` whose `detail.highlighted` is `false`. That fallback is
 the _default_ rendering path, not a degraded one, same as `<lr-code-block>`'s own plain-text
@@ -39,8 +39,7 @@ patch existing lines without retokenizing, and gutter navigation reuses the sour
 
 - `code: string = ''` — the raw source text.
 - `language: string = ''` — a shiki-recognized language id or alias; when unset, or when it isn't a
-  key in `languages`, the code renders as plain unhighlighted text — this component has no
-  default/full-table highlighter to fall back to.
+  key in `languages` or a registered grammar, the code renders as plain unhighlighted text.
 - `filename: string = ''` — shown in the header, when set.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — names the internal focusable code-body
   region; otherwise a localized filename/language description is generated.
@@ -73,9 +72,9 @@ patch existing lines without retokenizing, and gutter navigation reuses the sour
   instance can highlight, e.g. `{ json: jsonGrammar }` (import from `shiki/langs/<name>.mjs`), or a
   lazy loader per key, e.g. `{ bash: () => import('@shikijs/langs/bash') }`. Concurrent requests
   share a load per highlighter and key. Successful loads are cached, and a later request retries
-  a failure. Unused loaders do not run. Empty
-  (the default) never highlights at all — every `language` renders the plain-text fallback, and so
-  does a key whose lazy loader rejects.
+  a failure. Unused loaders do not run. With an
+  empty map (the default) only registered grammars highlight. A key whose lazy loader rejects renders
+  the plain-text fallback.
   If `languages` changes while highlighting is loading, only results for the current map can update
   the displayed code. For a
   TypeScript annotation, use `import type { ShikiLanguageSource } from
@@ -159,8 +158,7 @@ avoid). Building the
 fine-grained highlighter is cached per `languages` object identity. A bounded weak cache also shares
 recently used equivalent, deeply frozen plain grammar maps, including the detached snapshots owned
 by separate component instances. Grammar contents and property/array order must agree completely;
-mutable or unusual inputs keep identity-only caching. Highlighters returned by the public loader
-can therefore be shared across equivalent frozen maps. Passing a stable module-level `languages`
+mutable or unusual inputs keep identity-only caching. Passing a stable module-level `languages`
 constant also avoids repeated component snapshots.
 
 ```ts
@@ -178,8 +176,8 @@ const view = html`<lr-code-block-core
 
 **Known gotchas:**
 
-- there is no default highlighter and no dynamic-import fallback table — a `language` you haven't
-  added to `languages` will never highlight, no matter how common that language is elsewhere. Reach
+- there is no default highlighter and no dynamic-import fallback table — a `language` you have
+  neither added to `languages` nor registered will never highlight, no matter how common that language is elsewhere. Reach
   for `<lr-code-block>` instead if you need to support an open-ended set of languages without
   pre-declaring each one.
 - Pass a stable, module-level `languages` constant to avoid repeated snapshots on parent renders.

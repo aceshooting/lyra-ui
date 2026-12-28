@@ -298,6 +298,21 @@ test('a native removal outside the layer retires picking and items', async () =>
   item.handle.dispose();
 });
 
+test('another layer with the same id does not revive a removed one', async () => {
+  let answer, interactions = 0;
+  const item = fixture({ instance: { pick: () => new Promise(resolve => { answer = resolve; }), setInteraction() { interactions++; },
+    items: () => [{ id: 'beam', label: 'Beam', position: { lngLat: [6, 49] } }] } });
+  await flush(); item.render(); await flush();
+  const { id } = item.native(), picked = item.handle.pick([1, 2]);
+  await flush();
+  item.map.removeLayer(id); item.map.addLayer({ id, type: 'background', onAdd() {} });
+  answer({ id: 'beam' });
+  assert.equal(await picked, null); assert.deepEqual(item.handle.items(), []);
+  item.handle.setInteraction({ hoveredId: 'beam' });
+  assert.equal(interactions, 0);
+  item.handle.dispose();
+});
+
 test('a hidden layer answers no pick', async () => {
   const item = fixture({ instance: { pick: async () => ({ id: 'beam' }) } });
   await flush(); item.render(); await flush();

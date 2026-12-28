@@ -200,30 +200,31 @@ export class MapControlInstallation {
     return isSafeNonArrayObject(this.host.controls) ? readOwnDataValue(this.host.controls, 'layers') : undefined;
   }
 
-  syncLayersControl(): Promise<void> | undefined {
+  /** Whether the requested layers control is installed; a failed one is tried again by the next call. */
+  syncLayersControl(): Promise<boolean> | boolean {
     const { view } = this.session;
     const map = this.session.map;
-    if (!map?.addControl || !map.removeControl) return undefined;
     const source = this.#layersSource();
+    if (!map?.addControl || !map.removeControl) return !source;
     if (!source || loadedLayersControlModule()) view.lazyParts.forget('layers-control');
-    if (!source && !this.#layersControl) return undefined;
-    const apply = (mod: LayersControlModule): void => {
-      if (!this.host.isConnected || this.session.map !== map) return;
+    if (!source && !this.#layersControl) return true;
+    const apply = (mod: LayersControlModule): boolean => {
+      if (!this.host.isConnected || this.session.map !== map) return true;
       const latestSource = this.#layersSource();
-      if (!latestSource && !this.#layersControl) return;
+      if (!latestSource && !this.#layersControl) return true;
       const label = view.localize('mapLayers'), basemapLabel = view.localize('mapBasemap');
       const disabled = view.interactionBlocked;
       const previous = this.layersConfig;
       if (previous && previous.source === latestSource && previous.label === label && previous.basemapLabel === basemapLabel &&
-          previous.disabled === disabled) return;
+          previous.disabled === disabled) return true;
       this.layersConfig = { source: latestSource, label, basemapLabel, disabled };
       const options = mod.projectMapLayers(latestSource, label, basemapLabel, disabled);
       if (!options || this.#layersControl?.position !== options.position) this.removeLayersControl();
-      if (!options) return;
+      if (!options) return true;
       const installed = this.#layersControl;
       if (installed) {
         installed.control.update(options);
-        return;
+        return true;
       }
       const control = new mod.MapLayersControl(this.host, detail => {
         if (this.host.isConnected && !this.session.pointer.blocked() && this.session.map === map && this.#layersControl?.control === control) {
@@ -233,13 +234,15 @@ export class MapControlInstallation {
       control.update(options);
       this.#layersControl = { control, position: options.position };
       try { map.addControl!(control, options.position); }
-      catch { this.removeLayersControl(); }
+      catch { this.removeLayersControl(); this.layersConfig = undefined; return false; }
+      return true;
     };
     const loadedLayers = loadedLayersControlModule();
-    if (loadedLayers) { apply(loadedLayers); return undefined; }
+    if (loadedLayers) return apply(loadedLayers);
     const connection = this.session.connection;
     const load = this.session.view.lazyPart('layers-control', loadLayersControlModule(), () => Boolean(this.#layersSource())).then(mod => {
-      if (mod && this.host.isConnected && this.session.map === map && this.session.connection === connection) apply(mod);
+      if (!this.host.isConnected || this.session.map !== map || this.session.connection !== connection) return true;
+      return mod ? apply(mod) : !this.#layersSource();
     });
     this.session.trackUiLoad(load);
     return load;
@@ -306,7 +309,7 @@ export class MapControlInstallation {
     input: unknown,
     connection: number,
     ready: ReturnType<Session['controlsReadiness']['begin']>,
-    layersLoad: Promise<void> | undefined,
+    layersLoad: Promise<boolean> | boolean,
     projected: { readonly controls: ReadonlyMap<NormalizedMapControlOptions['kind'], NormalizedMapControlOptions>; readonly diagnostics: readonly { readonly kind: NormalizedMapControlOptions['kind'] }[] },
   ): void {
     const { host, session } = this;
@@ -324,7 +327,7 @@ export class MapControlInstallation {
     if (projected.diagnostics.length) ready.fail();
     if (typeof map.addControl !== 'function' || typeof map.removeControl !== 'function') {
       this.setControlOutlines([]);
-      if (wanted.size === 0) ready.resolve();
+      if (wanted.size === 0 && layersLoad === true) ready.resolve();
       else ready.fail();
       return;
     }
@@ -356,7 +359,7 @@ export class MapControlInstallation {
               () => { resolve(); },
             );
           });
-    const sync = layersLoad ? Promise.all([baseSync, layersLoad]).then(() => undefined) : baseSync;
+    const sync = Promise.all([baseSync, layersLoad]).then(([, layersInstalled]) => { if (!layersInstalled) ready.fail(); });
     session.trackFeatureLoad(Promise.race([ready.cancelled, sync.then(() => {
       if (!current()) return;
       chrome.syncPeerChromeParts();

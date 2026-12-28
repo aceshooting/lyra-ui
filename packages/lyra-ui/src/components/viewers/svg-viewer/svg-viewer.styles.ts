@@ -26,7 +26,8 @@ export const styles: CSSResultGroup = [
     flex-wrap: wrap;
     align-items: safe center;
     justify-content: safe center;
-    min-block-size: var(--lr-size-10rem);
+    /* A lower cap wins over the minimum. */
+    min-block-size: min(var(--lr-size-10rem), var(--lr-svg-viewer-max-height, var(--lr-size-10rem)));
     max-block-size: var(--lr-svg-viewer-max-height, none);
     overflow: auto;
     padding: var(--lr-space-m);

@@ -160,14 +160,20 @@ const WMO: Readonly<Record<number, string>> = {
   77: 'snow grains', 80: 'showers', 81: 'showers', 82: 'heavy showers', 85: 'snow showers', 86: 'snow showers', 95: 'thunderstorm', 96: 'thunderstorm', 99: 'thunderstorm',
 };
 
+/** Common short names that are not the country code. */
+const COUNTRY_CODES: ReadonlyMap<string, string> = new Map([['uk', 'gb'], ['usa', 'us']]);
+
 async function geocode(query: string, net: Net): Promise<{ name: string; latitude: number; longitude: number }> {
   const [name, ...rest] = query.split(',').map(part => part.trim()).filter(Boolean);
-  const qualifier = rest.join(' ').toLowerCase();
+  const qualifiers = rest.map(part => part.toLowerCase()).map(part => COUNTRY_CODES.get(part) ?? part);
   const url = `https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=${encodeURIComponent(name ?? query)}`;
   const body = child(await getJson(net, url));
   const results = Array.isArray(body['results']) ? (body['results'] as Obj[]) : [];
-  const match = results.find(result => !qualifier || [result['country'], result['country_code'], result['admin1']]
-    .some(field => typeof field === 'string' && field.toLowerCase().startsWith(qualifier))) ?? results[0];
+  // Every qualifier has to fit, in full or else as a beginning; without one the first place counts.
+  const fitting = (fits: (field: string, qualifier: string) => boolean): Obj | undefined => results.find(result =>
+    qualifiers.every(qualifier => [result['country'], result['country_code'], result['admin1']]
+      .some(field => typeof field === 'string' && fits(field.toLowerCase(), qualifier))));
+  const match = fitting((field, qualifier) => field === qualifier) ?? fitting((field, qualifier) => field.startsWith(qualifier));
   const latitude = match?.['latitude'];
   const longitude = match?.['longitude'];
   if (!match || typeof latitude !== 'number' || typeof longitude !== 'number') throw new OpenDataError(`No place found for "${query}".`);
@@ -239,7 +245,7 @@ async function weatherForecast(input: unknown, net: Net): Promise<unknown> {
       const current = child(body['current']);
       return {
         place: place.name,
-        current: { temperature: round(current['temperature_2m']), wind: round(current['wind_speed_10m']), condition: WMO[Number(current['weather_code'])] ?? null },
+        current: { temperature: round(current['temperature_2m']), wind: round(current['wind_speed_10m']), condition: (typeof current['weather_code'] === 'number' ? WMO[current['weather_code']] : undefined) ?? null },
         daily: dailySeries(child(body['daily']), 47),
       };
     })),

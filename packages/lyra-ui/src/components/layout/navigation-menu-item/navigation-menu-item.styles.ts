@@ -108,7 +108,7 @@ export const styles: CSSResultGroup = [css`
   }
 
   [part~='base-open']:where(:active) {
-    background: var(--lr-navigation-menu-item-active-bg, ${activeFill('var(--_lr-navigation-menu-item-open-bg)')});
+    background: var(--lr-navigation-menu-item-active-bg, ${activeFill('var(--lr-navigation-menu-item-hover-bg, var(--_lr-navigation-menu-item-open-bg))')});
   }
 
   [part~='base']:where(:focus-visible) {

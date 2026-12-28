@@ -351,6 +351,16 @@ assert.throws(
 assert.throws(
   () => runtimeEventCancelabilityFromSource(`
     class Fixture {
+      dynamic(kind: string, open: boolean) { this.emit(open ? 'lr-open' : kind); }
+    }
+  `),
+  /statically resolve.*event name/u,
+  'a literal arm cannot hide the unknown name in the other arm',
+);
+
+assert.throws(
+  () => runtimeEventCancelabilityFromSource(`
+    class Fixture {
       dynamic(kind: string) { this.emit(\`lr-\${kind}\`); }
     }
   `),

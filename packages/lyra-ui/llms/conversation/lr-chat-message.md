@@ -171,9 +171,9 @@ background already maps to that same token, override `[part=bubble]`'s backgroun
 via `::part(bubble)`) so message bubbles stay visually distinct from the surrounding panel.
 
 > Retheming a bubble from outside `<lr-chat-message>` (e.g. per-thread or per-role colors)?
-> Set `--lr-theme-*` on the ancestor wrapper, not `--lr-*` directly — see `llms/shared/styles-and-tokens.md`'s
-> "Theming and design tokens" section for why a `--lr-*` override on a wrapper only reaches that
-> wrapper's _direct_ children, not a nested `<lr-*>` host's shadow DOM.
+> Set the `--lr-chat-message-*` properties on any ancestor, or mark a wrapper with
+> `data-lr-theme-scope` and set `--lr-theme-*` inputs on it. An input on an unmarked wrapper changes
+> nothing; see "Theming and design tokens" in `llms/shared/styles-and-tokens.md`.
 
 **Optional peer deps:** none. The status-transition announcements described below go through the
 document's shared live region; no element is rendered per message.

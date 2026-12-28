@@ -49,7 +49,7 @@ legacy route. Existing columns define the sorting choices rather than a new sort
 
 `selectedRunId` and `baselineRunId` stay fully controlled and are never rewritten. A null ID means
 the first global row of the current query, not the first row of whichever page is displayed.
-Starting on a nonzero page can therefore request a size-one page-zero primer before the requested
+Starting past page 1 can therefore request page 1 with a page size of one before the requested
 page; only its fallback key is retained and its row/total never becomes the displayed page.
 Paging preserves that fallback; sort/locale/source refresh recomputes it. Explicit selected and
 baseline IDs resolve off-page through one deduplicated lookup of at most two keys. A missing

@@ -551,6 +551,12 @@ export function formAssociatedMixinMembersPlugin() {
       };
 
       for (const { declaration, module } of declarationEntries) {
+        // The analyzer copies `reflects` from the superclass over a redeclaration with `reflect: false`.
+        for (const member of declaration.members ?? []) {
+          if (member.reflects && resolveDeclaredPropertyOption(declaration, module, member.name)?.reflect === false) {
+            delete member.reflects;
+          }
+        }
         if (!formAssociated.has(declaration)) continue;
         // `scripts/manifest-compact.mjs`'s `compactManifest()` runs as a separate pass AFTER
         // every `packageLinkPhase` here (see `scripts/generate-manifest.mjs`), and it prunes any

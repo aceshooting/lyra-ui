@@ -1097,21 +1097,19 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const generation = ++this.searchGeneration;
     const ownerView = this.ownerDocument.defaultView;
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
+    const book = this.currentBook();
+    const canScan = boundedQuery.accepted && !!book && !!ownerView && !!boundedQuery.needle;
+    // Steps can still use the published matches during a repeat of the same search.
+    if (!canScan || query !== this.searchQuery || this.lastSearchLocale !== this.effectiveLocale) {
+      this.searchMatches = [];
+      this.searchMatchCountExact = boundedQuery.accepted;
+      this.searchActiveIndex = -1;
+    }
     this.searchQuery = query;
     this.lastSearchLocale = this.effectiveLocale;
     this.clearSearchAnnotation();
-    if (!boundedQuery.accepted) {
-      this.searchMatches = [];
-      this.searchMatchCountExact = false;
-      this.searchActiveIndex = -1;
-      this.emitSearchChange();
-      return 0;
-    }
-    const book = this.currentBook();
-    if (!book || !ownerView || !boundedQuery.needle) {
-      this.searchMatches = [];
-      this.searchMatchCountExact = true;
-      this.searchActiveIndex = -1;
+    if (generation !== this.searchGeneration) return 0;
+    if (!canScan) {
       this.emitSearchChange();
       return 0;
     }

@@ -74,7 +74,8 @@ export function collectLightboxItems(host: Element): LyraLightboxItem[] {
 export function isCustomSlideMutation(records: readonly MutationRecord[]): boolean {
   const slide = `[${CUSTOM_SLIDE_ATTRIBUTE}]`;
   return records.every((record) => {
-    if (isElement(record.target) && record.target.closest(slide)) return true;
+    const target = isElement(record.target) ? record.target : record.target.parentElement;
+    if (target?.closest(slide)) return true;
     const nodes = [...record.addedNodes, ...record.removedNodes];
     return nodes.length > 0 && nodes.every((node) => isElement(node) && node.hasAttribute(CUSTOM_SLIDE_ATTRIBUTE));
   });

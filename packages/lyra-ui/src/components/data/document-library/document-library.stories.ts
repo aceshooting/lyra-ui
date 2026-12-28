@@ -186,7 +186,7 @@ export const NarrowAllocation: Story = {
 export const OptionalTagsAndSearchRemoval: Story = {
   render: () => html`
     <div>
-      <button type="button" @click=${(event: Event) => (event.currentTarget as HTMLElement).parentElement!.querySelector('lr-document-library')!.removeAttribute('search-term')}>Clear search attribute</button>
+      <button type="button" @click=${(event: Event) => (event.currentTarget as HTMLElement).parentElement!.querySelector('lr-document-library')!.removeAttribute('query')}>Clear search attribute</button>
       <lr-document-library query="Alpha" .documents=${[
         { id: 'alpha', name: 'Alpha', tags: undefined },
         { id: 'beta', name: 'Beta' },

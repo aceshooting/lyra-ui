@@ -86,8 +86,12 @@ const sortedByLayout = new WeakMap<readonly LyraDashboardCell[], readonly LyraDa
 const assignedWidgets = new WeakMap<Element, unknown>();
 const handledPointerDowns = new WeakSet<Event>();
 
+function sameCellGeometry(a: LyraDashboardCell, b: LyraDashboardCell): boolean {
+  return GEOMETRY_KEYS.every((key) => a[key] === b[key]);
+}
+
 function sameGeometry(a: readonly LyraDashboardCell[], b: readonly LyraDashboardCell[]): boolean {
-  return a === b || (a.length === b.length && a.every((cell, i) => GEOMETRY_KEYS.every((key) => cell[key] === b[i]![key])));
+  return a === b || (a.length === b.length && a.every((cell, i) => sameCellGeometry(cell, b[i]!)));
 }
 const UNMATCHED_AUTHORED_CELL_WARNING_KEY = 'lyra-dashboard-grid-unmatched-authored-cell';
 const UNMATCHED_AUTHORED_CELL_WARNING =
@@ -216,6 +220,11 @@ export interface LyraDashboardGridEventMap {
  * accepted request emits `lr-cell-move`/`lr-cell-resize` plus a `lr-layout-change` snapshot of the full
  * proposed layout (including any `'push'` cascade) -- the host's one persistence hook: listen for
  * it and persist `event.detail.layout` however it likes (`localStorage`, a network call, neither).
+ * A listener can apply the requested move or resize itself, or change labels and widgets, during one
+ * of these events: `lr-layout-change` still follows with the full proposal for the cells it assigned.
+ * Only a listener that replaces the cells (adds or removes one, or gives one a geometry, limit or lock
+ * that is neither the earlier nor the proposed one) ends the request: the events that would follow
+ * are not sent.
  * Success is announced only after a controlled `layout` assignment applies the requested target
  * geometry; a host that ignores a request produces no false move/resize confirmation.
  * Pointer movement snaps to the rendered track-plus-gutter pitch, including public CSS column,
@@ -822,9 +831,11 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     // Ctrl+Alt+Arrow and Cmd+Option+Arrow belong to screen readers (VoiceOver, NVDA, JAWS) and to
     // OS window tiling, so an Alt-modified chord never moves or resizes a cell.
     if (isMod && !e.altKey && isArrowKey(e.key)) {
-      const handled = e.shiftKey
-        ? this.keyboardResize(cell, e.key)
-        : this.keyboardMove(cell, e.key);
+      // An earlier listener of this key can have replaced the cell this render shows.
+      const live = this.effectiveLayout.find((candidate) => candidate.cellId === cell.cellId);
+      const handled = live !== undefined && (e.shiftKey
+        ? this.keyboardResize(live, e.key)
+        : this.keyboardMove(live, e.key));
       if (handled) e.preventDefault();
       return;
     }
@@ -927,14 +938,27 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   ): boolean {
     const layout = this.effectiveLayout;
     const cell = layout.find((candidate) => candidate.cellId === cellId);
-    if (!cell) return false;
-    const result = resolveDashboardPlacement(
-      layout,
-      cellId,
-      requested,
-      this.safeColumns,
-      this.collision
-    );
+    if (!cell || cell.locked) return false;
+    const result = resolveDashboardPlacement(layout, cellId, requested, this.safeColumns, this.collision);
+    // The proposal for the cells the grid holds now, or undefined once a listener gave it others: a
+    // host that saves the old proposal would bring back what the listener removed. Cells that stand
+    // where they were or where the proposal puts them are the same ones, partly applied.
+    const liveProposal = (): readonly LyraDashboardCell[] | undefined => {
+      const live = this.effectiveLayout;
+      if (!this.isConnected || live.length !== layout.length) return undefined;
+      if (live === layout) return result.layout;
+      const indexes = new Map(layout.map((entry, index) => [entry.cellId, index]));
+      const proposal: LyraDashboardCell[] = [];
+      for (const entry of live) {
+        const index = indexes.get(entry.cellId);
+        if (index === undefined) return undefined;
+        const proposed = result.layout[index]!;
+        if (!sameCellGeometry(entry, layout[index]!) && !sameCellGeometry(entry, proposed)) return undefined;
+        const { x, y, w, h } = proposed;
+        proposal.push(Object.freeze({ ...entry, x, y, w, h }));
+      }
+      return Object.freeze(proposal);
+    };
     if (result.collidedCellIds.length > 0) {
       this.emit(
         'lr-collision',
@@ -945,6 +969,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
           accepted: result.accepted,
         })
       );
+      if (result.accepted ? !liveProposal() : this.effectiveLayout !== layout) return true;
     }
     if (!result.accepted) {
       this.announcer.announce(
@@ -992,7 +1017,9 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         })
       );
     }
-    this.emit('lr-layout-change', Object.freeze({ layout: result.layout }));
+    const proposal = liveProposal();
+    if (proposal) this.emit('lr-layout-change', Object.freeze({ layout: proposal }));
+    else this.pendingPlacementAnnouncement = undefined;
     return true;
   }
 

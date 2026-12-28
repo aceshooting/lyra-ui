@@ -22,11 +22,13 @@ import { styles } from './node-palette.styles.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { renderNativeSearch } from '../../../internal/native-search.js';
 import { createHaystackMemo } from '../../../internal/search-haystack.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_nodePaletteDragHint, LYRA_DEFAULT_nodePaletteEmpty, LYRA_DEFAULT_nodePaletteLabel, LYRA_DEFAULT_nodePalettePlaceholder, LYRA_DEFAULT_nodePaletteResultCount } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_reorderItemMoved, LYRA_DEFAULT_search } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export interface LyraPaletteItem {
   /** The `FlowNode.type` a placement/drop creates. */
@@ -304,7 +306,7 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
   @property({ attribute: false }) items: readonly LyraPaletteItem[] = [];
   /** Accessible name for the actual listbox; omitted, empty, or whitespace-only values use the
    * localized default while the public property's raw readback remains unchanged. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Enables Ctrl/Cmd+ArrowUp/ArrowDown reorder requests. With reordering off, plain arrows move focus. */
   @property({ type: Boolean, reflect: true }) reorderable = false;
   /** JS-only accessible-name override for the listbox. Setting this property does not reflect a
@@ -485,15 +487,15 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     super.willUpdate(changed);
     const previous = this.lastRenderedRovingList;
     const next = this.rovingList();
+    if (previous === next) return;
     const structureChanged =
       previous.length !== next.length ||
       previous.some((item, index) => item !== next[index]);
     if (!this.hasUpdated || !structureChanged) return;
 
-    const oldElements = this.itemElements();
-    const focusedIndex = oldElements.indexOf(
-      shadowFocusTarget(this) as HTMLElement
-    );
+    const focused = shadowFocusTarget(this);
+    const oldElements = focused && focused.localName !== 'input' ? this.itemElements() : [];
+    const focusedIndex = oldElements.indexOf(focused as HTMLElement);
     const referenceIndex =
       focusedIndex >= 0
         ? focusedIndex

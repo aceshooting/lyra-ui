@@ -83,6 +83,11 @@ try {
     };
   });
 
+  // The probe reports '' when the button has no base part at all.
+  const assertPaintedFill = (background) =>
+    assert.ok(background && background !== 'rgba(0, 0, 0, 0)', `the brand button paints its resolved fill, not "${background}"`);
+  for (const unpainted of ['', 'rgba(0, 0, 0, 0)']) assert.throws(() => assertPaintedFill(unpainted));
+
   const outputs = path.join(tmpdir(), 'lyra-ssr-token-paint');
   await mkdir(outputs, { recursive: true });
   const captures = [];
@@ -93,7 +98,7 @@ try {
     assert.notEqual(linked.host, '', `with ${label} linked, a server-rendered host resolves the layer before hydration`);
     assert.equal(linked.host, linked.root, 'the host inherits the document layer');
     assert.notEqual(linked.space, '');
-    assert.notEqual(linked.background, 'rgba(0, 0, 0, 0)', 'the brand button paints its resolved fill');
+    assertPaintedFill(linked.background);
     const capture = path.join(outputs, `${file}.png`);
     await writeFile(capture, await page.screenshot({ fullPage: true }));
     captures.push(capture);

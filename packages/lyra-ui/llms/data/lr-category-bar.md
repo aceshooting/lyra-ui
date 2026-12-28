@@ -18,7 +18,9 @@ labels are `aria-hidden`. With `withLabels` each range's start value and the sca
 the bar; a narrow allocation gives each end value its own space and hides the interior labels. Numbers are formatted for the effective
 locale. The scale's end value keeps its own space at the inline end, so a narrow trailing range's
 start value truncates before it instead of under it. `values`, `variants` and `markers` are owned
-collections. When no range has a positive width, the `empty` part renders inside the same named
+collections of at most the first 10,000 entries. When the limit left values or markers out, the scale
+is partial: a localized notice in the `limit` part says so, and a later change of it is announced
+politely. When no range has a positive width, the `empty` part renders inside the same named
 group instead.
 
 **Properties:**
@@ -27,8 +29,8 @@ group instead.
 - `variants?: readonly LyraVariant[]` (property only; matched by position)
 - `min: number = 0` sets the absolute scale origin. Range widths stay relative to each other.
 - `marker?: number` (attribute `marker`; unset or non-finite draws no single marker; a programmatic
-  blank string, boolean or other non-numeric write is unset too, a numeric string reads as its number,
-  and `-0` reads as `0`)
+  blank string, boolean or other non-numeric write draws none either; a numeric string is drawn and formatted as its number and `-0`
+  as `0`, while the property keeps what was written)
 - `markers: readonly LyraCategoryBarMarker[] = []` adds named comparison markers alongside
   `marker`. Each entry has a finite absolute `value`, a nonblank `label`, and an optional
   semantic `variant`. The component snapshots the array on assignment. Each valid point appears
@@ -56,7 +58,7 @@ group instead.
 
 **Slots:** none.
 
-**CSS parts:** `base`, `bar`, `range`, `marker`, `marker-legend`, `labels`, `range-label`, `description`, `empty`
+**CSS parts:** `base`, `bar`, `range`, `marker`, `marker-legend`, `labels`, `range-label`, `description`, `empty`, `limit`
 
 **Themeable custom properties:** `--lr-category-bar-size` (bar block size, default
 `var(--lr-size-0-5rem)`), `--lr-category-bar-marker-color` (default `var(--lr-color-text)`).

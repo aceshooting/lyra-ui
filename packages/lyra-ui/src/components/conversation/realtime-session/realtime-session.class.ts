@@ -17,7 +17,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import type { LyraTranscriptFeed, LyraTranscriptEntry } from '../transcript-feed/transcript-feed.class.js';
 import type { AudioVisualizerState } from '../audio-visualizer/audio-visualizer.class.js';
 import type { LyraPushToTalk, LyraPushToTalkEventMap, PushToTalkAudioConstraints, PushToTalkMode } from '../push-to-talk/push-to-talk.class.js';
@@ -295,7 +295,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
   /** Accessible name for the session shell. Omitting it localizes the default
    *  `realtimeSessionLabel` message; an explicit empty string (`label=""` or `.label = ''`)
    *  suppresses that default and renders no label. A host `aria-label` wins over both. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   private transferActionFocus?: {
     target: 'connection' | 'mute';
     origin: Element;
@@ -446,11 +446,16 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
     return value;
   }
 
+  private get canConnect(): boolean {
+    return this.state === 'disconnected' || this.state === 'error';
+  }
+
   override render(): TemplateResult {
     const hostLabel = this.getAttribute('aria-label');
     const label = hostLabel === '' ? '' : normalizeLabel(hostLabel) ??
       (this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('realtimeSessionLabel'));
     const active = this.state === 'connected';
+    const muted = this.muted;
     const safeLevel = this.level == null ? null : finiteRange(this.level, 0, 0, 1);
     const capture = this.projectedCaptureOptions;
     const transcript = this.projectedTranscriptOptions;
@@ -469,11 +474,15 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
             .stream=${this.stream}
           ></lr-audio-visualizer>
           <div part="controls">
-            ${this.state === 'disconnected' || this.state === 'error'
-              ? html`<button part="connect" type="button" ?disabled=${this.disabled} @click=${() => this.emit('lr-connect', null)}>
+            ${this.canConnect
+              ? html`<button part="connect" type="button" ?disabled=${this.disabled} @click=${() => {
+                    if (this.isConnected && !this.disabled && this.canConnect) this.emit('lr-connect', null);
+                  }}>
                   ${this.localize('realtimeSessionConnect')}
                 </button>`
-              : html`<button part="disconnect" type="button" ?disabled=${this.disabled} @click=${() => this.emit('lr-disconnect', null)}>
+              : html`<button part="disconnect" type="button" ?disabled=${this.disabled} @click=${() => {
+                    if (this.isConnected && !this.disabled && !this.canConnect) this.emit('lr-disconnect', null);
+                  }}>
                   ${this.localize('realtimeSessionDisconnect')}
                 </button>`}
             ${active
@@ -481,11 +490,17 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
                   <button
                     part="mute"
                     type="button" ?disabled=${this.disabled}
-                    @click=${() => this.emit('lr-mute-change', { muted: !this.muted })}
+                    @click=${() => {
+                      if (this.isConnected && !this.disabled && this.state === 'connected' && this.muted === muted) {
+                        this.emit('lr-mute-change', { muted: !muted });
+                      }
+                    }}
                   >
-                    ${this.localize(this.muted ? 'realtimeSessionUnmute' : 'realtimeSessionMute')}
+                    ${this.localize(muted ? 'realtimeSessionUnmute' : 'realtimeSessionMute')}
                   </button>
-                  <button part="interrupt" type="button" ?disabled=${this.disabled} @click=${() => this.emit('lr-interrupt', null)}>
+                  <button part="interrupt" type="button" ?disabled=${this.disabled} @click=${() => {
+                    if (this.isConnected && !this.disabled && this.state === 'connected') this.emit('lr-interrupt', null);
+                  }}>
                     ${this.localize('realtimeSessionInterrupt')}
                   </button>
                 `

@@ -359,3 +359,18 @@ it('ignores a native carrier cancel aimed at a dialog that a stacked dialog cove
     native.close();
   }
 });
+
+it('returns focus to the first opener after a close listener reopened a contained drawer', async () => {
+  const wrapper = await fixture<HTMLElement>(`<main><button id="opener">Open</button>
+    <lr-drawer contained label="Edit" style="${motionless}"><button id="inside">Inside</button></lr-drawer></main>`);
+  const drawer = wrapper.querySelector<LyraDialog>('lr-drawer')!;
+  await focusByKeyboard(wrapper.querySelector<HTMLElement>('#opener')!);
+  await drawer.show();
+  await focusByKeyboard(wrapper.querySelector<HTMLElement>('#inside')!);
+  drawer.addEventListener('lr-hide', () => void drawer.show(), { once: true });
+  void drawer.hide();
+  await drawer.updateComplete;
+  expect(drawer.open).to.equal(true);
+  await drawer.hide();
+  await waitUntil(() => activeId() === 'opener', `focus went to ${activeId() || document.activeElement?.localName}`);
+});

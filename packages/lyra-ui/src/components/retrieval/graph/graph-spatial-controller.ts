@@ -105,6 +105,8 @@ export class GraphSpatialController {
   #contextFailed = false;
   private page = 0;
   #focusAfterViewChange = false;
+  /** The list row that had focus before a render. Its element follows its record. */
+  #focusedRow?: HTMLElement;
   private hover?: SpatialHit;
   private gesture?: {
     readonly id: number;
@@ -265,24 +267,7 @@ export class GraphSpatialController {
   }
 
   #panCamera(dx: number, dy: number): LyraGraphCamera {
-    if (this.preference !== 'webgl') return panGraphCamera(this.currentCamera, dx, dy, this.viewport());
-    const camera = this.currentCamera;
-    const units = (2 * camera.distance * Math.tan(Math.PI / 8)) / this.viewport().height;
-    const sy = Math.sin(camera.yaw);
-    const cy = Math.cos(camera.yaw);
-    const sp = Math.sin(camera.pitch);
-    const cp = Math.cos(camera.pitch);
-    return graphWebglCamera(
-      {
-        ...camera,
-        target: {
-          x: camera.target.x - units * (cy * dx + sy * sp * dy),
-          y: camera.target.y - units * cp * dy,
-          z: camera.target.z - units * (-sy * dx + cy * sp * dy),
-        },
-      },
-      camera,
-    );
+    return panGraphCamera(this.currentCamera, dx, dy, this.viewport(), this.preference === 'webgl' ? graphWebglCamera : undefined);
   }
 
   prepare(): void {
@@ -336,11 +321,6 @@ export class GraphSpatialController {
       this.edges = projected.edges;
       this.#communityCounts = projected.communityCounts;
       this.items = projected.items;
-      const focused = activeElementIn(this.host.shadowRoot);
-      if (focused?.getAttribute('part') === 'spatial-list-item') {
-        const id = focused.getAttribute('data-node-id');
-        if (id && !this.#worldById.has(id)) this.#focusAfterViewChange = true;
-      }
       this.page = Math.min(this.page, Math.max(0, Math.ceil(this.itemCount / SPATIAL_PAGE_SIZE) - 1));
       this.builtin?.invalidate();
       this.#setHover(undefined);
@@ -363,6 +343,8 @@ export class GraphSpatialController {
   #admitCamera(): void {
     if (this.#authoredCamera !== this.host.camera) {
       this.#authoredCamera = this.host.camera;
+      // The caller's camera replaces a gesture whose event is still pending, and is itself silent.
+      this.#notifyCamera = false;
       this.#pendingInitialFit = false;
       this.#engineSync.pendingEngineFit = undefined;
       this.currentCamera = this.#authoredCamera
@@ -490,6 +472,13 @@ export class GraphSpatialController {
       else this.#ensureBuiltinEngine();
     }
     this.schedule();
+    const row = this.#focusedRow;
+    this.#focusedRow = undefined;
+    if (row) {
+      // Moving a row drops its focus. A row whose record left the page passes it to the first one.
+      if (!row.isConnected) this.#focusAfterViewChange = true;
+      else if (!activeElementIn(this.host.shadowRoot)) row.focus({ preventScroll: true });
+    }
     if (this.#focusAfterViewChange) {
       this.#focusAfterViewChange = false;
       (
@@ -542,6 +531,7 @@ export class GraphSpatialController {
     this.#cancelGesture();
     this.frame.cancel();
     this.#notifyCamera = false;
+    this.#focusedRow = undefined;
     this.#lastKeyActivation = undefined;
     this.resize?.disconnect();
     this.resize = undefined;
@@ -952,6 +942,8 @@ export class GraphSpatialController {
 
   render(limitNotices: TemplateResult): TemplateResult {
     this.prepare();
+    const focused = activeElementIn(this.host.shadowRoot);
+    this.#focusedRow = focused?.getAttribute('part') === 'spatial-list-item' ? (focused as HTMLElement) : undefined;
     const renderer = this.#engineSync.selection.renderer;
     const customUnavailable =
       this.host.nodeRenderer != null &&

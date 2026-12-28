@@ -53,3 +53,33 @@ describe('lr-knowledge-graph-explorer API boundaries', () => {
     expect(el.shadowRoot!.activeElement === buttons[2]).to.equal(true);
   });
 });
+
+it('forgets a hovered node that the pointer left while hover highlighting was off', async () => {
+  const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer highlight="hover" .nodes=${people}></lr-knowledge-graph-explorer>`);
+  const graph = el.shadowRoot!.querySelector('lr-graph')!;
+  const send = (name: string) => graph.dispatchEvent(new CustomEvent(name, { detail: { nodeId: 'marie' }, bubbles: true, composed: true }));
+  send('lr-node-enter');
+  await el.updateComplete;
+  expect(graph.dimmedNodeIds.length).to.equal(2);
+  el.highlight = 'none';
+  await el.updateComplete;
+  send('lr-node-leave');
+  el.highlight = 'hover';
+  await el.updateComplete;
+  expect(graph.dimmedNodeIds.length).to.equal(0);
+});
+
+it('refuses a pin past the limit and still removes one', () => {
+  // Never connected: 10,000 rendered chips are not under test.
+  const el = document.createElement('lr-knowledge-graph-explorer');
+  el.pinnedNodeIds = Array.from({ length: 10_000 }, (_, index) => `p${index}`);
+  const lengths: Array<number | undefined> = [];
+  for (const name of ['lr-pin-change-request', 'lr-pin-change'] as const) {
+    el.addEventListener(name, (event) => lengths.push(event.detail?.pinnedNodeIds.length));
+  }
+  const pins = el as unknown as { togglePin(id: string): void };
+  pins.togglePin('new');
+  expect(lengths).to.deep.equal([]);
+  pins.togglePin('p0');
+  expect(lengths).to.deep.equal([9_999, 9_999]);
+});

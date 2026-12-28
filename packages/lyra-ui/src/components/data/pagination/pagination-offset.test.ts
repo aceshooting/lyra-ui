@@ -101,3 +101,38 @@ describe('lr-pagination offset', () => {
     ]);
   });
 });
+
+describe('lr-pagination page and offset in one step', () => {
+  const pager = () => fixture<LyraPagination>(html`<lr-pagination total="200" page-size="10" page="3"></lr-pagination>`);
+
+  it('lets page win, also with the value it already has', async () => {
+    const el = await pager();
+    el.page = 3;
+    el.offset = 80;
+    await el.updateComplete;
+    expect(el.page).to.equal(3);
+    el.offset = 80;
+    await el.updateComplete;
+    expect(el.page).to.equal(9);
+  });
+
+  it('forgets an unchanged page write after its own update', async () => {
+    const el = await pager();
+    el.page = 3;
+    await el.updateComplete;
+    el.offset = 80;
+    await el.updateComplete;
+    expect(el.page).to.equal(9);
+  });
+
+  for (const [explicit, expected] of [[true, 1], [false, 9]] as const) {
+    it(`starts on page ${expected} ${explicit ? 'with' : 'without'} an explicit page 1 beside an offset`, async () => {
+      const host = await fixture<HTMLDivElement>(html`<div></div>`);
+      const el = document.createElement('lr-pagination');
+      Object.assign(el, { total: 200, pageSize: 10, offset: 80 }, explicit ? { page: 1 } : {});
+      host.append(el);
+      await el.updateComplete;
+      expect(el.page).to.equal(expected);
+    });
+  }
+});

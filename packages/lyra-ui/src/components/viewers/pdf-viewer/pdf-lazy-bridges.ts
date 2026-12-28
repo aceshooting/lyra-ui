@@ -8,12 +8,12 @@ import type { HighlightLayerItem, LyraHighlightLayer } from '../highlight-layer/
 import {
   pdfPageGeometry,
   type PdfPageGeometry,
-  snapshotPdfAnnotations,
   snapshotPdfFormValues,
   type LyraPdfAnnotation,
   type LyraPdfFormValues,
   type LyraPdfRect,
 } from './pdf-annotation-model.js';
+import { PdfAnnotationStore } from './pdf-annotation-store.js';
 import type { PdfDrawingController } from './pdf-annotation-runtime.js';
 import type {
   PdfAnnotationRuntime,
@@ -33,7 +33,6 @@ import { PdfPageRefs } from './pdf-page-refs.js';
 type PdfFormsModule = typeof import('./pdf-forms-controller.js');
 type PdfAnnotationsModule = typeof import('./pdf-annotations-controller.js');
 
-const EMPTY_ANNOTATIONS: readonly LyraPdfAnnotation[] = Object.freeze([]);
 const EMPTY_FORM_VALUES: LyraPdfFormValues = Object.freeze(Object.create(null) as Record<string, never>);
 const EMPTY_HIGHLIGHT_MAP = new Map<number, HighlightLayerItem[]>();
 
@@ -433,6 +432,10 @@ export class PdfFormsBridge {
     }
   }
 
+  clearFailedFields(): void {
+    this.#controller?.clearFailedFields();
+  }
+
   ensureMountedLinks(): void {
     if (this.#controller) {
       this.#controller.ensureMountedLinks();
@@ -460,11 +463,7 @@ export class PdfFormsBridge {
 export class PdfAnnotationsBridge {
   #controller?: PdfAnnotationsController;
   #pending?: Promise<void>;
-  #annotations: readonly LyraPdfAnnotation[] = EMPTY_ANNOTATIONS;
-  #annotationsSource: unknown = EMPTY_ANNOTATIONS;
-  #annotationsDropped = 0;
-  #pendingAnnotationsChanged = false;
-  #mounted = false;
+  readonly #store: PdfAnnotationStore;
   #lastTextSelection?: Range;
   #commentEditor?: PdfCommentEditorState;
   #commentOpener: HTMLElement | null = null;
@@ -475,7 +474,9 @@ export class PdfAnnotationsBridge {
     private readonly host: PdfAnnotationsHost,
     private readonly hooks: PdfAnnotationsHooks,
     private readonly failures?: LazyPartFailures,
-  ) {}
+  ) {
+    this.#store = new PdfAnnotationStore(host, hooks);
+  }
 
   static loadDefaultRuntime(): Promise<PdfAnnotationRuntime> {
     return import('./pdf-annotation-runtime.js');
@@ -484,8 +485,7 @@ export class PdfAnnotationsBridge {
   #needsController(): boolean {
     return this.host.annotate
       || this.host.forms
-      || this.#annotations.length > 0
-      || this.#annotationsDropped > 0
+      || this.#store.annotations.length > 0
       || this.#commentEditor !== undefined
       || this.#signatureRequest !== undefined;
   }
@@ -494,21 +494,14 @@ export class PdfAnnotationsBridge {
     if (this.#controller) return this.#controller;
     const module = loaders.annotations.loaded;
     if (!module) return undefined;
-    const controller = new module.PdfAnnotationsController(this.host, this.hooks);
+    const controller = new module.PdfAnnotationsController(this.host, this.hooks, this.#store);
     controller.syncInitialState({
-      annotations: this.#annotations,
-      source: this.#annotationsSource,
-      dropped: this.#annotationsDropped,
-      mounted: this.#mounted,
       lastTextSelection: this.#lastTextSelection,
       commentEditor: this.#commentEditor,
       commentOpener: this.#commentOpener,
       signatureRequest: this.#signatureRequest,
       signatureDrawn: this.#signatureDrawn,
     });
-    this.#annotations = EMPTY_ANNOTATIONS;
-    this.#annotationsSource = EMPTY_ANNOTATIONS;
-    this.#annotationsDropped = 0;
     this.#lastTextSelection = undefined;
     this.#commentEditor = undefined;
     this.#commentOpener = null;
@@ -531,11 +524,7 @@ export class PdfAnnotationsBridge {
       () => {
         this.#pending = undefined;
         this.failures?.settle('annotations', true);
-        const hadAnnotationsChanged = this.#pendingAnnotationsChanged;
-        this.#pendingAnnotationsChanged = false;
-        const controller = this.#attachSync()!;
-        if (hadAnnotationsChanged) controller.onUpdated(new Map([['annotations', undefined]]));
-        else controller.ensureRuntime();
+        this.#attachSync()!.ensureRuntime();
         if (this.host.isConnected) {
           this.host.requestUpdate();
           this.hooks.refreshPageRows();
@@ -564,21 +553,11 @@ export class PdfAnnotationsBridge {
   }
 
   get annotations(): readonly LyraPdfAnnotation[] {
-    return this.#controller ? this.#controller.annotations : this.#annotations;
+    return this.#store.annotations;
   }
 
   set annotations(value: readonly LyraPdfAnnotation[]) {
-    if (this.#controller) {
-      this.#controller.annotations = value;
-      return;
-    }
-    if (value === this.#annotations || value === this.#annotationsSource) return;
-    const previous = this.#annotations;
-    const snapshot = snapshotPdfAnnotations(value);
-    this.#annotationsSource = value;
-    this.#annotations = snapshot.annotations;
-    this.#annotationsDropped = snapshot.dropped;
-    this.host.requestUpdate('annotations', previous);
+    this.#store.annotations = value;
   }
 
   get commentEditor(): PdfCommentEditorState | undefined {
@@ -648,17 +627,14 @@ export class PdfAnnotationsBridge {
   }
 
   onUpdated(changed: Map<PropertyKey, unknown>): void {
+    this.#store.onUpdated(changed);
     const controller = this.#attachSync();
     if (controller) {
-      controller.onUpdated(changed);
+      controller.onUpdated();
       return;
-    }
-    if (changed.has('annotations') && this.#annotationsDropped > 0) {
-      this.#pendingAnnotationsChanged = true;
     }
     if (this.#needsController()) this.ensureLoaded();
     else this.failures?.forget('annotations');
-    this.#mounted = true;
   }
 
   awaitUpdateComplete(updated: Promise<boolean>): Promise<boolean> {
@@ -675,6 +651,7 @@ export class PdfAnnotationsBridge {
   }
 
   resetDocumentState(): void {
+    this.#store.resetHistory();
     if (this.#controller) {
       this.#controller.resetDocumentState();
       return;
@@ -733,15 +710,15 @@ export class PdfAnnotationsBridge {
   }
 
   deleteAnnotation(id: string): boolean {
-    return this.#controller ? this.#controller.deleteAnnotation(id) : false;
+    return this.#store.deleteAnnotation(id);
   }
 
   undo(): boolean {
-    return this.#controller ? this.#controller.undo() : false;
+    return this.#store.undo();
   }
 
   redo(): boolean {
-    return this.#controller ? this.#controller.redo() : false;
+    return this.#store.redo();
   }
 
   renderAnnotationToolbar(): TemplateResult | typeof nothing {

@@ -307,6 +307,21 @@ describe('graph activation and selection state', () => {
     expect(expands).to.equal(0);
   });
 
+  it('clears a selected edge on a quick second press, which expands nothing', async () => {
+    const graph = await readyGraph('svg', ab);
+    graph.selectionMode = 'single';
+    await graph.updateComplete;
+    const selections: (readonly string[])[] = [];
+    graph.addEventListener('lr-selection-change', (event) => {
+      selections.push(event.detail.selectedEdgeIds);
+      graph.selectedEdgeIds = event.detail.selectedEdgeIds;
+    });
+    const link = graph.shadowRoot!.querySelector<SVGElement>('[part="link"][role="button"]')!;
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(selections).to.deep.equal([['ab'], []]);
+  });
+
   it('keeps a single-mode selection through the double-activate expand gesture', async () => {
     const graph = await readyGraph('svg', ab);
     graph.selectionMode = 'single';

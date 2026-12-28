@@ -41,8 +41,8 @@ export interface LyraCodeBlockCoreEventMap extends LyraCodeBlockBaseEventMap {}
  * `HighlighterCore.loadLanguage()`) the first time a fence actually requests that key, memoized per
  * key so it is never re-imported. See the `languages` property doc for the exact shape.
  *
- * A `language` value absent from `languages` always renders the plain
- * `<pre><code>` fallback — there is no default/full-table highlighter here
+ * A `language` value absent from `languages` and from the grammars registered with
+ * `registerCodeGrammar()` renders the plain `<pre><code>` fallback — there is no default/full-table highlighter here
  * to fall back to, unlike `<lr-code-block>`'s dynamic-import path for an
  * unmapped language, and neither does a `languages` entry whose lazy loader rejects. That fallback
  * is the *default* rendering path, not a degraded one, same as `<lr-code-block>`'s own plain-text
@@ -250,9 +250,9 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
    *  `{ bash: () => import('@shikijs/langs/bash') }` -- loaded on demand and memoized after success
    *  the first time a fenced block actually requests that language, instead of requiring every
    *  grammar to already be imported before the map can be bound at all. This component has no
-   *  default/full-table fallback highlighter -- a `language` absent from this map always renders
-   *  the plain-text fallback, and so does a key whose loader rejects. Empty (the
-   *  default) never highlights at all. Replacing the map starts a new loading generation; an
+   *  default/full-table fallback highlighter -- a `language` absent from this map and from the
+   *  grammars registered with `registerCodeGrammar()` renders the plain-text fallback, and so does a
+   *  key whose loader rejects. Replacing the map starts a new loading generation; an
    *  older map that settles later cannot clear the current map's loading state or replace its
    *  highlighted output. For a TypeScript annotation, use `import type { ShikiLanguageSource } from
    *  '@aceshooting/lyra-ui/components/lr-code-block-core.js'`; this granular
@@ -356,7 +356,7 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
 
     this.highlightedHtml = null;
     const current = () => this.isConnected && token === this.highlightToken &&
-      generation === this.highlighterGeneration && languages === this.effectiveLanguages();
+      generation === this.highlighterGeneration && this.preSuppliedGrammar() === resolved.source;
     void acquireMappedShikiHighlighter(languages, resolved.key, resolved.source, current).then((hl) => {
       if (hl === undefined || !current()) return;
       this.shikiReady = true;

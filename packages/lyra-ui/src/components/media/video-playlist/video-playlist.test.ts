@@ -10,6 +10,45 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { childVideos, media, items, settle, stubPlayback, press } from '../../../../test/video-playlist-fixtures.js';
 
+for (const action of ['click', 'Enter', ' ']) {
+  it(`activates the rendered video after insertion during ${action} capture`, async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`
+      <lr-video-playlist><lr-video title="A"></lr-video><lr-video title="B"></lr-video></lr-video-playlist>
+    `);
+    await settle(el);
+    const row = items(el)[1]!;
+    await focusByKeyboard(row);
+    const changes: number[] = [];
+    el.addEventListener('lr-video-change', event => changes.push(event.detail.currentIndex));
+    el.addEventListener(action === 'click' ? 'click' : 'keydown', () => {
+      el.prepend(document.createElement('lr-video'));
+    }, { capture: true, once: true });
+    if (action === 'click') row.click();
+    else press(row, action);
+    await settle(el);
+    expect(changes).to.deep.equal([2]);
+    expect(childVideos(el).filter(video => !video.hidden).map(video => video.title)).to.deep.equal(['B']);
+  });
+}
+
+it('preserves a listener selection when activation replaces a removed current video', async () => {
+  const el = await fixture<LyraVideoPlaylist>(html`
+    <lr-video-playlist><lr-video title="A"></lr-video><lr-video title="B"></lr-video><lr-video title="C"></lr-video></lr-video-playlist>
+  `);
+  await settle(el);
+  const changes: number[] = [];
+  el.addEventListener('lr-video-change', event => {
+    changes.push(event.detail.currentIndex);
+    if (changes.length === 1) el.goTo(0);
+  });
+  const row = items(el)[2]!;
+  childVideos(el)[0]!.remove();
+  row.click();
+  await settle(el);
+  expect(changes).to.deep.equal([1, 0]);
+  expect(childVideos(el)[0]!.hidden).to.equal(false);
+});
+
 describe('lr-video-playlist automatic advance', () => {
   // Ends the first video and reports whether the playlist moved on to the second one.
   async function advancesOnEnded(el: LyraVideoPlaylist): Promise<boolean> {

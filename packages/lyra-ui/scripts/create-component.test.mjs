@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import path, { dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import {
-  isBelow,
   parseCreateComponentArgs,
   scaffoldComponent,
 } from './create-component.mjs';
@@ -185,12 +184,6 @@ function successfulRunner(packageDir, steps, { manifest, since = '8.0.0' } = {})
 
 test.after(() => {
   for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true });
-});
-
-test('recognizes the files of a directory on either path separator', () => {
-  assert.equal(isBelow('/pkg/src/a', '/pkg/src/a/a.ts', path.posix), true);
-  assert.equal(isBelow('/pkg/src/a', '/pkg/src/a-b/a.ts', path.posix), false);
-  assert.equal(isBelow('C:\\pkg\\src\\a', 'C:\\pkg\\src\\a\\a.ts', path.win32), true);
 });
 
 test('parses the documented --family/--name interface and rejects ambiguous arguments', () => {
@@ -536,7 +529,7 @@ test('rolls back every authored file when focused regeneration fails', async () 
   for (const { file, original } of before.metadataSources) assert.equal(readFileSync(file, 'utf8'), original);
 });
 
-test('removes the tag alias the registration step generated when a later verification fails', async () => {
+test('removes the tag-shaped registration entry when a later verification fails', async () => {
   const packageDir = fixturePackage();
   const existingAlias = join(packageDir, 'src/components/lr-existing.ts');
   write(existingAlias, '// existing generated alias\n');
@@ -550,9 +543,7 @@ test('removes the tag alias the registration step generated when a later verific
       name: 'status-panel',
       runStep(step) {
         const result = inner(step);
-        // `pnpm registrations` writes one alias module per inventory tag; the alias for the
-        // new tag is outside the component directory, so only the snapshot can remove it.
-        if (step.id === 'registrations') write(newAlias, '// generated alias\n');
+        assert.equal(existsSync(newAlias), true);
         if (step.id === 'component-inventory') throw new Error('simulated inventory failure');
         return result;
       },
@@ -723,4 +714,37 @@ test('rollback preserves a conflicting family write chain across generator trans
     },
   }), /inventory failed; rollback preserved concurrent changes/);
   assert.equal(readFileSync(file, 'utf8'), afterGenerator);
+});
+
+test('rollback keeps work saved next to the scaffold while its steps ran', async () => {
+  const packageDir = fixturePackage();
+  const index = join(packageDir, 'src/components/utility/index.ts');
+  const packageJson = join(packageDir, 'package.json');
+  const added = join(packageDir, 'src/components/utility/status-panel/notes.ts');
+  const generated = join(packageDir, 'src/components/utility/status-panel/status-panel.styles.ts');
+  const inner = successfulRunner(packageDir, []);
+  await assert.rejects(scaffoldComponent({
+    packageDir, family: 'utility', name: 'status-panel',
+    runStep(step) {
+      if (step.id === 'test-chromium') {
+        writeFileSync(added, 'export const kept = true;\n');
+        writeFileSync(index, `${readFileSync(index, 'utf8')}// kept\n`);
+        writeFileSync(packageJson, '{"name":"kept"}\n');
+        throw new Error('browser failure');
+      }
+      const result = inner(step);
+      if (step.id === 'registrations') writeFileSync(packageJson, '{"name":"generated"}\n');
+      return result;
+    },
+  }), /browser failure; rollback preserved concurrent changes at .*status-panel/);
+  assert.equal(readFileSync(added, 'utf8'), 'export const kept = true;\n');
+  assert.match(readFileSync(index, 'utf8'), /\/\/ kept\n$/);
+  assert.equal(readFileSync(packageJson, 'utf8'), '{"name":"kept"}\n');
+  assert.equal(existsSync(generated), false, 'untouched scaffold files are still removed');
+});
+
+test('a tag that only starts another documented tag is free', async () => {
+  const packageDir = fixturePackage();
+  write(join(packageDir, 'llms/utility/lr-existing.md'), '## `lr-existing`\n\n<lr-status-panel-group></lr-status-panel-group>\n');
+  await scaffoldComponent({ packageDir, family: 'utility', name: 'status-panel', runStep: successfulRunner(packageDir, []) });
 });

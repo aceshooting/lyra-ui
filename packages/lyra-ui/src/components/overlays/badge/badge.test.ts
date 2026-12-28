@@ -389,7 +389,7 @@ describe('attention', () => {
     expect(animation.animationName).to.not.equal('none');
     expect(animation.animationIterationCount).to.equal('infinite');
     expect(animation.animationDuration).to.equal(
-      getComputedStyle(el).getPropertyValue('--_lr-badge-attention-duration').trim(),
+      animation.getPropertyValue('--_lr-badge-attention-duration').trim(),
     );
   });
 
@@ -829,4 +829,53 @@ it('binds the end slot wrapper flush under inherited pre-wrap whitespace', async
   const badge = wrapper.querySelector<LyraBadge>('lr-badge')!;
   await badge.updateComplete;
   expect(renderedTemplateWhitespace(badge.shadowRoot!.querySelector('[part="end"]')!)).to.deep.equal([]);
+});
+
+describe('status dot and pulse colours', () => {
+  const RED = 'rgb(255, 0, 0)';
+  const dotOf = (el: Element): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="dot"]')!;
+
+  for (const [name, attributes, part, token] of [
+    ['the ink of the surface', '', 'base', '--lr-badge-ink'],
+    ['the ink of the dot', '', 'dot', '--lr-badge-ink'],
+    ['the on-solid colour of an accent dot', 'appearance="accent"', 'dot', '--lr-badge-on-solid'],
+  ] as const) {
+    it(`takes ${name} through ::part()`, async () => {
+      const root = await fixture<HTMLElement>(html`<div></div>`);
+      root.innerHTML = `<style>.themed::part(${part}) { ${token}: ${RED}; }</style><lr-badge class="themed" dot ${attributes}>Live</lr-badge>`;
+      const badge = root.querySelector<LyraBadge>('lr-badge')!;
+      await badge.updateComplete;
+      expect(getComputedStyle(dotOf(badge)).backgroundColor).to.equal(RED);
+    });
+  }
+
+  it('gives the dot of a text tag the same colour with and without accent', async () => {
+    const root = await fixture<HTMLElement>(html`<div><lr-tag variant="text" dot>A</lr-tag><lr-tag variant="text" appearance="accent" dot>B</lr-tag></div>`);
+    const [plain, accent] = [...root.querySelectorAll('lr-tag')].map((tag) => getComputedStyle(dotOf(tag)).backgroundColor);
+    expect(accent).to.equal(plain);
+  });
+
+  it('paints the pulse ring with a --pulse-color set through ::part()', async () => {
+    await setReducedMotion('no-preference');
+    const root = await fixture<HTMLElement>(html`<div></div>`);
+    root.innerHTML = `<style>.themed::part(base) { --pulse-color: ${RED}; }</style><lr-badge class="themed" pulse>New</lr-badge>`;
+    const badge = root.querySelector<LyraBadge>('lr-badge')!;
+    await badge.updateComplete;
+    const [pulse] = base(badge).getAnimations();
+    pulse!.pause();
+    pulse!.currentTime = 0;
+    expect(getComputedStyle(base(badge)).boxShadow).to.contain(RED);
+  });
+
+  it('counts the text of a badge that becomes a dot later, and text that changes in place', async () => {
+    const badge = await fixture<LyraBadge>(html`<lr-badge aria-label="Live">Live</lr-badge>`);
+    badge.dot = true;
+    await badge.updateComplete;
+    expect(badge.getAttribute('role')).to.equal(null);
+    const text = [...badge.childNodes].find((node) => node.nodeType === 3 && node.nodeValue!.trim())!;
+    text.nodeValue = ' ';
+    await waitUntil(() => badge.getAttribute('role') === 'img', 'the dot is alone');
+    text.nodeValue = 'Live';
+    await waitUntil(() => badge.getAttribute('role') === null, 'the text is back');
+  });
 });

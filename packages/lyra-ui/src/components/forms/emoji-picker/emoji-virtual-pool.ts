@@ -99,6 +99,16 @@ export function findVirtualRowIndex(rows: readonly VirtualEmojiRow[], index: num
   return low < rows.length && rows[low]!.startIndex <= index ? low : -1;
 }
 
+// Both the recycled and hydrated grids keep the active option mounted outside the window.
+export function virtualRowIndices(rows: readonly VirtualEmojiRow[], start: number, end: number, activeIndex: number): number[] {
+  const indices: number[] = [];
+  const active = findVirtualRowIndex(rows, activeIndex);
+  if (active >= 0 && active < start) indices.push(active);
+  for (let index = start; index < end; index += 1) indices.push(index);
+  if (active >= end) indices.push(active);
+  return indices;
+}
+
 export interface VirtualRowSyncParams {
   rows: readonly VirtualEmojiRow[];
   rowHeight: number;
@@ -183,11 +193,7 @@ export class EmojiVirtualRowPool {
     const start = Math.max(0, Math.floor(clampedScrollTop / rowHeight) - overscan);
     const end = Math.min(rows.length, Math.ceil((clampedScrollTop + viewportHeight) / rowHeight) + overscan);
 
-    const desiredIndices: number[] = [];
-    const activeRow = findVirtualRowIndex(rows, activeIndex);
-    if (activeRow >= 0 && activeRow < start) desiredIndices.push(activeRow);
-    for (let index = start; index < end; index += 1) desiredIndices.push(index);
-    if (activeRow >= end) desiredIndices.push(activeRow);
+    const desiredIndices = virtualRowIndices(rows, start, end, activeIndex);
 
     const desiredSet = new Set(desiredIndices);
     const reusable: PooledVirtualRow[] = [];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { SaxesParser } from 'saxes';
 import { zipEntry } from '../test/zip.mjs';
-import { zipParts } from './lib/harness.mjs';
+import { paints, zipParts } from './lib/harness.mjs';
 
 const WORD = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 function tableXml(bytes) {
@@ -33,6 +33,48 @@ async function execute(page, id, action) {
 }
 
 export async function runTableFormatting(page, check, { createEditor, saveEditor, assertProtectedParts }) {
+  await check('a table divider follows the released pointer and can be pressed again after a click', async () => {
+    const id = 'table-divider';
+    await createEditor(page, id, 'table-simple');
+    await caret(page, id);
+    // Wide columns, and a start away from their edges: close to an edge the editor offers no row divider.
+    assert.equal((await execute(page, id, { type: 'table-width', widthPoints: 300 })).result.ok, true);
+    const layer = page.locator(`#${id} .docx-table-furniture`);
+    const grid = async () => child(tableXml(await saveEditor(page, id)), 'tblGrid').children.map(column => Number(column.attrs.w));
+    for (const [name, vertical] of [['.docx-table-divider-handle', false], ['.docx-table-row-divider-handle', true]]) {
+      const handle = layer.locator(name);
+      const box = await page.locator(`#${id} .docx-pages`).getByText('A11', { exact: true }).boundingBox();
+      let x = box.x + 16, y = box.y + box.height / 2;
+      for (let step = 0; step < 150 && !await handle.count(); step++) { if (vertical) y += 1; else x += 1; await page.mouse.move(x, y); }
+      assert.equal(await handle.count(), 1, `${name} in ${await layer.innerHTML()}`);
+      // The divider is offered a little before the pointer reaches its handle.
+      const target = await handle.boundingBox();
+      x = Math.round(target.x + target.width / 2); y = Math.round(target.y + target.height / 2);
+      await page.mouse.move(x, y);
+      const revision = async () => { await paints(page); return page.locator(`#${id}`).evaluate(element => element.snapshot().revision.value); }, start = await revision();
+      await page.mouse.down();
+      assert.equal(await layer.locator('.docx-table-resize-preview').count(), 1, `${name} pressed`);
+      await page.mouse.up();
+      assert.equal(await handle.count(), 1, `${name} after a click`);
+      await page.evaluate(() => window.addEventListener('pointerdown', event => { window.__dividerPointer = event.pointerId; }, { capture: true, once: true }));
+      await page.mouse.down();
+      await page.mouse.move(x + (vertical ? 0 : 20), y + (vertical ? 20 : 0));
+      // The release comes back to the start without a move event in between.
+      await page.evaluate(({ x, y }) => document.dispatchEvent(new PointerEvent('pointerup', { pointerId: window.__dividerPointer, clientX: x, clientY: y, bubbles: true })), { x, y });
+      await page.mouse.up();
+      assert.equal(await revision(), start, `${name} released at its start`);
+      await page.mouse.move(box.x + 16, box.y + box.height / 2);
+      await page.mouse.move(x, y);
+      await handle.waitFor();
+      await page.mouse.down();
+      await page.mouse.move(x + (vertical ? 0 : 20), y + (vertical ? 20 : 0));
+      await page.mouse.up();
+      assert.equal(await revision(), start + 1, `${name} dragged`);
+      if (!vertical) { const after = await grid(); assert.ok(after[1] > after[2], String(after)); }
+      await caret(page, id);
+    }
+    await page.evaluate(id => { delete window.__dividerPointer; document.getElementById(id).remove(); }, id);
+  });
   for (const action of [
     { type: 'table-header-row', enabled: true }, { type: 'table-cell-alignment', value: 'bottom' },
     { type: 'table-cell-shading', color: '#ABCDEF' },

@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { installCustomErrorProperty } from './direct-form-associated.js';
+import { installCustomErrorProperty, setFormOwner } from './direct-form-associated.js';
 
 class DirectErrorProbe extends HTMLElement {
   message = '';
@@ -79,4 +79,17 @@ it('lets a subclass override call the inherited method, whichever class was inst
   host.resetValidity();
   expect([host.message, host.customError, host.hasAttribute('custom-error')]).to.deep.equal(['', null, false]);
   expect(host.updates, 'one update per call').to.deep.equal([null, 'translated:Bad']);
+});
+
+it('names a form that has a field called id by its own id', () => {
+  const host = document.createElement('div');
+  const form = document.createElement('form');
+  form.innerHTML = '<input name="id">';
+  setFormOwner(host, form);
+  expect(host.hasAttribute('form'), 'a form without an id').to.equal(false);
+  form.setAttribute('id', 'order');
+  setFormOwner(host, form);
+  expect(host.getAttribute('form')).to.equal('order');
+  setFormOwner(host, null);
+  expect(host.hasAttribute('form')).to.equal(false);
 });

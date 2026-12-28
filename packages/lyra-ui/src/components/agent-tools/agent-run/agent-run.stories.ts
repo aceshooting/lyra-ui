@@ -77,6 +77,8 @@ export const ReplaceableChrome: Story = {
   render: () => html`
     <lr-agent-run style="max-width: 40rem;" .run=${runningRun}>
       <div slot="header">Custom lifecycle header</div>
+    </lr-agent-run>
+    <lr-agent-run style="max-width: 40rem; margin-block-start: var(--lr-space-m);" .run=${runningRun}>
       <div slot="summary">Custom metrics summary</div>
     </lr-agent-run>
   `,

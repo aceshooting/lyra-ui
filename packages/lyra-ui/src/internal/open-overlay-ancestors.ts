@@ -1,4 +1,5 @@
 import { assignedSlotOf, flattenedParentElement } from './composed-tree.js';
+import { parentElementOf } from './safe-dom-read.js';
 
 const ATTRIBUTE = 'data-lr-open-overlay-descendant';
 const VALUE = 'open';
@@ -42,7 +43,7 @@ export function acquireOpenOverlayAncestors(host: Element): () => void {
       const slot = assignedSlotOf(current);
       const parent = flattenedParentElement(current);
       if (slot) nextSlots.add(slot);
-      if (parent && (slot === parent || current.parentElement === null)) nextBoundaries.add(parent);
+      if (parent && (slot === parent || parentElementOf(current) === null)) nextBoundaries.add(parent);
       current = parent;
     }
     for (const boundary of nextBoundaries) if (!boundaries.has(boundary)) acquireBoundary(boundary);

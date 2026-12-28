@@ -31,6 +31,7 @@ test('the committed package meets the contract through the API and the command l
 for (const [label, edit, expected] of [
   ['a private package', manifest => { manifest.private = true; }, /must be publishable/u],
   ['a runtime dependency', manifest => { manifest.dependencies = { svgo: '4' }; }, /plain modules only/u],
+  ['an artwork entry that refuses a query', manifest => { delete manifest.exports['./flags/*']; manifest.exports['./flags/*.svg'] = './flags/*.svg'; }, /Every entry names/u],
   ['a removed entry', manifest => { delete manifest.exports['./standard/bulk']; }, /Every entry names/u],
   ['an entry pointing at another tier', manifest => { manifest.exports['./standard/bulk'].default = './standard.js'; }, /Every entry names/u],
   ['a pack that keeps contributor scripts', manifest => { manifest.scripts.prepack = 'pnpm run generate'; }, /packed-manifest/u],
@@ -38,6 +39,16 @@ for (const [label, edit, expected] of [
 ]) {
   test(`refuses ${label}`, context => assert.throws(() => checkFlagsPackage(repository(context, edit)), expected));
 }
+
+test('Node resolves the artwork with and without a query, and refuses the loader modules', () => {
+  const resolve = subpath => import.meta.resolve(`@aceshooting/lyra-flags/flags/${subpath}`);
+  for (const file of ['fr.svg', 'detailed/es.svg', 'compact/es.webp']) {
+    for (const query of ['', '?url']) assert.ok(resolve(file + query).endsWith(`/lyra-flags/flags/${file}${query}`), file + query);
+  }
+  for (const file of ['generated.js', 'generated.d.ts', 'loaders/fr.js', 'detailed/loaders/es.js']) {
+    assert.throws(() => resolve(file), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' }, file);
+  }
+});
 
 test('refuses a listed file that does not exist', context => {
   assert.throws(() => checkFlagsPackage(repository(context, undefined, 'standard-bulk.d.ts')), /standard-bulk\.d\.ts is published but missing/u);

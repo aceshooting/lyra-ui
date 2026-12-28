@@ -6,7 +6,7 @@ import {
   activeFill,
   focusRing,
   focusRingInset,
-  focusRingOffset,
+  focusRingOffsetInset,
   focusRingOutline,
   hoverFill,
   iconHitTarget,
@@ -169,16 +169,17 @@ export const styles: CSSResultGroup = [chartTokens, css`
     ${focusRingOutline(
       'var(--lr-flame-graph-hover-ring-color, var(--lr-flame-graph-focus-ring-color, var(--lr-focus-ring-color)))',
     )}
-    ${focusRingOffset}
+    ${focusRingOffsetInset}
   }
 
   [part='canvas']:active {
     ${focusRingOutline('var(--lr-flame-graph-focus-ring-color, var(--lr-focus-ring-color))')}
-    ${focusRingOffset}
+    ${focusRingOffsetInset}
   }
 
   [part='canvas']:focus-visible {
-    ${focusRingInset}
+    ${focusRingOutline('var(--lr-flame-graph-focus-ring-color, var(--lr-focus-ring-color))')}
+    ${focusRingOffsetInset}
   }
 
   [part='tooltip'] {

@@ -39,10 +39,9 @@ function literalEventNames(node, bindings = new Map(), seen = new Set()) {
       typeof value === 'string' ? [value] : literalEventNames(value, bindings, nextSeen));
   }
   if (node.type === 'ConditionalExpression') {
-    return [
-      ...literalEventNames(node.consequent, bindings, seen),
-      ...literalEventNames(node.alternate, bindings, seen),
-    ];
+    // One unknown arm makes the whole name unknown: its event would go unchecked.
+    const arms = [node.consequent, node.alternate].map((arm) => literalEventNames(arm, bindings, seen));
+    return arms.every((names) => names.length > 0) ? arms.flat() : [];
   }
   if (
     node.type === 'TSAsExpression' ||

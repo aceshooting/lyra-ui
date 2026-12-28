@@ -11,6 +11,7 @@ import {
   blankNumberConverter,
   repairReflectedAttribute,
   declaredDefaultConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -174,8 +175,8 @@ import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_clear, LYRA_DEFA
  * @slot no-results - Content rendered when active search or filters match no rows.
  * @slot error - Replaces the built-in failed-load state, including its retry button, while
  *   `error` is set.
- * @event lr-request - Fired when server data is requested. `detail` contains sort, filter, search,
- *   page, page-size, offset, and abort-signal state.
+ * @event lr-request - Fired when server data is requested. `detail` contains sort, filter, query
+ *   (also under the deprecated name `search`), page, page-size, offset, and abort-signal state.
  * @event request - Mirrored server-data request event with the same detail as `lr-request`.
  * @event lr-cell-click - Fired when a data cell is activated with canonical `rowKey` and
  *   `columnId` identity.
@@ -233,7 +234,8 @@ import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_clear, LYRA_DEFA
  *   `offset` is `(page - 1) * pageSize`, the first row's zero-based index.
  * @event lr-row-select-request - Cancelable user selection proposal with readonly `{ selectedRowKeys }`,
  *   fired before `lr-row-select`. Vetoing it leaves the selection unchanged and suppresses `lr-row-select`.
- * @event lr-row-expand-request - Cancelable row expansion proposal with `{ row, rowKey, expanded }`,
+ * @event lr-row-expand-request - Cancelable row expansion proposal with `{ row, rowKey, expanded }`
+ *   (`key` is a deprecated copy of `rowKey`),
  *   fired before `lr-row-expand` or `lr-row-collapse`. Vetoing it leaves the row unchanged.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart page-summary - The localized range for the current page.
@@ -545,7 +547,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   readonly #rowPatches = new DataGridRowPatchStore<Row>();
 
   #materializeRowPatches(): void {
-    this.#data = this.#rowPatches.materialize(this.#data, this.model);
+    this.#data = this.#rowPatches.materialize(this.#data);
   }
 
   /** Clone-owned readonly client rows or current server page. Row identities are preserved.
@@ -672,7 +674,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   @property({ type: Boolean, reflect: true }) error = false;
   /** Failed-load heading override. Omitted localizes `<lr-table>`'s own `tableLoadFailed`
    *  default. */
-  @property({ attribute: 'error-heading' }) errorHeading?: string;
+  @property({ attribute: 'error-heading', converter: optionalStringConverter }) errorHeading?: string;
   /** Failed-load supporting copy. */
   @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
   /** Maximum simultaneous sorts; zero is unlimited. */
@@ -1208,7 +1210,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     );
   }
 
-  /** Copies selected rows, or all processed rows when nothing is selected, and returns the row count.
+  /** Copies the loaded selected rows, or all processed rows when nothing is selected, and returns the
+   *  row count. With a selection held entirely on other server pages it copies nothing and returns 0.
    *  A non-empty `delimiter` takes precedence over the default selected by `format`. */
   copySelectedRows(options: DataGridCopyOptions = {}): number {
     return copyDataGridRows(this, this.#shellDeps, options);
@@ -1284,7 +1287,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   /** Patches specific cell values in place in O(k), updating only affected mounted cell DOM nodes
    *  without running a full body template diff when sort, filters, search, grouping, trees, footers
-   *  and rich formatters are unaffected. Returns the number of applied patches. */
+   *  and rich formatters are unaffected. Like inline editing it reaches root data rows only: a patch
+   *  for a nested tree row is skipped. Returns the number of applied patches. */
   updateCells(patches: readonly DataGridCellPatch[]): number {
     return this.#rowPatches.updateCells(
       this,

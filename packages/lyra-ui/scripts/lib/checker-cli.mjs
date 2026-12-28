@@ -62,3 +62,9 @@ export function syncGeneratedFile(filePath, expected, { check = false, staleMess
   fs.writeFileSync(filePath, expected);
   return { fresh: true };
 }
+
+/** A scan of nothing is an error: a mistyped or moved directory must not read as a clean package. */
+export function requireScannedFiles(files, packageDir) {
+  if (files.length === 0) throw new Error(`No source file to check in ${path.join(packageDir, 'src')}.`);
+  return files;
+}

@@ -133,7 +133,7 @@ export const RetintedInvalidControl: Story = {
     docs: {
       description: {
         story:
-          '`--lr-tool-param-form-invalid-border-color` retints only invalid generated text and number controls. Select "Show validation" to reveal the required City error; entering a city restores its regular border.',
+          '`--lr-tool-param-form-invalid-border-color` retints only invalid generated text inputs and invalid object and array groups; number fields use the tokens of `<lr-number-input>`. Select "Show validation" to reveal the required City error; entering a city restores its regular border.',
       },
     },
   },

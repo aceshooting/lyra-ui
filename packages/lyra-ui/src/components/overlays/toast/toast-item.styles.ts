@@ -203,10 +203,10 @@ export const styles: CSSResultGroup = [css`
     ${iconAction}
     --_lr-icon-button-color-default: var(--lr-color-text-quiet);
     --_lr-icon-button-color-hover-default: var(--lr-toast-close-button-hover-color, var(--lr-color-text));
-    --_lr-icon-button-color-active-default: var(--lr-toast-close-button-active-color, var(--lr-color-text));
+    --_lr-icon-button-color-active-default: var(--lr-toast-close-button-active-color, var(--lr-icon-button-hover-color, var(--lr-color-text)));
     --_lr-icon-button-background-hover-default: var(--lr-toast-close-button-hover-bg, transparent);
     --_lr-icon-button-background-active-default: var(--lr-toast-close-button-active-bg,
-      ${activeFill('var(--lr-toast-close-button-hover-bg, transparent)')});
+      ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-toast-close-button-hover-bg, transparent))')});
     position: relative;
     display: inline-grid;
     flex: 0 0 auto;

@@ -57,7 +57,7 @@ it('localizes removed search-placeholder while preserving an explicitly empty pl
   const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
   el.removeAttribute('search-placeholder');
   await el.updateComplete;
-  expect(el.searchPlaceholder).to.equal(null);
+  expect(el.searchPlaceholder).to.equal(undefined);
   expect(input.placeholder).to.equal('Find tools');
   el.setAttribute('search-placeholder', '');
   await el.updateComplete;
@@ -203,4 +203,20 @@ it('contains focus, blur, and lr-invalid from internal switch and checkbox contr
   search.focus();
   search.blur();
   expect(observed).to.deep.equal(['focus', 'blur']);
+});
+
+it('does not select a tool that a new catalog has just disabled', async () => {
+  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog open .tools=${[{ id: 'tool', name: 'Tool' }]}></lr-tool-select-dialog>`);
+  const child = el.shadowRoot!.querySelector<LyraCheckbox>('lr-checkbox')!;
+  await child.updateComplete;
+  const events: string[] = [];
+  for (const type of ['lr-change-request', 'lr-change']) el.addEventListener(type, () => events.push(type));
+  el.tools = [{ id: 'tool', name: 'Tool', disabled: true }];
+  child.click();
+  expect([events, el.selectedToolIds]).to.deep.equal([[], []]);
+  el.tools = [{ id: 'tool', name: 'Tool' }];
+  await el.updateComplete;
+  await child.updateComplete;
+  child.click();
+  expect(el.selectedToolIds).to.deep.equal(['tool']);
 });

@@ -144,7 +144,11 @@ export class ChartSpatialPlot {
     const parsing = type === 'bubble';
     const forcedColors = forcedColorsActive(this.paint.ownerWindow);
     this.paint.forcedColorPatterns = new Map();
-    const color = (index: number) => this.paint.canvasTokens.resolve(series[index]?.color ?? palette[index % palette.length] ?? theme.tick, theme.tick);
+    // The legend falls back to the palette too.
+    const color = (index: number) => {
+      const fallback = palette[index % palette.length] ?? theme.tick;
+      return this.paint.canvasTokens.resolve(series[index]?.color ?? fallback, fallback);
+    };
     const datasets = series.map((entry, index) => {
       const paint = color(index);
       return {

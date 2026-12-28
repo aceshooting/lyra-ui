@@ -122,8 +122,8 @@ export function collectDocumentedSpecifiers(
       pattern.lastIndex = 0;
       let match;
       while ((match = pattern.exec(contents)) !== null) {
-        // Vite resolves the exported CSS asset before applying its inline-text transform.
-        const specifier = match[2].replace(/\.css\?inline$/, '.css');
+        // Bundlers resolve the path without its query (`x.css?inline`, `x.svg?url`), which only picks a transform.
+        const specifier = match[2].replace(/[?#].*$/u, '');
         if (specifier !== packageName && !specifier.startsWith(`${packageName}/`)) continue;
         // `<entry>` is a placeholder for any route, not a specifier a reader can copy.
         if (/<[^>]*>/.test(specifier)) continue;

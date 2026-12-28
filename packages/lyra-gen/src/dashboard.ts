@@ -25,14 +25,15 @@ function signature(value: JsonValue): string {
 /** Scope-local shared state with revision tokens and origin suppression for linked controls. */
 export class SharedDashboardState {
   private readonly scopes = new Map<string, DashboardSharedSnapshot>();
-  private readonly listeners = new Set<{ scope: string; source: string; notify: (event: DashboardSharedEvent) => void }>();
+  /** `revision` is the newest one the listener was told about. */
+  private readonly listeners = new Set<{ scope: string; source: string; revision: number; notify: (event: DashboardSharedEvent) => void }>();
   constructor(private readonly validateFilters: (scope: string, filters: JsonObject) => boolean, private readonly maxScopes = 64, private readonly maxBytes = 65536) {
     if (![maxScopes, maxBytes].every(value => Number.isSafeInteger(value) && value > 0)) throw new Error('Invalid shared-state limits');
   }
   /** Returns the stored deep-frozen snapshot; it is shared, never copied. */
   snapshot(scope: string): DashboardSharedSnapshot { return this.scopes.get(scope) ?? EMPTY_SHARED; }
   subscribe(scope: string, source: string, notify: (event: DashboardSharedEvent) => void): () => void {
-    const listener = { scope, source, notify };
+    const listener = { scope, source, revision: 0, notify };
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   }
@@ -52,12 +53,15 @@ export class SharedDashboardState {
     const snapshot: DashboardSharedSnapshot = Object.freeze({ filters, selection: Object.freeze(selection), revision: previous.revision + 1 });
     this.scopes.set(scope, snapshot);
     // One failing listener must not starve the others; the first failure is rethrown after every listener has run.
-    const event: DashboardSharedEvent = Object.freeze({ scope, source, snapshot });
     let failure: { readonly error: unknown } | undefined;
     for (const listener of [...this.listeners]) {
       // A listener an earlier listener unsubscribed during this dispatch is not notified.
       if (listener.scope !== scope || listener.source === source || !this.listeners.has(listener)) continue;
-      try { listener.notify(event); } catch (error) { failure ??= { error }; }
+      // A listener can update the scope during this dispatch. The rest then get the newest state, and only once.
+      const latest = this.snapshot(scope);
+      if (listener.revision >= latest.revision) continue;
+      listener.revision = latest.revision;
+      try { listener.notify(Object.freeze({ scope, source, snapshot: latest })); } catch (error) { failure ??= { error }; }
     }
     if (failure) throw failure.error;
     return true;
@@ -208,7 +212,11 @@ export function editDashboardLayout(panels: readonly DashboardPanel[], edit: Das
   if (!Array.isArray(panels) || !edit || !['move', 'resize', 'pin', 'add', 'remove'].includes(edit.type) || (edit.type === 'pin' && typeof edit.pinned !== 'boolean')) throw new Error('Invalid layout edit');
   if (edit.type === 'add') {
     if (!edit.panel || typeof edit.panel.id !== 'string' || panels.some(panel => panel.id === edit.panel.id)) throw new Error('Added panels need a new id');
-    return constrainDashboardLayout([...panels, edit.panel], constraints);
+    const { panel } = edit;
+    if (!panel.pinned) return constrainDashboardLayout([...panels, panel], constraints);
+    // A pinned panel must fit as it is, but it is placed last like any other addition and pinned there.
+    constrainDashboardLayout([panel], constraints);
+    return constrainDashboardLayout([...panels, { ...panel, pinned: false }], constraints).map(placed => placed.id === panel.id ? { ...placed, pinned: true } : placed);
   }
   const target = panels.find(panel => panel.id === edit.id);
   if (!target) throw new Error('Unknown panel');

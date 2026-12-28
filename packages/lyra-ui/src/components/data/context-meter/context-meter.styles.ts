@@ -72,7 +72,8 @@ export const styles = css`
   }
   [part~='segment'] {
     display: block;
-    flex: 0 0 auto;
+    /* Shrinks, so the floors below never push the last band out of the track. */
+    flex: 0 1 auto;
     /* A near-zero-ratio segment's own inter-segment separator border (below) can equal or exceed
        its computed flex-basis width, leaving nothing but surface-colored hairline where its tone
        should be. Floor it at twice the separator's own width so the tone always has visible fill
@@ -86,9 +87,17 @@ export const styles = css`
      gap spacing, so two adjacent same-tone segments (e.g. two 'neutral' entries) read as separate
      quantities instead of one block. The logical property keeps it RTL-correct without extra
      math. */
-  [part~='segment']:not(:first-of-type) {
+  :where([part~='segment']:not([data-empty])) ~ [part~='segment']:not([data-empty]) {
     border-inline-start: var(--lr-border-width-thin) solid
       var(--lr-context-meter-segment-seam-color, var(--lr-color-surface));
+  }
+
+  /* A zero band stands for nothing, and past a certain number of bands their floors alone would fill
+     the track: neither paints a floor or a seam. */
+  [part~='segment'][data-empty],
+  [part='track'][data-dense] > [part~='segment'] {
+    min-inline-size: 0;
+    border: 0;
   }
 
   /* --- legend --------------------------------------------------------- */
@@ -170,6 +179,10 @@ export const styles = css`
   }
   button[part~='segment']:where(:focus-visible) {
     ${focusRingShorthandInset}
+  }
+  /* An empty band has no width of its own; give the focused one enough for its ring. */
+  button[part~='segment'][data-empty]:focus-visible {
+    min-inline-size: calc(var(--lr-focus-ring-width) * 2);
   }
   /* An arc has no box to outline per segment -- every arc shares the ring's bounding box -- so the
      ring reports which arc is involved by dimming it, and keeps the shared outline for the "focus
@@ -359,8 +372,8 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
-    [part~='segment'],
-    [part='legend-swatch'] {
+    [part~='segment'][data-tone],
+    [part='legend-swatch'][data-tone] {
       forced-color-adjust: none;
       background: CanvasText;
       border: var(--lr-border-width-thin) solid Canvas;
@@ -377,7 +390,11 @@ export const styles = css`
     [part='legend-swatch'][data-tone='danger'] {
       border-style: double;
     }
-    :host([shape='ring']) [part~='segment'] {
+    [part~='segment'][data-empty],
+    [part='track'][data-dense] > [part~='segment'] {
+      border-width: 0;
+    }
+    :host([shape='ring']) [part~='segment'][data-tone] {
       fill: none;
       stroke: CanvasText;
     }
@@ -403,6 +420,11 @@ export const styles = css`
     button[part~='segment']:where(:not(:disabled)):active:not(:focus-visible) {
       outline-width: var(--lr-border-width-medium);
       outline-offset: calc(-4 * var(--lr-border-width-thin));
+    }
+    /* The token's fill is a gradient layer, which forced colors keep and which would hide Highlight. */
+    button[part~='legend-item-selected'],
+    button[part~='legend-item-selected']:where(:not(:disabled)):is(:hover, :active) {
+      background-image: none;
     }
     button[part~='legend-item-selected']:where(:not(:disabled)) {
       forced-color-adjust: none;
@@ -448,7 +470,7 @@ export const styles = css`
       outline: var(--lr-border-width-thin) solid GrayText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    :host([shape='ring']) [part~='segment-selected'] {
+    :host([shape='ring']) [part~='segment-selected'][data-tone] {
       stroke: Highlight;
     }
   }

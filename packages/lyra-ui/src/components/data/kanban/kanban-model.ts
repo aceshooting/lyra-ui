@@ -1,3 +1,4 @@
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 
 /** One board column. `limit` is its work-in-progress limit, counted across every lane. */
@@ -51,15 +52,18 @@ export interface KanbanModel {
   /** Always at least one entry; a board without lanes has one `null` lane. */
   readonly lanes: readonly KanbanLaneModel[];
   readonly hasLanes: boolean;
+  /** Whether trailing lanes were left out to keep columns times lanes within the cell limit. */
+  readonly lanesTruncated?: boolean;
   /** Committed cards per cell key, in array order. */
   readonly cells: ReadonlyMap<string, readonly LyraKanbanCard[]>;
   /** Every rendered card by id with its committed placement. */
   readonly placements: ReadonlyMap<string, LyraKanbanPlacement & { readonly card: LyraKanbanCard }>;
 }
 
-/** The stable key of the cell at `column` x `lane`. */
+/** The stable key of the cell at `column` x `lane`. The trailing length keeps two pairs apart whose
+ *  ids contain the separator. */
 export function cellKey(column: string, lane: string | null): string {
-  return `${column}\u0000${lane ?? ''}`;
+  return `${column}\u0000${lane ?? ''}\u0000${column.length}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -78,7 +82,8 @@ function readString(record: Record<string, unknown>, key: string): string | unde
 function nonBlank(value: string | undefined): value is string {
   if (value === undefined || value.length === 0) return false;
   const first = value.charCodeAt(0);
-  return first > 32 && first !== 160 ? true : value.trim() !== '';
+  // Only printable ASCII is known to be no white space without a trim.
+  return (first > 32 && first < 127) || value.trim() !== '';
 }
 
 const modelColumnCounts = new WeakMap<KanbanModel, Map<string, number>>();
@@ -110,7 +115,8 @@ export function cardLabel(card: LyraKanbanCard): string {
 /**
  * Admits the caller's collections. The first column, lane and card per id wins; a record without
  * a nonblank string id is skipped; a card naming an unknown column (or, with lanes, an unknown
- * lane) is not placed. A blank label falls back to the id.
+ * lane) is not placed. A blank label falls back to the id. The leading lanes that keep columns times
+ * lanes within the collection entry limit (always at least one) are admitted.
  */
 export function buildKanbanModel(columns: unknown, lanes: unknown, cards: unknown): KanbanModel {
   const columnList = admitList<KanbanColumnModel>(columns, (record) => {
@@ -131,6 +137,9 @@ export function buildKanbanModel(columns: unknown, lanes: unknown, cards: unknow
     const label = readString(record, 'label');
     return { id, label: nonBlank(label) ? label : id };
   }, (lane) => lane.id);
+  const laneLimit = Math.max(1, Math.floor(PUBLIC_COLLECTION_ENTRY_LIMIT / Math.max(1, columnList.length)));
+  const lanesTruncated = laneList.length > laneLimit;
+  if (lanesTruncated) laneList.length = laneLimit;
   const hasLanes = laneList.length > 0;
   const laneModels: readonly KanbanLaneModel[] = hasLanes ? laneList : [{ id: null, label: '' }];
   const cells = new Map<string, LyraKanbanCard[]>();
@@ -202,7 +211,7 @@ export function buildKanbanModel(columns: unknown, lanes: unknown, cards: unknow
       }
     }
   }
-  const model: KanbanModel = { columns: columnList, lanes: laneModels, hasLanes, cells, placements };
+  const model: KanbanModel = { columns: columnList, lanes: laneModels, hasLanes, lanesTruncated, cells, placements };
   modelColumnCounts.set(model, counts);
   return model;
 }

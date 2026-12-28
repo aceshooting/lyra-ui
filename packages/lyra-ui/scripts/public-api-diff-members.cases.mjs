@@ -43,14 +43,14 @@ function accessorChanges(before, after, options) {
     normalizePublicApi(accessorFixture(after, options)));
 }
 
-test('property and typed accessor pairs preserve read/write contracts in either direction', () => {
-  for (const kind of ['interface', 'declare class']) {
+test('a property and a typed accessor pair are interchangeable in an interface but not in a class', () => {
+  for (const [kind, bump] of [['interface', 'none'], ['declare class', 'major']]) {
     for (const [property, accessors] of [
       ['value: string;', 'get value(): string; set value(next: string);'],
       ['readonly value: string;', 'get value(): string;'],
     ]) {
-      assert.equal(minimumRequiredBump(accessorChanges(property, accessors, { kind })), 'none');
-      assert.equal(minimumRequiredBump(accessorChanges(accessors, property, { kind })), 'none');
+      assert.equal(minimumRequiredBump(accessorChanges(property, accessors, { kind })), bump);
+      assert.equal(minimumRequiredBump(accessorChanges(accessors, property, { kind })), bump);
     }
   }
 });
@@ -141,7 +141,7 @@ test('unexported accessor contracts are classified through their reachable decla
 test('class accessor grouping preserves static sides, visibility and unrelated members', () => {
   const options = { kind: 'declare class' };
   assert.equal(minimumRequiredBump(accessorChanges(
-    'protected value: string;',
+    'protected get value(): string; protected set value(next: string);',
     'protected get value(): string; protected set value(next: string | null);', options)), 'minor');
   assert.equal(minimumRequiredBump(accessorChanges(
     'static value: string; value: number;',

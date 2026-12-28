@@ -6,6 +6,7 @@ import { activateOverlay } from '../../../internal/overlay-manager.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type {
   ActionBarClearReason,
@@ -1072,5 +1073,35 @@ for (const action of ['close', 'clear'] as const) {
     expect(events).to.deep.equal(['lr-hide']);
     el[action]();
     expect(events.slice(1)).to.deep.equal(action === 'clear' ? ['lr-hide', 'lr-close', 'lr-clear'] : ['lr-hide', 'lr-close']);
+  });
+}
+
+it('leaves a text field its own Tab stop and hands focus on when the focused field is removed', async () => {
+  const el = await fixture<LyraActionBar>(html`<lr-action-bar open count="1"><input aria-label="Filter"><button id="archive">Archive</button></lr-action-bar>`);
+  const input = el.querySelector('input')!;
+  const archive = el.querySelector<HTMLButtonElement>('#archive')!;
+  await waitUntil(() => archive.getAttribute('tabindex') === '0');
+  expect(input.hasAttribute('tabindex')).to.equal(false);
+  await focusByKeyboard(input);
+  await sendKeys({ press: 'Tab' });
+  expect(document.activeElement?.id).to.equal('archive');
+  await sendKeys({ press: 'ArrowRight' });
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('clear-button');
+  input.focus();
+  await flushMicrotasks();
+  expect(document.activeElement === input).to.equal(true);
+  input.remove();
+  await waitUntil(() => document.activeElement === archive, 'focus moves to the action in its place');
+});
+
+for (const [when, expected] of [['lr-clear-request', ['lr-hide', 'lr-close']], ['lr-close', ['lr-hide', 'lr-close']]] as const) {
+  it(`does not clear the selection that a ${when} listener opened the bar for`, async () => {
+    const el = await fixture<LyraActionBar>(html`<lr-action-bar open count="2"><button>Delete</button></lr-action-bar>`);
+    const events: string[] = [];
+    for (const name of ['lr-hide', 'lr-close', 'lr-clear'] as const) el.addEventListener(name, () => events.push(name));
+    el.addEventListener(when, () => { el.close(); el.show(); }, { once: true });
+    expect(el.clear()).to.equal(false);
+    expect(el.open).to.equal(true);
+    expect(events).to.deep.equal(expected);
   });
 }

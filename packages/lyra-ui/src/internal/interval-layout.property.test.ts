@@ -153,6 +153,21 @@ describe('interval layout oracle', () => {
 });
 
 describe('interval layout examples', () => {
+  it('packs equal starts without rechecking all previously occupied lanes', () => {
+    let reads = 0;
+    const run = Array.from({ length: 256 }, () => ({
+      get start() { reads += 1; return 10; },
+      end: 15,
+    }));
+    const items = [{ start: 0, end: 20 }, { start: 0, end: 10 }, ...run, { start: 20, end: 30 }];
+    const expected = [0, 1, ...run.map((_, index) => index + 1), 0];
+    expect(packLanes(items)).to.deep.equal(expected);
+    expect(reads).to.be.lessThan(32 * run.length);
+    reads = 0;
+    expect(layoutOverlaps(items).map(item => item.column)).to.deep.equal(expected);
+    expect(reads).to.be.lessThan(32 * run.length);
+  });
+
   it('places three mutually overlapping intervals in three columns and reuses a freed column', () => {
     const placed = layoutOverlaps([
       { start: 540, end: 600 },

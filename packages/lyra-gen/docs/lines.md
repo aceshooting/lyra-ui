@@ -72,7 +72,7 @@ any value is always escaped, so no value can start another node.
 
 | Export | Purpose |
 |---|---|
-| `encodeLines(view, catalog, { elideIds? })` | `LyraGenResult<string>`. Encoding then parsing with the same `elideIds` reproduces the view exactly; with `elideIds` only ids equal to their derived form are left out. |
+| `encodeLines(view, catalog, { elideIds? })` | `LyraGenResult<string>`. Encoding then parsing with the same `elideIds` reproduces the view exactly; a view over a hard ceiling below fails with `lines.encode.limit`; with `elideIds` only ids equal to their derived form are left out. |
 | `parseLines(text, catalog, options)` | `LyraGenResult<LyraGenView>`, syntax-checked only. `options.surfaceId` and `options.revision` come from the host, never from the text. |
 | `createLinesParser(catalog, options)` | Streaming: `push(chunk)` returns `{ status, diagnostics, partial? }`, `finish()` returns the same result as `parseLines()`, `cancel()` discards. Each completed line is one complete node. With `progressive: {}` a validated preview (the shared `LyraGenPartialView`) may follow any completed line; `minCodeUnits` defaults to 0, and previews are still spaced so that their validation stays linear in the stream length. |
 | `buildLinesPrompt(catalog, options)` | From `prompts-lines.js`: the Lines grammar, the exact header, the positional order of every role, and the same content, value and bound rules and catalog description as `buildCatalogPrompt()` (default profile `'signature'`). `elideIds` and `examples` (rendered in Lines) are opt in. |

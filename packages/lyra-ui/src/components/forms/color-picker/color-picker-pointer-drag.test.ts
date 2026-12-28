@@ -46,6 +46,21 @@ it("keeps a palette swatch alpha channel when opacity is enabled, and drops it o
   );
 });
 
+it("paints and matches an opaque color without opacity, and brings the alpha back with it", async () => {
+  const el = await opened(html`<lr-color-picker label="A" value="#ff000080" swatches="#ff0000; #00ff00"></lr-color-picker>`);
+  const paint = (name: string) => part(el, name).style.getPropertyValue("--lr-color-picker-swatch-color");
+  const state = () => [el.value, paint("trigger") === paint("preview"), /0\.50?\b/.test(paint("preview")),
+    part(el, "swatch").getAttribute("aria-checked")];
+  expect(state()).to.deep.equal(["#ff0000", true, false, "true"]);
+  el.value = "#00ff0080";
+  await el.updateComplete;
+  expect(parts(el, "swatch")[1]!.getAttribute("aria-checked")).to.equal("true");
+  el.opacity = true;
+  await el.updateComplete;
+  expect(/0\.50?\b/.test(paint("preview"))).to.equal(true);
+  expect(parts(el, "swatch")[1]!.getAttribute("aria-checked")).to.equal("false");
+});
+
 it("tolerates a non-string swatches value rather than throwing", async () => {
   const el = await opened();
   el.swatches = null as unknown as string;

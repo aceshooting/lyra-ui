@@ -1,4 +1,4 @@
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart, forcedColorsSelectedOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { activeFill, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
@@ -68,4 +68,11 @@ export const styles = css`
   [part='limit'], [part='metrics-limit'], [part='metric-unavailable'] { margin: 0; min-inline-size: 0; overflow-wrap: break-word; color: var(--lr-color-text-quiet); }
   @container ${compactContainerQuery} { [part='metrics'] { grid-template-columns: minmax(0, 1fr); } [part='run'] { grid-template-columns: minmax(0, 1fr); } [part='run-meta'] { justify-content: flex-start; } }
   ${forcedColorsPart("[part='metric'][aria-pressed='true']")}
+  ${forcedColorsInteractiveOutline("[part='metric']:not([aria-pressed='true']), [part='run']")}
+  ${forcedColorsSelectedOutline("[part='metric'][aria-pressed='true']")}
+  @media (forced-colors: active) {
+    [part='metric'][aria-pressed='true'] lr-stat {
+      --lr-stat-label-color: HighlightText;
+    }
+  }
 `;

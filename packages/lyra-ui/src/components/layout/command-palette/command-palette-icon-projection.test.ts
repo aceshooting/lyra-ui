@@ -105,3 +105,8 @@ it('ignores a navigation key pressed after the palette was closed in the same ta
   expect(selected).to.equal(0);
   expect(el.shadowRoot!.querySelectorAll('[part="command"]').length).to.equal(0);
 });
+
+it('shows the number zero and leaves out booleans as a leading icon', async () => {
+  expect(textOf(await renderIcons({ zero: 0, off: false, on: true, empty: '' })))
+    .to.deep.equal({ zero: '0', off: undefined, on: undefined, empty: undefined });
+});

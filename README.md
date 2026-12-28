@@ -277,7 +277,7 @@ available to or used by the maintainers.
 | [`packages/lyra-3d`](./packages/lyra-3d) | Optional WebGL engines (three.js) for opted-in 3D views, loaded on demand. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-3d)](https://www.npmjs.com/package/@aceshooting/lyra-3d) | See the [package README](./packages/lyra-3d/README.md) |
 | [`packages/lyra-ide`](./packages/lyra-ide) | Editor data (Custom Elements Manifest, JetBrains web-types, VS Code HTML/CSS custom data), versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-ide)](https://www.npmjs.com/package/@aceshooting/lyra-ide) | *n/a — JSON data* |
 | [`packages/lyra-translations`](./packages/lyra-translations) | The 81 built-in locale catalogs, versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-translations)](https://www.npmjs.com/package/@aceshooting/lyra-translations) | *n/a — opt-in locale modules* |
-| [`packages/lyra-cdn`](./packages/lyra-cdn) | Single-script-tag build for pages without a bundler: every optional peer, the locale catalogs and the lyra-gen, lyra-docs, lyra-map, lyra-3d and lyra-flags companions bundled into lazy chunks, a self-starting autoloader, no import map; versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-cdn)](https://www.npmjs.com/package/@aceshooting/lyra-cdn) | See the [package README](./packages/lyra-cdn/README.md) |
+| [`packages/lyra-cdn`](./packages/lyra-cdn) | Single-script-tag build for pages without a bundler: every optional peer, the locale catalogs and the lyra-gen, lyra-docs, lyra-live, lyra-map, lyra-3d and lyra-flags companions bundled into lazy chunks, a self-starting autoloader, no import map; versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-cdn)](https://www.npmjs.com/package/@aceshooting/lyra-cdn) | See the [package README](./packages/lyra-cdn/README.md) |
 
 See each package's own README for full install/usage details. For generated interfaces, start with the
 [Lyra Gen quickstart](./packages/lyra-gen/README.md#render-a-validated-view),
@@ -335,7 +335,7 @@ list every library and run, including the tests Lyra loses, and the
 | 🤖 AI & Agentic-AI Ready | Machine-readable docs and manifests AI agents use correctly |
 | 🧩 Consistent Architecture | One shared base — learn one component, know them all |
 | 🎨 Design Tokens Only | Every value is a `--lr-*` token — restyle from one place |
-| 🌍 i18n & RTL by Default | Every string translatable, every layout mirrors RTL |
+| 🌍 i18n & RTL by Default | Every string translatable, layouts mirror under RTL |
 | ♿ Accessibility First | Correct ARIA in shadow DOM, automated a11y checks |
 | 📐 Responsive by Allocation | Adapts to its container, not just the viewport |
 | 🎬 Motion-Aware | Themeable timing, honors `prefers-reduced-motion` |
@@ -374,7 +374,7 @@ re-derived at [theme scopes](./packages/lyra-ui/llms/shared/styles-and-tokens.md
 [styling guide](./packages/lyra-ui/llms/shared/styles-and-tokens.md#composing-looks-surfaces-and-density)),
 **internationalization** through one runtime (`registerLyraLocale`/`setLyraLocale` or a per-instance `.strings`
 override, no rebuild), and **RTL** with zero opt-in (`dir="rtl"` anywhere up the tree mirrors layout and keyboard
-navigation; `lang` never changes direction). Usage details:
+navigation, except in plots that keep left-to-right order; `lang` never changes direction). Usage details:
 [`packages/lyra-ui/README.md#theming-internationalization--rtl`](./packages/lyra-ui/README.md#theming-internationalization--rtl).
 
 ## Framework integration (React, Vue, Angular, Svelte)

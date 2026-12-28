@@ -4,6 +4,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getDateTimeFormat, getListFormat } from '../../../internal/intl-cache.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
+import type { LyraCheckbox } from '../../forms/checkbox/checkbox.class.js';
 import type { TableColumn } from '../table/table.class.js';
 import {
   FRESHNESS_TONE,
@@ -22,8 +23,8 @@ export interface DocumentLibraryColumnsHooks {
   readonly isSelectionBlocked: () => boolean;
   readonly documentDate: (document: LibraryDocument) => Date | undefined;
   readonly stopOwnedEvent: (event: Event) => void;
-  readonly onToggleSelectAll: (checked: boolean, visible: LibraryDocument[]) => void;
-  readonly onToggleSelection: (document: LibraryDocument, checked: boolean) => void;
+  readonly onToggleSelectAll: (checked: boolean, visible: LibraryDocument[]) => boolean;
+  readonly onToggleSelection: (document: LibraryDocument, checked: boolean) => boolean;
   readonly onOpenDocument: (document: LibraryDocument) => void;
 }
 
@@ -117,7 +118,11 @@ export class DocumentLibraryColumns {
         event.stopPropagation();
         const checked = event.detail?.checked;
         if (event.target !== event.currentTarget || typeof checked !== 'boolean') return;
-        this.hooks.onToggleSelectAll(checked, capturedVisible ?? this.currentVisible);
+        if (this.hooks.onToggleSelectAll(checked, capturedVisible ?? this.currentVisible)) return;
+        // Refused: no render follows, so the control returns to the unchanged selection here.
+        const control = event.currentTarget as LyraCheckbox;
+        control.checked = allSelected;
+        control.indeterminate = someSelected;
       }}
     ></lr-checkbox>`;
   }
@@ -137,7 +142,8 @@ export class DocumentLibraryColumns {
         event.stopPropagation();
         const checked = event.detail?.checked;
         if (event.target !== event.currentTarget || typeof checked !== 'boolean') return;
-        this.hooks.onToggleSelection(document, checked);
+        if (this.hooks.onToggleSelection(document, checked)) return;
+        (event.currentTarget as LyraCheckbox).checked = this.currentSelected.has(document.id);
       }}
     ></lr-checkbox>`;
   }

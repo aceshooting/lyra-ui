@@ -18,6 +18,7 @@ import {
   literalSetConverter,
   trueDefaultBooleanConverter,
   declaredDefaultConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import { downloadBlob } from '../../../internal/download.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -356,10 +357,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   @property({ type: Boolean, attribute: 'without-toolbar', reflect: true }) withoutToolbar = false;
 
   /** Accessible label for the outer log-viewer region; host `aria-label` takes precedence. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Custom empty-state text shown when no log entries are visible. */
-  @property({ attribute: 'empty-label' }) emptyLabel?: string;
+  @property({ attribute: 'empty-label', converter: optionalStringConverter }) emptyLabel?: string;
 
   private records: NormalizedLogRecord[] = [];
   private recordHead = 0;
@@ -705,9 +706,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       }
     }
     if (levelsChanged || searchChanged) {
-      const nextLevels = levelsChanged ? new Set(normalizeLogLevels(this.levels)) : this.activeLevelsSet;
-      const nextMatcher = searchChanged ? compileLogMatcher(search, this.regex) : this.matcher;
-      this.applyFilterUpdate(nextLevels, nextMatcher, search, this.regex, this.levels);
+      this.applyFilter();
     } else if (evicted > 0) {
       this.evictFilteredRecords();
       this.syncRows();
@@ -799,19 +798,20 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     );
   }
 
-  private applyFilterUpdate(
-    nextLevels: ReadonlySet<LyraLogLevel>,
-    nextMatcher: CompiledLogMatcher,
-    search: string,
-    regex: boolean,
-    levelsRef: readonly LyraLogLevel[],
-  ): void {
+  /** Filters by the current `query`, `regex` and `levels`, also those written since the last update. */
+  private applyFilter(): void {
+    const { effectiveSearch: search, regex, levels } = this;
+    const nextLevels = new Set(normalizeLogLevels(levels));
+    // An unchanged search keeps its matcher: a slow expression that gave way to plain text stays that way.
+    const nextMatcher = search === this.syncedSearch && regex === this.syncedRegex
+      ? this.matcher
+      : compileLogMatcher(search, regex);
     const canNarrow = this.isFilterNarrowing(this.activeLevelsSet, nextLevels, this.matcher, nextMatcher);
     this.activeLevelsSet = nextLevels;
     this.matcher = nextMatcher;
     this.syncedSearch = search;
     this.syncedRegex = regex;
-    this.syncedLevelsRef = levelsRef;
+    this.syncedLevelsRef = levels;
     this.rebuildFilterState(canNarrow);
   }
 
@@ -851,7 +851,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   private rebuildFilterState(fromCurrentFiltered = false): void {
+    const selected = this.filteredAt(this.selectedIndex);
     this.rebuildFilteredOnly(fromCurrentFiltered);
+    // The selection stays on its entry, and ends when the filter hides that entry.
+    this.selectedIndex = selected ? this.filteredRecords.indexOf(selected) : -1;
     this.syncRows();
     this.syncedFilterDataVersion = this.dataVersion;
     const count = this.filteredCount;
@@ -872,7 +875,6 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       return;
     }
     this.focusedIndex = clamp(this.focusedIndex, 0, count - 1);
-    if (this.selectedIndex >= count) this.selectedIndex = count - 1;
   }
 
   private readonly onJumpToLatestClick = (): void => {
@@ -905,8 +907,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private readonly onSearchInput = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
     this.query = input.value;
-    const search = this.effectiveSearch;
-    this.applyFilterUpdate(this.activeLevelsSet, compileLogMatcher(search, this.regex), search, this.regex, this.levels);
+    this.applyFilter();
     this.emitFilterChange();
   };
 
@@ -929,14 +930,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private clearSearch(): void {
     this.query = '';
-    this.applyFilterUpdate(this.activeLevelsSet, compileLogMatcher('', this.regex), '', this.regex, this.levels);
+    this.applyFilter();
     this.emitFilterChange();
   }
 
   private readonly onRegexToggle = (): void => {
     this.regex = !this.regex;
-    const search = this.effectiveSearch;
-    this.applyFilterUpdate(this.activeLevelsSet, compileLogMatcher(search, this.regex), search, this.regex, this.levels);
+    this.applyFilter();
     this.emitFilterChange();
   };
 
@@ -964,12 +964,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   };
 
   private readonly onLevelToggle = (level: LyraLogLevel): void => {
-    const nextSet = new Set(this.activeLevelsSet);
+    const nextSet = new Set(normalizeLogLevels(this.levels));
     if (nextSet.has(level)) nextSet.delete(level);
     else nextSet.add(level);
-    const nextLevels = LOG_LEVELS.filter((item) => nextSet.has(item));
-    this.levels = nextLevels;
-    this.applyFilterUpdate(new Set(nextLevels), this.matcher, this.effectiveSearch, this.regex, this.levels);
+    this.levels = LOG_LEVELS.filter((item) => nextSet.has(item));
+    this.applyFilter();
     this.emitFilterChange();
   };
 

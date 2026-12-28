@@ -122,3 +122,42 @@ it('tracks an existing slotted option as its value changes to and from the bound
   await waitUntil(() => el.validity.valueMissing);
   expect(option.selected).to.equal(false);
 });
+
+for (const remote of [false, true]) {
+  it(`submits a later ${remote ? 'source row' : 'option'} with an empty value in a multiple selection`, async () => {
+    let finish!: (rows: { value: string; label: string }[]) => void;
+    const rows = new Promise<{ value: string; label: string }[]>(resolve => { finish = resolve; });
+    const form = await fixture<HTMLFormElement>(html`<form><lr-combobox name="pick" multiple required source-delay="0"
+      .source=${remote ? () => rows : undefined} .value=${['']}></lr-combobox></form>`);
+    const el = form.querySelector<LyraCombobox>('lr-combobox')!;
+    const submitted = () => new FormData(form).getAll('pick');
+    expect(submitted()).to.deep.equal([]);
+    expect(el.validity.valueMissing).to.equal(true);
+    const option = document.createElement('lr-option');
+    option.value = '';
+    option.textContent = 'None';
+    if (remote) finish([{ value: '', label: 'None' }]);
+    else el.append(option);
+    await waitUntil(() => el.validity.valid, 'still missing');
+    expect(submitted()).to.deep.equal(['']);
+    if (remote) return;
+    el.value = ['b', ''];
+    await el.updateComplete;
+    expect(submitted()).to.deep.equal(['b', '']);
+    option.remove();
+    await waitUntil(() => submitted().length === 1, 'the removed option is still submitted');
+    expect(submitted()).to.deep.equal(['b']);
+  });
+}
+
+it('keeps the whole default of a template that binds defaultValue before multiple', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-combobox name="pick" .defaultValue=${['a', 'c']} .multiple=${true}>
+    <lr-option value="a">Apple</lr-option><lr-option value="b">Banana</lr-option><lr-option value="c">Cherry</lr-option></lr-combobox></form>`);
+  const el = form.querySelector<LyraCombobox>('lr-combobox')!;
+  const state = () => [el.defaultValue, el.value, new FormData(form).getAll('pick')];
+  expect(state()).to.deep.equal([['a', 'c'], ['a', 'c'], ['a', 'c']]);
+  el.value = ['b'];
+  form.reset();
+  await el.updateComplete;
+  expect(state()).to.deep.equal([['a', 'c'], ['a', 'c'], ['a', 'c']]);
+});

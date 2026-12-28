@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   DIALOG_HEADING_SELECTOR,
   DialogBodyOverflowObserver,
@@ -417,7 +417,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   /** Legacy visible title fallback. The richer `label` slot and mapped `label` property win. Has
    *  no effect when a direct light-DOM heading already supplies custom title chrome. */
-  @property() heading?: string;
+  @property({ converter: optionalStringConverter }) heading?: string;
 
   /** Removes the built-in close (X) button from the header row. Without it the button renders
    *  (creating the header row, with no heading text, if `label` and `heading` are unset), wired to
@@ -557,6 +557,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     () => this.open,
     () => {
       this.detectLightDomChrome();
+      this.onLabelSlotChange();
       if (this.open) this.requestBodyTabIndex();
       else if (this.bodyFocusable) this.syncBodyTabIndex();
     },
@@ -664,7 +665,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
         // Read while the page is still laid out: after the render below it would force one layout.
         if (this.modalSurface && this.isConnected) this.scrollbarWidth = scrollbarWidthOf(this.ownerDocument);
         cancelDeferredFocusReturn(this);
-        this.focusReturnOpener = captureFocusReturnOpener(this);
+        // Reopened by a listener of its own close, the dialog holds the focus and keeps its opener.
+        this.focusReturnOpener = captureFocusReturnOpener(this) ?? this.focusReturnOpener;
       } else {
         const doc = this.ownerDocument;
         const active = activeFocusFromHost(this);
@@ -1027,6 +1029,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   private onLabelSlotChange = (): void => {
     if (slotHoldsHeading(this, 'label') !== this.slottedLabelHeading) this.requestUpdate();
+    if (this.open) this.armHeadingObserver();
   };
 
   // Reads the light-DOM `slot` attribute directly rather than the live `assignedElements()`
@@ -1364,15 +1367,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       panel: () => this.panelEl,
       onEscape: () => void this.close('escape'),
       onBackdrop: () => void this.close('backdrop'),
-      preferredInitialFocus: (markAvailable) => {
-        const panel = this.panelEl;
+      availableInitialFocus: () => {
         const body = this.bodyEl;
-        if (!body) return panel;
-        const stops = this.defaultSlotElements().length > 0
-          ? collectComposedFocusTargets(body, { includeRoot: false }).elements
-          : [];
-        if (stops[0]) markAvailable(stops[0]);
-        return stops[0] ?? (body.tabIndex >= 0 ? body : panel);
+        if (!body || this.defaultSlotElements().length === 0) return null;
+        return collectComposedFocusTargets(body, { includeRoot: false }).elements[0] ?? null;
+      },
+      preferredInitialFocus: () => {
+        const body = this.bodyEl;
+        return body && body.tabIndex >= 0 ? body : this.panelEl;
       },
       beforeInitialFocus: () => {
         if (this.initialFocusDecision === undefined) {

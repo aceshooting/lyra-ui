@@ -276,6 +276,11 @@ export const styles: CSSResultGroup = [
   formControlSupportingText,
   css`
   @media (forced-colors: active) {
+    :host(:disabled) :is([part='input-wrapper'], [part='country-trigger'], [part='calling-code'], [part='input']) {
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
     /* Forced colors flattens the background tint to Canvas, so the invisible select's hover/press
        target needs a geometry cue and system color to stay distinguishable. */
     [part='country-select']:not(:disabled, :focus-visible):hover + [part='country-trigger'] {

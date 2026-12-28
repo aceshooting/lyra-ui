@@ -43,6 +43,7 @@ import {
   styleTokenAllowed,
   styleSlot,
   styleResolvedInput,
+  styleSingleSlot,
 } from './before-paint.js';
 export type {
   LyraThemeSemanticRole,
@@ -522,7 +523,7 @@ function styleTokens(value: unknown): LyraThemeTokens | null {
   return entries.length ? Object.freeze(Object.fromEntries(entries)) as LyraThemeTokens : null;
 }
 
-/** Validates and freezes a look definition; it does not register an id or install CSS. */
+/** Validates and freezes a look definition, with any further data fields as they are; it does not register an id or install CSS. */
 export function defineLyraLook<const Look extends LyraLook>(look: Look): Readonly<Look> {
   if (!look || !styleId(readOwnDataValue(look, 'id')) || look.id === 'custom') throw new TypeError('Invalid look id');
   const raw = readOwnDataValue(look, 'tokens');
@@ -546,7 +547,8 @@ export function defineLyraLook<const Look extends LyraLook>(look: Look): Readonl
   if (Object.keys(raw).length !== Object.keys(tokens ?? {}).length) throw new TypeError('Invalid look token or cross-axis reference');
   const stamped = { ...tokens, [LOOK_STAMP]: look.id };
   Object.freeze(stamped);
-  return Object.freeze({ id: look.id, tokens: stamped }) as Readonly<Look>;
+  const fields = Object.entries(Object.getOwnPropertyDescriptors(look)).flatMap(([name, field]) => 'value' in field && field.enumerable ? [[name, field.value]] : []);
+  return Object.freeze({ ...Object.fromEntries(fields), id: look.id, tokens: stamped }) as Readonly<Look>;
 }
 
 /** DOM-free syntactic color validation; final browser painting revalidates absolute colors. */
@@ -865,13 +867,17 @@ function stylePaint(state: StyleState, element: Element, wholeDocument: boolean)
           desired.set(`--_lr-f${branch === 'light' ? 'l' : 'd'}-${name.slice(11)}`, ' ');
           desired.set(`--_lr-o${branch === 'light' ? 'l' : 'd'}-${name.slice(11)}`, 'initial');
         } else {
-          desired.set(styleSlot(name, branch), value);
+          if (STYLE_DENSITY.includes(name)) desired.set(styleSlot(name, 'light'), styleSingleSlot(tokens[name as LyraThemeTokenName]) ?? value);
+          else desired.set(styleSlot(name, branch), value);
           if (STYLE_FOLLOW.includes(name)) {
             desired.set(`--_lr-f${branch === 'light' ? 'l' : 'd'}-${name.slice(11)}`, 'initial');
             desired.set(`--_lr-o${branch === 'light' ? 'l' : 'd'}-${name.slice(11)}`, ' ');
           }
         }
-        if (wholeDocument && branch === mode) desired.set(name, resolver ? styleResolvedInput(name) : value);
+        // An input with one slot for both modes also takes the value of the only branch a pair has.
+        const token = tokens[name as LyraThemeTokenName];
+        const only = mode && STYLE_DENSITY.includes(name) && typeof token === 'object' && token?.[mode] == null;
+        if (wholeDocument && (branch === mode || only)) desired.set(name, resolver ? styleResolvedInput(name) : value);
       } else if (wholeDocument ? branch === mode : typeof tokens[name as LyraThemeTokenName] === 'string' && !STYLE_SLOTTED.includes(name)) desired.set(name, value);
     }
     // Named accents are stylesheet choices; only custom colors own inline ramp values.
@@ -1125,12 +1131,12 @@ export function selectLyraLookChange(look: LyraLookId, onFailure?: () => void): 
   markStyleFields(['look']);
   const selection = selectionVersions.get('look');
   const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
-  const retry = loader?.failed === look;
+  const retry = loader?.failed === look || loader?.failedFields?.get('look') === look;
   const pending = loader?.ensure(look);
   const commit = () => {
     if (selection !== selectionVersions.get('look')) return null;
     const before = readStyleState();
-    const style = setLyraStyle({ look });
+    const { style } = applyStyleChoices({ look }, retry ? ['look'] : undefined);
     return before.look === style.look && !before.tokens && !retry ? null :
       Object.freeze({ style, changed: Object.freeze(['look'] as const) });
   };

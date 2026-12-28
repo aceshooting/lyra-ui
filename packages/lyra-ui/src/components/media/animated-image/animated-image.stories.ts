@@ -60,7 +60,7 @@ export const IgnoreReducedMotionOverride: Story = {
     docs: {
       description: {
         story:
-          'By default, an OS-level `prefers-reduced-motion: reduce` preference keeps this component frozen and disables the play button even if `play` is set. Setting `ignore-reduced-motion` is a deliberate, page-author-level override that lets `play` take effect regardless -- it never appears as an end-user-facing control.',
+          'By default, an OS-level `prefers-reduced-motion: reduce` preference keeps this component frozen even if `play` is set, until the user presses the play button. Setting `ignore-reduced-motion` is a deliberate, page-author-level override that lets `play` take effect regardless -- it never appears as an end-user-facing control.',
       },
     },
   },
@@ -116,7 +116,7 @@ export const RightToLeft: Story = {
     docs: {
       description: {
         story:
-          'Under `dir="rtl"`, `[part="control-box"]` uses logical inset properties, so it mirrors to the top-start (visually top-left) corner with zero JS.',
+          'Under `dir="rtl"`, `[part="control-box"]` uses logical inset properties, so it mirrors to the top-end (visually top-left) corner with zero JS.',
       },
     },
   },

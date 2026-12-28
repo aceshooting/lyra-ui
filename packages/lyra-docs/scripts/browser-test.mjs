@@ -341,7 +341,7 @@ async function runSaveChecks(page, check, { editor, record }) {
       return { abortCode: abortRes.code, svgCode: svgRes.ok ? null : svgRes.code, previewOk: preview.ok, proposalFiles, applyOk: applied.ok };
     });
     assert.equal(summary.abortCode, 'aborted');
-    assert.notEqual(summary.svgCode, 'invalid-mount');
+    assert.equal(summary.svgCode, null);
     assert.equal(summary.previewOk, true);
     assert.equal(summary.proposalFiles, 1);
     assert.equal(summary.applyOk, true);
@@ -678,7 +678,7 @@ async function runDocumentTools(page, check) {
     await runDocumentOperations(page, check, { createEditor, saveEditor });
   }
   if (includes('export')) await runExportNavigation(page, check, { createEditor });
-  if (includes('moves')) await runBlockMoves(page, check, { saveEditor });
+  if (includes('moves')) await runBlockMoves(page, check, { createEditor, saveEditor });
   if (includes('review')) await runReview(page, check, { createEditor, saveEditor });
   if (includes('tables')) await runTableFormatting(page, check, { createEditor, saveEditor, assertProtectedParts });
   if (includes('images')) await runImageExtensions(page, check, { createEditor, saveEditor });

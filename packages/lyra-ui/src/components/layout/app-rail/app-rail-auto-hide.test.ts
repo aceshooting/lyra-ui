@@ -579,3 +579,13 @@ it('keeps a mouse-owned peek open when an unrelated touch pointer leaves', async
   await waitUntil(() => !el.peeking);
   expect(seen).to.deep.equal([true, false]);
 });
+
+for (const placement of ['start', 'end']) {
+  it(`follows the pointer without a transition while an auto-hiding ${placement} rail is resized`, async () => {
+    const el = await fixture<LyraAppRail>(html`<lr-app-rail auto-hide resizable placement=${placement}></lr-app-rail>`);
+    const base = el.shadowRoot!.querySelector('[part="base"]')!;
+    expect(getComputedStyle(base).transitionProperty).not.to.equal('none');
+    el.toggleAttribute('dragging', true);
+    expect(getComputedStyle(base).transitionProperty).to.equal('none');
+  });
+}

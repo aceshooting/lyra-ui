@@ -189,3 +189,24 @@ it('keeps the visible node text inside a source row accessible name', async () =
   await waitUntil(() => el.shadowRoot!.querySelector('[data-source-key]'));
   expect(el.shadowRoot!.querySelector('[data-source-key]')!.getAttribute('aria-label')).to.equal('Marie Physicist');
 });
+
+it('names provider rows with whitespace labels using the visible id', async () => {
+  const result = page();
+  Object.assign(result.rows[0]!.value.value, { label: '  ' });
+  const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list .graphSource=${provider(() => result)}
+    .centerKey=${'node:center'}></lr-neighbor-list>`);
+  await ready(el);
+  const button = el.shadowRoot!.querySelector('[data-source-key]')!;
+  expect(button.textContent).to.equal('current');
+  expect(button.getAttribute('aria-label')).to.equal('current');
+});
+
+it('keeps exact relation groups contiguous when their names collate equally', async () => {
+  const rows = ['é', 'e\u0301', 'é'].map((relation, index) => ({
+    relation, direction: 'out', node: { id: String(index), label: String(index) },
+  }));
+  const el = await fixture<LyraNeighborList>(html`<lr-neighbor-list .groupByRelation=${true}
+    .strings=${{ neighborGroupHeader: '{relation} ({count})' }} .rows=${rows}></lr-neighbor-list>`);
+  const labels = el.shadowRoot!.querySelectorAll('[part="group-header"], [part="relation"] + span');
+  expect([...labels].map(label => label.textContent!.trim())).to.deep.equal(['é (2)', '0', '2', 'e\u0301 (1)', '1']);
+});

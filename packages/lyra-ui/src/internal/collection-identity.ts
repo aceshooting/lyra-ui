@@ -1,3 +1,4 @@
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from './collection-policy.js';
 import { isRuntimeArray } from './object-guards.js';
 
 /** Identity validation shared by keyed public collections. Validation trims only to decide whether
@@ -56,4 +57,15 @@ export function canonicalIdentityList(values: readonly unknown[]): readonly stri
   const projected = Object.freeze(firstByIdentity(source, (value) => value));
   canonicalIdentityLists.set(source, projected);
   return projected;
+}
+
+/** `ids` with the new `id` at its end, within the entry limit of a public collection. A full list
+ *  gives up its oldest id that names none of `items`, so what the user just did is never the entry
+ *  the boundary drops. `items` obey the same limit, so such an id always exists. */
+export function appendIdentity<T>(ids: readonly string[], id: string, items: readonly T[], identity: (item: T) => unknown): string[] {
+  const next = [...ids, id];
+  if (next.length <= PUBLIC_COLLECTION_ENTRY_LIMIT) return next;
+  const shown = new Set(isRuntimeArray(items) ? items.map(identity) : []);
+  next.splice(next.findIndex((entry) => entry !== id && !shown.has(entry)), 1);
+  return next;
 }

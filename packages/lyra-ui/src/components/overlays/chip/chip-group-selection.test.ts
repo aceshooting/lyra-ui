@@ -132,3 +132,9 @@ describe('lr-chip-group selection with chip values assigned late', () => {
     expect(group.value).to.equal('a');
   });
 });
+
+it('names no "all" chip with an all-value of spaces', async () => {
+  const group = await fixture<LyraChipGroup>(html`<lr-chip-group selection="single" all-value="  "><lr-chip value="  ">All</lr-chip><lr-chip value="a">A</lr-chip></lr-chip-group>`);
+  await Promise.all(chips(group).map((chip) => chip.updateComplete));
+  expect(pressed(group)).to.deep.equal([]);
+});

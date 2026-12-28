@@ -1,7 +1,7 @@
 import { createEngine as createGraph } from '@aceshooting/lyra-3d/graph';
 import { DEFAULT_LYRA_3D_STYLE, DEFAULT_ORBIT_CAMERA } from '@aceshooting/lyra-3d/core';
 
-const WIDTH = 640, HEIGHT = 480, FOCUS = '#0000ff';
+const WIDTH = 640, HEIGHT = 480, FOCUS = '#0000ff', ACCENT = '#ff0000';
 // Loaded on demand, as in an application.
 const createGl2 = async () => (await import('@aceshooting/lyra-3d/graph-gl2')).createEngine();
 async function mount(create) {
@@ -17,7 +17,7 @@ async function mount(create) {
 /** Draws a scene and returns its pixels, bottom row first. */
 async function draw(record, input, { camera = DEFAULT_ORBIT_CAMERA, background = '#000000' } = {}) {
   const { engine, gl } = record;
-  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background, foreground: '#ffffff', muted: '#ffffff', palette: ['#00ff00'], focus: FOCUS,
+  engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background, foreground: '#ffffff', muted: '#ffffff', palette: ['#00ff00'], focus: FOCUS, accent: ACCENT,
     reducedMotion: true, devicePixelRatio: 1, pointSize: 10, lineWidth: 2 });
   engine.setData(input, record.revision += 1);
   engine.resize(WIDTH, HEIGHT);
@@ -82,6 +82,7 @@ export const graphGl2Cases = {
       'equal-axes': [[[-40, -40, -40], [40, 40, 40]], { curvature: 0.5 }, view(0.3, -0.4)],
       oblique: [[[-70, 20, 40], [60, -30, -50]], { curvature: -0.4 }, view(-0.6, 0.5)],
       straight: [[[-70, 20, 40], [60, -30, -50]], {}, view(-0.6, 0.5)],
+      stub: [[[-20, 30, 10], other], { loop: true, dangling: 1 }, { ...view(-0.6, 0.5), distance: 80 }],
       'loop-css': [[origin, other], { loop: true, size: 60 }],
       'loop-world': [[[30, 40, 60], other], { loop: true, size: 50, sizeUnits: 'world', curvature: 1 }, view(0.6, 0.3)],
       'loop-from-the-side': [[origin, other], { loop: true, size: 60 }, view(Math.PI / 2)],
@@ -133,30 +134,32 @@ export const graphGl2Cases = {
     }
     return { passed: Object.values(results).every((result) => result.passed) && record.gl.getError() === 0 && record.lost.length === 0, results };
   },
-  async 'graph-gl2-focused-edge'() {
+  async 'graph-gl2-raised-edges'() {
     const record = await mount(createGl2), count = 100, results = {};
     const positions = new Float32Array(3 * count * 2);
     for (let edge = 0; edge < count; edge += 1) positions.set([-60, edge * 8 - 100, 0, 60, edge * 8 - 100, 0], edge * 6);
     const input = { nodeCount: count * 2, positions, sizes: new Float32Array(count * 2), nodeLabels: 'none',
       source: Uint32Array.from({ length: count }, (_, edge) => edge * 2), target: Uint32Array.from({ length: count }, (_, edge) => edge * 2 + 1) };
     const lines = { ...input, spatialAppearance: { edgeWidths: new Float32Array(count).fill(1) } };
-    const ribbons = { ...input, spatialAppearance: { edgeWidths: Float32Array.from({ length: count }, (_, edge) => edge === 20 ? 4 : 1), edgeColors: new Float32Array(count * 4).fill(0.2) } };
-    for (const [name, data, width] of [['lines', lines, 3], ['ribbons', ribbons, 6]]) {
-      record.engine.setState({ selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 });
+    const ribbons = { ...input, spatialAppearance: { edgeWidths: Float32Array.from({ length: count }, (_, edge) => edge === 20 ? 4 : 1), edgeColors: Float32Array.from({ length: count * 4 }, (_, index) => index % 4 === 3 ? 1 : 0.2) } };
+    const item = count * 2 + 20, still = { selected: new Set(), dimmed: new Set(), hover: -1, focus: -1 };
+    const states = { selected: [{ selected: new Set([item]) }, ACCENT], hovered: [{ hover: item }, ACCENT], focused: [{ selected: new Set([item]), focus: item }, FOCUS] };
+    for (const [name, data, width] of [['lines', lines, 3], ['ribbons', ribbons, 6]]) for (const [state, [change, color]] of Object.entries(states)) {
+      record.engine.setState(still);
       await draw(record, data);
-      record.engine.setState({ selected: new Set([count * 2 + 20]), dimmed: new Set(), hover: -1, focus: count * 2 + 20 });
+      record.engine.setState({ ...still, ...change });
       const buffer = await new Promise((resolve) => requestAnimationFrame(() => {
         const result = new Uint8Array(WIDTH * HEIGHT * 4);
         record.gl.readPixels(0, 0, WIDTH, HEIGHT, record.gl.RGBA, record.gl.UNSIGNED_BYTE, result);
         resolve(result);
       }));
-      const [r, g, b] = [1, 3, 5].map((index) => parseInt(FOCUS.slice(index, index + 2), 16));
+      const [r, g, b] = [1, 3, 5].map((index) => parseInt(color.slice(index, index + 2), 16));
       const y = Math.round(record.engine.project(40).y), rows = [];
       for (let row = y - 8; row <= y + 8; row += 1) {
         const pixel = at(buffer, WIDTH / 2, row);
         if (Math.abs(pixel[0] - r) < 60 && Math.abs(pixel[1] - g) < 60 && Math.abs(pixel[2] - b) < 60) rows.push(row);
       }
-      results[name] = { rows, passed: Math.abs(rows.length - width) <= 1 };
+      results[`${state} ${name}`] = { rows, passed: Math.abs(rows.length - width) <= 1 };
     }
     return { passed: Object.values(results).every((result) => result.passed) && record.gl.getError() === 0, results };
   },

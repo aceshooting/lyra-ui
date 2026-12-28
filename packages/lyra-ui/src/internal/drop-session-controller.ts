@@ -73,7 +73,7 @@ export interface DropSessionBeginResult {
   /** Cancellation token for this drop; pass to {@link DropSessionController.readFolders} and
    *  {@link DropSessionController.isCurrent}. */
   readonly token: number;
-  /** Files already available synchronously from `DataTransfer.files`. */
+  /** Files already available synchronously from `DataTransfer.files`, without those that stand for a folder. */
   readonly files: File[];
   /** Top-level directory entries found among `DataTransfer.items`, needing an async walk. */
   readonly folders: FileSystemEntry[];
@@ -154,6 +154,25 @@ export function isFileLike(value: unknown, realm?: FileRealm): value is File {
   } catch {
     return false;
   }
+}
+
+/** Leaves out the typeless file that stands for each dropped folder. File items and files come in the
+ *  same order, which tells it from a loose file of the same name. Where the two lists do not match,
+ *  one empty file of that name goes. Without an empty one, a file of any size goes when there are more
+ *  files than items: a folder has a size on some systems. */
+function withoutFolderFiles(
+  files: File[], list: FileList | undefined, folders: readonly FileSystemEntry[], indexes: readonly number[], fileItems: number,
+): File[] {
+  if (folders.length === 0) return files;
+  const standIns = new Set<File>();
+  const anySize = (list?.length ?? 0) > fileItems;
+  folders.forEach(({ name }, index) => {
+    const matches = (file: File | undefined): file is File => file?.name === name && !file.type && !standIns.has(file);
+    const placed = list?.length === fileItems ? list[indexes[index]!] : undefined;
+    const standIn = matches(placed) ? placed : files.find((file) => file.size === 0 && matches(file)) ?? (anySize ? files.find(matches) : undefined);
+    if (standIn) standIns.add(standIn);
+  });
+  return files.filter((file) => !standIns.has(file));
 }
 
 /** Drops an enclosing drop target must not process a second time (including disabled suppressions). */
@@ -278,6 +297,8 @@ export class DropSessionController implements ReactiveController {
     const token = this.token;
     const files = readFileList(e.dataTransfer?.files, e.view ?? (e.currentTarget as Node | null)?.ownerDocument?.defaultView);
     const folders: FileSystemEntry[] = [];
+    const folderFileIndexes: number[] = [];
+    let fileItems = 0;
     const items = e.dataTransfer?.items;
     // Inspect at most one item beyond the traversal budget. Besides avoiding an unbounded spread,
     // this lets an over-limit root list fail atomically before any directory reader is opened.
@@ -287,10 +308,14 @@ export class DropSessionController implements ReactiveController {
       const entry = (item as DataTransferItem & {
         webkitGetAsEntry?: () => FileSystemEntry | null;
       } | undefined)?.webkitGetAsEntry?.();
-      if (entry?.isDirectory) folders.push(entry);
+      if (entry?.isDirectory) {
+        folders.push(entry);
+        folderFileIndexes.push(fileItems);
+      }
+      if (item?.kind === 'file') fileItems++;
     }
     const overLimit = (items?.length ?? 0) > MAX_DROPPED_FOLDER_ENTRIES;
-    return { token, files, folders, overLimit };
+    return { token, files: withoutFolderFiles(files, e.dataTransfer?.files, folders, folderFileIndexes, fileItems), folders, overLimit };
   }
 
   /** Whether `token` (from {@link beginDrop}) is still the live session: no reset/disable/

@@ -521,3 +521,16 @@ for (const count of [32, 64]) {
     }
   });
 }
+
+it('shows a tab without a panel once its external label gets text, and follows it from then on', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><span id="route-label"></span><lr-tab-group>
+    <lr-tab panel="home">Home</lr-tab><lr-tab aria-labelledby="route-label"></lr-tab>
+    <lr-tab-panel name="home">Body</lr-tab-panel></lr-tab-group></div>`);
+  const group = wrapper.querySelector('lr-tab-group')!;
+  await group.updateComplete;
+  expect(names(group)).to.deep.equal(['Home']);
+  for (const [text, expected] of [['Reports', ['Home', 'Reports']], ['', ['Home']], ['Files', ['Home', 'Files']]] as const) {
+    wrapper.querySelector('#route-label')!.textContent = text;
+    await waitUntil(() => names(group).join() === expected.join(), `the tabs are ${expected.join()}`);
+  }
+});

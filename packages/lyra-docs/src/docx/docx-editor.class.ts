@@ -393,7 +393,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       get sourceReadSequence() { return editor.sourceReadSequence; },
       get mount() { return editor.mount; },
       get effectiveLocale() { return editor.effectiveLocale; },
-      get politeSink() { return editor.announcementsArmed ? editor.politeSink : null; },
+      // A document that is being replaced does not talk over the next one.
+      get politeSink() { return editor.announcementsArmed && !editor.replacing ? editor.politeSink : null; },
       get assertiveSink() { return editor.announcementsArmed ? editor.assertiveSink : null; },
       localize: this.localize.bind(this),
       commandOwnerCurrent: (owner, sequence) => this.commandOwnerCurrent(owner, sequence),
@@ -625,9 +626,9 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       this.politeSink?.announce(this.localize('docxEditorOpening'));
     if (this.announcementsArmed && next.activity === 'saving' && previous?.activity !== 'saving')
       this.politeSink?.announce(this.localize('docxEditorSaving'));
-    if (this.announcementsArmed && next.activity === 'inserting-image' && previous?.activity !== 'inserting-image')
+    if (this.announcementsArmed && !this.replacing && next.activity === 'inserting-image' && previous?.activity !== 'inserting-image')
       this.politeSink?.announce(this.localize('docxEditorInsertingImage'));
-    if (this.announcementsArmed && next.activity === 'replacing-image' && previous?.activity !== 'replacing-image')
+    if (this.announcementsArmed && !this.replacing && next.activity === 'replacing-image' && previous?.activity !== 'replacing-image')
       this.politeSink?.announce(this.localize('docxEditorReplacingImage'));
     if (next.status === 'ready' && told !== 'ready' && next.revision) {
       this.emit('lr-ready', { revision: next.revision });
@@ -715,9 +716,9 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.localError = null;
     this.wasDisconnected = false;
     this.pendingAction = null;
-    // An open document is given up only when nothing but the opening itself can still stop the next one. An image
-    // insertion that still runs is the exception: the request ends it, so that it cannot change the document any more.
-    const kept = this.currentSnapshot?.status === 'ready' && (this.currentSnapshot.activity ?? 'saving') === 'saving' ? this.session : null, approved = kept?.snapshot() ?? null;
+    // An open document is given up only when nothing but the opening itself can still stop the next one. A picture
+    // that goes in meanwhile is a change like any other: it refuses the request below.
+    const kept = this.currentSnapshot?.status === 'ready' ? this.session : null, approved = kept?.snapshot() ?? null;
     const approvedPaste = internalDocxPendingInput(kept);
     const giveUpCurrent = () => {
       this.disposeSession();

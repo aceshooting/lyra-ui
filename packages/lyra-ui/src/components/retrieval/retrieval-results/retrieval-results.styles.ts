@@ -80,16 +80,23 @@ export const styles = css`
   [part~='metadata-entry'],
   lr-virtual-list::part(metadata-entry) {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--lr-space-2xs);
   }
   /* The <dt>/<dd> carry their own part names: ::part() matches one element and takes no descendant
      combinator -- ::part(metadata-entry) dt reaches nothing. */
   [part~='metadata-term'],
   lr-virtual-list::part(metadata-term) {
+    /* The key keeps its width beside a long value; only one wider than the row breaks, and the
+       value then moves below it. */
+    flex-shrink: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     font-weight: var(--lr-font-weight-medium);
   }
   [part~='metadata-value'],
   lr-virtual-list::part(metadata-value) {
+    flex: 1 1 0;
     margin: 0;
     overflow-wrap: anywhere;
   }

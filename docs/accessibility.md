@@ -98,7 +98,8 @@ a bug worth reporting rather than as undocumented behavior.
 Two direction rules that matter more than they look:
 
 - **`ArrowLeft` / `ArrowRight` mean "previous" / "next", not "left" / "right".** Under `dir="rtl"`
-  they swap, so the arrow that visually moves forward always moves forward.
+  they swap wherever the layout mirrors. A plot that keeps left-to-right order, such as a category
+  chart without `reverse-categories`, keeps `ArrowRight` as "next".
 - **Focus is never moved without a user action.** Overlays move focus on open and restore it on
   close; nothing else steals it.
 
@@ -112,8 +113,8 @@ rather than one setting.
 
 RTL is not an opt-in per component and is not a separate stylesheet.
 
-- Set `dir="rtl"` anywhere up the tree; every component mirrors its layout and its arrow-key
-  semantics. Components never set their own `dir` — they read the inherited direction.
+- Set `dir="rtl"` anywhere up the tree; components mirror their layout and arrow-key
+  semantics, except plots that keep left-to-right order. Components never set their own `dir` — they read the inherited direction.
 - Layout uses CSS logical properties (`inset-inline-*`, `margin-inline-*`, `text-align: start/end`)
   rather than physical ones, so mirroring is the browser's job, not a duplicated rule set.
 - Directional glyphs (chevrons, "next" arrows) mirror through their wrapping element, so a

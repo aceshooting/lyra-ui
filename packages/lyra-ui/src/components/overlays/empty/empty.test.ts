@@ -1,5 +1,5 @@
 import { LitElement } from 'lit';
-import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-empty.js';
 import type { LyraEmpty } from '../../lr-empty.js';
@@ -1212,4 +1212,18 @@ describe('focusHeading() and the heading wrapper element', () => {
       MutationObserver.prototype.observe = origObserve;
     }
   });
+});
+
+it('announces the first reveal of a slotted heading that a page rule hid', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <style>.late-heading > span { display: none }</style>
+    <lr-empty class="late-heading"><span slot="heading">No neighbors</span></lr-empty>
+  </div>`);
+  const heading = wrapper.querySelector('span')!;
+  await nextFrame();
+  await nextFrame();
+  await nextFrame();
+  const sink = document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)!;
+  heading.style.display = 'block';
+  await waitUntil(() => sink.lastElementChild?.textContent === 'No neighbors');
 });

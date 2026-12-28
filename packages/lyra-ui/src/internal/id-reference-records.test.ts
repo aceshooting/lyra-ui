@@ -49,3 +49,13 @@ it('counts a very large batch of separately added elements as a change', async (
   const records = await recordsOf(root, () => root.append(...Array.from({ length: 600 }, () => document.createElement('i'))));
   expect(idReferenceRecordsMatter(records, new Set(['absent']), new Set())).to.equal(true);
 });
+
+it('knows a form by its id attribute when it has a field named id', async () => {
+  const root = document.createElement('div');
+  const form = document.createElement('form');
+  form.id = 'order';
+  form.innerHTML = '<input name="id">';
+  const records = await recordsOf(root, () => root.append(form));
+  expect(idReferenceRecordsMatter(records, new Set(['order']), new Set())).to.equal(true);
+  expect(idReferenceRecordsMatter(records, new Set(['other']), new Set())).to.equal(false);
+});

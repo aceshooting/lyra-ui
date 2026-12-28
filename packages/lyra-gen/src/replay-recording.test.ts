@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LINES_HEADER } from './lines.js';
-import { createReplayRecord, parseGeneratedSource, parseReplayRecording, replayRecord, replayRecordedChunks } from './replay.js';
+import { createReplayRecord, parseGeneratedSource, parseReplayRecord, parseReplayRecording, replayRecord, replayRecordedChunks } from './replay.js';
 import type { LyraGenCatalog, LyraGenView } from './types.js';
 
 function recording() {
@@ -97,4 +97,10 @@ test('markup and Lines sources without an identity get the default one; unfinish
 
 test('chunks that hold more text than the recording are refused', () => {
   assert.equal(parseReplayRecording({ ...recording(), chunks: [{ atMs: 0, text: 'a😀bc' }] }).diagnostics[0]?.code, 'replay.recording');
+});
+
+test('a replay record names its source kind as text', () => {
+  const record = createReplayRecord({ source: { kind: 'fixture', id: 'demo' }, model: null, package: { name: 'p', version: '1' }, catalog: { id: 'c', version: '1' }, format: 'json', text: '{}', surfaceId: 's', revision: 0 });
+  assert.equal(parseReplayRecord(record).ok, true);
+  assert.equal(parseReplayRecord({ ...record, source: { id: 'demo', kind: ['fixture'] } }).ok, false);
 });

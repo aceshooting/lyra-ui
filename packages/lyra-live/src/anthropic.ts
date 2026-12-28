@@ -260,9 +260,18 @@ function applyDelta(block: OpenBlock, delta: JsonObject, budget: { chars: number
   return undefined;
 }
 
-/** Add newer counts. A later event may send `null` for a count it does not repeat; the earlier one then stays. */
+/** The usage members that hold counts of their own. */
+const COUNT_GROUPS: ReadonlySet<string> = new Set(['cache_creation', 'server_tool_use']);
+
+/** Add newer counts. A later event may send `null` for a count it does not repeat; the earlier one then stays, also inside a group of counts. */
 function mergeUsage(usage: JsonObject, newer: JsonObject): void {
-  for (const [key, value] of Object.entries(newer)) if (value !== null) usage[key] = value;
+  for (const [key, value] of Object.entries(newer)) {
+    if (value === null) continue;
+    const earlier = usage[key];
+    usage[key] = COUNT_GROUPS.has(key) && isObject(value) && isObject(earlier)
+      ? Object.fromEntries([...Object.entries(earlier), ...Object.entries(value).filter(([, count]) => count !== null)])
+      : value;
+  }
 }
 
 async function* readEvents(
@@ -330,6 +339,8 @@ async function* readEvents(
         if (isObject(data['delta'])) category = refusalCategory(data['delta']['stop_details']) ?? category;
         break;
       case 'message_stop':
+        // Open text has been passed on already; any other open block, or a tool stop without a tool, lost its content.
+        if ([...blocks.values()].some(block => block.start['type'] !== 'text') || (stop === 'tool-use' && !toolCalls)) throw streamFailure();
         yield* changed(toUsage(usage));
         yield { type: 'stop', reason: stop, ...(stop === 'refusal' && category ? { category } : {}) };
         return;

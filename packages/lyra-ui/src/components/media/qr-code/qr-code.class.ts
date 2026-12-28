@@ -184,8 +184,10 @@ const errorCorrectionConverter = {
  * @csspart loading - Shown while the optional `qrcode` peer is loading, the first time it's needed.
  * @csspart error - Visible error shown when the peer is missing, or `value` failed to encode; the
  *   transition is announced through the shared light-DOM assertive region.
- * @cssprop --lr-qr-code-fill - Optional alias for host `color`, used by foreground modules.
+ * @cssprop --lr-qr-code-fill - Optional alias for host `color`, used by foreground modules. A `color`
+ *   that a rule sets on this same element wins; the alias replaces the inherited one.
  * @cssprop --lr-qr-code-bg - Optional alias for host `background-color`, used by the canvas background.
+ *   A `background-color` that a rule sets on this same element wins.
  * @status stable
  * @since 4.0.0
  */
@@ -481,14 +483,15 @@ export class LyraQrCode extends LyraElement {
     this.announcements.current('polite');
     this.transitionTo({ kind: 'loading' });
     try {
-      const api = await this.loadLibrary();
+      const api = await (this.value.length > MAX_QR_VALUE_LENGTH
+        ? Promise.reject(new RangeError('QR value exceeds symbol capacity.'))
+        : this.loadLibrary());
       if (generation !== this.generation || !this.isConnected) return;
       if (!api) {
         this.transitionTo({ kind: 'error', key: 'qrCodeMissingLibrary' });
         this.announcements.announceAssertive(this.localize('qrCodeMissingLibrary'));
         return;
       }
-      if (this.value.length > MAX_QR_VALUE_LENGTH) throw new RangeError('QR value exceeds symbol capacity.');
       const imageSource = this.imageSource();
       const result = api.create(this.value, {
         errorCorrectionLevel: imageSource ? 'H' : this.errorCorrection,

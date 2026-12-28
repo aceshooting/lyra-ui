@@ -1009,7 +1009,8 @@ export class LyraSelect<
     this.sel.assignDefaultValue(next);
   }
 
-  /** Live selected option occurrences. Writes commit the referenced live options through the
+  /** Live selected option occurrences. A committed value without a matching option has no entry here:
+   * read it from `value`. Writes commit the referenced live options through the
    * same event-silent path as a `value` assignment; foreign/detached options are ignored and
    * single mode keeps only the first occurrence. Reads return a fresh snapshot, so mutating the
    * returned array never mutates the control's identity bookkeeping.
@@ -1022,7 +1023,7 @@ export class LyraSelect<
   }
 
   /** The opaque `data` payload of each committed value, index-aligned with `value` -- always an
-   * array the same length as `value`, in both single and `multiple` mode. A committed value with
+   * array with one entry for each committed value, in both single and `multiple` mode. A committed value with
    * no currently live matching option -- see `isUnknownValue()` -- fills its own slot with
    * `undefined` rather than shifting the entries after it, so `selectedData[i]` always describes
    * `(this.multiple ? this.value[i] : this.value)`. Reached by reference, never deep-cloned: the

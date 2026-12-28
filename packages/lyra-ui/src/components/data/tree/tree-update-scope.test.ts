@@ -141,15 +141,17 @@ describe('a folder that takes text from its children', () => {
   });
 });
 
-it('a folder revealed later shows the icon of the tree as it is now', async () => {
+it('open and closed folders show the icon of the tree as it is now', async () => {
   const tree = await fixture<LyraTree>(html`<lr-tree label="Outline" data-lr-motion="reduce">
     <i slot="expand-icon">open</i><i slot="collapse-icon">closed</i>
     <lr-tree-item id="outer" label="Outer"><lr-tree-item id="inner" label="Inner"><lr-tree-item label="Leaf"></lr-tree-item></lr-tree-item></lr-tree-item>
   </lr-tree>`);
   await settled(tree);
-  const icon = (): string => tree.querySelector('#inner')!.shadowRoot!.querySelector('[part="toggle"]')!.textContent!.trim();
+  const icon = (id = 'inner'): string => tree.querySelector(`#${id}`)!.shadowRoot!.querySelector('[part="toggle"]')!.textContent!.trim();
   expect(icon()).to.equal('closed');
   tree.querySelector('[slot="collapse-icon"]')!.textContent = 'shut';
+  await settled(tree);
+  expect(icon('outer')).to.equal('shut');
   tree.querySelector<LyraTreeItem>('#outer')!.expanded = true;
   await settled(tree);
   expect(icon()).to.equal('shut');

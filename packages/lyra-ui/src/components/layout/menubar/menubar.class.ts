@@ -25,7 +25,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { isRtl } from '../../../internal/rtl.js';
 import type { MenuItemSelectDetail } from '../menu/menu.class.js';
 import type { MenuFocusTarget } from '../../../internal/menu-shared.js';
@@ -80,7 +80,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
 
   /** Accessible name; a host aria-label takes precedence, including an explicit empty value. A
    *  blank or whitespace-only string is treated as unset and uses the localized "Menu". */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Accessible name taking precedence over the label fallback. A host `aria-label` attribute
    *  outranks this property, so an empty value empties the name only while no attribute is set. */

@@ -196,21 +196,38 @@ describe('chat viewport composed and directional boundaries', () => {
     </lr-chat-viewport>`);
     const dynamicMsg = document.createElement('div');
     dynamicMsg.textContent = 'Streaming chunk';
-    let clearOnce = true;
-    const origMatches = Element.prototype.matches;
-    Object.defineProperty(dynamicMsg, 'matches', {
-      configurable: true,
-      value(this: Element, selector: string) {
-        if (clearOnce) {
-          clearOnce = false;
-          liveVp.liveSettle = null;
-        }
-        return origMatches.call(this, selector);
-      },
-    });
+    const internals = liveVp as unknown as {
+      settlingNodes: Map<Node, unknown>;
+      sampleSettlingNode(node: Node): void;
+      announcementTextFor(node: Node): string;
+    };
+    const sample = internals.sampleSettlingNode.bind(liveVp);
+    const readText = internals.announcementTextFor.bind(liveVp);
+    let sampling = false;
+    let samples = 0;
+    let clearedInSample = false;
+    internals.sampleSettlingNode = (node) => {
+      samples += 1;
+      sampling = true;
+      try {
+        sample(node);
+      } finally {
+        sampling = false;
+      }
+    };
+    // The text is read in the middle of a sample, after its entry was looked up and before the next one is scheduled.
+    internals.announcementTextFor = (node) => {
+      if (sampling) {
+        clearedInSample = true;
+        liveVp.liveSettle = null;
+      }
+      return readText(node);
+    };
     liveVp.append(dynamicMsg);
-    await waitUntil(() => !clearOnce, 'settle sample did not run', { timeout: 2000 });
-    expect(liveVp.liveSettle).to.equal(null);
+    await waitUntil(() => clearedInSample, 'settle sample did not run', { timeout: 2000 });
+    await aTimeout(50);
+    expect(samples, 'a cleared liveSettle schedules no further sample').to.equal(1);
+    expect(internals.settlingNodes.size).to.equal(0);
 
     // Windowless adoption with liveSettle enabled hits !owner in trackSettlingNode.
     const windowless = document.implementation.createHTMLDocument('windowless');

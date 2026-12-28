@@ -1,11 +1,12 @@
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { html as staticHtml, literal } from 'lit/static-html.js';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
@@ -123,7 +124,8 @@ export interface LyraTabGroupEventMap {
  * With `overflow="drawer"`, a horizontal group at or below its mobile breakpoint moves the
  * same tablist into a logical-start drawer. The selected panel stays in the page. The drawer's own
  * lifecycle events (`lr-show`, `lr-hide`, `lr-close` and the rest) stay inside the group, so a
- * group-level `lr-close` listener only sees closable `<lr-tab>` descriptors. Until the drawer module
+ * group-level `lr-close` listener sees closable `<lr-tab>` descriptors and what panel content emits,
+ * never the drawer. Until the drawer module
  * loads, the strip stays in the page and keeps keyboard focus.
  *
  * With `overflow="menu"`, a horizontal strip places the trailing tabs that cannot fit in a
@@ -330,7 +332,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   /** Accessible name when no aria-label is supplied. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Which edge the tab strip sits on. `start`/`end` are logical and mirror under RTL; both make
    *  the tablist vertical, which swaps the navigation keys to Up/Down per the APG. An unsupported
@@ -430,7 +432,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     baseId: this.baseId,
     tabs: () => this.tabs,
     isVertical: () => this.isVertical,
-    effectiveDirection: () => this.effectiveDirection,
+    effectiveDirection: () => isRtl(this) ? 'rtl' : 'ltr',
     projectionPending: () => this.projection.projectionPending,
     rovingTab: () => this.rovingTab,
     isNavigable: (tab) => this.projection.isNavigable(tab),
@@ -961,7 +963,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       count: navigable.length + Number(hasMore),
       current: onMore ? navigable.length : currentIndex,
       orientation: this.isVertical || this.overflowController.drawerMode ? 'vertical' : 'horizontal',
-      direction: this.effectiveDirection,
+      direction: isRtl(this) ? 'rtl' : 'ltr',
     });
     if (targetIndex === null) return;
     e.preventDefault();

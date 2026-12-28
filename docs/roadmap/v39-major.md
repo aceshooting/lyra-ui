@@ -251,11 +251,13 @@ cycle as an exception to the standing policy, recorded with `direct: true`.
 2. **Choice-control veto.** Checkbox, switch, radio, checkbox group, toggle, toggle group and chip dispatch
    `lr-change-request`, as 22 other controls do. Groups contain the event of their children.
 3. **Scheduler range.** `lr-range-change` carries `Date` values with an exclusive end, as in `lr-gantt`.
-4. **Approval veto.** `lr-approval-decision-request` everywhere; `lr-eval-run` keeps `exampleId`.
+4. **Approval veto.** `lr-approval-decision-request` in approval queue, tool timeline, agent workspace and
+   eval run, which keeps `exampleId`. `lr-confirm-bar` and `lr-tool-approval-dialog` keep
+   `lr-approve-request` and `lr-deny-request`.
 5. **Table keys.** `selectedRowKeys` and `expandedRowKeys` read as arrays and accept any iterable.
 6. **Input surface.** Number, native time and recurrence inputs lose password reveal and the writable `type`.
 7. **Copy failures.** Copy buttons inside other components report only `lr-copy-error`. The editing-module
-   failure of `lr-data-grid`, which also uses `lr-error` today, first needs an event of its own.
+   failure of `lr-data-grid` has its own event, `lr-editing-error`.
 8. **Duplicate resize events.** `lr-reposition-request` (split panel) and `lr-resize-input` (dock panel) go.
 9. **Peer loaders.** Package subpaths keep the documented preload helpers and the types public properties use.
 

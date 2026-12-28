@@ -50,14 +50,14 @@ replacement and transfer, plus direct and forwarded slot changes, are tracked li
 - `shift: boolean = false` (not reflected), with
   `shiftBoundary: PlaceBoundary | null = null` (property only) and
   `shiftPadding: number = 0` (attribute `shift-padding`)
-- `padding: number = 0` — boundary padding kept clear by `shift` and by the available-size
-  measurement
+- `padding: number = 0` — boundary padding kept clear by the available-size measurement; `shift`
+  uses `shift-padding`
 - `autoSize: 'horizontal' | 'vertical' | 'both' | null = null` (attribute `auto-size`), with
   `autoSizeBoundary: PlaceBoundary | null = null` (property only) and
   `autoSizePadding: number = 0` (attribute `auto-size-padding`). The popup is _always_ capped by the
   available space it publishes as `--lr-positioner-available-inline-size` /
   `--lr-positioner-available-block-size`; `auto-size` re-measures the named axes against
-  `auto-size-boundary`/`auto-size-padding` instead of the shared `padding`, so it narrows or widens
+  `autoSizeBoundary`/`auto-size-padding` instead of the shared `padding`, so it narrows or widens
   that cap rather than introducing one. An unrecognized value is inert rather than half-applied.
 - `sync: 'width' | 'height' | 'both' | null = null` — copies the anchor's inline size, block size,
   or both onto the popup. An unrecognized value is inert, for the same reason.

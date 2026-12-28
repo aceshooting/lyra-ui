@@ -312,6 +312,7 @@ it('is accessible standalone with an icon, timestamp, title, and a description c
     </ul>
   `);
   await expect(el).to.be.accessible();
+  await expect(el.querySelector('lr-timeline-item')!).to.be.accessible();
 });
 
 it('renders correctly with no .strings/locale registered (this component introduces no new message keys of its own -- only <lr-timeline>\'s "timeline" key exists in this family)', async () => {

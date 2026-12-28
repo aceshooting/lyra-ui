@@ -1,5 +1,6 @@
 import { safeKey } from './json-admission.js';
 import { parsePointer } from './references.js';
+import { validateSchema } from './schema.js';
 import type { JsonObject, JsonPrimitive, JsonValue, LyraGenCatalog, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';
 
 /** Options for deterministic sample data. The same seed, catalog and inputs always give the same JSON. */
@@ -64,6 +65,42 @@ function sampleNumber(schema: { readonly type: string; readonly minimum?: number
   return Math.min(high, Math.max(low, Number.isFinite(rounded) ? rounded : raw));
 }
 
+const KEY_CHARACTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+/** A key of `min` to `max` characters: `k0`, `k1` and so on where they fit, else as many characters as there is room for. */
+function sampleKey(index: number, min: number, max: number): string {
+  const plain = `k${index}`;
+  if (plain.length <= max) return plain.padEnd(min, 'x');
+  let key = '';
+  for (let rest = index; key.length < max; rest = Math.floor(rest / KEY_CHARACTERS.length)) key += KEY_CHARACTERS[rest % KEY_CHARACTERS.length];
+  return key;
+}
+
+/** Values a list key of this schema can take, in a fixed order; not all of them are valid. */
+function* keyCandidates(schema: LyraGenSchema): Generator<JsonPrimitive> {
+  const shape = schema as unknown as Record<string, unknown>;
+  if (Array.isArray(shape['anyOf'])) for (const variant of shape['anyOf'] as readonly LyraGenSchema[]) yield* keyCandidates(variant);
+  else if (Array.isArray(shape['enum'])) yield* shape['enum'] as readonly JsonPrimitive[];
+  else if (shape['type'] === 'number' || shape['type'] === 'integer') {
+    const low = Math.ceil(finite(shape['minimum'], 0));
+    for (let index = 0; index < MAX_ITEMS; index++) yield low + index;
+    const high = Math.min(low - 1, Math.floor(finite(shape['maximum'], low - 1)));
+    for (let index = 0; index < MAX_ITEMS; index++) yield high - index;
+  } else if (shape['type'] === 'string') {
+    for (let index = 0; index < MAX_ITEMS; index++) yield `item-${index}`;
+    const min = Math.max(1, Math.trunc(finite(shape['minLength'], 1)));
+    for (let index = 0; index < MAX_ITEMS; index++) yield sampleKey(index, min, Math.max(min, Math.trunc(finite(shape['maxLength'], 64))));
+  }
+}
+/** Distinct list keys that every property reading the key accepts. */
+function* repeatKeys(schemas: readonly LyraGenSchema[]): Generator<JsonPrimitive> {
+  const used = new Set<JsonPrimitive>();
+  for (const value of keyCandidates(schemas[0]!)) {
+    if (used.has(value) || value === '' || (typeof value !== 'string' && !Number.isSafeInteger(value)) || !schemas.every(schema => validateSchema(value, schema).ok)) continue;
+    used.add(value);
+    yield value;
+  }
+}
+
 function sample(schema: LyraGenSchema | undefined, random: () => number, options: Required<Pick<LyraGenMockOptions, 'itemCount'>>, depth: number): JsonValue {
   if (!schema || depth > MAX_DEPTH) return null;
   const shape = schema as unknown as Record<string, unknown>;
@@ -92,10 +129,11 @@ function sample(schema: LyraGenSchema | undefined, random: () => number, options
       const extra = shape['additionalProperties'];
       if (isPlain(extra)) {
         const names = isPlain(shape['propertyNames']) ? shape['propertyNames'] : {};
-        const maxName = Math.max(1, Math.trunc(finite(names['maxLength'], 8)));
+        const minName = Math.max(1, Math.trunc(finite(names['minLength'], 1)));
+        const maxName = Math.max(minName, Math.trunc(finite(names['maxLength'], 8)));
         const needed = Math.min(finite(shape['maxProperties'], 16), Math.max(0, Math.trunc(finite(shape['minProperties'], 0))));
-        for (let index = 0; Object.keys(out).length < needed && index < 64; index++) {
-          const key = `k${index}`.slice(0, maxName);
+        for (let index = 0; Object.keys(out).length < needed && index < 10_000; index++) {
+          const key = sampleKey(index, minName, maxName);
           if (!Object.hasOwn(out, key)) setOwn(out, key, sample(extra as unknown as LyraGenSchema, random, options, depth + 1));
         }
       }
@@ -173,13 +211,23 @@ function buildReads(nodes: readonly LyraGenNode[], catalog: LyraGenCatalog, rand
       const max = Math.min(MAX_ITEMS, Math.max(1, Math.trunc(finite(repeat.max, MAX_ITEMS))));
       const count = Math.min(max, Math.max(1, Math.trunc(finite(options.itemCount, 4))));
       const items: JsonValue[] = [];
+      const keySchemas: LyraGenSchema[] = [];
+      walk(template, member => {
+        for (const [property, pointer] of Object.entries(member.itemReads ?? {})) {
+          const schema = pointer === repeat.key ? propertySchema(catalog, member, property) : undefined;
+          if (schema) keySchemas.push(schema);
+        }
+      });
+      // A property that shows the key needs one of its own type; fewer items are better than a wrong value.
+      const keys = keySchemas.length ? [...repeatKeys(keySchemas)] : [];
       for (let index = 0; index < count; index++) {
         let item: JsonValue | undefined;
         // Item reads anywhere in the template subtree, not only on its root, read the same item.
         walk(template, member => {
           for (const [property, pointer] of Object.entries(member.itemReads ?? {})) item = writeAt(item, pointer, sample(propertySchema(catalog, member, property), random, options, 0));
         });
-        item = writeAt(item, repeat.key, repeat.key === '' ? index : `item-${index}`) ?? item;
+        if (index > 0 && keys.length > 0 && index >= keys.length) break;
+        item = writeAt(item, repeat.key, keys[index] ?? (repeat.key === '' ? index : `item-${index}`)) ?? item;
         items.push(item ?? {});
       }
       data = writeAt(data, repeat.items, items);

@@ -706,6 +706,33 @@ describe('overlay-stack base readings', () => {
       for (const { host } of hosts) host.remove();
     }
   });
+
+  it('keeps the index inherited from an enclosing host while open, and follows a changed explicit base', async () => {
+    const [outer, inner, other] = [createPanelHost(), createPanelHost(), createPanelHost()] as const;
+    outer.host.append(inner.host);
+    const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+    const open = async ({ host, panel }: typeof outer): Promise<OverlayStackHandle> => {
+      const handle = activateOverlayStack({ host, panel: () => panel, onEscape: () => undefined, modal: false, trapFocus: false });
+      await nextTask();
+      return handle;
+    };
+    const indicesAfterChange = async (): Promise<string[]> => {
+      (await open(other)).deactivate({ restoreFocus: false });
+      await nextTask();
+      return [inner, outer].map(({ host }) => host.style.getPropertyValue('--lr-overlay-stack-index'));
+    };
+    const handles = [await open(inner), await open(outer)];
+    try {
+      for (let round = 0; round < 3; round += 1) expect(await indicesAfterChange()).to.deep.equal(['1000', '1002']);
+      outer.host.style.setProperty('--lr-overlay-stack-base', '3000');
+      expect(await indicesAfterChange()).to.deep.equal(['3000', '3002']);
+      outer.host.style.removeProperty('--lr-overlay-stack-base');
+      expect(await indicesAfterChange()).to.deep.equal(['1000', '1002']);
+    } finally {
+      for (const handle of handles) handle.deactivate({ restoreFocus: false });
+      for (const { host } of [inner, outer, other]) host.remove();
+    }
+  });
 });
 
 describe('overlay-stack focus preservation and nested modal recovery', () => {

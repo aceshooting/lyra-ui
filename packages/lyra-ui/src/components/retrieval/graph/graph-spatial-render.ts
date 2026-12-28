@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import {
   engine3dFallbackNotice,
   type Engine3dFallbackDetail,
@@ -56,6 +57,10 @@ export interface GraphSpatialRenderInput {
   readonly onChangePage: (delta: number) => void;
 }
 
+function listItemId(item: SpatialListItem): string {
+  return item.kind === 'node' ? item.node.id : item.kind === 'link' ? graphLinkIdentity(item.edge) : item.community.id;
+}
+
 /** Renders the spatial 3D/list toolbar, notices, WebGL/builtin drawing surfaces, and paginated list. */
 export function renderGraphSpatial(input: GraphSpatialRenderInput): TemplateResult {
   const { options, list } = input;
@@ -95,8 +100,8 @@ export function renderGraphSpatial(input: GraphSpatialRenderInput): TemplateResu
     ${list
       ? html`<div part="spatial-list" tabindex="-1" @keydown=${(event: KeyboardEvent) => { if (event.key === 'Escape') options.clearSelection(); }}>
         <ul aria-label=${messages['dataList']}>
-          ${input.pageItems.map((item, index) => {
-            const id = item.kind === 'node' ? item.node.id : item.kind === 'link' ? graphLinkIdentity(item.edge) : item.community.id;
+          ${repeat(input.pageItems, (item) => `${item.kind}:${listItemId(item)}`, (item, index) => {
+            const id = listItemId(item);
             const selected = item.kind === 'node' ? selectedNodes.has(id) : item.kind === 'link' ? selectedEdges.has(id) : false;
             const text =
               item.kind === 'node'

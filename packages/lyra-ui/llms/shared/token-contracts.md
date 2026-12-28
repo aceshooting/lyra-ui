@@ -124,10 +124,10 @@ lr-callout::part(base) {
 }
 ```
 
-They are declared only on components that actually take a `variant` — six blocks of nine
-declarations per shadow root is real weight for an element that would never read them — so treat
-them as part of that component's surface, not as an ambient global. On a component with no
-`variant`, reach for the fully-qualified grid slot instead.
+They are declared only on components whose surface follows `variant`, such as `lr-button`,
+`lr-callout`, `lr-alert`, `lr-badge`, `lr-tag` and `lr-chip`. On any other component, including one
+whose `variant` colors a single mark (`lr-timeline-item`, `lr-icon`, `lr-menu-item`), use the
+fully-qualified grid slot, for example `--lr-color-danger-on-quiet`.
 
 ## Interaction states: hover and press
 
@@ -595,12 +595,11 @@ code. See each control's own reference page for its exact pair.
   `--lr-theme-color-surface-overlay` (or `--lr-theme-color-surface-container-high`) to match.
 - **Aligning your own content next to a checkbox or radio.** `--lr-checkbox-label-indent` /
   `--lr-radio-label-indent` publish the label offset, but custom properties inherit _down_, not
-  sideways, so a sibling node in your tree cannot read them off the control. Compute the same
-  formula from the `--lr-theme-*` inputs you control:
+  sideways, so a sibling node in your tree cannot read them off the control. Set the token on a
+  wrapper of both instead; it then moves the label and your content together:
   ```css
-  padding-inline-start: calc(
-    min(var(--lr-theme-icon-button-size, 2.25rem), 1.75rem) + var(--lr-theme-space-s, 0.5rem)
-  );
+  .option { --lr-checkbox-label-indent: 2.5rem; }
+  .option .note { padding-inline-start: var(--lr-checkbox-label-indent); }
   ```
 
 **`llms/tokens.md` is the full generated catalog** of every token. It records the theme input and

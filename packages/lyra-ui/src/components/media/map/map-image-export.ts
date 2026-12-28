@@ -110,7 +110,9 @@ export function exportMapImage(input: unknown, services: MapImageExportServices,
         // Capture now, before returning from render; WebGL may discard its buffer afterward.
         canvas.width = width; canvas.height = height; let ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) throw new LyraMapImageExportError('capture-failed'); ctx.drawImage(source, 0, 0);
-        const image = ctx.getImageData(0, 0, width, height), pixels = image.data;
+        // Even a strip-free export needs a read to detect a tainted surface.
+        const fullRead = options.attribution || services.requiresVisiblePixels;
+        const image = ctx.getImageData(0, 0, fullRead ? width : 1, fullRead ? height : 1), pixels = image.data;
         if (services.requiresVisiblePixels) {
           let visible = false; for (let index = 3; index < pixels.length; index += 4) if (pixels[index] !== 0) { visible = true; break; }
           if (!visible) throw new LyraMapImageExportError('blank-frame');

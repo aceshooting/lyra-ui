@@ -132,9 +132,12 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
     if (node.type === 'checkbox' || node.type === 'switch') return html`<div data-gen-id=${node.id}><label><input type="checkbox" role=${node.type === 'switch' ? 'switch' : nothing} disabled ?checked=${props['checked'] === true} ?required=${props['required'] === true} name=${string(props['name'])} .value=${props['value'] === undefined ? 'on' : value} aria-describedby=${descriptions || nothing}>${node.text}</label>${supporting}</div>`;
     if (node.type === 'textarea') return html`<div data-gen-id=${node.id}><span>${props['label']}</span><pre role="textbox" aria-multiline="true" aria-readonly="true" aria-disabled="true" aria-label=${name} aria-describedby=${descriptions || nothing} aria-required=${props['required'] === true ? 'true' : 'false'}>${value}</pre>${supporting}</div>`;
     if (node.type === 'select') {
-      const children = node.children ?? [];
-      const selected = children.some(option => string(option.props?.['value']) === value);
-      return html`<div data-gen-id=${node.id}><label>${props['label']}<select disabled name=${string(props['name'])} aria-label=${name} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}>${!selected ? html`<option value="" selected>${props['placeholder']}</option>` : nothing}${children.map(option => html`<option data-gen-id=${option.id} value=${string(option.props?.['value'])} ?selected=${string(option.props?.['value']) === value} ?disabled=${option.props?.['disabled'] === true}>${option.props?.['label'] ?? option.text}</option>`)}</select></label>${supporting}</div>`;
+      const options = (node.children ?? []).map(option => {
+        const own = properties(option, snapshot, catalog);
+        return { id: option.id, value: string(own['value']), disabled: own['disabled'] === true, label: own['label'] ?? option.text };
+      });
+      const selected = options.some(option => option.value === value);
+      return html`<div data-gen-id=${node.id}><label>${props['label']}<select disabled name=${string(props['name'])} aria-label=${name} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}>${!selected ? html`<option value="" selected>${props['placeholder']}</option>` : nothing}${options.map(option => html`<option data-gen-id=${option.id} value=${option.value} ?selected=${option.value === value} ?disabled=${option.disabled}>${option.label}</option>`)}</select></label>${supporting}</div>`;
     }
     return html`<div data-gen-id=${node.id}><label>${props['label']}<input disabled readonly type=${string(props['type']) || 'text'} .value=${live(value)} name=${string(props['name'])} aria-label=${name || nothing} aria-describedby=${descriptions || nothing} ?required=${props['required'] === true}></label>${supporting}</div>`;
   };

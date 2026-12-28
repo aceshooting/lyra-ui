@@ -265,6 +265,7 @@ transcript takes the free space and the composer stays at the bottom.
 | `remember-key`, `storage-namespace` | browser mode: offer "Remember on this device"; prefix of the storage entries (default `lyra-live`) |
 | `catalog` | dashboard catalog or a lazy `LiveCatalogSource` loader function (`() => LyraGenCatalog \| Promise<LyraGenCatalog>`) called on first need; default `liveDashboardCatalog` |
 | `tools` | browser mode: host tools the model may call, usually `remoteTool`s |
+| `approveTool` | `(request, signal) => boolean \| Promise<boolean>`: answer a tool's approval request yourself; without it the element asks the reader in its `approval` bar |
 | `history` | a `ConversationStore`; enables the history panel (server mode uses the server's history routes when `/config` says `history: true`) |
 | `without-history`, `system` | hide the history panel for a store the reader may append to but not list; browser mode: the system prompt (default `buildLiveSystemPrompt(catalog)`) |
 | `examples` | example prompts shown as chips (labelled "Example questions") before the first turn |
@@ -293,10 +294,10 @@ complete, with its bindings and actions. A component the canvas isolated is kept
 file with `recovery="isolate"`, because `validateDashboardDefinition()` refuses it), `lr-live-error` (`code` only),
 `lr-live-unauthorized`, `lr-live-mode-change` and `lr-live-prompt` (`source`: `composer`, `example`
 or `ask`). Slots: `auth`, `empty`, `header-start`, `header-end`, `notice`. Parts: `header` (the top row), `modes`
-(the mode switch), `settings-dialog`, `settings` (its key controls), `notices`,
+(the mode switch), `settings-dialog`, `settings` (its key controls), `key` (the API key fields), `notices`,
 `conversation`, `canvas`, `composer`, `pickers` (in the composer's toolbar), `data-note`, `history`, `history-open` (a history entry's open button),
 `auth-dialog`, `auth`, `auth-prompt`, `error`, `save`, `more` (the narrow bar's menu), `scripted-nav` (the Back and Start over
-buttons), `provisional` (the "being revised" hint over a provisional dashboard). A turn's tool calls collapse into an `lr-details`
+buttons), `provisional` (the "being revised" hint over a provisional dashboard), `approval` (the tool approval bar), `steps` (a reply's tool steps), `usage` (its token usage line), `data` (a tool result's table or template), `metrics` (the render time). A turn's tool calls collapse into an `lr-details`
 headed "Tools used: {tools}"; `done.turnsLeft` shows as "Turns left: {count}", and `done.saved:
 false` (or a browser-mode store failure) as a "not saved" notice.
 
@@ -430,6 +431,7 @@ also carries JSDoc in its `.d.ts`.
 | [`loop.js`](docs/api.md#loopjs) | `runAgentTurn`, `clampLimits`, `LiveLimits` |
 | [`tools.js`](docs/api.md#toolsjs) | `defineTool`, `remoteTool`, `runTool`, `LiveToolError` |
 | [root](docs/api.md#dashboard-tools-root-entry) | `renderDashboardTool`, `readElementDocsTool`, `buildLiveSystemPrompt` |
+| [`mcp-tools.js`](docs/api.md#mcp-toolsjs) | `mcpTools`: the tools of a connected MCP client as live tools |
 | [`history.js`](docs/api.md#historyjs) | `ConversationStore`, `HistoryRecord`, `validateHistoryRecord`, `httpConversationStore` |
 | [`server.js`](docs/api.md#serverjs) | `createLiveChatHandler` and its options, hooks, limits and routes |
 | [`transports.js`](docs/api.md#transportsjs) | `scriptedTransport`, `browserTransport`, `serverTransport`, `createKeyStorage` (also one subpath each: `scripted-transport.js`, `browser-transport.js`, `server-transport.js`, `key-storage.js`) |

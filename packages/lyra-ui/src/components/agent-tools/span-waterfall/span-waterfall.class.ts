@@ -19,6 +19,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { durationMessageValue } from '../../../internal/duration.js';
 import { rowWindow } from '../../../internal/row-window.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { composedParentElement } from '../../../internal/active-element.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { styles } from './span-waterfall.styles.js';
@@ -34,7 +35,7 @@ import type { HierarchySourceController } from '../../../internal/hierarchy-sour
 import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { sourceLoadError } from '../source-load-error.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanStartedAtOffset, LYRA_DEFAULT_spanWaterfall, LYRA_DEFAULT_spanWaterfallLimit } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -355,7 +356,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   @property({ type: Boolean, attribute: 'without-axis' }) withoutAxis = false;
   /** Accessible name of the list. Omission localizes the default; any supplied string, including
    *  `''`, is used verbatim. A host `aria-label` wins. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   private focusedId: string | null = null;
   @state() private virtualScrollOffset = 0;
@@ -616,7 +617,10 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       : scrollerElement
         ? Math.max(0, scrollerElement.getBoundingClientRect().top - this.getBoundingClientRect().top)
         : Math.max(0, -this.getBoundingClientRect().top);
-    this.virtualViewportSize = viewport;
+    if (viewport !== this.virtualViewportSize) {
+      this.virtualViewportSize = viewport;
+      this.requestUpdate();
+    }
     const maxOffset = Math.max(0, count * this.virtualRowSize - viewport);
     const clamped = Math.min(maxOffset, Math.max(0, scrollTop));
     if (Math.abs(clamped - this.virtualScrollOffset) >= this.virtualRowSize) {
@@ -634,6 +638,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     });
   };
 
+  private readonly scrollerResize = new OwnedResizeObserver(this, () => this.onWaterfallScroll());
+
   private attachWaterfallScroll(): void {
     const scroller = this.findWaterfallScroller();
     if (scroller === this.virtualScroller) return;
@@ -641,6 +647,10 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     if (!scroller) return;
     this.virtualScroller = scroller;
     scroller.addEventListener('scroll', this.onWaterfallScroll, { passive: true });
+    if (isHtmlElement(scroller)) this.scrollerResize.observe(scroller);
+    else scroller.addEventListener('resize', this.onWaterfallScroll);
+    // The scroller may be taller than assumed, or scrolled already, before any event of its own.
+    this.onWaterfallScroll();
   }
 
   private detachWaterfallScroll(): void {
@@ -650,6 +660,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     }
     if (this.virtualScroller) {
       this.virtualScroller.removeEventListener('scroll', this.onWaterfallScroll);
+      this.virtualScroller.removeEventListener('resize', this.onWaterfallScroll);
+      this.scrollerResize.clear();
       this.virtualScroller = null;
     }
   }

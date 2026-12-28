@@ -10,8 +10,10 @@ import {
   extractFieldRows,
   findTextMatches,
   isSafeRegexPattern,
+  matchesLogRecord,
   normalizeLogEntry,
   normalizeLogLevels,
+  textMatchesQuery,
   type NormalizedLogRecord,
 } from './log-viewer-model.js';
 
@@ -95,6 +97,14 @@ describe('log-viewer-model properties', () => {
       expect(late, search).to.deep.equal(['aaa!', 'aa!']);
       expect(performance.now() - start, search).to.be.lessThan(500);
     }
+  });
+
+  it('a plain search finds and marks text far into a long message', () => {
+    const message = `${'x'.repeat(5_000)}Timeout`;
+    const matcher = compileLogMatcher('timeout', false);
+    expect(textMatchesQuery(message, matcher)).to.equal(true);
+    expect(matchesLogRecord(normalizeLogEntry({ message }, 0)!, new Set(), matcher)).to.equal(true);
+    expect(findTextMatches(message, matcher)).to.deep.equal([{ start: 5_000, end: 5_007 }]);
   });
 
   it('normalizeLogLevels always returns unique canonical LyraLogLevel values', async () => {

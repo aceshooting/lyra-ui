@@ -15,7 +15,7 @@ entry loads text, number, date, and multi-value enum editors for the first row t
 Import an editor's tag-shaped entry to use that editor independently.
 
 Each edit updates the builder once and emits one `lr-input` carrying the complete
-`{ value: ConditionBuilderValue }` snapshot. Child native `input`/`change`, prefixed value aliases
+`{ value: ConditionBuilderValue }` snapshot. Child native `input`/`change`/`focus`/`blur`, prefixed value aliases
 and listbox show/hide lifecycle events from every row control and the combinator stay inside the
 builder; events from slotted consumer content pass through. The owned pickers' `lr-change-request`,
 `lr-create`, `lr-retry-request`, `lr-source-error` and `lr-overflow-toggle` stay
@@ -95,6 +95,6 @@ snapshots are readonly and frozen. **CSS parts:** `load-error` (shown while the 
 Value labels retain a row relationship in the accessibility tree. The localized, indexed remove
 name continues to identify each row's destructive action.
 
-At allocations of 320px or less, each condition stacks its composed field/operator/value controls
+At allocations below 20rem (320px with the default root font size), each condition stacks its composed field/operator/value controls
 into one column. Long field labels and localized operator text remain contained and ellipsize inside
 the nested `lr-select` triggers in both LTR and RTL; they do not widen the host or document.

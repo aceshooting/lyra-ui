@@ -8,6 +8,14 @@ export const styles = css`
     flex-direction: column;
     overflow: visible;
   }
+  /* A synchronized width follows the trigger, past the default maximum of a popup. */
+  :host([sync='width']) [part~='popup'],
+  :host([sync='both']) [part~='popup'] {
+    max-inline-size: min(
+      var(--max-width, var(--lr-overlay-max-inline-size, 100vw)),
+      var(--lr-positioner-available-inline-size, 100vw)
+    );
+  }
   /* Let the list shrink within the popup's height limit, with header/footer controls kept in
      view. This also overrides the generic popover's inner scroll container when an arrow is used. */
   [part~='popup'] [part~='content'] {

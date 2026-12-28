@@ -716,3 +716,31 @@ describe('lr-lite-chart Canvas 2D fast path integration', () => {
     fast.dispose();
   });
 });
+
+it('keeps canvas marks inside the fitted plot of a snapshot with another aspect ratio', async () => {
+  const el = await mount(html`<lr-lite-chart type="bar" renderer="canvas" height="12rem" style="width:384px"
+    .labels=${['a', 'b', 'c', 'd']} .datasets=${[{ label: 'S', data: [9, 9, 9, 9], color: 'rgb(200, 0, 0)' }]}></lr-lite-chart>`);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="plot-canvas"]') !== null);
+  const image = new Image();
+  image.src = await el.snapshotPng({ width: 800, height: 200 });
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 200;
+  const context = canvas.getContext('2d')!;
+  context.drawImage(image, 0, 0, 800, 200);
+  const { data } = context.getImageData(0, 0, 800, 200);
+  let first = 800;
+  let last = -1;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i]! < 150 || data[i + 1]! > 60 || data[i + 2]! > 60) continue;
+    const x = (i / 4) % 800;
+    first = Math.min(first, x);
+    last = Math.max(last, x);
+  }
+  const box = el.shadowRoot!.querySelector('svg')!.getBoundingClientRect();
+  const width = box.width * Math.min(800 / box.width, 200 / box.height);
+  expect(last, 'bars were painted').to.be.greaterThan(400);
+  expect(first).to.be.at.least((800 - width) / 2 - 1);
+  expect(last).to.be.at.most((800 + width) / 2 + 1);
+});

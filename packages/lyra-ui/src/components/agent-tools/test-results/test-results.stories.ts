@@ -150,7 +150,7 @@ export const RetintedActiveFilter: Story = {
     docs: {
       description: {
         story:
-          '`--lr-test-results-filter-active-bg`, `-border`, and `-color` retint the pressed (active) status filter toggle. `::part(filter-toggle)[aria-pressed]` is invalid CSS, so without these props the active toggle could only be restyled by overriding the library-wide brand tokens. Unset, it renders exactly as before.',
+          '`--lr-test-results-filter-active-bg`, `-border-color`, and `-color` retint the pressed (active) status filter toggle. `::part(filter-toggle)[aria-pressed]` is invalid CSS, so without these props the active toggle could only be restyled by overriding the library-wide brand tokens. Unset, it renders exactly as before.',
       },
     },
   },

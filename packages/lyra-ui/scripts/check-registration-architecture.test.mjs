@@ -159,9 +159,11 @@ assert.deepEqual(
     export {} from './empty-export.js'
   `),
   [
+    './other-types.js',
     './example-shared.js',
     './setup.js',
     './empty-import.js',
+    './other-public-types.js',
     './public-helper.js',
     './empty-export.js',
   ],

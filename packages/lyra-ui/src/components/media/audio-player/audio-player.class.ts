@@ -75,6 +75,7 @@ import {
   resolveAdjacentTrackIndex,
   resolveEndedTransition,
   snapshotAudioPlayerItems,
+  type LyraAudioPlayerEndedTransition,
   type LyraAudioPlayerErrorCode,
   type LyraAudioPlayerErrorDetail,
   type LyraAudioPlayerEventMap,
@@ -107,6 +108,7 @@ export {
 };
 
 export type {
+  LyraAudioPlayerEndedTransition,
   LyraAudioPlayerErrorCode,
   LyraAudioPlayerErrorDetail,
   LyraAudioPlayerEventMap,
@@ -299,12 +301,8 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   set items(value: readonly LyraAudioPlayerItem[]) {
     if (!this.itemsStore.assign(this, 'items', value)) return;
-    const nextItems = this.itemsStore.read();
-    if (nextItems.length === 0) {
-      this._activeIndex = 0;
-    } else if (this._activeIndex >= nextItems.length) {
-      this._activeIndex = nextItems.length - 1;
-    }
+    // A longer list may still follow in this batch; `willUpdate()` clamps to the final one.
+    if (this.items.length === 0) this._activeIndex = 0;
   }
 
   private _activeIndex = 0;
@@ -318,12 +316,11 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   }
 
   set activeIndex(value: number) {
-    const old = this._activeIndex;
-    const count = this.items.length;
-    const upper = count > 0 ? count - 1 : MAX_AUDIO_PLAYER_ITEMS - 1;
-    const next = finiteInteger(value, 0, 0, upper);
-    this._activeIndex = next;
+    const old = this.activeIndex;
+    // `items` may follow in the same batch, so the bounds of the current list apply on update.
+    this._activeIndex = finiteInteger(value, 0, 0, MAX_AUDIO_PLAYER_ITEMS - 1);
     this.requestUpdate('activeIndex', old);
+    if (this._activeIndex !== this.activeIndex) this.requestUpdate();
   }
 
   /** Repeat mode (`'none'`, `'one'`, or `'all'`). Invalid writes normalize to `'none'`. */
@@ -408,15 +405,16 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     normalizePlaybackRates,
   );
 
-  /** Selectable playback-rate presets. Pass an empty array `[]` to hide the rate selector.
+  /** Selectable playback rates in the order they are offered. `playbackRate` is added when it is missing,
+   *  so an empty array offers only that one.
    * @default [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] */
   @property({ attribute: false })
-  get playbackRates(): readonly number[] {
+  get rates(): readonly number[] {
     return this.ratesStore.read();
   }
 
-  set playbackRates(value: readonly number[]) {
-    this.ratesStore.assign(this, 'playbackRates', value);
+  set rates(value: readonly number[]) {
+    this.ratesStore.assign(this, 'rates', value);
   }
 
   private _playbackRate = 1;
@@ -513,7 +511,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
       playbackRate: this._playbackRate,
     }),
     play: () => {
-      void this.play();
+      void this.playReported();
     },
     pause: () => this.pause(),
     seek: (seconds) => this.seek(seconds),
@@ -537,6 +535,8 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   private loadFailureFromPlay = -1;
   private hasCompletedInitialUpdate = false;
   private applyingUpdate = false;
+  /** The list whose rows are on screen. */
+  private renderedItems: readonly LyraAudioPlayerItem[] = EMPTY_AUDIO_ITEMS;
   /** Events an update has to report. They wait until it is applied: a source that a listener sets
    *  while Lit collects changes would never reach the audio element. */
   private readonly updateNotices: (() => void)[] = [];
@@ -546,7 +546,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     return this.isPlaying;
   }
 
-  /** Active track duration in seconds (`0` while unknown). */
+  /** Active track duration in seconds (`0` while unknown): the audio's own, else the playlist's hint. */
   get duration(): number {
     if (this._duration > 0) return this._duration;
     return finitePositiveDuration(this.activeItem?.duration);
@@ -635,6 +635,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    this._activeIndex = this.activeIndex;
     const isInitial = !this.hasCompletedInitialUpdate;
     if (isInitial || changed.has('src') || changed.has('items') || changed.has('activeIndex')) {
       this.validateActiveSource(!isInitial);
@@ -652,6 +653,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
     const audio = this.getAudioElement()!;
     this.audioEl = audio;
+    this.renderedItems = this.items;
 
     if (isInitial || changed.has('src') || changed.has('items') || changed.has('activeIndex')) {
       this.syncAudioElementSource(audio);
@@ -690,20 +692,46 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   }
 
   /** Starts or resumes playback of the active track. Called right after a source change it plays the
-   *  new source; after a load failure it loads the source again. Resolves without playing while the
-   *  player is not in a document. */
+   *  new source; after a load failure it loads the source again. Returns the native promise, so a
+   *  refused start rejects and is yours to report; `toggle()` and the play button report it with
+   *  `lr-render-error` instead. Resolves without playing while the player is not in a document. */
   play(): Promise<void> {
-    if (!this.isConnected) return Promise.resolve();
+    const held = this.commitFirstUpdate();
+    if (held) return held.then(() => this.play());
+    const audio = this.preparePlay();
+    return audio ? this.startNativePlay(audio) : Promise.resolve();
+  }
+
+  /** Renders a player that was just connected in the caller's task, so that `play()` finds its audio
+   *  element. Returns a promise only while the first render has to wait, for a style sheet say. */
+  private commitFirstUpdate(): Promise<unknown> | undefined {
+    if (
+      this.hasCompletedInitialUpdate || this.applyingUpdate || !this.isConnected || !this.isUpdatePending ||
+      this.hasAttribute('defer-hydration')
+    ) return undefined;
+    const held = this.scheduleUpdate();
+    return this.hasCompletedInitialUpdate || !held ? undefined : held;
+  }
+
+  /** Plays, and reports a refused start with `lr-render-error` instead of rejecting. */
+  private playReported(): Promise<void> {
+    const held = this.commitFirstUpdate();
+    if (held) return held.then(() => this.playReported());
+    const audio = this.preparePlay();
+    return audio ? this.invokeNativePlay(audio, this.sourceGeneration) : Promise.resolve();
+  }
+
+  /** The audio element, holding the current source and preferences, or `null` with nothing to play. */
+  private preparePlay(): HTMLAudioElement | null {
+    if (!this.isConnected) return null;
     // Commit a new source in the caller's task, which keeps the user activation play() may need.
     if (!this.applyingUpdate && this.sourceChangePending) this.performUpdate();
     const audio = this.getAudioElement();
-    if (!audio || !this.resolvedSafeSrc || this.errorCode === 'unsafe-src') {
-      return Promise.resolve();
-    }
+    if (!audio || !this.resolvedSafeSrc || this.errorCode === 'unsafe-src') return null;
     this.syncAudioElementSource(audio);
     this.applyAudioPreferences(audio);
     if (this.errorCode === 'load-failed') this.reloadSource(audio);
-    return this.invokeNativePlay(audio, this.sourceGeneration);
+    return audio;
   }
 
   private reloadSource(audio: HTMLAudioElement): void {
@@ -724,13 +752,14 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.getAudioElement()?.pause();
   }
 
-  /** Toggles between playing and paused states. */
+  /** Toggles between playing and paused states. A refused start is reported with `lr-render-error`
+   *  and does not reject. */
   togglePlay(): Promise<void> {
     if (this.isPlaying) {
       this.pause();
       return Promise.resolve();
     }
-    return this.play();
+    return this.playReported();
   }
 
   /** Same as `togglePlay()`, under the name `<lr-audio-waveform>` uses. */
@@ -868,9 +897,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     const raw = this.activeRawSrc.trim();
     if (raw === '') {
       this.resolvedSafeSrc = null;
-      if (this.errorCode === 'unsafe-src' || this.errorCode === 'load-failed') {
-        this.errorCode = null;
-      }
+      this.errorCode = null;
       return;
     }
     const safe = safeMediaSrcFor(this, raw);
@@ -901,7 +928,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     this.sourceGeneration += 1;
     const wasPlaying = this.isPlaying;
     this.isPlaying = false;
-    this._duration = finitePositiveDuration(this.activeItem?.duration);
+    this._duration = 0;
 
     if (!keepPendingResume) {
       this._currentTime = 0;
@@ -997,22 +1024,17 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     }
   }
 
-  private invokeNativePlay(audio: HTMLAudioElement, generation: number): Promise<void> {
-    let result: unknown;
+  /** Calls `play()` at once, in the caller's task. */
+  private startNativePlay(audio: HTMLAudioElement): Promise<void> {
     try {
-      result = audio.play();
+      return Promise.resolve(audio.play());
     } catch (error) {
-      this.handlePlaybackRejection(error, generation);
-      return Promise.resolve();
+      return Promise.reject(error);
     }
-    if (
-      typeof result !== 'object' ||
-      result === null ||
-      typeof (result as PromiseLike<void>).then !== 'function'
-    ) {
-      return Promise.resolve();
-    }
-    return Promise.resolve(result as PromiseLike<void>).catch((error: unknown) => {
+  }
+
+  private invokeNativePlay(audio: HTMLAudioElement, generation: number): Promise<void> {
+    return this.startNativePlay(audio).catch((error: unknown) => {
       this.handlePlaybackRejection(error, generation);
     });
   }
@@ -1049,7 +1071,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
     this._activeIndex = nextIndex;
     this._currentTime = 0;
-    this._duration = finitePositiveDuration(nextItem.duration);
+    this._duration = 0;
     this.pendingResumeTime = null;
     this.sourceGeneration += 1;
     const generation = this.sourceGeneration;
@@ -1300,7 +1322,16 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   private readonly onPlaylistItemClick = (event: MouseEvent): void => {
     const button = event.currentTarget as HTMLButtonElement;
-    this.goTo(Number(button.dataset['index']));
+    const index = Number(button.dataset['index']);
+    if (this.renderedItems === this.items) {
+      this.goTo(index);
+      return;
+    }
+    // The list changed after these rows were rendered: only an id still names the clicked track.
+    const id = this.renderedItems[index]?.id;
+    if (id === undefined) return;
+    const matches = this.items.flatMap((item, position) => (item.id === id ? [position] : []));
+    if (matches.length === 1) this.goTo(matches[0]!);
   };
 
   private readonly onPlaylistKeyDown = (event: KeyboardEvent): void => {
@@ -1388,8 +1419,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     const skipBackAria = this.localize('audioPlayerSkipBackward', undefined, { seconds: skipBackLabel });
     const skipForwardAria = this.localize('audioPlayerSkipForward', undefined, { seconds: skipForwardLabel });
 
-    const rateChoices =
-      this.playbackRates.length > 0 ? withCurrentRate(this.playbackRates, this._playbackRate) : [];
+    const rateChoices = withCurrentRate(this.rates, this._playbackRate);
     const effectiveVolume = this.muted ? 0 : this._volume;
     const muteLabel = this.muted ? this.localize('audioPlayerUnmute') : this.localize('audioPlayerMute');
     const playLabel = this.isPlaying ? this.localize('pause') : this.localize('play');
@@ -1529,29 +1559,25 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
             </div>
 
             <div class="secondary-controls">
-              ${rateChoices.length > 0
-                ? html`
-                    <span class="rate-select-wrapper">
-                      <select
-                        part="rate-select"
-                        aria-label=${this.localize('audioPlayerPlaybackRate')}
-                        .value=${live(String(this._playbackRate))}
-                        @change=${this.onRateSelectChange}
-                      >
-                        ${rateChoices.map(
-                          (rate) => html`
-                            <option value=${String(rate)} ?selected=${rate === this._playbackRate}>
-                              ${this.localize('audioPlayerRateOption', undefined, {
-                                rate: formatPlaybackRate(rate, locale),
-                              })}
-                            </option>
-                          `,
-                        )}
-                      </select>
-                      <span class="rate-select-chevron" aria-hidden="true">${chevronIcon()}</span>
-                    </span>
-                  `
-                : nothing}
+              <span class="rate-select-wrapper">
+                <select
+                  part="rate-select"
+                  aria-label=${this.localize('audioPlayerPlaybackRate')}
+                  .value=${live(String(this._playbackRate))}
+                  @change=${this.onRateSelectChange}
+                >
+                  ${rateChoices.map(
+                    (rate) => html`
+                      <option value=${String(rate)} ?selected=${rate === this._playbackRate}>
+                        ${this.localize('audioPlayerRateOption', undefined, {
+                          rate: formatPlaybackRate(rate, locale),
+                        })}
+                      </option>
+                    `,
+                  )}
+                </select>
+                <span class="rate-select-chevron" aria-hidden="true">${chevronIcon()}</span>
+              </span>
 
               <div part="volume-control">
                 <button

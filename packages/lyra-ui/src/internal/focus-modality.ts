@@ -33,7 +33,7 @@
  * This is not an Escape route and dismisses nothing: the listeners are passive and never call
  * `preventDefault()`/`stopPropagation()`. They are permanent for the window's lifetime.
  */
-import { hasAttributeOf, localNameOf, matchesOf, shadowRootOf } from './safe-dom-read.js';
+import { getRootNodeOf, hasAttributeOf, localNameOf, matchesOf, ownerDocumentOf, safeNodeType, shadowRootOf } from './safe-dom-read.js';
 import { activeElementIn, deepActiveElementIn } from './active-element.js';
 import { registerInputModalitySupport } from './lyra-element.js';
 
@@ -98,7 +98,7 @@ export function lastInputModality(doc: Document | null | undefined): LyraInputMo
 }
 
 const isElement = (value: unknown): value is Element =>
-  value != null && (value as Partial<Node>).nodeType === 1;
+  safeNodeType(value) === 1;
 
 /** Whether the focus that produced `event` (`focus`/`focusin`) counts as keyboard focus. */
 export function isKeyboardFocusEvent(event: Event): boolean {
@@ -107,7 +107,7 @@ export function isKeyboardFocusEvent(event: Event): boolean {
   const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
   const target = path.find(isElement) ?? (isElement(event.target) ? event.target : null);
   if (!target) return false;
-  const root = target.getRootNode();
+  const root = getRootNodeOf(target);
   if (!('activeElement' in root) || activeElementIn(root as unknown as DocumentOrShadowRoot) !== target) {
     return false;
   }
@@ -117,7 +117,7 @@ export function isKeyboardFocusEvent(event: Event): boolean {
 /** Whether `target`, already focused, counts as focused from the keyboard: the last input in its
  *  document was not a pointer and it matches `:focus-visible` (or it is a closed-shadow host). */
 export function isKeyboardFocusedElement(target: Element): boolean {
-  const doc = target.ownerDocument;
+  const doc = ownerDocumentOf(target);
   trackInputModality(doc);
   if (lastInputModality(doc) === 'pointer') return false;
   let visible: boolean;

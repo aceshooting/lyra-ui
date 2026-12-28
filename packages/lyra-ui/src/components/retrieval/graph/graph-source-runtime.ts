@@ -9,11 +9,12 @@ import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraGraphSourceQuery, LyraGraphSourceSummary } from '../../../data-sources.js';
 import { GraphSourceController } from './graph-source-controller.js';
-import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
+import { SourcePageController, resolveSourceSelection, sourceFailure } from '../../../internal/source-page-controller.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { findSourceRow } from '../../../internal/source-row.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { live } from 'lit/directives/live.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { normalizeSourcePageNumber, sourcePageNumberOfRecord } from '../../../internal/source-paging.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
@@ -304,7 +305,7 @@ export class GraphSourceRuntime {
         this.#sourcePages.bind(undefined);
         this.sourceScene.bind(undefined);
         if (epoch === this.bridge.sourceEpoch) {
-          this.#sourceBindingError = error;
+          this.#sourceBindingError = sourceFailure(error);
           this.#sourceFailureInputs = [this.host.graphSource, epoch, this.messages.locale()];
           this.bridge.sourceInputs = undefined;
           this.host.requestUpdate('sourceState', null);
@@ -424,22 +425,19 @@ export class GraphSourceRuntime {
     const current = this.bridge.sourceAuthority();
     const nodes = this.host.selectedNodeIds;
     const edges = this.host.selectedEdgeIds;
+    const maySelect = this.options.selectionActionAuthority();
     const toggle = event.ctrlKey || event.metaKey;
     const accepted = await this.ensureSourceScene(record.key, current);
     if (!accepted || !current() || nodes !== this.host.selectedNodeIds || edges !== this.host.selectedEdgeIds) return;
     if (accepted.value.kind === 'node') {
       const value = accepted.value.value;
-      const position = this.sourceScene.state.scene?.nodes.find(node => node.key === record.key)?.value.position ?? { x: 0, y: 0, z: 0 };
+      const position = this.options.nodePosition(value.id) ?? this.sourceScene.state.scene?.nodes.find(node => node.key === record.key)?.value.position ?? { x: 0, y: 0, z: 0 };
       this.messages.emit('lr-node-activate', { nodeId: value.id, ...position });
-      if (current() && nodes === this.host.selectedNodeIds && edges === this.host.selectedEdgeIds) {
-        this.options.emitSelectionIntent('node', value.id, toggle);
-      }
+      if (maySelect()) this.options.emitSelectionIntent('node', value.id, toggle);
     } else {
       const value = accepted.value.value;
       this.messages.emit('lr-edge-activate', { sourceNodeId: value.source, targetNodeId: value.target, edgeId: value.id });
-      if (current() && nodes === this.host.selectedNodeIds && edges === this.host.selectedEdgeIds) {
-        this.options.emitSelectionIntent('link', value.id, toggle);
-      }
+      if (maySelect()) this.options.emitSelectionIntent('link', value.id, toggle);
     }
   }
 
@@ -525,7 +523,7 @@ export class GraphSourceRuntime {
           ><select part="source-direction" aria-label=${this.messages.localize('graphSourceDirection')} .value=${live(this.#sourceQuery.direction)} @change=${(event: Event) => { const value = (event.target as HTMLSelectElement).value; this.#setSourceQuery({ ...this.#sourceQuery, direction: value === 'in' || value === 'out' ? value : 'both' }); }}
             ><option value="both">${this.messages.localize('graphSourceBothDirections')}</option><option value="in">${this.messages.localize('neighborDirectionIn')}</option><option value="out">${this.messages.localize('neighborDirectionOut')}</option
           ></select>` : nothing}</div
-      >${countText ? html`<p part="source-coverage">${countText}</p>` : nothing}${failed || state.pending || this.#sourceMissing ? html`<p part="source-status">${this.messages.localize(failed ? 'graphSourceRecordsError' : state.pending ? 'loading' : 'graphSourceRecordMissing')}</p>` : nothing}${failed ? html`<button type="button" part="source-action" @click=${() => { if (currentPage()) { this.captureSourceActionFocus(); this.host.requestUpdate(); } }}>${this.messages.localize('retry')}</button>` : nothing}${!failed && !state.pending ? html`<ul class="source-rows">${rows.length ? rows.map(record => {
+      >${countText ? html`<p part="source-coverage">${countText}</p>` : nothing}${failed || state.pending || this.#sourceMissing ? html`<p part="source-status">${this.messages.localize(failed ? 'graphSourceRecordsError' : state.pending ? 'loading' : 'graphSourceRecordMissing')}</p>` : nothing}${failed ? html`<button type="button" part="source-action" @click=${() => { if (currentPage()) { this.captureSourceActionFocus(); this.host.requestUpdate(); } }}>${this.messages.localize('retry')}</button>` : nothing}${!failed && !state.pending ? html`<ul class="source-rows">${rows.length ? repeat(rows, record => record.key, record => {
         const value = record.value.value;
         const label = value.accessibleLabel || value.label || value.id;
         const selected = this.options.isSelected(record.value.kind === 'node' ? 'node' : 'link', value.id);
@@ -611,7 +609,7 @@ export class GraphSourceRuntime {
       try {
         this.#assertSourceTotals(this.#sourcePages.state.result.summary);
       } catch (error) {
-        this.#sourceBindingError = error;
+        this.#sourceBindingError = sourceFailure(error);
         this.#sourceModel = undefined;
       }
       if (this.host.sourcePageNumber !== this.#sourcePages.state.pageNumber) {

@@ -98,3 +98,21 @@ it('switches to a formatter assigned while it counts', async () => {
   await waitUntil(() => shownText(el).endsWith(' pts'));
   await waitUntil(() => shownText(el) === '1000000 pts');
 });
+
+it('reports the end once when it is moved while its last value renders', async () => {
+  const box = await fixture<HTMLElement>(html`<div></div>`);
+  for (let turns = 0; turns < 10; turns++) {
+    const el = document.createElement('lr-number-ticker') as LyraNumberTicker;
+    let finished = 0;
+    el.addEventListener('lr-finish', () => { finished++; });
+    Object.assign(el, { eager: true, value: 5, duration: 0 });
+    box.append(el);
+    for (let turn = 0; turn < turns; turn++) await Promise.resolve();
+    el.remove();
+    box.append(el);
+    await waitUntil(() => finished > 0, `${turns} turns`);
+    await new Promise((resolve) => { setTimeout(resolve, 10); });
+    expect([finished, shownText(el)], `${turns} turns`).to.deep.equal([1, '5']);
+    el.remove();
+  }
+});

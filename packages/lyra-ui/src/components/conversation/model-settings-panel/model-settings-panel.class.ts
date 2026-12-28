@@ -199,7 +199,8 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
   private readonly formatTemperature = (value: number): string => {
     const normalized = value === 0 ? 0 : value;
     const expanded = getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 20 }).format(normalized);
-    if (expanded.length <= 24) return expanded;
+    // Below the last of the 20 decimals the expansion would read zero.
+    if (expanded.length <= 24 && (normalized === 0 || Math.abs(normalized) >= 1e-20)) return expanded;
     return getNumberFormat(this.effectiveLocale, {
       notation: 'scientific',
       maximumSignificantDigits: 6,

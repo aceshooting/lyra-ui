@@ -245,3 +245,29 @@ describe('lr-graph-query-builder', () => {
     expect(el.value.nodeTypes).to.deep.equal([]);
   });
 });
+
+for (const [part, option, key] of [
+  ['relationship-picker', 'relationshipTypeOptions', 'relationshipTypes'],
+  ['node-type-picker', 'nodeTypeOptions', 'nodeTypes'],
+] as const) {
+  it(`offers no further type in ${part} once the query holds 500`, async () => {
+    const types = Array.from({ length: 500 }, (_, index) => `t${index}`);
+    const el = document.createElement('lr-graph-query-builder');
+    el[option] = [{ value: 'extra', label: 'Extra' }];
+    el.value = query({ [key]: types });
+    // Not displayed: 500 chips need no layout here.
+    const host = await fixture<HTMLDivElement>(html`<div style="display: none"></div>`);
+    host.append(el);
+    await el.updateComplete;
+    let events = 0;
+    for (const name of ['lr-input', 'lr-change']) el.addEventListener(name, () => { events++; });
+    const picker = el.shadowRoot!.querySelector<HTMLElement & { value: string; disabled: boolean }>(`[part="${part}"]`)!;
+    expect(picker.disabled).to.equal(true);
+    picker.value = 'extra';
+    picker.dispatchEvent(new Event('change'));
+    expect([events, el.value[key].length]).to.deep.equal([0, 500]);
+    el.value = query({ [key]: types.slice(1) });
+    await el.updateComplete;
+    expect(picker.disabled).to.equal(false);
+  }).timeout(20_000);
+}

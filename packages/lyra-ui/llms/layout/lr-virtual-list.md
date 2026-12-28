@@ -361,7 +361,7 @@ const view = html`<lr-virtual-list
   .renderItem=${(item, index) => html`
     <lr-conversation-item
       id=${item.id}
-      title=${item.title}
+      label=${item.title}
       .timestamp=${item.updatedAt}
       ?active=${item.id === currentId}
     ></lr-conversation-item>

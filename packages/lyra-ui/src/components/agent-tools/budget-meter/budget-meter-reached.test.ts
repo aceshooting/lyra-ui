@@ -143,3 +143,8 @@ it('a plain frame lines the bar up with its container at every size', async () =
     expect([track.left - host.left, host.right - track.right, track.top - host.top], size).to.deep.equal([0, 0, 0]);
   }
 });
+
+it('tells large whole numbers apart', async () => {
+  const el = await fixture<LyraBudgetMeter>(html`<lr-budget-meter reached-at-limit used=${2 ** 53 + 2} limit=${2 ** 53}></lr-budget-meter>`);
+  expect(states(el)).to.deep.equal(['exceeded']);
+});

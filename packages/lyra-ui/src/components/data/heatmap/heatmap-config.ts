@@ -165,10 +165,5 @@ export function mixRgb(
   return formatRgb([r, g, b, a]);
 }
 
-/** Spacing properties whose calendar-mode effect is opt-in (see `cellGapX`). */
+/** Spacing properties that keep the calendar's own spacing while unset. */
 export type CalendarSpacingProperty = 'cellGapX' | 'cellGapY' | 'cellRadius';
-export const CALENDAR_SPACING_PROPERTIES: ReadonlySet<PropertyKey> = new Set<CalendarSpacingProperty>([
-  'cellGapX',
-  'cellGapY',
-  'cellRadius',
-]);

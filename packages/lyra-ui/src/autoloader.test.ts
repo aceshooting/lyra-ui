@@ -469,6 +469,23 @@ describe('autoloader', () => {
     expect([event instanceof LyraEvent, event instanceof LyraAutoloadLoadedEvent, event.bubbles, event.composed, event.cancelable]).to.deep.equal([true, true, true, true, false]);
   });
 
+  it('does not import a composed child that the application registered already', async () => {
+    const tag = 'lr-copy-button', loads: string[] = [];
+    setAutoloaderDefinitionChildrenForTesting(true);
+    for (const name of [tag, 'lr-icon-button', 'lr-tooltip'] as const) {
+      override(name, async () => { loads.push(name); return constructorForTag(); });
+    }
+    const host = await fixture<HTMLElement>(html`<section></section>`);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const registry = createScopedRegistry(), own = constructorForTag();
+    registry.define('lr-tooltip', own);
+    Object.defineProperty(shadow, 'customElementRegistry', { configurable: true, value: registry });
+    shadow.append(document.createElement(tag));
+    expect(await discover(host)).to.deep.equal([tag]);
+    expect(loads.sort()).to.deep.equal([tag, 'lr-icon-button']);
+    expect(registry.get('lr-tooltip')).to.equal(own);
+  });
+
   it('still defines the host when one composed child fails to import', async () => {
     const tag = 'lr-copy-button';
     setAutoloaderDefinitionChildrenForTesting(true);

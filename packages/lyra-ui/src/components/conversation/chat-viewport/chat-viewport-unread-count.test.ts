@@ -65,3 +65,46 @@ describe('jump pill unread count', () => {
     expect(pill(), 'only messages count from now on').to.equal('1 new message');
   });
 });
+
+/** Fields that hide the members a transcript walk reads from its rows. */
+const FIELDS = ['hasAttribute', 'getAttribute', 'getElementsByTagName', 'getBoundingClientRect', 'querySelector', 'matches',
+  'localName', 'nodeType', 'parentNode', 'children', 'childNodes', 'shadowRoot', 'ownerDocument', 'isConnected', 'assignedSlot'];
+
+function formRow(): HTMLFormElement {
+  const form = document.createElement('form');
+  form.style.cssText = 'display: block; block-size: 80px; overflow: hidden';
+  form.innerHTML = `${FIELDS.map((name) => `<input name="${name}" aria-label="${name}">`).join('')}`;
+  return form;
+}
+
+it('shows and counts form rows whose fields are named like DOM members', async () => {
+  const el = document.createElement('lr-chat-viewport');
+  el.style.blockSize = '120px';
+  Object.assign(el, { follow: false, unreadStartIndex: 1, live: 'polite' });
+  el.append(formRow(), formRow(), formRow());
+  const holder = await fixture<HTMLElement>(html`<div></div>`);
+  holder.append(el);
+  const pill = (): string => el.shadowRoot!.querySelector('[part="jump-pill"]')?.textContent?.trim() ?? '';
+  await waitUntil(() => pill() === '2 new messages');
+  const scroller = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  scroller.scrollTop = 90;
+  scroller.dispatchEvent(new Event('scroll'));
+  el.append(formRow());
+  await waitUntil(() => pill() === '3 new messages');
+});
+
+it('counts again when a row leaves or joins the transcript by its slot alone', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size: 120px" follow="false" unread-start-index="0">
+      ${[1, 2, 3].map(() => html`<p style="block-size: 80px">Hello</p>`)}
+    </lr-chat-viewport>
+  `);
+  const pill = (): string => el.shadowRoot!.querySelector('[part="jump-pill"]')?.textContent?.trim() ?? '';
+  await waitUntil(() => pill() === '3 new messages');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const last = [...el.querySelectorAll('p')].at(-1)!;
+  last.slot = 'unused';
+  await waitUntil(() => pill() === '2 new messages');
+  last.removeAttribute('slot');
+  await waitUntil(() => pill() === '3 new messages');
+});

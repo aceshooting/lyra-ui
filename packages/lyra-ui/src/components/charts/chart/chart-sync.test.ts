@@ -117,7 +117,7 @@ describe('chart synchronization', () => {
     expect(hasSyncStyles(chart.shadowRoot!)).to.equal(false);
   });
 
-  it('can retry a rejected controller import', async () => {
+  for (const retry of ['update', 'pointerenter', 'focusin']) it(`can retry a rejected controller import on ${retry}`, async () => {
     const host = document.createElement('div');
     document.body.append(host);
     let attempts = 0;
@@ -138,8 +138,11 @@ describe('chart synchronization', () => {
       controller.update('shared', true);
       await waitUntil(() => attempts === 1);
       await aTimeout(0);
-      controller.update('shared', true);
+      if (retry === 'update') controller.update('shared', true);
+      else host.dispatchEvent(new Event(retry));
       await waitUntil(() => controller.enabled);
+      host.dispatchEvent(new Event('pointerenter'));
+      expect(attempts).to.equal(2);
       controller.disconnect();
       expect(controller.enabled).to.equal(false);
     } finally {
@@ -485,7 +488,7 @@ describe('chart synchronization', () => {
     await waitUntil(() => crosshair(peer)); await sendKeys({ press: 'End' }); await waitUntil(() => !crosshair(peer));
   });
 
-  it('filters hidden core datasets and clears owner state for ineligible keyboard categories', async () => {
+  it('filters hidden core datasets and clears the state of an owner without visible marks', async () => {
     const host = await fixture<HTMLDivElement>(html`<div style="width:600px">
       <lr-chart height="8rem" sync-group="hidden" .labels=${['A', 'B']} .hiddenDatasets=${[1]}
         .datasets=${[{ label: 'Visible', data: [1, null] }, { label: 'Hidden', data: [4, 9] }]}></lr-chart>
@@ -495,7 +498,9 @@ describe('chart synchronization', () => {
     await ready(owner); await ready(peer); await focusByKeyboard(owner.shadowRoot!.querySelector('canvas')!);
     await waitUntil(() => tooltip(peer).includes('7'));
     expect(tooltip(owner)).to.not.contain('Hidden');
-    await sendKeys({ press: 'End' }); await waitUntil(() => !crosshair(peer));
+    await sendKeys({ press: 'End' });
+    await waitUntil(() => tooltip(peer).includes('7'), 'the last visible mark is in the first category');
+    owner.hiddenDatasets = [0, 1]; await owner.updateComplete; await waitUntil(() => !crosshair(peer));
   });
 
   it('clears on group removal, restores native titles and resets remote Chart.js active tooltip', async () => {

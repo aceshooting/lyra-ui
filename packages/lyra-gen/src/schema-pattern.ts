@@ -70,5 +70,10 @@ export function assertSchemaPatterns(schema: unknown, owner: string, seen: WeakS
   seen.add(schema);
   if (!Array.isArray(schema) && Object.hasOwn(schema, 'pattern') && (schema as { readonly type?: unknown }).type === 'string'
     && !compileSchemaPattern((schema as { readonly pattern?: unknown }).pattern)) throw new TypeError(`Invalid pattern ${owner}`);
-  for (const [key, child] of Object.entries(schema)) if (key !== 'enum' && key !== 'default') assertSchemaPatterns(child, owner, seen);
+  for (const [key, child] of Object.entries(schema)) {
+    if (key === 'enum' || key === 'default') continue;
+    // The keys of a property map are names, so a property may be called `enum` or `default`.
+    const children = key === 'properties' && child !== null && typeof child === 'object' ? Object.values(child) : [child];
+    for (const nested of children) assertSchemaPatterns(nested, owner, seen);
+  }
 }

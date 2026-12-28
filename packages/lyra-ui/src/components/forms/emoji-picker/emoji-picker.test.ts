@@ -707,13 +707,16 @@ it("falls back to a pending grid focus entry's clamped index when its item refer
   // index but no surviving item reference, proving updated() clamps to the index instead of
   // throwing on the missing item.
   el.groups = groups; // re-triggers updated()'s changed.has('groups') branch
-  (el as unknown as { pendingGridFocus?: { item?: unknown; index: number } }).pendingGridFocus = {
+  (el as unknown as { pendingGridFocus?: { item?: unknown; index: number; keepsFocus: () => boolean } }).pendingGridFocus = {
     index: 1,
+    keepsFocus: () => true,
   };
   await el.updateComplete;
 
   const buttons = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="emoji"]')];
-  expect(requiredItem(buttons, 1, 'second pending-focus emoji button').tabIndex).to.equal(0);
+  const second = requiredItem(buttons, 1, 'second pending-focus emoji button');
+  expect(second.tabIndex).to.equal(0);
+  expect(el.shadowRoot!.activeElement === second).to.equal(true);
 });
 
 it('preserves focused emoji identity across group reordering without stealing foreign focus', async () => {

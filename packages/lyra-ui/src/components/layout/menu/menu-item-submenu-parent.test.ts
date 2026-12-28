@@ -56,6 +56,28 @@ describe('submenu parent', () => {
     return popup;
   };
 
+  for (const [direction, edge, side] of [['ltr', 'left', 'right'], ['ltr', 'right', 'left'], ['rtl', 'right', 'left'], ['rtl', 'left', 'right']] as const) {
+    it(`keeps --submenu-offset on the side where the submenu opens (${direction}, parent at the ${edge})`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div role="menu" aria-label="Actions" dir=${direction}
+        style="position: fixed; inset-block-start: 40px; inline-size: 160px; ${edge}: 8px; --submenu-offset: 12px; --lr-transition-fast: 0ms">
+        <lr-menu-item id="share">Share
+          <lr-menu slot="submenu" id="panel"><lr-menu-item value="email">Email</lr-menu-item></lr-menu>
+        </lr-menu-item>
+      </div>`);
+      const item = wrapper.querySelector<LyraMenuItem>('#share')!;
+      await settleLabel(item);
+      await item.openSubmenu('none');
+      const popup = popupOf(item);
+      const gap = (): number => {
+        const box = popup.getBoundingClientRect();
+        const row = item.getBoundingClientRect();
+        return side === 'right' ? box.left - row.right : row.left - box.right;
+      };
+      await waitUntil(() => Math.abs(gap() - 12) < 1.5, `the submenu never opened 12px to the ${side}`);
+      expect(popup.dataset['side']).to.equal(side);
+    });
+  }
+
   it('normalizes a submenu parent to a plain menuitem without discarding its authored checkbox mode', async () => {
     const wrapper = await fixture<HTMLElement>(html`<div role="menu">
       <lr-menu-item id="mode-parent" type="checkbox">

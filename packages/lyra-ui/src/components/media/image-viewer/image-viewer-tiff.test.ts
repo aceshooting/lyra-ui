@@ -361,6 +361,28 @@ describe('tiff-decoder unit tests', () => {
     expect([...bePage.rgba]).to.deep.equal([12, 34, 56, 255, 78, 90, 123, 255]);
   });
 
+  it('reads separate planes with the same colours as interleaved samples, in strips and tiles', async () => {
+    const pages: [photometric: number, bits: number, planes: number[][], rgba: number[]][] = [
+      [5, 8, [[255, 10], [0, 20], [0, 30], [0, 55]], [0, 255, 255, 255, 192, 184, 176, 255]],
+      [1, 8, [[255, 7]], [255, 255, 255, 255, 7, 7, 7, 255]],
+      [0, 8, [[255, 7]], [0, 0, 0, 255, 248, 248, 248, 255]],
+      [1, 4, [[0x0f]], [0, 0, 0, 255, 255, 255, 255, 255]],
+      [2, 8, [[1, 2], [3, 4], [5, 6], [7, 8]], [1, 3, 5, 7, 2, 4, 6, 8]],
+    ];
+    for (const [photometric, bits, planes, rgba] of pages) {
+      const page = { width: 2, height: 1, bitsPerSample: planes.map(() => bits), compression: 1, photometric,
+        samplesPerPixel: planes.length, planarConfig: 2 };
+      const blocks = planes.map(plane => new Uint8Array(plane));
+      const doc = parseTiffDocument(buildTiff([
+        { ...page, strips: blocks },
+        { ...page, tileWidth: 2, tileLength: 1, tiles: blocks },
+      ]));
+      for (const index of [0, 1]) {
+        expect([...(await decodeTiffPage(doc, index)).rgba], `${photometric}/${bits} page ${index}`).to.deep.equal(rgba);
+      }
+    }
+  });
+
   it('fails cleanly on every malformed or unsupported page and pads a short strip', async () => {
     const base = { width: 2, height: 1, bitsPerSample: [8], compression: 1, photometric: 1, samplesPerPixel: 1 };
     const page = (overrides: Partial<SyntheticTiffPage>) => parseTiffDocument(buildTiff([{ ...base, strips: [new Uint8Array([9, 9])], ...overrides }]));

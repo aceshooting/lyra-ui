@@ -27,6 +27,7 @@ import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 
@@ -158,18 +159,16 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   @property({ converter: blankNumberConverter(0), attribute: 'page-count' }) pageCount = 0;
   /** Current page: auto-tracked in wired mode, host-bound in mediated mode. */
   @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
-  private _highlights: readonly LyraHighlight[] = snapshotLyraHighlights([]);
-  private _highlightsSource?: readonly LyraHighlight[];
+  // Keeps the newest assignment when reading an older one runs a computed `id`.
+  private readonly highlightsStore = new SnapshotProperty<readonly LyraHighlight[]>(
+    snapshotLyraHighlights([]), snapshotLyraHighlights,
+  );
   /** Per-page heat-marker highlights. IDs are trimmed and must be nonempty; the first record for
    * an ID is retained and blank or later duplicate records are ignored. */
   @property({ attribute: false })
-  get highlights(): readonly LyraHighlight[] { return this._highlights; }
+  get highlights(): readonly LyraHighlight[] { return this.highlightsStore.read(); }
   set highlights(value: readonly LyraHighlight[]) {
-    if (value === this._highlightsSource || value === this._highlights) return;
-    const previous = this._highlights;
-    this._highlightsSource = value;
-    this._highlights = snapshotLyraHighlights(value);
-    this.requestUpdate('highlights', previous);
+    this.highlightsStore.assign(this, 'highlights', value);
   }
   /** Heat-marker tones per page, rebuilt when `highlights` changes. */
   private pageTones = new Map<number, LyraHighlightTone[]>();
@@ -349,6 +348,7 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   }
 
   private resolveViewer(): void {
+    if (!this.isConnected) return;
     const next = this.viewer ?? this.lookupFor();
     if (next === this.boundViewer) return;
     this.unbindViewer();
@@ -753,7 +753,6 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
       if (this.moveFocus(e)) e.preventDefault();
       return;
     }
-    if (e.key.length !== 1) return;
     // ASCII digits, or the digits the effective locale displays page numbers in.
     const digit = /^[0-9]$/.test(e.key) ? Number(e.key) : this.digitsForLocale().indexOf(e.key);
     if (digit < 0) return;

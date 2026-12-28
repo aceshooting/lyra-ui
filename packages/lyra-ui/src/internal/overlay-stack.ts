@@ -18,7 +18,7 @@ import {
   isComposedFocusAvailable,
 } from './focus-navigation.js';
 import { isHtmlElement } from './dom-guards.js';
-import { childrenOf, localNameOf, shadowRootOf } from './safe-dom-read.js';
+import { childrenOf, isConnectedOf, localNameOf, ownerDocumentOf, shadowRootOf } from './safe-dom-read.js';
 import {
   createEntry,
   hostEntries,
@@ -168,6 +168,11 @@ function focusOwnedAbove(entry: OverlayEntry, panel: HTMLElement): boolean {
   });
 }
 
+/** Whether `entry` may still move the focus after a callback, which can close or cover it. */
+function stillOwnsFocus(entry: OverlayEntry, panel: HTMLElement): boolean {
+  return mayTakeFocus(entry) && entry.options.panel() === panel && !focusOwnedAbove(entry, panel);
+}
+
 function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
   const panel = entry.options.panel();
   if (!panel) return;
@@ -175,15 +180,17 @@ function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
 
   if (entry.initialFocusDecision === undefined) {
     entry.initialFocusDecision = entry.options.beforeInitialFocus?.() !== false;
+    if (!stillOwnsFocus(entry, panel)) return;
   }
   if (!entry.initialFocusDecision) return;
 
   const candidates = collectAutofocusElements(panel);
   if (focusAutofocusTarget(panel, candidates)) return;
-  let known: HTMLElement | undefined;
-  const preferred = entry.options.preferredInitialFocus?.((target) => { known = target; }) ?? null;
+  const known = entry.options.availableInitialFocus?.() ?? null;
+  const preferred = known ?? entry.options.preferredInitialFocus?.() ?? null;
+  if (entry.options.preferredInitialFocus && !stillOwnsFocus(entry, panel)) return;
   let focusedDescendant = false;
-  if (preferred && composedContains(panel, preferred) && tryFocus(preferred, preferred === known)) {
+  if (preferred && composedContains(panel, preferred) && tryFocus(preferred, known !== null)) {
     focusedDescendant = preferred !== panel;
   } else if (focusFirstOf(collectFocusableElements(panel))) {
     focusedDescendant = true;
@@ -318,8 +325,8 @@ function handleTab(entry: OverlayEntry, event: KeyboardEvent): void {
   }
 }
 
-function nearestTrappingEntryBelowTop(state: OverlayDocumentState): OverlayEntry | undefined {
-  for (let index = state.stack.length - 2; index >= 0; index -= 1) {
+function highestTrappingEntry(state: OverlayDocumentState): OverlayEntry | undefined {
+  for (let index = state.stack.length - 1; index >= 0; index -= 1) {
     const entry = state.stack[index];
     if (entry?.trapTab) return entry;
   }
@@ -349,7 +356,8 @@ function onStackTab(state: OverlayDocumentState, entry: OverlayEntry, event: Key
   // A nontrapping popup above a focus-trapping overlay (a keyboard-opened tooltip, an open
   // listbox) must not suspend that overlay's wrap while focus is still inside it. Focus held
   // by the popup outside the trapping panel is left alone.
-  const trapping = nearestTrappingEntryBelowTop(state);
+  // `onTab` can close the popup, which leaves that overlay on top.
+  const trapping = state.routingSuspensions.size === 0 ? highestTrappingEntry(state) : undefined;
   const trappingPanel = trapping?.options.panel();
   const nativeModal = getActiveNativeModal(state.document);
   if (
@@ -419,7 +427,7 @@ export function acquireOverlayRoutingSuspension(doc: Document): () => void {
 }
 
 function validRestoreFocusElement(value: unknown, doc: Document): HTMLElement | null {
-  return isHtmlElement(value) && value.ownerDocument === doc ? value : null;
+  return isHtmlElement(value) && ownerDocumentOf(value) === doc ? value : null;
 }
 
 function resolveRestoreFocusTarget(entry: OverlayEntry): HTMLElement | null {
@@ -547,7 +555,7 @@ function restoreEntryFocus(
   const fallbacks = closedOverlayTargetsFor(target);
   if (activeFocusFromHost(host) !== active || focusOutsideFrame(doc)) return 'preserved';
   if (fallbacks.some((fallback) => tryFocus(fallback))) return 'fallback';
-  if (target && !target.isConnected) {
+  if (target && !isConnectedOf(target)) {
     // When another overlay still sits beneath this one, never escape into document siblings
     // outside that overlay's panel; recover inside its panel or fall through to `focusEntry(next)`.
     const scope = next ? next.options.panel() : null;

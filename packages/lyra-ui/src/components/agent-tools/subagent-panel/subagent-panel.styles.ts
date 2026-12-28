@@ -1,5 +1,6 @@
 import { activeFill, focusRing, focusRingInset, focusRingInsetOffset, focusRingOffsetInset, focusRingOutline } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { containerHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
@@ -77,6 +78,10 @@ export const styles = css`
     --_lr-agent-action-separator-color: var(--_lr-sp-border);
     --_lr-agent-action-padding-inline: var(--lr-space-xs);
   }
+  /* The same hover fill as the row beside them; the shared action would mix it once more. */
+  button[data-agent-action]:is([part='cancel'], [part='retry']):where(:not(:disabled, :active)):hover {
+    background: var(--lr-button-hover-bg, var(--lr-subagent-panel-hover-bg, var(--lr-color-surface-raised)));
+  }
   /* Density escape -- same convention as lr-task-list/lr-stack-trace/lr-thinking-panel/
      lr-terminal's dense size tier. Values sit behind inline var() fallbacks, not :host declarations that
      every instance re-declares and so shadows an ancestor value, so a transcript can retune every
@@ -147,6 +152,7 @@ export const styles = css`
     }
   }
 
+  ${forcedColorsInteractiveOutline("[part='run-trigger']")}
   @media (forced-colors: active) {
     [part~='run-selected'] {
       ${focusRingOutline('Highlight')}

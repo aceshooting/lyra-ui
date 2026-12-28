@@ -68,7 +68,7 @@ it('keeps a valid-id streaming segment whose text body has not arrived yet', asy
   const row = el.shadowRoot!.querySelector('[part="segment"]')!;
   expect(row.querySelector('[part="segment-label"]')!.textContent).to.equal('System prompt');
   expect(row.querySelector('[part="segment-text"]')!.textContent!.trim()).to.equal('');
-  expect((el.shadowRoot!.querySelector('lr-copy-button') as LyraCopyButton).value).to.equal('System prompt\n');
+  expect((el.shadowRoot!.querySelector('lr-copy-button') as LyraCopyButton).valueProvider!()).to.equal('System prompt\n');
 });
 
 it('honors label="" instead of the localized default', async () => {
@@ -235,7 +235,8 @@ it('lr-copy-button value is the assembled label+text of every segment, in order,
     await copyButton.updateComplete;
     const trigger = copyButton.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
     await (trigger as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    expect(copyButton.value).to.equal(
+    const copied = copyButton.valueProvider!();
+    expect(copied).to.equal(
       'System prompt\nYou are helpful.\n\nChunk 1\nParis is the capital of France.',
     );
     const listener = oneEvent(el, 'lr-copy');
@@ -243,7 +244,7 @@ it('lr-copy-button value is the assembled label+text of every segment, in order,
     // one shadow boundary deeper than `[part~="base"]`.
     (trigger.shadowRoot!.querySelector('button[part~="button"]') as HTMLButtonElement).click();
     const event = await listener;
-    expect(event.detail).to.deep.equal({ ok: true, text: copyButton.value });
+    expect(event.detail).to.deep.equal({ ok: true, text: copied });
   } finally {
     if (original) Object.defineProperty(navigator, 'clipboard', original);
     else Reflect.deleteProperty(navigator, 'clipboard');
@@ -621,4 +622,14 @@ it('keeps an authored host role as the only group and badges a citation without 
   const badge = el.shadowRoot!.querySelector('[part="citation"]')!;
   expect(badge.getAttribute('source-id')).to.equal('');
   expect(badge.textContent!.trim()).to.equal('report.pdf');
+});
+
+it('joins the copy text only when somebody copies', async () => {
+  const el = await fixture<LyraContextInspector>(html`<lr-context-inspector .segments=${segments}></lr-context-inspector>`);
+  const copyButton = el.shadowRoot!.querySelector('lr-copy-button') as LyraCopyButton;
+  expect(copyButton.value).to.equal('');
+  const provider = copyButton.valueProvider;
+  el.total = 500;
+  await el.updateComplete;
+  expect(copyButton.valueProvider === provider, 'one provider per assignment').to.equal(true);
 });

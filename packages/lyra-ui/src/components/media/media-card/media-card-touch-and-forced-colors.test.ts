@@ -67,3 +67,18 @@ describe('<lr-media-card> coarse-pointer touch floor and forced colors', () => {
     }
   });
 });
+
+it('keeps the whole video open button inside the frame of a very narrow card', async () => {
+  const card = await fixture<LyraMediaCard>(html`<lr-media-card kind="video" src="https://example.test/v.mp4" style="inline-size: 20px"></lr-media-card>`);
+  const restore = forceCoarsePointer(card);
+  try {
+    const box = (part: string) => card.shadowRoot!.querySelector(`[part="${part}"]`)!.getBoundingClientRect();
+    const [frame, button] = [box('base'), box('open-button')];
+    expect(button.left).to.be.at.least(frame.left - 0.5);
+    expect(button.right).to.be.at.most(frame.right + 0.5);
+    expect(button.top).to.be.at.least(frame.top - 0.5);
+    expect(button.bottom).to.be.at.most(frame.bottom + 0.5);
+  } finally {
+    restore();
+  }
+});

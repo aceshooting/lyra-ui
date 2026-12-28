@@ -22,7 +22,6 @@ export const styles: CSSResultGroup = [
     max-inline-size: 100%;
     --_lr-file-input-font-size: var(--lr-form-control-font-size);
     --_lr-file-input-detail-font-size: var(--lr-font-size-sm);
-    --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,
@@ -41,6 +40,7 @@ export const styles: CSSResultGroup = [
     --_lr-fi-dz-font: var(--lr-file-input-dropzone-font-size, var(--_lr-dropzone-font-size));
     --_lr-fi-dz-pad: var(--lr-file-input-dropzone-padding, var(--_lr-dropzone-padding));
     --_lr-fi-thumb: var(--lr-file-input-thumbnail-size, var(--lr-icon-button-size));
+    --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
   }
   :host([size="2xs"]),
   :host([size="xs"]) {

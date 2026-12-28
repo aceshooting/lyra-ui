@@ -31,7 +31,7 @@ import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { attributeOf, childrenOf, localNameOf, nodeTypeOf, parentElementOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
-import { serverSlotOwner } from '../../../internal/server-ancestor.js';
+import { isServerChildOf } from '../../../internal/server-ancestor.js';
 import { cascadeUpdateComplete } from './update-cascade.js';
 import { styles } from './tree-item.styles.js';
 import {
@@ -867,7 +867,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     super.willUpdate(changed);
     if (!this.item) {
       // A server parent cannot reach its nested items, so each one takes its slot itself.
-      if (typeof Node === 'undefined' && serverSlotOwner(this, tag('tree-item'))) this.setAttribute('slot', CHILDREN_SLOT);
+      if (typeof Node === 'undefined' && isServerChildOf(this, tag('tree-item'))) this.setAttribute('slot', CHILDREN_SLOT);
       const observer = this.ensureLabelTextObserver();
       if (this.hasUpdated && changed.size > 0 && [...changed.keys()].every(key =>
         key === 'selected' || key === 'expanded' || key === 'disabled' || key === '_loading' || key === '_collapsing',

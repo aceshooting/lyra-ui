@@ -127,3 +127,24 @@ describe('heatmap matrix source controller races', () => {
     } finally { test.dispose(); }
   });
 });
+
+it('keeps a failed exact read when the tiles of the same request arrive later', async () => {
+  const test = setup(); const provider = source(1, 1);
+  let release!: () => void; let reads = 0;
+  const { query } = provider;
+  provider.query = request => new Promise(resolve => { release = () => resolve(query(request)); });
+  provider.getCell = () => { reads++; return Promise.reject(new Error('offline')); };
+  try {
+    test.control.configure(provider, null, false, 10);
+    await waitUntil(() => release !== undefined);
+    expect(await test.control.ensureWindow(0, 0)).to.equal(false);
+    release();
+    await aTimeout(0);
+    expect([test.control.error, test.control.loading, test.control.tiles.length, reads]).to.deep.equal([true, false, 0, 1]);
+    // A retry is a new request.
+    test.control.invalidate();
+    test.control.configure({ ...provider, query }, null, false, 10);
+    await ready(test.control);
+    expect(test.control.error).to.equal(false);
+  } finally { test.dispose(); }
+});

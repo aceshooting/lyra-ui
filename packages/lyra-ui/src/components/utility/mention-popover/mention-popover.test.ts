@@ -718,3 +718,45 @@ it('restores temporary textarea ARIA plus focus and caret across replacement and
     authoredControls.remove();
   }
 });
+
+it('commits a clicked row only while the list is open and still offers it', async () => {
+  const el = await openWithItems();
+  const selected: string[] = [];
+  el.addEventListener('lr-mention-select', (event) => { selected.push(event.detail.suggestionId); event.stopPropagation(); });
+  const [alice, bob] = rows(el);
+  el.items = [ITEMS[1]!];
+  alice!.click();
+  expect(selected, 'a row that is gone').to.deep.equal([]);
+  expect(el.open).to.equal(true);
+  el.open = false;
+  bob!.click();
+  await el.updateComplete;
+  bob!.click();
+  expect(selected, 'a closed list').to.deep.equal([]);
+  el.items = ITEMS;
+  el.open = true;
+  await el.updateComplete;
+  el.items = [ITEMS[2]!, { ...ITEMS[1]! }];
+  rows(el)[1]!.click();
+  expect(selected, 'a row that moved or was loaded again').to.deep.equal(['bob']);
+});
+
+for (const reopen of [false, true]) {
+  it(`reports no dismissal when a select listener closes the list${reopen ? ', and one for the next session' : ''}`, async () => {
+    const el = await openWithItems();
+    let closes = 0;
+    el.addEventListener('lr-mention-close', () => { closes += 1; });
+    el.addEventListener('lr-mention-select', () => { el.open = false; });
+    rows(el)[0]!.click();
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(closes).to.equal(0);
+    if (!reopen) return;
+    el.open = true;
+    await el.updateComplete;
+    el.open = false;
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(closes).to.equal(1);
+  });
+}

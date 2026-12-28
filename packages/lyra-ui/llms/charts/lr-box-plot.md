@@ -110,7 +110,7 @@ passed in `datasets`, which the underlying peer may annotate in place). A pointe
 box emits nothing rather than reporting the nearest one.
 
 **Per-box keyboard access:** the `canvas` part is a focusable `role="application"` surface.
-Arrow keys walk the boxes one at a time (Left/Right swap under RTL; Up/Down always mean
+Arrow keys walk the boxes of the visible series one at a time (Left/Right swap under RTL; Up/Down always mean
 previous/next), Home/End jump to the first/last, and Enter or Space activates the current box. Each
 move announces that box's series, category, and complete five-number summary through the shared
 document-level light-DOM polite sink. The walk visits the same bounded, deterministic sample the

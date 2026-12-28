@@ -936,11 +936,13 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
       growthVelocityPxPerMs,
       dismissible: !this.withoutDismiss,
     });
-    this.clearDragInlineStyles();
     if (outcome.action === 'dismiss') {
       void this.close('drag');
+      // A closing panel leaves from where the drag left it; a refused close returns to its detent.
+      if (this.open) this.clearDragInlineStyles();
       return;
     }
+    this.clearDragInlineStyles();
     const prev = this.activeDetent;
     this._activeDetent = outcome.index;
     repairReflectedNumber(this, 'active-detent', outcome.index);
@@ -1029,6 +1031,7 @@ export class LyraSheet extends LyraElement<LyraSheetEventMap> {
     return html`<dialog
       part="base"
       ?open=${isServer && this._open}
+      ?inert=${!this._open}
       aria-modal=${!this.nonModal ? 'true' : nothing}
       aria-label=${ifDefined(dialogAriaLabel)}
       aria-labelledby=${ifDefined(dialogAriaLabelledBy)}

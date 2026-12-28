@@ -66,7 +66,7 @@ export const ThemedScrollbar: Story = {
   },
   render: () => html`
     <div style="max-inline-size: 28rem; --lr-theme-scrollbar-width: thin; --lr-theme-scrollbar-gutter: stable;">
-      <lr-scroller controls label="Themed scrollbar">
+      <lr-scroller label="Themed scrollbar">
         ${['Solar', 'Wind', 'Battery', 'Forecast', 'Maintenance'].map(
           (item) =>
             html`<span

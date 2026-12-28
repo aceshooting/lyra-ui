@@ -71,7 +71,7 @@ export async function measureDocxPerformance({ browser, url }) {
   const result = {
     environment: await environment(browser),
     fixture: { paragraphs: performanceFixtureParagraphs, bytes: fixture.byteLength, compression: 'stored', rtlEveryTenthParagraph: true },
-    method: 'Fresh browser contexts; open/save timers run in the page. Opening includes engine loading, layout and two animation frames. Input-to-paint samples start at beforeinput and end after two animation frames. Browser/OS caches may be warm. These samples are not latency guarantees.'
+    method: 'Fresh browser contexts; open/save timers run in the page. Opening includes engine loading, layout and two animation frames. Input-to-paint samples start at beforeinput and end two animation frames after the first frame that sees the changed revision. Browser/OS caches may be warm. These samples are not latency guarantees.'
   };
 
   const blank = await freshPage(browser, url);
@@ -220,7 +220,7 @@ async function measureTablePerformance(browser, url) {
     assert.equal((xml.match(/<w:tr[ >]/gu) ?? []).length, 19);
     assert.deepEqual(run.pageErrors, []);
     return { rows: 19, columns: 20, cells: 380, bytes: fixture.length, savedBytes: saved.length,
-      method: 'Public command timing awaits completion, including any feature preparation and bounded canonical qualification. Each insertion reaches 20x20 and is undone; no cold-index guarantee. Advisory reads assert unchanged revision. Native typing is measured inside the target table through two postcommit animation frames.',
+      method: 'Public command timing awaits completion, including any feature preparation and bounded canonical qualification. Each insertion reaches 20x20 and is undone; no cold-index guarantee. Advisory reads assert unchanged revision. Native typing is measured inside the target table, from beforeinput to two animation frames after the first frame that sees the changed revision.',
       advisory1000Ms: round(measurements.advisory1000Ms), execute: summarize(measurements.executeMs), undo: summarize(measurements.undoMs),
       inputToTwoFrames: summarize(await run.page.evaluate(() => window.__tablePaintSamples)) };
   } finally { await run.context.close(); }

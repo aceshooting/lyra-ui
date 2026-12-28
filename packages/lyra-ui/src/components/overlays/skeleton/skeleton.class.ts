@@ -1,7 +1,7 @@
 import { html, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import type { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -57,9 +57,9 @@ export class LyraSkeleton extends LyraElement {
   /** Loading animation: `pulse`, `sheen` or `none` (default). */
   @property({ converter: declaredDefaultConverter('none') }) effect: LyraSkeletonEffect = 'none';
   /** Placeholder width as a CSS length. Unset uses the shape's default size. */
-  @property() width?: string;
+  @property({ converter: optionalStringConverter }) width?: string;
   /** Placeholder height as a CSS length. Unset uses the shape's default size. */
-  @property() height?: string;
+  @property({ converter: optionalStringConverter }) height?: string;
 
   /** Opts this placeholder into announcing its `label` through the shared polite sink once it
    *  mounts (and again when `label` changes). Leave unset for decorative skeletons, including
@@ -68,7 +68,7 @@ export class LyraSkeleton extends LyraElement {
 
   /** Text announced when `announce` is set. Absence uses the localized loading string; every
    *  supplied value, including the English fallback, remains literal. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Created on the first announcement, after the announcer module loads. */
   private sink?: AnnouncementSinkController;

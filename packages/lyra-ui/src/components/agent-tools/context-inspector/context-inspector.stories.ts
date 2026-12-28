@@ -43,7 +43,7 @@ const SEGMENTS: ContextInspectorSegment[] = [
     text: 'User previously asked: "who discovered radium?" — key=sk-REDACTED-1234 was mentioned by mistake.',
     tokens: 24,
     tone: 'brand',
-    redactions: [{ start: 61, end: 82, reason: 'API key' }],
+    redactions: [{ start: 54, end: 70, reason: 'API key' }],
   },
 ];
 

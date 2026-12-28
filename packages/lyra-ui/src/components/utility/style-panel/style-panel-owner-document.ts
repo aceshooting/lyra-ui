@@ -238,6 +238,28 @@ function dispatchOwnerStyleChange(ownerDocument: Document, detail: LyraStyleChan
   view.dispatchEvent(brandLyraEvent(new EventCtor('lr-style-change', { detail })));
 }
 
+const OPTIONAL_STYLE_ATTRIBUTES = [
+  ['contrast', 'data-lr-contrast'],
+  ['motion', 'data-lr-motion'],
+  ['shape', 'data-lr-shape'],
+  ['elevation', 'data-lr-elevation'],
+  ['typography', 'data-lr-typography'],
+  ['chartPalette', 'data-lr-chart-palette'],
+] as const;
+
+/** A scope puts back what the page had before it. Here the page's own value was the choice that is
+ *  cleared now, so it must not come back. */
+function clearDroppedAttributes(root: Element, before: Readonly<LyraStyle>, next: Readonly<LyraStyle>): void {
+  for (const [field, name] of OPTIONAL_STYLE_ATTRIBUTES) {
+    if (before[field] !== undefined && next[field] === undefined) root.removeAttribute(name);
+  }
+  // A page that names only its theme, without a Lyra mode, keeps that theme.
+  if (before.mode === 'unset' || next.mode !== 'unset' || !root.hasAttribute('data-lr-mode')) return;
+  for (const name of ['data-lr-mode', 'data-lr-theme']) root.removeAttribute(name);
+  // The page can use `data-theme` for a theme name of its own instead of the mode.
+  if (/^(?:light|dark)$/.test(root.getAttribute('data-theme') ?? '')) root.removeAttribute('data-theme');
+}
+
 /** @internal Applies style choices directly to `ownerDocument.documentElement` and dispatches on
  *  `ownerDocument.defaultView`; exported for tests. */
 export function applyOwnerDocumentStyle(
@@ -249,6 +271,7 @@ export function applyOwnerDocumentStyle(
   const next = mergeChoices(before, choices, ownerDocument);
   if (ownerDocument.documentElement) {
     applyLyraStyleScope(ownerDocument.documentElement, toScopeChoices(next));
+    clearDroppedAttributes(ownerDocument.documentElement, before, next);
   }
   foreignDocumentStyles.set(ownerDocument, next);
   const changed = diffFields(before, next, recovered);

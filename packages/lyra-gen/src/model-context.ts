@@ -90,13 +90,20 @@ const clip = (text: string, cap: number): string => {
   if (last >= 0xd800 && last <= 0xdbff) end -= 1;
   return `${text.slice(0, end)}…`;
 };
-function limitValue(value: JsonValue, depth: number, cap: number): JsonValue {
+/** Calls `lost` when entries are left out; a shortened string shows its ellipsis instead. */
+function limitValue(value: JsonValue, depth: number, cap: number, lost: () => void): JsonValue {
   if (typeof value === 'string') return clip(value, cap);
   if (value === null || typeof value !== 'object') return value;
-  if (depth <= 0) return Array.isArray(value) ? [] : {};
-  if (Array.isArray(value)) return value.slice(0, 50).map(item => limitValue(item, depth - 1, cap));
+  const keys = Object.keys(value).sort();
+  const kept = depth <= 0 ? 0 : 50;
+  if (keys.length > kept) lost();
+  if (Array.isArray(value)) return value.slice(0, kept).map(item => limitValue(item, depth - 1, cap, lost));
   const out: Record<string, JsonValue> = {};
-  for (const key of Object.keys(value).sort().slice(0, 50)) out[clip(key, 64)] = limitValue((value as Record<string, JsonValue>)[key]!, depth - 1, cap);
+  for (const key of keys.slice(0, kept)) {
+    const name = clip(key, 64);
+    if (Object.hasOwn(out, name)) lost();
+    else out[name] = limitValue((value as Record<string, JsonValue>)[key]!, depth - 1, cap, lost);
+  }
   return out;
 }
 const byteLength = (value: unknown): number => utf8Bytes(JSON.stringify(value));
@@ -187,6 +194,8 @@ function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGe
   const liveData = liveSnap === undefined ? undefined : (redact(liveSnap.value, rules) ?? {});
 
   const build = (plan: { nodes: number; depth: number; strings: number; values: boolean; dirty: number; selection: boolean; live: boolean; truncated: boolean }): Record<string, unknown> => {
+    let { truncated } = plan;
+    const limit = (value: JsonValue): JsonValue => limitValue(value, plan.depth, plan.strings, () => { truncated = true; });
     const kept = all.slice(0, plan.nodes);
     const ids = new Set(kept.map(node => node.id));
     const nodes = kept.map(node => ({
@@ -196,11 +205,11 @@ function describe(view: LyraGenView, state: LyraGenSurfaceState, options: LyraGe
     }));
     return {
       surfaceId: clip(view.surfaceId, 128), revision: view.revision, nodes,
-      ...(plan.values ? { values: limitValue(redactedValues, plan.depth, plan.strings) } : {}),
+      ...(plan.values ? { values: limit(redactedValues) } : {}),
       dirty: dirtyAll.slice(0, plan.dirty).map(pointer => clip(pointer, 256)),
-      ...(plan.selection && selection !== undefined ? { selection: limitValue(selection, plan.depth, plan.strings) } : {}),
-      ...(plan.live && liveData !== undefined ? { liveData: limitValue(liveData, plan.depth, plan.strings) } : {}),
-      ...(plan.truncated ? { truncated: true } : {})
+      ...(plan.selection && selection !== undefined ? { selection: limit(selection) } : {}),
+      ...(plan.live && liveData !== undefined ? { liveData: limit(liveData) } : {}),
+      ...(truncated ? { truncated: true } : {})
     };
   };
   const nodeCount = Math.min(all.length, maxNodes);
@@ -362,6 +371,8 @@ export function parseModelContext(input: unknown, options: LyraGenParseModelCont
     if (raw['truncated'] !== true) return failure('model-context.shape', 'truncated, when present, must be true.');
     out['truncated'] = true;
   }
-  const frozen = snapshotJson(out, { maxBytes: 1_048_576, maxDepth: 16 }) as { readonly ok: true; readonly value: unknown };
+  // Masks can be longer than the values they replace.
+  const frozen = snapshotJson(out, { maxBytes: 1_048_576, maxDepth: 16 });
+  if (!frozen.ok) return frozen;
   return { ok: true, value: frozen.value as unknown as LyraGenModelContext, diagnostics: [] };
 }

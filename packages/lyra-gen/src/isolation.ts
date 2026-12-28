@@ -449,6 +449,8 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
   const checkHidden = new Set<string>();
   /** Validate one node, then drop an `a11y.hidden` that would hide focusable content from assistive technology. */
   const visitNode = (value: JsonValue | undefined, path: string, depth: number, parent?: LyraGenNode, inForm = false, expanded = false): JsonValue | undefined => {
+    // A model writes null for no properties; an accepted node leaves the member out instead.
+    if (object(value) && value['props'] === null) { const { props: _props, ...rest } = value; value = Object.freeze(rest); }
     const result = visitMembers(value, path, depth, parent, inForm, expanded);
     if (!checkHidden.delete(path) || !object(result) || !object(result['a11y']) || result['a11y']['hidden'] !== true || !holdsFocusable(result)) return result;
     // Hiding focusable content leaves keyboard focus on controls assistive technology cannot perceive.
@@ -748,7 +750,24 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     else if (!rewritten && warnings.length === 0) rememberValid(final, catalog, limits);
     return isolated.length ? { ok: true, value: final, diagnostics: warnings, isolated: Object.freeze(isolated) } : { ok: true, value: final, diagnostics: warnings };
   };
-  if (!diagnostics.length) return finish(root, warnings, new Map());
+  const overBudget = (affected: ReadonlySet<string>): LyraGenValidationResult | undefined => {
+    // The reason of the refusal takes the last place when the list is full.
+    const refuse = (code: string, message: string, hint: string): LyraGenValidationResult => ({ ok: false, diagnostics: [...diagnostics.slice(0, limits.maxDiagnostics - 1), { code, path: '', message, severity: 'error' as const, hint }] });
+    if (options.maxIsolated !== undefined && options.maxIsolated !== Infinity) {
+      // A value that is not a number (or NaN) fails closed and allows no isolation; Infinity is the explicit unlimited budget.
+      const allowed = typeof options.maxIsolated === 'number' && !Number.isNaN(options.maxIsolated) ? Math.max(0, Math.floor(options.maxIsolated)) : 0;
+      if (affected.size > allowed) return refuse('isolation.limit', `${affected.size} components are defective, more than the ${allowed} that may be replaced.`, 'Fix the reported components and return the whole view again.');
+    }
+    const sections = (root as Record<string, JsonValue>)['children'];
+    if (options.requireIntactSection && Array.isArray(sections) && sections.length) {
+      const broken = (index: number): boolean => [...affected].some(path => path === `/root/children/${index}` || path.startsWith(`/root/children/${index}/`));
+      if (sections.every((_, index) => broken(index))) return refuse('isolation.no-intact-section', 'Every top-level section contains a defective component.', 'Fix the reported components so at least one top-level section is intact, then return the whole view again.');
+    }
+    return undefined;
+  };
+  // Components an earlier validation replaced count against the budgets of this one as well.
+  const markerPaths = (): readonly string[] => options.recovery === 'isolate' ? markersIn(root).map(marker => marker.path) : [];
+  if (!diagnostics.length) return overBudget(new Set(markerPaths())) ?? finish(root, warnings, new Map());
   if (options.recovery !== 'isolate' || overflowed) return { ok: false, diagnostics };
   // Group every error under its nearest enclosing node; any boundary error rejects as strict does.
   const owners: { readonly diagnostic: LyraGenDiagnostic; readonly path: string }[] = [];
@@ -775,17 +794,8 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
       if (!withinContained(read.path) && ownedBy(droppedBindings, read.pointer)) return { ok: false, diagnostics };
     }
   }
-  const budgetError = (code: string, message: string, hint: string): LyraGenValidationResult => ({ ok: false, diagnostics: [...diagnostics, { code, path: '', message, severity: 'error' as const, hint }].slice(0, limits.maxDiagnostics) });
-  if (options.maxIsolated !== undefined && options.maxIsolated !== Infinity) {
-    // A value that is not a number (or NaN) fails closed and allows no isolation; Infinity is the explicit unlimited budget.
-    const allowed = typeof options.maxIsolated === 'number' && !Number.isNaN(options.maxIsolated) ? Math.max(0, Math.floor(options.maxIsolated)) : 0;
-    if (contained.size > allowed) return budgetError('isolation.limit', `${contained.size} components are defective, more than the ${allowed} that may be replaced.`, 'Fix the reported components and return the whole view again.');
-  }
-  const sections = (root as Record<string, JsonValue>)['children'];
-  if (options.requireIntactSection && Array.isArray(sections) && sections.length) {
-    const affected = (index: number): boolean => [...contained.keys()].some(path => path === `/root/children/${index}` || path.startsWith(`/root/children/${index}/`));
-    if (sections.every((_, index) => affected(index))) return budgetError('isolation.no-intact-section', 'Every top-level section contains a defective component.', 'Fix the reported components so at least one top-level section is intact, then return the whole view again.');
-  }
+  const refused = overBudget(new Set([...contained.keys(), ...markerPaths().filter(path => !withinContained(path))]));
+  if (refused) return refused;
   const replace = (node: JsonValue, path: string): JsonValue => {
     if (!object(node)) return node;
     const record = node as Record<string, JsonValue>;

@@ -70,3 +70,18 @@ describe('lr-drawer floating and panel fill', () => {
     expect([shared, dialogToken, drawerToken]).to.deep.equal(['4,5,6,255', '1,2,3,255', '7,8,9,255']);
   });
 });
+
+it('a drawer inside another one enters from its own edge', async () => {
+  for (const [outer, inner, axis] of [['end', 'start', 'x'], ['bottom', 'top', 'y']] as const) {
+    const el = await mount(`placement="${outer}"`);
+    el.innerHTML = `<lr-drawer placement="${inner}" label="Inner"></lr-drawer>`;
+    const nested = el.querySelector<LyraDrawer>('lr-drawer')!;
+    await nested.updateComplete;
+    // The keyframes use this value, or the opposite direction while it is unset.
+    const enter = (of: Element) => getComputedStyle(of).getPropertyValue(`--_lr-drawer-enter-${axis}`).trim();
+    const values = [enter(panelOf(el)), enter(nested)];
+    await close(el);
+    expect(values[0]).to.not.equal('');
+    expect(values[1]).to.equal('');
+  }
+});

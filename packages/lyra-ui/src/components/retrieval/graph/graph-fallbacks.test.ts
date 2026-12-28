@@ -478,9 +478,10 @@ describe('fit-to="container"', () => {
       'resize rebuilt the simulation instead of re-centring it'
     ).to.be.true;
     expect(
-      privates.scene.simulation!.alpha() > privates.scene.simulation!.alphaMin(),
-      'resize did not restart the settled simulation at a low alpha'
+      privates.scene.simulation!.alpha() <= privates.scene.simulation!.alphaMin(),
+      'a seeded layout settles again at once after the resize'
     ).to.be.true;
+    expect((el.getNodePosition('a')!.x + el.getNodePosition('b')!.x) / 2).to.be.closeTo(250, 5);
     await waitForViewBox(el, '0 0 500 200');
   });
 

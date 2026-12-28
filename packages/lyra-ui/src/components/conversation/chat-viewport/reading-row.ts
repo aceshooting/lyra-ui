@@ -1,4 +1,8 @@
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import {
+  boundingRectOf, childNodesOf, childrenOf as elementChildrenOf, localNameOf, nodeTypeOf, ownerDocumentOf,
+  querySelectorOf, shadowRootOf, textContentOf,
+} from '../../../internal/safe-dom-read.js';
 import { tag } from '../../../internal/prefix.js';
 
 /** The part of the transcript that stands for the reader's position. */
@@ -16,16 +20,19 @@ const MAX_WRAPPERS = 8;
 const MAX_TEXT_CHECK = 32;
 
 const NON_RENDERED_TAGS = new Set(['style', 'link', 'script', 'template']);
-const childrenOf = (row: ParentNode): HTMLElement[] =>
-  (Array.from(row.children) as HTMLElement[]).filter(child => !NON_RENDERED_TAGS.has(child.localName));
-const styleOf = (row: Element): CSSStyleDeclaration | undefined => row.ownerDocument.defaultView?.getComputedStyle(row);
+/** Element children of a row, which can be a form whose fields hide its members, or of a shadow root. */
+const elementsIn = (row: HTMLElement | ShadowRoot): HTMLCollection =>
+  nodeTypeOf(row) === 1 ? elementChildrenOf(row) : row.children;
+const childrenOf = (row: HTMLElement | ShadowRoot): HTMLElement[] =>
+  (Array.from(elementsIn(row)) as HTMLElement[]).filter(child => !NON_RENDERED_TAGS.has(localNameOf(child)));
+const styleOf = (row: Element): CSSStyleDeclaration | undefined => ownerDocumentOf(row)?.defaultView?.getComputedStyle(row);
 
 /** Replaces wrappers without a box of their own (a slot, `display: contents`) by what they hold. */
 function withBoxes(rows: readonly HTMLElement[], depth: number): readonly HTMLElement[] {
   if (rows.length > MAX_WRAPPERS || depth > MAX_DEPTH) return rows;
   return rows.flatMap(row => {
-    if (row.localName === 'slot') return withBoxes((row as HTMLSlotElement).assignedElements({ flatten: true }) as HTMLElement[], depth + 1);
-    return row.childElementCount > 0 && row.getBoundingClientRect().height === 0 && styleOf(row)?.display === 'contents'
+    if (localNameOf(row) === 'slot') return withBoxes((row as HTMLSlotElement).assignedElements({ flatten: true }) as HTMLElement[], depth + 1);
+    return elementsIn(row).length > 0 && boundingRectOf(row).height === 0 && styleOf(row)?.display === 'contents'
       ? withBoxes(childrenOf(row), depth + 1)
       : row;
   });
@@ -39,33 +46,33 @@ function firstRowBelow(rows: readonly HTMLElement[], edge: number, from: number)
     const middle = (low + high) >> 1;
     // A hidden or empty row has no usable position; judge by the next one that has.
     let probe = middle;
-    let rect = rows[probe]!.getBoundingClientRect();
-    while (rect.height === 0 && probe + 1 < high) rect = rows[++probe]!.getBoundingClientRect();
+    let rect = boundingRectOf(rows[probe]!);
+    while (rect.height === 0 && probe + 1 < high) rect = boundingRectOf(rows[++probe]!);
     if (rect.height > 0 && rect.bottom > edge) high = middle;
     else low = probe + 1;
   }
-  while (rows[low]?.getBoundingClientRect().height === 0) low++;
+  while (low < rows.length && boundingRectOf(rows[low]!).height === 0) low++;
   return low;
 }
 
 /** Where the rows inside `row` are: its open shadow root when it is given no content of its own. */
 const contentOf = (row: HTMLElement): HTMLElement | ShadowRoot =>
-  row.shadowRoot && row.childElementCount === 0 && !row.textContent?.trim() ? row.shadowRoot : row;
+  shadowRootOf(row) && elementsIn(row).length === 0 && !textContentOf(row)?.trim() ? shadowRootOf(row)! : row;
 
 /** Whether the row only groups others: it neither scrolls by itself nor has text of its own. */
 function isWrapper(row: HTMLElement, content: HTMLElement | ShadowRoot = row): boolean {
-  if (content.childElementCount === 0 || /auto|scroll/.test(styleOf(row)?.overflowY ?? '')) return false;
-  return content.childElementCount > MAX_TEXT_CHECK ||
-    !Array.from(content.childNodes).some(node => node.nodeType === Node.TEXT_NODE && (node as Text).data.trim() !== '');
+  if (elementsIn(content).length === 0 || /auto|scroll/.test(styleOf(row)?.overflowY ?? '')) return false;
+  return elementsIn(content).length > MAX_TEXT_CHECK ||
+    !Array.from(childNodesOf(content)).some(node => node.nodeType === Node.TEXT_NODE && (node as Text).data.trim() !== '');
 }
 
 /** A row that never is what the reader reads: a button, also alone in a box, or one the scrolling
  *  does not move. */
 function isAside(row: HTMLElement): boolean {
-  if (row.localName === 'button' || row.localName === tag('button')) return true;
+  if (localNameOf(row) === 'button' || localNameOf(row) === tag('button')) return true;
   const position = styleOf(row)?.position;
   if (position === 'sticky' || position === 'fixed' || position === 'absolute') return true;
-  return row.childElementCount === 1 && isWrapper(row) && isAside(row.firstElementChild as HTMLElement);
+  return elementsIn(row).length === 1 && isWrapper(row) && isAside(elementsIn(row)[0] as HTMLElement);
 }
 
 /**
@@ -84,9 +91,9 @@ export function findReadingRow(rows: readonly HTMLElement[], view: DOMRect, dept
   const first = firstRowBelow(list, edge, 0);
   for (let index = first; index < list.length; index = firstRowBelow(list, edge, index + 1)) {
     const row = list[index]!;
-    if (index > first && row.getBoundingClientRect().top >= middle) break;
-    if (row.localName === message) return { element: row, above, isMessage: true };
-    if (depth < MAX_DEPTH && row.querySelector(message)) {
+    if (index > first && boundingRectOf(row).top >= middle) break;
+    if (localNameOf(row) === message) return { element: row, above, isMessage: true };
+    if (depth < MAX_DEPTH && querySelectorOf(row, message)) {
       const inner = findReadingRow(childrenOf(row), view, depth + 1);
       if (inner?.isMessage) return { ...inner, above: [...above, ...inner.above] };
     }
@@ -102,16 +109,16 @@ export function findReadingRow(rows: readonly HTMLElement[], view: DOMRect, dept
     alone = true;
     for (const row of list) {
       if (row === element || content.above.includes(row)) continue;
-      if (row.getBoundingClientRect().height > 0) {
+      if (boundingRectOf(row).height > 0) {
         alone = false;
         break;
       }
     }
   }
   const inside = contentOf(element);
-  if (depth < MAX_DEPTH && (alone || element.getBoundingClientRect().height > view.height) && isWrapper(element, inside)) {
+  if (depth < MAX_DEPTH && (alone || boundingRectOf(element).height > view.height) && isWrapper(element, inside)) {
     const inner = findReadingRow(childrenOf(inside), view, depth + 1);
-    if (inner && inner.element.getBoundingClientRect().top < view.bottom) {
+    if (inner && boundingRectOf(inner.element).top < view.bottom) {
       return { ...inner, above: [...content.above, ...inner.above] };
     }
   }

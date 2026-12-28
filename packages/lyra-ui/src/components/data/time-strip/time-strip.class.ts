@@ -61,16 +61,20 @@ export interface LyraTimeStripEdge {
   readonly label?: string;
 }
 
-/** @deprecated Use {@link LyraTimeStripEdge}. */
-export type TimeStripEdge = LyraTimeStripEdge;
+export type {
+  /** @deprecated Use {@link LyraTimeStripEdge}. */
+  LyraTimeStripEdge as TimeStripEdge,
+};
 
 /** A centered label positioned independently of individual segment boundaries. */
 export interface LyraTimeStripAnnotation extends LyraTimeStripEdge {
   readonly label: string;
 }
 
-/** @deprecated Use {@link LyraTimeStripAnnotation}. */
-export type TimeStripAnnotation = LyraTimeStripAnnotation;
+export type {
+  /** @deprecated Use {@link LyraTimeStripAnnotation}. */
+  LyraTimeStripAnnotation as TimeStripAnnotation,
+};
 
 export type LyraTimeStripLaneMode = 'single' | 'pack';
 
@@ -88,8 +92,10 @@ export interface LyraTimeStripSegment extends LyraTimeStripEdge {
   readonly shortLabel?: string;
 }
 
-/** @deprecated Use {@link LyraTimeStripSegment}. */
-export type TimeStripSegment = LyraTimeStripSegment;
+export type {
+  /** @deprecated Use {@link LyraTimeStripSegment}. */
+  LyraTimeStripSegment as TimeStripSegment,
+};
 
 export interface LyraTimeStripTick {
   readonly value: number;
@@ -97,8 +103,10 @@ export interface LyraTimeStripTick {
   readonly label: string;
 }
 
-/** @deprecated Use {@link LyraTimeStripTick}. */
-export type TimeStripTick = LyraTimeStripTick;
+export type {
+  /** @deprecated Use {@link LyraTimeStripTick}. */
+  LyraTimeStripTick as TimeStripTick,
+};
 
 export interface LyraTimeStripMark {
   readonly value: number;
@@ -106,8 +114,10 @@ export interface LyraTimeStripMark {
   readonly label?: string;
 }
 
-/** @deprecated Use {@link LyraTimeStripMark}. */
-export type TimeStripMark = LyraTimeStripMark;
+export type {
+  /** @deprecated Use {@link LyraTimeStripMark}. */
+  LyraTimeStripMark as TimeStripMark,
+};
 
 export type LyraTimeStripPositionRole = 'start' | 'end' | 'tick' | 'mark';
 
@@ -146,8 +156,10 @@ export interface LyraTimeStripHatch {
   readonly color?: string;
 }
 
-/** @deprecated Use {@link LyraTimeStripHatch}. */
-export type TimeStripHatch = LyraTimeStripHatch;
+export type {
+  /** @deprecated Use {@link LyraTimeStripHatch}. */
+  LyraTimeStripHatch as TimeStripHatch,
+};
 
 export interface LyraTimeStripKind {
   readonly kind: string;
@@ -162,8 +174,10 @@ export interface LyraTimeStripKind {
   readonly style?: LyraTimeStripStyle;
 }
 
-/** @deprecated Use {@link LyraTimeStripKind}. */
-export type TimeStripKind = LyraTimeStripKind;
+export type {
+  /** @deprecated Use {@link LyraTimeStripKind}. */
+  LyraTimeStripKind as TimeStripKind,
+};
 
 interface TimeStripPalette {
   color: string;

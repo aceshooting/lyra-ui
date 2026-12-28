@@ -103,7 +103,7 @@ function slimDeclaration(declaration) {
  * `src/` belong to this package; companion modules are ignored.
  */
 export function buildSlimManifest(full) {
-  const expanded = expandManifestInheritance(structuredClone(full));
+  const expanded = expandManifestInheritance(full);
   const modules = [];
   for (const module of expanded.modules ?? []) {
     if (!String(module.path ?? '').replace(/^\//u, '').startsWith('src/')) continue;

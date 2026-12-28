@@ -418,7 +418,8 @@ export function announceLiveNodes(
   while (pending.length) {
     const current = pending.pop()!;
     const { record } = current;
-    if (record.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE) {
+    // Whatever a hidden part contains is hidden with it.
+    if (record.ready && record.node.type !== LYRA_GEN_ISOLATED_TYPE && !record.hidden && !record.node.a11y?.hidden) {
       const live = record.node.a11y?.live as string | undefined;
       if (live === 'polite' || live === 'assertive') {
         const text = liveNodeTextOf(record);

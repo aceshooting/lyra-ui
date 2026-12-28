@@ -133,6 +133,28 @@ describe('lr-timeline time scale boundaries', () => {
     expect(offsetOf(moved)).to.equal('100%');
   });
 
+  it('writes the offset again when an item returns to its first timeline', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div>
+      <lr-timeline id="t1" scale="time">
+        <lr-timeline-item .timestamp=${'2024-01-01'}>A</lr-timeline-item><lr-timeline-item .timestamp=${'2024-01-11'}>B</lr-timeline-item>
+      </lr-timeline>
+      <lr-timeline id="t2" scale="time"><lr-timeline-item .timestamp=${'2024-01-01'}>C</lr-timeline-item></lr-timeline></div>`);
+    const t1 = host.querySelector<LyraTimeline>('#t1')!;
+    const t2 = host.querySelector<LyraTimeline>('#t2')!;
+    await Promise.all([t1.updateComplete, t2.updateComplete]);
+    const moved = items(t1)[1]!;
+    t2.append(moved);
+    t2.shadowRoot!.querySelector('slot')!.dispatchEvent(new Event('slotchange'));
+    t1.remove();
+    await t2.updateComplete;
+    t2.scale = 'flow';
+    await t2.updateComplete;
+    expect(offsetOf(moved)).to.equal('');
+    t1.append(moved);
+    host.append(t1);
+    await waitUntil(() => offsetOf(moved) === '100%', 'the returned item was not placed');
+  });
+
   it('does not number a step nested inside other content', async () => {
     const el = await fixture<LyraTimeline>(html`<lr-timeline ordered>
       <lr-timeline-item>First</lr-timeline-item>
@@ -147,25 +169,8 @@ describe('lr-timeline time scale boundaries', () => {
 });
 
 describe('lr-timeline cluster focus repair fault tolerance', () => {
-  it('tolerates throwing tree walks, throwing capture/apply hooks, null capture snapshots, and missing cluster buttons', async () => {
-    // 1) safelyContainsActive catch when composedContains throws on active element.
-    const tThrowWalk = await fixture<LyraTimeline>(html`<lr-timeline scale="time" collision="overlap">
-      <lr-timeline-item .timestamp=${'2000-01-01'}><button id="b1" type="button">A</button></lr-timeline-item>
-      <lr-timeline-item .timestamp=${'2000-01-02'}>B</lr-timeline-item>
-      <lr-timeline-item .timestamp=${'2100-01-01'}>C</lr-timeline-item>
-    </lr-timeline>`);
-    await tThrowWalk.updateComplete;
-    const b1 = tThrowWalk.querySelector<HTMLButtonElement>('#b1')!;
-    b1.focus();
-    Object.defineProperty(b1, 'assignedSlot', { configurable: true, get() { throw new Error('unreadable slot'); } });
-    try {
-      tThrowWalk.collision = 'cluster';
-      await tThrowWalk.updateComplete;
-    } finally {
-      Reflect.deleteProperty(b1, 'assignedSlot');
-    }
-
-    // 2) captureComposedFocusRepair throws when reading focusedItem.ownerDocument fails.
+  it('tolerates throwing capture/apply hooks, null capture snapshots, and missing cluster buttons', async () => {
+    // 1) captureComposedFocusRepair throws when reading focusedItem.ownerDocument fails.
     const tThrowCapture = await fixture<LyraTimeline>(html`<lr-timeline scale="time" collision="overlap">
       <lr-timeline-item id="i1" .timestamp=${'2000-01-01'}><button id="bt1" type="button">A</button></lr-timeline-item>
       <lr-timeline-item .timestamp=${'2000-01-02'}>B</lr-timeline-item>
@@ -184,7 +189,7 @@ describe('lr-timeline cluster focus repair fault tolerance', () => {
       Reflect.deleteProperty(i1, 'ownerDocument');
     }
 
-    // 3) captureComposedFocusRepair returns null when focusedItem.ownerDocument mismatches base.ownerDocument.
+    // 2) captureComposedFocusRepair returns null when focusedItem.ownerDocument mismatches base.ownerDocument.
     const tNullSnap = await fixture<LyraTimeline>(html`<lr-timeline scale="time" collision="overlap">
       <lr-timeline-item id="i2" tabindex="0" .timestamp=${'2000-01-01'}>A</lr-timeline-item>
       <lr-timeline-item .timestamp=${'2000-01-02'}>B</lr-timeline-item>
@@ -202,7 +207,7 @@ describe('lr-timeline cluster focus repair fault tolerance', () => {
       Reflect.deleteProperty(i2, 'ownerDocument');
     }
 
-    // 3b) Cluster collision threshold handles missing cluster marker and zero marker extent cleanly.
+    // 2b) Cluster collision threshold handles missing cluster marker and zero marker extent cleanly.
     const tZeroMarker = await fixture<LyraTimeline>(html`<lr-timeline scale="time" collision="cluster" style="block-size:200px">
       <lr-timeline-item id="zm0" .timestamp=${'2000-01-01'}>A</lr-timeline-item>
       <lr-timeline-item .timestamp=${'2000-01-02'}>B</lr-timeline-item>
@@ -224,7 +229,7 @@ describe('lr-timeline cluster focus repair fault tolerance', () => {
       Reflect.deleteProperty(zm0.shadowRoot!, 'querySelector');
     }
 
-    // 4) applyComposedFocusRepair throws when target.focus() fails, and missing [part="cluster"] falls back to null.
+    // 3) applyComposedFocusRepair throws when target.focus() fails, and missing [part="cluster"] falls back to null.
     const tApply = await fixture<LyraTimeline>(html`<lr-timeline scale="time" collision="overlap">
       <lr-timeline-item id="rep" .timestamp=${'2000-01-01'}>Rep</lr-timeline-item>
       <lr-timeline-item .timestamp=${'2000-01-02'}><button id="b3" type="button">Member</button></lr-timeline-item>

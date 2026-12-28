@@ -27,6 +27,7 @@ for (const [name, template, shown] of [
   ['the first of two panels with one name', html`<lr-tab-group active="b">${tabs}${panels}<lr-tab-panel name="b">Again</lr-tab-panel></lr-tab-group>`, 'b'],
   ['interleaved pairs and the key of the group', html`<lr-tab-group active="b"><lr-tab panel="a">A</lr-tab><lr-tab-panel name="a">A</lr-tab-panel><lr-tab panel="b">B</lr-tab><lr-tab-panel name="b">B</lr-tab-panel></lr-tab-group>`, 'b'],
   ['interleaved pairs with their own attributes', html`<lr-tab-group><lr-tab panel="a">A</lr-tab><lr-tab-panel name="a">A</lr-tab-panel><lr-tab panel="b" active>B</lr-tab><lr-tab-panel name="b" active>B</lr-tab-panel></lr-tab-group>`, 'b'],
+  ['its own tabs and panels, not those inside a card', html`<lr-tab-group active="b"><lr-tab panel="a">A</lr-tab><lr-card><lr-tab panel="b" disabled>Own</lr-tab></lr-card><lr-tab panel="b">B</lr-tab><lr-tab-panel name="a"><lr-card><lr-tab-panel name="b">Own</lr-tab-panel></lr-card></lr-tab-panel><lr-tab-panel name="b">B</lr-tab-panel></lr-tab-group>`, 'b'],
 ] as [string, TemplateResult, string][]) {
   it(`serves the panel that hydration keeps, from ${name}`, async () => {
     const served = await ssrStaticDocument(template);
@@ -35,6 +36,18 @@ for (const [name, template, shown] of [
     const group = await ssrFixture<LyraTabGroup>(template);
     expect(visible(group)).to.deep.equal([shown]);
     expect([...new Set(active(group))]).to.deep.equal([`lr-tab ${shown}`, `lr-tab-panel ${shown}`]);
+  });
+}
+
+// The server gives children from nested templates the slot name of an element around their group.
+for (const [name, template] of [
+  ['nav', html`<lr-card><lr-tab-group slot="nav" static-fallback active="b">${tabs}${panels}</lr-tab-group></lr-card>`],
+  ['nav, on an element around the group', html`<lr-card><div slot="nav"><lr-tab-group static-fallback active="b">${tabs}${panels}</lr-tab-group></div></lr-card>`],
+  ['nav-start', html`<lr-card><lr-tab-group slot="nav-start" active="b">${tabs}${panels}</lr-tab-group></lr-card>`],
+  ['nav-end, with static-fallback', html`<lr-card><lr-tab-group slot="nav-end" static-fallback active="b">${tabs}${panels}</lr-tab-group></lr-card>`],
+] as [string, TemplateResult][]) {
+  it(`serves the selection of a group in a slot of another component: ${name}`, async () => {
+    expect(active(await ssrStaticDocument(template))).to.deep.equal(['lr-tab b', 'lr-tab-panel b']);
   });
 }
 

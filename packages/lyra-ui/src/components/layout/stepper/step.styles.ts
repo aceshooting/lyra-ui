@@ -10,17 +10,23 @@ export const stepStyles = css`
     flex: 1 1 0;
     min-inline-size: 0;
     --_pad: var(--lr-space-2xs);
-    --_size: var(--lr-stepper-marker-size, var(--marker-size, var(--lr-size-2rem)));
-    --_cw: var(--lr-stepper-connector-width, var(--connector-width, var(--lr-border-width-medium)));
-    --_gap: var(--lr-stepper-connector-gap, var(--connector-gap, var(--lr-size-0-35em)));
     --_fill: var(--lr-color-brand);
     --_on: var(--lr-color-on-brand);
     --_edge: var(--_fill);
-    --_line: var(--lr-stepper-connector-color, var(--connector-color, var(--lr-color-neutral-fill-normal)));
     /* An upcoming marker (neither current nor completed). Brand, the fallback for an absent or
        unsupported variant, keeps a quiet neutral outline so a default stepper reads calmly. */
     --_upcoming-edge: var(--lr-color-neutral-fill-normal);
     --_upcoming-ink: var(--lr-color-text-quiet);
+  }
+  /* On the parts too, so a token set through ::part() counts there. */
+  :host,
+  [part='step'],
+  [part='marker'],
+  [part='connector'] {
+    --_size: var(--lr-stepper-marker-size, var(--marker-size, var(--lr-size-2rem)));
+    --_cw: var(--lr-stepper-connector-width, var(--connector-width, var(--lr-border-width-medium)));
+    --_gap: var(--lr-stepper-connector-gap, var(--connector-gap, var(--lr-size-0-35em)));
+    --_line: var(--lr-stepper-connector-color, var(--connector-color, var(--lr-color-neutral-fill-normal)));
   }
   /* The neutral row's loud tier follows the brand in the default look, so a neutral step painted
      from it reads as brand. Neutral fills with the row's normal fill and draws its edges and the
@@ -202,8 +208,11 @@ export const stepStyles = css`
     inset-inline-end: 0;
   }
   /* Vertical: the marker sits in a leading column with the lines above and below it. */
-  .step[data-vertical] {
+  .step[data-vertical],
+  .step[data-vertical] .connector {
     --_step-gap: var(--lr-stepper-step-gap, var(--gap, var(--lr-space-m)));
+  }
+  .step[data-vertical] {
     padding-block: var(--_step-gap) 0;
   }
   .step[data-vertical] .body {
@@ -291,7 +300,8 @@ export const stepStyles = css`
       color: GrayText;
       opacity: 1;
     }
-    .step[data-disabled] .marker {
+    .step[data-disabled] .marker,
+    .step button.body:disabled .marker {
       background: Canvas;
       color: GrayText;
       border-color: GrayText;

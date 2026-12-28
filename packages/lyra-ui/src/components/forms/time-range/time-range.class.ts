@@ -30,7 +30,7 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { isBarredFromValidation, isLiveDisabled, type FormOwnerValue } from '../../../internal/form-associated.js';
 import { getFormOwner, setFormOwner } from '../../../internal/direct-form-associated.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -260,9 +260,9 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   @property({ reflect: true, converter: requiredSizeConverter })
   size: LyraSize = 'm';
   /** Start handle name. Omission or whitespace alone uses the localized default. An empty string clears the name. */
-  @property({ attribute: 'start-label' }) startLabel?: string;
+  @property({ attribute: 'start-label', converter: optionalStringConverter }) startLabel?: string;
   /** End handle name. Omission or whitespace alone uses the localized default. An empty string clears the name. */
-  @property({ attribute: 'end-label' }) endLabel?: string;
+  @property({ attribute: 'end-label', converter: optionalStringConverter }) endLabel?: string;
   /** Optional human-readable formatter for each handle's `aria-valuetext`. Receives the same
    *  finite, clamped number exposed through `aria-valuenow` plus `'start'`/`'end'`; leaving it
    *  unset preserves the numeric-only slider contract. Return `null`/`undefined` to omit
@@ -725,7 +725,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   }
 
   /** Moves one handle as a user edit and emits `input`; the gesture's end emits `change`. */
-  private setValue(handle: TimeRangeHandle, value: number): boolean {
+  private setValue(handle: TimeRangeHandle, value: number, keyboard = false): boolean {
     const clamped = this.clamp(handle, value);
     const previous = handle === 'start' ? this.start : this.end;
     if (clamped === previous) return false;
@@ -737,6 +737,8 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     // A handle that actually moved is an interaction the instant it happens, the same way a
     // toggle is for `<lr-checkbox>` — that is what turns the `user-*` custom states on.
     this.markInteracted();
+    // Input listeners may synchronously reset the form or finish the gesture on blur.
+    if (keyboard) this.keyboardChanged = true;
     this.emitInput();
     return true;
   }
@@ -821,7 +823,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       step: this.step,
     });
     if (next === undefined) return;
-    this.keyboardChanged = this.setValue(handle, next) || this.keyboardChanged;
+    this.setValue(handle, next, true);
   };
 
   /** Commit and retire the component-wide keyboard gesture latch. A handle can lose focus before
@@ -1058,9 +1060,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           aria-valuemax=${startBounds.max}
           aria-valuenow=${startValue ?? nothing}
           aria-valuetext=${startValueText ?? nothing}
-          ?data-at-domain-start=${startPct === 0}
-          ?data-at-domain-end=${startPct === 100}
-          style=${styleMap({ 'inset-inline-start': `${startPct}%` })}
+          style=${styleMap({ 'inset-inline-start': `${startPct}%`, '--_lr-time-range-at': `${startPct}%` })}
           @pointerdown=${(e: PointerEvent) => this.onPointerDown('start', e)}
           @keydown=${(e: KeyboardEvent) => this.onKeyDown('start', e)}
           @keyup=${(e: KeyboardEvent) => this.onKeyUp(e)}
@@ -1078,9 +1078,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           aria-valuemax=${endBounds.max}
           aria-valuenow=${endValue ?? nothing}
           aria-valuetext=${endValueText ?? nothing}
-          ?data-at-domain-start=${endPct === 0}
-          ?data-at-domain-end=${endPct === 100}
-          style=${styleMap({ 'inset-inline-start': `${endPct}%` })}
+          style=${styleMap({ 'inset-inline-start': `${endPct}%`, '--_lr-time-range-at': `${endPct}%` })}
           @pointerdown=${(e: PointerEvent) => this.onPointerDown('end', e)}
           @keydown=${(e: KeyboardEvent) => this.onKeyDown('end', e)}
           @keyup=${(e: KeyboardEvent) => this.onKeyUp(e)}

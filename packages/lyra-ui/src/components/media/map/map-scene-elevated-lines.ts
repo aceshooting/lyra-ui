@@ -23,11 +23,8 @@ const FLOATS = 13;
 const CHUNK_RANGE = 3 * TILE_EXTENT;
 /** Longest subdivided piece of one segment, in tiles: a chunk starting inside its origin tile still fits. */
 const PIECE_TILES = 1.5;
-/**
- * Extra vertices one line may gain from subdividing long segments at the current zoom. A segment
- * that would exceed it (only at extreme zoom) is left undrawn rather than encoded out of range.
- */
-const SUBDIVISION_LIMIT = 262_144;
+// Shared by the whole layer. Each piece adds one quad and at most one draw chunk.
+const PIECE_LIMIT = 262_144;
 const mercatorLatitude = (value: number): number => Math.max(-MERCATOR_LATITUDE_LIMIT, Math.min(MERCATOR_LATITUDE_LIMIT, value));
 const vertexBody = `
 in vec3 a_lr_position;
@@ -93,30 +90,37 @@ export interface ElevatedLineSamples {
   readonly latitude: Float64Array;
   readonly altitude: Float64Array;
   readonly terrain: Float64Array;
-  /** Index of each segment's start; a segment ends at the next vertex. Omitted segments are absent. */
+  /** Index of each segment's start; a segment ends at the next vertex. */
   readonly segments: Uint32Array;
   readonly terrainDependent: boolean;
+}
+
+function subdivision(line: ElevatedSceneLine, zoom: number, remaining: number) {
+  const size = 2 ** zoom, rows = line.coordinates;
+  const worldX = (longitude: number): number => (longitude + 180) / 360 * size;
+  const pieces = new Uint32Array(Math.max(0, rows.length - 1));
+  let count = 0;
+  for (let index = 1; index < rows.length; index++) {
+    const a = rows[index - 1]!, b = rows[index]!;
+    const span = Math.max(Math.abs(worldX(b[0]) - worldX(a[0])),
+      Math.abs(mercatorWorldY(b[1]) - mercatorWorldY(a[1])) * size);
+    const needed = Math.max(1, Math.ceil(span / PIECE_TILES));
+    if (!Number.isFinite(needed) || count + needed > remaining) return undefined;
+    pieces[index - 1] = needed;
+    count += needed;
+  }
+  return { pieces, count };
 }
 
 /**
  * Resamples a line for `zoom` so no segment spans more than {@link PIECE_TILES} tiles. Long
  * segments are subdivided straight in Mercator space, interpolating altitude and terrain weight.
  */
-export function elevatedLineSamples(line: ElevatedSceneLine, zoom: number): ElevatedLineSamples {
-  const size = 2 ** zoom, rows = line.coordinates, count = rows.length;
-  const worldX = (longitude: number): number => (longitude + 180) / 360 * size;
-  let extra = 0;
-  const pieces = new Uint32Array(Math.max(0, count - 1));
-  for (let index = 1; index < count; index++) {
-    const a = rows[index - 1]!, b = rows[index]!;
-    const span = Math.max(Math.abs(worldX(b[0]) - worldX(a[0])),
-      Math.abs(mercatorWorldY(b[1]) - mercatorWorldY(a[1])) * size);
-    const needed = Number.isFinite(span) ? Math.max(1, Math.ceil(span / PIECE_TILES)) : 0;
-    // Zero marks a segment omitted because the subdivision budget is exhausted.
-    pieces[index - 1] = needed > 0 && extra + needed - 1 <= SUBDIVISION_LIMIT ? needed : 0;
-    if (pieces[index - 1]) extra += needed - 1;
-  }
-  const total = count + extra;
+export function elevatedLineSamples(line: ElevatedSceneLine, zoom: number,
+  plan = subdivision(line, zoom, PIECE_LIMIT)): ElevatedLineSamples {
+  if (!plan) throw new RangeError('Scene line subdivision limit exceeded');
+  const { pieces } = plan, rows = line.coordinates, count = rows.length;
+  const total = plan.count + 1;
   const longitude = new Float64Array(total), latitude = new Float64Array(total);
   const altitude = new Float64Array(total), terrain = new Float64Array(total);
   const segments: number[] = [];
@@ -130,7 +134,6 @@ export function elevatedLineSamples(line: ElevatedSceneLine, zoom: number): Elev
   for (let index = 1; index < count; index++) {
     const a = rows[index - 1]!, b = rows[index]!, steps = pieces[index - 1]!;
     const wa = line.terrain[index - 1]!, wb = line.terrain[index]!;
-    if (steps === 0) { put(b[0], b[1], b[2], wb); continue; }
     const ya = mercatorWorldY(a[1]), yb = mercatorWorldY(b[1]);
     for (let step = 1; step <= steps; step++) {
       segments.push(write - 1);
@@ -171,12 +174,10 @@ export function elevatedLineChunks(samples: ElevatedLineSamples,
   let first = 0, start = -1, origin: LyraMapGeographicOrigin | undefined;
   for (let index = 0; index < segments.length; index++) {
     const a = segments[index]!, b = a + 1;
-    // A gap (an omitted segment) or an out-of-range vertex starts a new run at this segment.
-    const contiguous = index > 0 && segments[index - 1]! + 1 === a;
-    if (!origin || !contiguous || !fits(b, start, origin)) {
+    if (!origin || !fits(b, start, origin)) {
       if (origin && index > first) chunks.push(Object.freeze({ origin, first, count: index - first }));
       first = index; start = a; origin = originAt(a);
-      if (!fits(a, start, origin) || !fits(b, start, origin)) { origin = undefined; first = index + 1; continue; }
+      if (!fits(a, start, origin) || !fits(b, start, origin)) throw new RangeError('Scene line outside tile range');
     }
   }
   if (origin && segments.length > first) chunks.push(Object.freeze({ origin, first, count: segments.length - first }));
@@ -226,7 +227,8 @@ export function createElevatedSceneLineLayer(id: string, lines: readonly Elevate
   return Object.freeze({ id, label: 'Scene paths and arcs', ...(before ? { before } : {}), create(context: LyraMapCustomLayerContext) {
     const { gl } = context;
     const programs = new Map<string, Program>(), buffers = new Map<string, LineBuffer>();
-    let disposed = false;
+    const visible = lines.filter(line => line.coordinates.length >= 2 && line.rgba[3] !== 0);
+    let disposed = false, plannedZoom: number | undefined;
 
     function compile(shader: LyraMapGeographicShader): Program {
       const source = `${shader.defines}\n${shader.vertexPrelude}\n${shader.fragmentPrelude}`;
@@ -324,22 +326,36 @@ export function createElevatedSceneLineLayer(id: string, lines: readonly Elevate
 
     return {
       render(frame: LyraMapCustomLayerFrame) {
-        if (disposed) return;
+        if (disposed || !visible.length) return;
+        // The bridge uses a single tile zoom for the view. Count every line before expanding
+        // any of them, so a failed layer can fall back without drawing a partial frame.
+        const first = visible[0]!.coordinates[0]!;
+        const zoom = frameFor([canonicalLongitude(first[0]), mercatorLatitude(first[1])]).tile.z;
+        let plans: Map<string, NonNullable<ReturnType<typeof subdivision>>> | undefined;
+        if (plannedZoom !== zoom) {
+          plans = new Map();
+          let remaining = PIECE_LIMIT;
+          for (const line of visible) {
+            const plan = subdivision(line, zoom, remaining);
+            if (!plan) { context.reportState('unavailable', 'resource'); return; }
+            plans.set(line.id, plan);
+            remaining -= plan.count;
+          }
+          plannedZoom = zoom;
+        }
         const viewport = [frame.width * frame.pixelRatio, frame.height * frame.pixelRatio] as const;
         gl.disable(gl.CULL_FACE);
         gl.enable(gl.BLEND);
         gl.depthMask(false);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        for (const line of lines) {
-          if (line.coordinates.length < 2 || line.rgba[3] === 0) continue;
-          const first = line.coordinates[0]!;
-          const zoom = frameFor([canonicalLongitude(first[0]), mercatorLatitude(first[1])]).tile.z;
+        for (const line of visible) {
           const owned = bufferFor(line);
           // Geometry depends only on the tile zoom and each chunk's origin tile; panning within the
           // same tiles reuses the uploaded vertices. Rebuilt geometry stays marked for upload until
           // it reaches the buffer, also across frames skipped while terrain is pending.
           if (!owned.samples || owned.samples.zoom !== zoom) {
-            owned.samples = elevatedLineSamples(line, zoom); owned.chunks = undefined; owned.uploaded = false;
+            owned.samples = elevatedLineSamples(line, zoom, plans?.get(line.id));
+            owned.data = undefined; owned.heights = undefined; owned.chunks = undefined; owned.uploaded = false;
           }
           let origins = currentOrigins(owned);
           if (!origins) {

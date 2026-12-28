@@ -255,7 +255,7 @@ export const WithMarkersAndTooltip: Story = {
     docs: {
       description: {
         story:
-          '`with-markers` draws a tick at every `step` position; `with-tooltip` shows the live, locale-formatted value above a handle while it is focused or dragged.',
+          '`with-markers` draws a tick at every `step` position; `with-tooltip` shows the live, locale-formatted value at a handle while it is focused or dragged, here below it with `tooltip-placement="bottom"`.',
       },
     },
   },

@@ -50,6 +50,26 @@ test('styles keep treatment separate from accent background and retain runtime t
   assert.deepEqual(JSON.parse(api.exportDraft(draft, 'style-record').text), record);
 });
 
+test('a record from exportLyraStyle keeps its style options and opacity', () => {
+  const options = { contrast: 'more', motion: 'reduce', shape: null, elevation: 'tonal', typography: 'arabic', chartPalette: 'material', surfaceOpacity: 0.35 };
+  const record = { ...options, version: 2, mode: 'dark', look: 'lyra', density: 'compact', treatment: 'glass', accent: null, surface: null };
+  const imported = parse(record, 'style-record');
+  assert.equal(imported.ok, true, JSON.stringify(imported.issues));
+  const draft = api.validateDraft(api.reduce(base(), { type: 'import', value: imported.value }), catalog);
+  assert.deepEqual(JSON.parse(api.exportDraft(draft, 'style-record').text), record);
+  assert.deepEqual(draft.preferences, { contrast: 'more', motion: 'reduce' });
+  const { contrast, motion, ...painted } = options;
+  const composed = api.compose(draft);
+  for (const [key, value] of Object.entries(painted)) assert.equal(composed[key], value, key);
+  assert.equal(composed.contrast, undefined, 'preferences paint contrast and motion');
+  const changed = api.reduce(draft, { type: 'preferences', value: { contrast: 'system', motion: 'reduce' } });
+  assert.deepEqual(JSON.parse(api.exportDraft(changed, 'style-record').text), { ...record, contrast: 'system' });
+  assert.equal(api.reduce(draft, { type: 'reset' }).options, undefined);
+  for (const fields of [{ contrast: 'less' }, { motion: null }, { shape: 'oval' }, { chartPalette: 'x' }, { surfaceOpacity: 2 }, { surfaceOpacity: '0.5' }, { surfaceOpacity: null }]) {
+    assert.equal(parse({ version: 2, ...fields }, 'style-record').ok, false, JSON.stringify(fields));
+  }
+});
+
 test('named accents and same-spelled legacy colors remain distinguishable', () => {
   const named = parse({ version: 2, accentName: 'aquamarine', accent: '#7fffd4' }, 'style-record');
   const color = parse({ version: 2, accent: 'aquamarine' }, 'style-record');

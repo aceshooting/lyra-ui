@@ -1,4 +1,5 @@
 import { tag } from './prefix.js';
+import { safeNodeType } from './safe-dom-read.js';
 
 const NEXT_ID_STATE = Symbol.for('@aceshooting/lyra-ui.next-id-state.v1');
 
@@ -112,7 +113,8 @@ export function hasRealContent(nodes: Iterable<Node>): boolean {
   // Numeric node types: comments (template markers included) are never content, and the global
   // `Node` is absent during server rendering.
   for (const n of nodes) {
-    if (n.nodeType === 1 || (n.nodeType === 3 && (n.textContent ?? '').trim().length > 0)) return true;
+    const type = safeNodeType(n) ?? n.nodeType;
+    if (type === 1 || (type === 3 && (n.textContent ?? '').trim().length > 0)) return true;
   }
   return false;
 }

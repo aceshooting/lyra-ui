@@ -182,6 +182,9 @@ export class ChartCanvasRuntime {
       !state.zoomed &&
       !model.categoryWindow &&
       !host.stackTotals &&
+      // Their callbacks keep the data they were built with.
+      !host.zoomable &&
+      !host.dataLabels &&
       model.visualSeries === undefined &&
       model.type() === this.canvasRenderer.builtType &&
       !model.isSliceChart();
@@ -203,6 +206,7 @@ export class ChartCanvasRuntime {
         const syncedGroup = typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '';
         const legendNeedsDom = legendShowsValues(host);
         model.legendDataGeneration = {};
+        model.drawnData = undefined;
         this.surface.descriptionMemo = undefined;
         this.surface.legendMemo = undefined;
         if (state.dataTableVisible || legendNeedsDom || syncedGroup) {
@@ -233,10 +237,10 @@ export class ChartCanvasRuntime {
     const model = this.#model;
     const chart = host.chart;
     const generation = model.legendDataGeneration;
-    if (!chart) return;
+    if (!host.isConnected) return;
     const datasetCount = model.effectiveData().datasets.length;
     if (datasetIndex < 0 || datasetIndex >= datasetCount) return;
-    const stale = () => !host.isConnected || host.chart !== chart || generation !== model.legendDataGeneration;
+    const stale = () => !host.isConnected || (chart !== undefined && host.chart !== chart) || generation !== model.legendDataGeneration;
     const toggle = proposeVisibilityToggle(
       datasetIndex,
       model.effectiveHiddenDatasetIndexes(),
@@ -247,14 +251,19 @@ export class ChartCanvasRuntime {
     if (!toggle) return;
     const { detail } = toggle;
     state.commitDatasetVisibility(detail);
+    const commit = () => {
+      host.requestUpdate('canvasPresentation', null);
+      this.#emit('lr-legend-visibility-change', detail);
+    };
+    // A plot that is not on screen, or not drawn yet, takes the state from its next draw.
+    if (!chart || !state.visible) { commit(); return; }
     const appliedVisibility = { chart, hidden: state.canonicalHiddenDatasets() };
     this.canvasRenderer.withCanvasRenderer(() => {
       model.applyDatasetVisibility();
       chart.update('none');
     }, () => {
       model.appliedLegendVisibility = appliedVisibility;
-      host.requestUpdate('canvasPresentation', null);
-      this.#emit('lr-legend-visibility-change', detail);
+      commit();
     });
   }
 
@@ -263,10 +272,10 @@ export class ChartCanvasRuntime {
     const model = this.#model;
     const chart = host.chart;
     const generation = model.legendDataGeneration;
-    if (!chart || !model.isSliceChart()) return;
+    if (!host.isConnected || !model.isSliceChart()) return;
     const count = model.dataTableSample().rowCount;
     if (index < 0 || index >= count) return;
-    const stale = () => !host.isConnected || host.chart !== chart || generation !== model.legendDataGeneration;
+    const stale = () => !host.isConnected || (chart !== undefined && host.chart !== chart) || generation !== model.legendDataGeneration;
     const toggle = proposeVisibilityToggle(
       index,
       model.hiddenDatumIndexes(count),
@@ -281,12 +290,12 @@ export class ChartCanvasRuntime {
     const { detail } = toggle;
     if (detail.hiddenDatumKeys) host.hiddenDatumKeys = detail.hiddenDatumKeys;
     else host.hiddenDatums = toggle.nextHidden;
+    const commit = () => { this.#emit('lr-datum-visibility-change', detail); };
+    if (!chart || !this.#state.visible) { commit(); return; }
     this.canvasRenderer.withCanvasRenderer(() => {
       model.applyDatumVisibility();
       chart.update('none');
-    }, () => {
-      this.#emit('lr-datum-visibility-change', detail);
-    });
+    }, commit);
   }
 }
 

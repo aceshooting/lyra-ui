@@ -206,8 +206,22 @@ function readWorkspacePackages(root = repoRoot) {
         name: packageJson.name,
         version: packageJson.version,
         private: packageJson.private === true,
+        scripts: packageJson.scripts ?? {},
       };
     });
+}
+
+/**
+ * Whether a step has anything to run. pnpm needs a full start to find out that an `--if-present` script is
+ * absent, and most packages have few of the generators. Asked right before each step, because an earlier
+ * one may rewrite a manifest.
+ */
+export function stepHasScript(args, packages = readWorkspacePackages()) {
+  if (!args.includes('--if-present')) return true;
+  const name = args[args.indexOf('--filter') + 1];
+  const pkg = packages.find((candidate) => candidate.name === name);
+  if (!pkg) throw new Error(`Release preparation names an unknown package ${name}.`);
+  return Object.hasOwn(pkg.scripts, args.at(-1));
 }
 
 function git(args) {
@@ -289,7 +303,7 @@ async function main(argv) {
 
   run('pnpm', ['install']);
   for (const [command, args] of releasePreparationSteps(released.map(({ name }) => name))) {
-    run(command, args);
+    if (stepHasScript(args)) run(command, args);
   }
 
   console.log('\n==> Release prepared');

@@ -103,4 +103,12 @@ it('asks again for a failed path or details part with the next path or node', as
  expect(el.shadowRoot!.querySelector('p[part="detail-card"]')===null).to.equal(true);
 });
 
+it('settles an update while detached and loads the path after a reconnect', async () => {
+ const el=await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer .nodes=${[{id:'a',label:'A'}]}></lr-knowledge-graph-explorer>`);
+ const parent=el.parentNode!;el.remove();
+ el.path=[{kind:'node',node:{id:'a',label:'A'}}];await el.updateComplete;
+ await new Promise(resolve=>setTimeout(resolve,0));
+ parent.append(el);await el.updateComplete;
+ expect(el.shadowRoot!.querySelector('lr-path-strip')!==null).to.equal(true);
+});
 });

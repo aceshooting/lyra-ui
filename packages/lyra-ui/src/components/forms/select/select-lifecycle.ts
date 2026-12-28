@@ -107,10 +107,7 @@ export class SelectLifecycleController {
     this.popupController = new PopupController({
       host,
       popup: () => host.renderRoot.querySelector('[part="listbox"]'),
-      emit: (name, cancelable) => {
-        if (name === 'lr-after-show' || name === 'lr-after-hide') this.settling = undefined;
-        return emitPopupEvent(host, name, cancelable);
-      },
+      emit: (name, cancelable) => emitPopupEvent(host, name, cancelable),
       onPointer: outsidePressHandler(host, {
         overlay: () => this.overlayHandle,
         dismiss: this.dismissWithoutFocus,
@@ -240,9 +237,10 @@ export class SelectLifecycleController {
       this.bind.setListboxRendered(true);
     }
     if (changed.has('open') && !this.openVetoed) {
-      const navigable = this.sel.navigableOptions();
+      // Only a selected option starts active, so the catalog is read only when there is one.
+      const navigable = this.host.open && this.sel.selectedOptions.length > 0 ? this.sel.navigableOptions() : [];
       this.sel.setActiveIndex(
-        this.host.open ? navigable.findIndex((option) => this.sel.selectedIndex.members.has(option)) : -1,
+        navigable.findIndex((option) => this.sel.selectedIndex.members.has(option)),
         navigable,
       );
     }
@@ -429,8 +427,10 @@ export class SelectLifecycleController {
     this.activateListboxOverlay();
   }
 
-  settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
+  settleTransition(event: 'lr-after-show' | 'lr-after-hide', silent = false): Promise<void> {
     const settling = this.popupController.settle(event, {
+      silent,
+      settled: () => { this.settling = undefined; },
       waitForPosition: () => waitForDeferredPlacement(() => this.bind.cleanup()),
       conceal: () => {
         this.bind.setListboxHidden(true);
@@ -469,10 +469,12 @@ export class SelectLifecycleController {
     if (changed.has('open') && !this.openVetoed) {
       if (this.host.open && this.host.isConnected) {
         this.activateListboxOverlay();
-        if (!this.isFirstUpdate && !suppressOpenLifecycle) void this.bind.settleTransition('lr-after-show');
+        if (this.isFirstUpdate) void this.settleTransition('lr-after-show', true);
+        else if (!suppressOpenLifecycle) void this.bind.settleTransition('lr-after-show');
       } else if (!this.host.open) {
         this.teardownListboxOverlay(this.host.isConnected && this.restoreFocusOnClose);
-        if (!this.isFirstUpdate && !suppressOpenLifecycle && this.host.isConnected) {
+        if (this.isFirstUpdate) this.cancelTransition();
+        else if (!suppressOpenLifecycle && this.host.isConnected) {
           void this.bind.settleTransition('lr-after-hide');
         }
       } else {

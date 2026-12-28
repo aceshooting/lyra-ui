@@ -618,7 +618,9 @@ describe('<lr-log-viewer>', () => {
     expect(findTextMatches('', optionalMatcher).length).to.equal(0);
     expect(textMatchesQuery('hello', compileLogMatcher('', false))).to.equal(true);
     expect(textMatchesQuery('', compileLogMatcher('x', false))).to.equal(false);
-    expect(textMatchesQuery(`${'a'.repeat(5000)}needle`, compileLogMatcher('needle', false))).to.equal(false);
+    // Plain text is searched to the end; a regular expression reads a bounded start of the line.
+    expect(textMatchesQuery(`${'a'.repeat(5000)}needle`, compileLogMatcher('needle', false))).to.equal(true);
+    expect(textMatchesQuery(`${'a'.repeat(5000)}needle`, compileLogMatcher('needle', true))).to.equal(false);
 
     // Long line truncation.
     const longLine = `${'x'.repeat(5000)}needle`;

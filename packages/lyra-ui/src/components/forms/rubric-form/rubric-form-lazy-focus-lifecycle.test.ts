@@ -17,7 +17,10 @@ it('drops a pending item-transition focus once the rubric is moved before the co
   // Let the item-transition update run and queue its wait for the lazy control's definition.
   for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
   expect(customElements.get(tag('select'))).to.equal(undefined);
+  const pending = el as unknown as { pendingControlFocus?: () => void };
+  expect(typeof pending.pendingControlFocus).to.equal('function');
   wrapper.querySelector('section')!.append(el);
+  expect(typeof pending.pendingControlFocus).to.equal('undefined');
   await waitUntil(() => customElements.get(tag('select')) !== undefined, 'the lazy select never registered', { timeout: 5000 });
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(el.shadowRoot!.activeElement === null).to.equal(true);

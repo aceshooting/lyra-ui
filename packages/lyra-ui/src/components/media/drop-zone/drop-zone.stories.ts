@@ -85,6 +85,7 @@ export const WithLimits: Story = {
   render: () => html`
     <lr-drop-zone
       accept="image/*"
+      multiple
       max-files="3"
       max-total-size="2000000"
       @lr-files=${logFiles('limits-log')}
@@ -129,13 +130,13 @@ export const SizeLadder: Story = {
   `,
 };
 
-/** `disabled` suppresses drag/drop handling entirely; the wrapped content keeps its own
- *  interactivity. */
+/** `disabled` leaves every drag to the browser, which may open a dropped file; set
+ *  `block-when-disabled` to prevent that. The wrapped content keeps its own interactivity. */
 export const Disabled: Story = {
   render: () => html`
     <lr-drop-zone disabled @lr-files=${logFiles('disabled-log')} style="display:block; max-inline-size: 24rem;">
       <div style="border: 1px solid var(--lr-color-border); border-radius: var(--lr-radius); padding: 1.5rem;">
-        Dropping here does nothing while disabled.
+        This zone accepts nothing while disabled; the browser handles the drop.
       </div>
     </lr-drop-zone>
     <p id="disabled-log" style="margin-top:0.5rem; font: 0.8125rem monospace;">accepted=[] rejected=[]</p>

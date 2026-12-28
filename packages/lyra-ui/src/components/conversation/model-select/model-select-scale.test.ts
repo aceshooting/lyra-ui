@@ -166,3 +166,40 @@ it('rejects a catalog row that becomes unavailable during its selection request'
   expect(el.value).to.equal('current');
   expect(el.shadowRoot!.querySelector('[data-value="next"]')?.getAttribute('aria-disabled')).to.equal('true');
 });
+
+for (const [change, catalog] of [['disables', [{ id: 'a', label: 'A', disabled: true }]], ['removes', [{ id: 'b', label: 'B' }]]] as const) it(`does not commit a closed-catalog row that its selection request ${change}`, async () => {
+  const el = await fixture<LyraModelSelect>(html`<lr-model-select label="Model" .catalog=${[{ id: 'a', label: 'A' }]}></lr-model-select>`);
+  const committed: string[] = [];
+  el.addEventListener('lr-change-request', () => { el.catalog = catalog; });
+  el.addEventListener('lr-change', event => committed.push(event.detail.value));
+  el.open = true;
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>('[data-value="a"]')!.click();
+  await el.updateComplete;
+  expect([el.value, ...committed]).to.deep.equal(['']);
+});
+
+it('asks once to open and once to close when a listener repeats the request', async () => {
+  const el = await fixture<LyraModelSelect>(html`<lr-model-select label="Model" .catalog=${['a']}></lr-model-select>`);
+  const seen: string[] = [];
+  el.addEventListener('lr-show', () => { seen.push('show'); el.open = true; });
+  el.addEventListener('lr-hide', () => { seen.push('hide'); el.open = false; });
+  el.open = true;
+  expect(el.open).to.equal(true);
+  el.open = false;
+  expect(el.open).to.equal(false);
+  expect(seen).to.deep.equal(['show', 'hide']);
+});
+
+it('closes without a second event when an lr-hide listener disables or removes the picker', async () => {
+  for (const act of [(el: LyraModelSelect) => { el.disabled = true; }, (el: LyraModelSelect) => el.remove()]) {
+    const el = await fixture<LyraModelSelect>(html`<lr-model-select label="Model" .catalog=${['a']}></lr-model-select>`);
+    let hides = 0;
+    el.open = true;
+    await el.updateComplete;
+    el.addEventListener('lr-hide', event => { hides += 1; event.preventDefault(); act(el); });
+    el.open = false;
+    await el.updateComplete;
+    expect([el.open, hides]).to.deep.equal([false, 1]);
+  }
+});

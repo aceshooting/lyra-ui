@@ -80,6 +80,19 @@ describe('lr-transfer-manager', () => {
     expect(byPart<HTMLProgressElement>(root, 'overall-progress').position).to.equal(-1);
   });
 
+  it('shows exact whole percentages and never rounds up', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager collapsed></lr-transfer-manager>`);
+    const max = Number.MAX_SAFE_INTEGER;
+    const cases: readonly [number, number, string][] = [
+      [29, 100, '29%'], [57, 100, '57%'], [2, 3, '66%'], [999, 1000, '99%'], [0, 100, '0%'], [100, 100, '100%'], [max - 1, max, '99%'],
+    ];
+    for (const [bytesDone, bytesTotal, expected] of cases) {
+      el.transfers = [{ ...queue[0], bytesDone, bytesTotal }];
+      await el.updateComplete;
+      expect(accessibleName(byPart(el.shadowRoot!, 'disclosure')), `${bytesDone} of ${bytesTotal}`).to.equal(`1 transfer ${expected}`);
+    }
+  });
+
   it('repairs focus when host updates retire actions and preserves focus outside the queue', async () => {
     const container = await fixture<HTMLElement>(html`<div>
       <button type="button">Outside</button><lr-transfer-manager .transfers=${queue}></lr-transfer-manager>

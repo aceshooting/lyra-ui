@@ -809,8 +809,9 @@ export async function openEigenpalDocument(
             if (!prepared.ok) return prepared;
             // The same refusal as applying it: a move cannot be recorded as a suggestion.
             if (prepared.value && surface.editingMode() !== 'edit') return { ok: false, code: 'unsupported' };
-            const left = Math.min(move.start, move.before);
-            const right = Math.max(move.end, move.before);
+            const { before } = prepared;
+            const left = Math.min(move.start, before);
+            const right = Math.max(move.end, before);
             const span = right - left;
             if (span <= DOCX_FRAGMENT_LIMITS.blocks) {
               const excerpts = inspection.blockExcerpts(left, right);
@@ -819,11 +820,11 @@ export async function openEigenpalDocument(
               if (!prepared.value) {
                 return { ok: true, value: { moved: false, beforeBlocks, afterBlocks: beforeBlocks } };
               }
-              const middle = move.before < move.start ? move.start - left : move.end - left;
+              const middle = before < move.start ? move.start - left : move.end - left;
               const afterBlocks = [...beforeBlocks.slice(middle), ...beforeBlocks.slice(0, middle)];
               return { ok: true, value: { moved: true, beforeBlocks, afterBlocks } };
             }
-            const middle = move.before < move.start ? move.start : move.end;
+            const middle = before < move.start ? move.start : move.end;
             const headSpan = middle - left;
             const tailSpan = right - middle;
             const half = Math.floor(DOCX_FRAGMENT_LIMITS.blocks / 2);

@@ -84,6 +84,8 @@
       "types": "./detailed.d.ts",
       "default": "./detailed.js"
     },
+    "./flags/*.js": null,
+    "./flags/*.d.ts": null,
     "./flags/*": "./flags/*",
     "./compact/bulk": {
       "types": "./compact-bulk.d.ts",

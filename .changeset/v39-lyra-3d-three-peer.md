@@ -18,6 +18,8 @@ Also changed in `@aceshooting/lyra-3d/graph-gl2`:
 - Curved edges have the bow that `edgeCurvatures` describes, the same as in `/graph`. It was four times too flat and could point another way. `fit()` keeps curves in view.
 - Self-loops are drawn and can be hit.
 - The edge named by `state.focus` has the focus color and is two pixels wider.
+- Selected and hovered edges are two pixels wider than their own width, as in `/graph`, also in graphs with thousands of edges. A selected edge was at least 3 pixels wide and a hovered one no wider than before.
+- Dangling stubs have the shape they have in `/graph`: twice as long, toward the other vertical side, with dashes of 4 and gaps of 4.
 - `edgeDashes` draws whole patterns, fractions and lengths above 255, not only the first two lengths.
 - Translucent nodes and edges have their own opacity. Before, the page showed through an opaque background.
 - `setCamera()`, `fit()` and `focus()` are no longer reported to the host when they follow a drag or a wheel turn within one frame.

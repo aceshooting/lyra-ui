@@ -265,12 +265,12 @@ export const ResponsiveOrientationRem: Story = {
         The same breakpoint authored as a CSS length —
         <code>orientation-breakpoint="31.25rem"</code> — which is 500px at the
         default 16px root font size. <code>rem</code> resolves against the
-        <strong>document root</strong>, exactly as it does in a CSS
-        <code>@media</code> query (not against the stepper), so this stays in
-        step with a sibling <code>@media (max-width: 31.25rem)</code> rule even
-        when the root font size changes; it is re-resolved on every measurement,
-        never cached. <code>px</code> and <code>em</code> lengths and the
-        historical bare number all still work.
+        <strong>document root</strong>'s computed font size, as in a CSS
+        <code>@container</code> query, and follows a change of that size. A
+        <code>@media</code> rule ignores it: set
+        <code>orientation-breakpoint-basis="viewport"</code> to stay in step
+        with one. <code>px</code> and <code>em</code> lengths and a bare number
+        also work.
       </p>
       <lr-stepper
         orientation-breakpoint="31.25rem"

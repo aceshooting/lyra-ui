@@ -39,7 +39,7 @@ import { sanitizePercentRect, type SafePercentRect } from '../../../internal/saf
 import { Announcer, AnnouncementSinkController } from '../../../internal/announcer.js';
 import { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
-import { blankNumberConverter, literalSetConverter, repairReflectedNumber, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, repairReflectedNumber, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -382,7 +382,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
    *  `imageViewerLabel` fallback. */
   @property({ converter: declaredDefaultConverter('') }) name = '';
   /** Image alt text. Unset falls back to `name`; explicitly `""` marks the image decorative. */
-  @property() alt?: string;
+  @property({ converter: optionalStringConverter }) alt?: string;
   private _fit: LyraImageFit = 'contain';
   /** Base scale at `zoom = 1`: `contain` fits the whole image in the frame, `width` fills the
    *  frame's inline size, `actual` shows the image at its natural pixel dimensions. */
@@ -952,6 +952,14 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private onWrapperKeyDown = (event: KeyboardEvent): void => {
     if (event.target !== event.currentTarget || event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
     if (!this.annotatable || !this.hasOperableContent || (event.key === 'Enter' && isRepeatedActivationKey(event))) return;
+    if (this.pointerDraftId !== null) {
+      // The pointer owns this box until it is released: only Escape reaches it.
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      this.cancelPointerDraft();
+      this.politeAnnouncer.announce(this.localize('imageViewerAnnotationCancelled'), { force: true });
+      return;
+    }
     if (!this.draft) {
       if (event.key === 'Enter') {
         event.preventDefault();

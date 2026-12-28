@@ -222,7 +222,7 @@ export const NarrowAllocation: Story = {
     docs: {
       description: {
         story:
-          'A 320px allocation with an unbroken plain-text token and, in Markdown mode, a wide table, a long link, and an unbroken code line, demonstrates the shared overflow-wrap: break-word containment.',
+          'A 320px allocation with an unbroken plain-text token and, in Markdown mode, a wide table, a long link, and an unbroken code line, demonstrates the shared overflow-wrap: anywhere containment.',
       },
     },
   },
@@ -269,12 +269,12 @@ export const ProgressiveMarkdown: Story = {
 };
 
 export const RightToLeftCodeStream: Story = {
-  parameters: { docs: { description: { story: 'A timer-driven right-to-left stream through inline code and a fenced block. The plain-text view isolates the code runs left-to-right while streaming, and the settled Markdown keeps them left-to-right.' } } },
+  parameters: { docs: { description: { story: 'A timer-driven right-to-left stream through inline code and a fenced block, with `streaming-render="plain"`. The plain-text view isolates the code runs left-to-right while streaming, and the settled Markdown keeps them left-to-right.' } } },
   render: () => {
     const source = 'مقدمة قصيرة.\n\nاستخدم `--verbose` لعرض التفاصيل.\n\n```js\nconst answer = compute(42);\n```\n\nخاتمة.';
     const tokens = source.split(/(?<=\s)/);
     return html`<div dir="rtl" style="display:grid; gap:0.75rem; inline-size:400px; max-inline-size:100%;">
-      <lr-streaming-text content-mode="markdown" coalesce-ms="50" .languages=${rtlCodeLanguages}></lr-streaming-text>
+      <lr-streaming-text content-mode="markdown" streaming-render="plain" coalesce-ms="50" .languages=${rtlCodeLanguages}></lr-streaming-text>
       <div><button type="button" @click=${(event: Event) => {
         const el = (event.currentTarget as HTMLElement).closest('div[dir]')!.querySelector('lr-streaming-text') as HTMLElement & { content: string; streaming: boolean };
         el.content = '';

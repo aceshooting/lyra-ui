@@ -115,6 +115,15 @@ describe('CheckedControlLabelController', () => {
     expect(el.label.present, 'reconnect samples at once').to.equal(true);
   });
 
+  it('connects with an SVG element named slot in its label', async () => {
+    const host = document.createElement('h3c-label-host') as LabelHost;
+    host.innerHTML = 'Label<svg><slot></slot></svg>';
+    host.append(document.createElementNS('http://www.w3.org/2000/svg', 'slot'));
+    (await fixture(fixtureHtml`<div></div>`)).append(host);
+    await host.updateComplete;
+    expect([host.firstRenderLabel, host.hasLabel]).to.deep.equal([true, true]);
+  });
+
   it('ignores slotchange from unrelated targets and samples nothing before a render root exists', async () => {
     const el = await fixture<LabelHost>(fixtureHtml`<h3c-label-host><b></b><span slot="hint">Hint</span></h3c-label-host>`);
     await settle();

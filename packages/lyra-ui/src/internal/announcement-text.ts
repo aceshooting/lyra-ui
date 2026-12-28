@@ -13,7 +13,7 @@ import {
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { CustomElementUpgradeObserver } from './custom-element-upgrade-observer.js';
 import { afterFrameOrHidden } from './owner-animation-frame.js';
-import { childNodesOf, hasAttributeOf, localNameOf, parentNodeOf, shadowRootOf } from './safe-dom-read.js';
+import { childNodesOf, flattenedAssignedNodesOf, hasAttributeOf, localNameOf, parentNodeOf, shadowRootOf } from './safe-dom-read.js';
 
 /** Collects announcement text and follows definitions that can introduce new shadow roots. */
 class AnnouncementUpgradeObserver extends CustomElementUpgradeObserver {
@@ -43,6 +43,8 @@ const STYLE_OR_A11Y_ATTRIBUTES = [
   'alt', 'aria-hidden', 'aria-label', 'aria-labelledby', 'class', 'hidden', 'inert', 'style',
 ];
 const FAST_PLAIN_TEXT_MAX_NODES = 512;
+/** The full extraction stops here; a longer text must come from it, or the two would differ. */
+const FAST_PLAIN_TEXT_MAX_CHARACTERS = 4_096;
 const FAST_PLAIN_TEXT_MAX_DEPTH = 16;
 
 /**
@@ -50,6 +52,7 @@ const FAST_PLAIN_TEXT_MAX_DEPTH = 16;
  * Returns `undefined` when any node carries CSS/ARIA visibility attributes, a shadow root, a
  * custom-element tag, a slot, or a special replaced/control element so callers fall back to the
  * full `composedAccessibilityText()` traversal.
+ * A rule of the page can still hide an element that has no such attribute.
  */
 export function fastPlainAnnouncementText(nodes: Iterable<Node>): string | undefined {
   let visited = 0;
@@ -79,7 +82,7 @@ export function fastPlainAnnouncementText(nodes: Iterable<Node>): string | undef
     }
     return walkList(childNodesOf(element), depth + 1);
   };
-  return walkList(nodes, 0) ? text.replace(/\s+/g, ' ').trim() : undefined;
+  return walkList(nodes, 0) && text.length <= FAST_PLAIN_TEXT_MAX_CHARACTERS ? text.replace(/\s+/g, ' ').trim() : undefined;
 }
 
 /** Attributes whose change can alter the announced text or its exposure. */
@@ -223,8 +226,7 @@ export class SlottedAnnouncementController implements ReactiveController {
     };
     observer.observe(this.host, init);
     for (const slot of this.forwardingSlots()) {
-      if (slot.assignedNodes().length === 0) continue;
-      for (const assigned of slot.assignedNodes({ flatten: true })) observer.observe(assigned, init);
+      for (const assigned of flattenedAssignedNodesOf(slot) ?? []) observer.observe(assigned, init);
     }
     for (const root of this.roots) observer.observe(root, init);
   }

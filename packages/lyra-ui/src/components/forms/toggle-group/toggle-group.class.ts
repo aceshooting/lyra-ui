@@ -5,6 +5,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import {
@@ -205,7 +206,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   private trackedFocus?: TrackedFocus;
   private readonly runs = new AdjacentRunScheduler(this, () => this.measureRuns());
   private generation = 0;
-  private definitionSyncQueued = false;
+  private pendingDefinitions?: WeakSet<CustomElementRegistry>;
   private valueSyncQueued = false;
   // Shared with every other veto point: a listener that answers the group request by assigning
   // `value` finishes before the toggle's pending commit runs, and a before/after compare reads
@@ -370,7 +371,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     this.groupLabel = undefined;
     this.generation += 1;
     this.runs.dispose();
-    this.definitionSyncQueued = false;
+    this.pendingDefinitions = undefined;
     this.valueSyncQueued = false;
     // A value still waiting for its toggles survives a DOM move; the reconnect sync applies it.
     this.trackedFocus = undefined;
@@ -484,10 +485,10 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     if (this.syncing || !this.isConnected) return;
     const elements = this.ownedElements();
     const toggles = this.toggles(elements);
-    if (elements.length !== toggles.length) this.queueDefinitionSync();
     this.syncing = true;
     try {
       const current = new Set(toggles);
+      if (elements.length !== toggles.length) this.queueDefinitionSync(elements, current);
       for (const toggle of this.linked) {
         if (!current.has(toggle)) toggle.leaveGroup(this.link);
       }
@@ -680,17 +681,21 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     });
   }
 
-  private queueDefinitionSync(): void {
-    if (this.definitionSyncQueued) return;
-    const registry = this.ownerDocument?.defaultView?.customElements;
-    if (!registry) return;
-    this.definitionSyncQueued = true;
+  private queueDefinitionSync(elements: readonly Element[], upgraded: ReadonlySet<Element>): void {
+    const name = tag('toggle');
     const generation = this.generation;
-    void registry.whenDefined(tag('toggle')).then(() => {
-      if (this.generation !== generation) return;
-      this.definitionSyncQueued = false;
-      if (this.isConnected) this.sync();
-    });
+    for (const element of elements) {
+      if (upgraded.has(element)) continue;
+      // Waiting on a definition that already exists would retrigger sync every microtask.
+      const registry = ownRegistry(element);
+      if (!registry || registry.get(name) || this.pendingDefinitions?.has(registry)) continue;
+      (this.pendingDefinitions ??= new WeakSet()).add(registry);
+      const reference = new WeakRef(this);
+      void registry.whenDefined(name).then(() => {
+        const group = reference.deref();
+        if (group?.generation === generation && group.isConnected) group.sync();
+      });
+    }
   }
 
   private observeSizes(toggles: readonly LyraToggle[]): void {

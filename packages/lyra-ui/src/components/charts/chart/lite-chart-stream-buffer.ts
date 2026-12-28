@@ -23,6 +23,7 @@ interface StreamCanvasGeometry {
   readonly endIndex: number;
   readonly plotW: number;
   readonly slot: number;
+  readonly bandCentered?: boolean;
 }
 
 interface StreamCanvasUpdate<T> {
@@ -434,7 +435,9 @@ export function resolveStreamCanvasGeometry<T extends StreamCanvasGeometry>(
       lo: domain.lo,
       hi: domain.hi,
       endIndex: nextEnd,
-      ...(geom.kind === 'bar' && buffer.count > 0 ? { slot: geom.plotW / buffer.count } : {}),
+      ...(geom.kind === 'bar' && buffer.count > 0 ? {
+        slot: geom.plotW / Math.max(1, geom.bandCentered === false ? buffer.count - 1 : buffer.count),
+      } : {}),
     },
   };
 }

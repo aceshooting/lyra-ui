@@ -26,8 +26,8 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
-import { claimIconOnly, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
-import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { claimIconOnly, movesMatchingElement, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
@@ -273,7 +273,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   /** Link relationship tokens for the anchor; `opener` is dropped and a `target` always adds
    *  `noopener noreferrer`. */
-  @property() rel?: string;
+  @property({ converter: optionalStringConverter }) rel?: string;
 
   /** Where the `children` disclosure sits in the row: `end` (the default) after `[part="end"]`,
    *  or `start` before `[part="base"]` -- the leading chevron of a folder tree. Logical, so `start`
@@ -411,13 +411,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   /** Whether a light-DOM mutation can change which items this one owns or what its `children` slot
    *  holds: a `slot` change, a change to this item's own child list, or an added or removed subtree
    *  carrying an item. A deep text or badge update inside a nested item is none of these. */
-  private readonly affectsOwnedChildren = (record: MutationRecord): boolean => {
-    if (record.type !== 'childList' || record.target === this) return true;
-    const itemTag = tag('app-rail-item');
-    const carriesItem = (node: Node): boolean =>
-      node.nodeType === 1 && ((node as Element).localName === itemTag || (node as Element).querySelector(itemTag) !== null);
-    return Array.from(record.addedNodes).some(carriesItem) || Array.from(record.removedNodes).some(carriesItem);
-  };
+  private readonly affectsOwnedChildren = (record: MutationRecord): boolean =>
+    record.type !== 'childList' || record.target === this || movesMatchingElement(record, tag('app-rail-item'));
 
   /** Focus to repair once icon-only hides the disclosure or the nested list that held it. */
   private iconOnlyFocusRepair?: ComposedFocusRepairSnapshot;
@@ -525,6 +520,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
         this.emit('lr-toggle-request', detail, init),
       guard: this.toggleGuard,
       commit: () => {
+        // A listener that disabled the item took the action back.
+        if (this.disabled) return;
         this.expanded = next;
         this.emit('lr-toggle', { expanded: next });
       },

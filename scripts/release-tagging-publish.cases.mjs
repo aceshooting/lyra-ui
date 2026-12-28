@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
@@ -887,5 +888,108 @@ test('post-publish dispatch validates the tag and propagates scheduling failure'
         assert.equal(readFileSync(calls, 'utf8'), `workflow\nrun\nrelease-feed-freshness.yml\n--repo\nexample/components\n--ref\nmain\n-f\npublished_tag=${tag}\n`);
       } else assert.equal(existsSync(calls), false);
     }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+/** The `run` script of a named step of release.yml. */
+function releaseStep(name) {
+  const workflow = readFileSync(path.join(repoRoot, '.github/workflows/release.yml'), 'utf8');
+  const step = workflow.slice(workflow.indexOf(`      - name: ${name}\n`)).split(/\n(?=      - )/u)[0];
+  return step.slice(step.indexOf('        run: |\n') + '        run: |\n'.length).replace(/^ {10}/gmu, '');
+}
+
+test('a re-run release job continues with its own tags, and refuses any other tag of that name', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'lyra-release-tags-'));
+  try {
+    const git = (cwd, ...args) => {
+      const result = spawnSync('git', ['-c', 'user.name=Somebody', '-c', 'user.email=somebody@example.com', ...args], { cwd, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim();
+    };
+    const remote = path.join(root, 'example', 'components.git');
+    mkdirSync(remote, { recursive: true });
+    git(remote, 'init', '--quiet', '--bare');
+    git(remote, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+    const tree = git(remote, 'hash-object', '-t', 'tree', '-w', '/dev/null');
+    const commit = git(remote, 'commit-tree', tree, '-m', 'release');
+    const other = git(remote, 'commit-tree', tree, '-m', 'other');
+    let runs = 0;
+    const push = (attempt, tags = 'lyra-ui@1.0.0 lyra-map@1.0.0', target = commit) => {
+      const scratch = path.join(root, `run-${runs += 1}`);
+      mkdirSync(scratch);
+      // GitHub accepts a push from a shallow clone; a local repository does not.
+      return spawnSync('bash', ['-c', releaseStep('Push annotated release tags atomically').replaceAll(' --depth=1', '')], {
+        encoding: 'utf8',
+        env: {
+          ...process.env, RUNNER_TEMP: scratch, GITHUB_RUN_ATTEMPT: String(attempt), GITHUB_REPOSITORY: 'example/components',
+          GH_TOKEN: 'unused', SHA: target, TAGS: tags,
+          GIT_COMMITTER_DATE: `2026-01-01T00:00:${String(runs).padStart(2, '0')}Z`,
+          GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.file://${root}/.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/',
+        },
+      });
+    };
+    const first = push(1);
+    assert.equal(first.status, 0, first.stderr);
+    const tags = git(remote, 'show-ref', '--tags');
+    assert.notEqual(push(1).status, 0, 'a first attempt never accepts an existing tag');
+    const again = push(2);
+    assert.equal(again.status, 0, again.stdout + again.stderr);
+    assert.match(again.stdout, /earlier attempt is in place/u);
+    assert.notEqual(push(2, undefined, other).status, 0, 'the tags must be on the released commit');
+    assert.notEqual(push(2, 'lyra-ui@1.0.0 lyra-gen@1.0.0').status, 0, 'a partial set is not our atomic push');
+    assert.equal(git(remote, 'show-ref', '--tags'), tags, 'no tag was moved or added');
+    git(remote, 'tag', 'lyra-3d@1.0.0', commit);
+    git(remote, 'tag', '-a', 'lyra-ide@1.0.0', '-m', 'Release lyra-ide@1.0.0', commit);
+    for (const foreign of ['lyra-3d@1.0.0', 'lyra-ide@1.0.0']) assert.match(push(2, foreign).stdout, /is not the tag this run created/u);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a re-run release job creates only missing GitHub Releases and dispatches only missing publications', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'lyra-release-resume-'));
+  try {
+    const digest = createHash('sha256').update('archive').digest('hex');
+    const tags = ['lyra-ui', 'lyra-map', 'lyra-3d'];
+    for (const name of tags) {
+      mkdirSync(path.join(root, 'release-assets', name), { recursive: true });
+      writeFileSync(path.join(root, 'release-assets', name, 'package.tgz'), 'archive');
+    }
+    // lyra-ui is released and dispatched, lyra-map is an interrupted draft, lyra-3d is missing.
+    writeFileSync(path.join(root, 'gh'), `#!/bin/bash
+case "$1 $2 $3 $*" in
+  'release view lyra-ui@'*isDraft*) echo false ;;
+  'release view lyra-ui@'*assets*) echo "package.tgz sha256:$DIGEST"; echo 'package.sigstore.json sha256:00' ;;
+  'release view lyra-map@'*) echo true ;;
+  'release view '*) exit 1 ;;
+  'run list '*'--branch lyra-ui@'*) echo 1 ;;
+  'run list '*) echo 0 ;;
+  *) echo "$*" >> "$CALLS" ;;
+esac
+`);
+    chmodSync(path.join(root, 'gh'), 0o755);
+    const run = (step, attempt, served = digest) => {
+      const calls = path.join(root, 'calls');
+      writeFileSync(calls, '');
+      const result = spawnSync('bash', ['-c', releaseStep(step)], {
+        encoding: 'utf8',
+        env: {
+          ...process.env, PATH: `${root}:${process.env.PATH}`, CALLS: calls, DIGEST: served, RUNNER_TEMP: root, GITHUB_RUN_ATTEMPT: String(attempt),
+          GITHUB_REPOSITORY: 'example/components', GITHUB_STEP_SUMMARY: path.join(root, 'summary'), BOOTSTRAP: 'false', TOKEN_AUTH_PACKAGE: '',
+          TAGS: tags.map((name) => `${name}@1.0.0`).join(' '),
+        },
+      });
+      const log = readFileSync(calls, 'utf8').split('\n').filter(Boolean)
+        .map((line) => `${/release create|release delete|workflow run/u.exec(line)[0]} ${/lyra-\w+@1\.0\.0/u.exec(line)[0]}`);
+      return { status: result.status, stdout: result.stdout, log };
+    };
+    const createAll = tags.map((name) => `release create ${name}@1.0.0`);
+    assert.deepEqual(run('Create GitHub Releases', 1).log, createAll);
+    assert.deepEqual(run('Create GitHub Releases', 2).log, ['release delete lyra-map@1.0.0', ...createAll.slice(1)]);
+    const wrong = run('Create GitHub Releases', 2, '0'.repeat(64));
+    assert.equal(wrong.status, 1);
+    assert.match(wrong.stdout, /does not hold this run's package\.tgz/u);
+    assert.deepEqual(wrong.log, []);
+    const dispatchAll = tags.map((name) => `workflow run ${name}@1.0.0`);
+    assert.deepEqual(run('Dispatch npm publish for each tag', 1).log, dispatchAll);
+    assert.deepEqual(run('Dispatch npm publish for each tag', 2).log, dispatchAll.slice(1));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

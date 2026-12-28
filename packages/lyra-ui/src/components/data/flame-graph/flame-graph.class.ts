@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -7,7 +7,8 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { SettledAnnouncements } from '../../../internal/settled-announcement.js';
 import { bdi, isolateText } from '../../../internal/bidi.js';
 import { formatChartValue } from '../../../internal/chart-number-format.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { collectionSupport, observeOwnedCollectionWrites } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
@@ -189,7 +190,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   @property({ type: Boolean, reflect: true }) differential = false;
 
   /** Identifier of the zoomed root frame. Unset displays the full root tree. */
-  @property({ attribute: 'focused-id' }) focusedId?: string;
+  @property({ attribute: 'focused-id', converter: optionalStringConverter }) focusedId?: string;
 
   /** Displays the accessible summary table of top visible frames. */
   @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
@@ -210,6 +211,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   private canvasFocused = false;
   private lastPointerCoords?: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
   private pendingHoverLeave = false;
+  private readonly zoomWrites = new VetoWriteGuard();
 
   private readonly announcer = new AnnouncementSinkController(this);
   private readonly settled = new SettledAnnouncements((message) => this.announcer.announcePolite(message));
@@ -262,6 +264,7 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
 
   constructor() {
     super();
+    observeOwnedCollectionWrites(this, 'data', () => markVetoGuardWrite(this.zoomWrites));
     new ThemeWatcher(this, this.onThemeChange);
     new AllocationObserverController(this, {
       onInlineSize: (px) => {
@@ -306,7 +309,14 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
     if (this.hasUpdated) this.scheduleDraw();
   }
 
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    // Lit calls this on every assignment, even when a listener restores the same focus.
+    if (args[0] === 'focusedId' && args.length >= 2) markVetoGuardWrite(this.zoomWrites);
+    super.requestUpdate(...args);
+  }
+
   override disconnectedCallback(): void {
+    markVetoGuardWrite(this.zoomWrites);
     this.paintFrame.cancel();
     this.stopDprWatch?.();
     this.stopDprWatch = undefined;
@@ -340,14 +350,15 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('data') || !Object.is(this.parsedDataRef, this.data)) {
+    const dataChanged = changed.has('data') || !Object.is(this.parsedDataRef, this.data);
+    if (dataChanged) {
       this.parsedDataRef = this.data;
       this.parsedResult = buildFlameTree(this.data);
-      if (this.hoverIndex !== null) {
-        this.hoverIndex = null;
-        this.lastPointerCoords = undefined;
-        this.pendingHoverLeave = true;
-      }
+    }
+    if ((dataChanged || changed.has('focusedId')) && this.hoverIndex !== null) {
+      this.hoverIndex = null;
+      this.lastPointerCoords = undefined;
+      this.pendingHoverLeave = true;
     }
 
     const tree = this.parsedResult.tree;
@@ -532,7 +543,9 @@ export class LyraFlameGraph extends LyraElement<LyraFlameGraphEventMap> {
   private selectAndZoomFrame(tree: FlameTree, frame: FlameFrame): void {
     this.activeIndex = frame.index;
     const detail = toFrameDetail(frame, tree.totalValue);
+    const mark = this.zoomWrites.open();
     this.emit('lr-frame-select', detail);
+    if (!this.isConnected || this.zoomWrites.touchedSince(mark) || this.parsedDataRef !== this.data) return;
 
     const currentFocusIndex = this.zoomView!.focusIndex;
     if (frame.index === tree.rootIndex) {

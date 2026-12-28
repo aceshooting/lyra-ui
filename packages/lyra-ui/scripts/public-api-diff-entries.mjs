@@ -26,7 +26,7 @@ export function normalizeParameterText(parameter) {
   const colon = findTopLevel(value, ':');
   const left = colon === -1 ? value : value.slice(0, colon).trim();
   const right = colon === -1 ? 'unknown' : value.slice(colon + 1).trim();
-  const equals = findTopLevel(right, '=');
+  const equals = findTopLevel(right, '=', true);
   const type = equals === -1 ? right : right.slice(0, equals);
   const rawName = left.replace(/^\.\.\./, '').replace(/[?=].*$/, '').trim();
   return [

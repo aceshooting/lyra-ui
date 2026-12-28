@@ -81,6 +81,11 @@ assert.deepEqual(table.registers, ['lr-empty', 'lr-number-input', 'lr-pagination
 // The conditional states, numeric editor, pager and skeleton rows load on first use.
 assert.deepEqual(table.lazyRegisters, ['lr-empty', 'lr-number-input', 'lr-pagination', 'lr-skeleton', 'lr-spinner']);
 
+const input = entries.find((entry) => entry.tag === 'lr-input');
+for (const key of ['inputLabel', 'clear', 'matchMismatch']) {
+  assert.ok(input.localeKeys.includes(key), `lr-input: localeKeys must include the inherited ${key}`);
+}
+
 assert.ok(entries.find(candidate => candidate.tag === 'lr-date-input')?.lazyRegisters.includes('lr-date-picker'));
 for (const tag of ['lr-date-input', 'lr-date-picker']) {
   const entry = entries.find(candidate => candidate.tag === tag);
@@ -187,8 +192,10 @@ const serverVariants = Object.entries(packageJson.exports).filter(([, target]) =
 assert.ok(serverVariants.length > 0, 'sanity: server variants are published');
 for (const [specifier, { node }] of serverVariants) {
   const variant = readFileSync(join(packageDir, node.replace('./dist/', 'src/').replace(/\.js$/u, '.ts')), 'utf8');
-  assert.ok(allRows.some((entry) => entry.entry === specifier), `${specifier}: the server variant has no row`);
-  assert.match(variant, new RegExp(`^export \\* from '\\.\\.${specifier.slice(1).replaceAll('.', '\\.')}';$`, 'mu'), `${node} registers what ${specifier} registers`);
+  const family = !specifier.endsWith('.js');
+  assert.ok(family || allRows.some((entry) => entry.entry === specifier), `${specifier}: the server variant has no row`);
+  const browserEntry = `${specifier.slice(1)}${family ? '/index.js' : ''}`;
+  assert.match(variant, new RegExp(`^export \\* from '\\.\\.${browserEntry.replaceAll('.', '\\.')}';$`, 'mu'), `${node} registers what ${specifier} registers`);
 }
 assert.deepEqual(
   bridgeEntries.map((entry) => entry.registrationModule).sort(),

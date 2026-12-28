@@ -148,11 +148,11 @@ export const IndependentStateTheme: Story = {
   `,
 };
 
-/** `actionable` **without** `href` makes the whole card activatable: `[part="base"]` becomes
- *  focusable, Enter/Space activate it, and `lr-card-activate` fires. A click that originates in a
- *  slotted control (the Edit button, the Details link) is left to that control — the card
- *  deliberately carries no `role="button"`, so its own buttons and links stay real, focusable
- *  controls rather than an axe `nested-interactive` violation. */
+/** `actionable` **without** `href` makes the whole card activatable: a native
+ *  `<button part="activation-button">` stretched across it takes focus, Enter/Space activate it, and
+ *  `lr-card-activate` fires. A click that originates in a slotted control (the Edit button, the
+ *  Details link) is left to that control. The button does not contain the slotted content, so your
+ *  buttons and links stay real, focusable controls. */
 export const ActivateWithoutHref: Story = {
   name: 'actionable (no href) — lr-card-activate',
   render: () => html`
@@ -452,7 +452,7 @@ export const SelectableTiles: Story = {
     docs: {
       description: {
         story:
-          'A host `aria-pressed` or `aria-current` is forwarded onto whichever native control carries the card\'s activation, the same way `<lr-button>` and `<lr-icon-button>` forward theirs. That is what lets a list of card-shaped tiles announce which one is the active selection.',
+          'A host `aria-pressed` is forwarded to the activation button of a card without `href`, so a list of card-shaped tiles announces which one is selected. On a card with `href` use `aria-current`, which reaches the link.',
       },
     },
   },

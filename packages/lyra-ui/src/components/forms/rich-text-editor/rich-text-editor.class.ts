@@ -531,8 +531,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     if (removed > 0) this.emit('lr-content-filtered', { source: 'value', removed });
   }
 
-  /** Resolves `true` once the editor is editable, or `false` when it failed closed or was
-   *  disconnected first. Reconnecting starts over with a new promise. */
+  /** Resolves `true` once the engine runs, also while `readonly` or `disabled`, or `false` when it
+   *  failed closed or was disconnected first. Reconnecting starts over with a new promise. */
   get editorReady(): Promise<boolean> {
     return this.readyPromise;
   }

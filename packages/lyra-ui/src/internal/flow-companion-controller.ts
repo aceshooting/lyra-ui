@@ -1,4 +1,5 @@
 import { OwnedMutationObserver } from './owned-observer.js';
+import { ownRegistry } from './definition-registry.js';
 import { tag } from './prefix.js';
 
 type RootWithIds = Document | ShadowRoot;
@@ -8,6 +9,8 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
   private observer?: OwnedMutationObserver;
   private generation = 0;
   private _target: T | null = null;
+  /** The definition that is awaited, so that not every change in the root waits for it again. */
+  private awaited?: { registry: CustomElementRegistry; generation: number };
   /** The `for` value the last connect/retarget resolved against; null while disconnected. */
   private resolvedFor: string | null = null;
 
@@ -92,9 +95,12 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
     // present, so child/id observation alone cannot notice its later upgrade; retry explicitly
     // after the owner realm defines the tag and discard stale adoption/disconnect continuations.
     const ownerDocument = this.host.ownerDocument;
-    const registry = ownerDocument.defaultView?.customElements;
+    // The canvas can belong to a scoped registry, which upgrades it on its own.
+    const registry = ownRegistry(candidate);
     if (!registry || registry.get(tag('flow-canvas')) !== undefined) return;
     const generation = this.generation;
+    if (this.awaited?.registry === registry && this.awaited.generation === generation) return;
+    this.awaited = { registry, generation };
     const root = this.root();
     void registry.whenDefined(tag('flow-canvas')).then(() => {
       if (

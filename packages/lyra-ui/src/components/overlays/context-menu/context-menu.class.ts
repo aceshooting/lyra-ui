@@ -19,11 +19,13 @@ import { requiredSizeConverter, type LyraSize } from '../../../internal/variants
 import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
 import type { LyraDropdown } from '../overlay/dropdown.class.js';
 import { styles } from './context-menu.styles.js';
-import { attributeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, getRootNodeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 /** Finger drift, in CSS pixels, a press-and-hold tolerates before it stops counting. */
 const LONG_PRESS_TOLERANCE_PX = 10;
@@ -229,7 +231,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
 
   /** Accessible name of the generated menu. A consumer `<lr-menu>`'s own name wins, then a host
    *  `aria-label`, then this, then the localized "Menu". An empty value behaves like unset. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Stops every gesture from opening the menu and leaves native events alone. Becoming disabled
    *  while open closes the menu.
@@ -267,6 +269,8 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   private anchorRect?: DOMRect;
   private watchCleanup?: () => void;
   private pendingOpen?: OpenRequest;
+  /** The last `showAt()` before the menu surface exists. */
+  private queuedOpen?: OpenRequest;
   private readonly preflight = new ModalOpenRequest();
   private expectingInnerShow = false;
   private silentClose = false;
@@ -286,6 +290,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
    * from a control outside the region. `contextElement` is watched so scrolling it away or
    * removing it closes the menu. While open, the call silently re-anchors the menu with no
    * lifecycle events and keeps the original return target unless a new one is supplied.
+   * Before the first render, the last call takes effect once the menu has rendered.
    * Non-finite coordinates, a disabled instance and a disconnected host are ignored.
    */
   showAt(point: LyraContextMenuPoint, options?: { returnFocusTo?: HTMLElement | undefined }): void {
@@ -322,6 +327,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   /** Closes the menu and resolves after `lr-after-hide`, or once a new open supersedes the close.
    *  Focus returns to the captured target unless `focusTrigger` is `false`. No-op when closed. */
   hide(options?: { focusTrigger?: boolean | undefined }): Promise<void> {
+    this.queuedOpen = undefined;
     this.preflight.coalesce(false);
     return this.shell?.hide(options) ?? Promise.resolve();
   }
@@ -349,14 +355,28 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     this.anchorElement = undefined;
     this.anchorRect = undefined;
     this.pendingOpen = undefined;
+    this.queuedOpen = undefined;
     this.expectingInnerShow = false;
     this.closingForMove = false;
     super.disconnectedCallback();
   }
 
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    if (!this.queuedOpen) return;
+    void this.shell?.updateComplete.then(() => {
+      const request = this.queuedOpen;
+      this.queuedOpen = undefined;
+      if (request) this.requestOpen(request);
+    });
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('disabled') && this.disabled) this.cancelPress();
+    if (changed.has('disabled') && this.disabled) {
+      this.cancelPress();
+      this.queuedOpen = undefined;
+    }
   }
 
   // ---- gesture arbitration -------------------------------------------------------------------
@@ -624,8 +644,12 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
 
   private requestOpen(request: OpenRequest): boolean {
     const shell = this.shell;
-    if (this.disabled || !this.isConnected || this.open || !shell) return false;
+    if (this.disabled || !this.isConnected || this.open) return false;
     request = { ...request, returnFocusTo: request.returnFocusTo ?? this.relatedFocusTarget(request) };
+    if (!shell || this.queuedOpen) {
+      this.queuedOpen = request;
+      return false;
+    }
     this.pendingOpen = request;
     if (this.preflight.coalesce(true)) return false;
     this.preflight.begin(true);
@@ -755,11 +779,6 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const view = ownerDocument.defaultView;
     this.anchorElement = anchor;
     this.anchorRect = anchor.getBoundingClientRect();
-    const roots = new Set<Document | ShadowRoot>([ownerDocument]);
-    for (let current: Element | null = anchor; current; current = composedParentElement(current)) {
-      const root = current.getRootNode();
-      if (isShadowRootNode(root)) roots.add(root);
-    }
     const onScroll = (event: Event): void => {
       const target = event.target;
       const qualifies =
@@ -769,7 +788,19 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     };
     const onResize = (): void => this.checkAnchor(anchor);
     const listen = { capture: true, passive: true } as const;
-    for (const root of roots) root.addEventListener('scroll', onScroll, listen);
+    let roots = new Set<Document | ShadowRoot>();
+    // A scroll event stays inside its shadow root, so each root around the anchor needs a listener.
+    const listenForScroll = (): void => {
+      const next = new Set<Document | ShadowRoot>([ownerDocument]);
+      for (let current: Element | null = anchor; current; current = composedParentElement(current)) {
+        const root = getRootNodeOf(current);
+        if (isShadowRootNode(root)) next.add(root);
+      }
+      for (const root of roots) if (!next.has(root)) root.removeEventListener('scroll', onScroll, listen);
+      for (const root of next) if (!roots.has(root)) root.addEventListener('scroll', onScroll, listen);
+      roots = next;
+    };
+    listenForScroll();
     view?.addEventListener('resize', onResize, { passive: true });
     const visualViewport = view?.visualViewport;
     visualViewport?.addEventListener('resize', onResize, { passive: true });
@@ -779,7 +810,10 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const Observer = view?.MutationObserver;
     const observer = Observer ? new Observer(() => {
       if (!anchor.isConnected) this.checkAnchor(anchor);
-      else observeChain();
+      else {
+        observeChain();
+        listenForScroll();
+      }
     }) : undefined;
     const observeChain = (): void => {
       if (!observer) return;

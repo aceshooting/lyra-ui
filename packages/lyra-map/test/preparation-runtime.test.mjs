@@ -277,6 +277,17 @@ test('signal abortion during listener registration is observed before readiness'
   });
 });
 
+test('the abort listener leaves the signal it was added to when the options change', async () => {
+  await both(async generated => {
+    const caller = new AbortController(), h = harness(generated), options = { signal: caller.signal };
+    const prepared = h.operations.prepareMapFeatures(h.map, input(), options);
+    options.signal = new AbortController().signal;
+    await prepared;
+    assert.equal(getEventListeners(caller.signal, 'abort').length, 0);
+    return h.trace;
+  });
+});
+
 test('transactions preserve thrown values and mark only non-abort Error instances', async () => {
   for (const makeFailure of [() => new Error('failed'), () => new DOMException('cancelled', 'AbortError'),
     () => ({ name: 'Error', message: 'plain' }), () => 'failed', () => null, () => undefined]) {

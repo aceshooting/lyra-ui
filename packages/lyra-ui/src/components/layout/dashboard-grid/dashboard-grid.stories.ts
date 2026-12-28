@@ -179,7 +179,7 @@ export const NarrowShortResizableCustomCells: Story = {
     docs: {
       description: {
         story:
-          "Short consumer-authored cells retain the shared 40px action floor while their resize handles exist, preventing an absolute handle from overlapping the previous cell or stacked gap.",
+          "Short consumer-authored cells retain the shared `--lr-icon-button-size` floor while their resize handles exist, preventing an absolute handle from overlapping the previous cell or stacked gap.",
       },
     },
   },

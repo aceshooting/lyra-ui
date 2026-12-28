@@ -824,10 +824,10 @@ it('preserves an explicit empty host aria-label opt-out while falling back on wh
   expect(names()).to.deep.equal(['', '', '']);
 });
 
-it('paints a distinct pressed background mix on the selected row button', async () => {
+for (const hover of ['', 'rgb(200, 10, 10)']) it(`paints distinct hovered and pressed backgrounds on the selected row button with ${hover || 'no'} hover color`, async () => {
   const el = await mount();
   el.style.setProperty('--lr-chart-3d-selected-bg', 'rgb(10, 40, 120)');
-  el.style.setProperty('--lr-chart-3d-control-hover-bg', 'rgb(200, 10, 10)');
+  if (hover) el.style.setProperty('--lr-chart-3d-control-hover-bg', hover);
   el.style.setProperty('--lr-color-mix-partner', 'rgb(255, 255, 255)');
   el.style.setProperty('--lr-color-mix-hover', '20%');
   el.style.setProperty('--lr-color-mix-active', '50%');
@@ -842,14 +842,13 @@ it('paints a distinct pressed background mix on the selected row button', async 
     await hoverUntilMatched(selected, 'selected row receives hover');
     await waitUntil(() => getComputedStyle(selected).backgroundColor !== resting);
     const hovered = getComputedStyle(selected).backgroundColor;
-    expect(hovered).to.not.equal('rgb(200, 10, 10)');
+    if (hover) expect(hovered).to.equal(hover);
     await sendMouse({ type: 'down', button: 'left' });
     try {
       await waitUntil(() => {
         const active = getComputedStyle(selected).backgroundColor;
         return active !== resting && active !== hovered;
       }, 'selected row receives active background mix');
-      expect(getComputedStyle(selected).backgroundColor).to.not.equal('rgb(200, 10, 10)');
     } finally {
       await sendMouse({ type: 'up', button: 'left' });
     }

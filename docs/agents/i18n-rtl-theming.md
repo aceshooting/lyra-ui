@@ -194,7 +194,7 @@ translations and mirrored RTL layouts reflow without component-specific override
 ### The document token layer — one route into dark mode, resolved at theme scopes
 
 Components (RFC 0002) do not declare the shared `--lr-*` outputs on their own `:host`.
-`src/internal/document-tokens.generated.ts` (generated from `tokens/canonical-tokens.json` by
+`src/internal/document-token-css.generated.ts` (generated from `tokens/canonical-tokens.json` by
 `scripts/generate-design-tokens.mjs`, the same text as `src/styles/tokens-root.css` and the tail of
 `src/theme.css`) declares them once per document on `:root` and re-derives them at the closed list of theme scopes. Mode reaches
 every scope through two inherited private switches (`--_lr-dark-on` / `--_lr-light-on`): each
@@ -210,14 +210,14 @@ Rules when you touch tokens:
   and style-axes tooling read and write, and `verifyRuntimeTokenParity()` /
   `verifyRecordPartition()` keep them equal to canonical data, but no component adopts them. The
   runtime is the generated module: `LyraElement.styles` is `host-tokens.styles.ts` (host-local
-  names plus the preference arms) and the specialist consumers (charts, graphs and similar) adopt
+  names), `host-preference-tokens.ts` adds the preference arms while one of them matches, and the specialist consumers (charts, graphs and similar) adopt
   `specialist-host-tokens.styles.ts`.
 - **Never declare a layer name in a component sheet.** `check:host-token-declarations` (CSS-parser
   based) fails it, apart from the host-local set, the generated preference arms and the listed glass
   re-derivation names. A layer output that reads a component-local token (as `--lr-radius-button`
   reads `--lr-form-control-radius`) must be host-local; the generator's reference guard says so.
 - **Every media-conditioned output arm is emitted both ways**: at the scopes (for application
-  elements) and on every host (so an unlayered application override cannot defeat forced colours,
+  elements) and on every host while the preference is active (so an unlayered application override cannot defeat forced colours,
   increased contrast or reduced motion inside a component). The generator computes each host arm's
   derived set from the dependency graph; do not hand-write one.
 - **A `--lr-theme-*` input the layer consumes only re-derives on a theme scope.** Test fixtures that

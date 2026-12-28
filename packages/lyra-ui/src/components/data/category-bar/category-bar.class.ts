@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -7,7 +7,8 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { chartPaletteColor, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { callerFormatterString } from '../../../internal/caller-format.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -20,7 +21,7 @@ import { styles } from './category-bar.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_categoryBarMarker, LYRA_DEFAULT_categoryBarRange } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -87,7 +88,9 @@ interface ResolvedRange {
  * With `withLabels`, the scale's end value keeps its own space at the inline end: a narrow
  * trailing range's start value is truncated before it rather than painted underneath.
  * `values`, `variants` and `markers` are owned collections: each assignment is detached into a frozen
- * snapshot, so later caller mutation has no effect until a new array is assigned.
+ * snapshot of at most the first 10,000 entries, so later caller mutation has no effect until a new
+ * array is assigned. When values or markers were left out by the limit, the scale is partial:
+ * `[part="limit"]` says so, and a later change of it is announced.
  *
  * @customElement lr-category-bar
  * @csspart base - The labeled group.
@@ -99,6 +102,7 @@ interface ResolvedRange {
  * @csspart range-label - One boundary value, at the start of its range or at the scale's end.
  * @csspart description - The visually hidden text that names the marker's range or lists every range.
  * @csspart empty - The localized no-data text shown when no range has a positive width.
+ * @csspart limit - Notice that values or markers were left out because the input limit was reached.
  * @cssprop [--lr-category-bar-size=var(--lr-size-0-5rem)] - Block size of the bar.
  * @cssprop [--lr-category-bar-marker-color=var(--lr-color-text)] - Color of the marker.
  * @status experimental
@@ -112,6 +116,7 @@ export class LyraCategoryBar extends LyraElement {
     categoryBarMarker: LYRA_DEFAULT_categoryBarMarker,
     categoryBarRange: LYRA_DEFAULT_categoryBarRange,
     chart: LYRA_DEFAULT_chart,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     noData: LYRA_DEFAULT_noData,
   };
@@ -138,8 +143,8 @@ export class LyraCategoryBar extends LyraElement {
   @property({ attribute: false }) markers: readonly LyraCategoryBarMarker[] = [];
 
   /** A value on the bar's scale to point at. Unset or non-finite draws no marker; a programmatic
-   *  blank string, boolean or other non-numeric write is unset too, and a numeric string reads as
-   *  its number. `-0` reads as `0`. */
+   *  blank string, boolean or other non-numeric write draws none either. A numeric string is drawn
+   *  and formatted as its number and `-0` as `0`; the property itself keeps what was written. */
   // numeric-guard-exempt: parseMarkerValue() maps every non-finite or non-numeric value to no marker.
   @property({ converter: blankNumberConverter(undefined) }) marker?: number;
 
@@ -225,6 +230,24 @@ export class LyraCategoryBar extends LyraElement {
     return points;
   }
 
+  private readonly announcements = new AnnouncementSinkController(this);
+
+  private inputLimitMessage(): string {
+    return publicCollectionTruncation(this, 'values') || publicCollectionTruncation(this, 'markers')
+      ? this.localize('chartInputLimit') : '';
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const notice = this.inputLimitMessage();
+    this.announcements.transition('input-limit', notice ? 'limited' : 'ready', notice, 'polite');
+  }
+
   private percent(value: number, total: number): string {
     return `${Math.min(1, Math.max(0, value / total)) * 100}%`;
   }
@@ -254,8 +277,10 @@ export class LyraCategoryBar extends LyraElement {
     const last = ranges[ranges.length - 1];
     const total = last ? last.offset + last.width : 0;
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
+    const message = this.inputLimitMessage();
+    const notice = message ? html`<p part="limit">${message}</p>` : nothing;
     if (!(total > 0) || !Number.isFinite(total) || !Number.isFinite(min + total)) {
-      return html`<div part="base" role="group" aria-label=${name}><p part="empty">${this.localize('noData')}</p></div>`;
+      return html`<div part="base" role="group" aria-label=${name}><p part="empty">${this.localize('noData')}</p>${notice}</div>`;
     }
     const drawn = ranges.filter((range) => range.width > 0);
     // Unset stays unset; only finite numbers and trimmed non-empty numeric strings draw a marker.
@@ -297,6 +322,7 @@ export class LyraCategoryBar extends LyraElement {
           '--_lr-category-marker-color': point.color,
         })}></i><bdi>${point.caption}</bdi></span>`)}
       </div>` : nothing}
+      ${notice}
     </div>`;
   }
 }

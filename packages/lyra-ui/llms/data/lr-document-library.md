@@ -90,7 +90,8 @@ only `unavailableSelected` removes a controlled tag. Facet values are bounded to
 rows to 500 tags and 65,536 display-text UTF-16 units each. Source-row tags render as complete text
 lists rather than one chip per tag. Malformed or oversized replies show a localized error.
 
-Bulk selection still contains up to 10,000 global IDs. The provider resolves them in sequential
+Bulk selection still contains up to 10,000 global IDs. A checkbox that would exceed the limit stays
+unchecked, and a message says so; the selection and the loaded rows stay. The provider resolves them in sequential
 batches of at most 500; only authoritative global lookup absence removes an ID. The header
 checkbox selects or clears the loaded page while preserving off-page selections. Selection
 changes wait for lookup to complete; failures expose `selection-status` and `selection-retry`.

@@ -435,6 +435,29 @@ describe('resize="auto"', () => {
     expect(ta.getBoundingClientRect().height).to.be.greaterThan(initialHeight);
   });
 
+  it('fits a range edit synchronously once and still refits changed rows', async () => {
+    const el = await fixture<LyraTextarea>(html`<lr-textarea resize="auto" rows="1" value="A"></lr-textarea>`);
+    const field = el.shadowRoot!.querySelector('textarea')!;
+    const height = field.getBoundingClientRect().height;
+    let reads = 0;
+    Object.defineProperty(field, 'scrollHeight', {
+      configurable: true,
+      get() {
+        reads++;
+        return Reflect.get(Element.prototype, 'scrollHeight', field) as number;
+      },
+    });
+    el.setRangeText('\nB\nC', 1, 1);
+    expect(field.getBoundingClientRect().height).to.be.greaterThan(height);
+    expect(reads).to.equal(1);
+    await el.updateComplete;
+    expect(reads).to.equal(1);
+    el.setRangeText('D', 0, 1);
+    el.rows = 6;
+    await el.updateComplete;
+    expect(reads).to.equal(3);
+  });
+
   it("grows after a programmatic value assignment", async () => {
     const el = (await fixture(
       html`<lr-textarea resize="auto" rows="1"></lr-textarea>`

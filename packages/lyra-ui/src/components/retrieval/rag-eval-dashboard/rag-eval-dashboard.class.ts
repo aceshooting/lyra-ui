@@ -17,7 +17,7 @@ import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyr
 import { tag } from '../../../internal/prefix.js';
 import { repairControlFocusOnUpdate, type ControlFocusRepairController } from '../../../internal/control-focus-repair.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   firstByRetrievalIdentity,
   isNonBlankIdentity,
@@ -187,7 +187,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   /** Visible dashboard heading and fallback overall-region name. Omitting it falls back to a
    *  localized default; an explicit empty string clears both. A non-empty host `aria-label`
    *  makes the host the sole overall owner; an explicitly empty host label stays empty. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Omits the trend chart that otherwise renders when an active metric and matching runs exist. */
   @property({ type: Boolean, attribute: 'without-chart', reflect: true })
   withoutChart = false;
@@ -206,7 +206,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   private activeMetricCache?: { metrics: readonly LyraRagEvaluationMetric[]; id: string; value: LyraRagEvaluationMetric | undefined };
 
   private get normalizedMetrics(): LyraRagEvaluationMetric[] {
-    if (this.metricsCache?.source !== this.metrics)
+    if (!this.metricsCache || this.metricsCache.source !== this.metrics)
       this.metricsCache = {
         source: this.metrics,
         value: firstByRetrievalIdentity(
@@ -225,7 +225,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
 
   private get normalizedRuns(): LyraRagEvaluationRun[] {
-    if (this.runsCache?.source !== this.runs)
+    if (!this.runsCache || this.runsCache.source !== this.runs)
       this.runsCache = {
         source: this.runs,
         value: firstByRetrievalIdentity(

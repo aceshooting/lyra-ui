@@ -920,3 +920,19 @@ describe("without-announcements", () => {
     expect(liveRegionText("polite")).to.equal("Message complete.");
   });
 });
+
+it('rescues focus from a failure form whose field is named contains', async () => {
+  const el = (await fixture(html`<lr-chat-message status="failed">Hello</lr-chat-message>`)) as LyraChatMessage;
+  const form = document.createElement('form');
+  form.slot = 'failure';
+  form.innerHTML = '<input name="contains" aria-label="Reason"><button type="button">Retry</button>';
+  el.append(form);
+  await el.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve));
+  await el.updateComplete;
+  await focusAfterPointer(form.querySelector('button')!);
+  expect(document.activeElement === form.querySelector('button')).to.equal(true);
+  el.status = 'sending';
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')?.split(' ')[0]).to.equal('bubble');
+});

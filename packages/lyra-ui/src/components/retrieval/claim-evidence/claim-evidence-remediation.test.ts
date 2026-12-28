@@ -85,6 +85,28 @@ it('shows 20 citations of a claim, and all of the selected one, with a note', as
   expect(counts()).to.deep.equal([[30, null], [20, null]]);
 });
 
+it('shows and hides the other citations of a claim that is not selected with a button', async () => {
+  const citations: Citation[] = Array.from({ length: 30 }, (_, index) => ({ id: `c${index}`, sourceId: `s${index}`, label: `C${index}` }));
+  const el = await fixture<LyraClaimEvidence>(html`<lr-claim-evidence .citations=${citations}
+    .claims=${[claim('a', { text: 'Long claim', citationIds: citations.map(({ id }) => id) }), claim('b', { citationIds: ['c0'] })]}></lr-claim-evidence>`);
+  const toggles = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="evidence-toggle"]')];
+  const seen = () => [el.shadowRoot!.querySelector('[part="evidence"]')!.querySelectorAll('lr-citation-badge').length,
+    ...toggles().map((toggle) => [toggle.textContent, toggle.getAttribute('aria-label'), toggle.getAttribute('aria-expanded')])];
+  expect(seen()).to.deep.equal([20, ['Show more', 'Show more: Long claim', 'false']]);
+  await focusByKeyboard(toggles()[0]!);
+  toggles()[0]!.click();
+  await el.updateComplete;
+  expect(seen()).to.deep.equal([30, ['Show less', 'Show less: Long claim', 'true']]);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('evidence-toggle');
+  expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+  toggles()[0]!.click();
+  await el.updateComplete;
+  expect(seen()[0]).to.equal(20);
+  el.selectedClaimId = 'a';
+  await el.updateComplete;
+  expect(seen()).to.deep.equal([30]);
+});
+
 it('shows at most 500 citations of the selected claim, with a note', async () => {
   const citations: Citation[] = Array.from({ length: 505 }, (_, index) => ({ id: `c${index}`, sourceId: `s${index}`, label: `C${index}` }));
   const el = await fixture<LyraClaimEvidence>(html`<lr-claim-evidence selected-claim-id="a" .citations=${citations}

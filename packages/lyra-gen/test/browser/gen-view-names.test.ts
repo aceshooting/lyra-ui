@@ -77,6 +77,17 @@ describe('lr-gen-view names and checks from live values', () => {
     expect(said()).to.not.include('true');
   });
 
+  it('leaves hidden parts out of the text of a live group, and says nothing for a group that is hidden itself', async () => {
+    const said = (): string => [...document.querySelectorAll('[data-lr-live-region="polite"]')].map(region => region.textContent ?? '').join(' ');
+    const group = (id: string, text: string, extra: Partial<LyraGenNode> = {}): LyraGenNode => ({ id, type: 'stack', a11y: { live: 'polite' }, ...extra, children: [{ id: `${id}-entry`, type: 'note', text }, { id: `${id}-secret`, type: 'note', text: `${text} unseen`, a11y: { hidden: true } }] });
+    const children = (text: string): LyraGenNode[] => [group('open', `${text} open`), { id: 'outer', type: 'stack', a11y: { hidden: true }, children: [group('inner', `${text} inner`)] }];
+    const { element } = await mounted(children('Old'), {});
+    const shown = element.document!;
+    element.document = { ...shown, revision: shown.revision + 1, root: { ...shown.root, children: children('New') } };
+    await waitUntil(() => said().includes('New open'), 'group announced', { timeout: 3000 });
+    expect(said()).to.not.match(/unseen|inner/u);
+  });
+
   it('announces the content of a live group when it changes', async () => {
     const said = (): string => [...document.querySelectorAll('[data-lr-live-region="polite"]')].map(region => region.textContent ?? '').join(' ');
     const group = (text: string): LyraGenNode => ({ id: 'group', type: 'stack', a11y: { live: 'polite' }, children: [{ id: 'entry', type: 'note', text }] });

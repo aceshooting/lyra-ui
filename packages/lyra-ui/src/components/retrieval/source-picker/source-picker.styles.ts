@@ -192,6 +192,9 @@ export const styles = css`
       border-color: Highlight;
       color: HighlightText;
     }
+    :host([readonly]) [part="base"] {
+      --_lr-source-picker-readonly-opacity: 1;
+    }
     :host([readonly]) [part="checkbox"] {
       border-color: GrayText;
     }

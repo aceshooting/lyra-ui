@@ -56,3 +56,19 @@ it('applies scalar, array, and changed-column controlled filters while preservin
     expect(element.getState().filters).to.deep.equal(filters);
   }
 });
+
+it('writes the state format and the search text under both names, and lets query win when restored', async () => {
+  const element = await dataGrid(html`<lr-data-grid label="People" page="2" .query=${'Ada'} .columns=${columns} .data=${rows}></lr-data-grid>`);
+  const { formatVersion, query, search } = element.getState();
+  expect([formatVersion, query, search]).to.deep.equal([2, 'Ada', 'Ada']);
+  for (const [state, expected] of [
+    [{ search: 'Grace' }, 'Grace'],
+    [{ search: 'Grace', query: '' }, ''],
+    [{ search: 'Grace', query: 'Linus' }, 'Linus'],
+  ] as const) {
+    element.setState(state);
+    expect(element.query).to.equal(expected);
+  }
+  element.setState({ formatVersion: 1, page: 1 });
+  expect(element.page).to.equal(1);
+});

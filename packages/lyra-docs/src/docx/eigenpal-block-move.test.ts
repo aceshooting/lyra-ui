@@ -28,10 +28,11 @@ test('append retains the final section and original blocks in one native package
   // The canonical story includes a caret paragraph between the final table and section.
   assert.deepEqual(body.children.map(node => node.localName),
     ['p', 'p', 'tbl', 'p', 'sectPr']);
-  assert.deepEqual(move(current, 0, 1, 0), { ok: true, value: null });
-  assert.deepEqual(move(current, 1, 4, 5), { ok: true, value: null });
+  assert.deepEqual(move(current, 0, 1, 0), { ok: true, value: null, before: 0 });
+  assert.deepEqual(move(current, 1, 4, 5), { ok: true, value: null, before: 4 });
   const plan = move(current, 0, 1, 5);
   assert(plan.ok && plan.value);
+  assert.equal(plan.before, 4, 'a preview shows the section last, as the move leaves it');
   const transform = plan.value;
   const trial = store.transact({ kind: 'body' }, transaction => {
     transaction.applyPackage(transform);

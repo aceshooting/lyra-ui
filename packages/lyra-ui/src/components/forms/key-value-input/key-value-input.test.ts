@@ -28,6 +28,95 @@ function createPasteEvent(text: string): ClipboardEvent {
 }
 
 describe('<lr-key-value-input>', () => {
+  it('reserves supplied row ids across replacement, reveal, addition and paste', async () => {
+    const el = await fixture<LyraKeyValueInput>(html`<lr-key-value-input allow-secret></lr-key-value-input>`);
+    el.entries = [
+      { id: 'kv-row-1', key: 'A', value: 'a', secret: true },
+      { key: 'B', value: 'b', secret: true },
+      { id: 'kv-row-2', key: 'C', value: 'c', secret: true },
+      { id: 'kv-row-4', key: 'D', value: 'd' },
+      { id: 'kv-row-6', key: 'E', value: 'e' },
+    ];
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('[part="secret-button"]')!.click();
+    await el.updateComplete;
+    expect([...root.querySelectorAll<HTMLInputElement>('[part="value-input"]')].map(input => input.type))
+      .to.deep.equal(['text', 'password', 'password', 'text', 'text']);
+    expect(el.entries[2]?.id).to.equal('kv-row-2');
+    root.querySelector<HTMLButtonElement>('[part="add-button"]')!.click();
+    await el.updateComplete;
+    root.querySelectorAll('[part="key-input"]')[5]!.dispatchEvent(createPasteEvent('F=f\nG=g'));
+    expect(new Set(el.entries.map(entry => entry.id)).size).to.equal(7);
+  });
+
+  it('round-trips the full entry shape through the maximum row count without cutting form data', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-key-value-input name="settings" max-entries="10000"></lr-key-value-input></form>`);
+    const el = form.querySelector('lr-key-value-input')!;
+    try {
+      el.entries = Array.from({ length: 10_000 }, (_, i) => ({ key: `k${i}`, value: 'x' }));
+      el.entries = el.entries.map(row => ({ ...row, description: 'item', readonly: true }));
+      expect(el.entries.length).to.equal(10_000);
+      expect(String(new FormData(form).get('settings'))).to.include('"k9999":"x"');
+    } finally {
+      // The assignment and submission are synchronous. Avoid rendering thousands of input pairs.
+      el.entries = [];
+    }
+  });
+
+  it('reports a truncated assignment, blocking submission until the entries are replaced', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-key-value-input name="settings"></lr-key-value-input></form>`);
+    const el = form.querySelector('lr-key-value-input')!;
+    el.strings = { envListLimit: 'Kept {count}, omitted {omitted}' };
+    const extra = Array.from({ length: 1_001 }, () => 'x');
+    el.entries = [{ key: 'A', value: '1' }, { key: 'B', value: '2', extra } as LyraKeyValueEntry];
+    await el.updateComplete;
+    expect(form.checkValidity()).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Kept 1, omitted 1');
+    el.entries = [{ key: 'B', value: '2' }];
+    await el.updateComplete;
+    expect(form.checkValidity()).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+  });
+
+  it('accepts the kept entries with the first edit and keeps the note until the entries are replaced or reset', async () => {
+    const entries = [{ key: 'A', value: '1' }, { key: 'B', value: '2', extra: Array.from({ length: 1_001 }, () => 'x') } as LyraKeyValueEntry];
+    const edits: ReadonlyArray<readonly [string, (root: ShadowRoot) => void]> = [
+      ['typing', (root) => {
+        const input = root.querySelector<HTMLInputElement>('[part="value-input"]')!;
+        input.value = '3';
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      }],
+      // Neither changes the submitted value.
+      ['adding a row', (root) => root.querySelector<HTMLButtonElement>('[part="add-button"]')!.click()],
+      ['hiding a value', (root) => root.querySelector<HTMLButtonElement>('[part="secret-button"]')!.click()],
+    ];
+    for (const [name, edit] of edits) {
+      const form = await fixture<HTMLFormElement>(html`<form><lr-key-value-input name="settings" allow-secret .entries=${entries}></lr-key-value-input></form>`);
+      const el = form.querySelector('lr-key-value-input')!;
+      const note = () => el.shadowRoot!.querySelector('[part="limit"]') !== null;
+      const state = () => [form.checkValidity(), note()];
+      expect(state(), `${name}: assigned`).to.deep.equal([false, true]);
+      el.valueFormat = 'env';
+      await el.updateComplete;
+      expect(state(), `${name}: no edit yet`).to.deep.equal([false, true]);
+      edit(el.shadowRoot!);
+      expect(form.checkValidity(), `${name}: at once`).to.equal(true);
+      await el.updateComplete;
+      expect(state(), `${name}: edited`).to.deep.equal([true, true]);
+      form.reset();
+      await el.updateComplete;
+      expect(state(), `${name}: reset to the cut default`).to.deep.equal([false, true]);
+      edit(el.shadowRoot!);
+      el.entries = entries;
+      await el.updateComplete;
+      expect(state(), `${name}: cut again`).to.deep.equal([false, true]);
+      el.value = 'A=1';
+      await el.updateComplete;
+      expect(state(), `${name}: value assigned`).to.deep.equal([true, false]);
+    }
+  });
+
   it('forwards the editing hints to both inputs and leaves them unset by default', async () => {
     const el = await fixture<LyraKeyValueInput>(html`<lr-key-value-input value='{"A":"1"}'></lr-key-value-input>`);
     const hints = () => [...el.shadowRoot!.querySelectorAll('[part="key-input"], [part="value-input"]')]

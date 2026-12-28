@@ -300,6 +300,7 @@ These named interfaces and helper signatures are available to typed integrations
   `DataGridRequest {
     readonly sort: DataGridSortingState;
     readonly filters: readonly DataGridFilter[];
+    readonly query: string;
     readonly search: string;
     readonly page: number;
     readonly pageSize: number;
@@ -339,8 +340,10 @@ These named interfaces and helper signatures are available to typed integrations
   }`
   Import: `@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js`.
   `DataGridState extends DataGridColumnState {
+    readonly formatVersion?: number;
     readonly sort?: DataGridSortingState;
     readonly filters?: readonly DataGridStateFilter[];
+    readonly query?: string;
     readonly search?: string;
     readonly selectedRowKeys?: readonly DataGridKey[];
     readonly expandedRowKeys?: readonly DataGridKey[];

@@ -41,10 +41,16 @@ export const styles: CSSResultGroup = [
     :host {
       display: block;
       min-inline-size: 0;
+    }
+
+    [part='search'] {
       --_lr-picker-search-border-color: var(
         --lr-transfer-list-pane-border-color,
         var(--lr-color-border)
       );
+    }
+
+    [part='search-clear'] {
       --_lr-picker-search-clear-hover-bg: var(
         --lr-transfer-list-search-clear-hover-bg,
         var(--lr-color-brand-quiet)

@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
@@ -216,4 +216,34 @@ describe('lr-accordion-item animating state on adoption', () => {
     expect(item.matches(':state(animating)')).to.equal(false);
     item.remove();
   });
+});
+
+it('never leaves two items open in a single mode when a listener of a close opens one', async () => {
+  const mount = async (mode: string) => {
+    const el = await fixture<HTMLElementTagNameMap['lr-accordion']>(html`<lr-accordion mode=${mode}>
+      ${['a', 'b', 'c'].map(id => html`<lr-accordion-item id=${id} label=${id}>${id}</lr-accordion-item>`)}</lr-accordion>`);
+    const items = [...el.querySelectorAll('lr-accordion-item')];
+    await Promise.all(items.map(item => item.updateComplete));
+    await aTimeout(0);
+    return { el, items: items as [typeof items[0], typeof items[0], typeof items[0]] };
+  };
+  const open = (items: readonly { readonly expanded: boolean; readonly id: string }[]) => items.filter(item => item.expanded).map(item => item.id);
+
+  const { el, items: [a, b, c] } = await mount('multiple');
+  await Promise.all([b.expand(), c.expand()]);
+  el.addEventListener('lr-collapse', () => { void a.expand(); }, { once: true });
+  el.mode = 'single';
+  expect(open([a, b, c])).to.deep.equal(['a', 'b']);
+  expect(el.mode).to.equal('multiple');
+  await el.updateComplete;
+  expect(el.getAttribute('mode')).to.equal('multiple');
+  el.addEventListener('lr-collapse', () => { el.mode = 'multiple'; }, { once: true });
+  el.mode = 'single';
+  expect(el.mode, 'the write of the listener is the newer one').to.equal('multiple');
+
+  const single = await mount('single');
+  await single.items[1].expand();
+  single.el.addEventListener('lr-collapse', () => { void single.items[0].expand(); }, { once: true });
+  void single.items[2].expand();
+  expect(open(single.items).length).to.equal(1);
 });

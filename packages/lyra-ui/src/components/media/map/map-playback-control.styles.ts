@@ -87,10 +87,15 @@ export const mapPlaybackControlStyles = css`
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
-  ${forcedColorsPart("[part='playback-follow-button'][aria-pressed='true']")}
+  ${forcedColorsPart("[part='playback-follow-button'][aria-pressed='true']:where(:not(:disabled))", { insetFocus: true })}
   @media (forced-colors: active) {
-    [part='playback-follow-button'][aria-pressed='true']:focus-visible {
-      ${focusRingInset}
+    [part='playback-follow-button'][aria-pressed='true']:disabled {
+      background: Canvas;
+      color: GrayText;
+      border-color: GrayText;
+      opacity: 1;
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
   ${nativeSelectOption("[part='playback-rate']")}

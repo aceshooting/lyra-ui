@@ -289,7 +289,7 @@ describe('shared accessibility visibility', () => {
     }
     const target = document.createElement('span');
     parent.append(target);
-    Object.defineProperty(target, 'isConnected', { configurable: true, value: true });
+    document.body.append(root);
     const view = root.ownerDocument.defaultView!;
     const original = view.getComputedStyle;
     const originalCheckVisibility = (target as Element & { checkVisibility?: () => boolean }).checkVisibility;
@@ -304,9 +304,12 @@ describe('shared accessibility visibility', () => {
     };
     (target as Element & { checkVisibility?: () => boolean }).checkVisibility = () => true;
     try {
-      expect(isAccessibilityVisible(target, { maxNodes: 64 })).to.equal(false);
-      expect(styleReads).to.be.at.most(64);
+      expect(isAccessibilityVisible(target, { maxNodes: 64, maxDepth: 10_000 })).to.equal(false);
+      expect(styleReads).to.be.within(1, 64);
+      // The same branch is visible with enough work, so only the bound decided above.
+      expect(isAccessibilityVisible(target, { maxNodes: 10_000, maxDepth: 10_000 })).to.equal(true);
     } finally {
+      root.remove();
       view.getComputedStyle = original;
       if (originalCheckVisibility) {
         (target as Element & { checkVisibility?: () => boolean }).checkVisibility = originalCheckVisibility;

@@ -869,6 +869,19 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
     ]);
   });
 
+  it('mutes the icons of a layer added while their category is already hidden', async () => {
+    const el = await interactiveLegendMap([]);
+    const { layers } = stubMaplibreMap(el);
+    el.hiddenCategories = ['home'];
+    await el.updateComplete;
+    el.dataLayers = entry({ point: { ...CATEGORY_POINT, iconField: 'symbol',
+      icons: [{ value: 'home', path: 'M2 12L12 2L22 12V22H2Z' }] } });
+    await el.updateComplete;
+    expect(layers.get(`${dataLayerResourceId(el, 'pins')}-point-icon`)!.paint!['icon-opacity']).to.deep.equal([
+      'match', ['get', 'symbol'], 'home', 0.15, 1,
+    ]);
+  });
+
   it('reads the muted opacity from the cascade and falls back when it is unparseable', async () => {
     const { el } = await connectedMapWithoutMaplibre('--lr-map-hidden-category-opacity: 0.4');
     const { layers } = stubMaplibreMap(el);

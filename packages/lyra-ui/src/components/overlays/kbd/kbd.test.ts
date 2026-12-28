@@ -1,4 +1,4 @@
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-kbd.js';
 import type { LyraKbd } from '../../lr-kbd.js';
 import { shortcutTokenLabel, parseShortcut } from '../../lr-kbd.js';
@@ -500,4 +500,22 @@ it('resumes automatic keycap rendering after removal of the platform override', 
   expect(kbd.platform).to.equal('auto');
   expect(kbd.effectivePlatform).to.equal(automatic);
   expect(kbd.shadowRoot!.textContent).to.equal(keys);
+});
+
+it('shows text that is written into a blank text node in place, and the keys again when it goes', async () => {
+  const el = document.createElement('lr-kbd') as LyraKbd;
+  const text = document.createTextNode(' ');
+  el.keys = 'mod+k';
+  el.platform = 'windows';
+  el.append(text);
+  const root = await fixture<HTMLElement>(html`<div></div>`);
+  root.append(el);
+  await el.updateComplete;
+  const name = (): string | null => el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label');
+  expect(name()).to.not.equal(null);
+  text.data = 'F5';
+  await waitUntil(() => name() === null, 'the own text replaces the keys');
+  expect(el.shadowRoot!.querySelector('slot')!.hidden).to.equal(false);
+  text.data = '';
+  await waitUntil(() => name() !== null, 'the keys are back');
 });

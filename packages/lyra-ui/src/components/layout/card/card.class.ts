@@ -16,10 +16,12 @@ import { verticalOrientationConverter, type LyraOrientation } from '../../../int
 import { appearanceConverter, type LyraAppearance } from '../../../internal/variants.js';
 import { styles } from './card.styles.js';
 import { deferClick } from '../../../internal/deferred-click.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_open } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export interface LyraCardEventMap {
   'lr-card-activate': CustomEvent<null>;
@@ -235,15 +237,15 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
    *  whole-card link (e.g. a wide CTA tile). Slotted controls remain independent actions; clicks
    *  in noninteractive card content retain their native button and modifier keys. Unset (the default) renders a plain
    *  `<div>`. */
-  @property() href?: string | undefined;
+  @property({ converter: optionalStringConverter }) href?: string | undefined;
 
   /** Native anchor target, used only while `href` resolves to a link. Any target forces the
    *  `noopener noreferrer` security floor while preserving safe author `rel` tokens. */
-  @property() target?: string | undefined;
+  @property({ converter: optionalStringConverter }) target?: string | undefined;
 
   /** Author-settable relationship tokens. `opener` is always stripped; whenever `target` is set,
    *  the rendered link force-adds `noopener noreferrer` without discarding other tokens. */
-  @property() rel?: string;
+  @property({ converter: optionalStringConverter }) rel?: string;
 
   private get resolvedRel(): string | undefined {
     return resolveGuardedRel(this.rel, this.target);
@@ -325,6 +327,15 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     return Boolean(selection && !selection.isCollapsed && selection.containsNode(this, true));
   }
 
+  /** Whether a control inside this card owns the event. A nested `actionable` card is one all over:
+   *  a press on its content is not on its button. */
+  private aimsAtNestedControl(event: Event): boolean {
+    if (containsNestedInteractive(event, event.currentTarget)) return true;
+    const path = event.composedPath();
+    return path.slice(0, path.indexOf(event.currentTarget!)).some((node) =>
+      isElementNode(node) && node.localName === this.localName && (node as LyraCard).actionable);
+  }
+
   /**
    * A card is a *container*, so it cannot forbid focusable children the way `<lr-chip>`'s
    * `toggleable` mode does -- which is exactly why `[part='base']` deliberately carries no
@@ -343,16 +354,13 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     // the keyboard path, and this guard is what closes the pointer one.
     if (this.disabled || e.defaultPrevented) return;
     const origin = e.composedPath()[0];
-    // A click on the activation button itself comes from the keyboard or click(), never from a
+    // A click on this card's own activation button comes from the keyboard or click(), never from a
     // pointer drag (the button takes no pointer events), so a text selection does not veto it.
-    if (
-      isElementNode(origin) &&
-      origin.getAttribute('part') === 'activation-button'
-    ) {
+    if (isElementNode(origin) && origin === this.renderRoot.querySelector('[part="activation-button"]')) {
       this.emit('lr-card-activate', null);
       return;
     }
-    if (this.hasSelectionInside() || containsNestedInteractive(e, e.currentTarget)) return;
+    if (this.hasSelectionInside() || this.aimsAtNestedControl(e)) return;
     this.emit('lr-card-activate', null);
   };
 
@@ -363,7 +371,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
   private onLinkedContentPress = (event: PointerEvent): void => {
     if (!event.isTrusted || this.disabled || event.defaultPrevented || this.hasSelectionInside()) return;
     if (!this.usesLinkedPointerCapture(event)) return;
-    if (containsNestedInteractive(event, event.currentTarget)) return;
+    if (this.aimsAtNestedControl(event)) return;
     // A captured pointer releases on the real link, so the browser receives the trusted click
     // or auxclick and applies its own tab/window policy for this gesture.
     const link = this.renderRoot.querySelector<HTMLAnchorElement>('a[part~="base"][href]');
@@ -391,7 +399,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     // Returning BEFORE the stopPropagation() below is deliberate: a disabled card swallows its own
     // navigation proxy, not the consumer's click event.
     if (this.disabled) return;
-    if (e.defaultPrevented || this.hasSelectionInside() || containsNestedInteractive(e, e.currentTarget)) return;
+    if (e.defaultPrevented || this.hasSelectionInside() || this.aimsAtNestedControl(e)) return;
     // Replace the proxy source click with the native anchor click. Without containment, both
     // composed events escape the card and one physical activation looks like two application
     // clicks even though navigation happens only once.

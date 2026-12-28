@@ -193,6 +193,8 @@ export function runNativeScrollbarVerification(
   };
   delete nativeEnvironment.WTR_COVERAGE;
   delete nativeEnvironment.WTR_COVERAGE_REPORT_DIR;
+  // Its row would shift the session boundaries that the timing costs are split at.
+  delete nativeEnvironment.WTR_TIMING_REPORT;
 
   console.log(`Native scrollbar verification: ${NATIVE_SCROLLBAR_TEST_FILE}`);
   const result = spawn(command, args, {

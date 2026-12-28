@@ -128,7 +128,7 @@ export const CanonicalValueNormalization: Story = {
   render: () => html`
     <lr-rubric-form
       label="Canonical value normalization"
-      hint="The supplied score 999 clamps to 5; the unknown category is omitted and remains required."
+      hint="The supplied score 999 clamps to 5; the unknown category is omitted."
       style="max-inline-size: var(--lr-size-28rem)"
       .keys=${keys}
       .value=${{ accuracy: 999, issue: 'not-an-option', undeclared: 'discarded' } as RubricValue}

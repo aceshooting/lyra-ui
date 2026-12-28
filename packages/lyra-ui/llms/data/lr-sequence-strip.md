@@ -148,8 +148,8 @@ categoryId, readonly marker?, readonly label?, readonly disabled? }`;
   then localized `sequenceStripUnnamedCategory` (`"Unnamed category"` in the built-in English
   catalog) when unset — it is not read by `[part="base"]`'s auto-generated `aria-label`, which
   summarizes by category/count only. `disabled` marks the item non-actionable:
-  `aria-disabled="true"` replaces the selected/active affordances of the cell that represents it,
-  activating it (click or Enter/Space) emits nothing, and roving Left/Right/Home/End navigation —
+  the cell that represents it gets `aria-disabled="true"` and no hover or press styling, but still
+  shows the selection while `selectedIndex` points at it. Activating it (click or Enter/Space) emits nothing, and roving Left/Right/Home/End navigation —
   including the default resting tab stop — steps past it. Above the 200-cell cap, a range cell's
   disabled state follows its own activated item, the range's first. Omitted or `false` renders the
   item normally

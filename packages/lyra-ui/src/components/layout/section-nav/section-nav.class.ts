@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { attributeOf, closestOf, getRootNodeOf, matchesOf, parentElementOf, querySelectorAllOf, querySelectorOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, closestOf, getRootNodeOf, hasAttributeOf, matchesOf, parentElementOf, querySelectorAllOf, querySelectorOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -79,6 +79,9 @@ export class LyraSectionNav extends LyraElement {
   private readonly contentObserver = new OwnedMutationObserver(this, (records) => {
     if (records.some(record => !this.isOwnIdWrite(record))) this.collect();
   });
+  /** An ancestor of the container can become hidden or inert, or stop being so. */
+  private readonly visibilityObserver = new OwnedMutationObserver(this, () => this.syncVisibility());
+  private containerHidden = false;
   private readonly resize = new OwnedResizeObserver(this, () => this.scheduleMeasure());
   private readonly frame = new OwnedFrame(this);
   private readonly focusLease = leaseTabIndex();
@@ -86,7 +89,10 @@ export class LyraSectionNav extends LyraElement {
   private readonly startTracking = (): void => {
     if (!this.isConnected) return;
     this.stopIdentity?.();
-    this.stopIdentity = observeOverlayAnchorIdentity(this, () => this.bindContainer());
+    this.stopIdentity = observeOverlayAnchorIdentity(this, () => {
+      // The same container can have moved into or out of a hidden subtree.
+      if (!this.bindContainer()) this.syncVisibility();
+    });
     if (!this.bindContainer()) this.collect();
   };
 
@@ -129,6 +135,7 @@ export class LyraSectionNav extends LyraElement {
     this.listeners?.abort();
     this.listeners = undefined;
     this.contentObserver.clear();
+    this.visibilityObserver.clear();
     this.resize.clear();
     this.frame.cancel();
     this.focusLease.release();
@@ -146,7 +153,10 @@ export class LyraSectionNav extends LyraElement {
       const options = { capture: true, passive: true, signal: this.listeners.signal };
       view.addEventListener('scroll', this.onScroll, options);
       view.addEventListener('resize', this.scheduleMeasure, options);
-      next.getRootNode().addEventListener('scroll', this.onScroll, options);
+      // Read past the names of a form's controls, which can hide any of its own members.
+      const root = getRootNodeOf(next);
+      root.addEventListener('scroll', this.onScroll, options);
+      this.visibilityObserver.observe(root, { subtree: true, attributes: true, attributeFilter: ['hidden', 'inert'] });
       this.resize.observe(next);
       this.observeContainerContent();
     }
@@ -157,6 +167,10 @@ export class LyraSectionNav extends LyraElement {
   /** The selector as a string: an untyped non-string write matches nothing instead of throwing. */
   private effectiveSelector(): string {
     return typeof this.selector === 'string' ? this.selector : '';
+  }
+
+  private syncVisibility(): void {
+    if (this.container && !!closestOf(this.container, '[hidden],[inert]') !== this.containerHidden) this.collect();
   }
 
   /** Watches the container for the structure, labels and attributes the current selector reads. */
@@ -180,7 +194,7 @@ export class LyraSectionNav extends LyraElement {
 
   private isOwnIdWrite(record: MutationRecord): boolean {
     return record.type === 'attributes' && record.attributeName === 'id' &&
-      isElementNode(record.target) && this.generatedIds.get(record.target) === record.target.id;
+      isElementNode(record.target) && this.generatedIds.get(record.target) === attributeOf(record.target, 'id');
   }
 
   /** Only a scroll that can move the sections -- the document, the container or one of its
@@ -196,6 +210,7 @@ export class LyraSectionNav extends LyraElement {
     const links: SectionLink[] = [];
     const scope = this.container;
     if (scope) {
+      this.containerHidden = !!closestOf(scope, '[hidden],[inert]');
       let matches: NodeListOf<HTMLElement> | undefined;
       try { matches = querySelectorAllOf(scope, this.effectiveSelector()) as NodeListOf<HTMLElement>; } catch { /* Invalid selectors match nothing. */ }
       const root = getRootNodeOf(scope) as Document | ShadowRoot;
@@ -205,13 +220,14 @@ export class LyraSectionNav extends LyraElement {
         const heading = matchesOf(target, headings) ? target : querySelectorOf(summary ?? target, headings) ?? summary;
         const label = attributeOf(target, 'aria-label')?.trim() || heading?.textContent?.trim();
         if (!label) continue;
-        if (!target.id) {
-          let id = nextId('section');
+        let id = attributeOf(target, 'id');
+        if (!id) {
+          id = nextId('section');
           while (root.getElementById(id)) id = nextId('section');
           this.generatedIds.set(target, id);
-          target.id = id;
+          Element.prototype.setAttribute.call(target, 'id', id);
         }
-        if (root.getElementById(target.id) === target) links.push({ target, label, id: target.id });
+        if (root.getElementById(id) === target) links.push({ target, label, id });
       }
     }
     if (!this.isConnected) return;
@@ -234,7 +250,7 @@ export class LyraSectionNav extends LyraElement {
     const scope = this.container;
     let active: HTMLElement | undefined;
     if (scope) {
-      const bounds = scope.getBoundingClientRect();
+      const bounds = Element.prototype.getBoundingClientRect.call(scope);
       let top = Math.max(0, bounds.top);
       const bottom = Math.min(this.ownerDocument.documentElement.clientHeight, bounds.bottom);
       // Only a bar over the container occludes its sections: a sticky navigation beside it (in a
@@ -245,7 +261,7 @@ export class LyraSectionNav extends LyraElement {
       if (overlapsInline && bar.top <= top + this.stickyInset() + 1 && bar.bottom > top) top = bar.bottom;
       const readingLine = top + (bottom - top) / 4;
       for (const { target } of this.links) {
-        const rect = target.getBoundingClientRect();
+        const rect = Element.prototype.getBoundingClientRect.call(target);
         if (rect.height <= 0 || rect.bottom <= top || rect.top >= bottom || top >= bottom) continue;
         if (!active || rect.top <= readingLine) active = target;
       }
@@ -263,7 +279,7 @@ export class LyraSectionNav extends LyraElement {
   private jump(event: MouseEvent, target: HTMLElement): void {
     if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    if (!this.container?.contains(target)) return;
+    if (!this.container || !composedContains(this.container, target)) return;
     if (!this.withoutOpenDetails) {
       for (let details = closestOf(target, 'details'); details;) {
         (details as HTMLDetailsElement).open = true;
@@ -272,7 +288,7 @@ export class LyraSectionNav extends LyraElement {
       }
     }
     this.focusLease.release();
-    if (!target.hasAttribute('tabindex') && target.tabIndex < 0) this.focusLease.set(target, -1);
+    if (!hasAttributeOf(target, 'tabindex') && target.tabIndex < 0) this.focusLease.set(target, -1);
     target.focus({ preventScroll: true });
     target.scrollIntoView({ behavior: motionScrollBehavior(this), block: 'start' });
     this.scheduleMeasure();

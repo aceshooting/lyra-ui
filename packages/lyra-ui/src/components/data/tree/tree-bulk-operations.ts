@@ -77,6 +77,9 @@ function emitTreeBulkToggle(host: TreeBulkHost, expanded: boolean, changed: Read
   }
 }
 
+/** The call that each tree follows; a newer one ends the older. */
+const latestReveal = /* @__PURE__ */ new WeakMap<HTMLElement, symbol>();
+
 /** Opens the ancestors of data node `id`, scrolls its row into view, and focuses it. */
 export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promise<boolean> {
   if (host.treeSource !== undefined) return host.revealSourceKey(id);
@@ -102,9 +105,20 @@ export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promis
     });
     if (!find(data)) return false;
   }
-  const keepsFocus = captureFocusContinuity(host.element);
+  const call = Symbol();
+  latestReveal.set(host.element, call);
+  host.window?.cancelFocus();
+  const unmoved = captureFocusContinuity(host.element);
+  const originId = host.deepFocusedNode()?.nodeId;
+  // New data can replace the focused row's item, or take the row out and focus another one. Any other
+  // row that has focus by now was chosen after this call.
+  const keepsFocus = (): boolean => unmoved() || (originId !== undefined && (
+    host.deepFocusedNode()?.nodeId === originId ||
+    (!host[TREE_ATTACHED_ITEM](originId) && composedContains(host.element, activeFocusFromHost(host.element)))));
   await host.updateComplete;
   const current = (): boolean =>
+    latestReveal.get(host.element) === call &&
+    keepsFocus() &&
     host.element.isConnected &&
     host.element.ownerDocument === owner &&
     host.treeSource === undefined &&
@@ -119,7 +133,7 @@ export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promis
     branch.expand();
     await host.updateComplete;
   }
-  if (!current() || !(keepsFocus() || composedContains(host.element, activeFocusFromHost(host.element)))) return false;
+  if (!current()) return false;
   const target = host.window
     ? host.window.getNavigable(id)
     : host.visibleNodes().find((node) => node.nodeId === id);

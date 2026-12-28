@@ -528,7 +528,7 @@ export function parsePeersMarkdown(markdown, allowedOptionalPeers, enhancementPe
   return result;
 }
 
-function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = process.cwd(), metadataPath } = {}) {
+function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = process.cwd(), metadataPath, checkImports, checkPeers } = {}) {
   const manifest =
     readJsonIfExists(join(packageRoot, 'custom-elements.slim.json')) ??
     readJsonIfExists(join(packageRoot, 'custom-elements.json'));
@@ -544,7 +544,7 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
   const metadata = readJsonIfExists(metadataFile);
   if (metadata) addMetadataDeprecations(metadata, elements, { override: Boolean(metadataPath) });
 
-  const registrations = readJsonIfExists(join(packageRoot, 'registrations.json'));
+  const registrations = checkImports ? readJsonIfExists(join(packageRoot, 'registrations.json')) : undefined;
   const specifierRegisters = new Map();
   for (const row of [...(registrations?.entries ?? []), ...(registrations?.integrations ?? [])]) {
     if (typeof row.entry !== 'string' || !Array.isArray(row.registers)) continue;
@@ -558,7 +558,7 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
   }
 
   const pkg = readJsonIfExists(join(packageRoot, 'package.json'));
-  for (const specifier of Object.keys(pkg?.exports ?? {})) {
+  for (const specifier of checkImports ? Object.keys(pkg?.exports ?? {}) : []) {
     const family = /^\.\/components\/([a-z][a-z-]*)$/u.exec(specifier)?.[1];
     if (!family) continue;
     // A family entry registers what its barrel imports or re-exports, which is not every tag of the directory.
@@ -581,7 +581,7 @@ function loadUsageCatalog({ packageRoot = resolveLyraPackageRoot(), cwd = proces
   }
 
   const peersMarkdownPath = join(packageRoot, 'llms', 'peers.md');
-  const peersMarkdown = existsSync(peersMarkdownPath) ? readFileSync(peersMarkdownPath, 'utf8') : null;
+  const peersMarkdown = checkPeers && existsSync(peersMarkdownPath) ? readFileSync(peersMarkdownPath, 'utf8') : null;
   const tagPeers = peersMarkdown
     ? parsePeersMarkdown(peersMarkdown, optionalPeers, OPTIONAL_PEER_ENHANCEMENTS)
     : new Map();
@@ -1188,7 +1188,7 @@ export function checkUsage(targets, options = {}) {
     packageJsonPath,
   } = options;
 
-  const catalog = loadUsageCatalog({ packageRoot, cwd, metadataPath });
+  const catalog = loadUsageCatalog({ packageRoot, cwd, metadataPath, checkImports, checkPeers });
   const files = collectConsumerSourceFiles(targets.length ? targets : [cwd], USAGE_EXTENSIONS, cwd);
   const candidates = [];
   const advisories = [];
@@ -1278,11 +1278,11 @@ export function checkUsage(targets, options = {}) {
         if (!name.startsWith('lr-') || element.events.has(name)) return;
         // Events bubble, so a listener can wait for an element inside this one.
         const firedElsewhere = catalog.eventNames.has(name);
-        if (firedElsewhere && range && occurrences.some(({ tag, start }) =>
-          start >= range[0] && start < range[1] && catalog.elements.get(tag)?.events.has(name))) return;
         const formerOwners = catalog.removedNames.formerOwnersOf(name);
         const wasOwn = formerOwners.includes(occurrence.tag);
         if (firedElsewhere && !wasOwn) return;
+        if (firedElsewhere && range && occurrences.some(({ tag, start }) =>
+          start >= range[0] && start < range[1] && catalog.elements.get(tag)?.events.has(name))) return;
         if (range && (firedElsewhere || !formerOwners.length) && hasOpaqueContent(content, range, (tag) => catalog.elements.has(tag))) return;
         const replacements = new Set((wasOwn ? [occurrence.tag] : formerOwners).map((tag) =>
           catalog.removedNames.describe(tag, 'event', name, (candidate) => catalog.elements.get(tag)?.events.has(candidate))));

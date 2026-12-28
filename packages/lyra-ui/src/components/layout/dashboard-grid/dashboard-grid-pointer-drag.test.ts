@@ -1,6 +1,7 @@
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-dashboard-grid.js';
 import type { LyraDashboardGrid } from '../../lr-dashboard-grid.js';
 import type { LyraDashboardCell } from './layout.js';
@@ -997,4 +998,18 @@ describe("pointer drag", () => {
     expect(wrapper.hasAttribute("data-collision")).to.be.false;
     expect(collisionDetail!.accepted).to.be.true;
   });
+});
+
+it('keeps the collision outline on a cell under the pointer', async () => {
+  const el = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid cells-draggable .layout=${[{ cellId: 'a', x: 0, y: 0, w: 1, h: 1 }]}
+    style="--lr-dashboard-grid-collision-outline-color: rgb(1, 2, 3)"></lr-dashboard-grid>`);
+  const cell = el.shadowRoot!.querySelector<HTMLElement>('[data-cell-id="a"]')!;
+  expect(cell.hasAttribute('data-draggable')).to.equal(true);
+  cell.setAttribute('data-collision', '');
+  try {
+    await hoverUntilMatched(cell, 'the cell was never hovered');
+    expect(getComputedStyle(cell).outlineColor).to.equal('rgb(1, 2, 3)');
+  } finally {
+    await resetMouse();
+  }
 });

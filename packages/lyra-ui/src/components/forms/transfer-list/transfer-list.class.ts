@@ -55,6 +55,7 @@ import {
   DEFAULT_VIEWPORT_HEIGHT,
   EMPTY_TRANSFER_CATALOG,
   EMPTY_TRANSFER_VALUES,
+  TRANSFER_LIST_MAX_VALUES,
   VIRTUAL_ROW_HEIGHT,
   applyRangeSelection,
   canReorderSelectedValues,
@@ -486,16 +487,10 @@ export class LyraTransferList extends FormAssociated(
   }
 
   override formResetCallback(): void {
-    this._availableQuery = '';
-    this._selectedQuery = '';
+    this.setPaneQuery('available', '');
+    this.setPaneQuery('selected', '');
     this._availableChecked = EMPTY_CHECKED_SET;
     this._selectedChecked = EMPTY_CHECKED_SET;
-    this._availableActiveIndex = 0;
-    this._selectedActiveIndex = 0;
-    this._availableAnchorIndex = -1;
-    this._selectedAnchorIndex = -1;
-    this._availableScrollTop = 0;
-    this._selectedScrollTop = 0;
     super.formResetCallback();
   }
 
@@ -531,6 +526,10 @@ export class LyraTransferList extends FormAssociated(
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('searchable') && !this.searchable) {
+      if (this._availableQuery) this.setPaneQuery('available', '');
+      if (this._selectedQuery) this.setPaneQuery('selected', '');
+    }
     if (changed.has('value') || changed.has('items')) {
       this._availableChecked = this.pruneChecked(this._availableChecked, 'available');
       this._selectedChecked = this.pruneChecked(this._selectedChecked, 'selected');
@@ -740,7 +739,7 @@ export class LyraTransferList extends FormAssociated(
   private viewportElementFor(pane: TransferPaneId): HTMLElement | null {
     const paneSelector =
       pane === 'available' ? '[part~="available-pane"]' : '[part~="selected-pane"]';
-    return this.renderRoot.querySelector<HTMLElement>(`${paneSelector} [part="list-viewport"]`);
+    return this.renderRoot?.querySelector<HTMLElement>(`${paneSelector} [part="list-viewport"]`) ?? null;
   }
 
   private formatPaneCount(checkedCount: number, totalCount: number): string {
@@ -774,6 +773,13 @@ export class LyraTransferList extends FormAssociated(
     this.emit('lr-change', valueDetail);
   }
 
+  private capacityMessage(): string {
+    return this.localize('toolParamMaxItems', undefined, {
+      count: this.formatLocaleNumber(TRANSFER_LIST_MAX_VALUES),
+      pluralCount: TRANSFER_LIST_MAX_VALUES,
+    });
+  }
+
   private announceTransfer(count: number, direction: LyraTransferDirection): void {
     const target = this.paneHeading(direction === 'to-selected' ? 'selected' : 'available');
     const message = this.localize('transferListMoved', undefined, {
@@ -788,6 +794,12 @@ export class LyraTransferList extends FormAssociated(
     if (this.isInteractionBlocked() || valuesToMove.length === 0) return;
     const { value: nextValue, moved } = transferValues(this.value, valuesToMove, direction);
 
+    if (!moved.length) {
+      if (direction === 'to-selected' && this.value.length >= TRANSFER_LIST_MAX_VALUES) {
+        this.announcer.announcePolite(this.capacityMessage());
+      }
+      return;
+    }
     const movedSet = new Set(moved);
     if (direction === 'to-selected') {
       const remaining = new Set<string>();
@@ -912,14 +924,17 @@ export class LyraTransferList extends FormAssociated(
   private handleSearchInput(pane: TransferPaneId, event: Event): void {
     event.stopPropagation();
     if (isLiveDisabled(this)) return;
-    const input = event.target as HTMLInputElement;
+    this.setPaneQuery(pane, (event.target as HTMLInputElement).value);
+  }
+
+  private setPaneQuery(pane: TransferPaneId, query: string): void {
     if (pane === 'available') {
-      this._availableQuery = input.value;
+      this._availableQuery = query;
       this._availableActiveIndex = 0;
       this._availableAnchorIndex = -1;
       this._availableScrollTop = 0;
     } else {
-      this._selectedQuery = input.value;
+      this._selectedQuery = query;
       this._selectedActiveIndex = 0;
       this._selectedAnchorIndex = -1;
       this._selectedScrollTop = 0;
@@ -931,17 +946,7 @@ export class LyraTransferList extends FormAssociated(
   private handleSearchClear(pane: TransferPaneId, event: Event): void {
     event.stopPropagation();
     if (isLiveDisabled(this)) return;
-    if (pane === 'available') {
-      this._availableQuery = '';
-      this._availableActiveIndex = 0;
-      this._availableAnchorIndex = -1;
-      this._availableScrollTop = 0;
-    } else {
-      this._selectedQuery = '';
-      this._selectedActiveIndex = 0;
-      this._selectedAnchorIndex = -1;
-      this._selectedScrollTop = 0;
-    }
+    this.setPaneQuery(pane, '');
     const paneSelector = pane === 'available' ? '[part~="available-pane"]' : '[part~="selected-pane"]';
     this.renderRoot.querySelector<HTMLInputElement>(`${paneSelector} [part="search-input"]`)?.focus();
   }
@@ -1201,6 +1206,8 @@ export class LyraTransferList extends FormAssociated(
     const requiredTextId = describesUnexposedRequired(requiredCue, errorText)
       ? `${this.idPrefix}-required`
       : '';
+    const full = this.value.length >= TRANSFER_LIST_MAX_VALUES;
+    const capacityId = full ? `${this.idPrefix}-capacity` : '';
     const supporting = formControlSupportingState({
       errorTextSlot: true,
       presence: this.slotPresence,
@@ -1208,7 +1215,7 @@ export class LyraTransferList extends FormAssociated(
       hint: hintText,
       errorText,
       helpTextSlot: false,
-      extraDescribedBy: [requiredTextId],
+      extraDescribedBy: [requiredTextId, capacityId],
     });
     this.localDescriptionIds = supporting.describedBy ?? '';
     const describedBy = supporting.describedBy;
@@ -1329,8 +1336,8 @@ export class LyraTransferList extends FormAssociated(
           moveAllLeftLabel: this.localize('transferListMoveAll', undefined, {
             target: availableHeading,
           }),
-          canMoveSelectedRight: !blocked && availSelectAll.checkedCount > 0,
-          canMoveAllRight: !blocked && availSelectAll.enabledCount > 0,
+          canMoveSelectedRight: !blocked && !full && availSelectAll.checkedCount > 0,
+          canMoveAllRight: !blocked && !full && availSelectAll.enabledCount > 0,
           canMoveSelectedLeft: !blocked && selSelectAll.checkedCount > 0,
           canMoveAllLeft: !blocked && selSelectAll.enabledCount > 0,
           onMoveSelectedRight: this.handleMoveSelectedRight,
@@ -1388,6 +1395,7 @@ export class LyraTransferList extends FormAssociated(
           onMoveDown: () => this.performReorder('down'),
         })}
       </div>
+      ${full ? html`<div id=${capacityId}>${this.capacityMessage()}</div>` : nothing}
       ${renderFormControlHintError({
         errorTextSlot: !this.slotPresence.hasResolved('error'),
         idPrefix: this.idPrefix,

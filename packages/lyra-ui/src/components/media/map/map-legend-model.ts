@@ -108,8 +108,6 @@ export function normalizeMapLegend(value: unknown): NormalizedMapLegend {
       const labelLimit = Math.min(MAP_LEGEND_LABEL_LIMIT, remaining);
       const label = boundedLegendText(rawLabel, labelLimit);
       if (!label.trim()) continue;
-      if (rawLabel.length > labelLimit) truncatedLabelCount++;
-      labelCharacters += label.length;
       const rawValue = field('value');
       const trimmedValue = typeof rawValue === 'string' ? rawValue.trim() : '';
       const value = trimmedValue ? trimmedValue.slice(0, MAP_LEGEND_VALUE_LIMIT) : undefined;
@@ -132,6 +130,8 @@ export function normalizeMapLegend(value: unknown): NormalizedMapLegend {
         ...(group ? { group } : {}),
         ...(icon ? { icon } : {}),
       }));
+      if (rawLabel.length > labelLimit) truncatedLabelCount++;
+      labelCharacters += label.length;
     } catch {
       // A hostile record is omitted without preventing later valid entries from rendering.
     }

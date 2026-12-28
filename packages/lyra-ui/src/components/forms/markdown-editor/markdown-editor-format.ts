@@ -97,6 +97,19 @@ function formatCode(value: string, start: number, end: number): MarkdownEdit {
   if (run === 0) return toggleInline(value, start, end, '`');
   const fence = '`'.repeat(run + 1);
   const pad = selected.startsWith('`') || selected.endsWith('`') ? ' ' : '';
+  // The selection sits just inside such a fence: remove it.
+  if (value.slice(start - pad.length, start) === pad && value.slice(end, end + pad.length) === pad) {
+    const outerStart = start - pad.length;
+    const outerEnd = end + pad.length;
+    let open = 0;
+    while (value[outerStart - open - 1] === '`') open += 1;
+    let close = 0;
+    while (value[outerEnd + close] === '`') close += 1;
+    if (open > run && open === close) {
+      const from = outerStart - open;
+      return { from, to: outerEnd + close, text: selected, selectionStart: from, selectionEnd: from + selected.length };
+    }
+  }
   const text = `${fence}${pad}${selected}${pad}${fence}`;
   const innerStart = start + fence.length + pad.length;
   return { from: start, to: end, text, selectionStart: innerStart, selectionEnd: innerStart + selected.length };
@@ -123,7 +136,8 @@ function formatLink(value: string, start: number, end: number): MarkdownEdit {
 }
 
 function lineBounds(value: string, start: number, end: number): [number, number] {
-  const from = value.lastIndexOf('\n', start - 1) + 1;
+  // `lastIndexOf` reads a negative position as 0.
+  const from = start === 0 ? 0 : value.lastIndexOf('\n', start - 1) + 1;
   // A selection ending at the start of a line does not include that line.
   const effectiveEnd = end > start && value[end - 1] === '\n' ? end - 1 : end;
   const next = value.indexOf('\n', effectiveEnd);
@@ -145,7 +159,8 @@ function formatLines(
   const blank = (line: string): boolean => line.trim() === '';
   // List items indented deeper than the selection's outermost lines are nested; they keep their own
   // markers and indentation either way.
-  const outer = Math.min(...lines.filter(line => !blank(line)).map(indent));
+  let outer = Infinity;
+  if (list) for (const line of lines) if (!blank(line)) outer = Math.min(outer, indent(line));
   const nested = (line: string): boolean => list && !blank(line) && indent(line) > outer;
   const content = lines.filter(line => !blank(line) && !nested(line));
   const remove = content.length > 0 && content.every(line => pattern.test(line));

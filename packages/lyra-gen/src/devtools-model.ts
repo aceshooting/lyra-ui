@@ -113,18 +113,19 @@ export interface DevtoolsEventEntry extends DevtoolsEventInput {
 }
 
 export const DEVTOOLS_EVENT_CAPACITY = 200;
+/** The most events a log keeps, whatever capacity it is given. */
+const MAX_EVENT_CAPACITY = 100_000;
 
 /** Fixed-capacity ring buffer; the oldest entry is evicted once it is full. */
 export class DevtoolsEventLog {
   readonly capacity: number;
-  private readonly buffer: (DevtoolsEventEntry | undefined)[];
+  private readonly buffer: DevtoolsEventEntry[] = [];
   private start = 0;
   private count = 0;
   private sequence = 0;
 
   constructor(capacity: number = DEVTOOLS_EVENT_CAPACITY) {
-    this.capacity = Number.isFinite(capacity) && capacity >= 1 ? Math.floor(capacity) : DEVTOOLS_EVENT_CAPACITY;
-    this.buffer = new Array<DevtoolsEventEntry | undefined>(this.capacity);
+    this.capacity = Number.isFinite(capacity) && capacity >= 1 ? Math.min(MAX_EVENT_CAPACITY, Math.floor(capacity)) : DEVTOOLS_EVENT_CAPACITY;
   }
 
   get size(): number { return this.count; }
@@ -149,7 +150,7 @@ export class DevtoolsEventLog {
   }
 
   clear(): void {
-    this.buffer.fill(undefined);
+    this.buffer.length = 0;
     this.start = 0;
     this.count = 0;
   }

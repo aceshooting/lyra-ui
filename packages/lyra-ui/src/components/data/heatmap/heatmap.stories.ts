@@ -708,7 +708,7 @@ export const ReadableDenseRows: Story = {
     <div style="inline-size: min(100%, 94rem); overflow: auto">
       <lr-heatmap
         fit-to-width row-height="28" col-label-interval="12"
-        row-label-width="auto" col-label-height="auto" col-label-rotation="-45"
+        row-label-width="auto" col-label-height="auto" col-label-rotation="45"
         .data=${{
           kind: 'matrix',
           rowLabels: Array.from({ length: 20 }, (_, row) => `Series ${row + 1}`),

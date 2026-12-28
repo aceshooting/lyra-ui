@@ -405,6 +405,83 @@ try {
   }, otherOrigin);
   assert.deepEqual(foreign, { answers: [null, [], []], observed: [] }, `${engine}: a frame of another origin leaves the page alone`);
 
+  // The page itself and a frame: what ends a watch, and what leaves it alone.
+  const control = await open('/manual.html');
+  const ends = await control.tab.evaluate(async (other) => {
+    const { discover, start, stop } = await import('/lyra-ui.loader.js');
+    const { frameOf, add, message } = window;
+    const until = async (test) => { for (let turn = 0; turn < 200 && !test(); turn++) await new Promise((resolve) => setTimeout(resolve, 50)); return Boolean(test()); };
+    // wait-reason: a watch that should have ended needs time to act wrongly.
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 500));
+    const put = (doc, name) => doc.body.appendChild(doc.createElement(name));
+    const root = document.documentElement;
+    const copy = put(document, 'lr-copy-button');
+    const translated = (text) => copy.shadowRoot.innerHTML.includes(text);
+    const seen = {};
+
+    await start(document);
+    const foreign = await frameOf({ src: `${other}/blank.html` });
+    seen.foreign = await start(foreign.contentDocument);
+    const badge = put(document, 'lr-badge');
+    root.lang = 'fr';
+    seen.keptByNull = [await until(() => badge.shadowRoot), await until(() => translated('Copier'))];
+    stop();
+
+    seen.refused = (await message(start(document, { optionalPeers: [''] }))).startsWith('resolved');
+    root.lang = 'es';
+    await pause();
+    seen.localeAfterRefusal = translated('Copiar');
+
+    const frame = await frameOf({ src: '/blank.html' });
+    for (const doc of [document, frame.contentDocument]) {
+      const name = doc === document ? 'page' : 'frame';
+      const first = put(doc, 'lr-tag');
+      doc.addEventListener('lr-autoload-preload', () => stop(), { once: true });
+      await start(doc, { events: true });
+      const late = put(doc, 'lr-card');
+      doc.documentElement.lang = 'de';
+      await pause();
+      seen[`stoppedIn_${name}`] = [Boolean(first.shadowRoot), Boolean(late.shadowRoot), translated('Kopieren')];
+    }
+
+    // A listener that starts another watch owns it, whatever the older call still does.
+    const next = await frameOf({ src: '/blank.html' });
+    let newer;
+    frame.contentDocument.addEventListener('lr-autoload-preload', () => { newer = start(next.contentDocument); }, { once: true });
+    await start(frame.contentDocument, { events: true });
+    await newer;
+    const [old, current] = [put(frame.contentDocument, 'lr-divider'), put(next.contentDocument, 'lr-divider')];
+    seen.newer = [await until(() => current.shadowRoot), Boolean(old.shadowRoot)];
+    stop();
+    const afterStop = put(next.contentDocument, 'lr-switch');
+    await pause();
+    seen.newerStops = !afterStop.shadowRoot;
+
+    // Options are those of the moment of the call.
+    seen.options = [];
+    for (const method of [discover, start]) for (const make of [() => [], () => new Set()]) {
+      const own = await frameOf({ src: '/blank.html' });
+      const [editor] = add(own, 'lr-gen-devtools');
+      const peers = make(), options = { optionalPeers: peers };
+      const scan = method(own.contentDocument, options);
+      if (Array.isArray(peers)) peers.push('@aceshooting/lyra-gen');
+      else peers.add('@aceshooting/lyra-gen');
+      options.optionalPeers = 'all';
+      await scan;
+      seen.options.push(Boolean(editor.shadowRoot));
+      stop();
+    }
+    seen.invalid = [];
+    for (const optionalPeers of [null, 'marked', 7]) seen.invalid.push((await message(discover(document, { optionalPeers }))).startsWith('optionalPeers must'));
+    return seen;
+  }, otherOrigin);
+  assert.deepEqual(ends, {
+    foreign: [], keptByNull: [true, true], refused: false, localeAfterRefusal: false,
+    stoppedIn_page: [false, false, false], stoppedIn_frame: [false, false, false], newer: [true, false], newerStops: true,
+    options: [false, false, false, false], invalid: [true, true, true],
+  }, `${engine}: the ends of a watch`);
+  assert.deepEqual(control.failures, []);
+
   const quick = await lives.tab.evaluate(async () => {
     const { discover, start, stop } = await import('/lyra-ui.loader.js');
     const timed = async (doc) => {

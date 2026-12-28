@@ -55,6 +55,14 @@ test('internal helpers receive localize-fallback and physical-CSS policy coverag
   });
   assert.equal(styleFindings.length, 1);
   assert.match(styleFindings[0], /\[physical-css\]/u);
+
+  const typeFindings = collectSourcePolicyFindings({
+    file: path.join(packageDir, 'src/internal/policy-probe.styles.ts'),
+    source: "import { type Probe } from './probe.js';",
+    knownKeys: new Set(),
+  });
+  assert.equal(typeFindings.length, 1);
+  assert.match(typeFindings[0], /\[type-only-import-form\]/u);
 });
 
 test('shipped-source hygiene rejects opaque review IDs without flagging public standards', () => {

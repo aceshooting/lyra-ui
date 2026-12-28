@@ -57,6 +57,7 @@ interface CatalogHost extends HTMLElement {
   readonly sourceTotal: number;
   readonly server: boolean;
   readonly multiple: boolean;
+  readonly hasUpdated: boolean;
   readonly commit: LyraComboboxCommit;
   readonly loading: boolean;
   readonly loadingText?: string;
@@ -151,6 +152,8 @@ export class ComboboxOptionCatalog {
   defaults: string[] = [];
   #captured = false;
   #explicitDefault = false;
+  /** A default list bound before `multiple` in the same template. */
+  #fullDefault?: string[];
   // Restored values outrank the first asynchronous slotchange until the next ordinary write.
   restored = false;
   readonly guard = new VetoWriteGuard();
@@ -168,9 +171,15 @@ export class ComboboxOptionCatalog {
     this.#explicitDefault = true;
     const values = normalizeSelectionValues(next);
     this.defaults = this.host.multiple ? values : values.slice(0, 1);
+    this.#fullDefault = this.host.hasUpdated || this.defaults.length === values.length ? undefined : values;
     if (!this.#dirty && !this.restored) {
       writeDefault(this.host, () => this.setValue(this.defaults, false));
     }
+  }
+
+  /** Before the first render the order of `defaultValue` and `multiple` does not matter. */
+  restoreFullDefault(): void {
+    if (this.#fullDefault && this.host.multiple && !this.host.hasUpdated) this.setDefault(this.#fullDefault);
   }
 
   cancelWrites(): void {

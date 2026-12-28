@@ -166,7 +166,7 @@ export const HoverHighlight: Story = {
     docs: {
       description: {
         story:
-          '`highlight="hover"` dims both unrelated nodes and unrelated edges by whichever node is currently pointer-hovered, on top of the always-active search-match dimming -- falls back to the selected node\'s neighborhood while nothing is hovered.',
+          '`highlight="hover"` dims the nodes and edges unrelated to the hovered node. A selected node wins over the hovered one, and while a search has matches only the search dims.',
       },
     },
   },

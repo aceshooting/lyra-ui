@@ -233,6 +233,10 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     'lr-input',
     'lr-add-condition',
   ]);
+  /** `value` is already the bounded, deeply frozen model; a generic copy has lower limits than a full one. */
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    'lr-input': Object.freeze(['value']),
+  });
 
   static override properties = {
     fixedCombinator: { attribute: 'fixed-combinator', noAccessor: true },
@@ -249,6 +253,15 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   private _fixedCombinator?: ConditionBuilderCombinator;
   private _maxConditions?: number;
   private _maxDepth: number = DEFAULT_MAX_DEPTH;
+  /** The value assigned since the last update, before the limits below. Bindings of one template arrive
+   *  one after another, so a limit bound after `value` applies to this copy, not to an already cut one. */
+  private assignedValue?: ConditionBuilderValue;
+
+  /** Applies changed limits to the value assigned in this turn, or to the current one. */
+  private applyLimits(): void {
+    this.valueSnapshot.assign(this, 'value', normalizeConditionBuilderValue(
+      this.assignedValue ?? this._value, this.conditionLimit, this._fixedCombinator, this._maxDepth));
+  }
 
   /** Fixes the query combinator to `and` or `or` and hides the combinator control. A change forgets
    *  the remembered `value` source, so reassigning the same record is normalized again. */
@@ -259,9 +272,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this._fixedCombinator = next;
     if (next !== previous) {
       this.valueSnapshot.forgetSource();
-      if (this._fixedCombinator) {
-        this.value = normalizeConditionBuilderValue(this._value, this.conditionLimit, this._fixedCombinator, this._maxDepth);
-      }
+      if (next || this.assignedValue) this.applyLimits();
     }
     this.requestUpdate('fixedCombinator', previous);
   }
@@ -274,9 +285,9 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     const next = typeof value === 'number' && Number.isFinite(value) && value >= 0
       ? finiteCount(value, MAX_CONDITIONS, MAX_CONDITIONS) : undefined;
     this._maxConditions = next;
-    if (next !== previous) this.valueSnapshot.forgetSource();
-    if (countTreeConditions(this._value) > this.conditionLimit) {
-      this.value = normalizeConditionBuilderValue(this._value, this.conditionLimit, this.fixedCombinator, this._maxDepth);
+    if (next !== previous) {
+      this.valueSnapshot.forgetSource();
+      if (this.assignedValue || countTreeConditions(this._value) > this.conditionLimit) this.applyLimits();
     }
     this.requestUpdate('maxConditions', previous);
   }
@@ -291,9 +302,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this._maxDepth = next;
     if (next !== previous) {
       this.valueSnapshot.forgetSource();
-      if (groupTreeExceedsDepth(this._value, next)) {
-        this.value = normalizeConditionBuilderValue(this._value, this.conditionLimit, this.fixedCombinator, next);
-      }
+      if (this.assignedValue || groupTreeExceedsDepth(this._value, next)) this.applyLimits();
     }
     this.requestUpdate('maxDepth', previous);
   }
@@ -347,7 +356,12 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     return this._value;
   }
   set value(next: ConditionBuilderValue) {
-    this.valueSnapshot.assign(this, 'value', next);
+    if (!this.valueSnapshot.assign(this, 'value', next)) return;
+    const whole = normalizeConditionBuilderValue(next, MAX_CONDITIONS, undefined, MAX_ALLOWED_DEPTH);
+    // Kept only when a limit took something away, so other values keep their identity.
+    this.assignedValue = this._fixedCombinator !== undefined ||
+      countTreeConditions(whole) !== countTreeConditions(this._value) ||
+      countTreeGroups(whole) !== countTreeGroups(this._value) ? whole : undefined;
   }
 
   /** Disables every editing control and blocks add, remove and edit actions. Reflects to the `disabled` attribute. */
@@ -506,8 +520,16 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   }
 
   private commit(next: ConditionBuilderValue): void {
-    this.value = next;
+    this.assignedValue = undefined;
+    this.valueSnapshot.assign(this, 'value', next);
     this.emit('lr-input', Object.freeze({ value: this._value }));
+  }
+
+  /** An id no row or group of the current tree has. A restored model can hold ids an earlier page generated. */
+  private freshId(prefix: string, taken: (node: ConditionBuilderValue, id: string) => boolean): string {
+    let id: string;
+    do id = nextId(prefix); while (taken(this._value, id));
+    return id;
   }
 
   /** Appends a new condition seeded with the first available field to the root or the specified
@@ -519,7 +541,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     if (this.disabled || !firstField || countTreeConditions(this._value) >= this.conditionLimit) return;
     if (groupId !== undefined && !hasGroupById(this._value, groupId)) return;
     const condition: ConditionBuilderCondition = Object.freeze({
-      id: nextId('query-condition'),
+      id: this.freshId('query-condition', hasConditionById),
       field: firstField.name,
       operator: '',
     });
@@ -541,12 +563,12 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     const parentDepth = parentGroupId === undefined ? 0 : findGroupDepth(this._value, parentGroupId);
     if (parentDepth < 0 || parentDepth >= this._maxDepth) return;
     const condition: ConditionBuilderCondition = Object.freeze({
-      id: nextId('query-condition'),
+      id: this.freshId('query-condition', hasConditionById),
       field: firstField.name,
       operator: '',
     });
     const group: ConditionBuilderGroup = Object.freeze({
-      id: nextId('query-group'),
+      id: this.freshId('query-group', hasGroupById),
       combinator: this.fixedCombinator ?? 'and',
       conditions: Object.freeze([condition]),
     });
@@ -659,6 +681,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    this.assignedValue = undefined;
     const active = shadowFocusTarget(this);
     this.focusHandoff = active
       ? {

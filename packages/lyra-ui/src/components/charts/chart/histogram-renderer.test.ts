@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-histogram.js';
+import '../../lr-histogram-core.js';
 import type { LyraHistogram } from './histogram.class.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 
@@ -230,3 +231,22 @@ it('exports the builtin plot as PNG once the current view has rendered', async (
   await el.updateComplete;
   expect(plot() === before).to.equal(true);
 });
+
+for (const tag of ['lr-histogram', 'lr-histogram-core']) {
+  it(`keeps the visibility a legend request listener of ${tag} writes`, async () => {
+    const el = document.createElement(tag) as LyraHistogram;
+    if (tag === 'lr-histogram') el.renderer = 'builtin';
+    el.samples = [{ category: 'A', value: 1 }, { category: 'B', value: 3 }];
+    (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+    await el.updateComplete;
+    const lite = el.shadowRoot!.querySelector<LyraLiteChart>('lr-lite-chart')!;
+    await lite.updateComplete;
+    let changes = 0;
+    el.addEventListener('lr-legend-visibility-change', () => { changes += 1; });
+    el.addEventListener('lr-legend-visibility-change-request', () => { el.hiddenDatasets = [1]; }, { once: true });
+    lite.shadowRoot!.querySelector<HTMLButtonElement>('button[part~="legend-item"]')!.click();
+    await el.updateComplete;
+    expect(el.hiddenDatasets).to.deep.equal([1]);
+    expect(changes).to.equal(0);
+  });
+}

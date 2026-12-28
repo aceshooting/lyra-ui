@@ -31,7 +31,7 @@ function vetoPanelClose(event: Event): void {
   const panel = event.currentTarget as LyraResponsivePanel;
   const status = panel.querySelector<HTMLOutputElement>('[data-close-veto-status]');
   if (status) {
-    status.textContent = `Kept open: ${String((event as CustomEvent<string>).detail)} was vetoed.`;
+    status.textContent = `Kept open: ${(event as CustomEvent<{ reason: string }>).detail.reason} was vetoed.`;
   }
 }
 
@@ -212,7 +212,7 @@ export const CancelableClose: Story = {
     docs: {
       description: {
         story:
-          'The same cancelable `lr-close` event covers `close()`, Escape, and backdrop dismissal. This listener calls `preventDefault()`, so each attempt leaves the panel, focus trap, and scroll lock active.',
+          'The same cancelable `lr-close-request` event covers `close()`, Escape, and backdrop dismissal. This listener calls `preventDefault()`, so each attempt leaves the panel, focus trap, and scroll lock active.',
       },
     },
   },
@@ -222,7 +222,7 @@ export const CancelableClose: Story = {
       shape="bottom-sheet"
       open
       label="Unsaved changes"
-      @lr-close=${vetoPanelClose}
+      @lr-close-request=${vetoPanelClose}
     >
       <span slot="header" style="font-weight: 600;">Unsaved changes</span>
       <p style="margin: 0;">Try the footer button, Escape, or the backdrop. Each close request is vetoed.</p>

@@ -18,6 +18,7 @@ const events = () => {
 export function completionBridgeFixture(options = {}) {
   let input = freeze(options.input ?? completionInput()), current = true, serial = 0, bridge, terrain = null;
   let styleGeneration = 1;
+  const create = options.createSceneBridge ?? createSceneBridge;
   const gpu = createSceneCompletionGl({ pixelRatio: input.renderInput.allocation?.pixelRatio ?? 1.25 });
   const { gl, raf } = gpu, nativeEvents = events(), canvasEvents = events(), documentEvents = events();
   const layers = new Map(), packetListeners = new Set(), completionListeners = new Set(), frames = [], errors = [], states = [];
@@ -60,8 +61,8 @@ export function completionBridgeFixture(options = {}) {
   };
   const item = { gpu, gl, raf, map, host, completion, layers, frames, states, errors, hooks, calls, args, controller, nativeEvents, documentEvents,
     get input() { return input; }, get bridge() { return bridge; },
-    mount() { bridge = createSceneBridge(map, host); return bridge; },
-    async start(watch = 'anchor') { bridge = createSceneBridge(map, host);
+    mount() { bridge = create(map, host); return bridge; },
+    async start(watch = 'anchor') { bridge = create(map, host);
       if (bridge.completion) { bridge.completion.subscribeCompletedFrames(frame => frames.push(frame)); if (watch) bridge.completion.watchTarget(watch); }
       await flushCompletion(); return bridge; },
     replace(next, notify = true) { input = freeze(next); if (notify) {

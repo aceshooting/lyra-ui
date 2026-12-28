@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -79,6 +79,14 @@ test('--only names jobs by prefix or exact id without compiling a regex', () => 
   assert.deepEqual(pick('coverage, snapshot:lint'), ['snapshot:lint', 'coverage:1']);
   assert.deepEqual(pick('lint:1$|build$'), ['build', 'lint:1']);
   assert.deepEqual(pick('.*'), []);
+});
+
+test('--only without a matching job fails instead of passing an empty run', () => {
+  for (const args of [['--only'], ['--only', 'coverage:999$'], ['--list', '--only', 'typo']]) {
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('ci-local.mjs', import.meta.url)), ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 2, `${args}: ${result.stdout}${result.stderr}`);
+    assert.match(result.stderr, /--only names no job/u);
+  }
 });
 
 test('the catalogue is a valid graph that schedules every lint inventory command', async () => {

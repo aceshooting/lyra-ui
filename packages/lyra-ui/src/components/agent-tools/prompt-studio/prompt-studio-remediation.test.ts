@@ -186,3 +186,22 @@ it('suppresses spurious host blur and focus events when moving focus between int
   outside.focus();
   expect(hostBlur).to.equal(1);
 });
+
+it('hands a workspace to Save and edit listeners whose lists only together exceed one collection limit', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio></lr-prompt-studio>`);
+  const extra = Array.from({ length: 3 }, () => Array.from({ length: 9_000 }, (_, index) => index));
+  el.messages = [{ id: 'm', role: 'user', content: '', extra } as PromptStudioMessage];
+  el.variables = [{ name: 'v', value: '', extra } as PromptStudioVariable];
+  await el.updateComplete;
+  const sizes: number[][] = [];
+  for (const type of ['lr-save', 'lr-change-request', 'lr-change'] as const) {
+    el.addEventListener(type, ({ detail }) => {
+      sizes.push([detail.messages.length, detail.variables.length]);
+      expect([detail.messages, detail.messages[0], detail.variables, detail.variables[0]].every(Object.isFrozen), type).to.equal(true);
+    });
+  }
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="save"]')!.click();
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="add-message"]')!.click();
+  expect(sizes).to.deep.equal([[1, 1], [2, 1], [2, 1]]);
+  expect(el.messages.length).to.equal(2);
+});

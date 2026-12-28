@@ -120,8 +120,9 @@ function displayedNumber(format: unknown, locale: string): ((value: number) => s
 
 /**
  * Table and grid columns. A per-row currency column keeps its raw amounts and, unless its
- * `currencyKey` field is itself an exported column, gains a companion column holding each row's
- * effective code: the row's valid code, else the column `currency`, else empty, as displayed.
+ * `currencyKey` field is itself an exported column that holds the effective code of every row, gains
+ * a companion column holding each row's effective code: the row's valid code, else the column
+ * `currency`, else empty, as displayed.
  * With a `locale`, formatted columns hold their display text instead.
  */
 function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key' | 'field', h: DataExportHeadings, budget: CellBudget, locale?: string): Pick<DataExportTable, 'columns' | 'rows'> {
@@ -140,10 +141,12 @@ function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key
     headers.push(label + formatSuffix(format));
     cells.push(row => cell(own(row, key)));
     const codeKey = currencyKey(format);
-    if (!codeKey || exported.has(codeKey)) continue;
+    if (!codeKey) continue;
     const fallback = text(own(format as Bag, 'currency')).toUpperCase() || null;
+    const effective = (row: Bag): string | null => { const code = own(row, codeKey); return typeof code === 'string' && CURRENCY_CODE.test(code) ? code : fallback; };
+    if (exported.has(codeKey) && rows.every(row => cell(own(row, codeKey)) === effective(row))) continue;
     headers.push(`${label} (${h.unit})`);
-    cells.push(row => { const code = own(row, codeKey); return typeof code === 'string' && CURRENCY_CODE.test(code) ? code : fallback; });
+    cells.push(effective);
   }
   reserveRows(budget, rows.length, headers.length);
   return { columns: headers, rows: rows.map(row => cells.map(read => read(row))) };

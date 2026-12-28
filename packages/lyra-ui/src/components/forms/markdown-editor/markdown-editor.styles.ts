@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { css, type CSSResultGroup } from 'lit';
 import {
   formControlInvalidBorder,
@@ -102,8 +103,24 @@ export const styles: CSSResultGroup = [
       ${disabledControl}
     }
     @media (forced-colors: active) {
-      [part~='mode-button-current'] {
-        outline: var(--lr-border-width-thin) solid CanvasText;
+      [part~='mode-button']:disabled {
+        color: GrayText;
+        opacity: 1;
+      }
+      [part~='mode-button-current']:disabled {
+        outline: var(--lr-border-width-thin) solid GrayText;
+      }
+    }
+    ${forcedColorsInteractiveOutline("[part~='mode-button']:not(:disabled, [part~='mode-button-current'])")}
+    ${forcedColorsPart("[part~='mode-button-current']:not(:disabled), [part~='mode-button-current']:not(:disabled):is(:hover, :active)")}
+    @media (forced-colors: active) {
+      [part~='mode-button-current']:not(:disabled):hover:not(:focus-visible) {
+        outline: var(--lr-border-width-thin) solid HighlightText;
+        outline-offset: calc(-1 * var(--lr-border-width-medium));
+      }
+      [part~='mode-button-current']:not(:disabled):active:not(:focus-visible) {
+        outline: var(--lr-border-width-medium) double HighlightText;
+        outline-offset: calc(-1 * var(--lr-border-width-medium));
       }
     }
     [part='body'] {

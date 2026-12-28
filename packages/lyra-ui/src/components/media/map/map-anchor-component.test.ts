@@ -144,12 +144,13 @@ describe('lr-map anchor placement and close ownership', () => {
   it('does not close a newer coordinate request authored during focus-repair capture', async () => {
     const outside = await fixture<HTMLButtonElement>(html`<button>Return target</button>`); await focusByKeyboard(outside);
     const { element } = await open(el => { el.anchorClosable = true; }); const closes = capture(element); expect(element.focusAnchor()).to.equal(true);
-    const read = Object.getOwnPropertyDescriptor(Node.prototype, 'ownerDocument')!.get!; let changed = false;
-    Object.defineProperty(outside, 'ownerDocument', { configurable: true, get() {
-      if (!changed) { changed = true; element.anchorLngLat = [2, 2]; } return Reflect.apply(read, outside, []);
+    // The capture asks the map's own shadow root for the focused element.
+    const root = element.shadowRoot!, read = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')!.get!; let changed = false;
+    Object.defineProperty(root, 'activeElement', { configurable: true, get() {
+      if (!changed) { changed = true; element.anchorLngLat = [2, 2]; } return Reflect.apply(read, root, []);
     } });
-    try { expect(element.closeAnchor()).to.equal(false); expect(element.anchorLngLat).to.deep.equal([2, 2]); expect(closes.length).to.equal(0); }
-    finally { delete (outside as unknown as Record<string, unknown>)['ownerDocument']; }
+    try { expect(element.closeAnchor()).to.equal(false); expect(changed).to.equal(true); expect(element.anchorLngLat).to.deep.equal([2, 2]); expect(closes.length).to.equal(0); }
+    finally { delete (root as unknown as Record<string, unknown>)['activeElement']; }
     await placed(element); expect(anchor(element).hidden).to.equal(false);
   });
   it('offers a localized native close button with a distinct exact-once reason', async () => {

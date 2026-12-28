@@ -120,8 +120,8 @@ decorative `var(--lr-color-border-subtle)` floating panels default to: this popu
 form control it opens from and keeps that control's boundary contrast (see `<lr-popover>`).
 
 `--lr-combobox-unknown-value-border-style` (default `dashed`) and
-`--lr-combobox-unknown-value-border-color` (default `var(--lr-color-border)`) retheme the
-`[part='unknown-value']` badge described above under "Unknown committed values".
+`--lr-combobox-unknown-value-border-color` (default `var(--lr-color-border)`) retheme the border of the tag or
+option that carries the `[part='unknown-value']` badge.
 `--lr-combobox-option-badge-bg` (default `var(--lr-color-brand-quiet)`) retints the
 `[part='option-badge']` trailing metadata badge on an async row, and the "not in catalog" badge
 `with-unknown-option` renders on the synthetic unmatched-value listbox row — the same

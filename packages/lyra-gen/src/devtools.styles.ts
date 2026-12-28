@@ -129,6 +129,7 @@ export const styles = css`
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
+    [role='treeitem']:not(:focus-visible) > [part~='tree-row-selected']:is(:hover, :active) { outline-color: HighlightText; }
   }
   @container (inline-size < 24rem) {
     dl { grid-template-columns: minmax(0, 1fr); }

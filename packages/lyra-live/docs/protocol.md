@@ -325,6 +325,8 @@ partial turn and keeps the prompt in the composer.
   element sends none until a `start` event supplied one); with one,
   it continues that conversation (unknown id → 404 `request`). `done.history` is `[]`; the element
   lists and replays conversations through the history routes, so a stateful server SHOULD serve them.
+  A server MUST NOT let two overlapping turns of one conversation replace each other's exchange. The
+  reference servers refuse the second turn, and a `DELETE` meanwhile, with 429 `rate-limited`.
 
 ## Dashboard validation
 
@@ -443,7 +445,7 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 | `conflict` | 409 | A browser-mode history append names a hosted (or another caller's) conversation |
 | `unauthorized` | 401 | Not logged in, or the session expired |
 | `forbidden` | 403 | Origin not allowed, or `x-lyra-live` missing |
-| `rate-limited` | 429 | The host's rate limit refused the request |
+| `rate-limited` | 429 | The host's rate limit refused the request, or another turn of the same stateful conversation still runs |
 | `timeout` | 504 | The turn or a direct tool run took too long (stream: the turn timed out) |
 | `failed` | 500 | Anything else; also the client's code for an unsupported protocol |
 | `provider-unavailable` | 502, 503 | The provider (or its model list) is unreachable or overloaded |

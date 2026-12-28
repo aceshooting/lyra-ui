@@ -1,3 +1,4 @@
+import { getSegmenter } from '../../../internal/intl-cache.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 
 /** Layout orientation of `<lr-org-chart>`: top-down (`'vertical'`) or inline-start-to-end (`'horizontal'`). */
@@ -31,8 +32,6 @@ export interface LyraOrgChartNode {
   readonly badge?: string;
   /** Node placement role: `'member'` (default) or `'assistant'` (branch shoulder off the manager's stem). */
   readonly role?: LyraOrgChartNodeRole;
-  /** Alias for `role`: `'member'` or `'assistant'`. `role` takes precedence when both are supplied. */
-  readonly kind?: LyraOrgChartNodeRole;
   /** Parent identifier for flat-array input. Ignored when nested inside a parent's `children`. */
   readonly parentId?: string | null;
   /** Nested direct reports (may include both regular reports and assistants). */
@@ -101,7 +100,7 @@ export interface LyraOrgChartZoomDetail {
   readonly zoom: number;
 }
 
-/** Event detail for `lr-search`. */
+/** Event detail for `lr-search-change`. */
 export interface LyraOrgChartSearchDetail {
   readonly query: string;
   readonly matchCount: number;
@@ -112,7 +111,7 @@ export interface LyraOrgChartEventMap {
   'lr-select': CustomEvent<LyraOrgChartSelectDetail>;
   'lr-toggle': CustomEvent<LyraOrgChartToggleDetail>;
   'lr-zoom-change': CustomEvent<LyraOrgChartZoomDetail>;
-  'lr-search': CustomEvent<LyraOrgChartSearchDetail>;
+  'lr-search-change': CustomEvent<LyraOrgChartSearchDetail>;
 }
 
 /** Normalized node entry produced from caller input. */
@@ -202,14 +201,24 @@ function trimString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/** The first `count` characters as a reader counts them, so no emoji or rare letter is cut in half. */
+function leadingCharacters(text: string, count: number): string {
+  let result = '';
+  for (const { segment } of getSegmenter(undefined, { granularity: 'grapheme' }).segment(text)) {
+    if (count-- <= 0) break;
+    result += segment;
+  }
+  return result;
+}
+
 /** @internal Derives up to two uppercase initials from a display name, or uses an explicit override. */
 export function deriveInitials(name: string, explicit?: string): string {
   const override = trimString(explicit);
-  if (override) return override.slice(0, 3).toUpperCase();
+  if (override) return leadingCharacters(override, 3).toUpperCase();
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0]!}${words[words.length - 1]![0]!}`.toUpperCase();
+  if (words.length === 1) return leadingCharacters(words[0]!, 2).toUpperCase();
+  return `${leadingCharacters(words[0]!, 1)}${leadingCharacters(words[words.length - 1]!, 1)}`.toUpperCase();
 }
 
 interface RawCandidate {
@@ -287,8 +296,7 @@ export function normalizeOrgChartModel(
       const name = trimString(record.name) || id;
       const rawStatus = trimString(record.status);
       const status = VALID_STATUSES.has(rawStatus) ? (rawStatus as LyraOrgChartNodeStatus) : undefined;
-      const roleValue = record.role ?? record.kind;
-      const isAssistant = roleValue === 'assistant';
+      const isAssistant = record.role === 'assistant';
       const parentCandidate = nestedParentId ?? (trimString(record.parentId) || null);
       const secondaryManagerIds: string[] = [];
       if (Array.isArray(record.secondaryManagerIds)) {
@@ -613,19 +621,16 @@ function lastNavigableInList(
   return null;
 }
 
-function firstNavigableDescendant(
-  entry: OrgChartEntry,
+/** The ids one keyboard level steps through: an open entry that cannot take focus stands for its children. */
+function navigableLevel(
+  entries: readonly OrgChartEntry[],
   collapsed: ReadonlySet<string>,
   isNavigable: (id: string) => boolean,
-): string | null {
-  for (const child of entry.children) {
-    if (isNavigable(child.id)) return child.id;
-    if (!collapsed.has(child.id)) {
-      const nested = firstNavigableDescendant(child, collapsed, isNavigable);
-      if (nested) return nested;
-    }
-  }
-  return null;
+): string[] {
+  return entries.flatMap((entry) => {
+    if (isNavigable(entry.id)) return [entry.id];
+    return collapsed.has(entry.id) ? [] : navigableLevel(entry.children, collapsed, isNavigable);
+  });
 }
 
 function nearestNavigableAncestor(
@@ -637,19 +642,6 @@ function nearestNavigableAncestor(
   while (parentId) {
     if (isNavigable(parentId)) return parentId;
     parentId = model.byId.get(parentId)!.parentId;
-  }
-  return null;
-}
-
-function adjacentNavigableSibling(
-  siblings: readonly OrgChartEntry[],
-  currentId: string,
-  delta: 1 | -1,
-  isNavigable: (id: string) => boolean,
-): string | null {
-  const index = siblings.findIndex((sibling) => sibling.id === currentId);
-  for (let i = index + delta; i >= 0 && i < siblings.length; i += delta) {
-    if (isNavigable(siblings[i]!.id)) return siblings[i]!.id;
   }
   return null;
 }
@@ -690,6 +682,13 @@ export function resolveOrgChartTreeKey(params: {
     return ids.length > 0 ? { type: 'expand-siblings', ids } : null;
   }
 
+  const adjacent = (delta: 1 | -1): string | undefined => {
+    const parent = nearestNavigableAncestor(model, current, isNavigable);
+    const level = navigableLevel(
+      parent ? model.byId.get(parent)!.children : model.roots, collapsed, (id) => id === currentId || isNavigable(id),
+    );
+    return level[level.indexOf(currentId) + delta];
+  };
   const hasChildren = current.children.length > 0;
   const isCollapsed = collapsed.has(current.id);
 
@@ -697,7 +696,7 @@ export function resolveOrgChartTreeKey(params: {
     if (key === 'ArrowDown') {
       if (hasChildren && isCollapsed) return { type: 'expand', id: current.id };
       if (hasChildren) {
-        const child = firstNavigableDescendant(current, collapsed, isNavigable);
+        const child = navigableLevel(current.children, collapsed, isNavigable)[0];
         return child ? { type: 'focus', id: child } : null;
       }
       return null;
@@ -713,7 +712,7 @@ export function resolveOrgChartTreeKey(params: {
     }
     if (key === 'ArrowRight' || key === 'ArrowLeft') {
       const delta: 1 | -1 = key === (isRtl ? 'ArrowLeft' : 'ArrowRight') ? 1 : -1;
-      const target = adjacentNavigableSibling(siblings, current.id, delta, isNavigable);
+      const target = adjacent(delta);
       return target ? { type: 'focus', id: target } : null;
     }
     return null;
@@ -727,7 +726,7 @@ export function resolveOrgChartTreeKey(params: {
   if (key === towardChildren) {
     if (hasChildren && isCollapsed) return { type: 'expand', id: current.id };
     if (hasChildren) {
-      const child = firstNavigableDescendant(current, collapsed, isNavigable);
+      const child = navigableLevel(current.children, collapsed, isNavigable)[0];
       return child ? { type: 'focus', id: child } : null;
     }
     return null;
@@ -739,7 +738,7 @@ export function resolveOrgChartTreeKey(params: {
   }
   if (key === 'ArrowDown' || key === 'ArrowUp') {
     const delta: 1 | -1 = key === 'ArrowDown' ? 1 : -1;
-    const target = adjacentNavigableSibling(siblings, current.id, delta, isNavigable);
+    const target = adjacent(delta);
     return target ? { type: 'focus', id: target } : null;
   }
   return null;

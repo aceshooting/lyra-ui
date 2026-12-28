@@ -1,4 +1,5 @@
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
+import { getRootNodeOf, ownerDocumentOf, safeNodeType } from './safe-dom-read.js';
 
 /** A DOM root whose currently rendered Lyra elements can be inspected or loaded. */
 export type LyraDefinitionRoot = Document | DocumentFragment | Element;
@@ -6,6 +7,14 @@ export type LyraDefinitionRoot = Document | DocumentFragment | Element;
 interface RegistryBearingRoot {
   readonly customElements?: CustomElementRegistry;
   readonly customElementRegistry?: CustomElementRegistry;
+}
+
+/** The document of `root`. A form answers `form.ownerDocument` with a field of that name; an object
+ *  that only looks like a root has nothing but its own properties. */
+function documentOf(root: LyraDefinitionRoot): Document | null {
+  const type = safeNodeType(root);
+  if ((type ?? root.nodeType) === 9) return root as Document;
+  return type === undefined ? root.ownerDocument : ownerDocumentOf(root);
 }
 
 function explicitRegistry(value: unknown): CustomElementRegistry | undefined {
@@ -48,7 +57,7 @@ function isScopedRegistry(registry: CustomElementRegistry): boolean {
 export function scopeOf(root: LyraDefinitionRoot | null | undefined): CustomElementRegistry | undefined {
   const registry = root ? ownRegistry(root) : undefined;
   if (!root || !registry || registry === globalThis.customElements || typeof registry.initialize !== 'function') return undefined;
-  const ownerDocument = root.nodeType === 9 ? (root as Document) : root.ownerDocument;
+  const ownerDocument = documentOf(root);
   if (!ownerDocument || registry === ownerDocument.defaultView?.customElements) return undefined;
   return isScopedRegistry(registry) ? registry : undefined;
 }
@@ -97,7 +106,7 @@ export function registerForRoot(
 export function registryForRoot(root: LyraDefinitionRoot): CustomElementRegistry | undefined {
   try {
     const registry = resolveRegistry(root);
-    return registry && !isAbandoned(registry, root.nodeType === 9 ? (root as Document) : root.ownerDocument) ? registry : undefined;
+    return registry && !isAbandoned(registry, documentOf(root)) ? registry : undefined;
   } catch {
     // Consumer-owned roots can shadow DOM methods/accessors. One malformed node must not make a
     // public rendered-tree readiness operation reject or fall back to an unrelated registry.
@@ -106,13 +115,14 @@ export function registryForRoot(root: LyraDefinitionRoot): CustomElementRegistry
 }
 
 function resolveRegistry(root: LyraDefinitionRoot): CustomElementRegistry | undefined {
-  const ownerDocument = root.nodeType === 9 ? (root as Document) : root.ownerDocument;
+  const ownerDocument = documentOf(root);
   const globalRegistry = ownerDocument?.defaultView?.customElements;
   const direct = explicitRegistry(root);
   if (direct && direct !== globalRegistry) return direct;
 
-  if ('getRootNode' in root && typeof root.getRootNode === 'function') {
-    const containingRoot = root.getRootNode();
+  const ownMethod = typeof (root as Partial<Node>).getRootNode === 'function';
+  if (ownMethod || safeNodeType(root) !== undefined) {
+    const containingRoot = ownMethod ? root.getRootNode() : getRootNodeOf(root);
     const scoped = explicitRegistry(containingRoot);
     if (scoped) return scoped;
   }

@@ -132,8 +132,10 @@ export function stripTestOnlyBuildExports(
   packageDir, inventory = TEST_ONLY_EXPORTS, readSource = (file) => readFileSync(file, 'utf8'),
 ) {
   const sourceRoot = join(packageDir, 'src');
+  const owners = new Set(Object.keys(inventory).map((module) => join(sourceRoot, `${module}.ts`)));
   const contents = new Map();
   const readOnce = (file) => {
+    if (!owners.has(file)) return readSource(file);
     if (!contents.has(file)) contents.set(file, readSource(file));
     return contents.get(file);
   };

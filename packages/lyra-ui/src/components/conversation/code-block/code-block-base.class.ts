@@ -45,6 +45,8 @@ import { LYRA_DEFAULT_codeBlockActiveLine, LYRA_DEFAULT_codeBlockHighlightLimit,
 import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+const SOURCE_CHANGES: MutationObserverInit = { childList: true, characterData: true, subtree: true };
+
 const CODE_BLOCK_COPY_APPEARANCE = literalSetConverter<LyraCodeBlockCopyAppearance>(
   ['text', 'icon'],
   'text',
@@ -192,6 +194,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   /** Source text read from the light DOM (`code` wins while it is non-empty). */
   @state() protected slottedCode = '';
+  /** Contents of the templates being read: each is a tree of its own to the observer. */
+  private observedTemplates: DocumentFragment[] = [];
   private readonly slottedObserver = new OwnedMutationObserver(this, (records) => {
     if ((this.code ?? '') !== '' || records.every((record) => this.isNamedSlotMutation(record))) return;
     this.updateBrowserDerivedState(() => this.syncSlottedCode());
@@ -233,7 +237,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     return code === '' ? this.slottedCode : code;
   }
 
-  private readSlottedCode(): string {
+  private readSlottedCode(templates: DocumentFragment[]): string {
     let text = '';
     for (const node of this.childNodes) {
       const type = nodeTypeOf(node);
@@ -244,7 +248,9 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
         const element = node as Element;
         if (hasAttributeOf(element, 'slot')) continue;
         if (localNameOf(element) === 'template') {
-          text += (element as HTMLTemplateElement).content.textContent!;
+          const { content } = element as HTMLTemplateElement;
+          templates.push(content);
+          text += content.textContent!;
         } else {
           text += textContentOf(element)!;
         }
@@ -264,8 +270,9 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   }
 
   private isNamedSlotMutation(record: MutationRecord): boolean {
+    // A child that gains or loses its `slot` stops or starts being source text.
+    if (record.type === 'attributes') return false;
     if (record.target === this) {
-      if (record.type !== 'childList') return false;
       const isSlottedElement = (node: Node): boolean =>
         nodeTypeOf(node) === 1 && hasAttributeOf(node, 'slot');
       return (
@@ -278,7 +285,15 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   private syncSlottedCode(): void {
     if (!this.isConnected || (this.code ?? '') !== '') return;
-    const next = this.readSlottedCode();
+    const templates: DocumentFragment[] = [];
+    const next = this.readSlottedCode(templates);
+    for (const content of this.observedTemplates) {
+      if (!templates.includes(content)) this.slottedObserver.unobserve(content);
+    }
+    for (const content of templates) {
+      if (!this.observedTemplates.includes(content)) this.slottedObserver.observe(content, SOURCE_CHANGES);
+    }
+    this.observedTemplates = templates;
     if (next !== this.slottedCode) this.slottedCode = next;
   }
 
@@ -351,7 +366,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.refreshTheme();
-    this.slottedObserver.observe(this, { childList: true, characterData: true, subtree: true });
+    this.slottedObserver.observe(this, { ...SOURCE_CHANGES, attributeFilter: ['slot'] });
     this.updateBrowserDerivedState(() => this.syncSlottedCode());
     this.resumedMove = this.teardown.cancel();
     this.stopGrammarSubscription ??= subscribeCodeGrammars((keys) => this.handleCodeGrammarChange(keys));
@@ -364,6 +379,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     this.teardown.schedule();
     this.interactions.disconnect();
     this.slottedObserver.clear();
+    this.observedTemplates = [];
   }
 
   private stopGrammarSubscription?: () => void;
@@ -394,6 +410,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     this.announcements.adopted();
     this.interactions.disconnect();
     this.slottedObserver.clear();
+    this.observedTemplates = [];
     this.plainTemplate = undefined;
     this.plainKey = [];
   }
@@ -467,6 +484,11 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     this.patchLineState();
     this.interactions.syncLineButtons(this.focusedLine, this.plainDomChanged, this.activatableLines && this.lineNumbers);
     this.plainDomChanged = false;
+    if (this.highlightedHtml !== null) {
+      // The replaced plain lines would come back with the marks they had then.
+      this.plainTemplate = undefined;
+      this.plainKey = [];
+    }
     if (this.restoreFocusedLineAfterUpdate) {
       restoreCodeBlockLineFocus(this, this.focusedLine);
       this.restoreFocusedLineAfterUpdate = false;
@@ -590,14 +612,17 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
       for (const n of active) if (!this.previousActive.has(n)) changed.add(n);
     }
     if (code && changed.size > 0) {
-      if (this.paintedLines.size === 0 && changed.size > 200) {
+      let missing = 0;
+      for (const number of changed) if (!this.paintedLines.has(number)) missing++;
+      const indexed = missing > 200;
+      if (indexed) {
         for (const line of code.querySelectorAll<HTMLElement>('.line[data-line]')) {
           this.paintedLines.set(Number(line.dataset['line']), line);
         }
       }
       for (const number of changed) {
         let line = this.paintedLines.get(number);
-        if (!line) {
+        if (!line && !indexed) {
           line = code.querySelector<HTMLElement>(`.line[data-line="${number}"]`) ?? undefined;
           if (line) this.paintedLines.set(number, line);
         }

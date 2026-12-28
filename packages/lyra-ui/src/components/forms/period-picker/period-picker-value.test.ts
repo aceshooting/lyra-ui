@@ -58,6 +58,8 @@ describe('period-picker value helpers', () => {
       'day:2026-02-30',
       'day:2026-11-01/2026-11-02',
       'year:26',
+      'week:2026-11-23/2026-02-31',
+      'week:2026-11-23/',
       'quarter:2026-Q1',
       'custom:2026-01-05/nope',
       'custom:a/b/c',
@@ -78,6 +80,10 @@ describe('period-picker value helpers', () => {
       'custom:2026-01-01/2026-02-01',
     );
     expect(formatPeriodValue(normalizePeriod({ granularity: 'all', start: null, end: null }))).to.equal('all');
+    for (const granularity of ['range', 'CUSTOM']) {
+      expect(formatPeriodValue(normalizePeriod({ granularity, start: '2026-01-01', end: '2026-01-20' }))).to.equal('custom:2026-01-01/2026-01-20');
+    }
+    expect(formatPeriodValue(normalizePeriod({ granularity: 'All' }))).to.equal('all');
     expect(normalizePeriod({ granularity: 'toString', start: '2026-01-01' })).to.equal(null);
     expect(normalizePeriod({ granularity: 'custom', start: '2026-01-01' })).to.equal(null);
     expect(normalizePeriod(null)).to.equal(null);

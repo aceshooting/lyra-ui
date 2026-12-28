@@ -189,7 +189,7 @@ export class AccessibleTextController implements ReactiveController {
     const nodes = slots.length
       ? slots.flatMap((slot) => slot.assignedNodes())
       : [...this.host.childNodes].filter((node) =>
-        node.nodeType === 1
+        nodeTypeOf(node) === 1
           ? this.slots.includes(attributeOf(node, 'slot') ?? '')
           // Unslotted text feeds the default slot only (every slot when none are named).
           : this.slots.length === 0 || this.slots.includes(''),
@@ -230,6 +230,8 @@ export class AccessibleTextController implements ReactiveController {
       let node: Node | null = start;
       while (node && node !== this.host && !visited.has(node)) {
         visited.add(node);
+        // A label can point at content of the host that feeds another slot, or none.
+        if (this.references?.elements?.has(node as Element)) return true;
         const parent = parentNodeOf(node);
         if (parent === this.host) return this.slots.includes(slotName(node));
         node = assignedSlotOf(node) ?? parent ?? shadowRootHostOf(node);

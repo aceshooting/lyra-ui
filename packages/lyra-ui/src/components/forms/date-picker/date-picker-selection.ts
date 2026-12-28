@@ -4,7 +4,7 @@ import { emitValueEvents } from '../../../internal/value-events.js';
 import type { VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import type { LyraTimeInput } from '../input/time-input.class.js';
 import { formatISO, isSameDay, localDate, parseISO, type CalendarMode } from './calendar-core.js';
-import type { DatePickerAvailability } from './date-picker-availability.js';
+import { pendingRangeStart, type DatePickerAvailability } from './date-picker-availability.js';
 import type { ViewPeriod } from './date-picker-navigation.js';
 import { normalizeRangeTime } from './date-range-presets.js';
 import {
@@ -271,23 +271,16 @@ export function selectDatePickerDay(host: DatePickerSelectionHost, date: Date): 
     selectDatePickerWeek(host, date);
     return;
   }
-  const pending = host.selection;
-  const hasPendingStart = Boolean(pending.from && !pending.to && !host.value.endsWith('/'));
-  if (
-    host.effectiveMode === 'range' &&
-    hasPendingStart &&
-    !host.availability.admitsRange(pending.from!, date, min, max, today)
-  ) {
-    return;
-  }
+  const pendingStart = pendingRangeStart(host);
+  if (pendingStart && !host.availability.admitsRange(pendingStart, date, min, max, today)) return;
   // A manually selected range has no appliedPreset even if its dates match one.
   const forgetPreset = (): void => { host.setAppliedPreset(undefined); };
   host.setFocusedDate(date);
   if (host.effectiveMode === 'range') {
-    if (!hasPendingStart) {
+    if (!pendingStart) {
       requestDatePickerCommit(host, date, null, false, forgetPreset);
     } else {
-      let a = pending.from!;
+      let a = pendingStart;
       let b = date;
       if (b < a) [a, b] = [b, a];
       const times = host.rangeTimes;
@@ -337,14 +330,16 @@ export function editDatePickerTime(
   if (from && host.timeEnabled && !host.disabled && !host.readonly) {
     const proposed = { ...times, [field]: normalizeRangeTime(event.detail.value) };
     if (proposed[field] !== times[field]) {
+      const openEnd = host.value.endsWith('/');
       requestDatePickerCommit(
         host,
         from,
         to,
-        to !== null,
+        to !== null || openEnd,
         () => { host.setAppliedPreset(undefined); },
         from,
         proposed,
+        openEnd,
       );
     }
   }

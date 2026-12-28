@@ -17,7 +17,7 @@ export function editingStyles({ css, activeTint, focusRingOffsetInsetOffset, for
     [part~="cell-selected"] {
       box-shadow: inset 0 0 0 100vmax var(
         --lr-data-grid-cell-range-bg,
-        ${activeTint('var(--_lr-dg-accent)')}
+        ${activeTint('var(--accent-color, var(--_lr-data-grid-accent-color))')}
       );
     }
 

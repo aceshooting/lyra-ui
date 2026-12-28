@@ -151,8 +151,8 @@ A focusable action row owned by `<lr-menu>`. The host itself carries `role="menu
   attribute is rewritten to it
 - `checked: boolean = false` — meaningful only for `type="checkbox"`/`type="radio"`
 - `group?: string` — narrows a `type="radio"` item's exclusive-choice scope to only the other
-  radio items sharing this same string. Unset, the scope is every `type="radio"` item the same
-  owning `<lr-menu>` owns directly — a nested submenu's radio items belong to that submenu's own
+  radio items sharing this same string. Unset, the scope is every other `type="radio"` item without a
+  group that the same `<lr-menu>` owns directly — a nested submenu's radio items belong to that submenu's own
   `<lr-menu>` instead, so they're never in scope regardless of `group`. Meaningless for
   `type="normal"`/`"checkbox"`
 - `loading: boolean = false`

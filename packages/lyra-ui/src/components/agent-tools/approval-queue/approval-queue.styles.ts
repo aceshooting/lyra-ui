@@ -1,4 +1,4 @@
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart, forcedColorsSelectedOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -153,6 +153,8 @@ export const styles = css`
     }
   }
   ${forcedColorsPart('[part="request"][aria-current="true"]:where(:not(:disabled):not([aria-disabled="true"]))')}
+  ${forcedColorsInteractiveOutline('[part="request"]:not(:disabled, [aria-disabled="true"], [aria-current="true"])')}
+  ${forcedColorsSelectedOutline('[part="request"][aria-current="true"]:not(:disabled, [aria-disabled="true"])')}
   @media (forced-colors: active) {
     [part='request'][aria-current='true']:where(:not(:disabled):not([aria-disabled='true'])) [part='request-id'] {
       color: HighlightText;

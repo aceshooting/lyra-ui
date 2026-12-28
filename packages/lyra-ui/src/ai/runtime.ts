@@ -274,7 +274,7 @@ function validTool(value: unknown, limits: Readonly<AgentStreamLimits>): value i
     && validIdentifier(value['name'], limits)
     && validOptionalString(value['displayName'], limits.maxIdentifierCharacters)
     && isRecord(value['args'])
-    && TOOL_STATUSES.has(String(value['status']))
+    && TOOL_STATUSES.has(value['status'] as string)
     && validOptionalString(value['error'], limits.maxStatusMessageCharacters)
     && validOptionalFiniteNumber(value['startedAt'])
     && validOptionalFiniteNumber(value['endedAt'])
@@ -289,7 +289,7 @@ function validInterruption(value: unknown, limits: Readonly<AgentStreamLimits>):
 
 function validPart(value: unknown, limits: Readonly<AgentStreamLimits>): value is MessagePart {
   if (!isRecord(value) || !validIdentifier(value['id'], limits) || typeof value['type'] !== 'string') return false;
-  if (value['state'] !== undefined && !PART_STATES.has(String(value['state']))) return false;
+  if (value['state'] !== undefined && !PART_STATES.has(value['state'] as string)) return false;
   if (value['interruption'] !== undefined && !validInterruption(value['interruption'], limits)) return false;
   if (value['metadata'] !== undefined && !isRecord(value['metadata'])) return false;
   switch (value['type']) {
@@ -335,7 +335,7 @@ function validMessage(value: unknown, limits: Readonly<AgentStreamLimits>): valu
   if (!isRecord(value) || !validIdentifier(value['id'], limits) || !MESSAGE_ROLES.has(value['role'] as ChatMessageRole)) {
     return false;
   }
-  if (value['status'] !== undefined && !MESSAGE_STATUSES.has(String(value['status']))) return false;
+  if (value['status'] !== undefined && !MESSAGE_STATUSES.has(value['status'] as string)) return false;
   if (value['timestamp'] !== undefined && typeof value['timestamp'] !== 'string') return false;
   if (!validOptionalString(value['text'], limits.maxTextCharactersPerPart)) return false;
   if (value['metadata'] !== undefined && !isRecord(value['metadata'])) return false;
@@ -779,7 +779,7 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       const parts = current.parts?.map((part) => part.state === 'interrupted' ? part : { ...part, state: 'complete' });
       const message = ownedMessage({
         ...current,
-        status: current.parts?.some((part) => part.state === 'interrupted') ? current.status : 'sent',
+        ...(current.parts?.some((part) => part.state === 'interrupted') ? {} : { status: 'sent' }),
         ...(parts ? { parts } : {}),
       }, state.limits);
       if (!message) return failEvent(state, cursor, 'Completed message has an invalid shape.', 'invalid_stream_event');

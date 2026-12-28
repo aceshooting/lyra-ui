@@ -145,6 +145,35 @@ describe('LegacyVirtualListHost', () => {
     }
   });
 
+  for (const fails of [false, true]) {
+    it(`updates its host after a reconnect when the list ${fails ? 'failed' : 'loaded'} while it was away`, async () => {
+      const { host, cleanup } = createHost();
+      try {
+        Object.defineProperty(host, 'renderRoot', { value: host });
+        let settle!: () => void;
+        const helper = new LegacyVirtualListHost(host, {
+          registerElement: () => new Promise<void>((resolve, reject) => {
+            settle = () => { if (fails) reject(new Error('offline')); else resolve(); };
+          }),
+          isLegacyMode: () => true,
+          onVisibleRangeChange: () => {},
+        });
+        helper.ensure('rows');
+        host.remove();
+        settle();
+        await new Promise((resolve) => { setTimeout(resolve); });
+        expect(host.updates.length).to.equal(0);
+        document.body.append(host);
+        helper.hostConnected();
+        expect(host.updates.length).to.equal(1);
+        helper.hostConnected();
+        expect(host.updates.length).to.equal(1);
+      } finally {
+        cleanup();
+      }
+    });
+  }
+
   it('ignores refreshRows while the bound virtual-list element is not yet upgraded', () => {
     const { host, cleanup } = createHost();
     try {

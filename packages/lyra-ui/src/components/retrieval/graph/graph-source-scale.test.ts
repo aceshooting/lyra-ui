@@ -129,6 +129,41 @@ it('does not emit a selection proposal after an activation listener replaces con
   expect(selections).to.deep.equal([]);
 });
 
+it('proposes no selection when an activation listener turns selection on', async () => {
+  const data = provider();
+  const graph = await fixture<SourceGraph>(html`<lr-graph view="list" .graphSource=${data.source}></lr-graph>`);
+  await ready(graph, 'node:0');
+  const selections: unknown[] = [];
+  let activated = 0;
+  graph.addEventListener('lr-node-activate', () => { activated++; graph.selectionMode = 'multiple'; }, { once: true });
+  graph.addEventListener('lr-selection-change', event => selections.push(event.detail));
+  row(graph, 'node:0')!.click();
+  await waitUntil(() => activated === 1);
+  await graph.updateComplete;
+  expect(selections).to.deep.equal([]);
+  row(graph, 'node:0')!.click();
+  await waitUntil(() => selections.length === 1);
+});
+
+it('reports where the diagram draws an activated source node that has no position of its own', async () => {
+  const data = provider();
+  const scene = data.source.scene;
+  data.source.scene = async request => {
+    const result = await scene(request);
+    return { ...result, nodes: result.nodes.map(({ key, value }) => ({ key, value })) } as typeof result;
+  };
+  const graph = await fixture<SourceGraph>(html`<lr-graph layout="preset" .graphSource=${data.source}></lr-graph>`);
+  await ready(graph, 'node:0');
+  await placed(() => graph.getNodePosition('0'), 'the first scene is drawn');
+  const details: { x: number; y: number }[] = [];
+  graph.addEventListener('lr-node-activate', event => details.push(event.detail));
+  row(graph, 'node:0')!.click();
+  await waitUntil(() => details.length === 1);
+  const position = graph.getNodePosition('0')!;
+  expect(position.x).to.be.greaterThan(0);
+  expect({ x: details[0]!.x, y: details[0]!.y }).to.deep.equal(position);
+});
+
 it('keeps source records independently usable after a diagram failure and renders an empty complete source honestly', async () => {
   const data = provider();
   data.source.scene = async () => { throw new Error('Private provider diagnostic'); };

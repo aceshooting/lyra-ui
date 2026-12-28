@@ -3,6 +3,8 @@ import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import '../../../translations/fr.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { nextFrame } from '../../../../test/frames.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import type {
   LyraFlameFrameDetail,
   LyraFlameGraph,
@@ -84,6 +86,44 @@ function readPoliteAnnouncements(): string[] {
 }
 
 describe('<lr-flame-graph>', () => {
+  it('respects profile and focus writes or removal during selection without a stale zoom', async () => {
+    for (const action of ['replace', 'redirect', 'clear', 'remove']) {
+      const graph = await fixture<LyraFlameGraph>(html`
+        <lr-flame-graph with-data-table .data=${PROFILE}></lr-flame-graph>
+      `);
+      const zooms: LyraFlameZoomDetail[] = [];
+      graph.addEventListener('lr-frame-zoom', e => zooms.push(e.detail));
+      graph.addEventListener('lr-frame-select', () => {
+        if (action === 'replace') graph.data = { name: 'new', value: 1 };
+        if (action === 'redirect') graph.focusedId = 'auth';
+        if (action === 'clear') graph.focusedId = undefined;
+        if (action === 'remove') graph.remove();
+      });
+      graph.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="table-row-button"]')[1]!.click();
+      await graph.updateComplete;
+      expect(zooms.length, action).to.equal(0);
+      expect(graph.focusedId, action).to.equal(action === 'redirect' ? 'auth' : undefined);
+    }
+  });
+
+  it('retires a hovered sibling when focus changes without a pointer move', async () => {
+    const graph = await fixture<LyraFlameGraph>(html`<lr-flame-graph .data=${PROFILE}></lr-flame-graph>`);
+    const canvas = graph.shadowRoot!.querySelector('canvas')!;
+    const rect = canvas.getBoundingClientRect();
+    const hovers: LyraFlameHoverDetail[] = [];
+    graph.addEventListener('lr-frame-hover', e => hovers.push(e.detail));
+    canvas.dispatchEvent(new PointerEvent('pointermove', {
+      clientX: rect.left + rect.width * 0.6, clientY: rect.top + FLAME_ROW_PITCH + 8,
+    }));
+    await graph.updateComplete;
+    expect(hovers[0]?.frame?.id).to.equal('query');
+    graph.focusedId = 'auth';
+    await graph.updateComplete;
+    expect(hovers.map(event => event.frame?.id ?? null)).to.deep.equal(['query', null]);
+    expect(graph.shadowRoot!.querySelectorAll('[part="tooltip"]').length).to.equal(0);
+    expect(graph.shadowRoot!.querySelector('[part="details"]')!.textContent).not.to.include('queryDatabase');
+  });
+
   it('renders an accessible empty state with default copy and custom empty slot', async () => {
     const el = await fixture<LyraFlameGraph>(html`<lr-flame-graph></lr-flame-graph>`);
     const empty = el.shadowRoot!.querySelector<HTMLElement>('[part="empty"]');
@@ -1125,4 +1165,21 @@ describe('<lr-flame-graph>', () => {
     const sink = document.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)!;
     expect(sink.textContent).to.include(`depth=${arFmt.format(0)}`);
   });
+});
+
+it('keeps the canvas outlines inside the clipping stage and in the documented color', async () => {
+  const el = await fixture<LyraFlameGraph>(html`<lr-flame-graph label="Profile" style="--lr-flame-graph-focus-ring-color: rgb(1, 2, 3)"
+    .data=${{ id: 'root', name: 'root', value: 9 }}></lr-flame-graph>`);
+  const canvas = el.shadowRoot!.querySelector<HTMLElement>('[part="canvas"]')!;
+  try {
+    await hoverUntilMatched(canvas, 'the canvas is hovered');
+    expect(getComputedStyle(canvas).outlineStyle).to.not.equal('none');
+    expect(parseFloat(getComputedStyle(canvas).outlineOffset)).to.be.lessThan(0);
+  } finally {
+    await resetMouse();
+  }
+  await focusByKeyboard(canvas);
+  const focused = getComputedStyle(canvas);
+  expect(focused.outlineColor).to.equal('rgb(1, 2, 3)');
+  expect(parseFloat(focused.outlineOffset)).to.be.lessThan(0);
 });

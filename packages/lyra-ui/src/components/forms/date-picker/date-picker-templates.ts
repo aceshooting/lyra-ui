@@ -19,6 +19,7 @@ import {
   parseISO,
   type CalendarMode,
 } from './calendar-core.js';
+import { pendingRangeStart } from './date-picker-availability.js';
 import type { DatePickerView, ViewPeriod } from './date-picker-navigation.js';
 import type { CanonicalDateRangePreset, LyraDateRangePreset } from './date-range-presets.js';
 
@@ -145,9 +146,7 @@ export function installDatePickerDelegation(
     if (dateAttr !== null) {
       if (host.readonly || host.disabled) return;
       const week = host.effectiveGranularity === 'week';
-      const { from, to } = host.selection;
-      const pendingRange = host.effectiveMode === 'range' && Boolean(from) && !to && !host.value.endsWith('/');
-      if (!week && !pendingRange) return;
+      if (!week && !pendingRangeStart(host)) return;
       const date = parseISO(dateAttr);
       if (date) host.setRangePreview(date);
       return;
@@ -377,8 +376,7 @@ function renderDatePickerDay(
   const inRange = Boolean(rangeLike && from && to && date > from && date < to);
   const inSpan = week && from !== null && to !== null && date >= from && date <= to;
   let inRangePreview = false;
-  const pendingRange = host.effectiveMode === 'range' && Boolean(from) && !to && !host.value.endsWith('/');
-  const previews = !host.readonly && !host.disabled && (week || pendingRange);
+  const previews = !host.readonly && !host.disabled && (week || pendingRangeStart({ effectiveMode: host.effectiveMode, value: host.value, selection }) !== null);
   if (week) {
     const preview = weekContext.preview;
     inRangePreview = preview !== null && date >= preview.start && date <= preview.end && !inSpan;

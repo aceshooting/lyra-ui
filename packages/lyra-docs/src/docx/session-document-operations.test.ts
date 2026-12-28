@@ -115,6 +115,11 @@ test('retained fragment ids are bounded per revision', async () => {
   for (let start = 64; start < DOCX_FRAGMENT_LIMITS.ids; start += 64) value(h.session.readFragment({ start, maxBlocks: 64 }));
   h.engine.selectDocumentTarget = () => ({ ok: true, value: undefined });
   value(h.session.selectFragmentBlock(first.blocks[0]!.id!));
+  const { fragment } = h.engine;
+  h.engine.fragment = () => ({ ok: true, value: { start: 0, blockCount: 1, next: null, truncated: false, blocks: [{ ...block(0, {}), kind: 'table', token: null }] } });
+  value(h.session.readFragment());
+  value(h.session.selectFragmentBlock(first.blocks[0]!.id!));
+  h.engine.fragment = fragment;
   value(h.session.readFragment({ start: 0, maxBlocks: 1 }));
   refusal(h.session.selectFragmentBlock(first.blocks[0]!.id!), 'stale-selection');
 });

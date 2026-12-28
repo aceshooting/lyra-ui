@@ -492,6 +492,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly values: LyraPdfFormValues;
   }` where `LyraPdfFormValue = string | boolean | readonly string[]` and
   `LyraPdfFormValues = Readonly<Record<string, LyraPdfFormValue>>`.
+  Import: `@aceshooting/lyra-ui`.
   `PdfSignatureRequestState {
     readonly page: number;
     readonly rect: LyraPdfRect;
@@ -509,11 +510,8 @@ These named interfaces and helper signatures are available to typed integrations
       sheet_to_json(sheet: unknown, options?: Record<string, unknown>): unknown;
     };
   }`
-  Import: `@aceshooting/lyra-ui/components/lr-spreadsheet-viewer.js`.
-  `SheetJsWorkbook {
-    SheetNames: string[];
-    Sheets: Record<string, unknown>;
-  }`
+  The workbook type is `ReturnType<SheetJsApi['read']>`:
+  `{ SheetNames: string[]; Sheets: Record<string, unknown> }`.
 
 - **`components-viewers-spreadsheet-viewer-spreadsheet-viewer-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.js`.

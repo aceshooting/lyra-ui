@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
@@ -12,7 +12,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
   AnnouncementSinkController,
@@ -51,6 +51,7 @@ import {
   buildVirtualRows,
   EmojiVirtualRowPool,
   findVirtualRowIndex,
+  virtualRowIndices,
   scheduleEmojiVirtualBatch,
   sharedUnfilteredItems,
   sharedUnfilteredVirtualRows,
@@ -429,7 +430,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     this.pendingGridFocus =
       typeof focused?.getAttribute === 'function' &&
       focused.getAttribute('part')?.split(/\s+/).includes('emoji') && Number.isInteger(focusedIndex)
-        ? { item: this.focusedGridItem ?? this.flatItems[focusedIndex], index: focusedIndex }
+        ? { item: this.focusedGridItem ?? this.flatItems[focusedIndex], index: focusedIndex, keepsFocus: captureFocusContinuity(this) }
         : undefined;
     if (!this.applyingBuiltInGroups) this.groupsWereSet = true;
     // A consumer assignment always supersedes a failed auto-load, including a deliberate `[]`
@@ -457,7 +458,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
    *  `emojiPickerSearchPlaceholder` string; a blank value, or a blank localized string, falls back
    *  to the search field's accessible name (`emojiPickerSearchLabel`) so the field never renders as
    *  an unlabeled empty box. It never changes that accessible name. */
-  @property({ attribute: 'search-placeholder' }) searchPlaceholder?: string;
+  @property({ attribute: 'search-placeholder', converter: optionalStringConverter }) searchPlaceholder?: string;
 
   /** Visual size — scales the emoji glyph and preferred item box while keeping the interactive
    *  target floored at `--lr-icon-button-size`; not pixel-matched to `lr-input`'s row-height scale. The Web Awesome / Shoelace spellings
@@ -584,6 +585,13 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (this.pendingGroupsLoad !== request) return;
     this.pendingGroupsLoad = undefined;
     if (this.groupsWereSet) return;
+    this.applyingBuiltInGroups = true;
+    try {
+      // A failed reload must retire the previous locale's rows so Retry is reachable.
+      this.groups = Array.isArray(loaded) ? loaded : [];
+    } finally {
+      this.applyingBuiltInGroups = false;
+    }
     if (!Array.isArray(loaded)) {
       // Fail closed and SAY so.
       // A bare `null` (an injected loader without a reason) is a failed load.
@@ -596,12 +604,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
           new Error(reason === 'missing' ? 'Emoji data peer is not installed' : 'Could not load emoji data');
       this.emit('lr-load-error', { error });
       return;
-    }
-    this.applyingBuiltInGroups = true;
-    try {
-      this.groups = loaded;
-    } finally {
-      this.applyingBuiltInGroups = false;
     }
     this.builtInGroups = new WeakSet(this._groups);
   }
@@ -624,7 +626,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   // whenever a real re-render (a query/groups change) happens.
   private activeIndex = 0;
   private focusedGridItem?: EmojiPickerItem;
-  private pendingGridFocus?: { item?: EmojiPickerItem; index: number };
+  private pendingGridFocus?: { item?: EmojiPickerItem; index: number; keepsFocus: () => boolean };
 
   /** The large-data path keeps only visible rows in the DOM via a recycled row pool. */
   private virtualScrollTop = 0;
@@ -680,6 +682,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     super.formResetCallback();
   }
 
+  private renderedItems?: readonly EmojiPickerItem[];
   private projectionCache?: EmojiProjection;
   private rowCache?: { projection: EmojiProjection; columns: number; rows: VirtualEmojiRow[] };
 
@@ -977,6 +980,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       this.pendingGridFocus = {
         item: this.flatItems[this.activeIndex],
         index: this.activeIndex,
+        keepsFocus: captureFocusContinuity(this),
       };
     }
     const target = this.isVirtualized
@@ -1177,10 +1181,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (changed.has('size')) this.geometryCache = undefined;
     // A collection that no longer reaches the active option restarts it, windowed or not; a
     // focused option is instead resolved to its nearest survivor in updated().
-    if (
-      (changed.has('groups') || changed.has('queryText')) &&
-      !this.pendingGridFocus && this.activeIndex >= this.flatItems.length
-    ) this.activeIndex = 0;
+    if (!this.pendingGridFocus && this.activeIndex >= this.flatItems.length) this.activeIndex = 0;
     this.syncGeometryProbe();
   }
 
@@ -1210,7 +1211,9 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       this.cachedGridHeight = undefined;
     }
     this.wasVirtualized = virtualized;
-    const dataChanged = changed.has('queryText') || changed.has('groups');
+    // A changed inherited locale can change filtered results without a property write.
+    const dataChanged = this.renderedItems !== this.flatItems || changed.has('queryText') || changed.has('groups');
+    this.renderedItems = this.flatItems;
     // Catches a locale change after the first mount -- effectiveLocale can change through the
     // `locale` property (in `changed`) or an inherited document/ancestor subscription (not), so
     // this runs unconditionally every cycle; loadBuiltInGroups() itself is a cheap no-op once the
@@ -1218,15 +1221,15 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     this.loadBuiltInGroups();
     if (virtualized && !this.ssrHydratedVirtual) {
       const onlySkippable =
-        !enteredVirtual &&
+        !enteredVirtual && !dataChanged &&
         changed.size > 0 &&
         [...changed.keys()].every((key) => VIRTUAL_ROW_SYNC_SKIP_PROPS.has(key));
       const onlyDisabled =
-        !enteredVirtual &&
+        !enteredVirtual && !dataChanged &&
         changed.size === 1 &&
         changed.has('disabled');
       const onlyValue =
-        !enteredVirtual &&
+        !enteredVirtual && !dataChanged &&
         changed.size === 1 &&
         changed.has('value');
       if (onlyDisabled) {
@@ -1300,8 +1303,9 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       // No options: the combobox must not reference a nonexistent descendant.
       this.searchEl?.removeAttribute('aria-activedescendant');
       if (this.pendingGridFocus) {
+        const { keepsFocus } = this.pendingGridFocus;
         this.pendingGridFocus = undefined;
-        this.searchEl?.focus();
+        if (keepsFocus()) this.searchEl?.focus();
       }
       return;
     }
@@ -1312,10 +1316,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       this.activeIndex = retainedIndex >= 0
         ? retainedIndex
         : Math.max(0, Math.min(this.pendingGridFocus.index, this.flatItems.length - 1));
-      this.pendingGridFocus = {
-        item: this.flatItems[this.activeIndex],
-        index: this.activeIndex,
-      };
+      this.pendingGridFocus.item = this.flatItems[this.activeIndex];
+      this.pendingGridFocus.index = this.activeIndex;
       if (virtualized) this.syncVirtualRows();
     }
     // The grid just re-rendered: re-assert roving focus separately from committed selection.
@@ -1369,8 +1371,9 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       `[part="emoji"][data-index="${this.activeIndex}"]`,
     );
     if (!target) return;
+    const { keepsFocus } = this.pendingGridFocus;
     this.pendingGridFocus = undefined;
-    target.focus();
+    if (keepsFocus()) target.focus();
   }
 
   override disconnectedCallback(): void {
@@ -1447,11 +1450,14 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       const selectedIndex = this.selectedIndex;
       const startRow = isServer || !this.hasUpdated ? 0 : Math.max(0, Math.floor(this.virtualScrollTop / rowHeight) - 2);
       const count = isServer || !this.hasUpdated ? 16 : Math.ceil((this.cachedGridHeight || 256) / rowHeight) + 5;
-      const visible = rows.slice(startRow, Math.min(rows.length, startRow + count));
+      const visible = virtualRowIndices(rows, startRow, Math.min(rows.length, startRow + count), this.activeIndex);
       return html`<div part="virtual-spacer" style=${styleMap({ blockSize: `${rows.length * rowHeight}px` })}>${visible.map(
-        (row, offsetIndex) => html`<div part="virtual-row" role="group" style=${styleMap({ transform: `translateY(${(startRow + offsetIndex) * rowHeight}px)` })}><div part=${row.group ? 'group-label' : 'virtual-label'} aria-hidden=${row.group ? nothing : 'true'}>${row.group ? this.groupLabel(row.group) : nothing}</div><div part="virtual-items">${row.items.map(
-          (item, offset) => this.renderEmojiButton(item, row.startIndex + offset, total, selectedIndex),
-        )}</div></div>`,
+        (rowIndex) => {
+          const row = rows[rowIndex]!;
+          return html`<div part="virtual-row" role="group" style=${styleMap({ transform: `translateY(${rowIndex * rowHeight}px)` })}><div part=${row.group ? 'group-label' : 'virtual-label'} aria-hidden=${row.group ? nothing : 'true'}>${row.group ? this.groupLabel(row.group) : nothing}</div><div part="virtual-items">${row.items.map(
+            (item, offset) => this.renderEmojiButton(item, row.startIndex + offset, total, selectedIndex),
+          )}</div></div>`;
+        },
       )}</div>`;
     }
     return html`<div part="virtual-spacer"></div>`;
@@ -1533,9 +1539,9 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
                         index++;
                         return this.renderEmojiButton(item, index, items.length, selectedIndex);
                       })}</div>`,
-                )}</div>${this.peerLoadFailure === 'failed' && items.length === 0
+                )}<div data-probe="root" aria-hidden="true"><div data-probe="item"></div><div data-probe="gap"></div><div data-probe="row"></div></div></div>${this.peerLoadFailure === 'failed' && items.length === 0
             ? html`<button part="load-retry" type="button" ?disabled=${this.effectiveDisabled} @click=${this.retryLoad}>${this.localize('retry')}</button>`
-            : nothing}</div>${renderFormControlHintError({ idPrefix: 'emoji-picker', hint: this.hint, errorText: this.errorText, hasHint, hasError })}</div><div data-probe="root" aria-hidden="true"><div data-probe="item"></div><div data-probe="gap"></div><div data-probe="row"></div></div>`;
+            : nothing}</div>${renderFormControlHintError({ idPrefix: 'emoji-picker', hint: this.hint, errorText: this.errorText, hasHint, hasError })}</div>`;
   }
 }
 

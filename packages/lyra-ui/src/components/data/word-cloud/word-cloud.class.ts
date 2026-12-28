@@ -42,7 +42,7 @@ import { blankNumberConverter, literalSetConverter } from '../../../internal/con
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_wordCloud, LYRA_DEFAULT_wordCloudLegend, LYRA_DEFAULT_wordCloudPreparedSummary, LYRA_DEFAULT_wordCloudPreparedUnavailable, LYRA_DEFAULT_wordCloudWordAnnouncement, LYRA_DEFAULT_wordCloudWordLimit } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_items, LYRA_DEFAULT_noData, LYRA_DEFAULT_paginationSummary } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_items, LYRA_DEFAULT_noData, LYRA_DEFAULT_paginationSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { WordCloudRotation, WordCloudScale, WordCloudWord };
@@ -164,6 +164,8 @@ interface NormalizedCollection<T> {
   readonly dropped: number;
   readonly truncated: number;
   readonly inputCount: number;
+  /** Entries after a hole were not read, so how many were left out is unknown. */
+  readonly uncounted?: boolean;
 }
 
 /** A collection's length, or `undefined` when reading it throws or a proxy reports anything other
@@ -268,7 +270,8 @@ function normalizeWords(value: unknown): NormalizedCollection<WordCloudWord> {
     dropped += inputCount - scanCount;
   }
   const effectiveInputCount = holes > 0 ? present : inputCount;
-  return { items: Object.freeze(words), dropped, truncated, inputCount: effectiveInputCount };
+  const uncounted = holes > 0 && words.length > 0 && (stoppedAtBudget || inputCount > scanCount);
+  return { items: Object.freeze(words), dropped, truncated, inputCount: effectiveInputCount, uncounted };
 }
 
 function normalizeLegend(value: unknown): NormalizedCollection<WordCloudLegendItem> {
@@ -403,6 +406,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     items: LYRA_DEFAULT_items,
     noData: LYRA_DEFAULT_noData,
     paginationSummary: LYRA_DEFAULT_paginationSummary,
@@ -483,6 +487,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   private inputDroppedCount = 0;
   private inputTruncatedCount = 0;
   private inputWordCount = 0;
+  private inputUncounted = false;
 
   /** Normalized frozen word snapshot. At most 10,000 source records and a bounded aggregate text
    * budget are scanned; invalid records are skipped, and every accepted weight is the finite
@@ -503,6 +508,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     this.inputDroppedCount = normalized.dropped;
     this.inputTruncatedCount = normalized.truncated;
     this.inputWordCount = normalized.inputCount;
+    this.inputUncounted = Boolean(normalized.uncounted);
     this.requestUpdate('words', previous);
   }
 
@@ -786,7 +792,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
       this.focusedIndex = null;
       this.liveText = '';
       this.hoveredOriginalIndex = null;
-      this.pressedOriginalIndex = null;
+      this.dropPress();
       return;
     }
     const { fontWeight, fontFamily } = this.fontMetrics();
@@ -828,7 +834,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     }
     // A press belongs to the word it started on. Replaced data can put a different word at the same
     // original index, so only a preserved focus (a theme remeasure of the same words) keeps it.
-    if (this.focusedIndex === null) this.pressedOriginalIndex = null;
+    if (this.focusedIndex === null) this.dropPress();
     // A relayout moves or replaces the word under a stationary pointer without necessarily
     // delivering pointerleave. Never let the new word at the same original index inherit the old
     // word's visual hover state; the next real pointermove will establish a fresh hit.
@@ -940,6 +946,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     // Only the primary button presses a word; a context-menu press may never deliver its release.
     if (event.button !== 0) return;
     const word = this.nearestWord(event);
+    this.gestureWord = word?.originalIndex ?? -1;
     if (!word) return;
     const index = this.wordIndex(word);
     if (index < 0) return;
@@ -957,6 +964,11 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     this.pressedOriginalIndex = null;
   };
 
+  private onSvgPointerCancel = (): void => {
+    this.clearPointerPress();
+    this.gestureWord = undefined;
+  };
+
   private onSvgPointerLeave = (): void => {
     this.pressedOriginalIndex = null;
     this.hoveredOriginalIndex = null;
@@ -964,6 +976,10 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
 
   private onSvgClick = (event: MouseEvent): void => {
     const word = this.nearestWord(event);
+    const pressed = this.gestureWord;
+    this.gestureWord = undefined;
+    // A pointer click belongs to the word it went down on; a scripted click (`detail` 0) has none.
+    if (event.detail !== 0 && pressed !== undefined && pressed !== word?.originalIndex) return;
     if (word) this.onWordClick(word);
   };
 
@@ -1064,6 +1080,14 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     `;
   }
 
+  /** The word a pointer went down on, until its click; -1 once its data was replaced. */
+  private gestureWord?: number;
+
+  private dropPress(): void {
+    this.pressedOriginalIndex = null;
+    if (this.gestureWord !== undefined) this.gestureWord = -1;
+  }
+
   private hitRects = new WeakMap<PlacedWord, { x: number; y: number; width: number; height: number }>();
 
   /** Axis-aligned focus-ring rect for `w`, already accounting for its rotation. */
@@ -1086,10 +1110,11 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
       ? html`<div id="prepared-summary" part="summary">${this.preparedMessage()}</div>` : nothing;
     const inputCount = this.preparedActive ? this.preparedSnapshot?.words.length ?? 0 : Math.max(this.inputWordCount, this.words.length);
     const omittedCount = (this.preparedActive ? 0 : this.inputDroppedCount) + layout.skippedCount;
-    const hasWordLimit = omittedCount > 0 || (!this.preparedActive && this.inputTruncatedCount > 0);
-    const wordLimitText = hasWordLimit
-      ? this.collectionSummary(layout.placed.length, inputCount, true)
-      : '';
+    const uncounted = !this.preparedActive && this.inputUncounted;
+    const hasWordLimit = uncounted || omittedCount > 0 || (!this.preparedActive && this.inputTruncatedCount > 0);
+    const wordLimitText = !hasWordLimit ? '' : uncounted
+      ? this.localize('chartInputLimit')
+      : this.collectionSummary(layout.placed.length, inputCount, true);
     if (layout.placed.length === 0) {
       return html`<div part="base">
         ${preparedSummary}
@@ -1130,7 +1155,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
           @pointerdown=${this.onSvgPointerDown}
           @pointermove=${this.onSvgPointerMove}
           @pointerup=${this.clearPointerPress}
-          @pointercancel=${this.clearPointerPress}
+          @pointercancel=${this.onSvgPointerCancel}
           @pointerleave=${this.onSvgPointerLeave}
           @click=${this.onSvgClick}
         >

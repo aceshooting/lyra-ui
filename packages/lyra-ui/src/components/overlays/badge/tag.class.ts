@@ -9,7 +9,7 @@ import {
   nearestExternalFocusTarget,
   repairComposedFocus,
 } from '../../../internal/focus-navigation.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { SEMANTIC_VARIANT_VALUES } from '../../../internal/semantic-variant.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { closeIcon } from '../../../internal/icons.js';
@@ -108,7 +108,7 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
 
   /** Opaque consumer bookkeeping value, echoed verbatim in `lr-remove`'s detail (`undefined` when
    *  never set) -- never read, validated or rendered by the tag itself. */
-  @property() value?: string;
+  @property({ converter: optionalStringConverter }) value?: string;
 
   /** Disables the remove button and suppresses `lr-remove`; a plain tag has no action to gate. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -171,7 +171,7 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     this, [''], () => {
       this.syncHostActionRole();
       this.updateBrowserDerivedState(() => this.recomputeLabelText());
-    }, ['slot', 'role'], false,
+    }, ['slot', 'role'], false, true,
   );
   private readonly actionGroupRole = new HostGroupRole(this);
   // A server renderer cannot inspect projected light DOM. Cache the browser-derived label so a
@@ -228,7 +228,7 @@ export class LyraTag extends LyraBadge<LyraTagEventMap, TagVariant> {
     const nodes = slot
       ? slot.assignedNodes()
       : Array.from(lightDomNodes ?? []).filter(isDefaultLabelNode);
-    this.labelText = slottedActionLabel(this, renderRoot, nodes, 'content', preferLightDom);
+    this.labelText = slottedActionLabel(this, renderRoot, nodes, preferLightDom);
   }
 
   private get accessibleRemoveLabel(): string {

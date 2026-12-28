@@ -1305,3 +1305,31 @@ it('does not commit reference-hidden state when a hoverBridge pass aborts before
     session?.();
   }
 });
+
+it('keeps the options of a running placement when the caller reuses the object', async () => {
+  const wrap = await fixture<HTMLElement>(html`<div>
+    <div id="a" style="position:fixed;left:100px;top:100px;width:40px;height:20px"></div>
+    <div id="p" style="width:50px;height:20px;margin:0"></div>
+  </div>`);
+  const popup = wrap.querySelector<HTMLElement>('#p')!;
+  const placements: string[] = [];
+  const fallbacks: ('top' | 'bottom' | 'right')[] = ['right'];
+  const options = {
+    placement: 'bottom' as 'bottom' | 'top', offset: 4, flipFallbackPlacements: fallbacks,
+    onPlaced: ({ placement }: { placement: string }) => { placements.push(placement); },
+  };
+  const stop = placePublic(wrap.querySelector('#a')!, popup, options);
+  try {
+    options.placement = 'top';
+    options.offset = Number.NaN;
+    fallbacks[0] = 'top';
+    await waitFor(() => placements.length, (count) => count > 0);
+    expect([placements[0], popup.style.top]).to.deep.equal(['bottom', '124px']);
+    const before = placements.length;
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+    await waitFor(() => placements.length, (count) => count > before);
+    expect(placements.at(-1)).to.equal('bottom');
+  } finally {
+    stop();
+  }
+});

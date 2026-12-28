@@ -20,8 +20,8 @@ text, so SVG or other markup in it is shown verbatim and never parsed; `iconName
 `iconLibrary`, a registered `lr-icon` library; omitted uses the default set), rendered as an
 `<lr-icon>`; or a light-DOM element assigned to the per-suggestion `icon-<suggestionId>` slot, such
 as an inline `<svg>` or `<lr-icon>`. A slotted `<svg>` without its own `width` is sized to `1em`.
-Icons are always `aria-hidden`; the chip's accessible name stays its `label`. `detail` is an
-optional secondary line. `disabled` marks a suggestion non-actionable: its chip
+Icons are always `aria-hidden`; they never change the chip's accessible name. `detail` is an
+optional secondary line; its visible text follows the `label` in the accessible name. `disabled` marks a suggestion non-actionable: its chip
 renders a genuinely disabled `<button>` (no roving tab stop, no hover/press affordance), activating
 it emits nothing, and arrow-key/Home/End roving navigation steps past it. Empty renders nothing at
 all. `wrap: boolean = false`

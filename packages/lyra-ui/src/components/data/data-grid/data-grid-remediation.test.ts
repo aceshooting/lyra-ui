@@ -281,3 +281,14 @@ describe('error state', () => {
     await expect(element).to.be.accessible();
   });
 });
+
+it('paints a selected striped row and its cells like any other selected row', async () => {
+  const el = await fixture<LyraDataGrid>(html`<lr-data-grid striped selectable="multiple" row-key="id" style="--lr-transition-interactive:none;--transition-duration:0s"
+    .columns=${[{ field: 'name', header: 'Name' }]} .data=${[{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }, { id: 4, name: 'D' }]}
+    .selectedKeys=${[1, 2]}></lr-data-grid>`);
+  const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="row"]:not([data-virtual-pooled])')].filter(row => row.querySelector('[role="gridcell"]'));
+  await waitUntil(() => rows().filter(row => row.getAttribute('aria-selected') === 'true').length === 2, 'two rows are selected');
+  const fills = rows().map(row => getComputedStyle(row).backgroundColor);
+  expect(fills[1]).to.equal(fills[0]);
+  expect(fills[3], 'an unselected even row keeps its stripe').not.to.equal(fills[2]);
+});

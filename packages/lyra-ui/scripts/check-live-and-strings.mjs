@@ -8,6 +8,7 @@ import { parseProgram, visitAst } from './lib/ast.mjs';
 import {
   optionValue,
   parseCheckerCliOptions,
+  requireScannedFiles,
   resolvePackageSourceRoots,
 } from './lib/checker-cli.mjs';
 import { walk } from './lib/fs-walk.mjs';
@@ -248,10 +249,10 @@ export function analyzeLiveAndStrings({
   const localizingTags = checkStrings ? discoverLocalizingTags(absolutePackageDir) : new Set();
 
   const roots = resolvePackageSourceRoots(absolutePackageDir);
-  const files = roots
+  const files = requireScannedFiles(roots
     .flatMap((root) => walk(root))
     .filter((file) => file.endsWith('.ts') && !/\.(?:test|stories|styles|d)\.ts$/.test(file))
-    .sort();
+    .sort(), absolutePackageDir);
 
   const baseline = baselinePath && fs.existsSync(baselinePath)
     ? new Set(JSON.parse(fs.readFileSync(baselinePath, 'utf8')))

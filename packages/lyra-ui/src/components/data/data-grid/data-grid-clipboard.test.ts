@@ -1,4 +1,7 @@
-import { expect } from '@open-wc/testing';
+import { expect, fixture, html as template } from '@open-wc/testing';
+import { withClipboard } from '../../../../test/clipboard.js';
+import '../../lr-data-grid.js';
+import type { LyraDataGrid } from '../../lr-data-grid.js';
 import {
   DATA_GRID_PASTE_CELL_LIMIT,
   parseHtmlTable,
@@ -54,5 +57,19 @@ describe('data-grid clipboard helpers', () => {
     expect(setPathValue({}, 'a.constructor', 1)).to.equal(undefined);
     expect(setPathValue({}, '', 1)).to.equal(undefined);
     expect(({} as Record<string, unknown>)['polluted']).to.equal(undefined);
+  });
+});
+
+it('copies nothing while the whole selection is on other server pages', async () => {
+  const written: string[] = [];
+  const grid = await fixture<LyraDataGrid<{ id: number }>>(template`<lr-data-grid label="Pages" server row-key="id" selectable
+    .columns=${[{ field: 'id' }]} .data=${[{ id: 1 }, { id: 2 }]} .selectedKeys=${[77]}></lr-data-grid>`);
+  await withClipboard({ writeText: async (text: string) => { written.push(text); } }, async () => {
+    expect(grid.copySelectedRows()).to.equal(0);
+    expect(written).to.deep.equal([]);
+    grid.selectedKeys = [77, 2];
+    expect(grid.copySelectedRows({ includeHeaders: false })).to.equal(1);
+    grid.selectedKeys = [];
+    expect(grid.copySelectedRows({ includeHeaders: false })).to.equal(2);
   });
 });

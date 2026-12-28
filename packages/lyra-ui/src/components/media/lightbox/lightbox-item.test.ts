@@ -1,3 +1,4 @@
+import { captureConsoleWarnings } from '../../../../test/expected-dev-warnings.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-lightbox.js';
 import '../../lr-lightbox-item.js';
@@ -1111,4 +1112,73 @@ it('forwards only plain positive integer dimensions to the native media', async 
   item.height = Number.POSITIVE_INFINITY;
   await item.updateComplete;
   expect(size(thumbnail)).to.deep.equal([null, null]);
+});
+
+describe('lr-lightbox state of the shown slide', () => {
+  const frameOf = (el: LyraLightbox) => el.shadowRoot!.querySelector('lr-pan-zoom')!;
+  const zoomLabel = (el: LyraLightbox) => el.shadowRoot!.querySelector('[part="zoom-button"]')?.getAttribute('aria-label');
+  const zoomedGallery = async (): Promise<LyraLightbox> => {
+    const el = await gallery();
+    await el.show();
+    el.zoomIn();
+    await waitUntil(() => el.matches(':state(zoomed)') && zoomLabel(el) !== 'Zoom in');
+    return el;
+  };
+
+  it('sends one matching pair of index and item when a listener writes another index', async () => {
+    const el = await gallery();
+    await el.show();
+    const [, second] = el.items;
+    const events: [string, number, boolean?][] = [];
+    el.addEventListener('lr-index-change', event => {
+      events.push(['index', event.detail.index]);
+      el.index = 2;
+    }, { once: true });
+    el.addEventListener('lr-item-change', event => { events.push(['item', event.detail.index, event.detail.item === second]); });
+    // Lit names the update that the listener's own write starts.
+    await captureConsoleWarnings(async () => {
+      el.next();
+      await el.updateComplete;
+      await el.updateComplete;
+    });
+    expect(events).to.deep.equal([['index', 1], ['item', 1, true]]);
+    expect(el.index).to.equal(2);
+    await el.close();
+  });
+
+  it('keeps the zoom controls of a slide whose caption changes, and resets them with its type', async () => {
+    const el = await zoomedGallery();
+    const item = el.currentItem as LyraLightboxItem;
+    item.caption = 'New';
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="caption"]')?.textContent === 'New');
+    await el.updateComplete;
+    expect([frameOf(el).zoom, zoomLabel(el) !== 'Zoom in', el.matches(':state(zoomed)')]).to.deep.equal([1.25, true, true]);
+    item.type = 'video';
+    await waitUntil(() => !el.matches(':state(zoomed)'));
+    item.type = 'image';
+    await waitUntil(() => zoomLabel(el) === 'Zoom in');
+    expect(frameOf(el).zoom).to.equal(1);
+    await el.close();
+  });
+
+  it('follows the frame when a lower max-zoom clamps it', async () => {
+    const el = await zoomedGallery();
+    el.maxZoom = 1;
+    await waitUntil(() => zoomLabel(el) === 'Zoom in');
+    expect([frameOf(el).zoom, el.matches(':state(zoomed)')]).to.deep.equal([1, false]);
+    await el.close();
+  });
+
+  it('shows caption text that is edited in place', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-lightbox label="x">
+      <lr-lightbox-item src=${svg('red')} alt="Red"><span slot="caption">Before</span></lr-lightbox-item>
+    </lr-lightbox></div>`);
+    const el = wrapper.querySelector<LyraLightbox>('lr-lightbox')!;
+    await el.show();
+    const caption = () => el.shadowRoot!.querySelector('[part="caption"]')?.textContent;
+    await waitUntil(() => caption() === 'Before');
+    (wrapper.querySelector('[slot="caption"]')!.firstChild as Text).data = 'After';
+    await waitUntil(() => caption() === 'After');
+    await el.close();
+  });
 });

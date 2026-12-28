@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -120,7 +120,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   /** Hide decision actions while preserving their current state. */
   @property({ type: Boolean, reflect: true }) readonly = false;
   /** Visible heading and accessible name. Omission uses the localized default. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   private get normalizedFiles(): readonly ChangeReviewFile[] {
     return firstByIdentityMemo(this.files, fileIdentity);

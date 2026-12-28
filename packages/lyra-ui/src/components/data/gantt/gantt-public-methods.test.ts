@@ -229,3 +229,25 @@ describe('<lr-gantt> caller data', () => {
     expect(sinkTexts().includes('Change cancelled')).to.equal(false);
   });
 });
+
+it('scrolls to a bar in a later lane of a tall resource row', async () => {
+  const tasks = Array.from({ length: 40 }, (_, index) => ({ id: `b${index}`, title: `Bar ${index}`, start: '2026-03-02', end: '2026-03-05', resourceId: 'ana' }));
+  const el = await mountGantt(html`<lr-gantt view="resources" style="block-size: 18rem" time-zone="UTC" .tasks=${tasks} .resources=${RESOURCES}></lr-gantt>`);
+  el.scrollToTask('b39');
+  await waitUntil(() => body(el).scrollTop > 100);
+  await settle(el);
+  const target = bar(el, 'b39')!.getBoundingClientRect();
+  const frame = body(el).getBoundingClientRect();
+  expect(target.top).to.be.greaterThan(frame.top);
+  expect(target.bottom).to.be.lessThan(frame.bottom + 1);
+});
+
+it('keeps a date jump that follows a task jump in the same step', async () => {
+  const tasks = [{ id: 'january', title: 'January', start: '2026-01-05', end: '2026-01-08' }];
+  const el = await mountGantt(html`<lr-gantt time-zone="UTC" range-start="2026-01-01" range-end="2026-12-31" .tasks=${tasks}></lr-gantt>`);
+  const settled = oneEvent(el, 'lr-range-change');
+  el.scrollToTask('january');
+  el.scrollToDate('2026-06-01');
+  const { start } = (await settled).detail;
+  expect(Math.abs(start.getTime() - Date.UTC(2026, 5, 1))).to.be.lessThan(DAY);
+});

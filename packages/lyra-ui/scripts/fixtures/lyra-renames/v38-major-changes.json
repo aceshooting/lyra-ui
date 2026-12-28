@@ -2999,6 +2999,20 @@
     "reports": []
   },
   {
+    "entry": "renames lr-drilldown-panel attribute without-focus-button",
+    "syntax": "html",
+    "input": "<lr-drilldown-panel without-focus-button></lr-drilldown-panel>",
+    "expected": "<lr-drilldown-panel without-focus></lr-drilldown-panel>",
+    "reports": []
+  },
+  {
+    "entry": "renames lr-drilldown-panel property withoutFocusButton",
+    "syntax": "react",
+    "input": "<lr-drilldown-panel withoutFocusButton={value} />",
+    "expected": "<lr-drilldown-panel withoutFocus={value} />",
+    "reports": []
+  },
+  {
     "entry": "renames lr-entity-card attribute without-focus-button",
     "syntax": "html",
     "input": "<lr-entity-card without-focus-button></lr-entity-card>",
@@ -3943,6 +3957,38 @@
     ]
   },
   {
+    "entry": "globals retired-export LyraBoxPlotPointDetail .",
+    "syntax": "ts",
+    "input": "import type { LyraBoxPlotPointDetail } from '@aceshooting/lyra-ui';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraBoxPlotPointDetail"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraBoxPlotPointDetail ./components/lr-box-plot.js",
+    "syntax": "ts",
+    "input": "import type { LyraBoxPlotPointDetail } from '@aceshooting/lyra-ui/components/lr-box-plot.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraBoxPlotPointDetail"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraBoxPlotPointDetail ./components/charts",
+    "syntax": "ts",
+    "input": "import type { LyraBoxPlotPointDetail } from '@aceshooting/lyra-ui/components/charts';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraBoxPlotPointDetail"
+    ]
+  },
+  {
+    "entry": "globals retired-export LyraBoxPlotPointDetail ./components/charts/chart/box-plot.class.js",
+    "syntax": "ts",
+    "input": "import type { LyraBoxPlotPointDetail } from '@aceshooting/lyra-ui/components/charts/chart/box-plot.class.js';",
+    "reports": [
+      "GLOBAL_REVIEW:LyraBoxPlotPointDetail"
+    ]
+  },
+  {
     "entry": "globals retired-export LyraDialogRequestCloseDetail .",
     "syntax": "ts",
     "input": "import type { LyraDialogRequestCloseDetail } from '@aceshooting/lyra-ui';",
@@ -4188,6 +4234,14 @@
     "input": "<lr-tool-result-dialog onlr-after-maximize-change={onEvent} />",
     "reports": [
       "RETIRED_EVENT_REVIEW:lr-after-maximize-change"
+    ]
+  },
+  {
+    "entry": "detailChanges lr-command-palette lr-hide",
+    "syntax": "lit",
+    "input": "html`<lr-command-palette @lr-hide=${this.onHide}></lr-command-palette>`;",
+    "reports": [
+      "DETAIL_SHAPE_REVIEW:lr-hide"
     ]
   },
   {
@@ -7774,6 +7828,30 @@
     ]
   },
   {
+    "entry": "propertyChanges lr-dialog withLabel",
+    "syntax": "ts",
+    "input": "const part = document.querySelector('lr-dialog').shadowRoot.querySelector('[part]');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:withLabel"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-drawer withLabel",
+    "syntax": "ts",
+    "input": "const part = document.querySelector('lr-drawer').shadowRoot.querySelector('[part]');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:withLabel"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-notification-list items",
+    "syntax": "ts",
+    "input": "const part = document.querySelector('lr-notification-list').shadowRoot.querySelector('[part]');",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:items"
+    ]
+  },
+  {
     "entry": "propertyChanges lr-lightbox open",
     "syntax": "ts",
     "input": "const part = document.querySelector('lr-lightbox').shadowRoot.querySelector('[part]');",
@@ -8105,5 +8183,47 @@
     "reports": [
       "PROPERTY_CHANGE_REVIEW:selectedRowKeys"
     ]
+  },
+  {
+    "entry": "propertyChanges lr-heatmap cellGapX",
+    "syntax": "ts",
+    "input": "const heatmap = document.querySelector('lr-heatmap'); const size = 20 + heatmap.cellGapX;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:cellGapX"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-heatmap cellGapX",
+    "syntax": "ts",
+    "input": "const heatmap = document.querySelector('lr-heatmap'); heatmap.cellGapX = 4;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-heatmap cellGapY",
+    "syntax": "ts",
+    "input": "const heatmap = document.querySelector('lr-heatmap'); const size = 20 + heatmap.cellGapY;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:cellGapY"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-heatmap cellGapY",
+    "syntax": "ts",
+    "input": "const heatmap = document.querySelector('lr-heatmap'); heatmap.cellGapY = 4;",
+    "reports": []
+  },
+  {
+    "entry": "propertyChanges lr-heatmap cellRadius",
+    "syntax": "ts",
+    "input": "const heatmap = document.querySelector('lr-heatmap'); const size = 20 + heatmap.cellRadius;",
+    "reports": [
+      "PROPERTY_CHANGE_REVIEW:cellRadius"
+    ]
+  },
+  {
+    "entry": "propertyChanges lr-heatmap cellRadius",
+    "syntax": "ts",
+    "input": "const heatmap = document.querySelector('lr-heatmap'); heatmap.cellRadius = 4;",
+    "reports": []
   }
 ]

@@ -131,12 +131,16 @@ export const NativeTextSurface: Story = {
     docs: {
       description: {
         story:
-          'The original editor forwards native rows/columns, length, editing-assistance and hard-wrap submission semantics while retaining its unwrapped live value.',
+          'The original editor forwards native rows/columns, length, editing-assistance and hard-wrap submission semantics while retaining its unwrapped live value. Submit to see the wrapped text that the form sends.',
       },
     },
   },
   render: () => html`
-    <form @submit=${(event: Event) => event.preventDefault()}>
+    <form @submit=${(event: Event) => {
+      event.preventDefault();
+      const form = event.currentTarget as HTMLFormElement;
+      form.querySelector('output')!.textContent = String(new FormData(form).get('source'));
+    }}>
       <lr-code-editor
         name="source"
         label="Source"
@@ -152,6 +156,7 @@ export const NativeTextSurface: Story = {
         .value=${'const message = "Edit this source";'}
       ></lr-code-editor>
       <button type="submit">Inspect with FormData</button>
+      <output style="display: block; white-space: pre;"></output>
     </form>
   `,
 };

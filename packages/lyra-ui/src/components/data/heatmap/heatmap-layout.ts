@@ -48,9 +48,9 @@ interface LayoutHost extends HTMLElement {
   readonly fitBlock: boolean;
   readonly cellSize: number;
   readonly rowHeight?: number;
-  readonly cellGapX: number;
-  readonly cellGapY: number;
-  readonly cellRadius: number;
+  readonly cellGapX?: number | undefined;
+  readonly cellGapY?: number | undefined;
+  readonly cellRadius?: number | undefined;
   readonly rowLabelWidth?: number | 'auto';
   readonly colLabelHeight?: number | 'auto';
 }
@@ -277,10 +277,10 @@ export class HeatmapLayout {
     const target = this.accessibleTargetSizePx;
     const custom = this.options.customShape();
     const gap = this.host.rowHeight !== undefined
-      ? finiteRange(this.host.cellGapX, 1, 0, target)
+      ? finiteRange(this.host.cellGapX ?? 1, 1, 0, target)
       : custom ? Math.max(
-          finiteRange(this.host.cellGapX, 1, 0, target),
-          finiteRange(this.host.cellGapY, 1, 0, target)
+          finiteRange(this.host.cellGapX ?? 1, 1, 0, target),
+          finiteRange(this.host.cellGapY ?? 1, 1, 0, target)
         ) : 0;
     return Math.max(size, target + gap);
   }
@@ -292,7 +292,7 @@ export class HeatmapLayout {
     const height = Math.max(finiteRange(requested ?? cellSize, cellSize, 1), this.axisTargetSize('rows'));
     if (!this.host.accessibleCells || requested === undefined) return height;
     const target = this.accessibleTargetSizePx;
-    return Math.max(height, target + finiteRange(this.host.cellGapY, 1, 0, target));
+    return Math.max(height, target + finiteRange(this.host.cellGapY ?? 1, 1, 0, target));
   }
 
   matrixCellShape(size: number, height = this.matrixRowHeight(size)): { w: number; h: number; radius: number; custom: boolean } {
@@ -300,9 +300,9 @@ export class HeatmapLayout {
       return { w: size - 1, h: size - 1, radius: 0, custom: false };
     }
     const target = this.host.accessibleCells ? this.accessibleTargetSizePx : 1;
-    const w = size - finiteRange(this.host.cellGapX, 1, 0, Math.max(0, size - Math.min(size, target)));
-    const h = height - finiteRange(this.host.cellGapY, 1, 0, Math.max(0, height - Math.min(height, target)));
-    const radius = finiteRange(this.host.cellRadius, 0, 0, Math.min(w, h) / 2);
+    const w = size - finiteRange(this.host.cellGapX ?? 1, 1, 0, Math.max(0, size - Math.min(size, target)));
+    const h = height - finiteRange(this.host.cellGapY ?? 1, 1, 0, Math.max(0, height - Math.min(height, target)));
+    const radius = finiteRange(this.host.cellRadius ?? 0, 0, 0, Math.min(w, h) / 2);
     return { w, h, radius, custom: height !== size || w !== size - 1 || h !== size - 1 || radius !== 0 };
   }
 

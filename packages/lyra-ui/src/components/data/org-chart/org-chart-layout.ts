@@ -213,14 +213,17 @@ export function computeOrgChartLayout(
   collapsed: ReadonlySet<string>,
   orientation: LyraOrgChartOrientation,
   metrics: OrgChartLayoutMetrics = DEFAULT_LAYOUT_METRICS,
+  /** Measured heights of the cards that are taller than `metrics.cardHeight`. */
+  heights?: ReadonlyMap<string, number>,
 ): OrgChartLayout {
   if (model.roots.length === 0) return EMPTY_ORG_CHART_LAYOUT;
 
   const isVertical = orientation === 'vertical';
-  const cardB = isVertical ? metrics.cardWidth : metrics.cardHeight;
-  const cardD = isVertical ? metrics.cardHeight : metrics.cardWidth;
+  const heightOf = (entry: OrgChartEntry): number => heights?.get(entry.id) ?? metrics.cardHeight;
 
   const layoutSubtree = (entry: OrgChartEntry): SubtreeBox => {
+    const cardB = isVertical ? metrics.cardWidth : heightOf(entry);
+    const cardD = isVertical ? heightOf(entry) : metrics.cardWidth;
     const expanded = !collapsed.has(entry.id);
     const assistants = expanded ? entry.assistants : [];
     const reports = expanded ? entry.reports : [];
@@ -239,8 +242,8 @@ export function computeOrgChartLayout(
     // 1. Lay out regular reports side-by-side using contour separation.
     const reportPlacements: LocalPlacement[] = [];
     let reportSlices: DepthSlice[] = [];
-    let firstReportRootB = 0;
-    let lastReportRootB = 0;
+    let firstReportCenterB = 0;
+    let lastReportCenterB = 0;
 
     for (let i = 0; i < reports.length; i += 1) {
       const sub = layoutSubtree(reports[i]!);
@@ -248,13 +251,13 @@ export function computeOrgChartLayout(
         const shift = requiredSeparationShift(reportSlices, sub.slices, metrics.siblingGap);
         shiftBox(sub, shift, 0);
       }
-      if (i === 0) firstReportRootB = sub.rootB;
-      lastReportRootB = sub.rootB;
+      lastReportCenterB = sub.rootB + (isVertical ? metrics.cardWidth : heightOf(reports[i]!)) / 2;
+      if (i === 0) firstReportCenterB = lastReportCenterB;
       reportPlacements.push(...sub.placements);
       reportSlices = mergeSlices([...reportSlices, ...sub.slices]);
     }
 
-    const rootCenterB = reports.length > 0 ? (firstReportRootB + lastReportRootB + cardB) / 2 : cardB / 2;
+    const rootCenterB = reports.length > 0 ? (firstReportCenterB + lastReportCenterB) / 2 : cardB / 2;
     const rootB = rootCenterB - cardB / 2;
 
     // 2. Lay out assistants on the inline-end (vertical) / block-end (horizontal) branch shoulder.
@@ -284,7 +287,7 @@ export function computeOrgChartLayout(
       slice.dEnd += reportsStartD;
     }
 
-    return normalizeBox({
+    const box = normalizeBox({
       rootB,
       minB: 0,
       maxB: 0,
@@ -296,6 +299,9 @@ export function computeOrgChartLayout(
         ...reportSlices,
       ],
     });
+    // A card can reach further than all of its reports.
+    if (box.minB < 0) shiftBox(box, -box.minB, 0);
+    return box;
   };
 
   // Place multi-root forests side-by-side with `forestGap`.
@@ -324,7 +330,7 @@ export function computeOrgChartLayout(
       x,
       y,
       width: metrics.cardWidth,
-      height: metrics.cardHeight,
+      height: heightOf(placement.entry),
     });
     nodes.push(placed);
     byId.set(placement.entry.id, placed);

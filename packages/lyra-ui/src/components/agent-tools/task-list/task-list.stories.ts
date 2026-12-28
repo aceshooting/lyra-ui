@@ -228,7 +228,7 @@ export const ProviderPlan: Story = {
   render: () => {
     const count = 1_000_000;
     const treeSource: TaskListSource = { revision: 1, async project(request) {
-      return { state: 'plan', total: count, summary: { total: count / 2, completed: 100_000 },
+      return { state: 'plan', total: count, summary: { total: count / 2, completed: 0 },
         rows: { count, keyAt: index => `task${index}`,
           indexOfKey: (key: string | number) => /^task\d+$/.test(String(key)) ? Number(String(key).slice(4)) : -1,
           itemAt: index => ({ key: `task${index}`, value: { id: `task${index}`, label: `Task ${index + 1}`, status: 'pending' },

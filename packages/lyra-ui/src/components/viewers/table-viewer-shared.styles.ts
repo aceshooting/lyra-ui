@@ -141,6 +141,7 @@ export function tableCellHighlightStyles({
   [part='cell-highlight-action'],
   lr-virtual-list::part(cell-highlight-action) {
     all: unset;
+    box-sizing: border-box;
     display: block;
     inline-size: 100%;
     ${iconHitTarget}

@@ -4,6 +4,7 @@
  * inside the caller's owner scope. A store that fails, or needs more than 10 seconds for a request,
  * answers a generic 500 `failed`; nothing a store throws reaches the client.
  */
+import { claimConversation } from './conversation-claims.js';
 import { LiveHistoryConflictError, validateHistoryRecord, type ConversationStore, type LiveOwner, type LiveOwnerScope } from './history.js';
 import { checkRateLimit, failure, isRecord, json, noContent, readJsonBody } from './server-http.js';
 import type { HandlerSettings } from './server-options.js';
@@ -108,11 +109,17 @@ export function exportRoute(store: ConversationStore, id: string, scope?: LiveOw
   });
 }
 
-/** `DELETE {base}/history/:id` (the router has checked the `x-lyra-live: 1` guard and authorize); 404 outside the caller's scope. Without a scope the store alone decides. */
-export function deleteRoute(store: ConversationStore, id: string, scope?: LiveOwnerScope): Promise<Response> {
-  return guarded(async signal => {
-    if (scope !== undefined && await isUnknown(store, id, scope, signal)) return failure(404, 'request');
-    await store.delete(id, scope);
-    return noContent();
-  });
+/** `DELETE {base}/history/:id` (the router has checked the `x-lyra-live: 1` guard and authorize); 404 outside the caller's scope. Without a scope the store alone decides. While a stateful turn of the conversation runs it is 429 `rate-limited`, as that turn would store the conversation again. */
+export async function deleteRoute(settings: HandlerSettings, store: ConversationStore, id: string, scope?: LiveOwnerScope): Promise<Response> {
+  const claim = settings.options.transcripts && await claimConversation(settings, id, scope);
+  try {
+    return await guarded(async signal => {
+      if (scope !== undefined && await isUnknown(store, id, scope, signal)) return failure(404, 'request');
+      const deleted = store.delete(id, scope);
+      await (claim?.during(deleted) ?? deleted);
+      return noContent();
+    });
+  } finally {
+    claim?.release();
+  }
 }

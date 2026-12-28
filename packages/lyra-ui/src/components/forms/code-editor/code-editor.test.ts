@@ -728,3 +728,23 @@ it('emits a cancelable lr-invalid alias whose cancellation reaches the native in
   assertInvalidAlias(el, { native: 'ignore' });
   assertInvalidAlias(el, { alias: 'cancel', native: 'cancelled' });
 });
+
+it('measures a hard wrap without a formdata event on the page', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-code-editor name="source" wrap="hard" cols="20" value="one"></lr-code-editor>
+  </form>`);
+  const editor = form.querySelector<LyraCodeEditor>('lr-code-editor')!;
+  let events = 0;
+  const fill = (event: FormDataEvent): void => {
+    events += 1;
+    if (event.target !== form) event.formData.set('value', 'default');
+  };
+  document.addEventListener('formdata', fill);
+  try {
+    editor.value = 'two';
+    expect(events).to.equal(0);
+  } finally {
+    document.removeEventListener('formdata', fill);
+  }
+  expect(new FormData(form).get('source')).to.equal('two');
+});

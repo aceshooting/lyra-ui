@@ -48,16 +48,23 @@ function onceSinceCheckpoint(scope: Document | ShadowRoot): boolean {
   return true;
 }
 
+/** Fills `sheet` from the layer text, or once that text has loaded. */
+function fillFromLayer(sheet: CSSStyleSheet, derive: (css: string) => string): void {
+  if (store.layerCss === undefined) {
+    unfilled.push([sheet, derive]);
+    return;
+  }
+  try {
+    sheet.replaceSync(derive(store.layerCss));
+  } catch {
+    // A sheet whose document lost its browsing context cannot be filled.
+  }
+}
+
 function requestLayerCss(): Promise<void> {
   return (store.layerCssLoad ??= import('./document-token-css.generated.js').then((module) => {
     store.layerCss = module.DOCUMENT_TOKEN_CSS;
-    for (const [sheet, derive] of unfilled.splice(0)) {
-      try {
-        sheet.replaceSync(derive(store.layerCss));
-      } catch {
-        // A sheet whose document lost its browsing context cannot be filled.
-      }
-    }
+    for (const [sheet, derive] of unfilled.splice(0)) fillFromLayer(sheet, derive);
   }, () => {
     store.layerCssLoad = undefined;
   }));
@@ -298,13 +305,13 @@ function adoptFastFallbackSheet(doc: Document, state: DocumentLayerState): void 
   const view = doc.defaultView!;
   if (!state.sheet) {
     const sheet = new view.CSSStyleSheet();
-    unfilled.push([sheet, (css) => css]);
+    fillFromLayer(sheet, (css) => css);
     state.sheet = sheet;
   }
   if (state.rootKey === undefined) {
     if (isChromiumView(view)) {
       const key = new view.CSSStyleSheet();
-      unfilled.push([key, rootKeyCss]);
+      fillFromLayer(key, rootKeyCss);
       state.rootKey = key;
       state.rootKeyLive = true;
     } else {

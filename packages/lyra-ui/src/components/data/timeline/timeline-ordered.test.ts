@@ -37,6 +37,21 @@ async function ordered(markup = 'ordered'): Promise<LyraTimeline> {
 }
 
 describe('lr-timeline ordered', () => {
+  it('ends the rail halves of a centered marker outside a large marker', async () => {
+    const el = await ordered();
+    el.setAttribute('marker-alignment', 'center');
+    el.setAttribute('style', '--lr-timeline-ordered-marker-size: 64px; --lr-timeline-connector-gap: 4px');
+    for (const item of el.querySelectorAll('lr-timeline-item')) item.insertAdjacentHTML('beforeend', '<div style="block-size: 100px"></div>');
+    await settle(el);
+    const item = el.querySelectorAll<LyraTimelineItem>('lr-timeline-item')[1]!;
+    const rail = item.shadowRoot!.querySelector('[part~="rail"]')!.getBoundingClientRect();
+    const ring = marker(item).getBoundingClientRect();
+    const half = (name: string) => Number.parseFloat(getComputedStyle(item.shadowRoot!.querySelector('[part~="rail"]')!, name).blockSize);
+    expect(ring.height).to.be.closeTo(64, 0.5);
+    expect(ring.top - (rail.top + half('::before'))).to.be.closeTo(4, 1);
+    expect(rail.bottom - half('::after') - ring.bottom).to.be.closeTo(4, 1);
+  });
+
   it('renders an ordered list with numbered, readable markers', async () => {
     const el = await ordered();
     expect(el.ordered).to.equal(true);

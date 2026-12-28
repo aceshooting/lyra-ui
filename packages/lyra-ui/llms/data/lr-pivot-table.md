@@ -16,7 +16,7 @@ root:
 | Property | Attribute | Purpose |
 | --- | --- | --- |
 | `data` | — | `readonly unknown[]`, default `[]`. The records; never mutated. Assign a new array to re-aggregate. |
-| `fields` | — | `readonly LyraPivotField[]`, default `[]`. `accessor` defaults to the record's own property named `id`; `type: 'date'` groups into calendar days in `timeZone` (default `'UTC'`); `type: 'number'` groups and orders numeric strings as numbers. |
+| `fields` | — | `readonly LyraPivotField[]`, default `[]`. `accessor` defaults to the record's own property named `id`, or a getter of that name in its class (a plain value on a prototype is not read); `type: 'date'` groups into calendar days in `timeZone` (default `'UTC'`); `type: 'number'` groups and orders numeric strings as numbers. |
 | `rows` | — | `readonly string[]`, default `[]`. Row field ids, outermost first; at most 32 are nested (later ids are ignored). |
 | `columns` | — | `readonly string[]`, default `[]`. Column field ids, outermost first; at most 32 are nested (later ids are ignored). |
 | `measures` | — | `readonly LyraPivotMeasure[]`, default `[]`. Empty counts records. |
@@ -29,7 +29,8 @@ root:
 
 Arrays (`data`, `fields`, `rows`, `columns`, `measures`, `collapsedKeys`) are read through their own
 data properties only: an accessor-backed entry is skipped, and a revoked proxy or unreadable array
-counts as empty. At most 10,000 entries of each config array are read. Each property of a field,
+counts as empty. At most 10,000 entries of each config array are read, and with that many
+`collapsedKeys` closing another group is announced as not applied. Each property of a field,
 measure or sort object is read once, and one that throws reads as missing. A zero aggregate is
 always `0`, never `-0`, so `min` and `max` do not depend on which zero came first.
 
@@ -74,7 +75,9 @@ distinct present values (Dates by exact time). Totals and subtotals aggregate th
 so an average total is the average of the records. Only a sum whose true total lies beyond the number
 range saturates, in whatever order the records come. Members sort ascending (numbers numerically, text
 with the locale's collation) unless the field's `order` says otherwise. At most 100,000 records are
-aggregated, with a localized note.
+aggregated, with a localized note. Records times measures, and row and column members times measures, are also
+limited (about 16 million each): past that the last measures are left out whole, with a note, and the totals of the
+others stay exact.
 
 Members keep `1` and `'1'` apart and fold `-0` into `0`. In a `type: 'number'` field numeric strings
 join the equal number, and other text keeps its own member after the numbers. Dates (a

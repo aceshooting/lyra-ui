@@ -796,3 +796,16 @@ it('does not stamp deprecated alias attributes onto the host when canonical prop
   expect(el.hasAttribute('without-values')).to.equal(true);
   expect(el.hasAttribute('with-data-table')).to.equal(true);
 });
+
+it('says that steps were omitted when none of the admitted ones can be drawn', async () => {
+  const el = await fixture<LyraWaterfallChart>(html`<lr-waterfall-chart label="Late"></lr-waterfall-chart>`);
+  const shown = (name: string): boolean => el.shadowRoot!.querySelector(`[part="${name}"]`) !== null;
+  expect([shown('empty'), shown('limit')]).to.deep.equal([true, false]);
+  const late = new Array<LyraWaterfallStep>(10_001);
+  late[10_000] = { id: 'late', label: 'Late', value: 5 };
+  await captureDevWarnings(async () => {
+    el.steps = late;
+    await el.updateComplete;
+  });
+  expect([shown('empty'), shown('limit')]).to.deep.equal([true, true]);
+});

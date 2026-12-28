@@ -93,7 +93,8 @@
     "prepack": "pnpm build && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",
     "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json && node scripts/check-package.mjs",
-    "test": "pnpm build && node --disable-warning=ExperimentalWarning --test test/*.test.mjs",
+    "test": "pnpm build && pnpm run test:built",
+    "test:built": "node --disable-warning=ExperimentalWarning --test test/*.test.mjs",
     "test:browser": "node scripts/browser-test.mjs",
     "test:coverage": "node scripts/coverage.mjs"
   },

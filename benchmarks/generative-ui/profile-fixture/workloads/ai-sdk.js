@@ -3,7 +3,8 @@ import { createViewCatalog, createViewDefinition, assertViewSemantics, waitForCh
 
 const encode = value => JSON.stringify(value);
 const require = (condition, message) => { if (!condition) throw new Error(message); };
-export const sdkIdentity = Object.freeze({ sdkVersion: '7.0.155', messageId: 'profile-sdk-answer', dataId: 'view-data', toolId: 'view-call',
+/* global __AI_SDK_VERSION__ -- the bundler sets it to the version it bundles */
+export const sdkIdentity = Object.freeze({ sdkVersion: typeof __AI_SDK_VERSION__ === 'string' ? __AI_SDK_VERSION__ : 'unbundled', messageId: 'profile-sdk-answer', dataId: 'view-data', toolId: 'view-call',
   toolPartId: 'view-call:call', dataSurface: 'profile-K-data', toolSurface: 'profile-K-tool' });
 export const proseDelta = index => `SDK prose ${String(index).padStart(2, '0')}: `.padEnd(64, String.fromCharCode(65 + index % 26));
 export function sdkPayloads() {

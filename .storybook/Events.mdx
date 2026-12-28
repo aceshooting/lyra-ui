@@ -9,7 +9,7 @@ object and no subscription API — you add a listener, exactly as you would to a
 
 ```js
 document.querySelector('lr-table').addEventListener('lr-sort', (event) => {
-  console.log(event.detail.key); // the column key the user sorted by
+  console.log(event.detail.sortKey); // the column key the user sorted by
 });
 ```
 
@@ -59,8 +59,7 @@ dialog.addEventListener('lr-close-request', (event) => {
 
 Veto points exist where an operation is worth intercepting — `lr-export-request` on `<lr-export-button>`,
 `lr-show` / `lr-close-request` on `<lr-dialog>`, `lr-show` / `lr-hide` on `<lr-details>`,
-`<lr-tooltip>` and `<lr-popover>`,
-`lr-remove` on `<lr-tag>`, `lr-token-remove-request` on `<lr-token-input>`, and
+`<lr-tooltip>` and `<lr-popover>`, `lr-token-remove-request` on `<lr-token-input>`, and
 `lr-approve-request` / `lr-deny-request` on
 `<lr-tool-approval-dialog>`. Each component's own page says which of its events are cancelable;
 everything else is a notification that has already happened.
@@ -91,7 +90,7 @@ Every component with events exports a `Lyra<Name>EventMap`, and the base class d
 import { LyraTable } from '@aceshooting/lyra-ui/components/data/table/table.class.js';
 
 const table = document.querySelector('lr-table') as LyraTable<Invoice>;
-table.addEventListener('lr-sort', (event) => event.detail.key); // typed
+table.addEventListener('lr-sort', (event) => event.detail.sortKey); // typed
 ```
 
 Row- and item-carrying components are generic over their data type (`LyraTable<T>`,
@@ -109,7 +108,7 @@ import '@aceshooting/lyra-ui/events';
 
 ```ts
 document.addEventListener('lr-sort', (event) => {
-  event.detail.key; // typed, with no cast and no element reference
+  event.detail.sortKey; // typed, with no cast and no element reference
 });
 ```
 
@@ -139,7 +138,7 @@ Two things to know about the global map:
   `tabGroup.addEventListener('lr-tab-show', …)` is typed by `LyraTabGroupEventMap` and is unaffected
   by the global augmentation. The global map is the fallback for the untyped cases above.
 - **Shared event names resolve to a union.** One name can be dispatched by several components with
-  different payloads (`lr-zoom-change` comes from six components), so the global entry is the *union*
+  different payloads (`lr-zoom-change` comes from several components), so the global entry is the *union*
   of their entries and exposes only what they share. For one component's exact detail, index its own
   map — `LyraImageViewerEventMap['lr-zoom-change']`.
 

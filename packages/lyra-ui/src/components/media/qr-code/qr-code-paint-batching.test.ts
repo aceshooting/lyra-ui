@@ -257,8 +257,11 @@ describe('lr-qr-code input normalization', () => {
     el.value = '1'.repeat(7_089);
     await waitForPart(el, 'canvas');
     expect(lengths).to.deep.equal([7_089]);
+    let loads = 0;
+    (el as unknown as { loadLibrary: () => Promise<null> }).loadLibrary = () => { loads += 1; return Promise.resolve(null); };
     el.value = '1'.repeat(7_090);
     await waitForPart(el, 'error');
+    expect(loads, 'the peer is not even loaded').to.equal(0);
     expect(lengths).to.deep.equal([7_089]);
     expect(el.getAttribute('aria-busy')).to.equal('false');
   });

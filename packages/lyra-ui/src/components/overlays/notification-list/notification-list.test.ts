@@ -186,6 +186,17 @@ describe('lr-notification-list', () => {
     expect(host.shadowRoot!.querySelectorAll('[data-notification-id="one"] [data-read-one]').length).to.equal(0);
   });
 
+  it('ignores read actions still in the DOM after they were switched off', async () => {
+    const host = await fixture<LyraNotificationList>(html`<lr-notification-list .items=${items}></lr-notification-list>`);
+    const requests: (readonly string[])[] = [];
+    host.addEventListener('lr-notification-read-request', event => requests.push(event.detail.ids));
+    host.withoutReadActions = true;
+    action(host, '[data-notification-id="one"] [data-read-one]').click();
+    host.items = [{ ...items[0]!, id: 'other', read: false }];
+    action(host, '[data-read-all]').click();
+    expect(requests).to.deep.equal([]);
+  });
+
   it('does not navigate on a row removed before activation or when an open listener detaches the list', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div>
       <lr-notification-list .items=${items}></lr-notification-list>

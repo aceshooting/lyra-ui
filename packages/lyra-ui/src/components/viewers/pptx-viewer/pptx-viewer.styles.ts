@@ -44,7 +44,8 @@ export const styles = css`
     white-space: nowrap;
   }
   [part="container"] {
-    min-block-size: var(--lr-size-10rem);
+    /* A lower cap wins over the minimum. */
+    min-block-size: min(var(--lr-size-10rem), var(--lr-pptx-viewer-max-height, var(--lr-size-10rem)));
     max-block-size: var(--lr-pptx-viewer-max-height, none);
     overflow: auto;
     position: relative;

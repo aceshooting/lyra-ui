@@ -2,6 +2,8 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { LyraCombobox } from '../../lr-combobox.js';
 import type { DocumentLibraryCursorSource, DocumentLibrarySource, LibraryDocument, LyraDocumentLibrary } from './document-library.class.js';
 import type { LyraTable } from '../table/table.class.js';
+import type { LyraCheckbox } from '../../lr-checkbox.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-document-library.js';
 
 const table = (el: LyraDocumentLibrary): LyraTable<LibraryDocument> => el.shadowRoot!.querySelector<LyraTable<LibraryDocument>>('lr-table')!;
@@ -109,23 +111,42 @@ describe('lr-document-library cursor transitions', () => {
     expect([el.cursorNavigation.status, calls]).to.deep.equal(['error', 1]);
   });
 
-  it('reports no selection change when a ticked row would exceed the selection limit', async () => {
+  for (const mode of ['cursor', 'counted']) it(`refuses a ticked row above the selection limit and keeps a ${mode} library usable`, async () => {
     const full = Array.from({ length: 10_000 }, (_value, index) => `kept-${index}`);
-    const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .cursorSource=${cursorSource()} .selectedDocumentIds=${full}></lr-document-library>`);
-    await ready(el, 'first');
+    const record = (id: string, order: number) => ({ key: id, order, value: { id, name: id } });
+    const counted: DocumentLibrarySource = {
+      revision: 1, query: async () => ({ total: 1, rows: [record('first', 0)], tags: { total: 0, values: [], unavailableSelected: [] } }),
+      lookup: async keys => keys.map(key => record(key, key === 'first' ? 0 : Number(key.slice(5)) + 1)), locate: async () => null,
+    };
+    const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .cursorSource=${mode === 'cursor' ? cursorSource() : undefined}
+      .dataSource=${mode === 'counted' ? counted : undefined} .selectedDocumentIds=${full}></lr-document-library>`);
+    const boxes = () => [...table(el).shadowRoot!.querySelectorAll<LyraCheckbox>('lr-checkbox')];
+    const loaded = async (): Promise<void> => {
+      await waitUntil(() => table(el).rows[0]?.id === 'first' && boxes().length === 2 && boxes().every(box => !box.disabled), 'no usable rows');
+      await el.updateComplete;
+      await table(el).updateComplete;
+    };
+    await loaded();
     const changes: number[] = [];
     el.addEventListener('lr-selection-change', event => changes.push((event as CustomEvent<{ documentIds: readonly string[] }>).detail.documentIds.length));
     const tick = (): void => {
-      [...table(el).shadowRoot!.querySelectorAll('lr-checkbox')].at(-1)!
-        .dispatchEvent(new CustomEvent('lr-change', { detail: { checked: true }, bubbles: true, composed: true }));
+      for (const box of boxes()) {
+        box.checked = true;
+        box.dispatchEvent(new CustomEvent('lr-change', { detail: { checked: true }, bubbles: true, composed: true }));
+      }
     };
     tick();
     expect(changes).to.deep.equal([]);
     expect(el.selectedDocumentIds.length).to.equal(10_000);
+    expect(boxes().map(box => box.checked), 'the header and the row').to.deep.equal([false, false]);
+    await waitUntil(() => sinkTexts().some(text => text.includes('10,000')), 'the limit was not announced');
+    await loaded();
+    expect(table(el).error).to.equal(false);
     el.selectedDocumentIds = ['kept-0'];
-    await ready(el, 'first');
+    await loaded();
     tick();
-    expect(changes).to.deep.equal([2]);
+    await waitUntil(() => changes.length > 0, 'no selection change');
+    expect(changes[0]).to.equal(2);
   });
 
   it('reports an error for a null cursor source and recovers with a valid one', async () => {

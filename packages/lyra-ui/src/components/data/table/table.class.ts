@@ -16,7 +16,8 @@ import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import {
   trueDefaultBooleanConverter, blankNumberConverter, literalSetConverter,
   trueDefaultSpellcheckConverter as spellcheckConverter,
-  declaredDefaultConverter
+  declaredDefaultConverter,
+  optionalStringConverter
 } from '../../../internal/converters.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
@@ -616,7 +617,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private readonly captionId = nextId('lr-table-caption');
 
-  /** Stable row identity callback used for DOM reconciliation, selection, expansion, focus, and events. */
+  /** Stable row identity callback used for DOM reconciliation, selection, expansion, focus, and events.
+   *  Without it the key is the row's index, a number, whatever `K` says. */
   @property({ attribute: false }) rowKey?: ((row: T) => K) | undefined;
 
   /** Row selection mode (`'none'`, `'single'`, `'multiple'`). */
@@ -644,7 +646,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private _selectedKeys = new Set<string | number>();
   private selectedKeysAssignment = 0;
-  private selectedKeysLimit = 0;
+  /** The `maxRows` and selection limit of the last admission. */
+  private selectedKeysLimits: readonly [number, number] = [0, 0];
   /** Selected row keys, bounded to `maxRows`. Accepts any iterable and reads back as a frozen detached array. */
   @property({ attribute: false })
   get selectedRowKeys(): readonly K[] {
@@ -653,14 +656,15 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   set selectedRowKeys(value: Iterable<K>) {
     const assignment = ++this.selectedKeysAssignment;
     const current = storedKeyList(this._selectedKeys);
-    const limit = Math.min(this.maxRows, this.multipleSelectionLimit);
-    if (value === current || (limit === this.selectedKeysLimit && this.assignedSources.matches('selectedRowKeys', value, current))) return;
-    const next = keySet(value ?? [], this.maxRows);
+    const { maxRows, multipleSelectionLimit: limit } = this;
+    const unchanged = maxRows === this.selectedKeysLimits[0] && limit === this.selectedKeysLimits[1];
+    if (value === current || (unchanged && this.assignedSources.matches('selectedRowKeys', value, current))) return;
+    const next = keySet(value ?? [], maxRows);
     if (assignment !== this.selectedKeysAssignment) return;
     this.assignedSources.record('selectedRowKeys', value);
-    this.selectedKeysLimit = limit;
+    this.selectedKeysLimits = [maxRows, limit];
     const previous = this._selectedKeys;
-    this._selectedKeys = trimKeySetToLimit(next, this.multipleSelectionLimit);
+    this._selectedKeys = trimKeySetToLimit(next, limit);
     this.requestUpdate('selectedRowKeys', previous);
   }
 
@@ -683,9 +687,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Custom row-matching predicate used by the filter field. */
   @property({ attribute: false }) filter?: (row: T, text: string) => boolean;
   /** Optional filter label override (verbatim when supplied). */
-  @property({ attribute: 'filter-label' }) filterLabel?: string;
+  @property({ attribute: 'filter-label', converter: optionalStringConverter }) filterLabel?: string;
   /** Optional filter placeholder override (verbatim when supplied). */
-  @property({ attribute: 'filter-placeholder' }) filterPlaceholder?: string;
+  @property({ attribute: 'filter-placeholder', converter: optionalStringConverter }) filterPlaceholder?: string;
   /** Forwarded to the filter field and text cell editors. */
   @property({ converter: spellcheckConverter }) override spellcheck = true;
   /** Forwarded to the filter field and text cell editors. */
@@ -709,7 +713,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Indicates that the table is waiting for rows. */
   @property({ type: Boolean, reflect: true }) loading = false;
   /** Optional loading text override (verbatim when supplied). */
-  @property({ attribute: 'loading-label' }) loadingLabel?: string;
+  @property({ attribute: 'loading-label', converter: optionalStringConverter }) loadingLabel?: string;
 
   /** How `loading` renders (`'spinner'`, `'skeleton'`, or `'refresh'`). */
   @property({ reflect: true, attribute: 'loading-appearance', converter: TABLE_LOADING_APPEARANCE })
@@ -820,20 +824,20 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Controlled busy state for `[part='more-button']` while loading additional rows. */
   @property({ type: Boolean, attribute: 'loading-more', reflect: true }) loadingMore = false;
   /** Optional busy copy override for `[part='more-button']` (verbatim when supplied). */
-  @property({ attribute: 'loading-more-label' }) loadingMoreLabel?: string | undefined;
+  @property({ attribute: 'loading-more-label', converter: optionalStringConverter }) loadingMoreLabel?: string | undefined;
   /** Optional label override for `[part='more-button']` (verbatim when supplied). */
-  @property({ attribute: 'more-label' }) moreLabel?: string;
+  @property({ attribute: 'more-label', converter: optionalStringConverter }) moreLabel?: string;
 
   /** Displays the failed-load state inside `<tbody>` while keeping header, filter, and pagination mounted. */
   @property({ type: Boolean, reflect: true }) error = false;
   /** Optional failed-load heading override (verbatim when supplied). */
-  @property({ attribute: 'error-heading' }) errorHeading?: string;
+  @property({ attribute: 'error-heading', converter: optionalStringConverter }) errorHeading?: string;
   /** Optional failed-load description (rendered verbatim). */
   @property({ attribute: 'error-description', converter: declaredDefaultConverter('') }) errorDescription = '';
   /** Announces a failed-load state already set at first mount through the shared assertive sink. */
   @property({ type: Boolean, reflect: true }) announce = false;
   /** Empty-state heading override (verbatim when supplied). */
-  @property({ attribute: 'empty-heading' }) emptyHeading?: string;
+  @property({ attribute: 'empty-heading', converter: optionalStringConverter }) emptyHeading?: string;
   /** Empty-state supporting description. */
   @property({ attribute: 'empty-description', converter: declaredDefaultConverter('') }) emptyDescription = '';
 
@@ -852,13 +856,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
 
   /** Heading override for the built-in no-columns state (verbatim when supplied). */
-  @property({ attribute: 'empty-columns-heading' }) emptyColumnsHeading?: string;
+  @property({ attribute: 'empty-columns-heading', converter: optionalStringConverter }) emptyColumnsHeading?: string;
   /** Supporting description for the built-in no-columns state. */
   @property({ attribute: 'empty-columns-description', converter: declaredDefaultConverter('') }) emptyColumnsDescription = '';
   /** Tooltip override for revealing lower-priority columns. */
-  @property({ attribute: 'reveal-columns-label' }) revealColumnsLabel?: string;
+  @property({ attribute: 'reveal-columns-label', converter: optionalStringConverter }) revealColumnsLabel?: string;
   /** Tooltip override for hiding revealed lower-priority columns. */
-  @property({ attribute: 'columns-hide-label' }) columnsHideLabel?: string;
+  @property({ attribute: 'columns-hide-label', converter: optionalStringConverter }) columnsHideLabel?: string;
 
   /** Read-only reflected indicator that at least one `priority` column is currently hidden. */
   @property({ type: Boolean, attribute: 'has-hidden-priority-columns', reflect: true })
@@ -886,7 +890,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
 
   /** Persists `priorityColumnsVisible` in `localStorage` under `lr-table:${storageKey}`. */
-  @property({ attribute: 'storage-key' }) storageKey?: string;
+  @property({ attribute: 'storage-key', converter: optionalStringConverter }) storageKey?: string;
 
   @state() private editingCell: { rowKey: string; columnKey: string } | null = null;
 

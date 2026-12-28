@@ -3,7 +3,7 @@ import { assignedSlotOf, sameNodes } from './composed-tree.js';
 import { OwnedMutationObserver } from './owned-observer.js';
 import { tag } from './prefix.js';
 import { isSlotElement } from './slot-content.js';
-import { getRootNodeOf, localNameOf, parentElementOf, shadowRootOf } from './safe-dom-read.js';
+import { childrenOf, getRootNodeOf, localNameOf, parentElementOf, shadowRootOf } from './safe-dom-read.js';
 
 type SlottedOverlayHost = ReactiveControllerHost & HTMLElement;
 
@@ -213,9 +213,8 @@ export class SlottedOverlayController implements ReactiveController {
         if (tags.has(localNameOf(current)) && isOpenOverlay(current)) {
           this.#tracked.add(current);
         }
-        for (let child = current.lastElementChild; child; child = child.previousElementSibling) {
-          pending.push(child);
-        }
+        const children = childrenOf(current);
+        for (let index = children.length - 1; index >= 0; index--) pending.push(children[index]!);
         const shadow = shadowRootOf(current);
         if (shadow) {
           for (let child = shadow.lastElementChild; child; child = child.previousElementSibling) {

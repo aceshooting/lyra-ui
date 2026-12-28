@@ -4,7 +4,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { finiteAdd, finiteRange } from '../../../internal/numbers.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { forcedColorEncoding } from './chart-forced-colors.js';
+import { createForcedColorPattern, forcedColorEncoding } from './chart-forced-colors.js';
 import { isNumericTypedArray } from './chart-series-bounds.js';
 import { ChartTokenCache } from './chart-token-cache.js';
 import type { LiteChartHost, LyraLiteChartNumericData } from './lite-chart-host.js';
@@ -91,6 +91,11 @@ export interface CanvasPaintOptions {
   readonly pointRadius: number;
 }
 
+const DEFAULT_PAINT: CanvasPaintOptions = { groupGap: 0.2, maxBarWidth: undefined, minBarHeight: undefined, pointRadius: 4 };
+
+/** Receives one bar of a category; `series` is its place among the visible series. */
+type BarVisitor = (series: number, datasetIndex: number, x: number, y: number, width: number, height: number) => void;
+
 export interface CanvasHitResult {
   readonly datasetIndex: number;
   readonly index: number;
@@ -157,6 +162,33 @@ export function nearestCategoryIndex(
   return startIndex + rel;
 }
 
+/** Pixels per unit of a linear domain, or 0 when the difference of its bounds has no usable value. */
+function linearScaleOf(lo: number, hi: number, extent: number): number {
+  const scale = extent / (hi - lo);
+  return hi > lo && Number.isFinite(scale) ? scale : 0;
+}
+
+/** Distance of `value` from the start of a linear domain without a usable pixel scale. */
+function linearOffset(value: number, lo: number, hi: number, extent: number): number {
+  return (hi > lo ? domainFraction(value, lo, hi) : 0.5) * extent;
+}
+
+function devicePixelRatioOf(host: HTMLElement): number {
+  const ratio = host.ownerDocument?.defaultView?.devicePixelRatio;
+  return Math.max(1, Math.min(4, Number.isFinite(ratio) ? ratio! : 1));
+}
+
+/** Bars on the edges of the plot reach half a slot past it; a single one is centered. */
+function edgeBarReach(geom: LiteChartCanvasGeometry): number {
+  return geom.kind === 'bar' && !geom.bandCentered && geom.endIndex > geom.startIndex ? geom.slot / 2 : 0;
+}
+
+/** Physical pixel columns of the plot, and whether unstacked bars are drawn per column instead of per category. */
+function barColumns(geom: LiteChartCanvasGeometry, stacked: boolean, dpr: number): { readonly count: number; readonly dense: boolean } {
+  const count = Math.max(1, Math.ceil(geom.plotW * dpr));
+  return { count, dense: !stacked && geom.endIndex - geom.startIndex + 1 > count };
+}
+
 function clampCoord(value: number, fallback: number): number {
   return finiteRange(value, fallback, -MAX_SCROLL_CONTENT_WIDTH, MAX_SCROLL_CONTENT_WIDTH);
 }
@@ -211,10 +243,9 @@ function decimateLinearToSink(
   const isTyped = isNumericTypedArray(values);
   const hasLinearY = linearY !== undefined;
   const linearLo = hasLinearY ? linearY.lo : 0;
-  const linearSpan = hasLinearY ? linearY.hi - linearY.lo : 0;
+  const linearHi = hasLinearY ? linearY.hi : 0;
   const linearBottom = plotY + plotH;
-  const linearMidY = linearBottom - plotH * 0.5;
-  const linearScale = linearSpan > 0 ? plotH / linearSpan : 0;
+  const linearScale = linearScaleOf(linearLo, linearHi, plotH);
 
   let vertexCount = 0;
   let segments = 0;
@@ -254,7 +285,7 @@ function decimateLinearToSink(
       }
       const x = xStart + (i - startIndex) * dx;
       const mapped = hasLinearY
-        ? (linearSpan > 0 ? linearBottom - (raw - linearLo) * linearScale : linearMidY)
+        ? linearBottom - (linearScale ? (raw - linearLo) * linearScale : linearOffset(raw, linearLo, linearHi, plotH))
         : valueToY(raw);
       const y = mapped >= -MAX_SCROLL_CONTENT_WIDTH && mapped <= MAX_SCROLL_CONTENT_WIDTH
         ? mapped
@@ -297,7 +328,7 @@ function decimateLinearToSink(
 
   const mapY = (raw: number): number => {
     const mapped = hasLinearY
-      ? (linearSpan > 0 ? linearBottom - (raw - linearLo) * linearScale : linearMidY)
+      ? linearBottom - (linearScale ? (raw - linearLo) * linearScale : linearOffset(raw, linearLo, linearHi, plotH))
       : valueToY(raw);
     return mapped >= -MAX_SCROLL_CONTENT_WIDTH && mapped <= MAX_SCROLL_CONTENT_WIDTH
       ? mapped
@@ -472,6 +503,8 @@ interface CachedLinePath {
 
 interface ScatterIndexCache {
   readonly datasetsRef: readonly unknown[];
+  /** Series without `points` take their x from the labels. */
+  readonly labelsRef: readonly unknown[];
   readonly hiddenRef: readonly number[] | undefined;
   readonly key: string;
   readonly sortedX: Float64Array;
@@ -491,6 +524,14 @@ function scatterFraction(value: number, domain: LiteChartCanvasScatterDomain): n
   return domain.isLog
     ? logDomainFraction(value, domain.lo, domain.hi)
     : domainFraction(value, domain.lo, domain.hi);
+}
+
+/** Distance of a value from the start of the axis, for painting and for hit tests. */
+function scatterOffset(domain: LiteChartCanvasScatterDomain, extent: number): (value: number) => number {
+  const { lo, hi } = domain;
+  if (domain.isLog) return (value) => scatterFraction(value, domain) * extent;
+  const scale = linearScaleOf(lo, hi, extent);
+  return scale ? (value) => (value - lo) * scale : (value) => linearOffset(value, lo, hi, extent);
 }
 
 function roundedTopRectPath(
@@ -550,9 +591,11 @@ export class LiteChartCanvasFast {
   #barMinY?: Float64Array;
   #barMaxY?: Float64Array;
   #barHas?: Uint8Array;
+  #barTop?: Int32Array;
+  #barBottom?: Int32Array;
   paintCount = 0;
 
-  constructor(host: HTMLElement) {
+  constructor(private readonly host: LiteChartHost) {
     this.#tokens = new ChartTokenCache(host);
   }
 
@@ -568,6 +611,8 @@ export class LiteChartCanvasFast {
     this.#barMinY = undefined;
     this.#barMaxY = undefined;
     this.#barHas = undefined;
+    this.#barTop = undefined;
+    this.#barBottom = undefined;
     this.#tokens.clear();
   }
 
@@ -583,8 +628,7 @@ export class LiteChartCanvasFast {
     host: LiteChartHost,
     options: CanvasPaintOptions,
   ): boolean {
-    const view = host.ownerDocument?.defaultView;
-    const dpr = Math.max(1, Math.min(4, Number.isFinite(view?.devicePixelRatio) ? view!.devicePixelRatio : 1));
+    const dpr = devicePixelRatioOf(host);
     const pixelW = Math.max(1, Math.round(geom.width * dpr));
     const pixelH = Math.max(1, Math.round(geom.height * dpr));
     if (canvas.width !== pixelW) canvas.width = pixelW;
@@ -597,9 +641,7 @@ export class LiteChartCanvasFast {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, geom.width, geom.height);
     if (geom.plotW > 0 && geom.plotH > 0) {
-      ctx.beginPath();
-      ctx.rect(geom.plotX - 2, geom.plotY - 2, geom.plotW + 4, geom.plotH + 4);
-      ctx.clip();
+      this.#clipPlot(ctx, geom);
       if (geom.kind === 'line') {
         this.#paintLines(ctx, geom, model, dpr);
       } else if (geom.kind === 'bar') {
@@ -626,8 +668,7 @@ export class LiteChartCanvasFast {
     host: LiteChartHost,
     options: CanvasPaintOptions,
   ): boolean {
-    const view = host.ownerDocument?.defaultView;
-    const dpr = Math.max(1, Math.min(4, Number.isFinite(view?.devicePixelRatio) ? view!.devicePixelRatio : 1));
+    const dpr = devicePixelRatioOf(host);
     const pixelW = Math.max(1, Math.round(geom.width * dpr));
     const pixelH = Math.max(1, Math.round(geom.height * dpr));
     if (canvas.width !== pixelW) canvas.width = pixelW;
@@ -655,9 +696,7 @@ export class LiteChartCanvasFast {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, geom.width, geom.height);
     if (geom.plotW > 0 && geom.plotH > 0) {
-      ctx.beginPath();
-      ctx.rect(geom.plotX - 2, geom.plotY - 2, geom.plotW + 4, geom.plotH + 4);
-      ctx.clip();
+      this.#clipPlot(ctx, geom);
       if (geom.kind === 'line') {
         const linearY = { lo: geom.lo, hi: geom.hi };
         ctx.lineWidth = style.lineWidth;
@@ -705,6 +744,13 @@ export class LiteChartCanvasFast {
     ctx.restore();
     this.paintCount += 1;
     return true;
+  }
+
+  #clipPlot(ctx: CanvasRenderingContext2D, geom: LiteChartCanvasGeometry): void {
+    const reach = 2 + edgeBarReach(geom);
+    ctx.beginPath();
+    ctx.rect(geom.plotX - reach, geom.plotY - 2, geom.plotW + 2 * reach, geom.plotH + 4);
+    ctx.clip();
   }
 
   #paintLines(
@@ -799,114 +845,19 @@ export class LiteChartCanvasFast {
     if (lastDash.length > 0) ctx.setLineDash([]);
   }
 
-  #paintBars(
-    ctx: CanvasRenderingContext2D,
+  /** The bars of one category as they are painted, for painting and for hit tests. */
+  #barLayout(
     geom: LiteChartCanvasGeometry,
     model: LiteChartModel,
     host: LiteChartHost,
     options: CanvasPaintOptions,
-    dpr: number,
-  ): void {
-    const visibility = model.seriesVisibility();
-    const seriesIndexes = visibility.indexes;
-    const n = geom.endIndex - geom.startIndex + 1;
-    if (n <= 0 || seriesIndexes.length === 0) return;
-
+  ): (index: number, visit: BarVisitor) => void {
+    const seriesIndexes = model.seriesVisibility().indexes;
     const effectiveScale = model.effectiveYScale();
     const stacked = host.stacked;
     const stackedSqrt = stacked && effectiveScale === 'sqrt';
     const stackedLog = stacked && effectiveScale === 'logarithmic';
     const zeroY = geom.plotY + geom.plotH - (stackedLog ? 0 : domainFraction(0, geom.lo, geom.hi)) * geom.plotH;
-    const stream = model.activeStream();
-    const resolvedColors = seriesIndexes.map((di) => {
-      const meta = stream ? stream.seriesMetaList()[di]! : model.datasets[di]!;
-      return this.#tokens.resolve(model.colorFor(di, meta), 'currentColor');
-    });
-
-    const maxCols = Math.max(1, Math.ceil(geom.plotW * dpr));
-    // Ultra-dense bar fast path: aggregate min/max pixel spans per physical pixel column in O(N).
-    if (n > maxCols && !stacked) {
-      const colStep = 1 / dpr;
-      const colCount = maxCols;
-      if (!this.#barMinY || this.#barMinY.length < colCount) {
-        this.#barMinY = new Float64Array(colCount);
-        this.#barMaxY = new Float64Array(colCount);
-        this.#barHas = new Uint8Array(colCount);
-      }
-      const minYCol = this.#barMinY;
-      const maxYCol = this.#barMaxY!;
-      const hasCol = this.#barHas!;
-      const zeroClamped = Math.min(geom.hi, Math.max(geom.lo, 0));
-      const isLinear = effectiveScale === 'linear';
-      const linLo = geom.lo;
-      const linSpan = geom.hi - geom.lo;
-      const linBottom = geom.plotY + geom.plotH;
-      const linScale = linSpan > 0 ? geom.plotH / linSpan : 0;
-      const linMidY = linBottom - geom.plotH * 0.5;
-      const zeroPixY = isLinear
-        ? (linSpan > 0 ? linBottom - (zeroClamped - linLo) * linScale : linMidY)
-        : model.barValueToY(zeroClamped, geom.plotY, geom.plotH, geom.lo, geom.hi);
-      const colFactor = colCount / n;
-      const barColW = Math.max(colStep, 1 / dpr);
-      const minBarH = options.minBarHeight ?? 0;
-      let lastFill = '';
-      for (let s = 0; s < seriesIndexes.length; s += 1) {
-        const di = seriesIndexes[s]!;
-        const streamCol = stream ? stream.rawColumn(di) : undefined;
-        const streamHead = stream ? stream.head : 0;
-        const streamCap = stream ? stream.capacity : 1;
-        const seriesData = streamCol ? undefined : model.datasets[di]!.data;
-        hasCol.fill(0, 0, colCount);
-        const end = Math.min(geom.endIndex, (stream ? stream.count : seriesData!.length) - 1);
-        for (let i = geom.startIndex; i <= end; i += 1) {
-          const v = streamCol ? streamCol[(streamHead + i) % streamCap]! : seriesData![i];
-          if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-          if (host.skipZero && v === 0) continue;
-          const rel = i - geom.startIndex;
-          const pos = geom.reversed ? n - 1 - rel : rel;
-          const rawCol = Math.floor(pos * colFactor);
-          const col = rawCol >= colCount ? colCount - 1 : rawCol < 0 ? 0 : rawCol;
-          let y1: number;
-          let y2: number;
-          if (isLinear) {
-            const vy = linSpan > 0 ? linBottom - (v - linLo) * linScale : linMidY;
-            if (vy < zeroPixY) {
-              y1 = vy;
-              y2 = zeroPixY;
-            } else {
-              y1 = zeroPixY;
-              y2 = vy;
-            }
-          } else {
-            y1 = model.barValueToY(Math.max(zeroClamped, v), geom.plotY, geom.plotH, geom.lo, geom.hi);
-            y2 = model.barValueToY(Math.min(zeroClamped, v), geom.plotY, geom.plotH, geom.lo, geom.hi);
-          }
-          if (!hasCol[col]) {
-            minYCol[col] = y1;
-            maxYCol[col] = y2;
-            hasCol[col] = 1;
-          } else {
-            if (y1 < minYCol[col]!) minYCol[col] = y1;
-            if (y2 > maxYCol[col]!) maxYCol[col] = y2;
-          }
-        }
-        const fill = resolvedColors[s]!;
-        if (fill !== lastFill) {
-          ctx.fillStyle = fill;
-          lastFill = fill;
-        }
-        for (let col = 0; col < colCount; col += 1) {
-          if (!hasCol[col]) continue;
-          const x = geom.plotX + col * colStep;
-          const y1 = minYCol[col]!;
-          const y2 = maxYCol[col]!;
-          const h = y2 - y1;
-          ctx.fillRect(x, y1, barColW, h > minBarH ? h : minBarH);
-        }
-      }
-      return;
-    }
-
     const groupCount = stacked ? 1 : Math.max(1, seriesIndexes.length);
     const groupW = geom.slot * (1 - options.groupGap);
     const barGap = groupCount > 1 ? Math.min(BAR_GAP * geom.slot, groupW / (2 * (groupCount - 1))) : 0;
@@ -918,16 +869,7 @@ export class LiteChartCanvasFast {
     const posAvailH = zeroY - geom.plotY;
     const negAvailH = geom.plotY + geom.plotH - zeroY;
     const zeroClamped = Math.min(geom.hi, Math.max(geom.lo, 0));
-    const selectedColor = geom.selectedIndices.size > 0
-      ? this.#tokens.styleColor('--lr-lite-chart-selected-outline-color', this.#tokens.styleColor('--lr-color-brand', 'currentColor'))
-      : '';
-    const selectedWidth = geom.selectedIndices.size > 0
-      ? this.#tokens.styleNumber('--lr-lite-chart-selected-outline-width', '--lr-border-width-medium', 2)
-      : 0;
-
-    let lastFill = '';
-    let selectedStrokeApplied = false;
-    for (let i = geom.startIndex; i <= geom.endIndex; i += 1) {
+    return (i, visit) => {
       const center = categoryCenterX(i, geom.startIndex, geom.endIndex, geom.plotX, geom.plotW, geom.reversed, geom.bandCentered);
       const origin = center - geom.slot / 2;
       const slotStart = origin + (geom.slot - actualGroupW) / 2;
@@ -960,7 +902,6 @@ export class LiteChartCanvasFast {
 
       for (let s = 0; s < seriesIndexes.length; s += 1) {
         const di = seriesIndexes[s]!;
-        const series = model.seriesMeta(di)!;
         const v = model.seriesValueAt(di, i);
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;
         if (host.skipZero && v === 0) continue;
@@ -1006,30 +947,186 @@ export class LiteChartCanvasFast {
             else y1 -= extra;
           }
         }
-        const h = Math.max(0, y2 - y1);
-        const w = Math.max(0, barW);
-        const customColor = sanitizeCssColor(series.colors?.[i]);
-        const fill = customColor
-          ? this.#tokens.resolve(customColor, resolvedColors[s]!)
-          : resolvedColors[s]!;
+        visit(s, di, rectX, y1, Math.max(0, barW), Math.max(0, y2 - y1));
+      }
+    };
+  }
+
+  #paintBars(
+    ctx: CanvasRenderingContext2D,
+    geom: LiteChartCanvasGeometry,
+    model: LiteChartModel,
+    host: LiteChartHost,
+    options: CanvasPaintOptions,
+    dpr: number,
+  ): void {
+    const visibility = model.seriesVisibility();
+    const seriesIndexes = visibility.indexes;
+    const n = geom.endIndex - geom.startIndex + 1;
+    if (n <= 0 || seriesIndexes.length === 0) return;
+
+    const effectiveScale = model.effectiveYScale();
+    const stacked = host.stacked;
+    const stream = model.activeStream();
+    const resolvedColors = seriesIndexes.map((di) => {
+      const meta = stream ? stream.seriesMetaList()[di]! : model.datasets[di]!;
+      return this.#tokens.resolve(model.colorFor(di, meta), 'currentColor');
+    });
+
+    const selectedColor = geom.selectedIndices.size > 0
+      ? this.#tokens.styleColor('--lr-lite-chart-selected-outline-color', this.#tokens.styleColor('--lr-color-brand', 'currentColor'))
+      : '';
+    const selectedWidth = geom.selectedIndices.size > 0
+      ? this.#tokens.styleNumber('--lr-lite-chart-selected-outline-width', '--lr-border-width-medium', 2)
+      : 0;
+
+    const strokeSelected: BarVisitor = (_series, _datasetIndex, x, y, w, h) => {
+      ctx.strokeStyle = selectedColor;
+      ctx.lineWidth = selectedWidth;
+      ctx.strokeRect(x, y, w, h);
+    };
+    // As in the SVG plot, a texture tells the series apart in forced colors and replaces category colors.
+    const patterns = model.forcedColors()
+      ? resolvedColors.map((color, s) => createForcedColorPattern(
+          host.ownerDocument, seriesIndexes[s]!, color, this.#tokens.styleColor('--lr-color-surface', 'Canvas')))
+      : undefined;
+    const colorAt = (s: number, index: number): string | CanvasPattern => {
+      if (patterns) return patterns[s]!;
+      const custom = sanitizeCssColor(model.seriesMeta(seriesIndexes[s]!)?.colors?.[index]);
+      return custom ? this.#tokens.resolve(custom, resolvedColors[s]!) : resolvedColors[s]!;
+    };
+    const eachBar = this.#barLayout(geom, model, host, options);
+
+    const { count: colCount, dense } = barColumns(geom, stacked, dpr);
+    // Ultra-dense bar fast path: aggregate min/max pixel spans per physical pixel column in O(N).
+    if (dense) {
+      const colStep = 1 / dpr;
+      if (!this.#barMinY || this.#barMinY.length < colCount) {
+        this.#barMinY = new Float64Array(colCount);
+        this.#barMaxY = new Float64Array(colCount);
+        this.#barHas = new Uint8Array(colCount);
+        this.#barTop = new Int32Array(colCount);
+        this.#barBottom = new Int32Array(colCount);
+      }
+      const minYCol = this.#barMinY;
+      const maxYCol = this.#barMaxY!;
+      const hasCol = this.#barHas!;
+      // The categories at both ends of a column give it its colors.
+      const topIndex = this.#barTop!;
+      const bottomIndex = this.#barBottom!;
+      const zeroClamped = Math.min(geom.hi, Math.max(geom.lo, 0));
+      const isLinear = effectiveScale === 'linear';
+      const linLo = geom.lo;
+      const linBottom = geom.plotY + geom.plotH;
+      const linScale = linearScaleOf(linLo, geom.hi, geom.plotH);
+      const linY = (value: number): number =>
+        linBottom - (linScale ? (value - linLo) * linScale : linearOffset(value, linLo, geom.hi, geom.plotH));
+      const zeroPixY = isLinear
+        ? linY(zeroClamped)
+        : model.barValueToY(zeroClamped, geom.plotY, geom.plotH, geom.lo, geom.hi);
+      const colFactor = colCount / n;
+      const barColW = Math.max(colStep, 1 / dpr);
+      const minBarH = options.minBarHeight ?? 0;
+      let lastFill: string | CanvasPattern = '';
+      for (let s = 0; s < seriesIndexes.length; s += 1) {
+        const di = seriesIndexes[s]!;
+        const streamCol = stream ? stream.rawColumn(di) : undefined;
+        const streamHead = stream ? stream.head : 0;
+        const streamCap = stream ? stream.capacity : 1;
+        const seriesData = streamCol ? undefined : model.datasets[di]!.data;
+        hasCol.fill(0, 0, colCount);
+        const end = Math.min(geom.endIndex, (stream ? stream.count : seriesData!.length) - 1);
+        for (let i = geom.startIndex; i <= end; i += 1) {
+          const v = streamCol ? streamCol[(streamHead + i) % streamCap]! : seriesData![i];
+          if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+          if (host.skipZero && v === 0) continue;
+          const rel = i - geom.startIndex;
+          const pos = geom.reversed ? n - 1 - rel : rel;
+          const rawCol = Math.floor(pos * colFactor);
+          const col = rawCol >= colCount ? colCount - 1 : rawCol < 0 ? 0 : rawCol;
+          let y1: number;
+          let y2: number;
+          if (isLinear) {
+            const vy = linY(v);
+            if (vy < zeroPixY) {
+              y1 = vy;
+              y2 = zeroPixY;
+            } else {
+              y1 = zeroPixY;
+              y2 = vy;
+            }
+          } else {
+            y1 = model.barValueToY(Math.max(zeroClamped, v), geom.plotY, geom.plotH, geom.lo, geom.hi);
+            y2 = model.barValueToY(Math.min(zeroClamped, v), geom.plotY, geom.plotH, geom.lo, geom.hi);
+          }
+          if (v !== 0 && y2 - y1 < minBarH) {
+            if (v < 0 && effectiveScale !== 'logarithmic') y2 = y1 + minBarH;
+            else y1 = y2 - minBarH;
+          }
+          if (!hasCol[col]) {
+            minYCol[col] = y1;
+            maxYCol[col] = y2;
+            topIndex[col] = i;
+            bottomIndex[col] = i;
+            hasCol[col] = 1;
+          } else {
+            if (y1 < minYCol[col]!) {
+              minYCol[col] = y1;
+              topIndex[col] = i;
+            }
+            if (y2 > maxYCol[col]!) {
+              maxYCol[col] = y2;
+              bottomIndex[col] = i;
+            }
+          }
+        }
+        const fillColumn = (fill: string | CanvasPattern, x: number, y: number, h: number): void => {
+          if (fill !== lastFill) {
+            ctx.fillStyle = fill;
+            lastFill = fill;
+          }
+          ctx.fillRect(x, y, barColW, h);
+        };
+        const colored = Boolean(model.seriesMeta(di)?.colors?.length);
+        for (let col = 0; col < colCount; col += 1) {
+          if (!hasCol[col]) continue;
+          const x = geom.plotX + col * colStep;
+          const y1 = minYCol[col]!;
+          const y2 = maxYCol[col]!;
+          if (!colored) {
+            fillColumn(patterns?.[s] ?? resolvedColors[s]!, x, y1, y2 - y1);
+            continue;
+          }
+          const top = colorAt(s, topIndex[col]!);
+          const bottom = colorAt(s, bottomIndex[col]!);
+          if (y1 < zeroPixY && y2 > zeroPixY && top !== bottom) {
+            fillColumn(top, x, y1, zeroPixY - y1);
+            fillColumn(bottom, x, zeroPixY, y2 - zeroPixY);
+          } else {
+            fillColumn(y1 < zeroPixY ? top : bottom, x, y1, y2 - y1);
+          }
+        }
+      }
+      if (selectedWidth > 0) for (const index of geom.selectedIndices) eachBar(index, strokeSelected);
+      return;
+    }
+
+    let lastFill: string | CanvasPattern = '';
+    for (let i = geom.startIndex; i <= geom.endIndex; i += 1) {
+      const selected = selectedWidth > 0 && geom.selectedIndices.has(i);
+      eachBar(i, (s, di, x, y, w, h) => {
+        const fill = colorAt(s, i);
         if (fill !== lastFill) {
           ctx.fillStyle = fill;
           lastFill = fill;
         }
         if (host.roundedBars && w >= 4) {
-          roundedTopRectPath(ctx, rectX, y1, w, h);
+          roundedTopRectPath(ctx, x, y, w, h);
         } else {
-          ctx.fillRect(rectX, y1, w, h);
+          ctx.fillRect(x, y, w, h);
         }
-        if (geom.selectedIndices.has(i) && selectedWidth > 0) {
-          if (!selectedStrokeApplied) {
-            ctx.strokeStyle = selectedColor;
-            ctx.lineWidth = selectedWidth;
-            selectedStrokeApplied = true;
-          }
-          ctx.strokeRect(rectX, y1, w, h);
-        }
-      }
+        if (selected) strokeSelected(s, di, x, y, w, h);
+      });
     }
   }
 
@@ -1041,6 +1138,7 @@ export class LiteChartCanvasFast {
     if (
       this.#scatterIndex &&
       this.#scatterIndex.datasetsRef === model.datasets &&
+      this.#scatterIndex.labelsRef === model.labels &&
       this.#scatterIndex.hiddenRef === visibility.source &&
       this.#scatterIndex.key === key
     ) {
@@ -1054,16 +1152,19 @@ export class LiteChartCanvasFast {
     const rawDi = new Int32Array(capacity);
     const rawPi = new Int32Array(capacity);
     let count = 0;
+    const xOffset = scatterOffset(xDomain, geom.plotW);
+    const yOffset = scatterOffset(yDomain, geom.plotH);
+    const xRight = geom.plotX + geom.plotW;
+    const yBottom = geom.plotY + geom.plotH;
 
     for (const di of visibility.indexes) {
       const length = model.seriesLength(di);
       for (let i = 0; i < length; i += 1) {
         const pt = model.scatterPointAt(di, i);
         if (!pt) continue;
-        const xf = scatterFraction(pt.x, xDomain);
-        const yf = scatterFraction(pt.y, yDomain);
-        rawX[count] = geom.plotX + (geom.reversed ? 1 - xf : xf) * geom.plotW;
-        rawY[count] = geom.plotY + geom.plotH - yf * geom.plotH;
+        const x = xOffset(pt.x);
+        rawX[count] = geom.reversed ? xRight - x : geom.plotX + x;
+        rawY[count] = yBottom - yOffset(pt.y);
         rawDi[count] = di;
         rawPi[count] = i;
         count += 1;
@@ -1087,6 +1188,7 @@ export class LiteChartCanvasFast {
     }
     return (this.#scatterIndex = {
       datasetsRef: model.datasets,
+      labelsRef: model.labels,
       hiddenRef: visibility.source,
       key,
       sortedX,
@@ -1122,18 +1224,10 @@ export class LiteChartCanvasFast {
     for (const di of visibility.indexes) totalEstimate += model.seriesLength(di);
     const useSquareFastPath = totalEstimate > 5_000 && defaultRadius <= 3;
 
-    const linearX = !xDomain.isLog;
-    const linearY = !yDomain.isLog;
-    const xLo = xDomain.lo;
-    const xSpan = xDomain.hi - xDomain.lo;
-    const xScale = xSpan > 0 ? geom.plotW / xSpan : 0;
-    const xMid = geom.plotX + geom.plotW * 0.5;
+    const xOffset = scatterOffset(xDomain, geom.plotW);
+    const yOffset = scatterOffset(yDomain, geom.plotH);
     const xRight = geom.plotX + geom.plotW;
-    const yLo = yDomain.lo;
-    const ySpan = yDomain.hi - yDomain.lo;
-    const yScale = ySpan > 0 ? geom.plotH / ySpan : 0;
     const yBottom = geom.plotY + geom.plotH;
-    const yMid = yBottom - geom.plotH * 0.5;
     let lastFill = '';
 
     for (const di of visibility.indexes) {
@@ -1155,12 +1249,8 @@ export class LiteChartCanvasFast {
           for (let i = 0; i < length; i += 1) {
             const pt = model.scatterPointAt(di, i);
             if (!pt) continue;
-            const cx = linearX
-              ? (xSpan > 0 ? (geom.reversed ? xRight - (pt.x - xLo) * xScale : geom.plotX + (pt.x - xLo) * xScale) : xMid)
-              : geom.plotX + (geom.reversed ? 1 - scatterFraction(pt.x, xDomain) : scatterFraction(pt.x, xDomain)) * geom.plotW;
-            const cy = linearY
-              ? (ySpan > 0 ? yBottom - (pt.y - yLo) * yScale : yMid)
-              : yBottom - scatterFraction(pt.y, yDomain) * geom.plotH;
+            const cx = geom.reversed ? xRight - xOffset(pt.x) : geom.plotX + xOffset(pt.x);
+            const cy = yBottom - yOffset(pt.y);
             ctx.fillRect(cx - defaultRadius, cy - defaultRadius, size, size);
           }
         } else {
@@ -1168,12 +1258,8 @@ export class LiteChartCanvasFast {
           for (let i = 0; i < length; i += 1) {
             const pt = model.scatterPointAt(di, i);
             if (!pt) continue;
-            const cx = linearX
-              ? (xSpan > 0 ? (geom.reversed ? xRight - (pt.x - xLo) * xScale : geom.plotX + (pt.x - xLo) * xScale) : xMid)
-              : geom.plotX + (geom.reversed ? 1 - scatterFraction(pt.x, xDomain) : scatterFraction(pt.x, xDomain)) * geom.plotW;
-            const cy = linearY
-              ? (ySpan > 0 ? yBottom - (pt.y - yLo) * yScale : yMid)
-              : yBottom - scatterFraction(pt.y, yDomain) * geom.plotH;
+            const cx = geom.reversed ? xRight - xOffset(pt.x) : geom.plotX + xOffset(pt.x);
+            const cy = yBottom - yOffset(pt.y);
             ctx.moveTo(cx + defaultRadius, cy);
             ctx.arc(cx, cy, defaultRadius, 0, twoPi);
           }
@@ -1185,12 +1271,8 @@ export class LiteChartCanvasFast {
       for (let i = 0; i < length; i += 1) {
         const pt = model.scatterPointAt(di, i);
         if (!pt) continue;
-        const cx = linearX
-          ? (xSpan > 0 ? (geom.reversed ? xRight - (pt.x - xLo) * xScale : geom.plotX + (pt.x - xLo) * xScale) : xMid)
-          : geom.plotX + (geom.reversed ? 1 - scatterFraction(pt.x, xDomain) : scatterFraction(pt.x, xDomain)) * geom.plotW;
-        const cy = linearY
-          ? (ySpan > 0 ? yBottom - (pt.y - yLo) * yScale : yMid)
-          : yBottom - scatterFraction(pt.y, yDomain) * geom.plotH;
+        const cx = geom.reversed ? xRight - xOffset(pt.x) : geom.plotX + xOffset(pt.x);
+        const cy = yBottom - yOffset(pt.y);
         const custom = sanitizeCssColor(pt.color ?? series.colors?.[i]);
         const r = typeof pt.r === 'number' && Number.isFinite(pt.r) && pt.r > 0
           ? finiteRange(pt.r, defaultRadius, 1, 64)
@@ -1231,10 +1313,12 @@ export class LiteChartCanvasFast {
     geom: LiteChartCanvasGeometry,
     model: LiteChartModel,
     crosshairEl: HTMLElement | undefined,
+    options: CanvasPaintOptions = DEFAULT_PAINT,
   ): CanvasHitResult | undefined {
+    const reach = edgeBarReach(geom);
     if (
-      svgX < geom.plotX ||
-      svgX > geom.plotX + geom.plotW ||
+      svgX < geom.plotX - reach ||
+      svgX > geom.plotX + geom.plotW + reach ||
       svgY < geom.plotY ||
       svgY > geom.plotY + geom.plotH
     ) {
@@ -1303,7 +1387,19 @@ export class LiteChartCanvasFast {
     const visibility = model.seriesVisibility();
     let bestDataset = -1;
     let bestYDist = Number.POSITIVE_INFINITY;
-    for (const di of visibility.indexes) {
+    const separateBars = geom.kind === 'bar' && !barColumns(geom, this.host.stacked, devicePixelRatioOf(this.host)).dense;
+    if (separateBars) {
+      let bestXDist = Number.POSITIVE_INFINITY;
+      this.#barLayout(geom, model, this.host, options)(index, (_series, di, x, y, w, h) => {
+        const xDist = Math.max(x - svgX, svgX - x - w, 0);
+        const yDist = Math.max(y - svgY, svgY - y - h, 0);
+        if (xDist < bestXDist || (xDist === bestXDist && yDist < bestYDist)) {
+          bestXDist = xDist;
+          bestYDist = yDist;
+          bestDataset = di;
+        }
+      });
+    } else for (const di of visibility.indexes) {
       const v = datumValue(geom, model, di, index);
       if (v === undefined) continue;
       const py = geom.kind === 'bar'
@@ -1340,6 +1436,8 @@ export class LiteChartCanvasFast {
     crosshairEl: HTMLElement | undefined,
     state: {
       cursorIndex: number;
+      /** The series that the keyboard is on. */
+      cursorDataset?: number;
       lastHit: CanvasHitResult | undefined;
       locale: string;
       emitPoint(datasetIndex: number, index: number): void;
@@ -1362,26 +1460,37 @@ export class LiteChartCanvasFast {
     // policy-allow(rtl-arrow-keys): the plot never mirrors under RTL; only a reversed category axis swaps the arrows.
     const forwardKey = mirrored ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = mirrored ? 'ArrowRight' : 'ArrowLeft';
-    const current = Math.max(geom.startIndex, Math.min(geom.endIndex, state.cursorIndex));
+    // A mark under the pointer is where the crosshair is, so keys continue from it.
+    const current = Math.max(geom.startIndex, Math.min(geom.endIndex, state.lastHit?.index ?? state.cursorIndex));
+    const series = state.lastHit?.datasetIndex ?? state.cursorDataset;
+    // The series may have been hidden or emptied since; only a mark on the plot can be reached.
+    const datasetAt = (index: number): number =>
+      series !== undefined && !model.seriesVisibility().hidden.has(series) && datumValue(geom, model, series, index) !== undefined
+        ? series
+        : firstDatumDataset(geom, model, index);
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (isRepeatedActivationKey(event)) return undefined;
-      // The last hit may have been hidden or emptied since; only a mark on the plot can be activated.
-      const last = state.lastHit?.datasetIndex;
-      const datasetIndex = last !== undefined && !model.seriesVisibility().hidden.has(last) && datumValue(geom, model, last, current) !== undefined
-        ? last
-        : firstDatumDataset(geom, model, current);
+      const datasetIndex = datasetAt(current);
       if (datasetIndex >= 0) state.emitPoint(datasetIndex, current);
       return undefined;
     }
     let next = current;
-    if (event.key === forwardKey || event.key === 'ArrowDown') next = Math.min(geom.endIndex, current + 1);
-    else if (event.key === backwardKey || event.key === 'ArrowUp') next = Math.max(geom.startIndex, current - 1);
+    let found: number | undefined;
+    const vertical = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    const drawn = vertical ? model.seriesVisibility().indexes.filter(index => !model.boundOnly(index)) : [];
+    if (drawn.length > 1) {
+      // Several series: up and down move between those with a value in this category.
+      const candidates = drawn.filter(index => datumValue(geom, model, index, current) !== undefined);
+      const position = series === undefined ? -1 : candidates.indexOf(series);
+      found = candidates[position < 0 ? 0 : Math.max(0, Math.min(candidates.length - 1, position + vertical))] ?? -1;
+    } else if (event.key === forwardKey || vertical > 0) next = Math.min(geom.endIndex, current + 1);
+    else if (event.key === backwardKey || vertical < 0) next = Math.max(geom.startIndex, current - 1);
     else if (event.key === 'Home') next = geom.startIndex;
     else if (event.key === 'End') next = geom.endIndex;
     else return undefined;
     event.preventDefault();
-    const found = firstDatumDataset(geom, model, next);
+    found ??= datasetAt(next);
     // A gap is announced without a value and cannot be activated.
     const datasetIndex = found < 0 ? model.seriesVisibility().indexes[0] : found;
     if (datasetIndex === undefined) return undefined;

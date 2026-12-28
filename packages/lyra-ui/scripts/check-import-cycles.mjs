@@ -14,7 +14,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
-import { optionValue } from './lib/checker-cli.mjs';
+import { optionValue, requireScannedFiles } from './lib/checker-cli.mjs';
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -57,9 +57,7 @@ function resolveSpec(fromFile, spec, known) {
 export function findImportCycles(packageDir = DEFAULT_ROOT) {
   const root = resolve(packageDir);
   const src = join(root, 'src');
-  if (!existsSync(src)) return { root, files: [], cycles: [] };
-
-  const files = collect(src).sort();
+  const files = requireScannedFiles(existsSync(src) ? collect(src).sort() : [], root);
   const known = new Set(files);
   const graph = new Map();
 

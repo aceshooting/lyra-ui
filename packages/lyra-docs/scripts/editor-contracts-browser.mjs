@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { zipEntry } from '../test/zip.mjs';
 import { paints } from './lib/harness.mjs';
 
@@ -613,6 +614,128 @@ export async function runEditorContracts(page, check, { createEditor, saveEditor
       return { damaged: damaged.ok, afterDamaged, edited, late: late.code, changed: element.find('Changed').value?.matches.length };
     });
     assert.deepEqual(seen, { damaged: false, afterDamaged: ['ready', 1], edited: true, late: 'stale-revision', changed: 1 });
+    await remove(id);
+  });
+
+  for (const activity of ['inserting-image', 'replacing-image']) await check(`unsaved text survives a replacement that is canceled or refused while ${activity}`, async () => {
+    for (const way of ['new', 'bytes', 'file', 'invalid', 'replace']) {
+      const id = `contracts-${activity}-${way}`;
+      await createEditor(page, id);
+      await type(id, 'Keep me');
+      await page.waitForFunction(id => { const element = document.getElementById(id); return element.snapshot()?.dirty && element.canInsertImage().enabled; }, id);
+      if (activity === 'replacing-image') {
+        assert.equal((await host(id).evaluate(async element => element.insertImage({ bytes: await window.__docxTest.imageBytes('png'), widthPoints: 48, heightPoints: 24 }))).ok, true);
+        assert.equal((await host(id).evaluate(element => element.selectImage('next'))).ok, true);
+        await page.waitForFunction(id => document.getElementById(id).canReplaceImage().enabled, id);
+      }
+      const seen = await host(id).evaluate(async (element, { activity, way }) => {
+        const next = Uint8Array.from(await window.__docxTest.fixture('accepted')), bytes = await window.__docxTest.imageBytes('jpeg');
+        const abort = new AbortController(), { signal } = abort;
+        let request;
+        const onChange = event => {
+          if (event.detail.snapshot?.activity !== activity) return;
+          element.removeEventListener('lr-change', onChange);
+          request = {
+            new: () => element.newDocument({ signal }), bytes: () => element.open(next, { signal }), file: () => element.open(new File([next], 'next.docx'), { signal }),
+            invalid: () => element.open(new Uint8Array([1, 2, 3, 4])), replace: () => element.newDocument(),
+          }[way]();
+          if (['new', 'bytes', 'file'].includes(way)) abort.abort();
+        };
+        element.addEventListener('lr-change', onChange);
+        const image = await (activity === 'inserting-image' ? element.insertImage({ bytes, widthPoints: 48, heightPoints: 24 }) : element.replaceImage(bytes));
+        const result = await request, snapshot = element.snapshot();
+        return { image: image.ok, result: result.ok ? 'ok' : result.code, status: snapshot?.status, activity: snapshot?.activity, undo: snapshot?.commands.undo.enabled, text: element.find('Keep me').value?.matches.length };
+      }, { activity, way });
+      // The picture that arrives first is a change, so the replacement is refused; otherwise it goes on without the picture.
+      const replaced = way === 'replace' && seen.result === 'ok';
+      const { result, ...state } = seen;
+      assert.deepEqual(state, { image: !replaced, status: 'ready', activity: null, undo: !replaced, text: replaced ? 0 : 1 }, `${way}: ${result}`);
+      if (!replaced) assert.equal(result, { invalid: 'invalid-document', replace: 'stale-revision' }[way] ?? 'aborted', way);
+      await remove(id);
+    }
+  });
+
+  /** Pastes in the page, sends keys to the editor before the pasted content can go in, and reads the blocks of the saved file. */
+  const pasteThenKeys = (id, html, plain, keys = []) => host(id).evaluate(async (element, { html, plain, keys }) => {
+    const pages = element.querySelector('.docx-pages'), init = { bubbles: true, cancelable: true, composed: true };
+    const data = new DataTransfer(), event = new ClipboardEvent('paste', init);
+    data.setData('text/plain', plain);
+    data.setData('text/html', html);
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    pages.dispatchEvent(event);
+    for (const key of keys) pages.dispatchEvent(key.length === 1 ? new InputEvent('beforeinput', { ...init, inputType: 'insertText', data: key }) : new KeyboardEvent('keydown', { ...init, key }));
+    const saved = await element.save();
+    if (!saved.ok) return saved.code;
+    await element.open(saved.value.bytes);
+    return element.readFragment().value.blocks.filter(block => block.kind !== 'other').map(block => block.text);
+  }, { html, plain, keys });
+
+  await check('pasted words reach the saved document, also below the depth limit and when they name clipboard attributes', async () => {
+    const id = 'contracts-paste-words', within = (tag, depth, content) => `<${tag}>`.repeat(depth) + content + `</${tag}>`.repeat(depth);
+    for (const [html, words] of [
+      [`<p>A${within('span', 65, 'B')}C</p>`, 'ABC'],
+      ...[61, 62, 63, 64, 65].map(depth => [`<p>A</p>${within('div', depth, '<table><tr><td>B</td></tr></table>')}<p>C</p>`, 'ABC']),
+      ['<p>Use data-docx-fragment here</p>', 'Use data-docx-fragment here'],
+      [`<p>Use data-docx-cut here</p>${svg}`, 'Use data-docx-cut here'],
+    ]) {
+      await createEditor(page, id);
+      await host(id).locator('.docx-pages').click();
+      const blocks = await pasteThenKeys(id, html, words);
+      assert.equal(blocks.join(''), words, html.slice(0, 60));
+      await remove(id);
+    }
+  });
+
+  await check('a paste that waits keeps its place among equal characters and spares what is typed inside its selection', async () => {
+    const id = 'contracts-paste-place';
+    for (const [name, lines, before, keys, expected] of [
+      ['typed before', ['aa'], ['ArrowLeft'], ['Home', 'a'], ['aaXa']], ['typed after', ['aa'], ['ArrowLeft'], ['End', 'a'], ['aXaa']],
+      ['deleted before', ['aa'], ['ArrowLeft'], ['Home', 'Delete'], ['Xa']], ['deleted after', ['aa'], ['ArrowLeft'], ['End', 'Backspace'], ['aX']],
+      ['typed inside the selection', ['aa', 'bb', 'cc', 'dd'], ['ArrowUp', 'Shift+ArrowUp', 'Shift+ArrowUp'], ['ArrowLeft', 'ArrowDown', 'K'], ['aaX', 'bbK', 'cc', 'dd']],
+      ['typed after the selection', ['aa', 'bb', 'cc', 'dd'], ['ArrowUp', 'Shift+ArrowUp', 'Shift+ArrowUp'], ['ArrowRight', 'ArrowDown', 'K'], ['aaX', 'ddK']],
+    ]) {
+      await createEditor(page, id);
+      await host(id).locator('.docx-pages').click();
+      for (const [index, line] of lines.entries()) {
+        if (index) await page.keyboard.press('Enter');
+        await page.keyboard.insertText(line);
+      }
+      await waitForText(id, lines.at(-1));
+      for (const key of before) await page.keyboard.press(key);
+      await paints(page);
+      assert.deepEqual(await pasteThenKeys(id, '<svg></svg><span>X</span>', 'X', keys), expected, name);
+      await remove(id);
+    }
+  });
+
+  await check('text after a page break takes the width of the first column', async () => {
+    const id = 'contracts-column-width', words = Array(30).fill('word').join(' ');
+    const run = content => `<w:r>${content}</w:r>`, text = value => run(`<w:t xml:space="preserve">${value}</w:t>`);
+    await createEditor(page, id);
+    const blank = unzipSync(Uint8Array.from(await saveEditor(page, id)));
+    for (const [name, paragraphs] of [
+      ['page break', `<w:p>${text('second ')}${run('<w:br w:type="page"/>')}${text(words)}</w:p>`],
+      ['page break before', `<w:p>${text('second')}</w:p><w:p><w:pPr><w:pageBreakBefore/></w:pPr>${text(words)}</w:p>`],
+    ]) {
+      const body = `<w:body><w:p>${text('first')}${run('<w:br w:type="column"/>')}</w:p>${paragraphs}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/>` +
+        '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>' +
+        '<w:cols w:num="2" w:equalWidth="0"><w:col w:w="2000" w:space="400"/><w:col w:w="6960"/></w:cols></w:sectPr></w:body>';
+      const bytes = [...zipSync({ ...blank, 'word/document.xml': strToU8(strFromU8(blank['word/document.xml']).replace(/<w:body>.*<\/w:body>/su, () => body)) })];
+      assert.equal(await host(id).evaluate(async (element, bytes) => (await element.open(Uint8Array.from(bytes))).ok, bytes), true, name);
+      await page.waitForFunction(id => document.querySelectorAll(`#${id} .docx-page`).length === 2 && document.querySelectorAll(`#${id} .docx-page`)[1].textContent.includes('word'), id);
+      await paints(page);
+      const { width, lines } = await host(id).evaluate(element => {
+        const sheet = element.querySelectorAll('.docx-page')[1], walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT), rects = [];
+        for (let node; (node = walker.nextNode());) if (node.data.includes('word')) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          rects.push(...range.getClientRects());
+        }
+        const left = Math.min(...rects.map(rect => rect.left)), scale = sheet.getBoundingClientRect().width / 12240;
+        return { width: (Math.max(...rects.map(rect => rect.right)) - left) / scale, lines: new Set(rects.map(rect => Math.round(rect.top))).size };
+      });
+      assert.ok(width <= 2100 && lines > 5, `${name}: ${Math.round(width)} twips in ${lines} lines`);
+    }
     await remove(id);
   });
 }

@@ -46,10 +46,11 @@ export function captureLiteChartPngSnapshot(
     draw: (svg, canvas, encode) => {
       const context2d = canvas.getContext('2d');
       if (!context2d) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
-      paintSvgToCanvas(svg, context2d, canvas.width, canvas.height);
+      const box = paintSvgToCanvas(svg, context2d, canvas.width, canvas.height);
       const overlay = context.canvasEl?.();
       if (overlay && overlay.width > 0 && overlay.height > 0) {
-        context2d.drawImage(overlay, 0, 0, canvas.width, canvas.height);
+        const { x, y, width, height } = box;
+        context2d.drawImage(overlay, x, y, width, height);
       }
       return encode();
     },

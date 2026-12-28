@@ -7,7 +7,7 @@ import { bdi, isolateText } from '../../../internal/bidi.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import {
   ENGINE_3D_PREFERENCE,
@@ -137,7 +137,7 @@ function readonlySnapshot(source: ReadonlySet<number>): ReadonlySet<number> {
  * @cssprop [--lr-chart-3d-selected-bg=var(--lr-color-brand)] - Selected row button background.
  * @cssprop [--lr-chart-3d-selected-color=var(--lr-color-on-brand)] - Selected row button text.
  * @cssprop [--lr-chart-3d-control-active-border-color=var(--lr-color-brand)] - Pressed control border.
- * @cssprop [--lr-chart-3d-control-hover-bg=var(--lr-color-surface-raised)] - Hovered control background.
+ * @cssprop [--lr-chart-3d-control-hover-bg=var(--lr-color-surface-raised)] - Hovered control background, the selected row included. Unset, the selected row mixes its own background.
  * @cssprop [--lr-chart-3d-height=24rem] - Block size of the graphical viewport.
  * @cssprop [--lr-chart-3d-point-size=0.5rem] - Diameter of uniform scatter and line points.
  * @cssprop [--lr-chart-3d-line-width=1px] - Width of graphical lines.
@@ -198,7 +198,10 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
       this.#announcements.announcePolite(this.localize(ENGINE_3D_SHOWING_MESSAGE[detail.to]));
       this.emit('lr-engine-fallback', detail);
     },
-    pick: (index) => this.#activate(index),
+    pick: (index) => {
+      // Without it, the plot still shows the rows from before a data or category change.
+      if (this.#engineData) this.#activate(index);
+    },
     camera: (camera) => {
       this.#camera = camera;
       this.emit('lr-camera-change', Object.freeze({ camera }));
@@ -226,7 +229,7 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
   @state() private focusWithin = false;
 
   /** Accessible chart name. A host aria-label takes precedence; unset uses the localized default. */
-  @property() label?: string | undefined;
+  @property({ converter: optionalStringConverter }) label?: string | undefined;
 
   readonly #selectionGuard = new VetoWriteGuard();
   #selectedKey = '';

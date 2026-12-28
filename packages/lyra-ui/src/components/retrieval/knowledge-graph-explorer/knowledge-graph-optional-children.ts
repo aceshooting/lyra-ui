@@ -36,8 +36,10 @@ export class KnowledgeGraphOptionalChildren implements ReactiveController {
 
   hostConnected(): void {}
 
-  /** `attempt` holds the shown path and node: after a failure, another one asks for the code again. */
+  /** `attempt` holds the shown path and node: after a failure, another one asks for the code again.
+   *  A detached explorer asks for nothing; its update after the next connect does. */
   ensure(path: boolean, details: boolean, attempt: readonly unknown[]): void {
+    if (!this.host.isConnected) return;
     const request = `${path}:${details}`;
     const retry = (this.pathFailed || this.detailsFailed) && attempt.some((value, index) => value !== this.#attempt[index]);
     this.#attempt = attempt;
@@ -55,7 +57,7 @@ export class KnowledgeGraphOptionalChildren implements ReactiveController {
       details && !this.detailsReady ? settled(this.hooks.loadDetails()) : true,
     ])
       .then(([pathLoaded, detailsLoaded]) => {
-        if (!this.host.isConnected || generation !== this.#generation) return;
+        if (generation !== this.#generation) return;
         this.pathReady ||= path && pathLoaded;
         this.detailsReady ||= details && detailsLoaded;
         this.pathFailed = path && !pathLoaded;
@@ -63,7 +65,7 @@ export class KnowledgeGraphOptionalChildren implements ReactiveController {
         if (!pathLoaded || !detailsLoaded) this.hooks.announcePolite(this.hooks.localize('statusError'));
       })
       .then(() => {
-        if (!this.host.isConnected || generation !== this.#generation) return;
+        if (generation !== this.#generation) return;
         this.#pending = undefined;
         this.host.requestUpdate('optionalChildren', false);
       });

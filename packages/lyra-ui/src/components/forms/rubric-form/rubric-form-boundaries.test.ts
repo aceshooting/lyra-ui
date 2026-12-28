@@ -15,6 +15,22 @@ async function mount(overrides: Partial<LyraRubricForm> = {}): Promise<LyraRubri
   return el;
 }
 
+it('projects category options only for the first valid occurrence of a key', () => {
+  const el = document.createElement('lr-rubric-form') as LyraRubricForm;
+  let optionReads = 0;
+  const option = new Proxy({ value: 'yes' }, {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'value') optionReads++;
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  const category = { key: 'choice', type: 'category', options: [option] } as const;
+  const malformed = { ...category, get label(): string { throw new Error('unexpected read'); } };
+  el.keys = [malformed, category, category];
+  expect(el.keys).to.deep.equal([{ key: 'choice', type: 'category', options: [{ value: 'yes' }] }]);
+  expect(optionReads).to.equal(1);
+});
+
 it('shows the midpoint for a score the caller could not express as a number', async () => {
   const el = await mount({ value: { quality: 'high' } as unknown as RubricValue });
   const slider = el.shadowRoot!.querySelector<HTMLElement & { value: number }>('lr-slider')!;

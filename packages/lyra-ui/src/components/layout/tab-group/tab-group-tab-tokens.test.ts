@@ -165,3 +165,25 @@ describe('lr-tab-group tab tokens', () => {
     }
   });
 });
+
+it('presses a served tab link from its hover fill, like a rendered tab', async () => {
+  // The served markup of a group: its style sheets over a nav slot that holds the tabs themselves.
+  const group = await mount();
+  const host = await fixture<HTMLElement>(html`<div style="--lr-tab-group-tab-hover-bg: rgb(200, 0, 0); --lr-transition-interactive: none"><lr-tab slot="nav" href="#a">Served</lr-tab></div>`);
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.adoptedStyleSheets = group.shadowRoot!.adoptedStyleSheets;
+  shadow.innerHTML = '<slot name="nav"></slot>';
+  const tab = host.querySelector<HTMLElement>('lr-tab')!;
+  const red = (): number => Number(/[\d.]+/.exec(getComputedStyle(tab).backgroundColor.replace(/^color\(srgb/, ''))?.[0] ?? 0);
+  try {
+    await hoverUntilMatched(tab, 'the served tab is hovered');
+    await waitUntil(() => getComputedStyle(tab).backgroundColor === 'rgb(200, 0, 0)', 'the hover fill is painted');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => tab.matches(':active') && getComputedStyle(tab).backgroundColor !== 'rgb(200, 0, 0)', 'the press has its own fill');
+    const pressed = getComputedStyle(tab).backgroundColor;
+    expect(red() > (pressed.startsWith('rgb') ? 100 : 0.4), pressed).to.equal(true);
+  } finally {
+    await sendMouse({ type: 'up' });
+    await resetMouse();
+  }
+});

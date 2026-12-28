@@ -1,7 +1,7 @@
 // Runs the local browser sweep scripts against stub commands.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -85,6 +85,34 @@ test('a failed shard lane names the log file that exists', (t) => {
   assert.deepEqual(logs.map((match) => match[1]), ['firefox:2', 'webkit:2']);
   for (const [, , log] of logs) assert.ok(existsSync(log), log);
   for (const [, log] of output.matchAll(/-- tail of \S+ log \(([^)]+)\) --/gu)) assert.ok(existsSync(log), log);
+});
+
+test('concurrent engine shards never share a port', (t) => {
+  for (const [shards, pages] of [[2, 64], [41, 255]]) {
+    const { root, run } = sweepFixture(t, `if [[ "$*" == *test:full-engine-shard* ]]; then echo "$WTR_PORT" >> "$(dirname "$0")/../ports"; fi`, { pages });
+    const { status, output } = run('test.sh', [], { TEST_SH_ENGINE_SHARDS: String(shards) });
+    assert.equal(status, 0, output);
+    const ports = readFileSync(join(root, 'ports'), 'utf8').trim().split('\n');
+    assert.equal(ports.length, shards * 2);
+    assert.equal(new Set(ports).size, ports.length, `${shards} shards`);
+  }
+});
+
+test('the workspace lane never rebuilds a package that the other lanes read', (t) => {
+  const builders = readdirSync(join(repositoryRoot, 'packages')).flatMap((directory) => {
+    const manifest = join(repositoryRoot, 'packages', directory, 'package.json');
+    if (!existsSync(manifest)) return [];
+    const { name, scripts } = JSON.parse(readFileSync(manifest, 'utf8'));
+    if (name === '@aceshooting/lyra-ui' || !/pnpm build|scripts\/build\.mjs/u.test(scripts?.test ?? '')) return [];
+    assert.doesNotMatch(scripts['test:built'] ?? 'pnpm build', /pnpm build|scripts\/build\.mjs/u, name);
+    return [name];
+  });
+  assert.ok(builders.length > 0);
+  const calls = sweepFixture(t, '').run('test.sh').calls.split('\n');
+  const plain = calls.find((call) => call.endsWith(' -r test'));
+  const built = calls.find((call) => call.endsWith(' -r run test:built'));
+  assert.deepEqual(built.match(/@aceshooting\/[\w-]+/gu).sort(), [...builders].sort());
+  for (const name of ['@aceshooting/lyra-ui', ...builders]) assert.ok(plain.includes(`--filter !${name}`), name);
 });
 
 for (const script of ['test.sh', 'test_all_browsers.sh']) {

@@ -6,3 +6,5 @@ The types of `FLAG_LOADERS`, `FLAG_LOADERS_DETAILED`, `FLAG_LOADERS_COMPACT` and
 
 - Copy a table before you edit it: `const urls = { ...await flagUrls(), fr: '/local.svg' };`
 - Instead of `FLAG_LOADERS_COMPACT[code]()`, call `flagUrl(code, { variant: 'compact' })`, which falls back to the standard flag, or check the loader first: `await FLAG_LOADERS_COMPACT[code]?.()`.
+
+`@aceshooting/lyra-flags/flags/*` now serves only the `.svg` and `.webp` files. The generated loader modules in that folder were never documented: import from `@aceshooting/lyra-flags` or its `/standard`, `/compact` and `/detailed` entries.

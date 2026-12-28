@@ -368,7 +368,7 @@ describe('graph source mode', () => {
     await focusByKeyboard(firstRow);
     const activated = oneEvent(el, 'lr-node-activate');
     firstRow.click();
-    expect((await activated).detail).to.deep.equal({ nodeId: '0', x: 0, y: 0, z: 0 });
+    expect((await activated).detail).to.deep.equal({ nodeId: '0', ...el.getNodePosition3d('0') });
 
     el.sourcePageNumber = 2;
     await el.updateComplete;

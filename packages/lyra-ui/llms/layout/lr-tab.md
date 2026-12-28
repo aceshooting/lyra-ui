@@ -7,7 +7,7 @@ group's `show(name)` method.
 A **declarative descriptor, not the interactive control**: the group renders the real `role="tab"`
 button and projects this element's content into it, so the whole ARIA and roving-tabindex contract
 stays in one place. The host is `display: contents`, contributing no box of its own inside that
-button. Direct default-slot element roots in the visual label are inert while projected, while their flattened
+button, except with `closable`: then it is a flex row that shortens a long label and not the close glyph. Direct default-slot element roots in the visual label are inert while projected, while their flattened
 accessibility-exposed text explicitly names the real tab button; author-hidden, inert, and CSS-hidden
 branches do not contribute. Use text/glyph markup rather than a second action.
 
@@ -79,9 +79,11 @@ press Delete, advertised through `aria-keyshortcuts`. A separate action followin
 const group = document.querySelector("#documents");
 group.addEventListener("lr-close", (event) => {
   const tab = event.target;
+  // A dialog or a nested tab group inside a panel emits lr-close too.
+  if (tab.localName !== "lr-tab" || tab.parentElement !== group) return;
   const name = tab.panel;
   tab.remove();
-  group.querySelector(`lr-tab-panel[name="${CSS.escape(name)}"]`)?.remove();
+  group.querySelector(`:scope > lr-tab-panel[name="${CSS.escape(name)}"]`)?.remove();
 });
 ```
 

@@ -12,6 +12,7 @@ import {
   reflectTrueDefaultBoolean,
   trueDefaultBooleanConverter,
   declaredDefaultConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -37,6 +38,7 @@ import {
   reportCopyOutcome,
 } from '../../../internal/record-copy-feedback.js';
 import { isResourceLimitError } from '../../../internal/resource-loader.js';
+import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
@@ -264,7 +266,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   }
 
   /** Accessible label for the diagram region. A host `aria-label` attribute takes precedence. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @state() private slottedCode = '';
   @state() private renderState: DiagramRenderState = { kind: 'empty' };
@@ -316,15 +318,18 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
       );
     },
   );
-  private readonly scrollRegions = trackScrollRegions(this, () => {
-    const viewport = this.renderRoot.querySelector<HTMLElement>('[part="viewport"]');
-    return viewport ? [{ el: viewport, name: this.localize('scrollerLabel') }] : [];
-  });
+  /** Edits inside the fallback leave the slot assignment as it is, so `slotchange` misses them. */
+  private readonly fallbackObserver = new OwnedMutationObserver(this, () => this.readFallback());
+  private scheduledCode?: string;
 
   constructor() {
     super();
     new ThemeWatcher(this, () => {
       this.onThemeMutated();
+    });
+    trackScrollRegions(this, () => {
+      const viewport = this.renderRoot.querySelector<HTMLElement>('[part="viewport"]');
+      return viewport ? [{ el: viewport, name: this.localize('scrollerLabel') }] : [];
     });
     repairControlFocusOnUpdate(this, () => [
       this.renderRoot.querySelector<HTMLElement>('[part="zoom-reset"]'),
@@ -367,9 +372,9 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     this.slottedCode = text.trim().length > 0 ? text : '';
   }
 
-  private onSlotChange = (): void => {
-    this.syncSlottedCode();
-  };
+  private readFallback(): void {
+    this.updateBrowserDerivedState(() => this.syncSlottedCode());
+  }
 
   private onThemeMutated(): void {
     if (!this.isConnected || !this.effectiveCode.trim()) return;
@@ -396,9 +401,8 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
         }, 'diagram-render');
       }
     });
-    this.seedFirstRenderState(() => {
-      this.syncSlottedCode();
-    });
+    this.readFallback();
+    this.fallbackObserver.observe(this, { childList: true, characterData: true, subtree: true });
     const moved = this.detached.cancel();
     if (!moved && this.hasUpdated && this.effectiveCode.trim()) {
       this.scheduleAfterUpdate(() => {
@@ -409,6 +413,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
   override disconnectedCallback(): void {
     this.endPan();
+    this.fallbackObserver.disconnect();
     this.unsubscribeRenderers?.();
     this.unsubscribeRenderers = undefined;
     this.announcements.disconnect();
@@ -436,13 +441,16 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.showToolbarWritten) reflectTrueDefaultBoolean(this, 'show-toolbar', this.showToolbar);
-    this.scrollRegions.sync();
     const contextChanged =
       this.effectiveCode.trim().length > 0 &&
       this.lastRenderContextSig !== '' &&
       (this.effectiveDirection !== this.lastRenderedDirection ||
         this.effectiveLocale !== this.lastRenderedLocale);
-    if (changed.has('code') || changed.has('slottedCode') || changed.has('format') || contextChanged) {
+    // The fallback can change while `code` is in effect, which leaves the diagram as it is.
+    const code = this.effectiveCode;
+    const codeChanged = code !== this.scheduledCode;
+    this.scheduledCode = code;
+    if (codeChanged || changed.has('format') || contextChanged) {
       this.scheduleAfterUpdate(() => {
         void this.renderDiagram();
       }, 'diagram-render');
@@ -872,7 +880,7 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
     >
       ${this.renderToolbar()}
       ${this.renderContent()}
-      <span class="source-slot"><slot @slotchange=${this.onSlotChange}></slot></span>
+      <span class="source-slot"><slot></slot></span>
     </div>`;
   }
 }

@@ -123,6 +123,15 @@ describe('lr-number-input localized drafts', () => {
     expect(el.value).to.equal('');
     expect(el.checkValidity()).to.equal(false);
     expect(el.validity.badInput).to.equal(true);
+    el.input!.dispatchEvent(new Event('change', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.input!.value).to.equal('10.24');
+    expect(el.value).to.equal('');
+    expect(el.validity.badInput).to.equal(true);
+    el.input!.value = '10.25';
+    el.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    expect(el.value).to.equal('10.25');
+    expect(el.validity.badInput).to.equal(false);
   });
 
   it('commits a localized entry once when Enter re-formats it before blur', async () => {

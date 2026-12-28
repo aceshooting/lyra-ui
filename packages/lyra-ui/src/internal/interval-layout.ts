@@ -40,6 +40,14 @@ function chronological(items: readonly TimeInterval[]): number[] {
   });
 }
 
+/** At the same start, every lane before the last placement is still occupied. */
+function firstFree(ends: readonly number[], start: number, from: number): number {
+  for (let lane = from; lane < ends.length; lane++) {
+    if (ends[lane]! <= start) return lane;
+  }
+  return ends.length;
+}
+
 /**
  * Side-by-side placement for overlapping intervals (the time-grid layout). Intervals that overlap
  * transitively form a cluster; each takes the first cluster column whose previous occupant has
@@ -54,6 +62,8 @@ export function layoutOverlaps(input: readonly TimeInterval[]): IntervalColumnPl
   let columnEnds: number[] = [];
   let columnMembers: number[][] = [];
   let clusterEnd = -Infinity;
+  let previousStart: number | undefined;
+  let column = 0;
   const close = () => {
     const columns = columnEnds.length;
     for (const index of cluster) {
@@ -74,9 +84,9 @@ export function layoutOverlaps(input: readonly TimeInterval[]): IntervalColumnPl
   for (const index of order) {
     const item = items[index]!;
     if (cluster.length && item.start >= clusterEnd) close();
-    let column = columnEnds.findIndex(end => end <= item.start);
-    if (column < 0) {
-      column = columnEnds.length;
+    column = firstFree(columnEnds, item.start, cluster.length && item.start === previousStart ? column : 0);
+    previousStart = item.start;
+    if (column === columnEnds.length) {
       columnEnds.push(item.end);
       columnMembers.push([index]);
     } else {
@@ -99,15 +109,13 @@ export function packLanes(input: readonly TimeInterval[]): number[] {
   const items = input.map(extent);
   const lanes: number[] = items.map(() => 0);
   const laneEnds: number[] = [];
+  let previousStart: number | undefined;
+  let lane = 0;
   for (const index of chronological(items)) {
     const item = items[index]!;
-    let lane = laneEnds.findIndex(end => end <= item.start);
-    if (lane < 0) {
-      lane = laneEnds.length;
-      laneEnds.push(item.end);
-    } else {
-      laneEnds[lane] = item.end;
-    }
+    lane = firstFree(laneEnds, item.start, item.start === previousStart ? lane : 0);
+    previousStart = item.start;
+    laneEnds[lane] = item.end;
     lanes[index] = lane;
   }
   return lanes;

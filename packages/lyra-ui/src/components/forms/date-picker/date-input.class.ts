@@ -289,7 +289,7 @@ class LyraDateInputBase extends LyraElement<LyraDateInputEventMap> {}
  * @cssprop [--lr-date-input-font-size=var(--lr-form-control-font-size)] - Font size of the text input, scaled by `size`.
  * @cssprop [--lr-date-input-placeholder-color=var(--lr-color-text-quiet)] - Placeholder text color.
  * @cssprop [--lr-date-input-gap=var(--lr-space-xs)] - Gap between input-row children.
- * @cssprop [--lr-date-input-radius=var(--lr-radius)] - Input-row corner radius. `pill` changes its
+ * @cssprop [--lr-date-input-radius=var(--lr-form-control-radius)] - Input-row corner radius. `pill` changes its
  *   private default to `--lr-radius-pill`; an inherited or direct public value still wins.
  * @cssprop [--lr-date-input-focus-border-color=var(--lr-color-brand)] - Focused row border color.
  * @cssprop [--lr-date-input-action-color=var(--lr-color-text-quiet)] - Resting color of the clear and
@@ -560,7 +560,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /**
    * The preset whose button produced the current `value`, or `undefined` when the value was picked
-   * on the calendar, typed into the field, cleared, or reset. Read it inside your own
+   * on the calendar, typed into the field, cleared, reset, or replaced by other code. Read it inside your own
    * `change`/`input` handler.
    *
    * Mirrors the nested `<lr-date-picker>`'s own `appliedPreset` across this shadow boundary,
@@ -1017,7 +1017,11 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       this.#setTypedBadInput(false);
     }
     super.value = normalized;
-    if (normalized !== old) this.weekSource = { value: normalized, start: undefined };
+    if (normalized !== old) {
+      this.weekSource = { value: normalized, start: undefined };
+      // The calendar names its preset again after its own write.
+      this._appliedPreset = undefined;
+    }
     // Keep a partial range visible but submit an empty string for the named field.
     this.internals.setFormValue(
       this.#isIncompleteRangeValue(normalized) ? '' : normalized

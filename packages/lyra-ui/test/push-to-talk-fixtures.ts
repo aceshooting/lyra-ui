@@ -93,16 +93,19 @@ export class FakeAudioContext {
 }
 
 export function stubSuccessfulCapture(): () => void {
-  const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+  // Retain the same MediaDevices wrapper through teardown. Losing it between
+  // pointer commands can leave WebKit calling the native method instead.
+  const devices = navigator.mediaDevices;
+  const originalGetUserMedia = devices.getUserMedia;
   const originalMediaRecorder = window.MediaRecorder;
   const originalAudioContext = window.AudioContext;
-  navigator.mediaDevices.getUserMedia = (async () =>
-    new FakeStream() as unknown as MediaStream) as typeof navigator.mediaDevices.getUserMedia;
+  devices.getUserMedia = (async () =>
+    new FakeStream() as unknown as MediaStream) as typeof devices.getUserMedia;
   window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
   (window as unknown as { AudioContext: unknown }).AudioContext =
     FakeAudioContext;
   return () => {
-    navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+    devices.getUserMedia = originalGetUserMedia;
     window.MediaRecorder = originalMediaRecorder;
     (window as unknown as { AudioContext: unknown }).AudioContext =
       originalAudioContext;
@@ -116,18 +119,19 @@ export function stubDeferredCapture(): {
   resolve: () => void;
   stream: FakeStream;
 } {
-  const original = navigator.mediaDevices.getUserMedia;
+  const devices = navigator.mediaDevices;
+  const original = devices.getUserMedia;
   const originalMediaRecorder = window.MediaRecorder;
   const stream = new FakeStream();
   let resolveFn: () => void = () => {};
-  navigator.mediaDevices.getUserMedia = (() =>
+  devices.getUserMedia = (() =>
     new Promise<MediaStream>((resolve) => {
       resolveFn = () => resolve(stream as unknown as MediaStream);
-    })) as typeof navigator.mediaDevices.getUserMedia;
+    })) as typeof devices.getUserMedia;
   window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
   return {
     restore: () => {
-      navigator.mediaDevices.getUserMedia = original;
+      devices.getUserMedia = original;
       window.MediaRecorder = originalMediaRecorder;
     },
     resolve: () => resolveFn(),
@@ -144,7 +148,8 @@ export function stubControlledCaptures(owner: Window = window): {
   reject: (index: number, error: Error) => void;
   streamAt: (index: number) => FakeStream;
 } {
-  const originalGetUserMedia = owner.navigator.mediaDevices.getUserMedia;
+  const devices = owner.navigator.mediaDevices;
+  const originalGetUserMedia = devices.getUserMedia;
   const runtime = owner as unknown as { MediaRecorder: typeof MediaRecorder };
   const originalMediaRecorder = runtime.MediaRecorder;
   const requests: Array<{
@@ -152,15 +157,15 @@ export function stubControlledCaptures(owner: Window = window): {
     resolve: (stream: MediaStream) => void;
     reject: (error: Error) => void;
   }> = [];
-  owner.navigator.mediaDevices.getUserMedia = (() =>
+  devices.getUserMedia = (() =>
     new Promise<MediaStream>((resolve, reject) => {
       const stream = new FakeStream();
       requests.push({ stream, resolve, reject });
-    })) as typeof navigator.mediaDevices.getUserMedia;
+    })) as typeof devices.getUserMedia;
   runtime.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
   return {
     restore: () => {
-      owner.navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+      devices.getUserMedia = originalGetUserMedia;
       runtime.MediaRecorder = originalMediaRecorder;
     },
     requestCount: () => requests.length,

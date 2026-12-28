@@ -352,20 +352,22 @@ export const mapLegendRendererStyles = css`
     content: '';
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-start: 50%;
+    /* Centred without a horizontal shift, which would point the other way under RTL. */
+    inset-inline-start: -25%;
     inline-size: 150%;
     block-size: var(--lr-border-width-thin);
     background: currentColor;
-    transform: translate(-50%, -50%) rotate(-45deg);
+    transform: translateY(-50%) rotate(-45deg);
   }
   [part='legend-swatch'][data-pattern='crosshatch']::after {
-    transform: translate(-50%, -50%) rotate(45deg);
+    transform: translateY(-50%) rotate(45deg);
   }
   [part='legend-swatch'][data-pattern='dots']::before {
+    inset-inline-start: calc(50% - var(--lr-size-2px) / 2);
     inline-size: var(--lr-size-2px);
     block-size: var(--lr-size-2px);
     border-radius: 50%;
-    transform: translate(-50%, -50%);
+    transform: translateY(-50%);
   }
   [part='legend-swatch'][data-pattern][data-icon='true'] {
     inline-size: var(--lr-size-1rem);
@@ -395,6 +397,11 @@ export const mapLegendRendererStyles = css`
     }
     [part='legend-swatch'][data-pattern='solid'] {
       background: CanvasText !important;
+    }
+    [part='legend-tick']::before,
+    [part='legend-swatch'][data-pattern]::before,
+    [part='legend-swatch'][data-pattern]::after {
+      background: CanvasText;
     }
     [part='legend-swatch'][data-pattern][data-icon='true'] {
       background: Canvas !important;

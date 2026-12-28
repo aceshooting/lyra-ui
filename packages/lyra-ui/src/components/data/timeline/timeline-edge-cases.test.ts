@@ -49,7 +49,7 @@ describe('lr-timeline edge cases', () => {
     await twoFrames();
     expect(items(el)[209]!.style.getPropertyValue('--_lr-timeline-item-offset')).to.equal('100%');
 
-    // Horizontal stack with >128 items all in lane 0 (even count 140 where last item is added past step).
+    // Horizontal stack with more than 128 items in lane 0.
     const stackTimeline = await fixture<LyraTimeline>(html`<lr-timeline scale="time" orientation="horizontal" collision="stack"></lr-timeline>`);
     const stackFrag = document.createDocumentFragment();
     for (let i = 0; i < 140; i += 1) {
@@ -62,18 +62,29 @@ describe('lr-timeline edge cases', () => {
     await stackTimeline.updateComplete;
     await twoFrames();
 
-    // Remove one item so count is 139 (sampled loop hits the final element exactly).
     stackTimeline.lastElementChild!.remove();
     await stackTimeline.updateComplete;
     await twoFrames();
 
-    // Now create a deep stack at the start so highLane.length <= 128 takes the direct return branch.
+    // A deep stack at the start.
     const stackedItems = items(stackTimeline);
     for (let i = 0; i < 10; i += 1) stackedItems[i]!.timestamp = Date.UTC(2020, 0, 1);
     await stackTimeline.updateComplete;
     await twoFrames();
     const base = stackTimeline.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
     expect(base.style.getPropertyValue('--_lr-timeline-content-height')).to.not.equal('');
+  });
+
+  it('makes room for a tall item in the middle of a long vertical time axis', async () => {
+    const el = await fixture<LyraTimeline>(html`<lr-timeline scale="time" style="--lr-timeline-time-extent: 400px">
+      ${Array.from({ length: 140 }, (_, i) => html`<lr-timeline-item .timestamp=${Date.UTC(2024, 0, 1 + i)}
+        ><div style=${i === 70 ? 'block-size:900px' : ''}>Step ${i}</div></lr-timeline-item>`)}
+    </lr-timeline>`);
+    await el.updateComplete;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+    const extent = () => Number.parseFloat(base.style.getPropertyValue('--_lr-timeline-trailing-extent'));
+    await waitUntil(() => extent() > 600, 'the tall item is measured');
+    expect(items(el)[70]!.getBoundingClientRect().bottom - base.getBoundingClientRect().bottom).to.be.at.most(extent() + 1);
   });
 
   it('computes horizontal cluster collision thresholds with author styles and hidden containers', async () => {

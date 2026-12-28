@@ -594,8 +594,11 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     if (form) submitFormImplicitly(form);
   }
 
-  private completeIfTransition(previousFilled: number): void {
-    if (previousFilled >= this.renderedSegmentCount || this.filledSegmentCount !== this.renderedSegmentCount) return;
+  /** Completes the user's own edit: `filled` and `committed` were read before its events went out, so
+   *  a listener that replaced the code neither completes nor submits what it wrote. */
+  private completeIfTransition(previousFilled: number, filled: number, committed: string): void {
+    const count = this.renderedSegmentCount;
+    if (previousFilled >= count || filled !== count || this.filledSegmentCount !== count || this.value !== committed) return;
     const completionValue = this.value;
     const token = this.autosubmitToken;
     const completeEvent = this.emit('lr-complete', { value: completionValue }, { cancelable: true });
@@ -625,9 +628,10 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.setActiveSegment(nextActive);
     this.touched = true;
     this.segmentEditPendingChange = true;
+    const filled = this.filledSegmentCount;
     dispatchNativeInputEvent(this, { data, inputType });
     this.emit('lr-input', { value: nextValue });
-    this.completeIfTransition(previousFilled);
+    this.completeIfTransition(previousFilled, filled, nextValue);
     this.requestUpdate();
   }
 
@@ -959,10 +963,11 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     // edit is committed by Enter or blur like a fixed-cell edit.
     this.segmentEditPendingChange = true;
     this.revealActiveSegment();
+    const filled = this.filledSegmentCount;
     if (event.type === 'input') relayNativeEvent(this, event);
     else dispatchNativeInputEvent(this, { inputType: 'insertCompositionText', data: next });
     this.emit('lr-input', { value: next });
-    this.completeIfTransition(previousFilled);
+    this.completeIfTransition(previousFilled, filled, next);
   };
 
   private onKeyDown = (event: KeyboardEvent): void => {

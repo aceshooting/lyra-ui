@@ -7,7 +7,7 @@ import { focusRing } from '../../../internal/interactive-control.styles.js';
 import type { LyraFormValidator } from '../form-validator.js';
 import { styles as passwordToggleStyles } from './password-toggle.styles.js';
 import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { announceLoadNotice, renderLoadNotice } from '../../../internal/load-notice.js';
@@ -271,7 +271,7 @@ export class LyraInput extends LyraInputShared {
    * alphanumeric characters, and any other character as a literal separator. `value` and form
    * submission hold the clean unmasked characters while the input displays the masked text.
    */
-  @property() mask?: string;
+  @property({ converter: optionalStringConverter }) mask?: string;
 
   /**
    * Optional display formatter callback receiving the canonical `value` and returning the formatted
@@ -525,7 +525,7 @@ export class LyraInput extends LyraInputShared {
         disabled: this.effectiveDisabled || this.readonly,
         staged,
         draftActive: Boolean(draft),
-        output: draft ? draft.text : this.nativeInputText,
+        output: staged ? this.#keypadText(draft?.text ?? this.nativeInputText) : '',
         backspaceName: this.localize('kbdBackspaceWord'),
         cancelLabel: this.localize('cancel'),
         applyLabel: this.localize('periodPickerApply'),
@@ -534,6 +534,10 @@ export class LyraInput extends LyraInputShared {
       html,
       nothing,
     );
+  }
+
+  #keypadText(text: string, announcing = false): string {
+    return this.type === 'password' && (announcing || !this.passwordVisible) ? '•'.repeat(text.length) : text;
   }
 
   #armStagedDismiss(): void {
@@ -556,7 +560,7 @@ export class LyraInput extends LyraInputShared {
     const retainsFocus = restoreFocus ? captureFocusContinuity(this) : undefined;
     this.#clearStagedKeypad();
     this.#ensureStagedRuntime();
-    this.#stagedRuntime?.announcePolite(this.nativeInputText || this.localize('timeInputEmptySegment'));
+    this.#stagedRuntime?.announcePolite(this.#keypadText(this.nativeInputText, true) || this.localize('timeInputEmptySegment'));
     if (retainsFocus?.() && !isLiveDisabled(this)) this.input?.focus();
   }
 
@@ -610,7 +614,12 @@ export class LyraInput extends LyraInputShared {
       if (!/^[0-9]$/.test(key)) return;
       // `setRangeText()` bypasses native `maxlength`, which only limits typing; apply it here.
       const max = normalizeLengthLimit(this.maxlength);
-      if (max !== undefined && text.length - (end - start) + 1 > max) return;
+      if (max !== undefined) {
+        const length = this.#hasFormattingHook
+          ? this.valueFromNativeText(text.slice(0, start) + key + text.slice(end)).length
+          : text.length - (end - start) + 1;
+        if (length > max) return;
+      }
       replacement = key;
     }
     if (staged) {
@@ -619,7 +628,7 @@ export class LyraInput extends LyraInputShared {
       this.#armStagedDismiss();
       this.requestUpdate();
       this.#ensureStagedRuntime();
-      this.#stagedRuntime?.announcePolite(nextText || this.localize('timeInputEmptySegment'));
+      this.#stagedRuntime?.announcePolite(this.#keypadText(nextText, true) || this.localize('timeInputEmptySegment'));
       return;
     }
     this.applyUserTextEdit(replacement, replaceStart, end, key === 'backspace' ? 'deleteContentBackward' : 'insertText');

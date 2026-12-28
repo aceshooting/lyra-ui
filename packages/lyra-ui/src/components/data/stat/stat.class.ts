@@ -26,7 +26,7 @@ import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './stat.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
 import { bdi } from '../../../internal/bidi.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import {
@@ -253,13 +253,13 @@ export class LyraStat extends LyraElement {
   @property({ reflect: true, converter: VARIANT })
   variant: LyraVariant = 'neutral';
   /** When set to a safe URL, renders the whole stat as a real anchor instead of a static div. */
-  @property() href?: string;
+  @property({ converter: optionalStringConverter }) href?: string;
   /** Native anchor target, used only while `href` resolves to a link. Any target adds
    *  `noopener noreferrer` to the rendered `rel`. */
-  @property() target?: string | undefined;
+  @property({ converter: optionalStringConverter }) target?: string | undefined;
   /** Link relationship tokens for the anchor; `opener` is dropped and a `target` always adds
    *  `noopener noreferrer`. */
-  @property() rel?: string;
+  @property({ converter: optionalStringConverter }) rel?: string;
 
   private _deltaPercent: number | null = null;
   /** Percentage delta for the trend pill. Null (the JSON-safe default) hides the pill;

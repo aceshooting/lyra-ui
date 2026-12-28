@@ -49,10 +49,12 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
 import { activeFocusFromHost, captureFocusContinuity, composedParentElement, safeDeepActiveElement } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export type { MenuFocusTarget } from '../../../internal/menu-shared.js';
 
@@ -259,7 +261,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  `aria-label` attribute takes precedence over both this prop and the
    *  localized default, including an explicit empty `aria-label=""`; a
    *  whitespace-only one counts as absent. */
-  @property() label?: string | undefined;
+  @property({ converter: optionalStringConverter }) label?: string | undefined;
 
   /**
    * Shows every submenu this menu opens, nested submenus included, in the browser top layer
@@ -622,6 +624,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
           ? undefined
           : SUBMENU_FALLBACK_PLACEMENTS.map(candidate => rtlAwarePlacement(candidate, this)),
         ...topLayerPlacement(topLayer, resolveEffectivePositioningStrategy(this, undefined, 'fixed')),
+        onPlaced: ({ placement: placed }) => { popup.dataset['side'] = placed.split('-')[0]; },
       });
     }
   }
@@ -876,15 +879,16 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     );
   }
 
-  /** Enforces `type="radio"` exclusive choice among the items this menu owns directly (`this.items`
-   *  never includes a nested submenu's items, which belong to that submenu's own `<lr-menu>` — so
-   *  the scope this walks is already exactly "the owning menu", matching the group's default). */
+  /** Enforces `type="radio"` exclusive choice among the items this menu owns directly (never a
+   *  nested submenu's items, which belong to that submenu's own `<lr-menu>`). It reads the slot, not
+   *  `this.items`: a request listener may have moved a row since the last `slotchange`. A row with a
+   *  submenu is no radio now and keeps its `checked` for when the submenu goes. */
   private uncheckRadioGroupSiblings(
     item: HTMLElement,
     group: string | undefined
   ): void {
-    for (const sibling of this.items) {
-      if (sibling === item) continue;
+    for (const sibling of this.itemsSlot!.assignedElements({ flatten: true }).filter(isLyraMenuItemElement)) {
+      if (sibling === item || sibling.hasSubmenu) continue;
       if (sibling.type !== 'radio') continue;
       if (sibling.group !== group) continue;
       if (sibling.checked) sibling.checked = false;

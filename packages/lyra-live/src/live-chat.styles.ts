@@ -1,5 +1,10 @@
 import { css } from 'lit';
 
+// Generous corners that a host theme with small radii cannot collapse; each has a public override.
+const radius = css`var(--lr-live-chat-radius, max(var(--lr-radius-container), var(--lr-size-0-75rem)))`;
+const bubbleRadius = css`var(--lr-live-chat-bubble-radius, max(var(--lr-radius-container), var(--lr-size-1-25rem)))`;
+const composerRadius = css`var(--lr-live-chat-composer-radius, max(var(--lr-radius-container), var(--lr-size-1-5rem)))`;
+
 export const styles = css`
   :host {
     display: block;
@@ -9,10 +14,6 @@ export const styles = css`
     font: inherit;
     container: lr-live-chat / inline-size;
     contain-intrinsic-inline-size: var(--lr-live-chat-intrinsic-inline-size, var(--lr-size-20rem));
-    /* Generous corners that a host theme with small radii cannot collapse; each has a public override. */
-    --_lr-live-radius: var(--lr-live-chat-radius, max(var(--lr-radius-container), var(--lr-size-0-75rem)));
-    --_lr-live-bubble-radius: var(--lr-live-chat-bubble-radius, max(var(--lr-radius-container), var(--lr-size-1-25rem)));
-    --_lr-live-composer-radius: var(--lr-live-chat-composer-radius, max(var(--lr-radius-container), var(--lr-size-1-5rem)));
   }
   .base {
     display: flex;
@@ -113,7 +114,7 @@ export const styles = css`
   .text { white-space: pre-wrap; overflow-wrap: anywhere; }
   /* Modern chat look: rounded user bubbles, unboxed assistant replies, a rounded composer card. */
   .message {
-    --lr-chat-message-user-bubble-radius: var(--_lr-live-bubble-radius);
+    --lr-chat-message-user-bubble-radius: ${bubbleRadius};
     --lr-chat-message-user-bubble-padding: var(--lr-space-s) var(--lr-space-m);
   }
   /* Replies sit in a start-side neutral bubble; a transparent fill gives the unboxed look. */
@@ -122,7 +123,7 @@ export const styles = css`
     --lr-chat-message-max-width: 85%;
     --lr-chat-message-bubble-border-width: 0;
     --lr-chat-message-bubble-bg: var(--lr-live-chat-assistant-bubble-bg, var(--lr-color-neutral-fill-quiet));
-    --lr-chat-message-assistant-bubble-radius: var(--_lr-live-bubble-radius);
+    --lr-chat-message-assistant-bubble-radius: ${bubbleRadius};
     --lr-chat-message-assistant-bubble-padding: var(--lr-space-s) var(--lr-space-m);
   }
   @media (forced-colors: active) {
@@ -149,7 +150,7 @@ export const styles = css`
   .message .working { display: block; margin-block: var(--lr-space-2xs); }
   [part~='composer'] {
     flex: 0 0 auto;
-    --lr-chat-composer-radius: var(--_lr-live-composer-radius);
+    --lr-chat-composer-radius: ${composerRadius};
     --lr-chat-composer-padding: var(--lr-space-s);
     --lr-chat-composer-shadow: var(--lr-shadow-xs);
     --lr-chat-composer-action-radius: var(--lr-radius-pill);
@@ -189,7 +190,7 @@ export const styles = css`
     gap: var(--lr-space-xs);
     font-size: var(--lr-font-size-m);
     /* Full-question chips wrap: a bubble corner (still a pill on one line), room off the curve, two lines at most. */
-    --lr-suggestion-chips-chip-radius: var(--_lr-live-bubble-radius);
+    --lr-suggestion-chips-chip-radius: ${bubbleRadius};
     --lr-suggestion-chips-chip-padding-inline: var(--lr-space-m);
     --lr-suggestion-chips-chip-max-inline-size: 100%;
     --lr-suggestion-chips-label-lines: 2;
@@ -202,7 +203,7 @@ export const styles = css`
     max-inline-size: 100%;
     margin-block-end: var(--lr-space-xs);
     font-size: var(--lr-font-size-sm);
-    --lr-details-radius: var(--_lr-live-radius);
+    --lr-details-radius: ${radius};
     --lr-details-filled-bg: var(--lr-color-surface-container-low);
     --lr-details-summary-hover-bg: var(--lr-color-surface-container);
     --lr-details-summary-font-weight: var(--lr-font-weight-medium);
@@ -239,7 +240,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
     padding: var(--lr-space-xs) var(--lr-space-s);
-    border-radius: var(--_lr-live-radius);
+    border-radius: ${radius};
     background: var(--lr-color-surface-container-low);
   }
   .error { border-inline-start: var(--lr-size-3px) solid var(--lr-color-danger); }
@@ -311,7 +312,7 @@ export const styles = css`
     overflow: auto;
     max-inline-size: 100%;
     border: var(--lr-size-1px) solid var(--lr-color-border-subtle);
-    border-radius: var(--_lr-live-radius);
+    border-radius: ${radius};
   }
   .data:focus-visible {
     outline: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
@@ -349,7 +350,7 @@ export const styles = css`
     min-inline-size: 0;
     padding: var(--lr-space-2xs) var(--lr-space-xs);
     border: var(--lr-size-1px) solid transparent;
-    border-radius: var(--_lr-live-radius);
+    border-radius: ${radius};
     background: none;
     color: inherit;
     font: inherit;

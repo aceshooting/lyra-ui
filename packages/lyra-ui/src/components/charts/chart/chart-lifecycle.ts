@@ -383,6 +383,8 @@ export class ChartLifecycleController {
 
   revealSourcePoint(ref: LyraSeriesPointRef | string): Promise<boolean> {
     if (!this.#host.isConnected) return Promise.resolve(false);
+    // The point belongs to the latest data, also while that waits for the next frame.
+    this.#canvasRuntime?.canvasRenderer.flushPreparedUpdate();
     const ready = this.getPreparedController();
     if (ready) return ready.revealSourcePoint(ref);
     return loadChartPreparedRuntime().then(() => {
@@ -597,8 +599,8 @@ export class ChartLifecycleController {
       this.#state.resetZoom();
     }
     if (model.categoryWindow && (!this.#host.zoomable || this.#state.preparedDataInput() !== null || model.spatialActive ||
-        model.type() !== runtime?.canvasRenderer.builtType || model.categoryAxis() !== 'x' ||
-        model.categoryWindow.startIndex >= model.dataTableSample().rowCount || model.zoomMode === 'y' || changed.has('sampling') || changed.has('plugins'))) {
+        model.type() !== runtime?.canvasRenderer.builtType || model.categoryAxis() !== model.zoomRangeAxis ||
+        model.categoryWindow.startIndex >= model.dataTableSample().rowCount || changed.has('sampling') || changed.has('plugins'))) {
       runtime?.layout.setCategoryWindow();
       this.#state.zoomed = false;
       this.#state.emit('lr-zoom', { zoomed: false });

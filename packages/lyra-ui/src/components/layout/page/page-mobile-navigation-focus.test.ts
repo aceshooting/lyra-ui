@@ -63,6 +63,24 @@ describe('mobile navigation focus return to a host-hidden trigger', () => {
     return () => page.removeEventListener('lr-nav-toggle-request', listener);
   }
 
+  for (const moved of [true, false]) it(`after a refused toggle, a programmatic opening returns focus to ${moved ? 'the control focused since' : 'the toggle'}`, async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><button id="outside">Open</button>
+      <lr-page style="inline-size:320px"><button slot="navigation">Inside</button>Main</lr-page></div>`);
+    const page = wrapper.querySelector<LyraPage>('lr-page')!;
+    await waitUntil(() => page.view === 'mobile');
+    page.addEventListener('lr-nav-toggle-request', (event) => event.preventDefault(), { once: true });
+    byPart(page, 'navigation-toggle').click();
+    expect(page.navOpen).to.equal(false);
+    if (moved) wrapper.querySelector<HTMLElement>('#outside')!.focus();
+    page.showNavigation();
+    await page.updateComplete;
+    expect(page.navOpen).to.equal(true);
+    page.hideNavigation();
+    await page.updateComplete;
+    const expected = moved ? 'button#outside' : 'button[part=navigation-toggle]';
+    await waitUntil(() => describeActive() === expected, `focus did not return to ${expected}`);
+  });
+
   it('returns focus to a slotted navigation toggle the host re-shows after Escape closes the drawer', async () => {
     const page = (await fixture(html`
       <lr-page style="inline-size:320px">

@@ -406,7 +406,9 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
       // Fine-grained opt-in path -- entirely separate from `this.highlighter`
       // below, see `loadShikiHighlighterCore()`'s doc comment for why.
       this.highlightedHtml = null;
-      const current = () => token === this.highlightToken && this.isConnected && languages === this.effectiveLanguages();
+      // Other languages may be registered while this one loads.
+      const current = () => token === this.highlightToken && this.isConnected &&
+        codeBlockPreSuppliedGrammar(this.effectiveLanguages(), this.language ?? '') === resolved.source;
       void acquireMappedShikiHighlighter(languages, resolved.key, resolved.source, current).then((hl) => {
         if (hl === undefined || !current()) return;
         this.highlightedHtml = hl ? this.tokenize(hl, resolved.key) : null;

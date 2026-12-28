@@ -50,7 +50,8 @@ class ReferenceReader {
   private sameSize(tokens: readonly FormulaToken[], index: number, home: number, depth: number): boolean {
     const parts: FormulaToken[][] = [[]];
     let nesting = 0;
-    for (const token of tokens.slice(index + 1)) {
+    for (let at = index + 1; at < tokens.length; at++) {
+      const token = tokens[at]!;
       if (token.kind === 'close' || token.kind === 'close-array') { if (--nesting === 0) break; }
       if (token.kind === 'comma' && nesting === 1) parts.push([]);
       else if (token.kind !== 'space' && nesting) parts.at(-1)!.push(token);

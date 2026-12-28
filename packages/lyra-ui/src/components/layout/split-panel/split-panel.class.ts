@@ -3,6 +3,7 @@ import { html, type ComplexAttributeConverter, type PropertyValues, type Templat
 import { styleMap } from '../../../internal/style-map.js';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -15,7 +16,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './split-panel.styles.js';
 import type { LyraSplitPanelSnapFunction } from './split-panel-snap.js';
-import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { OrientationBreakpointController, type BreakpointBasis } from '../../../internal/orientation-breakpoint.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -472,7 +473,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
 
   /** Persist committed user resizes under this key and restore them on a new mount.
    * An explicit position or pixel binding wins over saved state. */
-  @property({ attribute: 'storage-key' }) storageKey?: string;
+  @property({ attribute: 'storage-key', converter: optionalStringConverter }) storageKey?: string;
 
   /** Initial percentage when neither an explicit nor a saved position exists. Supplying a
    * finite percentage also enables a double-click or Enter reset on the divider. */
@@ -508,7 +509,8 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       this.applyPrimaryPixels(referencePixels, false, oldPosition, oldPixels);
     } else {
       this._startPosition = next === 'end' ? 100 - oldPosition : oldPosition;
-      this.preservedPrimaryPixels = this.pendingPositionInPixels ?? oldPixels;
+      // Before the first measurement there are no pixels to preserve, only the percentage.
+      this.preservedPrimaryPixels = this.pendingPositionInPixels ?? (this.availableSize > 0 ? oldPixels : undefined);
     }
     this.requestUpdate('primary', oldPrimary);
   }
@@ -546,7 +548,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
    *  size is compared strictly `<`, `rem` resolving against the document root's font size like a
    *  container query and `em` against this element's; anything else (`''`, `%`, `vw`, `calc()`,
    *  garbage) behaves as unset. */
-  @property({ attribute: 'stack-breakpoint' }) stackBreakpoint?: number | string;
+  @property({ attribute: 'stack-breakpoint', converter: optionalStringConverter }) stackBreakpoint?: number | string;
 
   private _stackBreakpointBasis: BreakpointBasis = 'container';
   /** Which box `stackBreakpoint` measures: `'container'` (the default) observes this component's
@@ -857,7 +859,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       disabled: this.disabled,
       primary: this.primary,
       orientation: this.effectiveOrientation,
-      direction: this.effectiveDirection,
+      rtl: isRtl(this),
       size: this.availableSize,
       snap: this.snap,
       snapThreshold: this.snapThreshold,
@@ -873,7 +875,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       this.disabled || this.disabled !== snapshot.disabled ||
       this.primary !== snapshot.primary ||
       this.effectiveOrientation !== snapshot.orientation ||
-      this.effectiveDirection !== snapshot.direction ||
+      isRtl(this) !== snapshot.rtl ||
       !nearlyEqual(this.availableSize, snapshot.size) ||
       this.snap !== snapshot.snap ||
       this.snapThreshold !== snapshot.snapThreshold ||
@@ -897,9 +899,15 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     ) {
       return false;
     }
-    this.emit('lr-resize', Object.freeze({ position: this.position, positionInPixels: this.positionInPixels }));
+    const accepted = Object.freeze({ position: this.position, positionInPixels: this.positionInPixels });
+    this.emit('lr-resize', accepted);
     this.emit('lr-reposition', null);
-    return true;
+    // A listener that moved the divider elsewhere wins: its position is not the user's, so it is
+    // neither stored nor reported as the settled resize.
+    const stands = nearlyEqual(this.position, accepted.position) &&
+      nearlyEqual(this.positionInPixels, accepted.positionInPixels);
+    if (!stands && this.drag) this.drag.acceptedResize = false;
+    return stands;
   }
 
   private readMeasurement(): { readonly nextSize: number; readonly nextBounds: { min: number; max: number } } | null {
@@ -1151,7 +1159,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       startCoordinate: this.pointerCoordinate(event),
       startPrimaryPixels: primaryPixels,
       bounds: this.constraintBounds(),
-      rtl: this.effectiveDirection === 'rtl',
+      rtl: isRtl(this),
       orientation: this.effectiveOrientation,
       primary: this.primary,
       size: this.availableSize,
@@ -1166,7 +1174,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const drag = this.drag!;
     if (
       this.disabled ||
-      (this.effectiveDirection === 'rtl') !== drag.rtl ||
+      isRtl(this) !== drag.rtl ||
       this.effectiveOrientation !== drag.orientation ||
       this.primary !== drag.primary ||
       !nearlyEqual(this.availableSize, drag.size)
@@ -1190,7 +1198,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const bounds = this.constraintBounds();
     const shouldSettle = event.type === 'pointerup' && drag.acceptedResize && !this.disabled &&
       this.effectiveOrientation === drag.orientation && this.primary === drag.primary &&
-      (this.effectiveDirection === 'rtl') === drag.rtl &&
+      isRtl(this) === drag.rtl &&
       nearlyEqual(this.availableSize, drag.size) &&
       nearlyEqual(bounds.min, drag.bounds.min) && nearlyEqual(bounds.max, drag.bounds.max);
     this.stopDragging();
@@ -1239,7 +1247,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       const physicalDirection = separatorArrowDirection(
         event,
         this.effectiveOrientation === 'vertical' ? 'block' : 'inline',
-        this.effectiveDirection === 'rtl',
+        isRtl(this),
       );
       if (physicalDirection !== 0) {
         const primaryDirection = this.primary === 'end' ? -physicalDirection : physicalDirection;

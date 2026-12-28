@@ -4,7 +4,7 @@ import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { styles } from './permission-grant.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
@@ -21,6 +21,9 @@ export type PermissionGrantDecision = 'allow-once' | 'allow-session' | 'deny';
 export interface LyraPermissionGrantEventMap {
   'lr-permission-decision': CustomEvent<{ requestId: string; decision: PermissionGrantDecision }>;
 }
+
+/** What the pressed button asked about. */
+type RenderedGrant = Pick<LyraPermissionGrant, 'scope' | 'label' | 'description'>;
 
 const PERMISSION_GRANT_STATUS = literalSetConverter<PermissionGrantStatus>(
   ['pending', 'approved', 'granted', 'denied'],
@@ -88,7 +91,7 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
   /** Stable identity supplied by the host. Decision events are suppressed for blank identities. */
   @property({ attribute: 'request-id', converter: declaredDefaultConverter('') }) requestId = '';
   /** Visible request label; defaults to the localized generic permission-request label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Host-supplied explanation of the requested operation. */
   @property({ converter: declaredDefaultConverter('') }) description = '';
   /** Host-supplied scope that must be validated by the host before authorization. */
@@ -147,12 +150,14 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
       : null;
   }
 
-  private requestDecision(renderedRequestId: string, renderedScope: string, decision: PermissionGrantDecision): void {
+  private requestDecision(renderedRequestId: string, rendered: RenderedGrant, decision: PermissionGrantDecision): void {
     if (
       this.disabled ||
       this.status !== 'pending' ||
       this.identifiedRequestId !== renderedRequestId ||
-      this.scope !== renderedScope ||
+      this.scope !== rendered.scope ||
+      this.label !== rendered.label ||
+      this.description !== rendered.description ||
       this.dispatchingDecision
     ) return;
     this.dispatchingDecision = true;
@@ -168,7 +173,7 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
     const hostLabel = hostAriaLabel(this);
     // The legend names the group; a blank legend with no host name falls back to the localized default.
     const groupName = normalizeLabel(hostLabel) ?? (normalizeLabel(visibleLabel) === undefined ? this.localize('permissionGrantLabel') : undefined);
-    const scope = this.scope;
+    const rendered: RenderedGrant = { scope: this.scope, label: this.label, description: this.description };
     const status = this.status;
     const statusLabel = status === 'approved' || status === 'granted'
       ? this.localize('confirmApproved')
@@ -202,7 +207,7 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
                   data-decision=${decision}
                   ?disabled=${this.disabled || !identified}
                   @click=${() => {
-                    if (requestId !== null) this.requestDecision(requestId, scope, decision);
+                    if (requestId !== null) this.requestDecision(requestId, rendered, decision);
                   }}
                 >${this.localize(DECISION_LABEL_KEY[decision])}</lr-button>
               `)}

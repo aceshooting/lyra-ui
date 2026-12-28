@@ -21,7 +21,7 @@
 // package.json `exports`/`imports` maps, so both variants are bundled first with the repository's
 // esbuild, each from inside its own `node_modules`, and tachometer only compares two plain pages.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,8 @@ import { fileURLToPath } from 'node:url';
 export const DEFAULT_FAIL_ABOVE_PERCENT = 10;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REGISTRY = '--registry=https://registry.npmjs.org';
+/** The harness's own scratch directory: the only one a run may clear. */
+const DEFAULT_OUTPUT = join(root, 'benchmarks', '.work', 'ab');
 const libraryDirectory = join(root, 'packages', 'lyra-ui');
 
 const entryButton = `import '@aceshooting/lyra-ui/components/lr-button.js';
@@ -192,7 +194,8 @@ const escapeData = (value) => String(value).replaceAll('%', '%25').replaceAll('\
 /** The summary, the workflow-command annotations and the exit status for the finished workloads (no I/O). */
 export function evaluateAb({ rows, failAbovePercent = DEFAULT_FAIL_ABOVE_PERCENT }) {
   const annotations = [];
-  let failed = false;
+  let failed = rows.length === 0;
+  if (failed) annotations.push('::error title=A/B benchmark has no workload::No workload was measured, so there is nothing to judge.');
   for (const { title, summary } of rows) {
     const { verdict } = judgeWorkload(summary, failAbovePercent);
     if (verdict === 'regression') {
@@ -221,7 +224,7 @@ export function parseArguments(rawArguments) {
   const options = {
     published: 'latest', workloads: Object.keys(WORKLOADS), sampleSize: 60, timeoutMinutes: 4,
     autoSampleConditions: ['0%'], browserBinary: undefined, failAbovePercent: DEFAULT_FAIL_ABOVE_PERCENT,
-    outputDir: join(root, 'benchmarks', '.work', 'ab'), summary: process.env.GITHUB_STEP_SUMMARY,
+    outputDir: DEFAULT_OUTPUT, summary: process.env.GITHUB_STEP_SUMMARY,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -231,6 +234,11 @@ export function parseArguments(rawArguments) {
       index += 1;
       return next;
     };
+    const pathValue = () => {
+      const text = value();
+      if (text.trim() === '') throw new Error(`${flag} needs a path.`);
+      return resolve(text);
+    };
     if (flag === '--published') options.published = value();
     else if (flag === '--workloads') options.workloads = value().split(',').filter(Boolean);
     else if (flag === '--sample-size') options.sampleSize = Number(value());
@@ -239,16 +247,27 @@ export function parseArguments(rawArguments) {
     else if (flag === '--fail-above') {
       const text = value();
       options.failAbovePercent = text.trim() === '' ? Number.NaN : Number(text);
-    } else if (flag === '--browser-binary') options.browserBinary = resolve(value());
-    else if (flag === '--output-dir') options.outputDir = resolve(value());
-    else if (flag === '--summary') options.summary = resolve(value());
+    } else if (flag === '--browser-binary') options.browserBinary = pathValue();
+    else if (flag === '--output-dir') options.outputDir = pathValue();
+    else if (flag === '--summary') options.summary = pathValue();
     else throw new Error(`Unknown option ${flag}.`);
   }
+  if (options.workloads.length === 0) throw new Error('--workloads needs at least one workload.');
   for (const workload of options.workloads) if (!WORKLOADS[workload]) throw new Error(`Unknown workload ${workload}; choose from ${Object.keys(WORKLOADS).join(', ')}.`);
   if (!Number.isInteger(options.sampleSize) || options.sampleSize < 10) throw new Error('--sample-size must be an integer of at least 10.');
   if (!(options.timeoutMinutes > 0)) throw new Error('--timeout must be a positive number of minutes.');
   if (!Number.isFinite(options.failAbovePercent) || options.failAbovePercent < 0) throw new Error('--fail-above must be a non-negative percentage, for example 10.');
   return options;
+}
+
+/**
+ * An empty directory for this run. Only the harness's own scratch directory is cleared; a directory
+ * the caller names must be new or empty, because its contents belong to the caller.
+ */
+export function prepareOutputDirectory(directory, owned = DEFAULT_OUTPUT) {
+  if (directory === owned) rmSync(directory, { recursive: true, force: true });
+  mkdirSync(directory, { recursive: true });
+  if (readdirSync(directory).length > 0) throw new Error(`--output-dir ${directory} is not empty; name a new or empty directory.`);
 }
 
 /** The installed version of `name` as the library resolves it, even when its `exports` hide package.json. */
@@ -326,8 +345,7 @@ async function main() {
     .map((name) => [name, installedVersion(requireFromLibrary, name)]));
   pins.lit ??= installedVersion(requireFromLibrary, 'lit');
 
-  rmSync(options.outputDir, { recursive: true, force: true });
-  mkdirSync(options.outputDir, { recursive: true });
+  prepareOutputDirectory(options.outputDir);
   const variants = {
     published: { '@aceshooting/lyra-ui': publishedVersion, ...pins },
     local: { ...pins },
@@ -352,7 +370,7 @@ async function main() {
     const { chromium } = createRequire(join(root, 'package.json'))('playwright');
     browserBinary = chromium.executablePath();
   }
-  // outputDir was cleared above: a driver installed for an earlier browser cannot survive here.
+  // outputDir started empty: a driver installed for an earlier browser cannot survive here.
   const invocation = tachometerInvocation(run(browserBinary, ['--version'], { capture: true, label: 'Chromium version' }), options.outputDir);
   mkdirSync(invocation.directory);
   for (const file of ['package.json', 'package-lock.json']) cpSync(join(root, 'benchmarks', 'ab-tools', file), join(invocation.directory, file));

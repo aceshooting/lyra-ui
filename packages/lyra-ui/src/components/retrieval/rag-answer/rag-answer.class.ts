@@ -1,5 +1,5 @@
 export type {} from '../../overlays/empty/empty.class.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -223,7 +223,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   @property({ attribute: 'heading-level', converter: declaredDefaultConverter('3') }) headingLevel: LyraHeadingLevel = '3';
   /** Visible answer label and fallback article name, used when omitted; falls back to the
    *  localized `ragAnswerLabel`. An explicitly empty override stays empty. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** JS-only accessible-name override for the article while the host attribute is absent: the
    *  article keeps its role and takes this (trimmed, non-blank) name. A non-empty markup
    *  `aria-label` makes the host the sole overall owner; an explicitly empty host label stays empty

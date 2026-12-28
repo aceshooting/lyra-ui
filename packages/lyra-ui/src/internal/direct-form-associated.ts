@@ -1,11 +1,13 @@
 import type { LitElement } from 'lit';
+import { attributeOf } from './safe-dom-read.js';
 
 /** A write to the public `form` IDL may name an owner by id while reads stay element-valued. */
 export type FormOwnerValue = string | HTMLFormElement | null;
 
 /** Reflects a form-owner ID without changing the element-valued read contract. */
 export function setFormOwner(host: HTMLElement, owner: FormOwnerValue): void {
-  const id = typeof owner === 'string' ? owner : owner?.id ?? '';
+  // A form with a field named `id` answers `form.id` with that field.
+  const id = typeof owner === 'string' ? owner : owner && attributeOf(owner, 'id');
   if (id) host.setAttribute('form', id);
   else host.removeAttribute('form');
 }

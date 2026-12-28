@@ -260,7 +260,7 @@ export function formatGanttCellText(
   }
   switch (field) {
     case 'start': return wallText(locale, placement.start, node.allDay);
-    case 'end': return wallText(locale, node.allDay && !node.milestone ? placement.end - DAY_MS : placement.end, node.allDay);
+    case 'end': return wallText(locale, node.allDay && !node.milestone ? Math.max(placement.start, placement.end - DAY_MS) : placement.end, node.allDay);
     case 'duration': return durationText(locale, node, placement);
     case 'progress': return progressPercent(locale, placement.progress);
     case 'resource': return placement.resourceId === undefined ? '' : resourceNames.get(placement.resourceId) ?? placement.resourceId;

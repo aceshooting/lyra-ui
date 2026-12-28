@@ -94,6 +94,19 @@ describe('lr-map drawing keyboard boundaries', () => {
     expect(element.shadowRoot!.activeElement === peer.canvas).to.equal(true);
   });
 
+  it('moves focus to the map surface when Escape restarts a sticky drawing', async () => {
+    const { element, peer } = await mount();
+    peer.canvas.tabIndex = 0;
+    element.drawingSticky = true; element.drawMode = 'line'; await settle(element, peer);
+    peer.fire('click', { point: { x: 100, y: 100 }, lngLat: { lng: 0, lat: 0 } }); await settle(element, peer);
+    await waitUntil(() => handles(element).length === 1);
+    await focusByKeyboard(handles(element)[0]!);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => handles(element).length === 0);
+    expect(element.drawMode).to.equal('line');
+    expect(element.shadowRoot!.activeElement === peer.canvas).to.equal(true);
+  });
+
   it('moves an LTR vertex by normal and accelerated arrow steps with one end event per accepted move', async () => {
     const { element, peer } = await mount();
     expect(element.editDrawing(completed())).to.equal(true); await settle(element, peer);

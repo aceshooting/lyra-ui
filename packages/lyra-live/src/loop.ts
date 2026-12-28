@@ -353,7 +353,8 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       const silent = !result.calls.length && !hasText(result);
       // A cut call would be answered with an error, and the model would write the same call again.
       if (result.stop === 'max-tokens' && (result.calls.length || silent)) throw new TurnError('too-long');
-      if (result.stop === 'other' && silent) throw new TurnError('provider-stream');
+      // With `tool-use` tools were announced but no call arrived.
+      if ((result.stop === 'other' || result.stop === 'tool-use') && silent) throw new TurnError('provider-stream');
       if (result.parts.length) messages.push({ role: 'assistant', parts: result.parts });
       const more = result.calls.length > 0 || result.stop === 'pause';
       if (!more) {

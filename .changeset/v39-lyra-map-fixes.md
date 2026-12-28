@@ -17,3 +17,10 @@
 - A style that a `setStyle()` call inside its own `transformStyle` replaces no longer reports a validation error, also with `diff: false` and for the first style.
 - When a `setStyle()` call made from the `style.load` event of another style fails, the map keeps the address of the style that it shows.
 - When a style change is stopped halfway, the map keeps the address of the style that it shows.
+- A `setStyle()` call with `transformStyle` that waits for the first style no longer replaces the style of a newer call, and the map keeps the address of the first style in the meantime.
+- Removing a map with a default `transformStyle` cancels a style URL that is still loading.
+- A style object can be changed right after it is passed to the map, also when the map has no loaded style yet; the map shows it as it was.
+- `prepareFeatures()` releases its abort listener also when the options object gets another signal in the meantime.
+- PMTiles: tile addresses of an archive URL that ends in a slash keep that slash, and TileJSON offers no zoom above the `maxZoom` option. An archive without a zoom level up to `maxZoom` fails with `invalid-response`.
+- When the code that reports completed frames cannot be loaded, the scene reports `engine` once and its completion port does nothing. Before it has loaded, the port has the same limits as after, and a scene that ends while it loads leaves no listener.
+- After a scene layer is removed, `pick()`, `items()` and `setInteraction()` no longer reach it when another layer takes its id.

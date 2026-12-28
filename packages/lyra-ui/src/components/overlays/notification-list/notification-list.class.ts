@@ -19,11 +19,13 @@ import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyr
 import { safeLinkHref, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import { styles } from './notification-list.styles.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_notificationListEmpty, LYRA_DEFAULT_notificationListMarkAllRead, LYRA_DEFAULT_notificationListMarkRead, LYRA_DEFAULT_notificationListMarkReadFor, LYRA_DEFAULT_notificationListUnread, LYRA_DEFAULT_toastRegion } from '../../../internal/default-strings/overlays.generated.js';
 import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_showMore, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 
 export interface LyraNotificationListItem {
@@ -47,23 +49,29 @@ export interface LyraNotificationListItem {
   readonly iconLibrary?: string;
 }
 
-/** @deprecated Use {@link LyraNotificationListItem}. */
-export type NotificationListItem = LyraNotificationListItem;
+export type {
+  /** @deprecated Use {@link LyraNotificationListItem}. */
+  LyraNotificationListItem as NotificationListItem,
+};
 
 export interface LyraNotificationOpenDetail {
   readonly id: string;
   readonly href?: string;
 }
 
-/** @deprecated Use {@link LyraNotificationOpenDetail}. */
-export type NotificationOpenDetail = LyraNotificationOpenDetail;
+export type {
+  /** @deprecated Use {@link LyraNotificationOpenDetail}. */
+  LyraNotificationOpenDetail as NotificationOpenDetail,
+};
 
 export interface LyraNotificationReadRequestDetail {
   readonly ids: readonly string[];
 }
 
-/** @deprecated Use {@link LyraNotificationReadRequestDetail}. */
-export type NotificationReadRequestDetail = LyraNotificationReadRequestDetail;
+export type {
+  /** @deprecated Use {@link LyraNotificationReadRequestDetail}. */
+  LyraNotificationReadRequestDetail as NotificationReadRequestDetail,
+};
 
 export interface LyraNotificationListEventMap {
   'lr-notification-open': CustomEvent<LyraNotificationOpenDetail>;
@@ -170,7 +178,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   @property({ attribute: false }) items: readonly LyraNotificationListItem[] = [];
 
   /** Optional visible and accessible panel label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Makes each whole row one link, or one button without an accepted `href`, in place of the
    *  separate Open action. Row text is not selectable in this mode. */
@@ -289,6 +297,8 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   };
 
   private requestRead(id?: string): void {
+    // The buttons of the last render are still there until the next one.
+    if (this.withoutReadActions) return;
     const ids = this.rows.filter(item => !item.read && (id === undefined || item.id === id)).map(item => item.id);
     if (ids.length) this.emit('lr-notification-read-request', { ids });
   }

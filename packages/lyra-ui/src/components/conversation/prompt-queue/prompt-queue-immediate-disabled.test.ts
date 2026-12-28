@@ -67,3 +67,26 @@ it('ignores a stale editor event when readonly is enabled before the editor is r
   input(editor(), 'Edited draft');
   expect(requests).to.deep.equal(['Edited draft']);
 });
+
+it('rejects edits after withdrawal or correction but accepts consecutive controlled edits', async () => {
+  const item = { id: 'one', value: 'Original' };
+  const el = await fixture<LyraPromptQueue>(html`<lr-prompt-queue .items=${[item]}></lr-prompt-queue>`);
+  const editor = el.shadowRoot!.querySelector<HTMLElement>('[part="editor"]')!;
+  const input = (value: string) =>
+    editor.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value } }));
+  const requests: string[] = [];
+  el.addEventListener('lr-queue-change', event => {
+    requests.push(event.detail.items[0]?.value ?? '');
+    el.items = event.detail.items;
+  });
+  for (const items of [[], [{ ...item, value: 'Correction' }]]) {
+    el.addEventListener('lr-input', () => { el.items = items; }, { capture: true, once: true });
+    input('Stale');
+    expect(requests).to.deep.equal([]);
+    el.items = [item];
+  }
+  input('A');
+  input('AB');
+  input('ABC');
+  expect(requests).to.deep.equal(['A', 'AB', 'ABC']);
+});

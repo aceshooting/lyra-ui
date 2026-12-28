@@ -81,6 +81,9 @@ export function createSceneBridge(map, host) {
   let active, operation, activeCallback, releaseInput, reconcileRevision = 0, installationRevision = 0, ownerSequence = 0, contextSequence = 0, terrainDemandSequence = 0;
   let viewRevision = 1, styleRevision = 1, stamp = Object.freeze({}), layout, zoom = 0, terrainSource;
   let completionRuntime = completionHost ? cachedCompletionRuntime : undefined;
+  // Calls that arrive before the completion code has loaded, with the limits that it has itself.
+  const pendingWatches = new Map(), pendingSubscribers = new Set();
+  let pendingFrameRequest = false, completionFailed = false;
   let completion, completionPort, completionDemand = false, completionGeneration = 1, releaseCompletionVisibility, watchVisibility;
   const installedRecords = completionHost ? new WeakMap() : undefined;
   const observationRecords = completionHost ? new WeakMap() : undefined;
@@ -750,7 +753,7 @@ export function createSceneBridge(map, host) {
   function dispose() {
     if (disposed) return;
     disposed = true; waitingStyleReady = false; reconcileRevision++; wakeup = false;
-    completion?.dispose();
+    completion?.dispose(); pendingWatches.clear(); pendingSubscribers.clear();
     if (releaseCompletionVisibility) {
       const release = releaseCompletionVisibility; releaseCompletionVisibility = undefined;
       try { release(); } catch { /* Visibility observation cannot retain the remaining resources. */ }
@@ -783,8 +786,6 @@ export function createSceneBridge(map, host) {
     try { listen('webglcontextrestored', restored); listen('webglcontextlost', lostFromMap); } catch { /* The canvas reports both as well. */ }
     if (completionHost) {
       let watched;
-      const pendingWatches = [], pendingSubscribers = [];
-      let pendingFrameRequest = false;
       const hidden = () => {
         watchVisibility();
         completion?.setVisible(visible && !canvas.ownerDocument?.hidden);
@@ -803,7 +804,7 @@ export function createSceneBridge(map, host) {
       const attachCompletion = runtime => {
         if (disposed || signal.aborted || completion) return;
         completionRuntime = runtime;
-        completion = runtime.createSceneCompletionOwner({
+        const owner = runtime.createSceneCompletionOwner({
           captureInput() { const value = completionInput(); if (!value) fail(); return value; },
           subscribeInput: changed => completionHost.subscribeInput(changed),
           claimPaintSerial: expected => completionHost.claimPaintSerial(expected),
@@ -817,46 +818,41 @@ export function createSceneBridge(map, host) {
           setDemand(value) { completionDemand = Boolean(value); updateCompletionDemand(active); },
           retireIssue() { for (const owner of owners) owner.observation?.invalidate(); }
         });
-        for (const entry of pendingSubscribers.splice(0)) {
-          if (entry.active) entry.release = completion.port.subscribeCompletedFrames(entry.callback);
-        }
-        for (const entry of pendingWatches.splice(0)) {
-          if (entry.active) entry.release = completion.port.watchTarget(entry.id);
-        }
+        // The host's own subscription can end the bridge.
+        if (disposed || signal.aborted) { owner.dispose(); return; }
+        completion = owner;
+        for (const entry of pendingSubscribers) entry.release = completion.port.subscribeCompletedFrames(entry.callback);
+        pendingSubscribers.clear();
+        for (const [id, entries] of pendingWatches) for (const entry of entries) entry.release = completion.port.watchTarget(id);
+        pendingWatches.clear();
         completion.setVisible(visible && !canvas.ownerDocument?.hidden);
         if (pendingFrameRequest) { pendingFrameRequest = false; completion.port.requestFrame(); }
         updateCompletionDemand(active);
       };
       const noop = () => {};
+      const queue = (entries, entry, emptied) => {
+        entries.add(entry);
+        return () => { entries.delete(entry); emptied?.(); const { release } = entry; entry.release = undefined; release?.(); };
+      };
       completionPort = Object.freeze({
         watchTarget(id) {
-          if (disposed) return noop;
+          if (disposed || completionFailed) return noop;
           if (completion) return completion.port.watchTarget(id);
-          if (typeof id !== 'string' || id.length > 1024 || !id.trim()) fail();
-          const entry = { id, active: true, release: undefined };
-          pendingWatches.push(entry);
-          return () => {
-            if (!entry.active) return;
-            entry.active = false;
-            entry.release?.();
-          };
+          const entries = pendingWatches.get(id) ?? new Set();
+          if (typeof id !== 'string' || id.length > 1024 || !id.trim() || entries.size === 0 && pendingWatches.size >= 2000) fail();
+          pendingWatches.set(id, entries);
+          return queue(entries, {}, () => { if (entries.size === 0 && pendingWatches.get(id) === entries) pendingWatches.delete(id); });
         },
         subscribeCompletedFrames(callback) {
-          if (disposed) return noop;
+          if (disposed || completionFailed) return noop;
           if (completion) return completion.port.subscribeCompletedFrames(callback);
-          if (typeof callback !== 'function') fail();
-          const entry = { callback, active: true, release: undefined };
-          pendingSubscribers.push(entry);
-          return () => {
-            if (!entry.active) return;
-            entry.active = false;
-            entry.release?.();
-          };
+          if (typeof callback !== 'function' || pendingSubscribers.size >= 2000) fail();
+          return queue(pendingSubscribers, { callback });
         },
         current(frame, id, targetToken) { return completion ? completion.port.current(frame, id, targetToken) : false; },
         projectTarget(frame, id) { return completion ? completion.port.projectTarget(frame, id) : undefined; },
         requestFrame() {
-          if (disposed) return;
+          if (disposed || completionFailed) return;
           if (completion) completion.port.requestFrame();
           else pendingFrameRequest = true;
         }
@@ -865,7 +861,12 @@ export function createSceneBridge(map, host) {
       else void import('./completion-runtime.mjs').then(runtime => {
         cachedCompletionRuntime = runtime;
         attachCompletion(runtime);
-      }, noop);
+      }).catch(() => {
+        // The markers work without it; the port stays silent from here on.
+        const owner = completion;
+        completionFailed = true; completion = undefined; pendingWatches.clear(); pendingSubscribers.clear();
+        owner?.dispose(); report('engine');
+      });
     }
     canvas.addEventListener('webglcontextlost', lost, true);
     canvas.addEventListener('webglcontextrestored', restored);

@@ -306,7 +306,7 @@ export const styles = css`
   }
 
   [part~='card']:where(:not([aria-disabled='true'])):active {
-    background: ${activeFill('var(--lr-org-chart-card-hover-bg, var(--lr-color-surface))')};
+    background: ${activeFill('var(--lr-org-chart-card-hover-bg, var(--lr-org-chart-card-bg, var(--lr-color-surface)))')};
   }
 
   [part~='card']:focus-visible {

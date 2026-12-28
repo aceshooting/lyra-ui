@@ -1,6 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { twoFrames } from '../../../../test/frames.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import '../../lr-org-chart.js';
 import type { LyraOrgChart, LyraOrgChartNode } from './org-chart.class.js';
 
@@ -90,5 +92,66 @@ describe('<lr-org-chart> focus and selection stay on one person', () => {
       expect(document.activeElement === outside).to.equal(true);
       if (el.selectedKey && el.nodes.length > 0) expect(tabStops(el)).to.deep.equal(['b']);
     }
+  });
+});
+
+describe('<lr-org-chart> reaches and counts every person', () => {
+  const mixed = (collapsed = false): LyraOrgChartNode[] => [{ id: 'r', name: 'R', children: [
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B', disabled: true, collapsed, children: [{ id: 'd', name: 'D' }] },
+    { id: 'c', name: 'C' },
+  ] }];
+  for (const [collapsed, orientation, keys, expected] of [
+    [false, 'vertical', ['ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowUp'], ['a', 'd', 'c', 'd', 'r']],
+    [false, 'horizontal', ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowLeft'], ['a', 'd', 'c', 'd', 'r']],
+    [true, 'vertical', ['ArrowDown', 'ArrowRight', 'ArrowLeft'], ['a', 'c', 'a']],
+  ] as const) {
+    it(`steps through the reports of a disabled manager, ${orientation}${collapsed ? ', collapsed' : ''}`, async () => {
+      const el = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team" orientation=${orientation} .nodes=${mixed(collapsed)}></lr-org-chart>`);
+      await settle(el);
+      card(el, 'r').focus();
+      const seen: (string | undefined)[] = [];
+      for (const key of keys) {
+        await sendKeys({ press: key });
+        await settle(el);
+        seen.push(active(el)?.dataset['nodeId']);
+      }
+      expect(seen).to.deep.equal(expected);
+    });
+  }
+
+  for (const depth of [undefined, 0]) it(`opens the path to a person focused before the first render, depth ${depth}`, async () => {
+    const el = document.createElement('lr-org-chart');
+    if (depth !== undefined) el.defaultExpandedDepth = depth;
+    el.nodes = [{ id: 'r', name: 'R', collapsed: depth === undefined, children: [{ id: 'a', name: 'A' }] }];
+    expect(el.focusNode('a')).to.equal(true);
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    host.append(el);
+    await settle(el);
+    expect(active(el)?.dataset['nodeId']).to.equal('a');
+  });
+
+  it('gives the only person a tab stop as soon as they are enabled', async () => {
+    const el = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team" .nodes=${[{ id: 'a', name: 'A', disabled: true }]}></lr-org-chart>`);
+    await settle(el);
+    expect(tabStops(el)).to.deep.equal([]);
+    el.nodes = [{ id: 'a', name: 'A' }];
+    await settle(el);
+    expect(tabStops(el)).to.deep.equal(['a']);
+  });
+
+  it('reports people that the collection limit left out', async () => {
+    expectDevWarning(collectionTruncationWarningKey('lr-org-chart', 'nodes'));
+    const full = document.createElement('lr-org-chart');
+    full.maxNodes = 10_000;
+    const people = Array.from({ length: 10_001 }, (_, index) => ({ id: `n${index}`, name: `N${index}` }));
+    full.nodes = people;
+    expect(full.dataTruncated).to.equal(true);
+    const el = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team" max-nodes="1" .nodes=${people}></lr-org-chart>`);
+    expect(el.shadowRoot!.querySelector('[part="limit"]')!.textContent).to.include('10,001');
+    el.nodes = team('a');
+    el.maxNodes = 1_000;
+    await settle(el);
+    expect([el.dataTruncated, el.shadowRoot!.querySelectorAll('[part="limit"]').length]).to.deep.equal([false, 0]);
   });
 });

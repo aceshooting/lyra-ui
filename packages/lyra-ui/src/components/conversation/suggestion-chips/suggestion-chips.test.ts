@@ -1054,3 +1054,18 @@ it('forwards .strings overrides to the composed scroller viewport', async () => 
     scroller.shadowRoot!.querySelector('[part="viewport"]')?.getAttribute('aria-label'),
   ).to.equal('Défilement');
 });
+
+it('drops withdrawn, disabled or relabeled suggestions during click capture', async () => {
+  const el = await fixture<LyraSuggestionChips>(html`<lr-suggestion-chips .suggestions=${suggestions}></lr-suggestion-chips>`);
+  const chip = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-suggestion-id="a"]')!;
+  const selected: string[] = [];
+  el.addEventListener('lr-suggestion-select', event => selected.push(event.detail.label));
+  for (const next of [[], [{ ...suggestions[0]!, disabled: true }], [{ ...suggestions[0]!, label: 'New' }]]) {
+    el.addEventListener('click', () => { el.suggestions = next; }, { capture: true, once: true });
+    chip.click();
+  }
+  expect(selected).to.deep.equal([]);
+  el.suggestions = [...suggestions].reverse();
+  chip.click();
+  expect(selected).to.deep.equal(['Summarize this']);
+});

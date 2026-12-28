@@ -31,6 +31,7 @@ export class DataGridCells<Row> {
   #renderedFocusedRow = -1;
   #renderedFocusedKey?: string;
   #renderedColumns?: ReadonlyArray<{ readonly id: string }>;
+  #renderedRowKey?: unknown;
   /** Set when a refresh re-derived the rows while a body cell held focus; consumed in `updated()`. */
   restoreCellFocus = false;
 
@@ -114,6 +115,19 @@ export class DataGridCells<Row> {
     );
   }
 
+  /**
+   * Where the row a body cell shows is displayed now, or -1 once it is gone. Data assigned by an earlier
+   * listener of the same event already fills the positions while the cells still show the rows before it.
+   */
+  displayPositionOf(cell: HTMLElement): number {
+    if (this.#renderedRowKey !== this.host.rowKey) return -1;
+    const position = Number(cell.dataset['rowPosition']);
+    const key = cell.closest<HTMLElement>('[data-virtual-item-key]')?.dataset['virtualItemKey'];
+    const item = this.model.displayItemAt(position);
+    if (key === undefined || (item && displayItemKey(item) === key)) return position;
+    return this.model.displayIndexes.get(key) ?? -1;
+  }
+
   readonly onBodyCellEvent = (event: Event): void => {
     let cell: HTMLElement | undefined;
     for (const node of event.composedPath()) {
@@ -127,7 +141,9 @@ export class DataGridCells<Row> {
       }
     }
     if (!cell) return;
-    const rowPosition = Number(cell.dataset['rowPosition']);
+    const current = this.displayPositionOf(cell);
+    // Focus keeps its place when its row is gone. Every other event belongs to the row it was meant for.
+    const rowPosition = current < 0 && event.type === 'focusin' ? Number(cell.dataset['rowPosition']) : current;
     const columnPosition = Number(cell.dataset['columnPosition']);
     const item = this.model.displayItemAt(rowPosition);
     const id = cell.dataset['columnId']!;
@@ -484,6 +500,7 @@ export class DataGridCells<Row> {
     const focused = this.cursor.row >= 0 ? this.model.displayItemAt(this.cursor.row) : undefined;
     this.#renderedFocusedKey = focused ? displayItemKey(focused) : undefined;
     this.#renderedColumns = this.model.visibleColumns;
+    this.#renderedRowKey = this.host.rowKey;
   }
 
   setEditingFocus(row: number, column: number): void {

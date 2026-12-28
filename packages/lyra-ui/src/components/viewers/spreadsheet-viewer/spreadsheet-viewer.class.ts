@@ -745,7 +745,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       role=${header ? 'row' : 'presentation'}
       aria-rowindex=${header ? '1' : nothing}
       style=${styleMap(window.style)}
-      >${guard([row, window.columns, rowHighlights, this.activeHighlightId, this.effectiveLocale, this.strings], () => window.columns.map((index) =>
+      >${guard([row, window.columns, rowHighlights, this.activeHighlightId, this.effectiveLocale, this.strings, this.localize('highlightWithLabel'), this.localize('cellHighlightWithLabel')], () => window.columns.map((index) =>
         this.renderCell(
           row[index],
           index,

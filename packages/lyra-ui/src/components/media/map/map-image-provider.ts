@@ -17,12 +17,17 @@ export interface MapImageProviderContext {
   readonly owner: Element;
   readonly prepare: typeof prepareMapImages;
   /** IDs `images` owns; the provider never supplies or evicts them. */
-  readonly ownedIds: () => ReadonlySet<string>;
-  /** Count, encoded bytes and decoded pixels that `images` already uses. */
-  readonly ownedUsage: () => { readonly count: number; readonly encodedBytes: number; readonly decodedPixels: number };
+  readonly ownedIds: () => Pick<ReadonlySet<string>, 'has'>;
+  readonly onBudgetExceeded?: () => void;
+  readonly ownedUsage: () => ImageUsage;
 }
 
-interface ImageUsage { readonly count: number; readonly encodedBytes: number; readonly decodedPixels: number; }
+interface ImageUsage {
+  readonly count: number;
+  readonly encodedBytes: number;
+  readonly decodedPixels: number;
+  readonly backingPixels: number;
+}
 interface OwnedImageUpdate {
   readonly ids: ReadonlySet<string>;
   readonly detached: Set<string>;
@@ -301,22 +306,29 @@ export class MapImageProvider {
   }
 
   #decline(id: string, epoch: number, reason: string): undefined {
-    if (this.#epoch === epoch) this.#declined.add(id);
+    if (this.#epoch === epoch) {
+      this.#declined.add(id);
+      if (reason === 'image budget' || reason === 'limit') this.#context?.onBudgetExceeded?.();
+    }
     if (DEV_DIAGNOSTICS) devWarnOnce(`lyra-map-image-provider:${reason}`, `<lr-map>: imageProvider did not supply image "${id}" (${reason}); it stays missing.`);
     return undefined;
   }
 
-  #fitsUsage(owned: ImageUsage, excluded: ReadonlySet<string> | undefined, candidate?: { encodedBytes: number; decodedPixels: number }): boolean {
+  #fitsUsage(owned: ImageUsage, excluded: ReadonlySet<string> | undefined, candidate?: Omit<ImageUsage, 'count'>): boolean {
+    if (owned.encodedBytes < 0 || owned.decodedPixels < 0 || owned.backingPixels < 0) return false;
     let count = owned.count + (candidate ? 1 : 0), bytes = owned.encodedBytes + (candidate?.encodedBytes ?? 0), pixels = owned.decodedPixels + (candidate?.decodedPixels ?? 0);
+    let backing = owned.backingPixels + (candidate?.backingPixels ?? 0);
     for (const [id, image] of this.#prepared) if (!excluded?.has(id)) {
+      backing += image.width * image.height;
       count += 1; bytes += image.encodedBytes ?? MAP_IMAGE_LIMITS.totalBytes; pixels += image.decodedPixels ?? MAP_IMAGE_LIMITS.totalPixels;
     }
     return Number.isFinite(count) && Number.isFinite(bytes) && Number.isFinite(pixels) && count >= 0 && bytes >= 0 && pixels >= 0 &&
+      Number.isFinite(backing) && backing >= 0 && backing <= MAP_IMAGE_LIMITS.totalPixels &&
       count <= MAP_IMAGE_LIMITS.count && bytes <= MAP_IMAGE_LIMITS.totalBytes && pixels <= MAP_IMAGE_LIMITS.totalPixels;
   }
 
-  #fits(context: MapImageProviderContext, encodedBytes: number, decodedPixels: number): boolean {
-    const candidate = { encodedBytes, decodedPixels }, update = this.#ownedUpdate;
+  #fits(context: MapImageProviderContext, candidate: Omit<ImageUsage, 'count'>): boolean {
+    const update = this.#ownedUpdate;
     return this.#fitsUsage(context.ownedUsage(), undefined, candidate) &&
       (!update?.usage || this.#fitsUsage(update.usage, update.ids, candidate));
   }
@@ -331,10 +343,14 @@ export class MapImageProvider {
     if (!current()) return undefined;
     if (descriptor === undefined || descriptor === null) return this.#decline(id, epoch, 'no descriptor');
     const admitted = admitMapImages([descriptor]);
+    if (!current()) return undefined;
+    if (!admitted.ok && admitted.issue.code === 'limit') return this.#decline(id, epoch, 'image budget');
     if (!admitted.ok || admitted.images[0]!.id !== id) return this.#decline(id, epoch, 'invalid descriptor');
     const candidate = admitted.images[0]!;
-    // Lazy images share the `images` budget: count, encoded bytes and decoded pixels.
-    if (!this.#fits(context, 0, candidate.width * candidate.height)) return this.#decline(id, epoch, 'image budget');
+    // A URL's intrinsic size is unknown until its metadata has been read.
+    const backingPixels = candidate.width * candidate.height;
+    const decodedPixels = candidate.source.kind === 'svg' ? backingPixels : 1;
+    if (!this.#fits(context, { encodedBytes: 0, decodedPixels, backingPixels })) return this.#decline(id, epoch, 'image budget');
     const abort = this.#abort ??= new AbortController();
     let result: Awaited<ReturnType<typeof context.prepare>>;
     try { result = await context.prepare([candidate], { owner: context.owner, signal: abort.signal, isCurrent: current }); }
@@ -343,8 +359,12 @@ export class MapImageProvider {
     const image = result.images[0]!;
     if (!current() || this.#prepared.has(id)) { image.dispose(); return this.#prepared.get(id); }
     // Measured again after the await: concurrent supplies may have spent the budget meanwhile.
-    if (!this.#fits(context, image.encodedBytes ?? MAP_IMAGE_LIMITS.totalBytes, image.decodedPixels ?? MAP_IMAGE_LIMITS.totalPixels)) {
-      image.dispose(); return this.#decline(id, epoch, 'image budget');
+    if (!this.#fits(context, {
+      encodedBytes: image.encodedBytes ?? MAP_IMAGE_LIMITS.totalBytes,
+      decodedPixels: image.decodedPixels ?? MAP_IMAGE_LIMITS.totalPixels,
+      backingPixels: image.width * image.height,
+    })) {
+      image.dispose(); return current() ? this.#decline(id, epoch, 'image budget') : undefined;
     }
     this.#prepared.set(id, image);
     return image;

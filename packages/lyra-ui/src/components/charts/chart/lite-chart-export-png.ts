@@ -1,3 +1,5 @@
+import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
+import { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS, releaseCanvas } from '../../../internal/png-encode.js';
 import { paintSvgToCanvas, rasterizeSvgPng, svgRasterBox } from './svg-raster.js';
 import type { LiteChartHost } from './lite-chart-host.js';
 import type { LiteChartModel } from './lite-chart-model.js';
@@ -22,14 +24,22 @@ export function exportLiteChartPng(
     if (overlay && overlay.width > 0 && overlay.height > 0) {
       const box = svgRasterBox(context.svgEl);
       if (!box) return '';
+      const size = resolveBoundedCanvasAllocation({
+        cssWidth: box.width, cssHeight: box.height, desiredScale: dpr,
+        maxDimension: PNG_SNAPSHOT_MAX_DIMENSION, maxPixels: PNG_SNAPSHOT_MAX_PIXELS,
+      });
       const out = host.ownerDocument.createElement('canvas');
-      out.width = Math.max(1, Math.round(box.width * dpr));
-      out.height = Math.max(1, Math.round(box.height * dpr));
-      const ctx = out.getContext('2d');
-      if (!ctx) return '';
-      paintSvgToCanvas(context.svgEl, ctx, out.width, out.height);
-      ctx.drawImage(overlay, 0, 0, out.width, out.height);
-      return out.toDataURL('image/png');
+      try {
+        out.width = size.pixelWidth;
+        out.height = size.pixelHeight;
+        const ctx = out.getContext('2d');
+        if (!ctx) return '';
+        paintSvgToCanvas(context.svgEl, ctx, out.width, out.height);
+        ctx.drawImage(overlay, 0, 0, out.width, out.height);
+        return encodeSnapshotPng(out);
+      } finally {
+        releaseCanvas(out);
+      }
     }
     return rasterizeSvgPng(context.svgEl, dpr);
   } catch {

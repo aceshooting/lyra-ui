@@ -237,7 +237,7 @@ export function isThemeScopeSelector(selector) {
 
 function cssReports(css, offset, text, file, warn) {
   for (const declaration of readDeclarationsWithOffsets(css)) {
-    if (!declaration.selector) continue;
+    if (!declaration.selector || (!CONSUMED.has(declaration.property) && !OUTPUTS.has(declaration.property))) continue;
     const selectors = splitTopLevel(declaration.selector, ',').map((selector) => selector.trim()).filter((selector) => !selectorIsScope(selector));
     if (!selectors.length) continue;
     const position = lineColumn(text, offset + declaration.offset);

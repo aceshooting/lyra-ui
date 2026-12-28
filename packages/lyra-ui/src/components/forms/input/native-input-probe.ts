@@ -74,9 +74,9 @@ function formatNativeBound(doc: Document, locale: string, type: string, value: s
 
 /** Numeric bound text reads back as a number; date/time text stays a string. */
 export const boundConverter = {
-  fromAttribute: (value: string | null): number | string | null =>
+  fromAttribute: (value: string | null): number | string | undefined =>
     value == null
-      ? null
+      ? undefined
       : /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*$/i.test(value)
         ? Number(value)
         : value,

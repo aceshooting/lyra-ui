@@ -22,14 +22,6 @@ export const styles = css`
     display: inline-flex;
     align-items: flex-start;
     max-inline-size: 100%;
-    /* Private default for the public label-indent hook: the layout's own two terms, the circle's
-       floor plus the label gap. Overridable on an ancestor or on the radio, but never on a sibling
-       -- custom properties inherit down, not sideways; a sibling <p> computes the same formula
-       from --lr-theme-icon-button-size and --lr-theme-space-s. */
-    --_lr-radio-label-indent: calc(
-      var(--_lr-radio-circle) +
-        var(--lr-space-s)
-    );
   }
   /* Served markup already has the control, so the room reservations.css keeps for it would come on top. */
   :host(:not(:defined))::before {
@@ -46,6 +38,11 @@ export const styles = css`
       calc(var(--lr-form-control-height) * 0.3)
     );
     --_lr-radio-dot: var(--lr-radio-dot-size, var(--_lr-radio-dot-size));
+    /* Private default for the public label-indent hook: the layout's own two terms, the circle's
+       floor plus the label gap. Overridable on an ancestor or on the radio, but never on a sibling
+       -- custom properties inherit down, not sideways; a sibling <p> computes the same formula
+       from --lr-theme-icon-button-size and --lr-theme-space-s. */
+    --_lr-radio-label-indent: calc(var(--_lr-radio-circle) + var(--lr-space-s));
   }
   [part~="base"] {
     display: inline-flex;
@@ -103,14 +100,14 @@ export const styles = css`
     background: var(--lr-radio-bg, var(--lr-color-surface));
     ${interactiveTransition}
   }
-  :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):hover [part~="circle"] {
+  :host(:where(:not(:disabled))) :where([part~="base"]:not([part~="disabled"]):hover) [part~="circle"] {
     border-color: var(--lr-radio-hover-border-color, var(--lr-color-brand));
   }
   /* Pressed: a ring, not a fill, for the same reason <lr-checkbox>'s [part='box'] takes one -- the
      circle's fill IS the state readout (surface unchecked, the dot once checked), so tinting it
      would read as a half-selected radio. Visibly more than the hover's border-colour step, in
      <lr-slider>'s thumb's soft-ring vocabulary. */
-  :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):active [part~="circle"] {
+  :host(:where(:not(:disabled))) :where([part~="base"]:not([part~="disabled"]):active) [part~="circle"] {
     border-color: var(
       --lr-radio-active-border-color,
       var(--lr-radio-hover-border-color, var(--lr-color-brand))
@@ -118,15 +115,16 @@ export const styles = css`
     box-shadow: 0 0 0 var(--lr-border-width-medium)
       var(--lr-radio-active-ring-color, var(--lr-color-brand-quiet));
   }
-  :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):hover [part~="circle"][part~="checked"] {
+  :host(:where(:not(:disabled))) :where([part~="base"]:not([part~="disabled"]):hover) [part~="circle"][part~="checked"] {
     border-color: var(--lr-radio-hover-border-color, var(--lr-radio-checked-border-color, var(--lr-color-brand)));
   }
-  :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):active [part~="circle"][part~="checked"] {
+  :host(:where(:not(:disabled))) :where([part~="base"]:not([part~="disabled"]):active) [part~="circle"][part~="checked"] {
     border-color: var(
       --lr-radio-active-border-color,
       var(--lr-radio-hover-border-color, var(--lr-radio-checked-border-color, var(--lr-color-brand)))
     );
   }
+  /* The pointer rules above stay at or below its specificity, so the invalid edge holds under them. */
   :host(:state(user-invalid)) [part~="circle"] {
     border-color: var(--lr-radio-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
   }

@@ -90,10 +90,12 @@ export class GraphActions {
     if (this.host.selectionMode === 'none') return;
     const selected = this.scene.isSelected(kind, id);
     const time = this.viewport.ownerWindow?.performance.now() ?? 0;
+    // Only a node expands on a double activation; a second edge press is a plain toggle.
     const repeat =
+      kind === 'node' &&
       this.#lastActivation?.id === id &&
       time - this.#lastActivation.time <= EXPAND_KEY_INTERVAL_MS;
-    this.#lastActivation = { id, time };
+    this.#lastActivation = kind === 'node' ? { id, time } : undefined;
     if (this.host.selectionMode === 'single' || !toggle) {
       if (this.host.selectionMode === 'single' && selected) {
         if (!repeat)

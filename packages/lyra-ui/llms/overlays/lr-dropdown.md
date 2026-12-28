@@ -44,7 +44,8 @@ Awesome's fixed inner menu role and Shoelace's consumer-menu ownership rather th
 Lyra-only role switch.
 
 ArrowDown opens and focuses the first enabled item; ArrowUp opens and focuses the last enabled
-item, whether the interaction owner is slotted or resolved through `for`.
+item, whether the interaction owner is slotted or resolved through `for`. With `trigger="manual"` the
+arrow keys do not open it either: only `show()`, `showAt()` and `open` do.
 The inherited `data-popover="close"` descendant action is also supported and follows the same
 disabled/inert and nearest-owner rules described for `lr-popover`.
 
@@ -74,7 +75,8 @@ its surface.
   default selection close for direct and nested selections.
 - `hoist: boolean = false` (reflected) — uses viewport-fixed positioning; otherwise the popup uses
   the containing-block (`absolute`) strategy.
-- `sync?: 'width'|'height'|'both'` (reflected) — copies the trigger dimension(s) onto the popup.
+- `sync?: 'width'|'height'|'both'` (reflected) — copies the trigger dimension(s) onto the popup. A synchronized
+  width is not capped at the default `20rem`; `--max-width` and `--lr-overlay-max-inline-size` still cap it.
 - `positioningStrategy: PlaceStrategy = 'absolute'` (attribute `positioning-strategy`, reflected) — <!-- llms-default-exempt: the inherited declaration names lr-popover's own default; defaultPositioningStrategy overrides it here -->
   see `<lr-popover>`. `hoist: boolean = false` is its retained exact alias
   (`hoist` ⇔ `positioning-strategy="fixed"`); writing either spelling updates the other, so the two
@@ -136,7 +138,8 @@ only keyframes. Passing `null` disables motion without skipping the after-event 
 `lr-menu`; that menu may use its own `header`/`footer` regions). **CSS parts:** `trigger`;
 `popup dialog popup-popup base base__popup panel` (all six tokens on the neutral positioned
 popup, preserving the popover, Web Awesome and Shoelace wrapper names on the same node); `menu`
-(the contained semantic/controller owner); `content body`; the inherited `close-button` (shown when
+(the generated menu; a supplied `lr-menu` is your own element and does not get this part, so style it
+directly); `content body`; the inherited `close-button` (shown when
 `closable` is set); the retained optional
 `arrow popup-arrow` token set; and the inherited `hover-bridge` — the invisible quad the positioner
 clips across the `distance` gap between trigger and popup, rendered only while a `hover`-triggered

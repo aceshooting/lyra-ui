@@ -181,6 +181,16 @@ describe('lr-drilldown-panel entity property limit', () => {
     expect(notes[0]!.textContent).to.contain('128');
     expect(Object.keys(el.path[0]!.entities![1]!.properties!).length).to.equal(128);
   });
+
+  it('says so when none of the first 128 properties is usable', async () => {
+    const properties = Object.fromEntries(Array.from({ length: 128 }, (_, index) => [`${index}`.padStart(257, 'k'), 'long']));
+    const path: LyraDrilldownNode[] = [{ nodeId: 'root', label: 'Root', entities: [
+      { entityId: 'e', label: 'Entity', properties: { ...properties, status: 'pending' } },
+    ] }];
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel active-category="entities" .path=${path}></lr-drilldown-panel>`);
+    await settle(el);
+    expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(1);
+  });
 });
 
 describe('lr-drilldown-panel template whitespace', () => {

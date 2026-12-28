@@ -61,8 +61,11 @@ function preservationRefusal(blocks: readonly OoxmlNode[], start: number, end: n
 
 export type DocxPackageEdit = (current: OoxmlPackage) => OoxmlPackage;
 
+/** `before` is the destination that is used: the final section properties stay last. */
+type PreparedBlockMove = Readonly<{ ok: true; value: DocxPackageEdit | null; before: number }> | Readonly<{ ok: false; code: DocxRefusalCode }>;
+
 /** Prepare one immutable body permutation, or null when the requested order is already in place. A permutation that would end the body content with a table is refused. */
-export function prepareBlockMove(pkg: OoxmlPackage, edit: DocxMoveBlocksEdit): DocxResult<DocxPackageEdit | null> {
+export function prepareBlockMove(pkg: OoxmlPackage, edit: DocxMoveBlocksEdit): PreparedBlockMove {
   const part = pkg.parts.get(pkg.mainDocumentPart), root = part?.root;
   if (!part || root?.kind !== 'document') return { ok: false, code: 'unsupported' };
   const bodies = root.children.filter(child => child.kind === 'body');
@@ -78,7 +81,7 @@ export function prepareBlockMove(pkg: OoxmlPackage, edit: DocxMoveBlocksEdit): D
   const { start, end } = edit;
   if (end > count || edit.before > blocks.length) return { ok: false, code: 'invalid-option' };
   const before = Math.min(count, edit.before);
-  if (before === start || before === end) return { ok: true, value: null };
+  if (before === start || before === end) return { ok: true, value: null, before };
   const refusal = preservationRefusal(blocks, start, end, before);
   if (refusal) return { ok: false, code: refusal };
 
@@ -93,7 +96,7 @@ export function prepareBlockMove(pkg: OoxmlPackage, edit: DocxMoveBlocksEdit): D
   const nextBody = Object.freeze({ ...body, children });
   const nextRoot = Object.freeze({ ...root, children: Object.freeze(root.children.map(node => node === body ? nextBody : node)) });
   const nextPart = Object.freeze({ ...part, root: nextRoot });
-  return { ok: true, value: current => {
+  return { ok: true, before, value: current => {
     if (current.parts.get(current.mainDocumentPart) !== part) throw new Error('Body changed before move');
     const parts = new Map(current.parts);
     parts.set(part.name, nextPart);

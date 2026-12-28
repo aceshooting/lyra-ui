@@ -24,7 +24,7 @@ export const failMapImage = (code: MapImageErrorCode): never => { throw new MapI
 function own(value: object, key: string): unknown {
   return readOwnDataValueOr(value, key, () => failMapImage('invalid-descriptor'));
 }
-export function mapImageBytes(text: string, ceiling: number): Uint8Array {
+export function mapImageBytes(text: string, ceiling: number): Uint8Array<ArrayBuffer> {
   if (text.length > ceiling) return failMapImage('limit');
   const bytes = new TextEncoder().encode(text);
   if (bytes.length > ceiling) return failMapImage('limit');

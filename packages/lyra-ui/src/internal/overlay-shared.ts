@@ -16,7 +16,7 @@ import { collectComposedFocusTargets, isComposedFocusAvailable } from './focus-n
 import type { VirtualAnchor } from './positioner.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import { isHtmlElement } from './dom-guards.js';
-import { getRootNodeOf, hasAttributeOf, isConnectedOf, matchesOf, ownerDocumentOf } from './safe-dom-read.js';
+import { getRootNodeOf, hasAttributeOf, isConnectedOf, matchesOf, ownerDocumentOf, safeNodeType } from './safe-dom-read.js';
 
 /** One realm-bound delayed show/hide request, replaced or cancelled by the next interaction. */
 export class OverlayDelayTimer {
@@ -123,14 +123,14 @@ export function normalizeVirtualRect(rect: OverlayVirtualRect): OverlayVirtualRe
 /** Whether a direct `anchor` value is an element node (in any realm) rather than a virtual
  *  element: an object with only `getBoundingClientRect()` and an optional `contextElement`. */
 function isElementAnchor(anchor: Element | VirtualAnchor): anchor is Element {
-  return (anchor as Partial<Element>).nodeType === 1;
+  return safeNodeType(anchor) === 1;
 }
 
 /** Whether a direct `anchor` can position a surface right now: a connected element, or a virtual
  *  element whose `getBoundingClientRect` is callable. Anything else is ignored, as if unset. */
 function liveDirectAnchor(anchor: Element | VirtualAnchor | null | undefined): boolean {
   if (!anchor || typeof anchor !== 'object') return false;
-  if (isElementAnchor(anchor)) return anchor.isConnected;
+  if (isElementAnchor(anchor)) return isConnectedOf(anchor);
   return typeof (anchor as Partial<VirtualAnchor>).getBoundingClientRect === 'function';
 }
 
@@ -167,7 +167,7 @@ export function resolveOverlayAnchor(
     const target = root.getElementById?.(sources.for) ?? null;
     if (target) return target;
   }
-  return sources.trigger?.isConnected ? sources.trigger : null;
+  return sources.trigger && isConnectedOf(sources.trigger) ? sources.trigger : null;
 }
 
 /** Watches structural and `id`-identity changes in the host's current root. Callers compare their
@@ -278,12 +278,12 @@ export class OverlayAnchorIdentity {
   ): void {
     this.stop();
     this.observed = directAnchor;
-    this.wasConnected = directAnchor?.isConnected === true;
+    this.wasConnected = Boolean(directAnchor && isConnectedOf(directAnchor));
     if (!host.isConnected || (!forId && !directAnchor)) return;
     this.stopObserving = observeOverlayAnchorRoots(host, directAnchor, () => {
       const removed =
-        currentAnchor() === this.observed && this.wasConnected && this.observed?.isConnected === false;
-      this.wasConnected = this.observed?.isConnected === true;
+        currentAnchor() === this.observed && this.wasConnected && Boolean(this.observed && !isConnectedOf(this.observed));
+      this.wasConnected = Boolean(this.observed && isConnectedOf(this.observed));
       onChange(removed);
     });
   }

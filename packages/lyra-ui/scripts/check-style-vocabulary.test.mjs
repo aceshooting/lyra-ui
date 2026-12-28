@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test as check } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   ALLOWED,
   ALLOWED_INLINE,
@@ -18,9 +19,16 @@ import {
   readInlineStringUnions,
   readStringUnions,
   sharedVocabularyPropertyFindings,
+  sourceFiles,
   stripComments,
   tokenNameFindings,
 } from './check-style-vocabulary.mjs';
+
+check('scans the shared base classes of a component', () => {
+  const files = sourceFiles(fileURLToPath(new URL('../src/components/forms/input', import.meta.url)));
+  for (const name of ['input-shared.ts', 'input.class.ts']) assert.ok(files.some((file) => file.endsWith(name)), name);
+  assert.ok(!files.some((file) => file.endsWith('.test.ts')));
+});
 
 check('reads a single-line string union', () => {
   const unions = readStringUnions(`export type ButtonVariant = 'neutral' | 'brand' | 'danger';`);

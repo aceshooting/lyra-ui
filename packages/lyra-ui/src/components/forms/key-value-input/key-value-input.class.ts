@@ -8,9 +8,9 @@ import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/act
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, type CollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { autocorrectConverter, blankNumberConverter, trueDefaultSpellcheckConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, blankNumberConverter, trueDefaultSpellcheckConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -329,10 +329,20 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly hostDescription = new HostDescriptionController(this, () => this.baseEl ?? null);
 
-  private readonly allocateRowId = (): string => {
-    this.rowCounter += 1;
-    return `${this.supportingId}-row-${this.rowCounter}`;
-  };
+  private inputLoss?: CollectionTruncation;
+  private defaultInputLoss?: CollectionTruncation;
+  /** The first edit by the user accepts the entries that were kept. */
+  private inputLossAccepted = false;
+
+  private rowIdAllocator(): () => string {
+    // A replacement must not inherit a previous row's reveal or focus by accident.
+    const current = new Set(this._rows.map(row => row.id));
+    return () => {
+      let id: string;
+      do { id = `${this.supportingId}-row-${++this.rowCounter}`; } while (current.has(id));
+      return id;
+    };
+  }
 
   /** Detached, frozen snapshot of all editable entries. Reassign a new array to replace rows. */
   @property({ attribute: false })
@@ -343,17 +353,22 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   set entries(next: readonly LyraKeyValueEntry[]) {
     const previous = this._publicEntries;
     const captureRepair = this.captureRowDisappearanceRepair();
+    let loss: CollectionTruncation | undefined;
     const rows = snapshotKeyValueEntries(
       next,
-      this.allocateRowId,
+      this.rowIdAllocator(),
       Math.max(this.effectiveMaxEntries, 1_000),
       this.ownerDocument?.defaultView,
+      report => { loss = report; },
     );
+    this.inputLoss = loss;
+    this.inputLossAccepted = false;
     // The default is the first assignment; one from before the definition arrives here late.
     if (!this.hasUpdated && !this.hasAttribute('value') && (this._defaultEntries === null || isApplyingEarlyValues(this))) {
       this._defaultEntries = rows;
+      this.defaultInputLoss = this.inputLoss;
     }
-    this.applyRows(rows, { markDirty: this.hasUpdated, captureRepair, previous });
+    this.applyRows(rows, { markDirty: this.hasUpdated, assigned: true, captureRepair, previous });
   }
 
   /** Serialized string of enabled non-empty-key entries synchronized with `ElementInternals` and `FormData`. */
@@ -368,13 +383,17 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
       return;
     }
     const captureRepair = this.captureRowDisappearanceRepair();
+    let loss: CollectionTruncation | undefined;
     const parsed = parseSerializedValue(
       text,
       this._valueFormat,
-      this.allocateRowId,
+      this.rowIdAllocator(),
       Math.max(this.effectiveMaxEntries, 1_000),
       this.ownerDocument?.defaultView,
+      report => { loss = report; },
     );
+    this.inputLoss = loss;
+    this.inputLossAccepted = false;
     this._rows = parsed;
     this._publicEntries = toPublicEntries(parsed);
     this.pruneRevealedIds(parsed);
@@ -437,13 +456,13 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   }
 
   /** Placeholder text for key inputs; falls back to localized "Key" when unset or removed. */
-  @property({ attribute: 'key-placeholder' }) keyPlaceholder?: string;
+  @property({ attribute: 'key-placeholder', converter: optionalStringConverter }) keyPlaceholder?: string;
 
   /** Placeholder text for value inputs; falls back to localized "Value" when unset or removed. */
-  @property({ attribute: 'value-placeholder' }) valuePlaceholder?: string;
+  @property({ attribute: 'value-placeholder', converter: optionalStringConverter }) valuePlaceholder?: string;
 
   /** Full-string ECMA-262 regular expression validated against each enabled entry's key. */
-  @property({ attribute: 'key-pattern' }) keyPattern?: string;
+  @property({ attribute: 'key-pattern', converter: optionalStringConverter }) keyPattern?: string;
 
   /** Spelling checks in the key and value inputs; set `spellcheck="false"` for identifiers. */
   @property({ converter: trueDefaultSpellcheckConverter }) override spellcheck = true;
@@ -552,6 +571,8 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     this.pendingFocus = undefined;
     if (this._defaultEntries !== null && !this.hasAttribute('value')) {
       this._rows = this._defaultEntries;
+      this.inputLoss = this.defaultInputLoss;
+      this.inputLossAccepted = false;
       this._publicEntries = toPublicEntries(this._rows);
       const serialized = serializeKeyValueEntries(this._rows, this._valueFormat);
       this.restoreLiveValueCheckpoint({ value: serialized, dirty: false });
@@ -589,6 +610,10 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     const validation = this.currentValidation();
     if (this.required && !validation.hasActiveEntry) {
       this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, () => this.localize('fieldRequired'));
+      return;
+    }
+    if (this.inputLoss && !this.inputLossAccepted) {
+      this[SET_ANCHORED_VALIDITY]({ badInput: true }, () => this.localize('valueInvalid'));
       return;
     }
     if (validation.overLimit) {
@@ -792,12 +817,14 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     rows: readonly KeyValueRow[],
     options: {
       readonly markDirty: boolean;
+      readonly assigned?: boolean;
       readonly captureRepair?: ReturnType<LyraKeyValueInput['captureRowDisappearanceRepair']>;
       readonly previous?: readonly LyraKeyValueEntry[];
     },
   ): void {
     const previous = options.previous ?? this._publicEntries;
     this._rows = rows;
+    if (!options.assigned) this.inputLossAccepted = true;
     this._publicEntries = toPublicEntries(rows);
     this.pruneRevealedIds(rows);
     this.syncValueFromCurrentRows(options.markDirty);
@@ -931,8 +958,9 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     if (pairs.length === 0) return;
 
     event.preventDefault();
+    const allocateRowId = this.rowIdAllocator();
     const inserted = pairs.map((pair, offset) =>
-      createKeyValueRow(replaceCurrent && offset === 0 ? row.id : this.allocateRowId(), pair),
+      createKeyValueRow(replaceCurrent && offset === 0 ? row.id : allocateRowId(), pair),
     );
     const nextRows = [...this._rows];
     const insertStart = replaceCurrent ? index : index + 1;
@@ -1055,7 +1083,8 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   private onAddRow = (): void => {
     if (isLiveDisabled(this) || this.readonly) return;
     if (this._rows.length >= this.effectiveMaxEntries) return;
-    const row = createKeyValueRow(this.allocateRowId());
+    const allocateRowId = this.rowIdAllocator();
+    const row = createKeyValueRow(allocateRowId());
     const nextIndex = this._rows.length;
     const nextRows = Object.freeze([...this._rows, row]);
     this.pendingFocus = { kind: 'add', index: nextIndex, rowId: row.id, keepsFocus: captureFocusContinuity(this) };
@@ -1326,11 +1355,16 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
               ${plusIcon()}
               <span>${this.localize('keyValueInputAdd')}</span>
             </button>
-            ${atLimit
-              ? html`<p part="limit">${this.localize('keyValueInputLimitReached', undefined, {
-                  max: this.formatLocaleNumber(max),
+            ${this.inputLoss
+              ? html`<p part="limit" role="note">${this.localize('envListLimit', undefined, {
+                  count: this.formatLocaleNumber(this.inputLoss.retained),
+                  omitted: this.formatLocaleNumber(this.inputLoss.source - this.inputLoss.retained),
                 })}</p>`
-              : nothing}
+              : atLimit
+                ? html`<p part="limit">${this.localize('keyValueInputLimitReached', undefined, {
+                    max: this.formatLocaleNumber(max),
+                  })}</p>`
+                : nothing}
           </div>
         </div>
         ${renderFormControlHintError({

@@ -101,5 +101,10 @@ export const styles = css`
       background: Highlight;
       color: HighlightText;
     }
+    /* The active tab is filled with Highlight itself, so its close affordance takes the reverse. */
+    :host([active]:not([disabled])) [part~='close-button']:where(:hover, :active) {
+      background: HighlightText;
+      color: Highlight;
+    }
   }
 `;

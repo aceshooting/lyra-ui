@@ -1,6 +1,6 @@
 # Generative UI: Lyra Gen
 
-Status: **`@aceshooting/lyra-gen` 2.x is the current stable runtime** (see its
+Status: **`@aceshooting/lyra-gen` 3.x is the current stable runtime** (see its
 [compatibility profile](../../packages/lyra-gen/docs/compatibility.md#criteria-for-10)); it ships
 the `dashboardCatalog` overlay (over 80 added roles), opt-in region error isolation (`recovery: 'isolate'`), progressive
 streaming, `dataQuery`/`liveData`/`repeat`/`visible`/`checks`/`computes`, cross-filtering,

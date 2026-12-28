@@ -129,7 +129,7 @@ export class ChartLayout {
   ): void {
     if (this.model.spatialActive || !bounds || typeof chart.zoomScale !== 'function') return;
     for (const [id, range] of Object.entries(bounds)) {
-      if (id === 'x' && (this.model.categoryWindow || this.replacingCategoryWindow)) continue;
+      if (id === this.model.zoomRangeAxis && (this.model.categoryWindow || this.replacingCategoryWindow)) continue;
       if (range && Number.isFinite(range.min) && Number.isFinite(range.max)) {
         chart.zoomScale(id, { min: range.min, max: range.max }, 'none');
       }

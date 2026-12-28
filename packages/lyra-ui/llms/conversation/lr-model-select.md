@@ -166,7 +166,8 @@ overridden.
 
 `select()` and `setSelectionRange()` forward to the native input in free-text mode.
 `setRangeText()` applies the native range edit and silently synchronizes `value`, the form entry,
-and validity; none of these editing methods has an effect in closed-dropdown mode or before render.
+and validity. With `searchable` and without `allowCustom` it edits only the search text; assign
+`value` to select a model. None of these editing methods has an effect in closed-dropdown mode or before render.
 
 `getForm()` returns the browser-resolved owning form. `checkValidity()` / `reportValidity()` behave
 as on any form-associated control.

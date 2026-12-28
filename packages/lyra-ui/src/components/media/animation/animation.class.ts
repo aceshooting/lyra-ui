@@ -7,6 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { ownerDocumentOf, safeNodeType } from '../../../internal/safe-dom-read.js';
 import {
   getAnimation,
   type LyraElementAnimation,
@@ -248,30 +249,21 @@ const FILL_MODES = new Set<string>([
   'both',
   'auto',
 ]);
+/** Read through the native getters, so the fields of a slotted form cannot hide its DOM members. */
 function isElementOwnedBy(
   value: unknown,
   ownerDocument: Document
 ): value is Element {
-  if (value === null || typeof value !== 'object') return false;
-  const candidate = value as Partial<Element> & { nodeType?: number };
-  try {
-    if (
-      candidate.nodeType !== 1 ||
-      candidate.ownerDocument !== ownerDocument ||
-      typeof candidate.localName !== 'string' ||
-      typeof candidate.getAttribute !== 'function'
-    )
-      return false;
-    const ElementCtor = ownerDocument.defaultView?.Element;
-    if (ElementCtor && value instanceof ElementCtor) return true;
-    return (
-      typeof candidate.matches === 'function' &&
-      typeof candidate.getRootNode === 'function'
-    );
-  } catch {
-    // A hostile or revoked proxy is not an element.
-    return false;
-  }
+  return safeNodeType(value) === 1 && ownerDocumentOf(value as Element) === ownerDocument;
+}
+
+/** `target.animate()`, also for a form with a field named `animate`. */
+function animateElement(target: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation {
+  const own: unknown = target.animate;
+  const animate = typeof own === 'function' && safeNodeType(own) === undefined
+    ? own as Element['animate']
+    : Element.prototype.animate;
+  return animate.call(target, keyframes, options);
 }
 
 /** Reads and decomposes a compound `--lr-transition-*` token (e.g. `"180ms ease-out"`)
@@ -437,9 +429,8 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
    *  finite). Only a genuinely invalid raw value (`NaN`, negative, `-Infinity`) falls back to `1`. */
   private get safeIterations(): number {
     const authored: number | null = this.iterations;
-    return authored === null || authored === Infinity
-      ? Infinity
-      : finiteRange(authored, 1, 0);
+    if (authored === null || authored === Infinity) return Infinity;
+    return authored < 0 ? 1 : finiteRange(authored, 1, 0);
   }
   private get safeIterationStart(): number {
     return finiteRange(this.iterationStart, 0, 0);
@@ -727,12 +718,12 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
       ...zeroTiming,
     };
     try {
-      this.animation = target.animate(keyframes, options);
+      this.animation = animateElement(target, keyframes, options);
     } catch {
       try {
         // Never retry the same rejected payload. An inert pair plus sanitized base timing keeps
         // the component usable without allowing hostile registry/keyframe input to reject update.
-        this.animation = target.animate([{}, {}], baseOptions);
+        this.animation = animateElement(target, [{}, {}], baseOptions);
       } catch {
         this.animation = undefined;
         this.hasStarted = false;

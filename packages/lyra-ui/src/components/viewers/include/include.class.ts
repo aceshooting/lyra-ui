@@ -172,9 +172,8 @@ const utf8 = new TextEncoder();
  * default those upstream components document — a same-origin-only fetch
  * fails closed unless a consumer explicitly opts in to cross-origin fetching
  * with `mode="cors"` (and the remote server cooperates via CORS headers).
- * `'no-cors'` is accepted for enum completeness but is rarely useful: it
- * always yields an opaque response (`status` `0`, unreadable body), a Fetch
- * API platform limitation rather than a bug here.
+ * `'no-cors'` is rarely useful: a cross-origin response is then opaque
+ * (`status` `0`, unreadable body) and fails.
  *
  * A failure is announced twice under two names that always carry the same
  * detail object and always fire together: `lr-include-error` (Web Awesome
@@ -182,6 +181,8 @@ const utf8 = new TextEncoder();
  * `sl-error`, and it is the name every other Lyra component uses for a load
  * failure). The two upstreams disagree, so both spellings are supported and
  * neither is deprecated — listen to whichever one your migration produced.
+ * The one exception: `lr-error` is left out when a `lr-include-error` listener
+ * removes the element or starts another load.
  *
  * This is a deliberately bare transclusion primitive with no label/hint/
  * error chrome — its interaction idiom (silently swapping light-DOM content)
@@ -205,7 +206,7 @@ const utf8 = new TextEncoder();
  * @slot - Fallback content shown until (or unless) a fetch succeeds; overwritten with the sanitized fragment once one does.
  * @event lr-load - The source fragment was sanitized and written into the light DOM. `detail: { src }`.
  * @event lr-include-error - Loading, selecting, or sanitizing the fragment failed; see `LyraIncludeErrorReason` for `detail.reason`. Mirrors Web Awesome's `wa-include-error`.
- * @event lr-error - The same failure under the spelling Shoelace's `sl-error` migrates to; it always fires alongside `lr-include-error` with the identical detail object. Neither spelling is deprecated.
+ * @event lr-error - The same failure under the spelling Shoelace's `sl-error` migrates to; it fires right after `lr-include-error` with the identical detail object, unless a listener of that one removed the element or started another load. Neither spelling is deprecated.
  * @event {CustomEvent<LyraSearchChangeDetail>} lr-search-change -
  *   Fired whenever included-content search state changes. `matchCountExact=false` makes the
  *   retained count a lower bound. Bubbling, composed, and non-cancelable.
@@ -333,6 +334,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
    *  simply cloned again from their current source DOM. Called right after a property change, it
    *  loads the new source once and resolves after that load settles. */
   async reload(): Promise<void> {
+    if (!this.isConnected) return;
     const source = this.resolveSource();
     if (source?.kind === 'remote') {
       invalidateIncludeResource(source.url, this.effectiveMode, source.owner);

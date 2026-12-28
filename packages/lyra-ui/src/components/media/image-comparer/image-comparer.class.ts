@@ -144,9 +144,10 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     return finiteRange(this.position, 50, 0, 100);
   }
 
+  // The range takes any step, so that it holds a fractional `position`; the user's edits stay whole.
   private onInput = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
-    this.position = Number(input.value);
+    this.position = Math.round(Number(input.value));
     const value = this.position;
     relayNativeEvent(this, event);
     this.emit('lr-input', { value });
@@ -154,12 +155,14 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
   };
 
   private onChange = (event: Event): void => {
-    this.position = Number((event.currentTarget as HTMLInputElement).value);
+    this.position = Math.round(Number((event.currentTarget as HTMLInputElement).value));
     // A native commit covers any keyboard move still waiting for its keyup or blur.
     this.keyboardDirty = false;
     const value = this.position;
     relayNativeEvent(this, event);
     this.emit('lr-change', { value });
+    // Also when the position stays the same, the range has to show the whole number.
+    this.requestUpdate();
   };
 
   private onPointerDown = (event: PointerEvent): void => {
@@ -263,7 +266,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     this.handleEl?.blur();
   }
 
-  /** Activate the internal native range handle; a pre-render call is a no-op. */
+  /** Activate the internal native range handle; a call before the first render is applied once it renders. */
   override click(): void {
     if (deferClick(this)) return;
     this.handleEl?.click();
@@ -288,7 +291,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
           type="range"
           min="0"
           max="100"
-          step="1"
+          step="any"
           .value=${live(String(this.normalizedPosition))}
           aria-label=${label}
           aria-valuetext=${formatProgressPercent(this.effectiveLocale, this.normalizedPosition)}

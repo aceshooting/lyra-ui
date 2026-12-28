@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { waitForLyraElement, waitForToast } from './wait-for-mount.js';
+import { supportsScopedRegistries } from '../utilities/scoped-registry.js';
 import '../components/lr-toast-item.js';
 
 describe('waitForLyraElement registries', () => {
@@ -17,6 +18,19 @@ describe('waitForLyraElement registries', () => {
     shadow.append(item);
     expect(await found === item).to.equal(true);
     expect([...new Set(watched)]).to.deep.equal(['refused-probe']);
+  });
+
+  it('finds an element that kept the registry of the page inside a scoped root', async () => {
+    if (!supportsScopedRegistries()) return;
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const shadow = host.attachShadow({ mode: 'open', customElementRegistry: new CustomElementRegistry() } as ShadowRootInit);
+    const item = document.createElement('lr-toast-item');
+    const late = document.createElement('late-page-probe');
+    shadow.append(item, late);
+    expect(await waitForLyraElement('lr-toast-item', { root: shadow }) === item).to.equal(true);
+    const pending = waitForLyraElement('late-page-probe', { root: shadow });
+    customElements.define('late-page-probe', class extends HTMLElement {});
+    expect(await pending === late).to.equal(true);
   });
 
   it('falls back to this page for a root whose document has no window', async () => {

@@ -4,22 +4,6 @@ import { css } from 'lit';
 export const styles = css`
   :host {
     display: inline-flex;
-    /* This button's own default resting/hover/press glyph tone, set on the HOST for organization
-       only -- neither reads --lr-icon-button-color* to redeclare that SAME name (the loop this
-       fix removes). -color-hover and -color-active DO cross-reference a DIFFERENT, more-resting
-       public tier each (the resting --lr-icon-button-color, and the hover one, respectively) so an
-       ancestor override of just that tier still shapes the ones layered on top of it; that is safe
-       because nothing here re-declares --lr-icon-button-color or -color-hover from these. The
-       trigger rule below writes these onto lr-icon-button's own --_lr-icon-button-color-*-default
-       tier (never the public --lr-icon-button-color* name), so an ancestor theme wrapper's own
-       --lr-icon-button-* still wins: lr-icon-button's own stylesheet already checks the public
-       token FIRST, ahead of any default a composing parent supplies. */
-    --_lr-copy-button-color: var(--lr-color-text-quiet);
-    --_lr-copy-button-color-hover: var(--lr-icon-button-color, var(--lr-color-text));
-    --_lr-copy-button-color-active: var(
-      --lr-icon-button-hover-color,
-      var(--lr-icon-button-color, var(--lr-color-text))
-    );
   }
   [part='copy-button'] {
     display: inline-flex;
@@ -31,15 +15,15 @@ export const styles = css`
      and the focus ring all come from that one component instead of being re-derived here. What
      stays is this button's own resting foreground, expressed through lr-icon-button's private
      --_lr-icon-button-color*-default tier rather than the public token itself, so a consumer
-     setting --lr-icon-button-* on an ancestor still reaches it exactly as it reaches a standalone
-     icon button. The two outcome colours below stay on the public token directly (see their own
-     comment): they are an unconditional state override, not a derived default.
+     setting --lr-icon-button-* on an ancestor, or on this part itself, still reaches it exactly as
+     it reaches a standalone icon button. The press has no default here: it keeps the hover colour.
+     The two outcome colours below stay on the public token directly (see their own comment): they
+     are an unconditional state override, not a derived default.
      Every selector matches with ~= rather than =, because the trigger's part list gains a state
      token (base base-error) while the feedback state is showing. */
   [part~='base'] {
-    --_lr-icon-button-color-default: var(--_lr-copy-button-color);
-    --_lr-icon-button-color-hover-default: var(--_lr-copy-button-color-hover);
-    --_lr-icon-button-color-active-default: var(--_lr-copy-button-color-active);
+    --_lr-icon-button-color-default: var(--lr-color-text-quiet);
+    --_lr-icon-button-color-hover-default: var(--lr-icon-button-color, var(--lr-color-text));
   }
   /* Select the shared ladder only when requested. The scope input is re-resolved by the composed
      icon button's own token layer, including its coarse-pointer floor. Leave the public radius

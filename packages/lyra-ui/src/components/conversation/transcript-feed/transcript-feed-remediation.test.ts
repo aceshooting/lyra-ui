@@ -207,3 +207,19 @@ it('leaves out entries whose id is only Unicode white space, initially and when 
   await feed.updateComplete;
   expect(texts()).to.deep.equal(['Kept']);
 });
+
+it('evicts a previously finalized caption after it turns interim and then leaves the feed', async () => {
+  const finals = Array.from({ length: 10_000 }, (_, i) => ({ id: String(i), text: 'Line' }));
+  const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed max-rendered-entries="2"
+    .entries=${finals}></lr-transcript-feed>`);
+  const history = (feed as unknown as { announcedFinalIds: Set<string> }).announcedFinalIds;
+  const retained = [...finals.slice(2), { id: 'new', text: 'New' }];
+  feed.entries = [{ ...finals[0]!, interim: true }, ...retained];
+  await feed.updateComplete;
+  expect(history.has('0')).to.equal(true);
+  expect(history.has('1')).to.equal(false);
+  feed.entries = [...retained, { id: 'last', text: 'Last' }];
+  await feed.updateComplete;
+  expect(history.size).to.equal(10_000);
+  expect(history.has('0')).to.equal(false);
+});

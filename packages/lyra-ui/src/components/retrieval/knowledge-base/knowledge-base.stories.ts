@@ -67,8 +67,9 @@ export const NoSummary: Story = {
   render: () => html`<lr-knowledge-base style="max-width:56rem" .sources=${sources} without-summary></lr-knowledge-base>`,
 };
 
-export const ReadOnly: Story = {
-  name: 'Read-only (create hidden)',
+/** Only the create action is hidden. Row actions still send their requests, which the host authorizes. */
+export const CreateHidden: Story = {
+  name: 'Create hidden',
   render: () => html`<lr-knowledge-base style="max-width:56rem" .sources=${sources} without-create></lr-knowledge-base>`,
 };
 

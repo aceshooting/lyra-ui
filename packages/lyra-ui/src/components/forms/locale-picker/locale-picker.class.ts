@@ -589,6 +589,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
   override connectedCallback(): void {
     this.syncLocaleAttributeForLocalization();
     super.connectedCallback();
+    if (this.hasUpdated && this.locales === undefined) this.registryTick += 1;
     this.stopRegistrySubscription = subscribeLyraLocaleRegistry(() => {
       this.registryTick += 1;
     });

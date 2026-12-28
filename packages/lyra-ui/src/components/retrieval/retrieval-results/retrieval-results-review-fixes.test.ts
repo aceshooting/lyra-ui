@@ -352,3 +352,25 @@ describe('lr-retrieval-results controlled rows and forwarding', () => {
     expect(error.scrollWidth).to.be.at.most(error.clientWidth + 1);
   });
 });
+
+it('keeps a metadata key of any length inside the row, and a short pair on one line', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="inline-size: 320px"><lr-retrieval-results></lr-retrieval-results></div>`);
+  const el = wrapper.querySelector('lr-retrieval-results')!;
+  el.chunks = [{ ...chunks[0]!, metadata: {
+    ['W'.repeat(200)]: 'short', author: 'Curie', note: 'a long value '.repeat(20),
+  } }];
+  await el.updateComplete;
+  const boxes = (part: string): DOMRect[] =>
+    [...el.shadowRoot!.querySelectorAll(`[part~="${part}"]`)].map((node) => node.getBoundingClientRect());
+  const list = boxes('metadata')[0]!;
+  const terms = boxes('metadata-term');
+  const values = boxes('metadata-value');
+  expect([terms.length, values.length]).to.deep.equal([3, 3]);
+  for (const box of [...terms, ...values]) expect(box.right).to.be.at.most(list.right + 0.5);
+  expect(values[1]!.top, 'the value stands beside its key').to.be.closeTo(terms[1]!.top, 1);
+  expect(values[1]!.height, 'on one line').to.be.closeTo(terms[1]!.height, 1);
+  expect(values[2]!.top, 'a long value stays beside a short key').to.be.closeTo(terms[2]!.top, 1);
+  // The key's box is stretched to its row, so only the text inside it tells whether it was broken.
+  const keys = [...el.shadowRoot!.querySelectorAll('[part~="metadata-term"] bdi')].map((node) => node.getBoundingClientRect());
+  expect(keys[2]!.height, 'a long value does not squeeze its key').to.be.closeTo(keys[1]!.height, 1);
+});

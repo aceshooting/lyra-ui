@@ -1,5 +1,6 @@
 import type { RetrievalChunk } from '../../ai/types.js';
 import {
+  appendIdentity,
   canonicalIdentityList,
   firstByIdentity,
   isNonBlankIdentity,
@@ -7,7 +8,7 @@ import {
 import { isSafeNonArrayObject } from '../../internal/object-guards.js';
 import { readOwnDataValue } from '../../internal/data-descriptors.js';
 
-export { canonicalIdentityList, isNonBlankIdentity };
+export { appendIdentity, canonicalIdentityList, isNonBlankIdentity };
 
 /** Runtime boundary for public collection rows before a renderer dereferences their fields. */
 export const isRecord = isSafeNonArrayObject;

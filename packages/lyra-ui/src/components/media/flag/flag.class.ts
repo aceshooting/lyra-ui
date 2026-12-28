@@ -17,7 +17,7 @@ import { announceAfterMount } from '../../../internal/lazy-part-failures.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { getFlagResolverGeneration, subscribeFlagResolver, loadFlagUrlResolver, warnMissingFlagResolver } from './flag-url-resolver.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 
 export type { LyraFlagFidelity, LyraFlagShape, LyraFlagUrlResolver } from './flag-url-resolver.js';
 import type { LyraFlagFidelity, LyraFlagShape, LyraFlagUrlResolver } from './flag-url-resolver.js';
@@ -253,7 +253,7 @@ export class LyraFlag extends LyraElement {
 
   /** ISO 3166-1 alpha-2 or alpha-3 country code (e.g. `fr`, `us`, `FRA`). Takes precedence over
    *  `language`. */
-  @property() country?: string;
+  @property({ converter: optionalStringConverter }) country?: string;
 
   /**
    * Placeholder image URL rendered in place of a flag when the code cannot resolve — a historical
@@ -261,10 +261,10 @@ export class LyraFlag extends LyraElement {
    * instead, or nothing at all, so the element still occupies its normal footprint in a table or
    * card grid rather than showing error wording.
    */
-  @property() fallback?: string;
+  @property({ converter: optionalStringConverter }) fallback?: string;
 
   /** BCP-47-ish language tag (e.g. `en`, `en-US`) resolved to a country flag. */
-  @property() language?: string;
+  @property({ converter: optionalStringConverter }) language?: string;
 
   /**
    * A pre-resolved flag image URL — takes precedence over `country`/`language`
@@ -274,7 +274,7 @@ export class LyraFlag extends LyraElement {
    * build time. `label` is effectively required alongside `src` — there's no
    * `country`/`language` to derive a fallback `alt` from.
    */
-  @property() src?: string;
+  @property({ converter: optionalStringConverter }) src?: string;
 
   /**
    * Accessible label / `alt` text used when `aria-label` is unset. Defaults to a localized, human-readable
@@ -285,7 +285,7 @@ export class LyraFlag extends LyraElement {
    * `Intl.DisplayNames` can't resolve it. Has no default when only `src` is
    * given (no country/language to derive one from).
    */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Flag crop geometry. Invalid runtime values normalize to `rect`. */
   @property({ reflect: true, converter: FLAG_SHAPE })

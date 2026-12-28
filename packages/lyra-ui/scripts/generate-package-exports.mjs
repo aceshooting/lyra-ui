@@ -3,7 +3,7 @@ import { checkPublishedCompatibilitySync } from './check-published-compatibility
 import { compatibilityKey } from './published-compatibility.mjs';
 import { compareVersions, parseVersion } from './component-metadata.mjs';
 import { wildcardCapture } from './lib/package-exports.mjs';
-import { ssrComponentRegistration, VARIANT_ENTRIES } from './lib/ssr-component-registration.mjs';
+import { ssrComponentRegistration, ssrFamilyRegistration, VARIANT_ENTRIES } from './lib/ssr-component-registration.mjs';
 
 // Replaces the broad component/AI wildcard package exports with the exact supported public
 // routes. Component registration/class entries and stable lr-* aliases come from the authoritative
@@ -339,6 +339,7 @@ export function deriveExplicitComponentExports(
   // Each component exposes its side-effect-free class module and its tag-shaped registration
   // entry, which is the only registration module a tag has.
   const routes = new Map();
+  const staticImports = new Map();
   const families = new Set();
   const tags = new Set();
 
@@ -366,7 +367,7 @@ export function deriveExplicitComponentExports(
     );
     assertSourceExists(packageDir, entryModule);
     const [entryExport, entryTarget] = exportedModule(entryModule);
-    const serverModule = ssrComponentRegistration(component.tag, packageDir);
+    const serverModule = ssrComponentRegistration(component.tag, packageDir, staticImports);
     const serverTarget = serverModule ? `./${serverModule.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}` : undefined;
     if (serverModule) assertSourceExists(packageDir, serverModule);
     addRoute(routes, entryExport, {
@@ -379,19 +380,21 @@ export function deriveExplicitComponentExports(
   for (const family of families) {
     const sourceModule = `src/components/${family}/index.ts`;
     assertSourceExists(packageDir, sourceModule);
-    addRoute(
-      routes,
-      `./components/${family}`,
-      `./dist/components/${family}/index.js`,
-      `${family} family barrel`,
-    );
+    const target = `./dist/components/${family}/index.js`;
+    const serverModule = ssrFamilyRegistration(family, packageDir, staticImports);
+    if (serverModule) assertSourceExists(packageDir, serverModule);
+    addRoute(routes, `./components/${family}`, serverModule ? {
+      types: target.replace(/\.js$/, '.d.ts'),
+      node: `./${serverModule.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}`,
+      default: target,
+    } : target, `${family} family barrel`);
   }
 
   for (const sourceModule of helperModules) {
     const [exportPath, target] = exportedModule(sourceModule);
     assertSourceExists(packageDir, sourceModule);
     const variant = Object.keys(VARIANT_ENTRIES).find((name) => sourceModule === `src/components/${name}.ts`);
-    const serverModule = variant && ssrComponentRegistration(variant, packageDir);
+    const serverModule = variant && ssrComponentRegistration(variant, packageDir, staticImports);
     if (serverModule) assertSourceExists(packageDir, serverModule);
     addRoute(routes, exportPath, serverModule ? {
       types: target.replace(/\.js$/, '.d.ts'),

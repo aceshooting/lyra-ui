@@ -54,7 +54,8 @@ applies. A failed load keeps the previous choice, returns the control to it and 
 `lr-change`). The panel renders no error text of its own, so the host shows its own message and a Retry control.
 A failed pick is forgotten, so `retry()` no longer replays it, when the user picks that axis again,
 including re-picking the current choice with a click, Enter or Space (focus alone does not count), on a
-reset, and on `panel.discardFailed(axis?)`. Each time the panel emits `lr-style-error-clear`
+reset, on `panel.discardFailed(axis?)`, and when the panel moves to another document. The retry of a failed
+reset leaves alone what was chosen since. Each time the panel emits `lr-style-error-clear`
 (`detail: { axes }`), so the host removes its message and Retry control for those axes, for example
 `panel.addEventListener('lr-style-error-clear', (e) => e.detail.axes.forEach(hideRetry))`.
 Re-picking the current choice emits it even when the panel remembers no failure for that axis, so a
@@ -119,7 +120,7 @@ server or bundler that ignores the `node` export condition has to import `lr-but
 
 **Events:** `lr-change` (`detail: LyraStyleChangeDetail`, `{ style, changed }`) — the user changed the
 style through this panel; the same detail as the window `lr-style-change` the change caused. A write
-that changes nothing emits nothing. The child controls' own `lr-change`, `lr-input`, request and
+that changes nothing emits nothing. The child controls' own `lr-change`, `lr-input`, `focus`, `blur`, request and
 popup events stay inside the panel. `lr-locale-change` (`detail: LyraLocaleChangeDetail`,
 `{ value, previousValue, direction }`) — the user picked a language in the built-in launcher picker,
 which already applied it through `setLyraLocale()`; set `document.documentElement.lang` and `dir`

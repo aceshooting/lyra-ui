@@ -102,6 +102,18 @@ it('navigates and commits virtualized options without full-catalog availability 
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await settle(el);
     expect(el.value).to.equal('999');
+    await el.show();
+    await settle(el);
+    const readsFor = async (toggle: () => Promise<void>) => {
+      disabledReads = 0;
+      await toggle();
+      await settle(el);
+      return disabledReads;
+    };
+    expect(await readsFor(() => el.hide()), 'closing').to.be.lessThan(150);
+    el.value = '';
+    await settle(el);
+    expect(await readsFor(() => el.show()), 'opening without a selection').to.be.lessThan(150);
   } finally {
     for (const option of options) Reflect.deleteProperty(option, 'disabled');
   }

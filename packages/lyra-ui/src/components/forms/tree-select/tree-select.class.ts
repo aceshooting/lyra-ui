@@ -231,25 +231,25 @@ const treeSelectFormValueAdapter: FormValueAdapter<string | string[]> = {
  * @cssprop [--lr-form-control-label-gap] - Space between label and field.
  * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Width below which start-placed labels stack above the field.
  * @cssprop [--lr-form-control-touch-font-size-min=16px] - Touch-pointer minimum font size preventing mobile zoom on focus.
- * @cssprop [--lr-overlay-surface=var(--lr-color-surface-overlay)] - Shared overlay popup surface background.
+ * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-high)] - Shared overlay popup surface background.
  * @cssprop [--lr-overlay-border=var(--lr-color-border)] - Shared overlay popup border color.
  * @cssprop [--lr-overlay-radius=var(--lr-radius-container)] - Shared overlay popup border radius.
  * @cssprop [--lr-tree-select-gap=var(--lr-space-xs)] - Gap between trigger contents.
- * @cssprop [--lr-tree-select-font-size=var(--lr-font-size-sm)] - Trigger text font size.
+ * @cssprop [--lr-tree-select-font-size=var(--lr-form-control-font-size)] - Trigger text font size.
  * @cssprop [--lr-tree-select-trigger-min-height=var(--lr-form-control-height)] - Minimum trigger block size.
  * @cssprop [--lr-tree-select-trigger-padding] - Trigger internal padding.
- * @cssprop [--lr-tree-select-trigger-hover-border-color=var(--lr-color-border-strong)] - Hovered trigger border color.
- * @cssprop [--lr-tree-select-open-shadow=var(--lr-shadow-xs)] - Trigger shadow while popup is open.
- * @cssprop [--lr-tree-select-popup-padding=var(--lr-space-2xs)] - Inner padding of the tree popup.
- * @cssprop [--lr-tree-select-node-selected-bg=var(--lr-color-brand-quiet)] - Selected tree row background.
+ * @cssprop [--lr-tree-select-trigger-hover-border-color=var(--lr-tree-select-trigger-border-color)] - Hovered trigger border color.
+ * @cssprop [--lr-tree-select-open-shadow=var(--lr-form-control-focus-shadow, none)] - Trigger shadow while popup is open.
+ * @cssprop [--lr-tree-select-popup-padding=var(--lr-space-xs)] - Inner padding of the tree popup.
+ * @cssprop [--lr-tree-select-node-selected-bg=transparent] - Selected tree row background.
  * @cssprop [--lr-tree-select-tag-padding] - Padding inside multi-select chips.
  * @cssprop [--lr-tree-select-tag-radius=var(--lr-radius)] - Corner radius of multi-select chips.
- * @cssprop [--lr-tree-select-tag-font-size=var(--lr-font-size-xs)] - Font size of multi-select chips.
- * @cssprop [--lr-tree-select-tag-remove-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of chip remove buttons.
+ * @cssprop [--lr-tree-select-tag-font-size=var(--lr-font-size-sm)] - Font size of multi-select chips; the default follows `size`.
+ * @cssprop [--lr-tree-select-tag-remove-hover-bg=color-mix(in srgb, currentColor 16%, transparent)] - Hover fill of chip remove buttons.
  * @cssprop [--lr-tree-select-clear-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of the clear button.
  * @cssprop [--lr-tree-select-search-clear-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of the popup search clear button.
- * @cssprop [--lr-tree-select-retry-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of the lazy-load retry button.
- * @cssprop [--lr-tree-select-toggle-hover-bg=var(--lr-color-brand-quiet)] - Hover fill of branch expand/collapse toggles.
+ * @cssprop [--lr-tree-select-retry-hover-bg=color-mix(in srgb, currentColor 12%, transparent)] - Hover fill of the lazy-load retry button.
+ * @cssprop [--lr-tree-select-toggle-hover-bg=color-mix(in srgb, currentColor 12%, transparent)] - Hover fill of branch expand/collapse toggles.
  * @status experimental
  * @since 38.3.0
  */
@@ -564,7 +564,9 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   }
   set loadChildren(next: LyraTreeSelectChildLoader | undefined) {
     const old = this._loadChildren;
-    this._loadChildren = typeof next === 'function' ? next : undefined;
+    const loader = typeof next === 'function' ? next : undefined;
+    if (loader === old) return;
+    this._loadChildren = loader;
     this.lazyLoader.cancelInFlight();
     this.requestUpdate('loadChildren', old);
   }
@@ -1096,7 +1098,6 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     const needsLazyLoad =
       node.hasChildren &&
       node.children.length === 0 &&
-      !this.lazyLoader.loadedChildren.has(node.id) &&
       typeof this._loadChildren === 'function';
 
     if (needsLazyLoad) {
@@ -1128,11 +1129,9 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
         this._treeRevision += 1;
         this.announcer.announcePolite(this.localize('loading'));
       },
-      onSuccess: () => {
-        this._index = normalizeTreeSelectNodes(
-          this._index.publicRoots,
-          this.lazyLoader.loadedChildren,
-        );
+      roots: () => this._index.publicRoots,
+      onSuccess: index => {
+        this._index = index;
         const nextExpanded = new Set(this._expandedIds);
         nextExpanded.add(node.id);
         this._expandedIds = nextExpanded;

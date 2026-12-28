@@ -40,11 +40,11 @@ export const styles = css`
       'border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)); ' +
       'background: var(--lr-icon-button-bg, var(--lr-color-surface)); ' +
       'color: var(--lr-icon-button-color, var(--lr-color-text));',
-    hoverBackground: 'var(--lr-random-content-action-hover-bg, var(--lr-color-surface))',
-    activeBackground: `var(--lr-random-content-action-active-bg, ${activeFill('var(--lr-random-content-action-hover-bg, var(--lr-color-surface))').cssText})`,
-    hoverColor: 'var(--lr-random-content-action-hover-color, var(--lr-color-brand))',
+    hoverBackground: 'var(--lr-random-content-action-hover-bg, var(--lr-icon-button-bg, var(--lr-color-surface)))',
+    activeBackground: `var(--lr-random-content-action-active-bg, ${activeFill('var(--lr-random-content-action-hover-bg, var(--lr-icon-button-bg, var(--lr-color-surface)))').cssText})`,
+    hoverColor: 'var(--lr-random-content-action-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))',
     hoverBorderColor: 'var(--lr-color-brand)',
-    activeColor: 'var(--lr-random-content-action-active-color, var(--lr-color-brand))',
+    activeColor: 'var(--lr-random-content-action-active-color, var(--lr-random-content-action-hover-color, var(--lr-icon-button-color, var(--lr-color-brand))))',
     activeBorderColor: 'var(--lr-color-brand)',
   })}
   /* The actions render flush (no template space between them), so their separation is a token. */

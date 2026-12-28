@@ -102,7 +102,7 @@ changing borrowed row content or callback-dependent external state in place.
 - `page: number = 1` (`page`, reflected) — one-based.
 - `pageCount: number` (read-only, JS-only).
 - `paginationFormat: 'standard' | 'compact' = 'standard'` (`pagination-format`) selects the numbered pager or page field. Set `paginationWithSummary` (`pagination-with-summary`) to show the item range in `page-summary`. Grouped client pages count top-level groups.
-- `unknownTotal: boolean = false` (`unknown-total`) enables an open-ended server pager: previous/next around a page-number field, with no page count or summary. Set `hasNext` (`has-next`, defaults to true) to false at the final page.
+- `unknownTotal: boolean = false` (`unknown-total`) enables an open-ended server pager: previous/next around a page-number field, with no page count or summary. Set `hasNext` (`has-next`, defaults to true; false reflects as `has-next="false"`) to false at the final page.
 - `pageSize: number = 20` (`page-size`).
 - `pageSizeOptions: readonly number[] = [10, 20, 50, 100]` (JS-only). A finite current `pageSize`
   absent from this list is still inserted into the selector, keeping visible and IDL state aligned.
@@ -213,8 +213,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   `lr-cell-edit` (`{ source, changes, data }`, each change also carrying `nextRow`). Veto to persist
   or own the data yourself (controlled hosts keep their own history); a listener that replaces
   `data`, disconnects the grid or turns `editable` off retires the proposal. Setters run only after
-  the request is accepted, each on a shallow, prototype-preserving copy of the row (a setter that
-  mutates its argument's own properties and returns nothing is fine; nested objects are shared, so
+  the request is accepted, each on a shallow, prototype-preserving copy of the row (a setter may
+  write that copy's own properties and return it; nested objects are shared, so
   return new nested objects rather than mutating them), so a veto never touches caller rows. The commit splices the
   replacement rows into a copy of the whole `data` source — rows past `maxRows` stay — and
   `lr-cell-edit`'s `data` is that whole array. Without `rowKey` a replacement row keeps its original
@@ -229,7 +229,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   cells), `copySelectedCells(): number` (async clipboard write settling as `lr-copy` /
   `lr-copy-error`; returns the copied cell count), and `updateCells(patches: readonly DataGridCellPatch[]): number`
   (applies pointed in-place updates to rendered text cells in O(k) time without re-running full row projection, where each entry is
-  `DataGridCellPatch { readonly rowKey: DataGridKey; readonly columnId: string; readonly value: unknown }`).
+  `DataGridCellPatch { readonly rowKey: DataGridKey; readonly columnId: string; readonly value: unknown }`; other cells of the row
+  that read the patched field follow, and a patch for a nested tree row is skipped and not counted).
 - Keys on an editable cell: Enter or F2 (or double-click) opens the editor — Enter then no longer
   emits `lr-cell-click` — and a typed character (not Space) opens a text/number editor seeded with
   it. In the editor, Enter commits and moves down, Shift+Enter commits and moves up, Tab/Shift+Tab
@@ -297,8 +298,9 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   space, while incompatible minimum widths can still overflow.
 - `collapseAllRows()`, `collapseRow(key)`, `expandAllRows()`, and `expandRow(key)` update expansion
   without emitting the user-only row events.
-- `copySelectedRows(options?: DataGridCopyOptions)` copies selected rows (or all processed rows
-  when selection is empty) as TSV by default and returns the copied row count. Its options include
+- `copySelectedRows(options?: DataGridCopyOptions)` copies the loaded selected rows (or all processed
+  rows when nothing is selected) as TSV by default and returns the copied row count. A selection held
+  entirely on other server pages copies nothing and returns 0. Its options include
   `columnIds`, `includeHeaders`, `format: 'tsv' | 'csv'`, `escapeFormulas`, `delimiter`, and
   `decimal` (as for `getDataAsCsv`). A non-empty delimiter overrides the one selected by `format`. Clipboard settlement is
   asynchronous: `lr-copy` fires only after the owning context's write fulfills (including a
@@ -331,7 +333,10 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
 - `getProcessedRows()` returns a frozen readonly snapshot of matching sorted rows before paging;
   `getVisibleRows()` returns a frozen readonly snapshot of the current effective page.
 - `getState()`, `setState(state)`, `resetState()`, and `resetColumns()` serialize or restore view
-  state. `getState()` is detached, frozen, and JSON-safe (Set filter values become arrays). Unknown
+  state. `getState()` is detached, frozen, and JSON-safe (Set filter values become arrays).
+  Its `formatVersion` counts changes of the state format: 2 now, absent in a state saved by version 38 or
+  earlier, where `page` counts from 0. `setState()` ignores it and converts nothing. The search text is
+  `query`; `search` is a deprecated copy that `setState()` still accepts, and `query` wins. Unknown
   column ids are ignored. `setState()` ignores a field of the wrong shape (a non-array key list keeps
   the current selection or expansion) and reads `widths`/`visibility`/`pinning` only as own
   enumerable data properties named by known column ids. `resetState()` intentionally preserves
@@ -344,7 +349,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   group/tree/detail display rows, and scrolls with `align: 'start' | 'center' | 'end'`. A row hidden
   in a collapsed branch is a no-op.
 
-**Server mode:** `dataSource` receives `{ sort, filters, search, page, pageSize, offset, signal }`. A new
+**Server mode:** `dataSource` receives `{ sort, filters, query, page, pageSize, offset, signal }`
+(`search` is a deprecated copy of `query`). A new
 query immediately aborts and supersedes the previous request, including while its replacement
 waits for `filterDebounce`. Obsolete results and errors cannot update the grid even when a loader
 ignores the signal. A rejected current request keeps prior rows and emits `lr-data-error`.
@@ -379,7 +385,7 @@ surviving cell instead of the page. Events from a grid nested in a formatter or 
 that inner grid only.
 
 **Events:** `lr-request` followed by `request` for a server-data request (each carries sort,
-filters, search, page, page size, offset, and an abort signal); `lr-cell-click` and cancelable `lr-cell-contextmenu` (canonical `rowKey`/
+filters, query, its deprecated copy `search`, page, page size, offset, and an abort signal); `lr-cell-click` and cancelable `lr-cell-contextmenu` (canonical `rowKey`/
 `columnId` plus row, column, value, and display index; vetoing the latter suppresses the native menu);
 `lr-column-move`, `lr-column-pin`, `lr-column-visibility-change`; `lr-column-resize`
 (`detail: { columnId, columnKey, width, finished }`; `columnKey` mirrors the table's name for the
@@ -393,12 +399,12 @@ exact pre-gesture width, emits it with `finished: false` after live movement, ne
 `lr-search-change` (`{ query }` plus deprecated `searchTerm` after user edits/clears `with-search`, not programmatic
 writes); `lr-row-collapse`, `lr-row-expand`, `lr-group-collapse`, and `lr-group-expand` (`{ key, columnId, value, rows }` group snapshots); `lr-row-select` (canonical
 `{ selectedRowKeys, selectedRows }`, plus `selectedKeys`);
-row expand/collapse details use canonical `rowKey` plus mirrored `key`. Cancelable
+row expand/collapse details use `rowKey` plus its deprecated copy `key`. Cancelable
 `lr-sort-request` (readonly `{ phase: 'request', sort, sortKey, sortDir }`) precedes `lr-sort-change` (`{ phase: 'commit', sort, sortKey, sortDir }`); veto leaves sort unchanged
 and suppresses `lr-sort-change`.
 Cancelable `lr-row-select-request` proposes frozen `{ selectedRowKeys }` before `lr-row-select`; veto
 keeps the selection and suppresses `lr-row-select`. Cancelable `lr-row-expand-request` proposes
-`{ row, rowKey, expanded }` before `lr-row-expand` or `lr-row-collapse`; veto leaves the row
+`{ row, rowKey, expanded }` (plus the deprecated `key`) before `lr-row-expand` or `lr-row-collapse`; veto leaves the row
 unchanged. Each user selection, sort or row expansion emits exactly one request and, when accepted,
 one commit event; a user group expansion is not cancelable and emits only `lr-group-expand` or
 `lr-group-collapse`.

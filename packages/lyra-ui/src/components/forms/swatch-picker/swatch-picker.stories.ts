@@ -217,7 +217,7 @@ export const GemstoneGlyphOutsidePicker: Story = {
     docs: {
       description: {
         story:
-          'A trigger button rendering `gemstoneGlyph()` for the currently selected accent -- styled with `gemstoneSelectedGlyphStyles`, the exact same `theme/gemstones.js` export `lr-swatch-picker` itself consumes for its own checked gemstone swatch below -- so the trigger and the picker it opens paint an identical halo/shine and can never drift apart. Both are importable independently of this picker for any component that needs to show the current gemstone selection outside it.',
+          'A header trigger that shows the current accent with `gemstoneGlyph()` and `gemstoneSelectedGlyphStyles`, the `theme/gemstones.js` exports `lr-swatch-picker` uses for its own checked swatch, so both paint the same halo and shine. This is a static comparison: the button opens nothing and does not follow the picker. `GemstoneAccentPicker` connects the two.',
       },
     },
   },

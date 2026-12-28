@@ -11,7 +11,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'Listen to lr-activate for every pick. A changed emoji emits input, lr-input, change and lr-change in order, with the old and new values on the aliases. Search focus and blur are native FocusEvent relays.',
+          'Every pick, also of the same emoji again, emits input, lr-input, change, lr-change and lr-activate in order, with the old and new values on the lr-input and lr-change aliases. Search focus and blur are native FocusEvent relays.',
       },
     },
   },

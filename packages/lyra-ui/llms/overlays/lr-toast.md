@@ -234,8 +234,7 @@ must have the toast elements registered in its own custom-element registry; othe
   grapheme clusters when it must be shortened, falling back to bare `"Close"` only when the toast
   has no text content and extraction completed) rather than a bare `"Close"` on every instance — useful when several toasts
   are stacked and a screen-reader or switch-access user needs to tell their close buttons apart
-  without activating one first. On a legacy engine without `Intl.Segmenter`, it retains the whole
-  label rather than splitting a grapheme. The localized `closeWithTruncatedContext` template owns
+  without activating one first. The localized `closeWithTruncatedContext` template owns
   truncation punctuation and word order. Rich non-interactive message markup contributes its text,
   named-slot/icon and actionable content do not, and live message text mutations or reassignment
   update the name through nested forwarding slots. Hidden, inert, CSS-hidden and `aria-hidden`

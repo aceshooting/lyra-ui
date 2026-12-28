@@ -888,6 +888,31 @@ describe('navigation lifecycle and theme sync', () => {
     }
   });
 
+  for (const navigation of ['opaque', 'removed', 'empty attribute removed']) {
+    it(`releases theme and focus references when the document becomes ${navigation}`, async () => {
+      const empty = navigation === 'empty attribute removed';
+      const el = await fixture<LyraZoomableFrame>(empty
+        ? html`<lr-zoomable-frame with-theme-sync sandbox="allow-same-origin" srcdoc=""></lr-zoomable-frame>`
+        : html`<lr-zoomable-frame with-theme-sync sandbox="allow-same-origin" .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>`);
+      const frame = frameOf(el);
+      const state = el as unknown as { themeSyncState?: { target: Node }; focusBoundaryDocument?: Document };
+      if (!empty) await loadedInlineRoot(frame);
+      await eventually(() => !!state.themeSyncState && state.themeSyncState.target === frame.contentDocument?.documentElement &&
+        state.focusBoundaryDocument === frame.contentDocument);
+      if (navigation === 'opaque') {
+        Object.defineProperty(frame, 'contentDocument', { configurable: true, value: null });
+        frame.dispatchEvent(new Event('load'));
+      } else {
+        if (empty) el.removeAttribute('srcdoc');
+        else el.srcdoc = '';
+        await el.updateComplete;
+        expect(el.iframe === undefined).to.equal(true);
+      }
+      expect(state.themeSyncState === undefined).to.equal(true);
+      expect(state.focusBoundaryDocument === undefined).to.equal(true);
+    });
+  }
+
   it('resets theme-sync bookkeeping even when navigation already replaced the synced document before sync is disabled', async () => {
     const el = await fixture<LyraZoomableFrame>(html`
       <lr-zoomable-frame .srcdoc=${INLINE_DOCUMENT}></lr-zoomable-frame>
@@ -899,10 +924,8 @@ describe('navigation lifecycle and theme sync', () => {
     const state = (el as unknown as { themeSyncState?: { target: Node } }).themeSyncState;
     expect(state?.target === childRoot).to.be.true;
 
-    // Navigating replaces the iframe (keyed on navigationGeneration) before it ever fires its own
-    // 'load' event -- disabling sync in the same update batch must find restoreTheme()'s tracked
-    // target stale (it still points at the superseded frame's document) and bail out of every
-    // mutation loop without throwing, while its `finally` still resets the bookkeeping.
+    // The replacement has not fired its own load event. Disabling sync in this same update
+    // must release the superseded document without applying its theme to the new frame.
     el.srcdoc = `${INLINE_DOCUMENT}<!-- second -->`;
     el.withThemeSync = false;
     await el.updateComplete;

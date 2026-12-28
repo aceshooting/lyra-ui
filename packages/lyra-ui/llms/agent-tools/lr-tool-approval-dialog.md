@@ -168,6 +168,9 @@ draft taller without changing the dialog's constrained inline size. This focused
 no generic resize property or auto-grow mode; compose a dedicated editor around the approval UI
 when either behavior is required.
 
+An answer counts only for the proposal on screen. When `proposalKey`, `toolName` or `args` change while
+the dialog is open, the buttons are new ones and focus on an old button moves to Deny.
+
 The visible JSON error remains ordinary descriptive text. A transition from a valid draft into
 invalid JSON is additionally appended once to the shared assertive light-DOM announcement sink;
 further invalid keystrokes do not repeat it. An invalid draft already present at initial mount or

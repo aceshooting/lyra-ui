@@ -49,15 +49,16 @@ These named interfaces and helper signatures are available to typed integrations
   re-exported from `@aceshooting/lyra-ui/components/lr-markdown-core.js`) --
   `shiki-types.js` itself is an internal support module with no package subpath export.
   `setShikiCoreEngine(engine: ShikiEngineOption): void`
-  Selects the regex-scanning engine for every `HighlighterCore` built after the call. Each distinct
-  active engine gets its own cached core per `languages` object; two engines never share one.
+  Selects the regex-scanning engine for every `HighlighterCore` built after the call. Cores are
+  cached; two engines never share one.
   The shared highlighter behind automatic language loading in `lr-code-block`, `lr-markdown` and
   `lr-code-editor` uses the engine selected when it is first needed, and Shiki's own WebAssembly
   engine if that one cannot load. An engine you select also runs `agda`, `emacs-lisp` and `verse`,
   which otherwise use Shiki's WebAssembly engine.
   `'javascript'` is the default and requires no binary asset. A factory
-  is called on first use per distinct `languages` object and may return its engine synchronously
-  or via a promise. Custom grammars unsupported by the JavaScript engine use the existing plain-text
+  is called each time a core is built and may return its engine synchronously or via a promise.
+  Equivalent deeply frozen `languages` objects can share a core, and a failed build is tried again
+  on the next use. Custom grammars unsupported by the JavaScript engine use the existing plain-text
   fallback. For Oniguruma compatibility, explicitly import `createShikiOnigurumaEngine` from
   `@aceshooting/lyra-ui/components/conversation/code-block/shiki-oniguruma.js` and pass that
   factory to `setShikiCoreEngine()`. This replaces the former `'oniguruma'` string preset.
@@ -69,8 +70,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/lr-code-block-core.js` (also
   `@aceshooting/lyra-ui/components/lr-markdown-core.js`).
   `ShikiRegexEngineFactory = () => ShikiRegexEngine | Promise<ShikiRegexEngine>`
-  A factory `setShikiCoreEngine()` accepts directly: called once per distinct `languages` object
-  the first time it is used.
+  A factory `setShikiCoreEngine()` accepts directly; see there for when it is called.
   Import: `@aceshooting/lyra-ui/components/lr-code-block-core.js` (also
   `@aceshooting/lyra-ui/components/lr-markdown-core.js`).
   `resolvedShikiLanguages(languages: Readonly<Record<string, ShikiLanguageSource>>): Record<string, ShikiLanguageInput>`
@@ -100,7 +100,8 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/lr-code-block.js` or
   `@aceshooting/lyra-ui/components/lr-code-block-core.js`.
   `ShikiLanguageLoader = () => Promise<ShikiLanguageInput | { default: ShikiLanguageInput }>`
-  Called at most once per highlighter/key pair, memoized, the first time that language is requested. May
+  Called the first time a highlighter needs that language. Concurrent requests share the call and a
+  success is kept; after a failure the next request calls it again. May
   return either a grammar directly or an ES module namespace/default-export wrapper around one,
   matching a plain `() => import('@shikijs/langs/<name>')` call site verbatim.
   Import: `@aceshooting/lyra-ui/components/lr-code-block.js` or

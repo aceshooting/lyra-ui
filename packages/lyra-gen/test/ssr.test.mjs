@@ -190,3 +190,16 @@ test('SSR shows cells without a format as they are', async () => {
   const cells = markup => [...markup.matchAll(/<td>(.*?)<\/td>/gsu)].map(match => match[1].replace(/<!--.*?-->/gsu, ''));
   assert.deepEqual(cells(await markupOf(root)), ['1234.5', '', 'true', 'x']);
 });
+
+test('SSR shows the option labels and values that are read from state', async () => {
+  const option = (id, props, reads) => ({ id, type: 'option', props: { value: id, ...props }, reads });
+  const root = { id: 'root', type: 'stack', children: [
+    { id: 'name', type: 'input', props: { label: 'Name', value: 'New' }, bindings: { value: '/name' } },
+    { id: 'pick', type: 'select', props: { label: 'Pick', value: 'New' }, children: [option('x', { label: 'Old' }, { label: '/name', value: '/name' }), option('y', { label: 'Other' }, {})] },
+  ] };
+  const result = renderGenSnapshot(snapshotFor(root), initialCatalog);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  const markup = (await collectResult(render(result.value.template))).replaceAll(/<!--.*?-->/gs, '');
+  assert.match(markup, /<option data-gen-id="x" value="New" selected[^>]*>New<\/option>/);
+  assert.doesNotMatch(markup, /Old<\/option>/);
+});

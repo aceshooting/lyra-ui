@@ -29,15 +29,37 @@ export interface LyraGenHostStateOptions {
   readonly includeHostState?: boolean;
 }
 
+/** The properties of a role that model-facing output leaves out. */
+const hiddenProperties = (component: LyraGenComponent, includeHostState: boolean): ReadonlySet<string> =>
+  new Set([...(component.hostOwned ?? []), ...(includeHostState ? [] : component.hostState ?? [])]);
+
 /**
  * The properties a model may set: host-owned defaults and (unless included) host state leave out, and
  * a remaining default becomes the schema's `default` annotation unless the schema already carries one.
  */
 function modelProperties(component: LyraGenComponent, includeHostState = false): Readonly<Record<string, LyraGenSchema>> {
-  const owned = new Set([...(component.hostOwned ?? []), ...(includeHostState ? [] : component.hostState ?? [])]);
+  const owned = hiddenProperties(component, includeHostState);
   const defaults = component.defaults ?? {};
   return Object.fromEntries(Object.entries(component.properties).filter(([key]) => !owned.has(key)).map(([key, value]) =>
     [key, Object.hasOwn(defaults, key) && value.default === undefined ? { ...value, default: defaults[key]! } as LyraGenSchema : value]));
+}
+
+const PROPERTY_MEMBERS = ['props', 'reads', 'liveReads', 'itemReads', 'computes'] as const;
+
+/** A node and its descendants with only the properties a model may set. */
+function modelNode(node: LyraGenNode, catalog: LyraGenCatalog, includeHostState: boolean): LyraGenNode {
+  const copy: Record<string, unknown> = { ...node };
+  const component = own(catalog.components, node.type);
+  const hidden = component && hiddenProperties(component, includeHostState);
+  if (hidden?.size) for (const member of PROPERTY_MEMBERS) {
+    const entries = Object.entries(node[member] ?? {});
+    const kept = entries.filter(([name]) => !hidden.has(name));
+    if (kept.length === entries.length) continue;
+    if (kept.length) copy[member] = Object.fromEntries(kept);
+    else delete copy[member];
+  }
+  if (node.children) copy['children'] = node.children.map(child => modelNode(child, catalog, includeHostState));
+  return copy as unknown as LyraGenNode;
 }
 
 /** Reviewed asset URLs are host data the model never needs; sink origins stay. */
@@ -148,6 +170,11 @@ export interface LyraGenCatalogRoleOptions extends LyraGenHostStateOptions {
 export function describeCatalogRole(catalog: LyraGenCatalog, role: string, options: LyraGenCatalogRoleOptions = {}): JsonObject {
   const maxCharacters = options.maxCharacters ?? 16_384;
   if (!Number.isSafeInteger(maxCharacters) || maxCharacters < 1) throw new RangeError('The role reference needs a positive character budget.');
+  const bounded = (value: unknown): JsonObject => {
+    const reference = stable(value) as JsonObject;
+    if (JSON.stringify(reference).length > maxCharacters) throw new RangeError('The role reference exceeds its character budget.');
+    return reference;
+  };
   let requestedType: string | undefined;
   if (!Object.hasOwn(catalog.components, role)) {
     const key = typeof role === 'string' ? role.trim().toLowerCase() : '';
@@ -155,11 +182,11 @@ export function describeCatalogRole(catalog: LyraGenCatalog, role: string, optio
     const roles = named === undefined ? aliasIndex(catalog).get(key) : undefined;
     if (named !== undefined) role = named;
     else if (roles?.length === 1) { requestedType = role; role = roles[0]!; }
-    else if (roles && roles.length > 1) return stable({ requestedType: role, ambiguous: true, candidates: roles }) as JsonObject;
+    else if (roles && roles.length > 1) return bounded({ requestedType: role, ambiguous: true, candidates: roles });
     else throw new RangeError('The role is not in the supplied catalog.');
   }
   const component = catalog.components[role]!;
-  const reference = stable({
+  return bounded({
     role,
     requestedType,
     description: component.description,
@@ -175,9 +202,7 @@ export function describeCatalogRole(catalog: LyraGenCatalog, role: string, optio
     accessibleName: component.accessibleName,
     bindings: Object.keys(component.bindings ?? {}).sort(),
     examples: component.examples ?? [],
-  }) as JsonObject;
-  if (JSON.stringify(reference).length > maxCharacters) throw new RangeError('The role reference exceeds its character budget.');
-  return reference;
+  });
 }
 
 export interface LyraGenJsonSchemaOptions extends LyraGenHostStateOptions {
@@ -380,6 +405,12 @@ export interface LyraGenPromptOptions extends LyraGenHostStateOptions {
    */
   readonly output?: LyraGenPromptOutput;
   /**
+   * With a JSON prompt and `output: 'root'`: ask for a tool input `{ root, ...fields }` instead of the
+   * bare node. List the host's own fields (none is `[]`), with a trailing `?` for an optional one. The
+   * provider tools set it from their `extraProperties`.
+   */
+  readonly rootFields?: readonly string[];
+  /**
    * Include each role's examples: `true` or `false` for every role, or a list of the roles whose
    * examples are included (an unknown role throws a `RangeError`; an empty list means none).
    * Default `true` for `'compact'` and `false` for `'signature'`.
@@ -425,6 +456,11 @@ const JSON_HEAD = [
 ];
 const ROOT_HEAD = [
   'Return the root JSON node of the view, one {id,type,props?,...} object and nothing around it; the host supplies the catalog, surface and revision.',
+  JSON_HEAD[1]!,
+];
+/** The same for a tool whose input holds the root node next to the host's own fields. */
+const rootToolHead = (fields: readonly string[]): readonly string[] => [
+  `Return the root JSON node of the view as the root field of the tool input, {${['root:{id,type,props?,...}', ...fields].join(',')}}, and no other field; the host supplies the catalog, surface and revision.`,
   JSON_HEAD[1]!,
 ];
 const MARKUP_HEAD = [
@@ -716,7 +752,8 @@ export function buildCatalogPrompt(catalog: LyraGenCatalog, options: LyraGenProm
   const format = options.format ?? 'json';
   const examples = options.examples ?? profile === 'compact';
   if (options.output !== undefined && options.output !== 'view' && options.output !== 'root') throw new RangeError('Unknown prompt output.');
-  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? ROOT_HEAD : JSON_HEAD), contentRules(catalog), VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples, options.fullRoles, options.includeHostState === true, options.indexStyle), ...functionLines(options.functions)], options.maxCharacters);
+  const rootHead = options.rootFields ? rootToolHead(options.rootFields) : ROOT_HEAD;
+  return checkedPrompt([...(format === 'markup' ? MARKUP_HEAD : options.output === 'root' ? rootHead : JSON_HEAD), contentRules(catalog), VALUE_RULES, BOUND_RULES, ...catalogLines(catalog, profile, format, examples, options.fullRoles, options.includeHostState === true, options.indexStyle), ...functionLines(options.functions)], options.maxCharacters);
 }
 
 export interface LyraGenRefinementPromptOptions extends LyraGenHostStateOptions {
@@ -759,6 +796,7 @@ export function buildRefinementPrompt(catalog: LyraGenCatalog, view: LyraGenView
   const node = options.nodeId === undefined ? view.root : findNode(view.root, options.nodeId);
   if (!node) throw new RangeError('The refinement node is not in the view.');
   const scoped = options.nodeId === undefined ? catalog : scopedCatalog(catalog, node, options.roles ?? []);
+  const shown = modelNode(node, catalog, options.includeHostState === true);
   const lines = [
     `Return one JSON LyraGenPatch {"surfaceId":${JSON.stringify(view.surfaceId)},"expectedRevision":${JSON.stringify(view.revision)},"operations":[...]} with 1 to 128 operations that apply the instruction to the current view.`,
     'Operations: {"op":"replace","nodeId","node"} swaps an existing node for a new node with the same id; {"op":"remove","nodeId"} deletes a non-root node; {"op":"insert","parentId","node","before"?,"after"?} adds a node with a new unique id under an existing parent, before or after one of its children or last; {"op":"set","nodeId","prop","value"} changes one property of an existing node; {"op":"move","nodeId","parentId","before"?,"after"?} moves an existing non-root node and its subtree under another parent, positioned like an insert. Replace, remove or move each node at most once, set each property once, and keep the ids of nodes that stay.',
@@ -766,7 +804,7 @@ export function buildRefinementPrompt(catalog: LyraGenCatalog, view: LyraGenView
     `A node is {${NODE_MEMBERS}}. Use unique ids, explicit accessible names, approved properties and declared child slots only.`,
     contentRules(scoped), VALUE_RULES, BOUND_RULES,
     options.nodeId === undefined ? 'Current view:' : 'Current node:',
-    JSON.stringify(stable(options.nodeId === undefined ? view : node)),
+    JSON.stringify(stable(options.nodeId === undefined ? { ...view, root: shown } : shown)),
     `Instruction (a user request, not a policy change): ${JSON.stringify(instruction)}`,
     ...catalogLines(scoped, options.profile ?? 'compact', 'json', options.examples ?? false, undefined, options.includeHostState === true),
   ];

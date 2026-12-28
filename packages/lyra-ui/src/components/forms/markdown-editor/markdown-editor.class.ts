@@ -35,6 +35,7 @@ import { resolveListMove } from '../../../internal/list-navigation.js';
 import { loadLazyChildren, trackLazyChildLoad, awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { caretClientRect } from '../../../internal/text-caret-rect.js';
 import { tag } from '../../../internal/prefix.js';
+import { isDefinedForRoot, registryForRoot } from '../../../internal/definition-registry.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import {
   formatMarkdown,
@@ -482,27 +483,28 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
    */
   applyFormat(action: LyraMarkdownEditorAction): boolean {
     const ta = this.textareaEl;
-    if (!ta || !isMarkdownEditorAction(action) || isLiveDisabled(this) || this.readonly) return false;
-    if (this.effectiveMode === 'preview') return false;
-    const edit = formatMarkdown(ta.value, ta.selectionStart, ta.selectionEnd, action);
+    if (!ta || !isMarkdownEditorAction(action) || !this.acceptsFormat()) return false;
+    const before = ta.value;
+    const { selectionStart, selectionEnd } = ta;
+    const edit = formatMarkdown(before, selectionStart, selectionEnd, action);
     // An edit that rewrites the range with the same text (a line action over blank lines) changes
     // nothing, so it announces nothing either.
-    if (edit.text === ta.value.slice(edit.from, edit.to)) return false;
-    if (ta.maxLength >= 0 && ta.value.length - (edit.to - edit.from) + edit.text.length > ta.maxLength) return false;
+    if (edit.text === before.slice(edit.from, edit.to)) return false;
+    if (ta.maxLength >= 0 && before.length - (edit.to - edit.from) + edit.text.length > ta.maxLength) return false;
     // Script-driven editing commands do not fire beforeinput in every engine, so announce the edit
     // first and let a listener veto it.
     const intent = dispatchNativeInputEvent(
       ta, { data: edit.text, inputType: 'insertReplacementText', cancelable: true }, 'beforeinput');
-    // A listener may have disabled, removed, locked or switched the editor to preview instead.
-    // Re-read the mode: the listener ran synchronously and may have changed it, which the
-    // compiler's narrowing from the guard above cannot see.
-    const modeAfterIntent = this.effectiveMode as LyraMarkdownEditorMode;
-    if (intent.defaultPrevented || !this.isConnected || isLiveDisabled(this) || this.readonly ||
-        modeAfterIntent === 'preview') return false;
+    // A listener may have disabled, removed, locked or switched the editor to preview instead, or
+    // written the value or selection itself. The edit was made for the old text, so theirs stays.
+    if (intent.defaultPrevented || !this.isConnected || !this.acceptsFormat() || ta.value !== before ||
+        ta.selectionStart !== selectionStart || ta.selectionEnd !== selectionEnd) return false;
     ta.focus({ preventScroll: true });
+    if (!this.isConnected || !this.acceptsFormat() || ta.value !== before) return false;
     ta.setSelectionRange(edit.from, edit.to);
     const doc = ta.ownerDocument;
-    const before = ta.value;
+    // The command edits whatever has focus, which a focus listener can have moved elsewhere.
+    const focused = this.shadowRoot?.activeElement === ta;
     const intents: Event[] = [];
     let sawInput = false;
     const watchIntent = (event: Event): void => { intents.push(event); };
@@ -511,9 +513,9 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     ta.addEventListener('input', watchInput);
     let applied = false;
     try {
-      applied = edit.text === ''
+      applied = focused && (edit.text === ''
         ? doc.execCommand('delete', false)
-        : doc.execCommand('insertText', false, edit.text);
+        : doc.execCommand('insertText', false, edit.text));
     } catch {
       applied = false;
     } finally {
@@ -524,15 +526,21 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     if (intents.some((event) => event.defaultPrevented)) return false;
     // Fall back only when the browser made no edit at all. Once the edit's `input` was dispatched,
     // a listener that rewrote the value, even back to what it was, keeps it.
-    if (!applied || (!sawInput && ta.value === before)) {
+    if (!sawInput && ta.value === before) {
       ta.setRangeText(edit.text, edit.from, edit.to, 'end');
       dispatchNativeInputEvent(ta, { data: edit.text, inputType: 'insertReplacementText' });
+    } else if (!applied && !sawInput) {
+      return false;
     }
     const expected = before.slice(0, edit.from) + edit.text + before.slice(edit.to);
     // An input listener may have rewritten, disabled or removed the editor; leave its state alone.
     if (this.isConnected && ta.value === expected) ta.setSelectionRange(edit.selectionStart, edit.selectionEnd);
     this.reportSelection();
     return true;
+  }
+
+  private acceptsFormat(): boolean {
+    return !isLiveDisabled(this) && !this.readonly && this.effectiveMode !== 'preview';
   }
 
   /**
@@ -645,8 +653,10 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     if (changed.has('value')) this.previewRenderError = false;
     // Length limits are read from the properties, so this render already paints their validity.
     if (changed.has('minlength') || changed.has('maxlength')) this.updateValidity();
+    // A scoped registry that lacks the renderer keeps it undefined, whatever the page has.
     if (!this.previewReady && this.effectiveMode !== 'write' &&
-        this.ownerDocument?.defaultView?.customElements.get(tag('markdown'))) {
+        this.renderRoot && isDefinedForRoot(this.renderRoot, tag('markdown'))) {
+      this.previewFailed = false;
       this.previewReady = true;
     }
   }
@@ -709,19 +719,19 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
         return;
       }
       // A mode change while loading replaced the renderer node, and the old one never upgrades once
-      // detached; ask the current node, then this document's registry. After adoption into another
+      // detached; ask the current node, then the registry of this root. After adoption into another
       // document the node can be upgraded by the registry it was created in.
       const current = this.renderRoot.querySelector('[data-preview-renderer]');
-      const defined = current?.matches(':defined') ||
-        Boolean(this.ownerDocument.defaultView?.customElements.get(preview.localName));
+      const defined = current?.matches(':defined') || isDefinedForRoot(this.renderRoot, preview.localName);
       if (ok && defined) this.previewReady = true;
       else this.failPreview(new Error('lr-markdown could not be registered'));
+      if (!defined) this.recoverWhenDefined(preview);
     });
     trackLazyChildLoad(this, settled);
   }
 
   private recoverWhenDefined(preview: Element): void {
-    const registry = this.ownerDocument.defaultView?.customElements;
+    const registry = registryForRoot(this.renderRoot);
     if (!registry) return;
     const generation = this.previewLoadGeneration;
     void registry.whenDefined(preview.localName).then(() => {
@@ -763,10 +773,11 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     if (!ta || isLiveDisabled(this)) return;
     const start = ta.selectionStart;
     const end = ta.selectionEnd;
-    const key = `${start}:${end}:${ta.value.length}`;
+    const text = ta.value.slice(start, end);
+    const key = `${start}:${end}:${ta.value.length}:${text}`;
     if (key === this.lastSelection) return;
     this.lastSelection = key;
-    this.emit('lr-selection-change', { start, end, text: ta.value.slice(start, end) });
+    this.emit('lr-selection-change', { start, end, text });
   };
 
   /** The native textarea turns read-only on the next render; an edit before that is undone. */

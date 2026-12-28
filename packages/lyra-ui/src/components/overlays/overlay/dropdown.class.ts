@@ -16,6 +16,7 @@ import type { Placement } from '@floating-ui/dom';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { collectInitialSlotAssignment, futureSlotElements } from '../../../internal/initial-slot-collection.js';
 import { tag } from '../../../internal/prefix.js';
+import { isConnectedOf, ownerDocumentOf } from '../../../internal/safe-dom-read.js';
 import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import type { MenuFocusTarget } from '../../../internal/menu-shared.js';
 import type { LyraMenu, MenuItemSelectDetail } from '../../layout/menu/menu.class.js';
@@ -58,7 +59,7 @@ interface ConsumerMenuSnapshot {
  * Motion resolves through
  * `dropdown.show`/`dropdown.hide` in the public animation registry without changing the inherited
  * Popover lifecycle. ArrowDown and ArrowUp open the menu and focus its first or last enabled item
- * whether the trigger is slotted or resolved through `for`.
+ * whether the trigger is slotted or resolved through `for`, unless `trigger` is `manual`.
  *
  * @customElement lr-dropdown
  * @slot trigger - The interactive element that toggles the dropdown.
@@ -87,7 +88,7 @@ interface ConsumerMenuSnapshot {
  * @csspart arrow - The arrow element, rendered unless `without-arrow` is set. Its part name also carries the resolved side (`arrow-top`, `arrow-bottom`, `arrow-left`,
  *   `arrow-right`), so `::part(arrow arrow-top)` can style one side.
  * @csspart popup-arrow - Exported alias on the arrow, on the same node.
- * @csspart menu - The contained menu engine.
+ * @csspart menu - The generated menu engine. A supplied `lr-menu` does not get this part: style it directly.
  * @cssprop [--show-duration=var(--lr-transition-fast)] - Opening transition duration.
  * @cssprop [--hide-duration=var(--lr-transition-fast)] - Closing transition duration.
  * @cssprop [--max-width=var(--lr-overlay-max-inline-size,var(--lr-size-20rem))] - Maximum inline
@@ -360,7 +361,7 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
   }
 
   protected override onTriggerKeyDown(event: KeyboardEvent): void {
-    if (this.disabled || this.open || event.defaultPrevented || shouldIgnoreNavigationKey(event) || event.shiftKey) return;
+    if (this.isManualTrigger || this.disabled || this.open || event.defaultPrevented || shouldIgnoreNavigationKey(event) || event.shiftKey) return;
     let focus: MenuFocusTarget | undefined;
     if (event.key === 'ArrowDown') focus = 'first';
     else if (event.key === 'ArrowUp') focus = 'last';
@@ -368,7 +369,8 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     event.preventDefault();
     const menu = this.menuEngine;
     this.configureMenu(menu);
-    if (menu) menu.focusContained(focus);
+    // A menu whose definition has not arrived cannot take the focus, but the dropdown can open.
+    if (typeof menu?.focusContained === 'function') menu.focusContained(focus);
     else void this.show();
   }
 
@@ -383,10 +385,11 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     const slotted = this.renderRoot
       ?.querySelector<HTMLSlotElement>('slot[name="trigger"]')
       ?.assignedElements({ flatten: true })[0] as HTMLElement | undefined;
-    const forElement = this.forElement?.isConnected && this.forElement.ownerDocument === this.ownerDocument
-      ? this.forElement
+    const { forElement } = this;
+    const external = forElement && isConnectedOf(forElement) && ownerDocumentOf(forElement) === this.ownerDocument
+      ? forElement
       : undefined;
-    const trigger = resolveOverlayInteractionTrigger(this, undefined, slotted ?? forElement, this.for);
+    const trigger = resolveOverlayInteractionTrigger(this, undefined, slotted ?? external, this.for);
     if (trigger) resolveOverlayAccessibleTrigger(trigger).focus(options);
   }
 

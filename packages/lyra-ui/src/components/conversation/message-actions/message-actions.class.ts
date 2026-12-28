@@ -3,7 +3,7 @@ import type { LyraCopyButtonTooltip } from '../../utility/copy-button/copy-butto
 import { attributeOf, childrenOf, hasAttributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
 export type {} from '../message-feedback/message-feedback.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
@@ -347,12 +347,12 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   /** Forwarded to the `copy` built-in's `lr-copy-button` `copy-label`: its accessible name and
    *  resting tooltip text. When omitted, the copy button's localized Copy applies; an explicit empty
    *  string intentionally suppresses that fallback. */
-  @property({ attribute: 'copy-label' }) copyLabel?: string;
+  @property({ attribute: 'copy-label', converter: optionalStringConverter }) copyLabel?: string;
 
   /** Forwarded to the `copy` built-in's `lr-copy-button` `success-label`: its confirmation
    *  accessible name and tooltip text. When omitted, the copy button's localized Copied applies; an
    *  explicit empty string intentionally suppresses that fallback. */
-  @property({ attribute: 'success-label' }) successLabel?: string;
+  @property({ attribute: 'success-label', converter: optionalStringConverter }) successLabel?: string;
 
   /** Forwarded to the embedded `lr-message-feedback` when enabled. */
   @property({ attribute: 'feedback-rating' })
@@ -424,27 +424,17 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   /** Settles only the currently rendered built-in feedback transaction identified by `submissionId`.
    *  A removed, replaced, stale, or mismatched child fails closed. */
   finalizePendingSubmit(submissionId: string): boolean {
-    const feedback = this.currentBuiltInFeedback();
-    return (
-      typeof submissionId === 'string' &&
-      submissionId.trim().length > 0 &&
-      feedback !== undefined
-        ? feedback.finalizePendingSubmit(submissionId)
-        : false
-    );
+    if (typeof submissionId !== 'string' || submissionId.trim() === '') return false;
+    // The child is an element without methods until its code has loaded.
+    return this.currentBuiltInFeedback()?.finalizePendingSubmit?.(submissionId) ?? false;
   }
 
   /** Reverts only the currently rendered built-in feedback transaction identified by `submissionId`.
    *  A removed, replaced, stale, or mismatched child fails closed. */
   revertPendingSubmit(submissionId: string): boolean {
-    const feedback = this.currentBuiltInFeedback();
-    return (
-      typeof submissionId === 'string' &&
-      submissionId.trim().length > 0 &&
-      feedback !== undefined
-        ? feedback.revertPendingSubmit(submissionId)
-        : false
-    );
+    if (typeof submissionId !== 'string' || submissionId.trim() === '') return false;
+    // The child is an element without methods until its code has loaded.
+    return this.currentBuiltInFeedback()?.revertPendingSubmit?.(submissionId) ?? false;
   }
 
   /** Visually hides the bar until the enclosing message is hovered or any control inside has focus.
@@ -465,7 +455,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   /** Accessible name for the toolbar. Omitting it localizes the default `messageActionsLabel`
    *  message; an explicit empty string (`label=""` or `.label = ''`) suppresses that default and
    *  renders no label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Overrides the toolbar's computed accessible name. Wins over `label` and the localized
    *  default. Attribute-reflects from a host-level `aria-label` so a plain-markup consumer gets
@@ -503,7 +493,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   };
 
   private currentBuiltInFeedback(): LyraMessageFeedback | undefined {
-    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    const base = this.renderRoot?.querySelector<HTMLElement>('[part="base"]');
     const feedback = base?.querySelector<LyraMessageFeedback>(
       `${tag('message-feedback')}[part~="feedback"]`,
     );
@@ -1075,7 +1065,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
               .tooltip=${this.tooltip}
               .copyLabel=${this.copyLabel}
               .successLabel=${this.successLabel}
-              @lr-error=${this.stopGenericCopyError}
+              .detailedErrorOnly=${true}
             ></lr-copy-button>`
           : nothing;
       case 'regenerate':
@@ -1118,11 +1108,6 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           .errorText=${this.feedbackErrorText}
         ></lr-message-feedback>`;
     }
-  }
-
-  /** The copy control repeats a failure as a generic `lr-error`; only `lr-copy-error` leaves this component. */
-  private stopGenericCopyError(event: Event): void {
-    event.stopPropagation();
   }
 
   override render(): TemplateResult {

@@ -1,6 +1,6 @@
 import { assignedSlotOf } from './composed-tree.js';
 import { isElementNode, isHtmlElement, isShadowRootNode } from './dom-guards.js';
-import { parentNodeOf } from './safe-dom-read.js';
+import { localNameOf, matchesOf, nodeTypeOf, ownerDocumentOf, parentNodeOf } from './safe-dom-read.js';
 
 /**
  * Containing-block detection for `position: fixed` surfaces, shared by the positioner's WebKit
@@ -58,7 +58,7 @@ function usesWebKitContainingBlockRules(): boolean {
 }
 
 export function establishesFixedContainingBlock(element: Element): boolean {
-  const view = element.ownerDocument.defaultView;
+  const view = ownerDocumentOf(element)?.defaultView;
   if (!view) return false;
   const css = view.getComputedStyle(element);
   if (css.display === 'contents' || css.display === 'none') return false;
@@ -66,7 +66,7 @@ export function establishesFixedContainingBlock(element: Element): boolean {
   // Computed style retains those declarations, but they cannot establish a containing block.
   const nonAtomicInline =
     isHtmlElement(element) && isNonAtomicInlineDisplay(css.display) &&
-    !INLINE_REPLACED_ELEMENTS.test(element.localName);
+    !INLINE_REPLACED_ELEMENTS.test(localNameOf(element));
   // Internal table boxes other than cells do not apply layout/paint containment. Their valid
   // transforms and filters still establish containing blocks independently of containment.
   const containmentApplies = !css.display.startsWith('table-') ||
@@ -89,23 +89,28 @@ export function establishesFixedContainingBlock(element: Element): boolean {
   );
 }
 
+/** The own method where there is one; a form's field named `matches` is no method. */
+const matches = (element: Element, selector: string): boolean =>
+  typeof element.matches === 'function' ? element.matches(selector) : matchesOf(element, selector);
+
 /** Mirrors `@floating-ui/utils/dom`'s own unexported `isTopLayer()`: a native top-layer element
  *  (an open popover, or a `<dialog>` shown modally) has no containing-block ancestor of its own. */
 export function isNativeTopLayerElement(element: Element): boolean {
   try {
-    if (element.matches(':popover-open')) return true;
+    if (matches(element, ':popover-open')) return true;
   } catch {
     // A DOM emulator may not know the :popover-open pseudo-class; fall through to :modal.
   }
   try {
-    return element.matches(':modal');
+    return matches(element, ':modal');
   } catch {
     return false;
   }
 }
 
 function fixedContainingBlockNodeName(node: Node): string {
-  return node.nodeType === 9 ? '#document' : ((node as Element).localName ?? '');
+  const type = nodeTypeOf(node);
+  return type === 9 ? '#document' : type === 1 ? localNameOf(node) : '';
 }
 
 /** Replicates `@floating-ui/utils/dom`'s own unexported `getParentNode()`, including its
@@ -116,12 +121,12 @@ export function fixedContainingBlockParentNode(node: Node): Node {
   if (fixedContainingBlockNodeName(node) === 'html') return node;
   // Structural checks, not `instanceof`: a component adopted into an iframe walks nodes of the
   // iframe's realm, which are not instances of this window's constructors.
-  const assignedSlot = node.nodeType === 1 ? assignedSlotOf(node) : null;
+  const assignedSlot = nodeTypeOf(node) === 1 ? assignedSlotOf(node) : null;
   const result: Node =
     assignedSlot ??
     parentNodeOf(node) ??
     (isShadowRootNode(node) ? node.host : null) ??
-    node.ownerDocument?.documentElement ??
+    ownerDocumentOf(node)?.documentElement ??
     node;
   return isShadowRootNode(result) ? result.host : result;
 }
@@ -145,7 +150,7 @@ export function findFixedContainingBlockAncestor(element: Element, absolute = fa
   let node: Node = fixedContainingBlockParentNode(element);
   while (isElementNode(node) && (absolute || isHtmlElement(node)) &&
     !isLastTraversableFixedContainingBlockNode(node)) {
-    const css = absolute ? node.ownerDocument.defaultView?.getComputedStyle(node) : undefined;
+    const css = absolute ? ownerDocumentOf(node)?.defaultView?.getComputedStyle(node) : undefined;
     if (css && css.display !== 'contents' && css.display !== 'none' && css.position !== 'static') return node;
     if (establishesFixedContainingBlock(node)) return node;
     if (isNativeTopLayerElement(node)) return null;

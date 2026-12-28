@@ -1,11 +1,10 @@
 import { html, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { variants } from '../../../internal/variants.styles.js';
 import { LyraProgressBase, type LyraProgressVariant } from './progress-base.js';
 import { joinAccessibleVisibleText, progressLabelLightNodes } from './progress-shared.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { ringStyles } from './progress.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -81,7 +80,7 @@ export class LyraProgressRing extends LyraProgressBase {
    *  diameter, from a compact `1.25rem` at `2xs` up to a roomy `3.5rem` at `xl`; an explicit
    *  `--lr-progress-ring-size` (or the upstream `--size` alias) still wins over any tier. The center
    *  label scales to fit smaller rings. */
-  @property({ reflect: true, converter: declaredDefaultConverter('m') }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
 
   protected override computeVisibleLabelText(): string {
     const renderRoot = this.renderRoot as ParentNode | undefined;

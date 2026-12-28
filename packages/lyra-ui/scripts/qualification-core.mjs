@@ -246,7 +246,10 @@ export function extractTestCases(source, file = '<source>') {
     for (; lineCursor < index; lineCursor += 1) if (source.charCodeAt(lineCursor) === 10) line += 1;
     return line;
   };
+  const skipped = [...executable.matchAll(/\b(?:describe|suite)\s*\.\s*skip\s*\(/g)]
+    .map((match) => [match.index, matchingDelimiter(source, match.index + match[0].length - 1)]);
   for (const match of executable.matchAll(TEST_CALL)) {
+    if (match[0].includes('skip') || skipped.some(([start, end]) => start < match.index && match.index < end)) continue;
     const open = match.index + match[0].lastIndexOf('(');
     const close = matchingDelimiter(source, open, '(', ')');
     if (close === -1) continue;
@@ -292,7 +295,7 @@ function accessibleExpectations(testCase) {
     if (close === -1) continue;
     const chain = executable.slice(close + 1, close + 100);
     if (!/^\s*(?:\.shadowDom)?\.to\.be\.accessible\s*\(/.test(chain)) continue;
-    expectations.push(testCase.raw.slice(open + 1, close).trim());
+    expectations.push({ expression: testCase.raw.slice(open + 1, close).trim(), index: match.index });
   }
   return expectations;
 }
@@ -385,7 +388,9 @@ function expressionEvidence(expression, testCase, fileSource, tag) {
     return { expression, supportingSource: expression };
   }
 
-  for (const call of expression.matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g)) {
+  // Text inside a template (including a piece of a hyphenated tag) never names a helper.
+  const executable = codeMask(expression);
+  for (const call of executable.matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/g)) {
     if (['fixture', 'html', 'expect'].includes(call[1])) continue;
     const helper = helperSnippet(fileSource, call[1]);
     if (helper && exactTag.test(evidenceMask(helper))) return { expression, supportingSource: helper };
@@ -393,7 +398,7 @@ function expressionEvidence(expression, testCase, fileSource, tag) {
   // A fixture can receive a named TemplateResult (`fixture(threeItems)`) instead of invoking a
   // helper. Resolve those authored constants too; unlike a directory-wide tag search, this follows
   // only identifiers that participate in the expression passed to axe's exact target.
-  for (const identifier of expression.matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\b/g)) {
+  for (const identifier of executable.matchAll(/\b([A-Za-z_$][A-Za-z0-9_$]*)\b/g)) {
     if (['await', 'as', 'fixture', 'html', 'const', 'let', 'var'].includes(identifier[1])) continue;
     const helper = helperSnippet(fileSource, identifier[1]);
     if (helper && exactTag.test(evidenceMask(helper))) return { expression, supportingSource: helper };
@@ -413,38 +418,75 @@ function lastCompound(selector) {
   return selector.slice(start);
 }
 
-/** Whether the attributes of a start tag carry the class, id or attribute that `subject` begins with. */
-function carriesMarker(attributes, subject) {
-  const [, sign, marker, name, value] = /^(?:([#.])([\w-]+)|\[([\w-]+)(?:[~|^$*]?=\s*["']?([^"'\]]*)["']?)?)/.exec(subject) ?? [];
-  for (const [, rawName, quoted] of attributes.matchAll(/([^\s"'<>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g)) {
-    const own = (quoted ?? '').replace(/^["']|["']$/g, '');
-    if (sign === '.' ? rawName === 'class' && own.split(/\s+/).includes(marker) : sign === '#' ? rawName === 'id' && own === marker
-      : rawName.replace(/^\?/, '') === name && (value === undefined || own === value)) return true;
+/** A fixture may pass HTML text or a typed callback as data inside a start tag. */
+function fixtureElements(source) {
+  const elements = [];
+  const opening = /<([a-z][a-z0-9-]*)(?=[\s/>])/g;
+  for (let match; (match = opening.exec(source));) {
+    const start = opening.lastIndex;
+    for (let index = start; index < source.length; index++) {
+      const char = source[index];
+      if (char === '"' || char === "'") index = skipQuoted(source, index, char);
+      else if (char === '$' && source[index + 1] === '{') {
+        index = matchingDelimiter(source, index + 1, '{', '}');
+        if (index < 0) return elements;
+      } else if (char === '<') break;
+      else if (char === '>') {
+        elements.push({ tag: match[1], index: match.index, end: index + 1, attributes: source.slice(start, index) });
+        opening.lastIndex = index + 1;
+        break;
+      }
+    }
   }
-  return false;
+  return elements;
 }
 
-/** Whether a query inside `markup` selects a `<tag>` element, not a neighbour or an ancestor of one. */
-function querySelectsTag(query, markup, tag) {
-  const selector = /\.querySelector(?:<[^(]*>)?\(\s*(['"`])([\s\S]*?)\1/.exec(query)?.[2]?.trim();
-  const masked = evidenceMask(markup);
-  if (selector === undefined) {
-    // `wrapper.firstElementChild`: what follows the first start tag, or starts the assigned markup.
-    if (!/\.firstElementChild\b/.test(query)) return false;
-    const first = /<[a-z][^>]*>/.exec(masked);
-    const assigned = /\.innerHTML\s*=[^<]*/.exec(masked);
-    const child = new RegExp(`^\\s*<${tag}(?:[\\s/>])`);
-    return [first, assigned].some((match) => match && child.test(masked.slice(match.index + match[0].length)));
+/** Match the entire supported compound on one element. Unknown predicates prove nothing. */
+function matchesCompound(element, subject) {
+  const type = /^[a-z][a-z0-9-]*/i.exec(subject)?.[0];
+  if (!subject || (type && type.toLowerCase() !== element.tag)) return false;
+  const attributes = new Map();
+  for (const [, name, raw] of element.attributes.matchAll(/([^\s"'<>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g)) {
+    if (name.startsWith('?') && raw !== '${true}') continue;
+    attributes.set(name.replace(/^\?/, ''), (raw ?? '').replace(/^["']|["']$/g, ''));
   }
-  // The last compound of each alternative names the element that the query returns.
-  return selector.split(',').every((alternative) => {
-    const subject = lastCompound(alternative.trim());
-    const type = /^[a-z][a-z0-9-]*/i.exec(subject)?.[0];
-    if (type) return type.toLowerCase() === tag;
-    const carriers = [...masked.matchAll(/<([a-z][a-z0-9-]*)((?:=>|[^<>])*)/g)].filter((match) => carriesMarker(match[2], subject)).map((match) => match[1]);
-    // The query returns the first match. An ancestor in the selector can skip some of them, so then all have to agree.
-    return carriers.length > 0 && (subject === alternative.trim() ? carriers[0] === tag : carriers.every((name) => name === tag));
-  });
+  let rest = subject.slice(type?.length ?? 0);
+  while (rest) {
+    const marker = /^(?:([#.])([\w-]+)|\[([\w-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([\w-]+)))?\])/.exec(rest);
+    if (!marker) return false;
+    const [, sign, name, key, double, single, bare] = marker;
+    const value = double ?? single ?? bare;
+    if (sign === '.' ? !attributes.get('class')?.split(/\s+/).includes(name)
+      : sign === '#' ? attributes.get('id') !== name
+      : !attributes.has(key) || (value !== undefined && attributes.get(key) !== value)) return false;
+    rest = rest.slice(marker[0].length);
+  }
+  return true;
+}
+
+/** Carry just the selected element into state classification, including for repeated tags. */
+function queryMarkup(query, markup, tag) {
+  const selector = /\.querySelector(?:<[^(]*>)?\(\s*(['"`])([\s\S]*?)\1\s*\)/.exec(query)?.[2]?.trim();
+  const masked = evidenceMask(markup);
+  const elements = fixtureElements(masked);
+  let selected;
+  if (selector === undefined) {
+    if (!/\.firstElementChild\b/.test(query)) return null;
+    const assigned = /\.innerHTML\s*=[^<]*/.exec(masked);
+    selected = assigned ? elements.find((element) => element.index === assigned.index + assigned[0].length) : elements[1];
+  } else {
+    for (const alternative of selector.split(',')) {
+      const subject = lastCompound(alternative.trim());
+      const matches = elements.filter((element) => matchesCompound(element, subject));
+      // A combinator can skip an earlier match. Decline ambiguous evidence.
+      if (!matches.length || (subject !== alternative.trim() && matches.length > 1)) return null;
+      if (!selected || matches[0].index < selected.index) selected = matches[0];
+    }
+  }
+  if (selected?.tag !== tag) return null;
+  const tail = masked.slice(selected.end);
+  const end = new RegExp(`</${tag}\\s*>`).exec(tail);
+  return masked.slice(selected.index, selected.end + (end ? end.index + end[0].length : 0));
 }
 
 /** The value of `name` inside the test, or else the file-level helper or constant of that name. */
@@ -468,6 +510,9 @@ function ownerMarkup(owner, testCase, fileSource, seen = new Set()) {
   for (const match of executable.matchAll(filled)) {
     const start = match.index + match[0].length;
     const end = match[0].endsWith('(') ? matchingDelimiter(raw, start - 1, '(', ')') : expressionEnd(raw, start);
+    // The declaration already supplied its initializer. Counting it twice makes a
+    // unique match look ambiguous for selectors with an ancestor.
+    if (match[0].endsWith('=') && raw.slice(start, end).trim() === sources[0]) continue;
     // Keep the assignment itself: `innerHTML =` marks where the owner's children start.
     sources.push(raw.slice(match.index, end < 0 ? raw.length : end));
   }
@@ -488,36 +533,110 @@ function ownerMarkup(owner, testCase, fileSource, seen = new Set()) {
   return sources.filter(Boolean).join('\n');
 }
 
+/** An absent query leaves a direct fixture to check. A query with no matching child proves nothing. */
+function queriedTarget(expression, testCase, fileSource, tag, target) {
+  const owner = /\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\.(?:querySelector|firstElementChild)/.exec(codeMask(expression))?.[1];
+  if (!owner) return undefined;
+  const markup = queryMarkup(expression, ownerMarkup(owner, testCase, fileSource), tag);
+  return markup ? { markup, target, start: fixtureElements(markup)[0] } : null;
+}
+
+/** Follow a direct helper return or the named field of a destructured result. */
+function returnedValue(source, target) {
+  const match = [...codeMask(source).matchAll(/\breturn\s+/g)].at(-1);
+  if (!match) return '';
+  const from = match.index + match[0].length;
+  const value = source.slice(from, expressionEnd(source, from)).trim();
+  if (!value.startsWith('{')) return value;
+  const fields = value.slice(1, -1);
+  for (let cursor = 0; cursor < fields.length;) {
+    const end = expressionEnd(fields, cursor);
+    const field = /^([\w$]+)(?:\s*:\s*([\s\S]+))?$/.exec(fields.slice(cursor, end).trim());
+    if (field && field[1] === target) return field[2] ?? target;
+    cursor = end + 1;
+  }
+  return '';
+}
+
 function targetEvidence(expectation, testCase, fileSource, tag) {
   const stripped = expectation
     .replace(/^\(+/, '')
     .replace(/\)+$/, '')
     .replace(/\s+as\s+[A-Za-z_$][\w$<>,.[\] |]*/g, '')
     .trim();
-  if (!IDENTIFIER.test(stripped)) return expressionEvidence(expectation, testCase, fileSource, tag);
-  const initializer = initializerFor(testCase.raw, stripped) || destructuredInitializerFor(testCase.raw, stripped);
+  const target = IDENTIFIER.test(stripped) ? stripped : undefined;
+  const initializer = target ? initializerFor(testCase.raw, target) || destructuredInitializerFor(testCase.raw, target) : expectation;
   if (!initializer) return null;
   // The target can be selected from a wrapper initialized earlier in the same test. Follow that
   // wrapper by name, but only when the target expression itself is a query/first-child operation.
-  const owner = /\b([A-Za-z_$][A-Za-z0-9_$]*)\s*\.(?:querySelector|firstElementChild)/.exec(initializer)?.[1];
-  if (owner) {
-    const markup = ownerMarkup(owner, testCase, fileSource);
-    return querySelectsTag(initializer, markup, tag)
-      ? { expression: initializer, supportingSource: markup, target: stripped }
-      : null;
-  }
+  const selected = queriedTarget(initializer, testCase, fileSource, tag, target);
+  if (selected !== undefined) return selected;
   const direct = expressionEvidence(initializer, testCase, fileSource, tag);
-  if (direct) return { ...direct, target: stripped };
-  return null;
+  if (!direct) return null;
+  let { supportingSource } = direct;
+
+  // A named fixture helper can fill its local instance before returning it to the test.
+  const returned = returnedValue(supportingSource, target);
+  const local = IDENTIFIER.test(returned) ? returned : undefined;
+  const initial = local ? initializerFor(supportingSource, local) : returned;
+  const setup = instanceChanges(supportingSource, local);
+  if (initial) {
+    const child = queriedTarget(initial, { raw: supportingSource }, fileSource, tag, target);
+    if (child !== undefined) return child && { ...child, setup };
+    if (exactTagPattern(tag).test(evidenceMask(initial))) supportingSource = initial;
+  }
+  // The root returned by a fixture owns the assertion. Skip type arguments and any default
+  // markup in the helper's parameter list.
+  const markup = evidenceMask(supportingSource);
+  const code = codeMask(supportingSource);
+  const fixture = /\bfixture(?:<[^()]*>)?\s*\(\s*([\w$]+)?/.exec(code);
+  const elements = fixtureElements(markup).filter((element) => code[element.index] === ' ');
+  let start = elements.find((element) => element.index >= (fixture?.index ?? 0));
+  // A helper can pass its default template straight through to fixture(markup).
+  if (!start && fixture?.[1]) {
+    const parameter = new RegExp(`[(,]\\s*${escapeRegExp(fixture[1])}\\s*=(?![=>])`).exec(code.slice(0, fixture.index));
+    if (parameter) {
+      if (!/\(\s*\)/.test(initializer)) return null;
+      const from = parameter.index + parameter[0].length;
+      const end = expressionEnd(supportingSource, from);
+      start = elements.find((element) => element.index >= from && element.index < end);
+    }
+  }
+  if (start && start.tag !== tag) return null;
+  return { markup, start, target, setup };
 }
 
-function classifyRenderedState(testCase, supportingSource, target) {
-  const renderedSource = evidenceMask(supportingSource);
-  const testSource = evidenceMask(testCase.raw);
-  if (
-    /\sopen(?:\s|>|=)/.test(renderedSource) ||
-    /\.open\s*=\s*true|\.setAttribute\(\s*['"]open['"]/.test(testSource)
-  ) return 'open';
+function instanceChanges(raw, target) {
+  if (!target) return {};
+  const testSource = codeMask(raw);
+  const receiver = `(?<![\\w$.])${escapeRegExp(target)}\\.`;
+  let open;
+  const transitions = new RegExp(`${receiver}(?:open\\s*=(?!=|>)\\s*(true|false)\\b|(open|show|close|hide|setAttribute|removeAttribute)\\s*\\()`, 'g');
+  for (const match of testSource.matchAll(transitions)) {
+    const [, value, method] = match;
+    if (method?.endsWith('Attribute') && !/^\s*['"]open['"]/.test(raw.slice(match.index + match[0].length))) continue;
+    open = value === 'true' || ['open', 'show', 'setAttribute'].includes(method);
+  }
+  const assignments = [...testSource.matchAll(new RegExp(`${receiver}([A-Za-z_$][\\w$]*)\\s*=(?![=>])`, 'g'))]
+    .map((match) => match[1])
+    .filter((name) => !['open', 'ariaLabel', 'className', 'dir', 'label', 'lang', 'role', 'strings', 'style', 'title'].includes(name));
+  if (assignments.length > 0) return { open, populated: true };
+  if (new RegExp(`${receiver}(?:append|appendChild|create|insertAdjacentHTML|replaceChildren|announce|search)\\s*\\(`).test(testSource)) return { open, populated: true };
+  if (new RegExp(`${receiver}shadowRoot[^;]*?\\.click\\s*\\(`).test(testSource)) return { open, populated: true };
+  if (new RegExp(`\\b(?:load|mount|populate|render|select|show)[A-Za-z0-9_$]*\\s*\\([^)]*\\b${escapeRegExp(target)}\\b`).test(testSource)) {
+    return { open, populated: true };
+  }
+  for (const match of testSource.matchAll(new RegExp(`${receiver}setAttribute\\s*\\(`, 'g'))) {
+    if (/^\s*['"](?!open['"]|aria-|class|dir|label|lang|role|style|title)[^'"]+['"]/.test(raw.slice(match.index + match[0].length))) return { open, populated: true };
+  }
+  return { open };
+}
+
+function classifyRenderedState(testCase, { markup: renderedSource, start, target, setup }, tag) {
+  const startTag = start?.attributes ?? '';
+  const changes = instanceChanges(testCase.raw, target);
+  const initiallyOpen = /(?:^|\s)open(?:\s|$|=)|(?:^|\s)[?.]open\s*=\s*\$\{\s*true\s*\}/.test(codeMask(startTag));
+  if (changes.open ?? setup?.open ?? initiallyOpen) return 'open';
 
   // Positive prose is never evidence (the rendered fixture still has to prove its state), but an
   // author's explicit statement that this is the empty/default case is useful disqualifying
@@ -533,56 +652,38 @@ function classifyRenderedState(testCase, supportingSource, target) {
   if (titleDisclaimsMeaningfulState && !titleNamesMeaningfulState) return 'default';
 
   // Slotted text/elements and property bindings are data-bearing even when the test title is terse.
-  const tagBody = /<lr-[a-z0-9-]+(?:\s[^>]*)?>([\s\S]*?)<\/lr-[a-z0-9-]+>/.exec(renderedSource)?.[1]?.trim();
+  const tagBody = start && renderedSource.slice(start.end)
+    .match(new RegExp(`^([\\s\\S]*?)</${tag}\\s*>`))?.[1]?.trim();
   const renderedTagBody = tagBody
     ?.replace(/\$\{\s*(?:nothing|null|undefined|false|\[\]|\{\}|''|"")\s*\}/g, '')
     .trim();
-  if (renderedTagBody) return 'populated';
-  const bindings = [...renderedSource.matchAll(/\.[A-Za-z_$][\w$]*\s*=\s*\$\{([^}]*)\}/g)];
+  if (renderedTagBody || setup?.populated || changes.populated) return 'populated';
+  const bindings = [...startTag.matchAll(/\.(?!open\s*=)[A-Za-z_$][\w$]*\s*=\s*\$\{([^}]*)\}/g)];
   if (bindings.some((match) => !/^(?:\[\]|\{\}|''|""|false|nothing|null|undefined)\s*$/.test(match[1].trim()))) {
     return 'populated';
   }
-  if (/\.(?:data|dataset|datasets|items|rows|src|value)\s*=(?!\s*\$\{)/.test(renderedSource)) return 'populated';
-  const startTag = /<lr-[a-z0-9-]+\s+([^>]+?)(?:\/?)>/.exec(renderedSource)?.[1] ?? '';
   const meaningfulAttributes = startTag
+    .replace(/(?:^|\s)open(?:\s*=\s*(?:"[^"]*"|'[^']*'|\S+))?(?=\s|$)/g, '')
     .replace(/(?:^|\s)[.?@][A-Za-z_$][\w$-]*\s*=\s*\$\{[^}]*\}/g, '')
-    .replace(/\b(?:aria-label|aria-labelledby|label|lang|dir|role|style|class)\s*=\s*(?:"[^"]*"|'[^']*'|\$\{[^}]*\})/g, '')
+    .replace(/\b(?:aria-label|aria-labelledby|id|label|lang|dir|role|style|class)\s*=\s*(?:"[^"]*"|'[^']*'|\$\{[^}]*\})/g, '')
     .trim();
-  if (meaningfulAttributes) return /(?:^|\s)open(?:\s|=|$)/.test(meaningfulAttributes) ? 'open' : 'populated';
-  if (target) {
-    const escaped = escapeRegExp(target);
-    const assignments = [...testSource.matchAll(new RegExp(`\\b${escaped}\\.([A-Za-z_$][\\w$]*)\\s*=`, 'g'))]
-      .map((match) => match[1])
-      .filter((name) => !['ariaLabel', 'className', 'dir', 'label', 'lang', 'role', 'strings', 'style', 'title'].includes(name));
-    if (assignments.length > 0) return assignments.includes('open') ? 'open' : 'populated';
-    if (new RegExp(`\\b${escaped}\\.(?:append|appendChild|create|insertAdjacentHTML|open|replaceChildren|show)\\s*\\(`).test(testSource)) {
-      return /\.(?:open|show)\s*\(/.test(testSource) ? 'open' : 'populated';
-    }
-    if (new RegExp(`\\b${escaped}\\.(?:announce|search)\\s*\\(`).test(testSource)) return 'populated';
-    if (new RegExp(`\\b${escaped}\\.shadowRoot[\\s\\S]*?\\.click\\s*\\(`).test(testSource)) return 'populated';
-    if (new RegExp(`\\b(?:load|mount|populate|render|select|show)[A-Za-z0-9_$]*\\s*\\([^)]*\\b${escaped}\\b`).test(testSource)) {
-      return 'populated';
-    }
-    if (new RegExp(`\\b${escaped}\\.setAttribute\\(\\s*['"](?!aria-|class|dir|label|lang|role|style|title)[^'"]+['"]`).test(testSource)) {
-      return 'populated';
-    }
-  }
-  return 'default';
+  return meaningfulAttributes ? 'populated' : 'default';
 }
 
 /** Returns axe evidence that is tied to the exact instance mounted in the same test case. */
 export function axeEvidenceForTag({ source, file, tag }) {
   const evidence = [];
   for (const testCase of extractTestCases(source, file)) {
-    for (const expectation of accessibleExpectations(testCase)) {
-      const target = targetEvidence(expectation, testCase, source, tag);
+    for (const { expression, index } of accessibleExpectations(testCase)) {
+      const before = { ...testCase, raw: testCase.raw.slice(0, index) };
+      const target = targetEvidence(expression, before, source, tag);
       if (!target) continue;
       evidence.push({
         file,
         line: testCase.line,
         test: testCase.title,
         target: target.target ?? 'inline fixture',
-        state: classifyRenderedState(testCase, target.supportingSource, target.target),
+        state: classifyRenderedState(before, target, tag),
       });
     }
   }

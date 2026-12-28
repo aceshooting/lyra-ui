@@ -310,21 +310,12 @@ export class LyraFunnel extends LyraElement {
 
   override render(): TemplateResult {
     const resolved = this.resolveStages();
-    if (resolved.length === 0) {
-      return html`<div part="base"><p part="empty">${this.localize('noData')}</p></div>`;
-    }
     // Every stage's share/change was already resolved against the full, untruncated series above --
     // slicing here only bounds the rendered DOM node count, it never changes what a surviving bar reports.
     const renderedStages = resolved.slice(0, MAX_RENDERED_STAGES);
     const truncated = resolved.length > MAX_RENDERED_STAGES;
     const admission = publicCollectionTruncation(this, 'stages');
-    const name = hostAriaLabel(this) ?? (normalizeLabel(this.label) ?? this.localize('chart'));
-    const comparisonName = renderedStages.some((entry) => entry.comparisonShare !== null)
-      ? normalizeLabel(this.comparisonLabel) ?? this.localize('comparePanel')
-      : '';
-    return html`<div part="base"><ol part="stages" aria-label=${name}>${renderedStages.map((entry) =>
-      this.renderStage(entry, comparisonName),
-    )}</ol>${truncated
+    const limit = truncated
       ? html`<p part="limit" role="note">${this.localize('funnelStagesLimit', undefined, {
           count: this.formatLocaleNumber(MAX_RENDERED_STAGES),
         })}</p>`
@@ -333,7 +324,17 @@ export class LyraFunnel extends LyraElement {
           count: this.formatLocaleNumber(admission.retained),
           total: this.formatLocaleNumber(admission.source),
         })}</p>`
-      : nothing}</div>`;
+      : nothing;
+    if (resolved.length === 0) {
+      return html`<div part="base"><p part="empty">${this.localize('noData')}</p>${limit}</div>`;
+    }
+    const name = hostAriaLabel(this) ?? (normalizeLabel(this.label) ?? this.localize('chart'));
+    const comparisonName = renderedStages.some((entry) => entry.comparisonShare !== null)
+      ? normalizeLabel(this.comparisonLabel) ?? this.localize('comparePanel')
+      : '';
+    return html`<div part="base"><ol part="stages" aria-label=${name}>${renderedStages.map((entry) =>
+      this.renderStage(entry, comparisonName),
+    )}</ol>${limit}</div>`;
   }
 }
 

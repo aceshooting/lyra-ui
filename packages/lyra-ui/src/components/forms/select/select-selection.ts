@@ -563,6 +563,11 @@ export class SelectSelectionController {
     this.reflectSelected();
     this.bind.setOptions([...options]);
     this.reconcileActiveOption(previousActive, previousActiveRawIndex);
+    // An empty value is selected only while an option offers it.
+    if (this.selected.includes('')) {
+      this.syncFormValue();
+      this.updateValidity();
+    }
   }
 
   readonly onOptionChange = (e: Event): void => {

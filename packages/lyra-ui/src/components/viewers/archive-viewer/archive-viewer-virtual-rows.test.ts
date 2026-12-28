@@ -5,6 +5,7 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-archive-viewer.js';
 import type { LyraArchiveViewer } from '../../lr-archive-viewer.js';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { highlightSheetCount, buildZip, stubFetch, listingWithEntries } from '../../../../test/archive-viewer-fixtures.js';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 ignoreResizeObserverLoopErrors('mounts the archive listing in a virtual list');
@@ -401,6 +402,26 @@ describe('lr-archive-viewer part reachability through the embedded virtual list'
       expect(cleanupCalls).to.equal(1);
     } finally {
       restoreEmpty();
+    }
+  });
+
+  it('shows the entry kinds of a replaced catalog and lets go of the list when src is cleared', async () => {
+    const register = (word: string) => registerLyraLocale('x-zipk', { ...LYRA_DEFAULT_STRINGS, archiveViewerFile: word });
+    register('First');
+    const { el, vlistRoot, restore } = await listing();
+    try {
+      const kinds = () => [...vlistRoot.querySelectorAll('[part~="entry-kind"]')].map((kind) => kind.textContent);
+      el.locale = 'x-zipk';
+      await waitUntil(() => kinds().includes('First'));
+      register('Second');
+      el.requestUpdate();
+      await waitUntil(() => kinds().includes('Second'), 'the rows show the new word');
+      el.src = '';
+      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list') === null);
+      await el.updateComplete;
+      expect((el as unknown as { styledVirtualListRoot: ShadowRoot | null }).styledVirtualListRoot === null).to.equal(true);
+    } finally {
+      restore();
     }
   });
 

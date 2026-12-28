@@ -78,12 +78,13 @@ export const styles = css`
     white-space: nowrap;
   }
 
-  :where([part='row']:has([part='toggle'], [part='link'])) [part='label'] {
+  /* The row's own control lies under its label, so a click on the label text reaches it. */
+  :where([part='row']:has([part='toggle'], [part='link'])) :is([part='label'], .hint-anchor) {
     z-index: var(--lr-layer-content);
     pointer-events: none;
   }
 
-  [part='label'] ::slotted(*), [part='row'] [part='label']:where([data-tooltip]) {
+  [part='label'] ::slotted(*), .hint-panel {
     pointer-events: auto;
   }
 
@@ -92,7 +93,10 @@ export const styles = css`
     max-inline-size: 100%;
   }
   /* no-pressed-state: the label reveals a description on hover and focus without a press action. */
-  [part='label']:where([data-tooltip]):hover { text-decoration: underline dotted; }
+  [part='label']:where([data-tooltip]):hover,
+  :where([part='row']:has([part='toggle'], [part='link'])):hover .hint-anchor:has(.hint-panel:not([hidden])) [part='label'] {
+    text-decoration: underline dotted;
+  }
   [part='label']:focus-visible { ${focusRing} }
 
   .hint-anchor {
@@ -189,7 +193,8 @@ export const styles = css`
   [part='hint-trigger']:hover { background-color: var(--lr-color-neutral-fill-quiet); }
   [part='hint-trigger']:active { background-color: var(--lr-color-neutral-fill-normal); }
 
-  [part='empty'] {
+  [part='empty'],
+  [part='limit'] {
     margin: 0;
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);

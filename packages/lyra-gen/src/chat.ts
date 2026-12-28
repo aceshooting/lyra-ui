@@ -81,8 +81,8 @@ export type LyraGenChatAskResult = 'accepted' | 'duplicate' | 'disabled' | 'unkn
 const AUTHORIZED_SOURCE_PROPERTIES: ReadonlySet<string> = new Set(['sourceId', 'label', 'heading', 'status', 'href', 'disabled']);
 const SOURCE_DIRECTIVES = ['bindings', 'reads', 'liveReads', 'itemReads', 'computes'] as const;
 const identity = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
-/** Structural equality for plain JSON trees: identity first, then a short-circuiting walk. Key order
- * is significant, matching the serialized comparison it replaces. */
+/** Structural equality for plain JSON trees: identity first, then a short-circuiting walk.
+ * The order of keys, and so of attributes in the source, does not matter. */
 function sameTree(left: unknown, right: unknown): boolean {
   if (left === right) return true;
   if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) return false;
@@ -94,12 +94,8 @@ function sameTree(left: unknown, right: unknown): boolean {
     return true;
   }
   const a = Object.entries(left as Record<string, unknown>).filter(([, value]) => value !== undefined);
-  const b = Object.entries(right as Record<string, unknown>).filter(([, value]) => value !== undefined);
-  if (a.length !== b.length) return false;
-  for (let index = 0; index < a.length; index++) {
-    if (a[index]![0] !== b[index]![0] || !sameTree(a[index]![1], b[index]![1])) return false;
-  }
-  return true;
+  const b = new Map(Object.entries(right as Record<string, unknown>).filter(([, value]) => value !== undefined));
+  return a.length === b.size && a.every(([key, value]) => b.has(key) && sameTree(value, b.get(key)));
 }
 const issue = (code: string, message: string): LyraGenDiagnostic => ({ code, message, path: '', severity: 'error' });
 

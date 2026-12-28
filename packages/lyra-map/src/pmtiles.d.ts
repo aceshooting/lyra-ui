@@ -29,7 +29,7 @@ export interface PmtilesUrlOptions {
   readonly allowCrossOrigin?: boolean | undefined;
   /** Maximum accepted PMTiles URL length in UTF-16 code units. */
   readonly maxUrlLength?: number | undefined;
-  /** Maximum accepted tile zoom level (`0..30`). */
+  /** Maximum accepted tile zoom level (`0..30`); TileJSON responses offer no higher one. */
   readonly maxZoom?: number | undefined;
 }
 

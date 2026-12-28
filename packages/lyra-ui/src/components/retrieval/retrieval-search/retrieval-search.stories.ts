@@ -11,7 +11,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'The query bar for a retrieval/RAG surface: query text, an active-filter/scope chip row, a vector/keyword/hybrid mode selector, and loading/error/empty status feedback. Fully controlled and network-free -- it only emits `lr-search`; when the host settles a later search as empty, the localized zero-result heading is announced politely without replaying initial or reconnect content.',
+          'The query bar for a retrieval/RAG surface: query text, an active-filter/scope chip row, a vector/keyword/hybrid mode selector, and loading/error/empty status feedback. Network-free: the host runs the search from `lr-search` and stops it on `lr-cancel`; `lr-input`, `lr-mode-change` and `lr-filters-change` report edits. When the host settles a later search as empty, the localized zero-result heading is announced politely without replaying initial or reconnect content.',
       },
     },
   },

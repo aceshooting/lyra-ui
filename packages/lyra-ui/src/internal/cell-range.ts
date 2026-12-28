@@ -47,8 +47,8 @@ function parseCellRef(ref: string): { row: number; col: number } | null {
 
 /**
  * Parses an A1-notation cell or cell-range reference, tolerating an optional `Sheet name!` prefix
- * (quoted with single quotes when the name contains a space), `$` absolute markers, and lowercase
- * column letters. Whole-row (`3:7`) and whole-column (`A:A`) references are currently unsupported
+ * (quoted with single quotes when the name contains a space; a quote inside them is doubled), `$`
+ * absolute markers, and lowercase column letters. Whole-row (`3:7`) and whole-column (`A:A`) references are currently unsupported
  * and return `null` -- a bare `parseCellRef()` failure on either half of the range means neither
  * looks like a real single-cell reference.
  */
@@ -62,7 +62,7 @@ export function parseCellRange(input: string): ParsedCellRange | null {
   const bangIndex = rest.lastIndexOf('!');
   if (bangIndex !== -1) {
     const rawSheet = rest.slice(0, bangIndex).trim();
-    sheet = rawSheet.startsWith("'") && rawSheet.endsWith("'") ? rawSheet.slice(1, -1) : rawSheet;
+    sheet = rawSheet.startsWith("'") && rawSheet.endsWith("'") ? rawSheet.slice(1, -1).replace(/''/g, "'") : rawSheet;
     if (!sheet || sheet.length > MAX_SHEET_NAME_LENGTH) return null;
     rest = rest.slice(bangIndex + 1);
   }

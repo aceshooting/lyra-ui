@@ -7,7 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { bdi } from '../../../internal/bidi.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { isCrossRealmPlainRecord } from '../../../internal/object-guards.js';
 import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
@@ -138,7 +138,7 @@ export class LyraDescriptionList extends LyraElement {
   size: LyraSize = 'm';
 
   /** Icon library handed to every generated lead icon. Omit for the default library. */
-  @property({ attribute: 'icon-library' }) iconLibrary?: string;
+  @property({ attribute: 'icon-library', converter: optionalStringConverter }) iconLibrary?: string;
 
   private readonly slots = new SlotPresenceController(this);
   /** Whether the latest render produced a generated lead icon, whose registration may be deferred. */

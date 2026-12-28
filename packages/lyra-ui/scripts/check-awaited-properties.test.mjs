@@ -47,6 +47,10 @@ test('refuses to await or return an array of promises that nothing joins', () =>
   assert.deepEqual(lines("it('a', async () => {\n  await values.map((value) => fc.assert(q(value)));\n  await Promise.all(values.map((value) => fc.assert(q(value))));\n});"), [2]);
 });
 
+test('refuses an array of promises that a call only wraps', () => {
+  assert.deepEqual(lines("it('a', async () => {\n  await Promise.resolve([fc.assert(p)]);\n  await Promise.resolve(values.map((value) => fc.assert(q(value))));\n  await Promise.allSettled([fc.assert(p)]);\n});"), [2, 3]);
+});
+
 test('follows a stored runner and a helper passed by name', () => {
   assert.deepEqual(lines("const check = fc.assert;\nit('a', async () => {\n  check(p);\n  await check(p);\n});"), [3]);
   const helper = 'function holds(p) { return fc.assert(p); }\n';

@@ -917,3 +917,11 @@ describe('<lr-masonry>', () => {
     }
   }).timeout(20_000);
 });
+
+it('does not take the gap of a masonry around it', async () => {
+  const outer = await fixture<HTMLElement>(html`<lr-masonry gap="32px" columns="1" style="inline-size: 600px">
+    <lr-masonry class="inner" gap="" columns="2"><p>A</p><p>B</p></lr-masonry></lr-masonry>`);
+  const alone = await fixture<HTMLElement>(html`<lr-masonry gap="" columns="2" style="inline-size: 600px"><p>A</p><p>B</p></lr-masonry>`);
+  const gap = (el: Element) => getComputedStyle(el.shadowRoot!.querySelector('[part="base"]')!).columnGap;
+  expect(gap(outer.querySelector('.inner')!)).to.equal(gap(alone));
+});

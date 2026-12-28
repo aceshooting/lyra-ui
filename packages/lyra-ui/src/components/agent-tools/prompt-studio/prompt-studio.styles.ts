@@ -1,5 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart, forcedColorsSelectedOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css, type CSSResultGroup } from 'lit';
 import { wideContainerQuery, compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -111,6 +111,20 @@ export const styles: CSSResultGroup = [
     [part='message-actions'] { flex-direction: row; justify-self: end; }
     [part='remove-message'] { justify-self: end; }
   }
-  ${forcedColorsPart("[part='version'][aria-pressed='true']")}
+  ${forcedColorsPart("[part='version'][aria-pressed='true']:where(:not(:disabled))")}
+  ${forcedColorsInteractiveOutline("[part='version']:not(:disabled, [aria-pressed='true'])")}
+  ${forcedColorsSelectedOutline("[part='version'][aria-pressed='true']:not(:disabled)")}
+  @media (forced-colors: active) {
+    [part='version']:disabled {
+      background: Canvas;
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part='version'][aria-pressed='true']:disabled {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+  }
 `,
 ];

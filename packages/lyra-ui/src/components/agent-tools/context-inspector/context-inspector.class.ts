@@ -23,7 +23,7 @@ import { exportDecimalConverter, exportDelimiterConverter, exportLineEndingConve
 import { styles } from './context-inspector.styles.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_contextInspectorCopyLabel, LYRA_DEFAULT_contextInspectorEmpty, LYRA_DEFAULT_contextInspectorLabel, LYRA_DEFAULT_contextInspectorLimit, LYRA_DEFAULT_contextInspectorRedacted, LYRA_DEFAULT_contextInspectorSegmentTokens, LYRA_DEFAULT_contextInspectorTruncatedCount } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -237,7 +237,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
   @property({ converter: blankNumberConverter(0) }) total = 0;
 
   /** Accessible group name, and the embedded `<lr-context-meter>`'s own visible caption, e.g. "128K context window". */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Export format(s) offered by the embedded `<lr-export-button>` — a single id renders a plain button, more than one a format-choice menu. */
   @property({ attribute: false }) exportFormats: readonly LyraExportFormatOption[] = ['json'];
@@ -278,8 +278,8 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     return this.normalizedCache;
   }
 
-  /** Meter segments, copy text and export rows, rebuilt only when the normalized segments change. */
-  private derived?: { source: ContextInspectorSegment[]; meter: ContextMeterSegment[]; text: string; rows: Record<string, unknown>[] };
+  /** Meter segments, copy source and export rows, rebuilt only when the normalized segments change. */
+  private derived?: { source: ContextInspectorSegment[]; meter: ContextMeterSegment[]; copyText: () => string; rows: Record<string, unknown>[] };
 
   private get derivedViews(): NonNullable<typeof this.derived> {
     const source = this.normalizedSegments;
@@ -287,8 +287,8 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
       this.derived = {
         source,
         meter: source.map((s) => ({ label: s.label, value: s.tokens, ...(s.tone ? { tone: s.tone } : {}) })),
-        // Every segment's `label` + `text`, in order -- the `<lr-copy-button>`'s `value`.
-        text: source.map((s) => `${s.label}\n${s.text}`).join('\n\n'),
+        // Every segment's `label` + `text`, in order, joined only when somebody copies.
+        copyText: () => source.map((s) => `${s.label}\n${s.text}`).join('\n\n'),
         // One flat row per segment for `<lr-export-button>`; `redactions` is summarized as a count
         // so every export format (including CSV) stays well-formed.
         rows: source.map((s) => ({
@@ -408,7 +408,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
         <div part="toolbar">
           <lr-copy-button .strings=${this.strings}
             part="copy-button"
-            .value=${this.derivedViews.text}
+            .valueProvider=${this.derivedViews.copyText}
             aria-label=${this.localize('contextInspectorCopyLabel')}
             @lr-error=${this.stopGenericCopyError}
           ></lr-copy-button>

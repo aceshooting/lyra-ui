@@ -1,6 +1,6 @@
 ## `lr-time-zone-picker`
 
-Use the `start` and `end` slots for inline trigger adornments in both compact and searchable modes. Mark decorative icons `aria-hidden="true"`.
+Use the `start` and `end` slots for inline trigger adornments. Mark decorative icons `aria-hidden="true"`. A collapsed `trigger-display="compact"` trigger shows only `compact-icon`; `start`, `end` and the `limit` notice appear when it expands.
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`.

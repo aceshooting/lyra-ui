@@ -337,15 +337,16 @@ export class Chart3dEngineController {
       if (!current()) return;
       engine.setData(data, ++this.#revision);
       if (!current()) return;
-      if (this.#camera) engine.setCamera(this.#camera);
-      else engine.fit?.();
-      if (!current()) return;
       const resize = () => {
         if (!current()) return;
         const rect = container.getBoundingClientRect();
         mounted.resize(Math.max(1, rect.width), Math.max(1, rect.height));
       };
+      // The camera is fitted to the size of the drawing area.
       resize();
+      if (!current()) return;
+      if (this.#camera) engine.setCamera(this.#camera);
+      else engine.fit?.();
       if (!current()) return;
       // A context loss hides the engine box behind the fallback notice, so at restore it has no
       // layout size; measuring it then would shrink the drawing buffer to one pixel. The resize

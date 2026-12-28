@@ -338,7 +338,7 @@ const graphQueryFormValueAdapter: FormValueAdapter<GraphQuery> = {
  *   `detail: { queryId }`; the host removes the matching entry from `savedQueries`.
  * @event lr-invalid - Cancelable alias when the complete builder fails native validity; vetoing it
  *   also suppresses the native invalid default.
- * @csspart base - The outer wrapper around every section.
+ * @csspart base - The outer wrapper; its one child is `form-control`.
  * @csspart form-control - The inner form-control layout wrapper around label, fields, error and hint.
  * @cssprop --lr-form-control-height - Single-line field height; a start-placed label aligns to the first line of the builder.
  * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
@@ -371,7 +371,8 @@ const graphQueryFormValueAdapter: FormValueAdapter<GraphQuery> = {
  * @csspart end-input - The end-entity `<lr-input>`.
  * @csspart min-hops - The minimum-hops `<lr-select>`.
  * @csspart max-hops - The maximum-hops `<lr-select>`.
- * @csspart filter-group - One type-filter section (relationship or node type); rendered twice.
+ * @csspart filter-group - One type-filter section (relationship or node type). Absent while
+ *   the section has neither options nor selected types.
  * @csspart relationship-picker - The "add a relationship type" `<lr-select>`.
  * @csspart relationship-chips - The `<lr-chip-group>` listing currently active relationship types.
  * @csspart node-type-picker - The "add a node type" `<lr-select>`.
@@ -836,10 +837,11 @@ export class LyraGraphQueryBuilder extends FormAssociated(
   };
 
   private addRelationshipType(type: string): void {
-    if (!type || this.currentQuery.relationshipTypes.includes(type)) return;
+    const { relationshipTypes } = this.currentQuery;
+    if (!type || relationshipTypes.length >= MAX_TYPES || relationshipTypes.includes(type)) return;
     this.setValue({
       ...this.currentQuery,
-      relationshipTypes: [...this.currentQuery.relationshipTypes, type],
+      relationshipTypes: [...relationshipTypes, type],
     });
   }
   private removeRelationshipType(type: string): void {
@@ -851,10 +853,11 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     });
   }
   private addNodeType(type: string): void {
-    if (!type || this.currentQuery.nodeTypes.includes(type)) return;
+    const { nodeTypes } = this.currentQuery;
+    if (!type || nodeTypes.length >= MAX_TYPES || nodeTypes.includes(type)) return;
     this.setValue({
       ...this.currentQuery,
-      nodeTypes: [...this.currentQuery.nodeTypes, type],
+      nodeTypes: [...nodeTypes, type],
     });
   }
   private removeNodeType(type: string): void {
@@ -1217,7 +1220,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
           label=${pickerLabel}
           placeholder=${this.localize('select')}
           .value=${live('')}
-          ?disabled=${disabled}
+          ?disabled=${disabled || selected.length >= MAX_TYPES}
           @change=${onSelectChange}
         >${available.map((o) => html`<lr-option value=${o.value}>${o.label ?? o.value}</lr-option>`)}</lr-select>${selectedValues.size > 0
           ? html`<lr-chip-group .strings=${this.strings} part=${chipsPart} @lr-remove=${onRemove}>${repeat(

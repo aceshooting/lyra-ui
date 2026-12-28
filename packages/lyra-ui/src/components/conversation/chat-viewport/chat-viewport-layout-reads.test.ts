@@ -15,6 +15,17 @@ async function mount(): Promise<LyraChatViewport> {
 
 type Step = 'read' | 'style' | 'scroll' | 'render';
 
+/** Reports every box read of the given elements. The prototype is patched, which the component reads through. */
+function spyRects(elements: readonly Element[], onRead: () => void): () => void {
+  const native = Element.prototype.getBoundingClientRect;
+  const spied = new Set(elements);
+  Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+    if (spied.has(this)) onRead();
+    return native.call(this);
+  };
+  return () => { Element.prototype.getBoundingClientRect = native; };
+}
+
 /**
  * Records, in order, the component's geometry reads, its style writes on the scroller, its programmatic
  * scrolls, and the moment the jump button enters or leaves the shadow tree. A read after a write of
@@ -46,12 +57,7 @@ function traceLayout(el: LyraChatViewport, onRead = (): void => {}): { steps: St
   };
   for (const key of ['scrollTop', 'scrollHeight', 'clientHeight']) reads(scroll, key, Element.prototype);
   reads(content, 'offsetHeight', HTMLElement.prototype);
-  for (const target of [scroll, ...Array.from(el.children) as HTMLElement[]]) {
-    own(target, 'getBoundingClientRect', { value: () => {
-      add('read');
-      return Element.prototype.getBoundingClientRect.call(target);
-    } });
-  }
+  const stopRects = spyRects([scroll, ...el.children], () => add('read'));
   own(scroll, 'scrollTo', { value: (options: ScrollToOptions) => {
     add('scroll');
     Reflect.apply(Element.prototype.scrollTo, scroll, [options]);
@@ -63,7 +69,10 @@ function traceLayout(el: LyraChatViewport, onRead = (): void => {}): { steps: St
   } });
   return {
     steps,
-    stop: () => { for (const [target, key] of spied) Reflect.deleteProperty(target, key); },
+    stop: () => {
+      stopRects();
+      for (const [target, key] of spied) Reflect.deleteProperty(target, key);
+    },
   };
 }
 
@@ -194,12 +203,7 @@ it('skips host updates and reading-row walks while following a growing stream wi
     return origRequestUpdate(...args);
   }) as typeof el.requestUpdate;
   let childRectReads = 0;
-  const origRect = Element.prototype.getBoundingClientRect;
-  const children = new Set<Element>(Array.from(el.children));
-  Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
-    if (children.has(this)) childRectReads += 1;
-    return origRect.call(this);
-  };
+  const stopRects = spyRects([...el.children], () => { childRectReads += 1; });
   try {
     for (let frame = 1; frame <= 5; frame += 1) {
       growing.style.blockSize = `${40 + frame * 24}px`;
@@ -209,7 +213,7 @@ it('skips host updates and reading-row walks while following a growing stream wi
     expect(childRectReads, 'steady follow streaming at bottom does not walk message rows').to.equal(0);
   } finally {
     el.requestUpdate = origRequestUpdate;
-    Element.prototype.getBoundingClientRect = origRect;
+    stopRects();
   }
 });
 
@@ -227,13 +231,8 @@ it('reads all unread-divider geometry before writing the unread boundary attribu
   const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
   const order: Array<'read' | 'write'> = [];
 
-  const origTargetRect = target.getBoundingClientRect.bind(target);
-  const origPrevRect = previous.getBoundingClientRect.bind(previous);
-  const origContentRect = content.getBoundingClientRect.bind(content);
   const origInsertBefore = el.insertBefore.bind(el);
-  target.getBoundingClientRect = () => { order.push('read'); return origTargetRect(); };
-  previous.getBoundingClientRect = () => { order.push('read'); return origPrevRect(); };
-  content.getBoundingClientRect = () => { order.push('read'); return origContentRect(); };
+  const stopRects = spyRects([target, previous, content], () => order.push('read'));
   el.insertBefore = (<T extends Node>(node: T, child: Node | null): T => {
     if (node instanceof HTMLElement && node.hasAttribute('data-lr-chat-viewport-unread-boundary')) {
       order.push('write');
@@ -247,9 +246,7 @@ it('reads all unread-divider geometry before writing the unread boundary attribu
     expect(order.filter((step) => step === 'write').length).to.be.at.least(1);
     expect(order.lastIndexOf('read'), 'all unread-divider geometry reads precede boundary DOM mutation').to.be.lessThan(order.indexOf('write'));
   } finally {
-    Reflect.deleteProperty(target, 'getBoundingClientRect');
-    Reflect.deleteProperty(previous, 'getBoundingClientRect');
-    Reflect.deleteProperty(content, 'getBoundingClientRect');
+    stopRects();
     el.insertBefore = origInsertBefore;
   }
 });

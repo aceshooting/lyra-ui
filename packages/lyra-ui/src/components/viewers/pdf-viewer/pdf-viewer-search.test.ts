@@ -1356,6 +1356,23 @@ describe("search", () => {
     expect(internals.finder.highlights.get(2)!.some(({ id }) => id === 'page-two-999')).to.be.true;
   });
 
+  it('reserves the page mark budget for the active multi-node match', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    const container = document.createElement('div');
+    const span = document.createElement('span');
+    for (let index = 0; index < 101; index++) span.append('ca', 't');
+    container.append(span);
+    const internals = await mountSearchPage(el, container);
+    internals.searchState.matches = Array.from({ length: 101 }, (_, index) => ({
+      page: 1, start: index * 3, length: 3,
+    }));
+    internals.searchState.activeIndex = 0;
+    internals.finder.searchController.paintSearchMatches(1);
+    expect(container.querySelectorAll('mark[part~="search-match"]').length).to.equal(200);
+    const active = container.querySelectorAll('mark[part~="search-match-active"]');
+    expect([...active].map(mark => mark.textContent)).to.deep.equal(['ca', 't']);
+  });
+
   it('caps one cross-node search match at 200 marks and clears it without recursive normalize', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
     const container = document.createElement('div');
@@ -1446,6 +1463,36 @@ describe("search", () => {
       await twoFrames();
       expect(getPageTextCalls, "no active query -> locale change must not trigger a scan").to.equal(0);
     } finally {
+      restore();
+    }
+  });
+
+  it('does not navigate the old results while a replacement query reads a missing page', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    installFakeLoader(el, fakeDocument(2));
+    const restore = stubFetch();
+    const pending = deferred<string>();
+    let reads = 0;
+    try {
+      el.src = 'https://example.test/report.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      el.getPageText = async page => {
+        if (page === 1) return 'apple apple';
+        if (++reads === 1) throw new Error('page unavailable');
+        return pending.promise;
+      };
+      expect(await el.search('apple')).to.equal(2);
+      const changes: unknown[] = [];
+      el.addEventListener('lr-search-change', event => changes.push(event.detail));
+      const replacement = el.search('pear');
+      await waitUntil(() => reads === 2);
+      const step = el.searchNext();
+      pending.resolve('pear');
+      expect(await step).to.equal(false);
+      expect(await replacement).to.equal(1);
+      expect(changes).to.deep.equal([{ query: 'pear', matchCount: 1, matchCountExact: true, activeIndex: 0 }]);
+    } finally {
+      pending.resolve('');
       restore();
     }
   });

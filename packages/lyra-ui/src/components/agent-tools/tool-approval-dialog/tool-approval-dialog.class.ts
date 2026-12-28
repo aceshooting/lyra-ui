@@ -14,6 +14,7 @@ import { ModalSurfaceController } from '../../../internal/modal-surface-controll
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraButton } from '../../forms/button/button.class.js';
@@ -40,6 +41,7 @@ import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warnin
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
+import { sameProposal, type ApprovalProposal } from '../../../internal/approval-args.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_approve, LYRA_DEFAULT_deny, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading, LYRA_DEFAULT_toolTimelineLoadError } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -278,12 +280,19 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   private _open = false;
   private _pendingAction: ToolApprovalDialogPending = null;
 
+  /** The proposal the rendered buttons ask about. */
+  private shownProposal?: ApprovalProposal;
+  /** Counts replaced proposals. Each gets new buttons, so a press begun on the old ones ends nowhere. */
+  private proposalRevision = 0;
+  private restartFocus = false;
+
   private readonly approval = new ApprovalRequestController<ApprovalAction>(this, {
     tag: 'tool-approval-dialog',
     pending: () => this.pendingAction,
     setPending: action => { this.pendingAction = action; },
-    canRequest: () => !this.disabled,
+    canRequest: () => this.open && !this.disabled,
     stillOpen: () => this.open,
+    unchanged: () => this.proposalUnchanged,
     onDecide: action => this.close(action),
   });
 
@@ -409,6 +418,14 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     });
   }
 
+  private get proposal(): ApprovalProposal {
+    return { identity: [this.proposalKey, this.toolName], args: this.args };
+  }
+
+  private get proposalUnchanged(): boolean {
+    return this.shownProposal !== undefined && sameProposal(this.shownProposal, this.proposal);
+  }
+
   private resetProposalState(): void {
     this.editing = false;
     this.draftText = '';
@@ -444,6 +461,10 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
       }
     }
     const proposalChanged = changed.has('proposalKey') || changed.has('toolName') || changed.has('args');
+    if (this.hasUpdated && proposalChanged && !this.proposalUnchanged) {
+      this.proposalRevision += 1;
+      this.restartFocus = this.open && /^(?:approve|deny|edit)-button$/.test(shadowFocusTarget(this)?.getAttribute('part') ?? '');
+    }
     if (this.hasUpdated && proposalChanged && !(changed.has('open') && this.open)) {
       this.resetProposalState();
     }
@@ -464,6 +485,9 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.shownProposal = this.proposal;
+    const restartFocus = this.restartFocus;
+    this.restartFocus = false;
     this.shownArguments.sync(this.args, this.open);
     if (this.open) {
       this.modalSurface.show();
@@ -478,6 +502,11 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
         // focus yet. (A Deny that has never rendered queues the call itself.)
         if (deny.hasUpdated && shadowFocusTarget(this) !== deny) void this.focusDenyOnceEnabled(deny);
       }
+      return;
+    }
+    if (restartFocus && this.open) {
+      const deny = this.shadowRoot?.querySelector<LyraButton>('[part="deny-button"]');
+      if (deny) void this.focusDenyOnceEnabled(deny);
       return;
     }
     if (changed.has('editing')) {
@@ -642,6 +671,8 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     let args = this.args;
     this.approval.request('approve', waitUntil => this.emitApproveRequest({args, waitUntil}), () => {
       if (!this.editing) return !this.shownArguments.blocked(args);
+      // The next update discards the draft.
+      if (this.readonly) return false;
       try { args = JSON.parse(this.draftText); return true; }
       catch { return false; }
     });
@@ -710,7 +741,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
         </div>
         <div part="footer">
           <slot name="footer"></slot>
-          ${renderDenyAction({
+          ${keyed(this.proposalRevision, html`${renderDenyAction({
             label: this.localize('deny'), loading: this.pendingAction === 'deny',
             disabled: this.disabled || this.pendingAction === 'approve', strings: this.strings, onClick: this.onDeny,
           })}
@@ -730,7 +761,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
             disabled: this.disabled || hasError || this.pendingAction === 'deny'
               || (!this.editing && this.shownArguments.blocked(this.args)), variant: 'brand',
             strings: this.strings, onClick: this.onApprove,
-          })}
+          })}`)}
         </div>
         ${this.nativeModal.renderHelperSlot()}
       </div>

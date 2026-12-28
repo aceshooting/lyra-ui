@@ -20,6 +20,10 @@ export const CHOROPLETH_LOG_INTERPOLATION_BASE = 0.25;
  * count is already bounded, so this remains a bounded amount of inline gradient data. */
 const CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL = 8;
 
+/** Data distance over which the logarithmic curve covers half of its way to the next color. Samples
+ * are no further apart, since on a wide interval almost the whole change lies at its low end. */
+const CHOROPLETH_LOG_HALF_DISTANCE = Math.log(0.5) / Math.log(CHOROPLETH_LOG_INTERPOLATION_BASE);
+
 /** MapLibre's exponential interpolation factor, kept in lockstep with the expression emitted for
  * a logarithmic choropleth. */
 function choroplethLogInterpolationFactor(input: number, lower: number, upper: number): number {
@@ -74,10 +78,12 @@ export function choroplethLegendGradientImage(
       continue;
     }
     for (let sample = 1; sample <= CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL; sample += 1) {
-      const intervalProgress = sample / CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL;
+      const last = sample === CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL;
+      const intervalProgress = last ? 1
+        : Math.min(sample / CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL, sample * CHOROPLETH_LOG_HALF_DISTANCE / (upper[0] - lower[0]));
       const input = finiteInterpolate(lower[0], upper[0], intervalProgress);
       const position = finiteRatio(input, lo[0], hi[0]) * 100;
-      if (sample === CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL) {
+      if (last) {
         image.push(`${upper[1]} ${compactGradientPercent(position)}%`);
         continue;
       }

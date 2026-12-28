@@ -12,8 +12,7 @@ The `--lr-diff-view-copy-hover-bg`, `--lr-diff-view-copy-hover-color`, `--lr-dif
 `--lr-diff-view-highlight-action-hover-color`, `--lr-diff-view-highlight-action-active-bg` and
 `--lr-diff-view-highlight-action-active-color` tokens style its two actions.
 
-A real two-string line diff (a classic longest-common-subsequence dynamic program, not a Myers
-implementation), rendered as interleaved unified-diff output — not diff-flavored syntax highlighting
+A real two-string line diff (Myers' algorithm in linear space), rendered as interleaved unified-diff output — not diff-flavored syntax highlighting
 over an already-formatted string (`<lr-code-block>`'s `language="diff"` only lexically colors a
 string the consumer already unified-diffed; it has no two-string-compare entry point of its own).
 First-party invention (no Web Awesome equivalent).
@@ -126,11 +125,12 @@ retires an older pending outcome, so stale writes cannot confirm or fail a hidde
 marker — plus `data-match`/`data-active-match` while a search result covers it, and
 `data-highlight` (the resolved tone, default `accent`) with `data-active-highlight` while a
 `highlights` entry covers it; an added or removed line wraps its text in `<ins>`/`<del>` so assistive
-technology exposes the change), `line-highlight-action` (the focusable button a resolved
+technology exposes the change), `inline-add` / `inline-remove` (the words that a changed line adds or loses), `line-highlight-action` (the focusable button a resolved
 `highlights` entry adds to the line it first covers; emits `lr-highlight-activate`), `copy-button`
 (the copy affordance, only rendered while `copyable`; it stays pinned at the top while the view
 scrolls), `limit` (the localized input/render-limit fallback or syntax-highlighting ceiling
-notice), `side` (one column in `layout="split"`, `data-side="old"|"new"`), `anchor-live-region`
+notice), `side` (one column in `layout="split"`, `data-side="old"|"new"`; while only the lines near the visible area are
+mounted, one cell of a row, a named group instead of a region), `anchor-live-region`
 (an aria-hidden, non-live shadow mirror of the latest anchor-jump message; the spoken copy is
 appended to the shared document-level polite sink only while the viewer and its composed ancestors
 are exposed to the accessibility tree).
@@ -183,7 +183,7 @@ consumer can compute or unit-test the same alignment without instantiating the e
 - An empty document contains zero logical lines. A genuine trailing newline is still represented,
   so empty/one-sided diffs and copied unified text do not gain a phantom blank operation.
 - the identical leading and trailing lines are matched directly; alignment of the lines between
-  them uses Hirschberg longest-common-subsequence matching: O(k·l) time with linear working
+  them uses Myers' algorithm: O((k+l)·d) time for `d` differing lines, with linear working
   memory. The 5,000-line per-side default, aggregate character ceiling, and a comparison-work
   ceiling on those changed lines bound pathological inputs, so two long files that differ in a few
   lines still diff; `Infinity` opts out of only the first of those limits.

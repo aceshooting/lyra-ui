@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -156,7 +156,7 @@ export class LyraHistogram extends LyraChart {
 
   /** Dataset label used for the legend, tooltip, table, and summary. Omitted uses the localized
    *  frequency name; an explicit empty string leaves the series unnamed. */
-  @property({ attribute: 'series-label' }) seriesLabel: string | undefined;
+  @property({ attribute: 'series-label', converter: optionalStringConverter }) seriesLabel: string | undefined;
 
   /** Exact bounded distribution, normally from prepareLyraHistogram. Property-only; null keeps
    * the raw rolling-window route. At most 1,000 bins; maxRecords must admit every bin. A bounded
@@ -368,12 +368,7 @@ export class LyraHistogram extends LyraChart {
   }
 
   readonly #onBuiltinLegendRequest = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
-    forwardHistogramLegendRequest(event, {
-      isConnected: this.isConnected,
-      hiddenDatasets: this.hiddenDatasets,
-      datasets: this.datasets,
-      datasetKeys: this.datasetKeys,
-      hiddenDatasetKeys: this.hiddenDatasetKeys,
+    forwardHistogramLegendRequest(event, this, {
       proposal: detail => this.datasetVisibilityProposal(detail),
       emit: detail => this.emit('lr-legend-visibility-change-request', detail, { cancelable: true }),
       active: () => !this.usesChartJs,

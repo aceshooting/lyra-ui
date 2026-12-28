@@ -41,8 +41,8 @@ the source is loading and being sanitized. Build error UI from `lr-include-error
 - `mode: 'cors' | 'no-cors' | 'same-origin' = 'same-origin'` (reflected) — forwarded to
   `fetch(url, { mode })`. Defaults to `same-origin` (not the upstream components' `cors`) so
   cross-origin fetching is opt-in; an invalid value is normalized back to `same-origin` rather than
-  letting `fetch()` throw. `no-cors` is accepted for enum completeness but always yields an opaque
-  response (`status` `0`, unreadable body) — a Fetch API limitation, not a bug here.
+  letting `fetch()` throw. `no-cors` loads same-origin content; a cross-origin response is opaque
+  (`status` `0`, unreadable body) and fails.
 - `withoutFragment: boolean = false` (attribute `without-fragment`) — includes the whole sanitized
   remote document and ignores the hash in `src`; no effect on a same-page `#id` source. Sanitization
   is unchanged.
@@ -73,8 +73,9 @@ against the new fragment rather than leaving results from the previous content.
   use status `0`; `'http'` normally carries the response code, but an opaque `mode="no-cors"`
   response is also classified as `'http'` with status `0`.
 - `lr-error` — the same failure under a second name, carrying the **identical detail object** and
-  always fired alongside `lr-include-error`, never instead of it. The two upstreams disagree on the
-  spelling — Web Awesome's is `wa-include-error`, Shoelace's is `sl-error` — so both are supported
+  fired right after `lr-include-error`, never instead of it. It is left out only when a listener of
+  `lr-include-error` removes the element or starts another load, for example with a new `src`. The two
+  upstreams disagree on the spelling — Web Awesome's is `wa-include-error`, Shoelace's is `sl-error` — so both are supported
   and **neither is deprecated**; listen to whichever one your migration produced. `lr-error` is
   also the name every other Lyra component uses for a load failure, so a generic page-level
   listener catches this one too. Listening to both names on the same element runs your handler
@@ -84,7 +85,7 @@ against the new fragment rather than leaving results from the previous content.
 - `lr-anchor-result` — `detail: { found: boolean }` — fired after an `anchor` assignment or
   `scrollToAnchor()` call is applied.
 - `lr-text-select` — `detail: TextSelectDetail` (`{ text: string; anchor: LyraAnchor | null; rects:
-DOMRect[] }`) — fired after a selection ends inside the included content.
+readonly TextSelectRect[] }`) — fired after a selection ends inside the included content.
 
 `lr-highlight-activate` is not part of this component's event contract: included-text highlights
 are passive and cannot be activated.

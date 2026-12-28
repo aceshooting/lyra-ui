@@ -241,6 +241,21 @@ it('beginDrop separates synchronously available files from top-level directory e
   expect(stateChanges.at(-1)).to.equal('default');
 });
 
+it('beginDrop leaves out a folder with a size when there are more files than file items', () => {
+  const controller = new DropSessionController(controllerHost(), {
+    isDisabled: () => false,
+    previewRejects: () => false,
+    onStateChange: () => {},
+  });
+  const names = (files: File[]): string[] | undefined => controller.beginDrop(fakeDragEvent({
+    files: files as unknown as FileList,
+    items: [{ kind: 'file', webkitGetAsEntry: () => ({ isDirectory: true, name: 'photos' }) }],
+  } as unknown as DataTransfer).event)?.files.map((file) => file.name);
+  const folder = new File(['x'.repeat(4096)], 'photos');
+  expect(names([new File(['x'], 'a.txt', { type: 'text/plain' }), folder])).to.deep.equal(['a.txt']);
+  expect(names([new File(['x'], 'photos', { type: 'text/plain' }), new File(['x'], 'b')]), 'typed or other name').to.deep.equal(['photos', 'b']);
+});
+
 it('beginDrop ignores values that are not real Files in dataTransfer.files', () => {
   const controller = new DropSessionController(controllerHost(), {
     isDisabled: () => false,
@@ -607,4 +622,28 @@ it('suppresses disabled dragover with dropEffect none and claims drops so enclos
   expect(inner.beginDrop(drop.event)).to.equal(undefined);
   expect(dropTransfer.dropEffect).to.equal('none');
   expect(outer.beginDrop(drop.event), 'claimed disabled drop does not fall through to enclosing zone').to.equal(undefined);
+});
+
+it('beginDrop leaves out the file of a folder, not a loose file of the same name', () => {
+  const folder = { isDirectory: true, name: 'folder' };
+  const directoryItem = { kind: 'file', webkitGetAsEntry: () => folder };
+  const looseItem = { kind: 'file', webkitGetAsEntry: () => null };
+  const loose = new File(['report'], 'folder');
+  const empty = new File([], 'folder');
+  // A folder has a size on some systems.
+  const sized = new File(['4096'], 'folder');
+  for (const [files, items, kept] of [
+    [[empty, loose], [directoryItem, looseItem], loose],
+    [[loose, empty], [looseItem, directoryItem], loose],
+    [[sized, loose], [directoryItem, looseItem], loose],
+    [[loose, empty], [directoryItem], loose],
+    [[loose], [directoryItem, looseItem], loose],
+  ] as const) {
+    const controller = new DropSessionController(controllerHost(), {
+      isDisabled: () => false, previewRejects: () => false, onStateChange: () => {},
+    });
+    const result = controller.beginDrop(fakeDragEvent({ files, items } as unknown as DataTransfer).event)!;
+    expect(result.files.length === 1 && result.files[0] === kept).to.equal(true);
+    expect(result.folders.length).to.equal(1);
+  }
 });

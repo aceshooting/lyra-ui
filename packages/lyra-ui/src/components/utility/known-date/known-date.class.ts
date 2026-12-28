@@ -6,7 +6,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import {
@@ -362,11 +362,11 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
    *  as `aria-label` on the `part="fieldset"` element, which owns the role -- not just the host. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Visible + accessible day label. Omission or attribute removal localizes the default; supplied empty text stays empty. */
-  @property({ attribute: 'day-label' }) dayLabel?: string;
+  @property({ attribute: 'day-label', converter: optionalStringConverter }) dayLabel?: string;
   /** Visible + accessible month label. Omission or attribute removal localizes the default; supplied empty text stays empty. */
-  @property({ attribute: 'month-label' }) monthLabel?: string;
+  @property({ attribute: 'month-label', converter: optionalStringConverter }) monthLabel?: string;
   /** Visible + accessible year label. Omission or attribute removal localizes the default; supplied empty text stays empty. */
-  @property({ attribute: 'year-label' }) yearLabel?: string;
+  @property({ attribute: 'year-label', converter: optionalStringConverter }) yearLabel?: string;
 
   private _parts: Readonly<LyraKnownDateParts> = EMPTY_PARTS;
   private partsSource?: LyraKnownDateParts;
@@ -528,7 +528,8 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     } finally {
       this.reflectingReadonly = false;
     }
-    this.updateValidity();
+    // From the first render on, requestUpdate() does this.
+    if (!this.renderRoot) this.updateValidity();
     this.requestUpdate('readonly', old);
   }
 
@@ -693,7 +694,8 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
       2,
       '0'
     )}`;
-    return parseISO(iso) ? iso : '';
+    // Strict: a part such as ' 2026' keeps its text and is bad input, never part of the value.
+    return this.parseStrictISO(iso) ? iso : '';
   }
 
   /** Recomputes the composite value from the three field texts and pushes it through the base
@@ -748,6 +750,11 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     const targetIndex = order.indexOf(field) + delta;
     if (targetIndex < 0 || targetIndex >= order.length) return;
     this.fieldInputElement(order[targetIndex]!)?.focus();
+  }
+
+  // Date constraints read the host directly. Keep min, max and readonly in one update.
+  protected override get validityFollowsRender(): boolean {
+    return false;
   }
 
   protected override updateValidity(): void {
@@ -966,7 +973,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     // The input/lr-input listeners above run first: advance only when they left the component
     // connected and enabled, this field holding the typed digits, and focus where it was.
     if (field !== 'year' && digits.length === maxLength && this.isConnected && !isLiveDisabled(this) &&
-        !this.readonly && input.value === digits && (!hadFocus || shadowFocusTarget(this) === input))
+        !this.readonly && input.value === digits && this.textFor(field) === digits && (!hadFocus || shadowFocusTarget(this) === input))
       this.focusAdjacentField(field, 1);
   };
 

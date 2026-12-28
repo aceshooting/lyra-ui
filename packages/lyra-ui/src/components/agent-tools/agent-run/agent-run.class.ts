@@ -7,6 +7,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
+import { SlotTextObserver } from '../../../internal/slot-text-observer.js';
 import { containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
@@ -24,6 +25,7 @@ import type { AgentRun, AgentStatusKind, AgentStep, CancelEventDetail, RetryEven
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
 import type { TaskItem, TaskStatus } from '../task-list/task-list.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { styles } from './agent-run.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
@@ -372,6 +374,13 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     this.hasBodySlot = this.computeHasBodySlot();
   }
 
+  constructor() {
+    super();
+    new SlotTextObserver(
+      this, ['header', 'summary', 'actions', 'tasks', 'tools', 'reasoning', 'output'], () => this.syncSlotPresence(),
+    );
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => {
@@ -447,12 +456,12 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   }
 
   private announceStatus(kind: AgentStatusKind): void {
-    const region = this.liveRegion;
-    if (!region) return;
-    region.mode = kind === 'error' || kind === 'waiting-input' || kind === 'waiting-approval' ? 'assertive' : 'polite';
-    region.announce(this.localize('agentRunStatusAnnounce', undefined, { status: this.statusLabel(kind) }), {
-      force: true,
-    });
+    announceVia(
+      this.liveRegion,
+      this.loadAnnouncements,
+      this.localize('agentRunStatusAnnounce', undefined, { status: this.statusLabel(kind) }),
+      kind === 'error' || kind === 'waiting-input' || kind === 'waiting-approval' ? 'assertive' : 'polite',
+    );
   }
 
   private statusLabel(kind: AgentStatusKind): string {

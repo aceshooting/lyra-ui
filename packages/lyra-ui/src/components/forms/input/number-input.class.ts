@@ -268,7 +268,7 @@ export class LyraNumberInput extends LyraInputShared {
   /** Requests a numeric virtual keyboard unless the consumer chooses `decimal`. */
   @property({ attribute: 'inputmode', converter: declaredDefaultConverter('numeric') }) override inputMode = 'numeric';
   /** Native step-grid default. */
-  @property() override step: number | 'any' | undefined = 1;
+  @property({ useDefault: true }) override step: number | 'any' | undefined = 1;
   /** Restores the browser's built-in spin buttons. Defaults to `false` so the component's own
    *  steppers are not shown alongside native spin buttons; combine with `without-steppers` for a
    *  plain native `<input type="number">`. */
@@ -351,6 +351,15 @@ export class LyraNumberInput extends LyraInputShared {
     const value = parsed ?? '';
     this.pendingTextEdit = { text, value, unparsed: parsed === null };
     return value;
+  }
+
+  /** @internal Retain the parse result of an unchanged draft across locale changes. */
+  protected override valueFromNativeChange(text: string): string {
+    if (this.textEntry && text === this.draftText) {
+      this.pendingTextEdit = { text, value: this.value, unparsed: this.draftUnparsed };
+      return this.value;
+    }
+    return super.valueFromNativeChange(text);
   }
 
   /** A localized field edits text, so a detached `type="number"` input keeps the platform's own

@@ -82,8 +82,9 @@ export class HierarchySourceRuntimeGate {
   ) {}
 
   private loading?: Promise<unknown>;
+  private loadError?: unknown;
   /** What the host wants the runtime for now; it can change while the runtime loads. */
-  private demand?: { readonly bound: () => boolean; readonly failed?: () => void };
+  private demand?: { readonly bound: () => boolean; readonly failed?: (error: unknown) => void };
 
   /** The runtime once any request has loaded it. */
   get runtime(): HierarchySourceRuntime | undefined {
@@ -93,7 +94,7 @@ export class HierarchySourceRuntimeGate {
   /** Starts one load for a host whose source mode needs the runtime; a settled load clears itself.
    *  The latest request decides at that moment: the host renders when its `bound()` holds, and
    *  `failed` runs when the runtime could not be loaded while it does. */
-  request(bound: () => boolean, failed?: () => void): void {
+  request(bound: () => boolean, failed?: (error: unknown) => void): void {
     if (this.loaded || isUndecided(this.host)) return;
     this.demand = { bound, failed };
     if (this.loading) return;
@@ -103,7 +104,7 @@ export class HierarchySourceRuntimeGate {
       if (this.loading === load) this.loading = undefined;
       const { demand } = this;
       this.demand = undefined;
-      if (!this.loaded && this.host.isConnected && demand?.bound()) demand.failed?.();
+      if (!this.loaded && this.host.isConnected && demand?.bound()) demand.failed?.(this.loadError);
     });
   }
 
@@ -148,6 +149,7 @@ export class HierarchySourceRuntimeGate {
       if (scopeOf(root)) await registerForRoot(root, [tag('virtual-list')], this.registerElements);
       runtime = await loadHierarchySourceRuntime(scopeOf(root) ? undefined : this.registerElements);
     } catch (error) {
+      this.loadError = error;
       if (DEV_DIAGNOSTICS) devWarn(`Lyra: the source runtime for <${(host as Partial<Element>).localName ?? 'host'}> could not be loaded; the next request retries it. ${String(error)}`);
       return undefined;
     }
@@ -199,7 +201,7 @@ export interface HierarchySourceHostOptions<TValue, TSource = LyraHierarchySourc
   /** Runs when the runtime could not be loaded for the current source, so the host can announce it;
    *  {@link HierarchySourceHostController.loadNotice} shows it. The host's own updates start no
    *  further attempt: `sync(true)`, a new source or a reconnection does. */
-  readonly loadFailed?: () => void;
+  readonly loadFailed?: (error: unknown) => void;
 }
 
 export interface HierarchySourceInvalidationOptions {
@@ -330,9 +332,9 @@ export class HierarchySourceHostController<TValue, TSource = LyraHierarchySource
   #requestRuntime(source: TSource, force: boolean): void {
     if (!force && this.#failedSource === source) return;
     this.#failedSource = undefined;
-    this.gate.request(() => this.options.source() !== undefined, () => {
+    this.gate.request(() => this.options.source() !== undefined, (error) => {
       this.#failedSource = this.#noticeSource = this.options.source();
-      this.options.loadFailed?.();
+      this.options.loadFailed?.(error);
       this.#repaint();
     });
   }

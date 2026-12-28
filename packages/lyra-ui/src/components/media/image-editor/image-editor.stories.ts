@@ -46,7 +46,8 @@ export const PhotoPanel: StoryObj = {
   render: () => html`${until(createPhotoCopies().then(({ original }) => {
     let editor: LyraImageEditor | undefined;
     let resetButton: HTMLButtonElement | undefined;
-    return html`<label><input type="checkbox" checked @change=${(event: Event) => {
+    let cropToggle: HTMLInputElement | undefined;
+    return html`<label><input type="checkbox" checked ${ref(node => { cropToggle = node as HTMLInputElement | undefined; })} @change=${(event: Event) => {
       if (editor) editor.cropBox = (event.currentTarget as HTMLInputElement).checked;
     }}> Show crop handles</label>
     <button type="button" ${ref(node => { resetButton = node as HTMLButtonElement | undefined; })}
@@ -59,7 +60,10 @@ export const PhotoPanel: StoryObj = {
       }
     })}
       src=${original} alt="Mountain river" size="s" comparison="split" crop-box
-      @lr-change=${() => { if (resetButton && editor) resetButton.disabled = !editor.hasEdits(); }}
+      @lr-change=${() => {
+        if (resetButton && editor) resetButton.disabled = !editor.hasEdits();
+        if (cropToggle && editor) cropToggle.checked = editor.cropBox;
+      }}
       preview-max-edge="1800" without-builtin-presets
       .cropRatios=${['original', 'free', [4, 5], [3, 2], [1, 1]]}
       .presets=${[{ name: 'Silver', adjustments: { saturation: -100, contrast: 10 } }]}

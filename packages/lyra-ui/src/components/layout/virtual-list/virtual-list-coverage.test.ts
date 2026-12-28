@@ -272,6 +272,28 @@ describe('lr-virtual-list coverage', () => {
     expect(emptyGrid.renderedRows.length).to.equal(0);
   });
 
+  it('forgets the old key position when an indexed source returns after the active key was cleared', async () => {
+    const keys = ['a', 'b'];
+    const source = {
+      count: 2, itemAt: (i: number) => keys[i], keyAt: (i: number) => keys[i]!,
+      indexOfKey: (key: string | number) => keys.indexOf(String(key)),
+    };
+    const el = await fixture<LyraVirtualList>(html`
+      <lr-virtual-list row-height="40" active-item-id="a" .source=${source} .renderItem=${renderText}></lr-virtual-list>
+    `);
+    const current = () => el.shadowRoot!.querySelector('[aria-current="true"]')?.getAttribute('data-row-index');
+    await waitUntil(() => current() === '0');
+    el.activeItemId = '';
+    el.source = ['other'];
+    await el.updateComplete;
+    expect(current()).to.equal(undefined);
+    keys.reverse();
+    el.source = source;
+    el.activeItemId = 'a';
+    await el.updateComplete;
+    expect(current()).to.equal('1');
+  });
+
   it('handles non-primitive keys, empty-string activeItemId, and disconnect during lr-load-more', async () => {
     const el = await fixture<LyraVirtualList>(html`
       <lr-virtual-list row-height="auto" style="--lr-virtual-list-height:160px"

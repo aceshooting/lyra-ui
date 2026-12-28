@@ -127,28 +127,33 @@ export class LiveDataController {
   }
   setContext(context: DashboardQueryContext): void {
     if (this.disposed) return;
-    this.invalidate();
     this.context = Object.freeze({ ...context });
     this.activeQuery = undefined;
-    this.commit({ status: 'idle', stale: true });
+    this.replace({ status: 'idle', stale: true });
   }
-  private invalidate(): void {
-    this.generation++;
-    this.active?.abort();
+  /** Ends the running request. Returns whether its abort listeners started nothing newer. */
+  private invalidate(): boolean {
+    const generation = ++this.generation;
+    const replaced = this.active;
     this.active = undefined;
+    replaced?.abort();
+    return this.generation === generation;
+  }
+  /** Drops the data shown so far before anything can read it again, then reports `snapshot`. */
+  private replace(snapshot: DashboardDataSnapshot): void {
+    this.current = Object.freeze(snapshot);
+    this.exposed = undefined;
+    if (this.invalidate()) this.commit(snapshot);
   }
   cancel(): void {
-    this.invalidate();
-    if (!this.disposed) this.commit({ ...this.current, status: 'cancelled', stale: true });
+    if (this.invalidate()) this.commit({ ...this.current, status: 'cancelled', stale: true });
   }
   revoke(): void {
-    if (this.disposed) return;
-    this.invalidate();
-    this.commit({ status: 'denied', stale: true, error: 'access-denied' });
+    if (!this.disposed) this.replace({ status: 'denied', stale: true, error: 'access-denied' });
   }
   async refresh(query: string, parameters: JsonObject = {}): Promise<DashboardDataSnapshot> {
     if (this.disposed) throw new Error('Controller disposed');
-    this.invalidate();
+    if (!this.invalidate()) return this.snapshot;
     const generation = this.generation;
     this.commit({ ...this.current, status: 'cancelled', stale: true });
     if (this.disposed || this.generation !== generation) return this.snapshot;
@@ -190,8 +195,8 @@ export class LiveDataController {
     return this.snapshot;
   }
   dispose(): void {
-    this.invalidate();
     this.disposed = true;
+    this.invalidate();
     this.current = { status: 'idle', stale: true };
     this.exposed = undefined;
     this.listeners.clear();
@@ -215,7 +220,7 @@ export type DashboardOverflowPolicy = 'reject' | 'drop-oldest' | 'drop-newest';
 export interface DashboardQueueOptions { readonly maxItems: number; readonly maxBytes: number; readonly batchSize: number; readonly overflow: DashboardOverflowPolicy }
 /** Pull-based batches provide backpressure without starting timers or retaining consumer callbacks. */
 export class DashboardDataQueue<T extends JsonValue> {
-  private items: { value: T; bytes: number }[] = [];
+  private items: ({ value: T; bytes: number } | undefined)[] = [];
   private head = 0;
   private retainedBytes = 0;
   private droppedCount = 0;
@@ -226,6 +231,13 @@ export class DashboardDataQueue<T extends JsonValue> {
     this.options = { ...options };
   }
   get metrics(): { readonly items: number; readonly bytes: number; readonly dropped: number } { return { items: this.items.length - this.head, bytes: this.retainedBytes, dropped: this.droppedCount }; }
+  /** Takes the oldest item out, so the queue no longer refers to it. */
+  private shift(): { value: T; bytes: number } {
+    const item = this.items[this.head]!;
+    this.items[this.head++] = undefined;
+    this.retainedBytes -= item.bytes;
+    return item;
+  }
   private compact(): void {
     if (this.head >= 64 && this.head * 2 >= this.items.length) {
       this.items = this.items.slice(this.head);
@@ -242,7 +254,7 @@ export class DashboardDataQueue<T extends JsonValue> {
     const { value: snapshot, bytes } = admitted;
     const full = () => (this.items.length - this.head) >= this.options.maxItems || this.retainedBytes + bytes > this.options.maxBytes;
     if (full() && this.options.overflow !== 'drop-oldest') { this.droppedCount++; return false; }
-    while (full()) { const dropped = this.items[this.head++]!; this.retainedBytes -= dropped.bytes; this.droppedCount++; }
+    while (full()) { this.shift(); this.droppedCount++; }
     this.items.push({ value: snapshot, bytes });
     this.retainedBytes += bytes;
     this.compact();
@@ -252,11 +264,7 @@ export class DashboardDataQueue<T extends JsonValue> {
     const count = Math.min(this.items.length - this.head, this.options.batchSize);
     if (count === 0) return [];
     const batch: T[] = new Array(count);
-    for (let index = 0; index < count; index++) {
-      const item = this.items[this.head++]!;
-      this.retainedBytes -= item.bytes;
-      batch[index] = item.value;
-    }
+    for (let index = 0; index < count; index++) batch[index] = this.shift().value;
     this.compact();
     return batch;
   }

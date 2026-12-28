@@ -66,8 +66,8 @@ Conversations are private data: protect the directory and its backups.
 
 ## Bring-your-own-key instead
 
-To let each visitor use their own key without this server, set `mode="browser"` in `index.html` and
-see the browser starter (`npx lyra-live init --mode browser`). Keys then live in the visitor's
+To let each visitor use their own key without this server, set `mode="browser"` and
+`anthropic-version="2023-06-01"` on `<lr-live-chat>` in `index.html`, remove `endpoint`, and see the browser starter (`npx lyra-live init --mode browser`). Keys then live in the visitor's
 browser storage and requests go straight from the page to the provider.
 
 ## Production

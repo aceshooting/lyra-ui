@@ -59,10 +59,7 @@ export class ComboboxListbox {
   readonly popup = new PopupController({
     host: this.host,
     popup: () => this.#panel,
-    emit: (name, cancelable) => {
-      if (name === 'lr-after-show' || name === 'lr-after-hide') this.settling = undefined;
-      return emitPopupEvent(this.host, name, cancelable);
-    },
+    emit: (name, cancelable) => emitPopupEvent(this.host, name, cancelable),
     onPointer: outsidePressHandler(this.host, {
       overlay: () => this.overlay,
       dismiss: () => {
@@ -74,7 +71,7 @@ export class ComboboxListbox {
 
   /** Runs one open or close transition and remembers it until it ends. */
   settle(...[event, hooks]: Parameters<PopupController['settle']>): Promise<void> {
-    const settling = this.popup.settle(event, hooks);
+    const settling = this.popup.settle(event, { ...hooks, settled: () => { this.settling = undefined; } });
     this.settling = settling;
     const done = (): void => {
       if (this.settling === settling) this.settling = undefined;

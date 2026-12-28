@@ -17,7 +17,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isDenseSize, requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
@@ -248,7 +248,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private exportRequest?: { source: string; original: string };
   /** Accessible description of the image preview. Omitted uses the localized image-editor name; an
    *  explicit empty string marks the preview as decorative. */
-  @property() alt: string | undefined;
+  @property({ converter: optionalStringConverter }) alt: string | undefined;
 
   /** Application presets appended to the built-ins. Give each preset a unique, localized name.
    *  At most 32 entries are offered; entries without a nonempty name or an adjustments object, and
@@ -349,7 +349,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private historyIndex = 0;
   private explicitAnnotationsPending = false;
   /** Markup over the image, in source-image pixels. Assignment stores a frozen, validated copy,
-   *  clears undo history and emits nothing. The export flattens it into the pixels. */
+   *  clears undo history and emits nothing. The export flattens it into the pixels. A list of more
+   *  than 100,000 shapes throws a `RangeError` and keeps the current markup. */
   @property({ attribute: false })
   get annotations(): readonly LyraImageEditorAnnotation[] { return this._annotations; }
   set annotations(value: readonly LyraImageEditorAnnotation[]) {
@@ -543,9 +544,11 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       this.exportFailed = false;
     }
     if (changed.has('tools') && this.activeTool && !this.tools.includes(this.activeTool)) this.activeTool = undefined;
+    // The canvas stops listening here, so nothing could finish or cancel an open shape any more.
+    // Left in the preview, it would show a redaction that no export contains.
+    if (!this.drawingMarkup() || changed.has('previewCanvas')) this.markupDraft = undefined;
     if (changed.has('src')) {
       this.readyTargets = new WeakSet();
-      this.markupDraft = undefined;
       // Markup coordinates belong to the replaced image.
       if (changed.get('src') && !this.explicitAnnotationsPending) {
         this._annotations = noAnnotations;
@@ -634,6 +637,11 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       cropY: rect.height < 1 ? 100 * rect.y / (1 - rect.height) : 50 });
   }
 
+  /** Whether the preview currently takes markup from the pointer and the keyboard. */
+  private drawingMarkup(): boolean {
+    return !!this.activeTool && !this.cropBox && this.comparison !== 'split' && !this.showOriginal;
+  }
+
   private drawPreview(): void {
     const image = this.image;
     const canvas = this.previewCanvas ?? this.renderRoot.querySelector('canvas');
@@ -647,7 +655,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       this.comparisonDrag = undefined;
     }
     if (!crop) this.cropInteraction.disconnect();
-    const drawing = !!this.activeTool && !crop && !split && !this.showOriginal;
+    const drawing = this.drawingMarkup();
     if (!drawing) this.markupInteraction.disconnect();
     const markup = this.previewMarkup();
     try {
@@ -813,6 +821,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   }
 
   private async exportFromControl(): Promise<void> {
+    // The preview already shows an unfinished keyboard shape; the exported file must hold it too.
+    this.markupInteraction.finishKeyboardShape();
     if (!this.image || this.exportRequest) return;
     const image = this.image, source = this.src, original = this.exportSrc;
     const request = { source, original };
@@ -998,8 +1008,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       @error=${(event: Event) => { if (this.currentImage(event)) this.loadFailed(); }}>`) : nothing;
     const crop = this.cropBox;
     const split = this.comparison === 'split' && !crop;
-    // While a markup tool makes the canvas focusable it always needs a name and an image role.
-    const decorative = this.alt === '' && !this.activeTool;
+    // While markup or the crop box makes the canvas focusable it always needs a name and an image role.
+    const decorative = this.alt === '' && !this.activeTool && !crop;
     const canvas = html`<canvas part="preview" role=${decorative ? 'presentation' : 'img'}
       aria-label=${decorative ? nothing : this.alt || this.localize('imageEditorLabel')}></canvas>`;
     const choices = this.cropChoices();

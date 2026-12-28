@@ -50,6 +50,7 @@ const RULE_MIGRATORS = Object.freeze({
 export function migrateRuleFiles({ files, rule, dryRun = false, reportPath = null, cwd = process.cwd(), collectDiff = false }) {
   invariant(MIGRATION_RULES.includes(rule), `unknown migration rule ${String(rule)}`);
   if (collectDiff) assertDiffable(files, cwd);
+  assertSeparateReport(files, reportPath);
   const changes = [];
   const warnings = [];
   const diffs = [];
@@ -81,6 +82,18 @@ export function migrateRuleFiles({ files, rule, dryRun = false, reportPath = nul
   return collectDiff ? { ...report, diff: diffs.join('') } : report;
 }
 
+/** The report must never replace a file it describes, under any name (symlink or hard link) of that file. */
+function assertSeparateReport(files, reportPath) {
+  if (!reportPath) return;
+  const identity = (file) => {
+    const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+    return stat && `${stat.dev}:${stat.ino}`;
+  };
+  const report = identity(reportPath);
+  const source = files.find((file) => path.resolve(file) === path.resolve(reportPath) || (report && identity(file) === report));
+  if (source) throw new Error(`--report would overwrite the scanned file ${source}; choose another path.`);
+}
+
 /** Orders report entries by file, position and action, whatever order the targets were scanned in. */
 function sortReportEntries(entries) {
   return entries.sort((left, right) =>
@@ -109,6 +122,8 @@ const DEFAULT_EXTENSIONS = new Set([
   'htm',
   'ts',
   'tsx',
+  'mts',
+  'cts',
   'js',
   'jsx',
   'mjs',
@@ -154,6 +169,17 @@ function diffOperations(before, after) {
   }
   const a = before.slice(prefix, before.length - suffix);
   const b = after.slice(prefix, after.length - suffix);
+  // Sides without one common line have a single shortest edit script, and the search below would
+  // retain millions of frontier entries to find it.
+  const shared = new Set((a.length < b.length ? a : b).map(({ key }) => key));
+  if (!(a.length < b.length ? b : a).some(({ key }) => shared.has(key))) {
+    return [
+      ...before.slice(0, prefix).map((_line, index) => ({ type: ' ', before: index, after: index })),
+      ...a.map((_line, index) => ({ type: '-', before: prefix + index })),
+      ...b.map((_line, index) => ({ type: '+', after: prefix + index })),
+      ...before.slice(before.length - suffix).map((_line, index) => ({ type: ' ', before: before.length - suffix + index, after: after.length - suffix + index })),
+    ];
+  }
   const goesDown = (frontier, diagonal, depth) =>
     diagonal === -depth || (diagonal !== depth && frontier.get(diagonal - 1) < frontier.get(diagonal + 1));
 
@@ -295,6 +321,7 @@ export function migrateFiles({
   compatibilityContext = null,
 }) {
   if (collectDiff) assertDiffable(files, cwd);
+  assertSeparateReport(files, reportPath);
   const contract = buildMigrationContract(inventory, { renameLedger, exportDeprecations, lyraVersion, compatibilityContext });
   const originals = new Map(files.map((file) => [file, fs.readFileSync(file, 'utf8')]));
   const diffs = [];
@@ -612,13 +639,13 @@ export function detectInstalledLyraVersion(directory = process.cwd()) {
   }
 }
 
-function walkDir(directory, filter) {
+function walkDir(directory, filter, depth = Infinity) {
   const files = [];
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue;
     const target = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      if (!IGNORE_DIR_NAMES.has(entry.name)) files.push(...walkDir(target, filter));
+      if (depth > 1 && !IGNORE_DIR_NAMES.has(entry.name)) files.push(...walkDir(target, filter, depth - 1));
     } else if (entry.isFile() && filter(target, entry.name)) files.push(target);
   }
   return files;
@@ -652,7 +679,8 @@ function expandGlob(pattern, extensions) {
   const regex = globToRegExp(segments.slice(split));
   // `src/**` names no file pattern, so it selects what the directory target `src` would.
   const selected = segments.at(-1) === '**' ? (_file, name) => hasExtension(name, extensions) : () => true;
-  return walkDir(base, selected).filter((file) => regex.test(path.relative(base, file).split(path.sep).join('/')));
+  const depth = segments.includes('**') ? Infinity : segments.length - split;
+  return walkDir(base, selected, depth).filter((file) => regex.test(path.relative(base, file).split(path.sep).join('/')));
 }
 
 const hasExtension = (name, extensions) => extensions.has(path.extname(name).slice(1).toLowerCase());

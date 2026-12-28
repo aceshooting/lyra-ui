@@ -3,7 +3,7 @@ import type { PropertyDeclaration, PropertyValues, TemplateResult } from 'lit';
 import { resolveIsDarkTheme } from '../../../internal/shiki/dark-theme.js';
 import { normalizeShikiLanguage, type ShikiLanguageSource } from '../../../internal/shiki/core.js';
 import { property, state } from 'lit/decorators.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { parseLinkSchemes } from '../../../internal/safe-url.js';
@@ -259,7 +259,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
    *  closed: it renders as its plain text, never as an anchor. When set, it applies in every
    *  `htmlMode` (`trusted` included) to Markdown links, autolinks and, after sanitization, raw HTML
    *  `<a>`/`<area>` elements and MathML references. Images are governed separately by `withoutImages`. */
-  @property({ attribute: 'link-schemes' }) linkSchemes?: string;
+  @property({ attribute: 'link-schemes', converter: optionalStringConverter }) linkSchemes?: string;
 
   /** When set, a rendered link whose `href` starts with this prefix is
    *  treated as internal — its click is intercepted and reported via
@@ -414,6 +414,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   private progressiveRuntimePending?: Promise<unknown>;
   private codeHeaderPending?: Promise<unknown>;
   private fencesPending?: Promise<unknown>;
+  private codeHeaderLoadFailed = false;
   private fencesLoadFailed = false;
   private progressiveLoadFailed = false;
   private markdownSelectionCleanup?: () => void;
@@ -510,13 +511,16 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.codeHeader = this.createCodeHeaderController(codeHeaderModule);
       return;
     }
+    if (this.codeHeaderLoadFailed) return;
     this.codeHeaderPending ??= loadCodeHeaderModule().then((mod) => {
       this.codeHeaderPending = undefined;
       if (!this.codeBlockHeader || this.codeHeader) return;
       this.codeHeader = this.createCodeHeaderController(mod);
       if (this.isConnected) this.requestUpdate();
-    }, () => {
+    }, (error: unknown) => {
       this.codeHeaderPending = undefined;
+      this.codeHeaderLoadFailed = true;
+      if (this.isConnected && this.codeBlockHeader) this.reportRenderError(error);
     });
   }
 
@@ -653,8 +657,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       this.requestUpdate();
     }
     const moved = this.teardown.cancel();
-    this.fencesLoadFailed = false;
-    this.progressiveLoadFailed = false;
+    this.codeHeaderLoadFailed = this.fencesLoadFailed = this.progressiveLoadFailed = false;
     // willUpdate() finds no difference any more, so carry the change to it.
     if (this.syncFenceRenderers()) {
       this.fenceLanguagesPending = true;
@@ -805,7 +808,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => this.refreshTheme());
-    if (this.codeBlockHeader) this.ensureCodeHeader();
     const active = shadowFocusTarget(this) as HTMLElement | null;
     const selector = '[part~="code-block"], [part~="table-wrapper"]';
     if (active?.matches(selector)) {
@@ -814,6 +816,8 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     if (this.hasUpdated && changed.has('math')) this.mathFailureReported = false;
     // Not for every streamed token: a missing chunk would be requested again for each.
     if (changed.has('streamingRender') || (!this.streaming && (changed.has('content') || changed.has('streaming')))) this.progressiveLoadFailed = false;
+    if (changed.has('codeBlockHeader') || (!this.streaming && (changed.has('content') || changed.has('streaming')))) this.codeHeaderLoadFailed = false;
+    this.ensureCodeHeader();
     if (changed.has('fenceRenderers') || (!this.streaming && (changed.has('content') || changed.has('streaming')))) this.fencesLoadFailed = false;
     const fenceLanguagesChanged = (changed.has('fenceRenderers') && this.syncFenceRenderers()) || this.fenceLanguagesPending;
     this.fenceLanguagesPending = false;
@@ -1284,7 +1288,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       if (follow && previous.text === text && this.provisionalCode.length === (framed ? 1 : 0)) return;
       if (!follow && language) this.warmFenceLanguage(language);
       this.setProvisional({ fence: { text, language, frame } },
-        framed ? [{ language: sanitizeCodeLanguageLabel(language), source, ordinal: 0 }] : [], follow);
+        framed ? [{ language: sanitizeCodeLanguageLabel(language), source, ordinal: 0, original: session.openFenceSource(source) }] : [], follow);
       return;
     }
     if (session.failed) {
@@ -1474,7 +1478,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
   /** Returns a defensive copy of the latest document-ordered heading outline. During a progressive
    *  stream it returns the headings of settled blocks. */
   getHeadingTree(): MarkdownHeadingItem[] {
-    return [...this.headingTree];
+    return this.headingTree.map((heading) => ({ ...heading }));
   }
 
   private contentRoot(): Element | null {

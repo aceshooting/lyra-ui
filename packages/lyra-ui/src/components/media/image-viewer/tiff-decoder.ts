@@ -495,6 +495,50 @@ function readSampleValue(
   return (flatIndex & 1) === 0 ? (byte >>> 4) & 0x0f : byte & 0x0f;
 }
 
+/** Converts the first four samples of one pixel, at the depth `readSampleValue` returns, to RGBA. */
+function writePixel(rgba: Uint8ClampedArray, dst: number, page: TiffPageDescriptor,
+  s0: number, s1: number, s2: number, s3: number): void {
+  const { photometric, samplesPerPixel, colorMap } = page;
+  const paletteEntries = colorMap ? Math.floor(colorMap.length / 3) : 0;
+  if (photometric === PHOTO_RGB) {
+    rgba[dst] = s0;
+    rgba[dst + 1] = s1;
+    rgba[dst + 2] = s2;
+    rgba[dst + 3] = samplesPerPixel >= 4 ? s3 : 255;
+  } else if (photometric === PHOTO_PALETTE && colorMap && paletteEntries > 0) {
+    const index = Math.min(s0, paletteEntries - 1);
+    rgba[dst] = colorMap[index]! >>> 8;
+    rgba[dst + 1] = colorMap[paletteEntries + index]! >>> 8;
+    rgba[dst + 2] = colorMap[paletteEntries * 2 + index]! >>> 8;
+    rgba[dst + 3] = 255;
+  } else if (photometric === PHOTO_CMYK && samplesPerPixel >= 4) {
+    const light = 255 - s3;
+    rgba[dst] = Math.round(((255 - s0) * light) / 255);
+    rgba[dst + 1] = Math.round(((255 - s1) * light) / 255);
+    rgba[dst + 2] = Math.round(((255 - s2) * light) / 255);
+    rgba[dst + 3] = 255;
+  } else if (photometric === PHOTO_WHITE_IS_ZERO || photometric === PHOTO_BLACK_IS_ZERO) {
+    const bps = page.bitsPerSample[0] ?? 8;
+    const scaled = bps === 1 ? s0 * 255 : bps === 4 ? s0 * 17 : s0;
+    const gray = photometric === PHOTO_WHITE_IS_ZERO ? 255 - scaled : scaled;
+    rgba[dst] = gray;
+    rgba[dst + 1] = gray;
+    rgba[dst + 2] = gray;
+    rgba[dst + 3] = samplesPerPixel >= 2 ? s1 : 255;
+  } else {
+    throw new Error(`Unsupported TIFF PhotometricInterpretation (${photometric}).`);
+  }
+}
+
+/** Converts a page whose planes `writeBlockToRgba` stored one per channel. */
+function convertPlanarPage(rgba: Uint8ClampedArray, page: TiffPageDescriptor): void {
+  for (let dst = 0; dst < rgba.length; dst += 4) {
+    writePixel(rgba, dst, page, rgba[dst]!, rgba[dst + 1]!, rgba[dst + 2]!, rgba[dst + 3]!);
+  }
+}
+
+/** Writes one strip or tile. A planar block only stores its raw samples in the channel of its plane;
+ *  `convertPlanarPage` finishes the page. */
 function writeBlockToRgba(
   rgba: Uint8ClampedArray,
   page: TiffPageDescriptor,
@@ -511,8 +555,6 @@ function writeBlockToRgba(
   const rowBytesLen = Math.ceil((blockWidth * spp * bps) / 8);
   const copyW = Math.min(blockWidth, page.width - blockX);
   const copyH = Math.min(blockHeight, page.height - blockY);
-  const colorMap = page.colorMap;
-  const paletteEntries = colorMap ? Math.floor(colorMap.length / 3) : 0;
 
   for (let row = 0; row < copyH; row += 1) {
     const rowSlice = block.subarray(row * rowBytesLen, (row + 1) * rowBytesLen);
@@ -520,44 +562,14 @@ function writeBlockToRgba(
     for (let col = 0; col < copyW; col += 1) {
       const dst = (dstRowBase + col) * 4;
       if (planeIndex !== undefined) {
-        const val = readSampleValue(rowSlice, col, 0, 1, bps, littleEndian);
-        if (planeIndex < 4) rgba[dst + planeIndex] = val;
-        if (planeIndex === 0 && page.samplesPerPixel < 4) rgba[dst + 3] = 255;
+        if (planeIndex < 4) rgba[dst + planeIndex] = readSampleValue(rowSlice, col, 0, 1, bps, littleEndian);
         continue;
       }
-      if (page.photometric === PHOTO_RGB) {
-        rgba[dst] = readSampleValue(rowSlice, col, 0, spp, bps, littleEndian);
-        rgba[dst + 1] = readSampleValue(rowSlice, col, 1, spp, bps, littleEndian);
-        rgba[dst + 2] = readSampleValue(rowSlice, col, 2, spp, bps, littleEndian);
-        rgba[dst + 3] = spp >= 4 ? readSampleValue(rowSlice, col, 3, spp, bps, littleEndian) : 255;
-      } else if (page.photometric === PHOTO_PALETTE && colorMap && paletteEntries > 0) {
-        const idx = readSampleValue(rowSlice, col, 0, spp, bps, littleEndian);
-        const safeIdx = Math.min(idx, paletteEntries - 1);
-        rgba[dst] = colorMap[safeIdx]! >>> 8;
-        rgba[dst + 1] = colorMap[paletteEntries + safeIdx]! >>> 8;
-        rgba[dst + 2] = colorMap[paletteEntries * 2 + safeIdx]! >>> 8;
-        rgba[dst + 3] = 255;
-      } else if (page.photometric === PHOTO_CMYK && spp >= 4) {
-        const c = readSampleValue(rowSlice, col, 0, spp, bps, littleEndian);
-        const m = readSampleValue(rowSlice, col, 1, spp, bps, littleEndian);
-        const y = readSampleValue(rowSlice, col, 2, spp, bps, littleEndian);
-        const k = readSampleValue(rowSlice, col, 3, spp, bps, littleEndian);
-        const invK = 255 - k;
-        rgba[dst] = Math.round(((255 - c) * invK) / 255);
-        rgba[dst + 1] = Math.round(((255 - m) * invK) / 255);
-        rgba[dst + 2] = Math.round(((255 - y) * invK) / 255);
-        rgba[dst + 3] = 255;
-      } else if (page.photometric === PHOTO_WHITE_IS_ZERO || page.photometric === PHOTO_BLACK_IS_ZERO) {
-        const raw = readSampleValue(rowSlice, col, 0, spp, bps, littleEndian);
-        const scaled = bps === 1 ? raw * 255 : bps === 4 ? raw * 17 : raw;
-        const gray = page.photometric === PHOTO_WHITE_IS_ZERO ? 255 - scaled : scaled;
-        rgba[dst] = gray;
-        rgba[dst + 1] = gray;
-        rgba[dst + 2] = gray;
-        rgba[dst + 3] = spp >= 2 ? readSampleValue(rowSlice, col, 1, spp, bps, littleEndian) : 255;
-      } else {
-        throw new Error(`Unsupported TIFF PhotometricInterpretation (${page.photometric}).`);
-      }
+      writePixel(rgba, dst, page,
+        readSampleValue(rowSlice, col, 0, spp, bps, littleEndian),
+        spp > 1 ? readSampleValue(rowSlice, col, 1, spp, bps, littleEndian) : 0,
+        spp > 2 ? readSampleValue(rowSlice, col, 2, spp, bps, littleEndian) : 0,
+        spp > 3 ? readSampleValue(rowSlice, col, 3, spp, bps, littleEndian) : 0);
     }
   }
 }
@@ -612,6 +624,7 @@ export async function decodeTiffPage(doc: ParsedTiffDocument, pageIndex: number)
         }
       }
     }
+    if (planar) convertPlanarPage(rgba, page);
     return { width: page.width, height: page.height, rgba };
   }
 
@@ -641,6 +654,7 @@ export async function decodeTiffPage(doc: ParsedTiffDocument, pageIndex: number)
       writeBlockToRgba(rgba, page, block, 0, startRow, page.width, rowCount, doc.littleEndian, planar ? plane : undefined);
     }
   }
+  if (planar) convertPlanarPage(rgba, page);
   return { width: page.width, height: page.height, rgba };
 }
 

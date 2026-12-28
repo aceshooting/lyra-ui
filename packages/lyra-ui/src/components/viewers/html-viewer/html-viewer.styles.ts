@@ -8,7 +8,8 @@ export const styles = css`
     ${blockHost}
   }
   [part="body"] {
-    min-block-size: var(--lr-size-10rem);
+    /* A lower cap wins over the minimum. */
+    min-block-size: min(var(--lr-size-10rem), var(--lr-html-viewer-max-height, var(--lr-size-10rem)));
     max-block-size: var(--lr-html-viewer-max-height, none);
     overflow: auto;
     padding: var(--lr-space-m);

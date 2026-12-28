@@ -6,6 +6,7 @@ import {
   getLyraStyleFallbacks,
   resetLyraStyle,
   retryLyraStyle,
+  selectLyraLook,
   selectLyraLookChange,
   selectLyraStyle,
   setLyraStyle,
@@ -192,6 +193,16 @@ describe('startup style fallbacks', () => {
     release(true);
     const retried = await retryPromise;
     expect(retried?.changed).to.deep.equal(['look']);
+
+    for (const failure of [{ failedLook: 'shadcn' }, { fields: [['look', 'shadcn']] as [string, string][] }]) {
+      install(failure.fields ?? [], true, { ...('failedLook' in failure ? { failedLook: failure.failedLook } : {}), ensureLook: () => Promise.resolve(true) });
+      const changes: unknown[] = [];
+      const listen = (event: Event) => changes.push((event as LyraStyleChangeEvent).detail.changed);
+      window.addEventListener('lr-style-change', listen);
+      await selectLyraLook('shadcn');
+      window.removeEventListener('lr-style-change', listen);
+      expect(changes).to.deep.equal([['look']]);
+    }
 
     // Superseding an in-flight selectLyraStyle returns the latest getLyraStyle() snapshot.
     let releaseField!: (loaded: boolean) => void;

@@ -337,19 +337,23 @@ it('updates an element moved out of a removed iframe after English messages were
 it('serves the other elements when two fail on the first locale change', async () => {
   const result = await inNewPage<string[]>(`
     ${PROBE}
+    const secondFailure = [];
     class Failing extends Probe {
-      upgradeDeferredLocaleSubscription() { throw new Error('upgrade failure'); }
+      upgradeDeferredLocaleSubscription() { throw this.failure; }
     }
     customElements.define('failing-probe', Failing);
-    const failing = [1, 2].map(() => document.createElement('failing-probe'));
+    const failing = [new Error('upgrade failure'), secondFailure].map(failure =>
+      Object.assign(document.createElement('failing-probe'), { failure }));
     const other = create('other');
     document.body.append(...failing, other);
     await settle(other);
     let reported = 'nothing';
-    try { registerLyraLocale('fr', { close: 'Fermer' }); } catch (error) { reported = [error.name, ...error.errors.map((each) => each.message)].join(); }
+    try { registerLyraLocale('fr', { close: 'Fermer' }); } catch (error) {
+      reported = [error.name, error.errors.length, error.errors[0].message, error.errors[1] === secondFailure].join();
+    }
     setLyraLocale('fr');
     await settle(other);
     return [reported, text(other)];
   `);
-  expect(result).to.deep.equal(['AggregateError,upgrade failure,upgrade failure', 'Fermer']);
+  expect(result).to.deep.equal(['AggregateError,2,upgrade failure,true', 'Fermer']);
 });

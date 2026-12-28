@@ -42,16 +42,16 @@ export const CallerOrder: StoryObj = {
   render: () => html`<lr-bar-list label="Top pages" sort="none" .items=${PAGES} style="max-inline-size: 28rem"></lr-bar-list>`,
 };
 
-/** Exact 320px allocation with long labels exercises the narrow container-query branch. */
+/** At 320px a long label is still truncated; below 20rem, as in the second list, it wraps. */
 export const Narrow320: StoryObj = {
-  render: () => html`<lr-bar-list
-    label="Referring sites"
-    style="inline-size: 320px; max-inline-size: 100%"
+  render: () => html`${['320px', '17rem'].map((size) => html`<lr-bar-list
+    label=${`Referring sites at ${size}`}
+    style=${`inline-size: ${size}; max-inline-size: 100%; margin-block-end: var(--lr-space-l)`}
     .items=${[
       { label: 'An extremely long referring domain name that has to wrap', value: 5_400 },
       { label: 'news.example.org', value: 1_200 },
     ]}
-  ></lr-bar-list>`,
+  ></lr-bar-list>`)}`,
 };
 
 export const RightToLeft: StoryObj = {

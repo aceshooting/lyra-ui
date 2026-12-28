@@ -1,5 +1,5 @@
 import { hasRealContent } from './a11y.js';
-import { attributeOf } from './safe-dom-read.js';
+import { attributeOf, nodeTypeOf, textContentOf } from './safe-dom-read.js';
 
 /** Realm-neutral slot check: constructor identity is not shared across iframe documents. */
 export function isSlotElement(node: Node): node is HTMLSlotElement {
@@ -43,9 +43,10 @@ export type SlotContentKind = 0 | 1 | 2;
 export function slotContentKindOf(nodes: Iterable<Node>): SlotContentKind {
   let content: SlotContentKind = 0;
   for (const node of nodes) {
-    if (node.nodeType !== 1 && node.nodeType !== 3) continue;
-    if ((node.textContent ?? '').trim().length > 0) return 1;
-    if (node.nodeType === 1) content = 2;
+    const type = nodeTypeOf(node);
+    if (type !== 1 && type !== 3) continue;
+    if ((textContentOf(node) ?? '').trim().length > 0) return 1;
+    if (type === 1) content = 2;
   }
   return content;
 }
@@ -57,7 +58,7 @@ export function slotConsumerNodes(host: Element, name = ''): Node[] {
   const resolved: Node[] = [];
   for (const node of Array.from(host.childNodes)) {
     const assignedName =
-      node.nodeType === Node.ELEMENT_NODE ? (attributeOf(node, 'slot') ?? '') : '';
+      nodeTypeOf(node) === 1 ? (attributeOf(node, 'slot') ?? '') : '';
     if (assignedName !== name) continue;
     if (isSlotElement(node)) resolved.push(...assignedConsumerNodes(node));
     else resolved.push(node);

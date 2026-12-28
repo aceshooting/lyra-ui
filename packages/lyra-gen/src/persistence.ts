@@ -361,12 +361,17 @@ export class DashboardStore {
     await this.#check(context, operation, id, metadata);
     return metadata;
   }
-  async #write(context: DashboardContext, record: DashboardRecord | null, id: string, expectedRevision: number | null, operation: DashboardOperation, metadata?: DashboardMetadata): Promise<void> {
-    const next = record === null ? null : copyDashboardRecord(record);
+  /** Stores a copy of `record` and returns its draft. Nothing after the swap may refuse what was stored. */
+  async #save(context: DashboardContext, record: DashboardRecord, id: string, expectedRevision: number | null, operation: DashboardOperation, metadata: DashboardMetadata): Promise<DashboardDocument> {
+    const next = copyDashboardRecord(record);
+    await this.#write(context, next, id, expectedRevision, operation, metadata);
+    return Object.freeze({ metadata: next.metadata, definition: next.definition });
+  }
+  async #write(context: DashboardContext, next: DashboardRecord | null, id: string, expectedRevision: number | null, operation: DashboardOperation, metadata: DashboardMetadata): Promise<void> {
     await this.#check(context, operation, id, metadata);
     if (expectedRevision !== null && (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 || expectedRevision >= Number.MAX_SAFE_INTEGER)) invalid('Invalid expected revision.');
     const result = await this.#options.adapter.compareAndSwap(context, id, expectedRevision, next, operation);
-    if (!result.ok) throw new DashboardConflict(expectedRevision, record?.definition ?? null);
+    if (!result.ok) throw new DashboardConflict(expectedRevision, next?.definition ?? null);
   }
   async create(context: DashboardContext, input: unknown): Promise<DashboardDocument> {
     const submitted = submit(input);
@@ -374,8 +379,7 @@ export class DashboardStore {
     const definition = this.#definition(submitted(), context);
     const id = identifier(this.#options.createId());
     const record: DashboardRecord = { metadata: { id, ownerId: context.actorId, tenantId: context.tenantId, workspaceId: context.workspaceId, revision: 1 }, definition, history: [{ revision: 1, definition }], publications: [] };
-    await this.#write(context, record, id, null, 'create', record.metadata);
-    return copyDashboardJson({ metadata: record.metadata, definition: record.definition }) as unknown as DashboardDocument;
+    return this.#save(context, record, id, null, 'create', record.metadata);
   }
   async read(context: DashboardContext, id: string): Promise<DashboardDocument> {
     const record = await this.#read(context, id, 'draft');
@@ -415,8 +419,7 @@ export class DashboardStore {
     if (current.metadata.revision !== expectedRevision) throw new DashboardConflict(expectedRevision, definition);
     const revision = expectedRevision + 1;
     const next = { ...current, metadata: { ...current.metadata, revision }, definition, history: this.#appendHistory(current.history, current.publications, current.metadata.publishedRevision, { revision, definition }) };
-    await this.#write(context, next, id, expectedRevision, 'update', current.metadata);
-    return copyDashboardJson({ metadata: next.metadata, definition: next.definition }) as unknown as DashboardDocument;
+    return this.#save(context, next, id, expectedRevision, 'update', current.metadata);
   }
   async delete(context: DashboardContext, id: string, expectedRevision: number): Promise<void> {
     const metadata = await this.#readMetadata(context, id, 'delete');
@@ -428,8 +431,7 @@ export class DashboardStore {
     if (current.metadata.revision !== expectedRevision) throw new DashboardConflict(expectedRevision, current.definition);
     const revision = expectedRevision + 1;
     const next: DashboardRecord = { ...current, definition, metadata: { ...current.metadata, revision, publishedRevision: revision }, history: this.#appendHistory(current.history, current.publications, revision, { revision, definition }), publications: [...current.publications, { revision, definition }] };
-    await this.#write(context, next, id, expectedRevision, 'publish', current.metadata);
-    return copyDashboardJson({ metadata: next.metadata, definition: next.definition }) as unknown as DashboardDocument;
+    return this.#save(context, next, id, expectedRevision, 'publish', current.metadata);
   }
   async resolve(context: DashboardContext, id: string, policy: DashboardUpdatePolicy = { mode: 'follow' }): Promise<DashboardResolved> {
     const record = await this.#read(context, id, 'read');
@@ -460,11 +462,13 @@ export class DashboardStore {
   async rollback(context: DashboardContext, id: string, expectedRevision: number, publishedRevision: number): Promise<DashboardDocument> {
     const current = await this.#read(context, id, 'publish');
     if (current.metadata.revision !== expectedRevision) throw new DashboardConflict(expectedRevision, current.definition);
-    if (!current.publications.some(item => item.revision === publishedRevision)) throw new DashboardError('unpublished', 'The requested publication is unavailable.');
+    const publication = current.publications.find(item => item.revision === publishedRevision);
+    if (!publication) throw new DashboardError('unpublished', 'The requested publication is unavailable.');
+    // Followers open it under the current catalog and permissions, so it must pass them now.
+    this.#definition(publication.definition, context);
     const revision = expectedRevision + 1;
     const next = { ...current, metadata: { ...current.metadata, revision, publishedRevision }, history: this.#appendHistory(current.history, current.publications, publishedRevision, { revision, definition: current.definition }) };
-    await this.#write(context, next, id, expectedRevision, 'publish', current.metadata);
-    return copyDashboardJson({ metadata: next.metadata, definition: next.definition }) as unknown as DashboardDocument;
+    return this.#save(context, next, id, expectedRevision, 'publish', current.metadata);
   }
   async fork(context: DashboardContext, id: string, policy: DashboardUpdatePolicy = { mode: 'follow' }): Promise<DashboardDocument> {
     await this.#read(context, id, 'fork');

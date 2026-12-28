@@ -21,13 +21,13 @@ import { styles } from './filter-bar.styles.js';
 import {
   EMPTY_FILTERS,
   snapshotFilterDefinitions,
-  snapshotFilterFieldValue,
 } from './filter-bar-snapshot.js';
 import {
   cloneFilterValue,
   computeResetValue,
   defineFilterValueEntry,
   EMPTY_VALUE,
+  admittedDefault,
   filterValueEqualsDefault,
   formatFilterDisplayValue,
   isChoiceDefinition,
@@ -437,18 +437,20 @@ export class LyraFilterBar<
    * string value/label data fields; malformed entries are omitted independently. Definitions and
    * options are copied from their own enumerable data properties even when they are class instances,
    * and one whose prototype cannot be read (a revoked or trapping Proxy) is omitted. A declared
-   * `defaultValue` is normalized like `value` (a foreign default such as `{}` reads as unset, and
-   * non-string array entries are dropped). Custom definitions
+   * `defaultValue` is normalized like `value` (a foreign default such as `{}`, or one of the wrong
+   * shape for the filter such as a list for `'text'`, reads as unset, and non-string array entries
+   * are dropped). Custom definitions
    * require a callable renderer and an adapter with a callable `valueFromEvent`. Exceptions thrown by
-   * admitted renderers propagate.
+   * admitted renderers propagate. Because of all this a read returns the admitted definitions as a
+   * plain readonly array, not the assigned tuple: find one by its `filterId`.
    *
    * `Defs` narrows this element's `value` to a keyed record typed per `filterId` -- see
    * `LyraFilterBarValueFor`; the unnarrowed default resolves to the published `readonly
    * LyraFilterBarFilterDefinition[]` below, which is why the manifest type is pinned here rather
    * than left to the class's own type parameter.
    * @type {readonly LyraFilterBarFilterDefinition[]} */
-  get filters(): Defs {
-    return this._filters as Defs;
+  get filters(): readonly LyraFilterBarFilterDefinition[] {
+    return this._filters;
   }
   set filters(next: Defs | null | undefined) {
     if (next === this.filtersInput) return;
@@ -485,7 +487,7 @@ export class LyraFilterBar<
       const definition = Object.prototype.hasOwnProperty.call(admitted, 'defaultValue')
         ? Object.freeze({
             ...admitted,
-            defaultValue: snapshotFilterFieldValue(admitted.defaultValue),
+            defaultValue: admittedDefault(admitted),
           }) as LyraFilterBarFilterDefinition
         : admitted;
       const choices = (definition as { options?: unknown }).options;
@@ -687,18 +689,21 @@ export class LyraFilterBar<
     }));
   }
 
+  /** Whether a callback handed to a custom renderer still belongs to the current schema. */
+  private isCurrentCustomContext(definition: LyraFilterBarCustomDefinition, generation: number): boolean {
+    return generation === this.schemaGeneration &&
+      !this.schemaSignal.aborted &&
+      this.isConnected &&
+      this._filters.includes(definition);
+  }
+
   private setCustomContextValue(
     definition: LyraFilterBarCustomDefinition,
     generation: number,
     value: LyraFilterBarFieldValue,
     supersedePending = false,
   ): void {
-    if (
-      generation !== this.schemaGeneration ||
-      this.schemaSignal.aborted ||
-      !this.isConnected ||
-      !this._filters.includes(definition)
-    ) return;
+    if (!this.isCurrentCustomContext(definition, generation)) return;
     // A newer direct edit supersedes any queued draft.
     if (supersedePending) this.cancelDebounce(definition.filterId);
     this.setFilterValue(definition.filterId, value);
@@ -783,8 +788,10 @@ export class LyraFilterBar<
     e: Event,
   ): void => {
     e.stopPropagation();
-    if (this.disabled) return;
+    if (this.disabled || !this.isCurrentCustomContext(def, generation)) return;
     const next = def.custom.adapter.valueFromEvent(e);
+    // The adapter is application code and may have replaced the schema.
+    if (!this.isCurrentCustomContext(def, generation)) return;
     if (this.isDebounced(def.debounce)) {
       this.scheduleDebounce(def.filterId, next, def.debounce, (pending) =>
         this.setCustomContextValue(def, generation, pending)

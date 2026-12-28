@@ -690,7 +690,8 @@ export class LyraRating extends FormAssociated(LyraRatingBase, ratingFormValueAd
           this.emit('lr-change-request', request, init),
         guard: this.changeGuard,
         commit: () => {
-          if (!this.interactive) return;
+          // A listener that narrows `max` or changes `precision` can make the proposal impossible.
+          if (!this.interactive || clampSteppedValue(next, 0, this.safeMax, this.safePrecision) !== clamped) return;
           committed = true;
           this.value = clamped;
           const detail = { value: this.value };

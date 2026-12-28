@@ -91,14 +91,14 @@ export function renderCartesianPlot(
       : (n > 0 ? plotW / n : 0));
   }
   const selectedIndices = new Set<number>();
-  // Index only sampled rows to avoid scanning an unbounded selection per mark.
+  // SVG draws only the sampled rows, the canvas every row of the window.
   const renderedRows = new Set(recordSample.rowIndexes);
   for (let index = 0; index < host.selectedIndices.length; index++) {
     const candidate = host.selectedIndices[index];
     if (
       typeof candidate === 'number' &&
       Number.isInteger(candidate) &&
-      renderedRows.has(candidate)
+      (suppressMarks ? candidate >= offset && candidate < offset + n : renderedRows.has(candidate))
     ) selectedIndices.add(candidate);
   }
   const visualPosition = (relativeIndex: number): number => (reversed ? (n - 1) - relativeIndex : relativeIndex);
@@ -248,11 +248,12 @@ export function renderCartesianPlot(
           hi,
           slot,
           reversed,
-          bandCentered: bandCentered || barEdgeAligned,
+          bandCentered,
           selectedIndices,
         }
       : undefined;
 
+  plot.canvasCategories = canvasGeometry && { start: offset, end: offset + n - 1, x: categoryLabelX };
   if (typeof host.syncGroup === 'string' && host.syncGroup.trim()) {
     for (const index of plot.syncCategoryPositions.keys()) {
       if (!renderedRows.has(index)) plot.syncCategoryPositions.delete(index);

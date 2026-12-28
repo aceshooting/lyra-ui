@@ -3,6 +3,7 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-subagent-panel.js';
 import type { LyraSubagentPanel, SubagentRun } from '../../lr-subagent-panel.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -335,4 +336,18 @@ it('announces the limit note once on entering truncation, not again when the sho
   await el.updateComplete;
   await waitUntil(() => limitMessages().length === 2);
   expect(limitMessages()).to.deep.equal([first, first]);
+});
+
+it('hovers the cancel action with the same fill as the row beside it', async () => {
+  const el = await fixture<LyraSubagentPanel>(html`<lr-subagent-panel style="--lr-subagent-panel-hover-bg: rgb(1, 2, 3); --lr-transition-interactive: none" .runs=${RUNS}></lr-subagent-panel>`);
+  const cancel = el.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!;
+  try {
+    await hoverUntilMatched(cancel, 'cancel is hovered');
+    await waitUntil(() => getComputedStyle(cancel).backgroundColor === 'rgb(1, 2, 3)', 'the row hover fill is painted');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => getComputedStyle(cancel).backgroundColor !== 'rgb(1, 2, 3)', 'a press goes one step further');
+  } finally {
+    await sendMouse({ type: 'up' });
+    await resetMouse();
+  }
 });

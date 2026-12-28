@@ -1,6 +1,7 @@
 import { css, type CSSResultGroup } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeFill, hoverFill } from '../../../internal/interactive-control.styles.js';
 
 export const styles: CSSResultGroup = [
@@ -18,26 +19,28 @@ export const styles: CSSResultGroup = [
   }
 
   [part='form-control'],
-  [part='fields'] {
+  [part~='fields'] {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
   }
 
-  [part='form-control'] {
-    gap: var(--lr-space-2xs);
-  }
-
-  [part='fields'] {
+  [part~='fields'] {
     gap: var(--lr-space-l);
   }
 
   [part~='aggregate-label'] {
+    margin-block-end: var(--lr-form-control-label-gap, var(--lr-space-xs));
     ${formControlLabelTypography({ size: css`inherit`, color: css`var(--lr-color-text)` })}
   }
 `,
   formControlLabelDisplay,
   css`
+  [part~='aggregate-hint'],
+  [part~='aggregate-error'] {
+    margin-block-start: var(--lr-space-2xs);
+  }
+
   [part~='aggregate-hint'] {
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
@@ -153,6 +156,7 @@ export const styles: CSSResultGroup = [
       opacity: 1;
     }
   }
+  ${forcedColorsInteractiveOutline("button[part='skip']:not(:disabled)")}
   [part='empty'] {
     color: var(--lr-color-text-quiet);
   }

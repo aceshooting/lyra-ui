@@ -34,6 +34,9 @@ test('contributor text skips the runtime and packed lanes but keeps the docs sit
   }
   assert.deepEqual(changeScope(['.changeset/only.md']), { runtime: false, packages: false, docsSite: false, publicApi: true },
     'a changeset decides the version bump that the public API check verifies');
+  assert.equal(changeScope(['.changeset/only.md'], { event: 'push' }).docsSite, true, 'the head of main must have a site to deploy');
+  assert.equal(changeScope(['.changeset/only.md'], { event: 'pull_request' }).docsSite, false);
+  assert.match(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8'), /ci-change-scope\.mjs .*--event "\$GITHUB_EVENT_NAME"/u);
 });
 
 test('anything else runs every lane', () => {

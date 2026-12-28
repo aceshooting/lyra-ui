@@ -98,3 +98,43 @@ const aliasStatus: string | undefined = ({} as NarrowedValue).status;
 void aliasStatus;
 const aliasTags: readonly string[] | undefined = ({} as NarrowedValue).tags;
 void aliasTags;
+
+// --- a `multiple` that is only known at runtime -------------------------------
+declare function dynamicFilters(multiple: boolean): readonly [
+  { readonly filterId: 'tags'; readonly label: 'Tags'; readonly type: 'combobox'; readonly options: readonly []; readonly multiple: boolean },
+  { readonly filterId: 'one'; readonly label: 'One'; readonly type: 'combobox'; readonly options: readonly []; readonly multiple: false },
+];
+declare const dynamic: LyraFilterBar<ReturnType<typeof dynamicFilters>>;
+const dynamicTags: string | readonly string[] | undefined = dynamic.value.tags;
+const dynamicOne: string | undefined = dynamic.value.one;
+void dynamicTags;
+void dynamicOne;
+// @ts-expect-error a runtime `multiple` can give a list
+const dynamicTagsAsString: string | undefined = dynamic.value.tags;
+void dynamicTagsAsString;
+
+// --- defaults have the shape of their filter -----------------------------------
+const listDefaults: readonly LyraFilterBarFilterDefinition[] = [
+  { filterId: 'menu', label: 'Menu', type: 'checkbox-menu', options: [], defaultValue: ['a'] },
+  { filterId: 'query', label: 'Query', type: 'text', defaultValue: 'a' },
+];
+void listDefaults;
+// @ts-expect-error a text filter has no list default
+const textList: LyraFilterBarFilterDefinition = { filterId: 'q', label: 'Q', type: 'text', defaultValue: ['a'] };
+void textList;
+
+// --- `filters` reads as admitted definitions, not as the assigned tuple --------
+narrowed.filters = FILTERS;
+const admittedFilters: readonly LyraFilterBarFilterDefinition[] = narrowed.filters;
+void admittedFilters;
+// @ts-expect-error the assigned tuple is not what a read returns
+const admittedTuple: typeof FILTERS = narrowed.filters;
+void admittedTuple;
+declare const mutableBar: LyraFilterBar<LyraFilterBarFilterDefinition[]>;
+// @ts-expect-error the admitted array is frozen
+mutableBar.filters.push;
+
+// --- A default of another shape is a type error --------------------------------
+// @ts-expect-error a text filter holds a string
+const mismatchedDefault: LyraFilterBarFilterDefinition = { filterId: 'q', type: 'text', label: 'Q', defaultValue: true };
+void mismatchedDefault;

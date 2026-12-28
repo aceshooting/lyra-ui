@@ -4,6 +4,7 @@ import type {
   HighlightActivateDetail,
   LyraAnchor,
   LyraAnchorKind,
+  LyraDocumentViewerEventMap,
   LyraHighlight,
   LyraHighlightTone,
   TextSelectDetail,
@@ -22,6 +23,19 @@ const selected: TextSelectDetail = { text: '', anchor, rects: [] };
 const result: AnchorResultDetail = { found: true };
 
 void [capabilities, activated, selected, result];
+
+type LoadDetail = LyraDocumentViewerEventMap['lr-load']['detail'];
+const model: LoadDetail = { format: 'obj' };
+const media: LoadDetail = { kind: 'video', duration: 12 };
+function describeLoad(detail: LoadDetail): string {
+  if (!detail) return '';
+  if ('pageCount' in detail) return String(detail.pageCount);
+  if ('slideCount' in detail) return String(detail.slideCount);
+  if ('format' in detail) return detail.format;
+  if ('kind' in detail) return detail.kind;
+  return detail.language;
+}
+void [describeLoad(model), describeLoad(media)];
 
 declare const preview: LyraDocumentPreview;
 preview.suppressDownload = true;

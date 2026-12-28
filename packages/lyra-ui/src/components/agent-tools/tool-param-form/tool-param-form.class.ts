@@ -14,6 +14,7 @@ import { awaitLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-ch
 import { tag } from '../../../internal/prefix.js';
 import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { state } from 'lit/decorators.js';
+import { guard } from 'lit/directives/guard.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import {
@@ -34,9 +35,9 @@ import { EMPTY_SCHEMA, MAX_ENUM_OPTIONS, MAX_SCHEMA_DEPTH, MAX_SCHEMA_FIELDS, sn
 import { isNestedObjectProperty, isRepeatableArrayProperty, toolParamChoices } from './tool-param-constraints.js';
 import {
   appendRepeatableArrayItem,
-  collectMissingRequiredKeys,
   deleteValueAtSegments,
   encodeFieldPath,
+  fieldKey,
   readPropertyAtSegments,
   readValueAtSegments,
   removeRepeatableArrayItem,
@@ -326,6 +327,8 @@ export class LyraToolParamForm extends FormAssociated(
   private validationCatalog = '';
   private _effectiveValue: ToolParamFormValue = EMPTY_TOOL_PARAM_VALUE;
   private _validityFlags: ValidityStateFlags = {};
+  /** Required keys without a declared property; the form itself shows their errors. */
+  private missingRequiredKeys: readonly string[] = [];
   private readonly structuredValidity = new StructuredFormValidityController(this, {
     baseErrorMessage: () => this.customValidityMessage || this._formError,
     fieldErrors: () => this._errors,
@@ -383,10 +386,6 @@ export class LyraToolParamForm extends FormAssociated(
       if (field) return field;
     }
     return undefined;
-  }
-
-  private get missingRequiredKeys(): string[] {
-    return collectMissingRequiredKeys(this._resolvedSchema, this._errors);
   }
 
   private firstMissingPropertyError(): HTMLElement | undefined {
@@ -620,10 +619,7 @@ export class LyraToolParamForm extends FormAssociated(
    * Computes the supported JSON Schema subset against the exact value
    * that will be submitted. Defaults are already materialized in `effective`.
    */
-  private computeValidation(effective: ToolParamFormValue): {
-    errors: Record<string, string>;
-    flags: ValidityStateFlags;
-  } {
+  private computeValidation(effective: ToolParamFormValue): ReturnType<typeof validateToolParamSchema> {
     return validateToolParamSchema(
       {
         schema: this._resolvedSchema,
@@ -874,6 +870,7 @@ export class LyraToolParamForm extends FormAssociated(
     let effective: ToolParamFormValue = Object.freeze({});
     let errors: Record<string, string> = Object.create(null);
     let flags: ValidityStateFlags = {};
+    let missing: readonly string[] = [];
     let formError = '';
     let formValue: string | null = null;
 
@@ -886,6 +883,7 @@ export class LyraToolParamForm extends FormAssociated(
       const validation = this.computeValidation(effective);
       errors = validation.errors;
       flags = validation.flags;
+      missing = validation.missing;
       formValue = this.serializeEffectiveValue(effective);
     } catch {
       formError = this.localize('valueMustBeSerializable');
@@ -900,6 +898,7 @@ export class LyraToolParamForm extends FormAssociated(
     if (!sameErrors(this._errors, errors)) this._errors = errors;
     this._formError = formError;
     this._validityFlags = flags;
+    this.missingRequiredKeys = missing;
     this.syncInternals(formValue);
   }
 
@@ -1058,15 +1057,21 @@ export class LyraToolParamForm extends FormAssociated(
     this.setFieldValue(segments, value === 'true', true);
   }
 
-  private pruneArrayRowState(pathKey: string): void {
-    const prefix = `${pathKey}[`;
+  private pruneArrayRowState(segments: readonly FieldPathSegment[]): void {
+    const prefix = `${encodeFieldPath(segments)}[`;
+    const inRow = (key: string): boolean => {
+      const path = this.pathSegmentsByKey.get(key);
+      return path
+        ? path.length > segments.length && segments.every((segment, index) => path[index] === segment)
+        : key.startsWith(prefix);
+    };
     for (const draftKey of Array.from(this.numberDrafts.keys())) {
-      if (draftKey.startsWith(prefix)) this.numberDrafts.delete(draftKey);
+      if (inRow(draftKey)) this.numberDrafts.delete(draftKey);
     }
     let changedTouched = false;
     const nextTouched = new Set<string>();
     for (const touchedKey of this.touchedFields) {
-      if (touchedKey.startsWith(prefix)) {
+      if (inRow(touchedKey)) {
         changedTouched = true;
       } else {
         nextTouched.add(touchedKey);
@@ -1151,7 +1156,7 @@ export class LyraToolParamForm extends FormAssociated(
     if (!Array.isArray(existing) || removeIndex < 0 || removeIndex >= existing.length) return;
     this.setInteracted(true);
     this.markTouched(pathKey);
-    this.pruneArrayRowState(pathKey);
+    this.pruneArrayRowState(segments);
     this.applyValue(removeRepeatableArrayItem(this.value, this._effectiveValue, segments, removeIndex));
     this.pendingNestedValueSync = true;
     const detail = { value: this.effectiveValue };
@@ -1226,7 +1231,7 @@ export class LyraToolParamForm extends FormAssociated(
         @focus=${this.onFieldFocus}
         @blur=${this.onFieldBlur}
       >
-        ${choices.map((choice) => html`<lr-option value=${choice.value}>${choice.label}</lr-option>`)}
+        ${guard([choices], () => choices.map((choice) => html`<lr-option value=${choice.value}>${choice.label}</lr-option>`))}
       </lr-select>`;
     }
     if (prop.type === 'string') {
@@ -1331,7 +1336,7 @@ export class LyraToolParamForm extends FormAssociated(
     depth: number,
     explicitLabel?: string,
   ): TemplateResult {
-    const pathKey = encodeFieldPath(segments);
+    const pathKey = fieldKey(this._resolvedSchema, segments);
     this.pathSegmentsByKey.set(pathKey, segments);
     const label = explicitLabel ?? normalizeLabel(prop.title) ?? key;
     const fieldId = `${this.baseId}-${idPath}`;

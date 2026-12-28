@@ -15,8 +15,8 @@ const meta: Meta = {
           '`lr-markdown` in Markdown mode, so a consumer with a bounded fenced-code language set ' +
           "never references lr-markdown's ~200-language dynamic-import table. Everything else -- " +
           'token coalescing, `contentMode` auto-detection, the blinking cursor -- is identical to ' +
-          '`lr-streaming-text`. A fenced-block language absent from `languages` always renders the ' +
-          'plain-text fallback.',
+          '`lr-streaming-text`. A fenced-block language absent from `languages`, `languageLoaders` ' +
+          'and the registered grammars renders the plain-text fallback.',
       },
     },
   },
@@ -44,7 +44,7 @@ export const Default: Story = {
 };
 
 export const UnmappedLanguageStaysPlain: Story = {
-  name: 'A fenced language absent from languages renders plain text',
+  name: 'A fenced language without a grammar renders plain text',
   render: () => html`
     <lr-streaming-text-core
       .content=${'```python\nprint("no python grammar bound")\n```'}
@@ -58,7 +58,7 @@ export const NarrowAllocation: Story = {
     docs: {
       description: {
         story:
-          'A 320px allocation with an unbroken plain-text token and a fenced code block whose line has no break opportunity, demonstrating the shared overflow-wrap: break-word containment shared with lr-streaming-text.',
+          'A 320px allocation with an unbroken plain-text token and a fenced code block whose line has no break opportunity, demonstrating the shared overflow-wrap: anywhere containment shared with lr-streaming-text.',
       },
     },
   },
@@ -116,12 +116,12 @@ export const ProgressiveMarkdown: Story = {
 };
 
 export const RightToLeftCodeStream: Story = {
-  parameters: { docs: { description: { story: 'A timer-driven right-to-left stream through inline code and a fenced block. The plain-text view isolates the code runs left-to-right while streaming, and the settled Markdown keeps them left-to-right.' } } },
+  parameters: { docs: { description: { story: 'A timer-driven right-to-left stream through inline code and a fenced block, with `streaming-render="plain"`. The plain-text view isolates the code runs left-to-right while streaming, and the settled Markdown keeps them left-to-right.' } } },
   render: () => {
     const source = 'مقدمة قصيرة.\n\nاستخدم `--verbose` لعرض التفاصيل.\n\n```js\nconst answer = compute(42);\n```\n\nخاتمة.';
     const tokens = source.split(/(?<=\s)/);
     return html`<div dir="rtl" style="display:grid; gap:0.75rem; inline-size:400px; max-inline-size:100%;">
-      <lr-streaming-text-core content-mode="markdown" coalesce-ms="50"></lr-streaming-text-core>
+      <lr-streaming-text-core content-mode="markdown" streaming-render="plain" coalesce-ms="50"></lr-streaming-text-core>
       <div><button type="button" @click=${(event: Event) => {
         const el = (event.currentTarget as HTMLElement).closest('div[dir]')!.querySelector('lr-streaming-text-core') as HTMLElement & { content: string; streaming: boolean };
         el.content = '';

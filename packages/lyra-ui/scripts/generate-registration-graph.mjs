@@ -63,6 +63,7 @@ import { DEFAULT_STRING_SLICE_EXCLUSIONS } from './default-string-slice-exclusio
 import { applyConfiguredExclusions, reachableCatalogKeys } from './generate-default-string-slices.mjs';
 import { deriveTagAliases } from './generate-tag-aliases.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
+import { visitAst } from './lib/ast.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -172,6 +173,21 @@ function registeredTagsFrom(entryFile, { files, registrationByModule, knownTags,
   return [...registered].sort(compareCodeUnits);
 }
 
+/** Source modules of the component classes that the classes of `classModule` extend, directly or through a mixin. */
+function superclassModules(classModule, source) {
+  const { program } = parseSync(classModule, source);
+  const bases = new Set();
+  visitAst(program, (node) => {
+    if (node.type === 'ClassDeclaration' && node.superClass) {
+      visitAst(node.superClass, ({ type, name }) => void (type === 'Identifier' && bases.add(name)));
+    }
+  });
+  return program.body
+    .filter((node) => node.type === 'ImportDeclaration' && /^\..*(?:\.class|-shared)\.js$/u.test(node.source.value)
+      && node.specifiers.some(({ local }) => bases.has(local.name)))
+    .map((node) => posix.join(posix.dirname(classModule), node.source.value).replace(/\.js$/u, '.ts'));
+}
+
 /**
  * `{ entries, findings }` for the real component tree under `packageDir`. `findings` are
  * `analyzeComponentDependencies`'s own component-dependency findings, forwarded rather than
@@ -205,12 +221,15 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
   const catalogKeys = new Set(readEnglishDefaults(packageDir).raw.keys());
   const sourceRoot = join(packageDir, 'src');
   const sourceCache = new Map();
-  const localeKeysByTag = new Map();
-  async function localeKeysForTag(tag) {
-    if (localeKeysByTag.has(tag)) return localeKeysByTag.get(tag);
+  const localeKeysByModule = new Map();
+  function localeKeysForTag(tag) {
+    const classModule = classModuleByTag.get(tag);
+    invariant(classModule, `${tag}: missing classModule for locale-key reachability`);
+    return localeKeysForModule(classModule);
+  }
+  async function localeKeysForModule(classModule) {
+    if (localeKeysByModule.has(classModule)) return localeKeysByModule.get(classModule);
     const promise = (async () => {
-      const classModule = classModuleByTag.get(tag);
-      invariant(classModule, `${tag}: missing classModule for locale-key reachability`);
       const file = join(packageDir, classModule);
       const source = files.get(classModule);
       invariant(source !== undefined, `${classModule}: missing from the shipped source tree`);
@@ -219,7 +238,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
       // generateDefaultStringSlices() applies to its own per-class slice, so `localeKeys` matches
       // the keys the registered class's real `defaultStrings` block ships, not the more
       // conservative raw whole-graph walk.
-      return applyConfiguredExclusions({
+      const own = applyConfiguredExclusions({
         packageDir,
         file,
         source,
@@ -227,8 +246,11 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
         catalogKeys,
         exclusions: DEFAULT_STRING_SLICE_EXCLUSIONS,
       });
+      // That slice leaves out what the class inherits through `super.defaultStrings`.
+      const inherited = await Promise.all(superclassModules(classModule, source).map(localeKeysForModule));
+      return [...new Set([...own, ...inherited.flat()])];
     })();
-    localeKeysByTag.set(tag, promise);
+    localeKeysByModule.set(classModule, promise);
     return promise;
   }
   async function localeKeysForRegisters(registers) {

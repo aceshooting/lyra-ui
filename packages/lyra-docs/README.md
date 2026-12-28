@@ -240,7 +240,7 @@ values with Lyra's `<lr-lite-chart>`, in Office's default series colors, over th
 chart placeholder (`[part="chart"]`, with `data-chart-type`). The painting follows scroll
 and zoom, is decorative (inert and hidden from assistive technology, like the placeholder
 it covers), and never edits the chart: chart parts are preserved on save. Pie, scatter,
-and other chart kinds keep the placeholder. At most 32 charts are painted. A
+percentage-stacked and other chart kinds keep the placeholder. At most 32 charts are painted. A
 chart with more than 64 series or 2,000 points, or a chart part over 2 MiB, keeps the
 placeholder, and so does one that combines several chart kinds, so a painted chart always shows all of its data (above 1,000 records, a sample).
 
@@ -301,8 +301,8 @@ reduced to one empty page is replaced without asking. Programmatic `newDocument(
 confirmation; use the cancelable `lr-before-open` event to apply a host policy. A document with unsaved
 content also stays open, with its undo history, when the request is aborted before the replacement, when the
 new file is refused, when the editor code cannot be loaded, and with the code `stale-revision` when it is
-changed after `lr-before-open`. A paste or drop that is not in the document yet counts as unsaved content;
-`save()` and `exportBytes()` wait for it, and return `save-failed` once if it could not be inserted.
+changed after `lr-before-open`, also by a picture that was still going in. A paste or drop that is not in the document yet counts as unsaved content;
+`save()` and `exportBytes()` wait for it, and return `save-failed` once if it was lost. Content that its place refuses, such as a locked one, is only left out.
 
 The component exposes `snapshot()`, `open(input, options)`, `openUrl(url, options)`,
 `newDocument(options)`, `can(action)`, `execute(action, options)`,
@@ -317,10 +317,10 @@ The component exposes `snapshot()`, `open(input, options)`, `openUrl(url, option
 `acknowledgeSaved(receipt)`, `openCommands()`, and `focusEditor()`. The editing and search
 methods use the same action, result, revision, and bounds contract described
 in the session API below. `open()` accepts a `Uint8Array` or `File`;
-`newDocument()` opens a blank document. These methods return `DocxResult`
-values except `snapshot()`; `open()`, `newDocument()`, `save()`, and `exportBytes()` return
-`Promise<DocxResult<...>>`; image insertion and replacement are also asynchronous.
-`applyEdits()` returns a `Promise<DocxBatchResult>`; see
+`newDocument()` opens a blank document. Methods return a `DocxResult`, and `open()`, `openUrl()`,
+`newDocument()`, `execute()`, `insertImage()`, `replaceImage()`, `save()` and `exportBytes()` a promise
+of one. The `can…()` methods return availability, `snapshot()` the snapshot or `null`,
+`previewEdits()` a `DocxEditPreviewResult` and `applyEdits()` a `Promise<DocxBatchResult>`; see
 [Fragments and edit batches](#fragments-and-edit-batches).
 
 ### Loading from a URL
@@ -839,11 +839,13 @@ while (fragment.ok) {
 const slice = session.readFragment({ start: 0, maxBlocks: 4 });
 if (slice.ok) {
   const [title, intro] = slice.value.blocks;
-  const result = await session.applyEdits([
-    { edit: { type: 'paragraph-style', styleId: 'Heading1' }, target: title.id! },
-    { edit: { type: 'alignment', value: 'justify' }, target: intro.id! },
-  ], { expectedRevision: slice.value.revision });
-  if (!result.ok) console.warn(`Step ${result.step ?? 'none'} refused: ${result.code}`);
+  if (title?.id && intro?.id) {
+    const result = await session.applyEdits([
+      { edit: { type: 'paragraph-style', styleId: 'Heading1' }, target: title.id },
+      { edit: { type: 'alignment', value: 'justify' }, target: intro.id },
+    ], { expectedRevision: slice.value.revision });
+    if (!result.ok) console.warn(`Step ${result.step ?? 'none'} refused: ${result.code}`);
+  }
 }
 ```
 

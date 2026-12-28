@@ -813,3 +813,18 @@ describe('the divider beside a floating pane', () => {
     await expect(split).to.be.accessible();
   });
 });
+
+it('keeps the line between the other panes of a disabled split while one pane floats', async () => {
+  const split = await fixture<LyraMultiSplit>(html`<lr-multi-split collapse="end" disabled style="inline-size:300px;block-size:120px">
+    <div>A</div><div>B</div><div>C</div>
+  </lr-multi-split>`);
+  await waitUntil(() => split.collapseState === 'floating');
+  await settleLayout();
+  const [kept, released] = dividersOf(split).map((divider) => ({
+    track: divider.getBoundingClientRect().width,
+    line: getComputedStyle(divider, '::before').content !== 'none',
+  }));
+  expect(kept!.track, 'gutter between A and B').to.be.greaterThan(0);
+  expect(kept!.line, 'line between A and B').to.equal(true);
+  expect(released, 'beside the floating pane').to.deep.equal({ track: 0, line: false });
+});

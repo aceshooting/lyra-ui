@@ -127,6 +127,7 @@ export class Graph2dReconciler {
           ? !this.scene.simNodeById.has(hover.id)
           : hover?.kind === 'link' && !this.scene.simLinks.some((link) => this.scene.linkKey(link) === hover.id)
       ) {
+        this.canvasSurface.updateCanvasTooltip(undefined, 0, 0);
         this.canvasSurface.updateCanvasHover(undefined);
       }
       this.scene.navigableLinksCache = undefined;
@@ -173,16 +174,12 @@ export class Graph2dReconciler {
           'center',
           this.viewport.d3.forceCenter(this.viewport.safeWidth / 2, this.viewport.safeHeight / 2),
         );
-        this.scene.simulation.alpha(0.1);
-        if (this.scene.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
-        else this.scene.simulation.restart();
+        this.scene.reheatSimulation(0.1);
       }
       if (this.scene.simulation && (changed.has('chargeStrength') || changed.has('edgeDistance'))) {
         if (changed.has('chargeStrength')) this.scene.chargeForce?.strength(this.scene.safeChargeStrength);
         if (changed.has('edgeDistance')) this.scene.linkForce?.distance(this.scene.safeLinkDistance);
-        this.scene.simulation.alpha(0.3);
-        if (this.scene.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
-        else this.scene.simulation.restart();
+        this.scene.reheatSimulation(0.3);
       }
     }
     this.svgSurface.applyInteractions(changed);

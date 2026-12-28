@@ -354,6 +354,8 @@ export const ClosableElementTabs: StoryObj = {
         const group = event.currentTarget;
         if (!(tab instanceof HTMLElement) || !(group instanceof HTMLElement))
           return;
+        // A dialog or a nested tab group inside a panel emits lr-close too.
+        if (tab.localName !== "lr-tab" || tab.parentElement !== group) return;
         const panelName = tab.getAttribute("panel");
         tab.remove();
         for (const child of Array.from(group.children)) {
@@ -624,9 +626,10 @@ export const ManualFocusRemoval: StoryObj = {
   render: () => html`<lr-tab-group activation="manual" @lr-close=${(event: Event) => {
     const tab = event.target as HTMLElement;
     const group = event.currentTarget as HTMLElement;
+    if (tab.localName !== 'lr-tab' || tab.parentElement !== group) return;
     const name = tab.getAttribute('panel');
     tab.remove();
-    for (const panel of group.querySelectorAll('lr-tab-panel')) {
+    for (const panel of group.querySelectorAll(':scope > lr-tab-panel')) {
       if (panel.getAttribute('name') === name) panel.remove();
     }
   }}><lr-tab panel="a">First</lr-tab><lr-tab panel="b" closable>Close me</lr-tab><lr-tab panel="c">Third</lr-tab>

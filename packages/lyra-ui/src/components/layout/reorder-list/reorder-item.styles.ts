@@ -18,7 +18,6 @@ export const styles = css`
        DIFFERENT public token than the one being defined here, so it introduces no loop. */
     --_lr-reorder-item-move-color: var(--lr-color-text-quiet);
     --_lr-reorder-item-move-color-hover: var(--lr-color-brand);
-    --_lr-reorder-item-move-color-active: var(--lr-icon-button-hover-color, var(--lr-color-brand));
     --_lr-reorder-item-move-radius: var(--lr-radius);
   }
   /* On the parts too, so a token set through ::part() counts there. */
@@ -61,7 +60,7 @@ export const styles = css`
     );
     --_lr-icon-button-color-active-default: var(
       --lr-reorder-item-move-button-active-color,
-      var(--_lr-reorder-item-move-color-active)
+      var(--lr-icon-button-hover-color, var(--lr-color-brand))
     );
     --_lr-icon-button-radius-default: var(--_lr-reorder-item-move-radius);
   }

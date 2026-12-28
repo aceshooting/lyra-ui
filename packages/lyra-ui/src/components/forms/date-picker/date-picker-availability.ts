@@ -69,6 +69,14 @@ export interface DatePickerAvailabilityHost {
   ) => boolean;
 }
 
+/** The picked start of a range that still waits for its end. `YYYY-MM-DD/` is a finished range without an end. */
+export function pendingRangeStart(
+  host: Pick<DatePickerAvailabilityHost, 'effectiveMode' | 'selection' | 'value'>,
+): Date | null {
+  const { from, to } = host.selection;
+  return host.effectiveMode === 'range' && !to && !host.value.endsWith('/') ? from : null;
+}
+
 /**
  * Caches parsed disabled date sets, disabled weekday sets, and per-update view-period availability
  * for a `<lr-date-picker>` instance, and evaluates day, range, and period availability.
@@ -157,13 +165,9 @@ export class DatePickerAvailability {
     } catch {
       // A consumer predicate is advisory. A thrown predicate must not make the calendar unusable.
     }
-    if (
-      pendingRange &&
-      this.host.effectiveMode === 'range' &&
-      this.host.effectiveGranularity === 'day'
-    ) {
-      const { from, to } = this.host.selection;
-      if (from && !to && !isSameDay(from, d)) {
+    if (pendingRange && this.host.effectiveGranularity === 'day') {
+      const from = pendingRangeStart(this.host);
+      if (from && !isSameDay(from, d)) {
         const length = inclusiveDayCount(from, d);
         const minimum = finiteCount(this.host.minRange, 0);
         const maximum = finiteCount(this.host.maxRange, 0);
@@ -312,14 +316,9 @@ export class DatePickerAvailability {
     if (this.host.disableFuture && today < last) last = today;
     // A pending range start admits only days within maxRange of it, so the scan stays in that window.
     const maximum = finiteCount(this.host.maxRange, 0);
-    const pending =
-      maximum > 0 &&
-      this.host.effectiveMode === 'range' &&
-      this.host.effectiveGranularity === 'day'
-        ? this.host.selection
-        : null;
-    if (pending?.from && !pending.to && !this.host.value.endsWith('/')) {
-      const { from } = pending;
+    const from =
+      maximum > 0 && this.host.effectiveGranularity === 'day' ? pendingRangeStart(this.host) : null;
+    if (from) {
       const earliest = localDate(from.getFullYear(), from.getMonth(), from.getDate() - (maximum - 1));
       const latest = localDate(from.getFullYear(), from.getMonth(), from.getDate() + (maximum - 1));
       if (earliest > first) first = earliest;

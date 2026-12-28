@@ -16,8 +16,8 @@ export const styles = css`
     /* place() gives every floating panel a 4px main-axis gap; Shoelace's public --submenu-offset is
        the *final* signed distance instead, its -2px default overlapping the parent menu by 2px.
        Keep that exact compatibility default, both literals resolved through design tokens, before
-       the class forwards this translation to the nested menu's popup. */
-    --_lr-menu-item-submenu-translation: calc(
+       the nested menu's popup moves by this distance, away from the side of the row it opened on. */
+    --_lr-menu-item-submenu-distance: calc(
       var(--submenu-offset, calc(-1 * var(--lr-size-2px))) - var(--lr-size-4px)
     );
     /* The host is the focusable role="menuitem" target (see the class doc), but the ring paints on
@@ -241,13 +241,6 @@ export const styles = css`
      rather than by swapping the glyph, so the shared icon set stays direction-free. */
   :host(:dir(rtl)) [part='submenu-icon'] {
     transform: scaleX(-1);
-  }
-  :host(:dir(rtl)) {
-    /* A positive distance moves away from the parent, a negative one overlaps it, whichever inline
-       edge owns the submenu. */
-    --_lr-menu-item-submenu-translation: calc(
-      var(--lr-size-4px) - var(--submenu-offset, calc(-1 * var(--lr-size-2px)))
-    );
   }
   [part='submenu'] {
     display: contents;

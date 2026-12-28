@@ -165,11 +165,11 @@ export function buildSharedVocabularyByName(sources) {
   return byName;
 }
 
-function sourceFiles(directory) {
+export function sourceFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const file = join(directory, entry.name);
     if (entry.isDirectory()) return sourceFiles(file);
-    return /\.(class|types)\.ts$/.test(entry.name) || entry.name.endsWith('-types.ts') ? [file] : [];
+    return /(?:\.class|\.types|-types|-shared)\.ts$/.test(entry.name) ? [file] : [];
   });
 }
 
@@ -508,6 +508,7 @@ export function offVocabularyAliasFindings(
  */
 export const SHARED_PROPERTY_BACKLOG = new Set([]);
 export const OFF_VOCABULARY_ALIAS_BACKLOG = new Set([
+  'src/components/conversation/code-block/code-block-shared.ts:LyraCodeBlockCopyAppearance',
   'src/components/data/data-grid/data-grid-types.ts:DataGridAppearance',
   'src/components/forms/radio/radio.class.ts:RadioAppearance',
   'src/components/media/map/map-types.ts:LyraMapAnchorCloseAppearance',

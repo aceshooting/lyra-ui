@@ -1,5 +1,5 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { fixture, expect, html } from "@open-wc/testing";
+import { fixture, expect, html, waitUntil } from "@open-wc/testing";
 import "../../lr-knowledge-base-admin.js";
 import type { LyraKnowledgeBaseAdmin } from "./knowledge-base-admin.class.js";
 
@@ -627,17 +627,28 @@ describe('child event containment', () => {
       html`<lr-knowledge-base-admin></lr-knowledge-base-admin>`
     )) as LyraKnowledgeBaseAdmin;
     const seen: string[] = [];
-    const names = ['lr-sort-request', 'lr-sort', 'lr-retry-request', 'lr-page-change', 'lr-item-action'];
+    const names = ['lr-sort-request', 'lr-sort', 'lr-retry-request', 'lr-page-change'];
     for (const name of names) el.addEventListener(name, () => seen.push(name));
     const kb = el.shadowRoot!.querySelector('lr-knowledge-base')!;
-    for (const name of names.slice(0, 4)) {
+    for (const name of names) {
       kb.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
     }
-    el.activeTab = 'ingestion';
-    await el.updateComplete;
-    const queue = el.shadowRoot!.querySelector('lr-ingestion-queue')!;
-    queue.dispatchEvent(new CustomEvent('lr-item-action', { bubbles: true, composed: true }));
     expect(seen).to.deep.equal([]);
+  });
+
+  it('forwards the activation of a custom ingestion action under its own name', async () => {
+    const el = (await fixture(html`<lr-knowledge-base-admin
+      active-tab="ingestion"
+      .ingestionItems=${[{ id: 'job-1', document: { id: 'doc-1', name: 'report.pdf' }, stage: 'done', actions: [{ type: 'custom', id: 'open', label: 'Open' }] }]}
+    ></lr-knowledge-base-admin>`)) as LyraKnowledgeBaseAdmin;
+    const seen: unknown[] = [];
+    for (const name of ['lr-item-action', 'lr-ingestion-item-action']) {
+      el.addEventListener(name, (event) => seen.push([name, event.target === el, (event as CustomEvent).detail]));
+    }
+    const queue = el.shadowRoot!.querySelector('lr-ingestion-queue')!;
+    await waitUntil(() => queue.shadowRoot?.querySelector('[part="item-action-button"]'));
+    queue.shadowRoot!.querySelector<HTMLButtonElement>('[part="item-action-button"]')!.click();
+    expect(seen).to.deep.equal([['lr-ingestion-item-action', true, { itemId: 'job-1', actionId: 'open' }]]);
   });
 });
 
@@ -733,4 +744,14 @@ describe('composition hardening', () => {
     await dropdown.hide();
     expect(seen).to.deep.equal([]);
   });
+});
+
+it('keeps a valid tab that is assigned right after an invalid one', async () => {
+  const el = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin></lr-knowledge-base-admin>`);
+  const corrections: unknown[] = [];
+  el.addEventListener('lr-tab-change', (event) => corrections.push(event.detail));
+  el.activeTab = 'missing' as 'sources';
+  el.activeTab = 'ingestion';
+  await el.updateComplete;
+  expect([el.activeTab, corrections.length]).to.deep.equal(['ingestion', 0]);
 });

@@ -1,6 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraHierarchyQuery, LyraHierarchyRow, LyraHierarchySource, LyraInspectionNode } from '../../../data-sources.js';
 import { withClipboard } from '../../../../test/clipboard.js';
+import { captureConsoleWarnings } from '../../../../test/expected-dev-warnings.js';
+import { __resetHierarchySourceRuntimeForTesting } from '../../../internal/lazy-hierarchy-source.js';
 import '../../lr-xml-viewer.js';
 import type { LyraXmlViewer } from './xml-viewer.class.js';
 
@@ -127,4 +129,24 @@ describe('lr-xml-viewer source and lifecycle edges', () => {
     });
     expect(written).to.deep.equal(['<r/>']);
   });
+});
+
+it('reports a tree source whose code cannot be loaded with lr-render-error', async () => {
+  __resetHierarchySourceRuntimeForTesting();
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer></lr-xml-viewer>`);
+  const { gate } = (el as unknown as { treeSourceHost: { gate: { registerElements: () => Promise<unknown> } } }).treeSourceHost;
+  const register = gate.registerElements;
+  const failure = new Error('chunk unavailable');
+  gate.registerElements = () => Promise.reject(failure);
+  const errors: unknown[] = [];
+  el.addEventListener('lr-render-error', event => errors.push(event.detail.error));
+  await captureConsoleWarnings(async () => {
+    el.treeSource = source();
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="source-error"]') !== null, 'the notice');
+  });
+  expect(errors.length === 1 && errors[0] === failure).to.equal(true);
+  gate.registerElements = register;
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-error"] button')!.click();
+  await waitUntil(() => el.shadowRoot!.querySelector('[data-source-key]') !== null, 'the rows');
+  expect(errors.length).to.equal(1);
 });

@@ -128,26 +128,32 @@ export type {
   LyraGanttView,
 };
 
-/** @deprecated Use {@link LyraGanttDependency}. */
-export type GanttDependency = LyraGanttDependency;
+export type {
+  /** @deprecated Use {@link LyraGanttDependency}. */
+  LyraGanttDependency as GanttDependency,
+};
 /** @deprecated Use {@link LyraGanttDependencyType}. */
 export type GanttDependencyType = LyraGanttDependencyType;
-/** @deprecated Use {@link LyraGanttResource}. */
-export type GanttResource = LyraGanttResource;
-/** @deprecated Use {@link LyraGanttTask}. */
-export type GanttTask = LyraGanttTask;
-/** @deprecated Use {@link LyraGanttColumn}. */
-export type GanttColumn = LyraGanttColumn;
+export type {
+  /** @deprecated Use {@link LyraGanttResource}. */
+  LyraGanttResource as GanttResource,
+  /** @deprecated Use {@link LyraGanttTask}. */
+  LyraGanttTask as GanttTask,
+  /** @deprecated Use {@link LyraGanttColumn}. */
+  LyraGanttColumn as GanttColumn,
+};
 /** @deprecated Use {@link LyraGanttColumnField}. */
 export type GanttColumnField = LyraGanttColumnField;
 /** @deprecated Use {@link LyraGanttScale}. */
 export type GanttScale = LyraGanttScale;
 /** @deprecated Use {@link LyraGanttView}. */
 export type GanttView = LyraGanttView;
-/** @deprecated Use {@link LyraGanttMoveDetail}. */
-export type GanttMoveDetail = LyraGanttMoveDetail;
-/** @deprecated Use {@link LyraGanttResizeDetail}. */
-export type GanttResizeDetail = LyraGanttResizeDetail;
+export type {
+  /** @deprecated Use {@link LyraGanttMoveDetail}. */
+  LyraGanttMoveDetail as GanttMoveDetail,
+  /** @deprecated Use {@link LyraGanttResizeDetail}. */
+  LyraGanttResizeDetail as GanttResizeDetail,
+};
 
 export interface LyraGanttEventMap {
   'lr-task-select': CustomEvent<{ task: LyraGanttTask }>;
@@ -515,6 +521,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (isServer || !this.hasUpdated) return;
     const time = parseEventTime(value, this.offset);
     if (!time) return;
+    this.scrollTaskToken += 1; // A task jump still waiting for its update does not override this one.
     const wall = time.kind === 'day' ? time.day * DAY_MS : wallOf(time.instant, this.offset);
     this.scrollToWall(wall, options.align ?? 'start');
   }
@@ -543,9 +550,12 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         : rows.findIndex(row => !('node' in row) && row.tasks.some(entry => entry.node.id === fresh.id));
       const body = this.body;
       if (!body || index < 0) return;
-      const top = this.rowOffset(index);
+      const row = rows[index]!;
+      const lane = 'node' in row ? 0 : row.tasks.find(entry => entry.node.id === fresh.id)!.lane;
       const rowPx = this.rowPx();
-      if (top < body.scrollTop || top + rowPx > body.scrollTop + this.viewport.block - rowPx) body.scrollTo({ top: Math.max(0, top - rowPx) });
+      const top = this.rowOffset(index) + lane * rowPx;
+      // The sticky header covers the first two rows of the viewport.
+      if (top < body.scrollTop || top + rowPx > body.scrollTop + this.viewport.block - 2 * rowPx) body.scrollTo({ top: Math.max(0, top - rowPx) });
       if (fresh.start !== undefined) this.scrollToWall(this.placementOf(fresh).start, 'center');
     });
   }
@@ -721,7 +731,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (selected?.start !== undefined) { this.scrollToTask(selected.id); return; }
     const { origin, end } = this.range;
     const now = this.now === undefined ? undefined : wallOf(this.now, this.offset);
-    if (now !== undefined && now >= origin && now < end) this.scrollToDate(this.now!, { align: 'center' });
+    if (now !== undefined && now >= origin && now < end) this.scrollToWall(now, 'center');
   }
 
   private onScroll(): void {
@@ -812,9 +822,10 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (changed.has('view')) {
       this.cursor = { row: 0, col: 0 };
       this.cursorKey = undefined;
-      if (this.preview) this.cancelPreview(false);
+      if (this.preview || this.gesture) this.cancelPreview(false);
     }
-    if (changed.has('editable') && !this.editable && this.preview) this.cancelPreview(false);
+    // A press that has not crossed the drag threshold has a gesture and no preview yet.
+    if (changed.has('editable') && !this.editable && (this.preview || this.gesture)) this.cancelPreview(false);
     const clamped = this.clampedCursor();
     this.cursorKey &&= rowKey(this.displayRows()[clamped.row]);
     if (!sameGanttCursor(clamped, this.cursor)) this.cursor = clamped;

@@ -498,7 +498,8 @@ export function placedModel(
 ): GanttModel {
   const nodes = new Map(model.nodes);
   for (const node of model.nodes.values()) {
-    const placement = displayPlacement(node, pending, preview);
+    const placement = preview?.node.id === node.id ? preview.placement : pending.get(node.id);
+    if (!placement) continue;
     if (placement.start !== node.start || placement.end !== node.end || placement.resourceId !== node.resourceId) {
       nodes.set(node.id, { ...node, start: placement.start, end: placement.end, resourceId: placement.resourceId });
     }

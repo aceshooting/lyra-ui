@@ -5,6 +5,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
+import { SlotTextObserver } from '../../../internal/slot-text-observer.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { styles } from './result-card.styles.js';
@@ -123,6 +124,14 @@ export class LyraResultCard extends LyraElement {
       this.hasBodySlot = hasSlotContent(this);
     });
   };
+
+  constructor() {
+    super();
+    new SlotTextObserver(this, ['', 'actions'], () => {
+      this.onActionsSlotChange();
+      this.onBodySlotChange();
+    });
+  }
 
   override render(): TemplateResult {
     const heading = normalizeLabel(this.heading);

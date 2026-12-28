@@ -291,6 +291,8 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
 
   @state() private renaming = false;
   @state() private draftLabel = '';
+  /** The conversation the running rename belongs to. */
+  private renamingId = '';
   /** `content` and `excerpt` replace built-in text, so they read resolved presence and keep that
    *  text in server markup; the other slots only toggle their wrapper chrome. */
   private readonly slots = new SlotPresenceController(this);
@@ -386,6 +388,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
   private startRename(): void {
     if (this.disabled || this.withoutRename || this.renaming) return;
     this.draftLabel = this.label;
+    this.renamingId = this.conversationId;
     this.renaming = true;
   }
 
@@ -404,6 +407,8 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
   private commitRename(restoreFocus = false): void {
     this.renaming = false;
     if (restoreFocus) this.restoreOptionFocus();
+    // The row can be given another conversation before its next update cancels the edit.
+    if (this.renamingId !== this.conversationId) return;
     const next = this.draftLabel.trim();
     // An empty or unchanged draft has nothing meaningful to commit -- treat
     // it the same as Escape rather than firing a no-op (or blanking) rename

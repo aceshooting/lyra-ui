@@ -218,16 +218,15 @@ public UI exports. For Vite 8, this example uses a
 in [dependency optimization](https://vite.dev/config/dep-optimization-options#optimizedeps-rolldownoptions):
 
 ```js
-import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
-const application = createRequire(new URL('./app/package.json', import.meta.url));
+const application = fileURLToPath(new URL('./app/package.json', import.meta.url));
 const resolveUi = () => ({
   name: 'application-ui-runtime',
-  resolveId(source) {
-    return /^@aceshooting\/lyra-ui(?:\/.*)?$/u.test(source)
-      ? application.resolve(source)
-      : null;
+  resolveId(source, _importer, options) {
+    if (!/^@aceshooting\/lyra-ui(?:\/.*)?$/u.test(source)) return null;
+    return this.resolve(source, application, { ...options, skipSelf: true });
   },
 });
 
@@ -238,9 +237,8 @@ export default defineConfig({
 });
 ```
 
-Replace `./app/package.json` with the owning application's manifest. UI's current default public
-exports support `createRequire().resolve()` without assuming install layout or importing CommonJS.
-Import-only companion exports instead require an ESM entry resolved in their owning application.
+Replace `./app/package.json` with the owning application's manifest. Do not resolve with Node's
+`createRequire().resolve()`: it picks the server entries, which register every child element at once.
 Retain that UI context's required optional peers and companion worker/renderer identity checks;
 deduplicating incompatible peers does not repair them.
 

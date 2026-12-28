@@ -107,8 +107,16 @@ These related changes are easy to miss:
 - Copy buttons inside other elements report a failure only as `lr-copy-error`, no longer also as `lr-error`.
   `lr-copy-button`, `lr-code-block` and `lr-code-block-core` still fire both. When the editing code of `lr-data-grid`
   cannot load, the grid fires `lr-editing-error` instead of `lr-error`.
+  The type `LyraMessagePartsEventMap` lost its `lr-error` key too. Use `LyraMessagePartsEventMap['lr-copy-error']`,
+  whose detail describes the failure instead of being null.
+- `lr-prompt-input` no longer takes the events of fields that you slot into it for its own. They reach your listeners
+  with the field as `event.target`, so check the target in an `lr-input`, `lr-change` or `lr-submit` listener.
 - `lr-color-picker` and `lr-tree-select` close in spite of a canceled `lr-hide` when they are disabled or readonly, or when
   the popup cannot be placed.
+- `lr-comment-thread` no longer resolves or reopens a thread when an `lr-thread-resolve-request` listener disables it, makes
+  it readonly or, for Resolve, clears `allowResolve`. To show that you are saving, do that in `lr-thread-resolve`.
+- `lr-hide` of `lr-command-palette` fires after the close: `open` is false and `query` is empty by then. Read `query`
+  in `lr-close-request`.
 - `lr-command-palette` closes when you remove it from the page, with the reason `'unmount'`. Set `open` again after you
   put it back.
 
@@ -126,10 +134,29 @@ These events are gone, and a listener for the old name gets no call and no error
 | `lr-tool-result-dialog` | `lr-after-maximize-change` | `lr-maximize-change` |
 | `lr-tool-timeline` | `lr-tool-approval-open`, `-close` | `lr-approval-open`, `-close` |
 
+`lr-resize` of `lr-dock-panel` also bubbles from other elements inside the panel, such as an `lr-split-panel`, whose
+detail has no `extent`. It also comes before another listener of the same event can collapse the panel, where
+`lr-resize-input` was then skipped.
+
+```ts
+dock.addEventListener('lr-resize', (event) => {
+  if (event.target === dock) save(event.detail.extent);
+});
+```
+The type `LyraBoxPlotPointDetail` went with `lr-point-activate`: use `LyraBoxPlotEventMap['lr-datum-activate']`, whose
+readonly detail adds `kind: 'box'`.
+
 These events have stopped in some cases:
 
 - **`lr-filter-bar`** no longer relays bubbling `focus` and `blur` events from its controls. Listen for `focusin` and
   `focusout`, or capture native `focus` and `blur`.
+- **`lr-agent-workspace`, `lr-condition-builder`, `lr-graph-query-builder`, `lr-rubric-form` and `lr-style-panel`** no
+  longer let out the `focus` and `blur` events of the elements inside them, and **`lr-retrieval-results`** those of its
+  row checkboxes. Use `focusin` and `focusout` there too.
+- **`lr-model-settings-panel`** keeps `lr-filter`, `lr-clear` and `lr-invalid` of its model picker inside, and
+  **`lr-retrieval-results`** the `lr-invalid` of its row checkboxes. Use an `lr-model-select` of your own to observe them.
+- **`lr-pagination`** fires `focus` and `blur` only when the focus enters or leaves the whole pager, no longer when it moves
+  between its controls. Listen for `focusin` to follow each move.
 - **`lr-eval-run`** keeps the open and close events of the approvals in its tool trace inside. In 38 a capture listener
   outside could still receive them.
 - **`lr-model-settings-panel`** corrects a `temperature` from your code without `lr-change`. Await `updateComplete` and read
@@ -140,7 +167,6 @@ These events carry other data:
 | Event | Before | After |
 | --- | --- | --- |
 | `lr-cancel` of `lr-editable` | `detail.previousValue` | `detail.draft` |
-| `lr-row-expand-request` of `lr-data-grid` | `detail.key` | `detail.rowKey` |
 | `lr-range-change` of `lr-scheduler` | `start` and `end` are ISO days, `end` is the last day | `start` and `end` are `Date` values and `end` is exclusive; `startDay` and `endDay` are ISO days with `endDay` also exclusive |
 | `lr-change` of `lr-signature-pad` | null | `{ value }` |
 | `lr-poll-due` of `lr-poll-status` | null for an automatic poll | `{ manual: false }` |
@@ -152,8 +178,9 @@ Every page now counts from 1. Convert numbers that you saved, and send `page - 1
 from 0. `offset` in a grid request has not changed.
 
 ```ts
-// lr-data-grid: a state saved by v38. Convert it once and mark it, since it has no version field.
-grid.setState(saved.page === undefined ? saved : { ...saved, page: saved.page + 1 });
+// lr-data-grid: getState() writes formatVersion since 39, so a state without it was saved by v38.
+const old = saved.formatVersion === undefined && saved.page !== undefined;
+grid.setState(old ? { ...saved, page: saved.page + 1 } : saved);
 
 // Providers of lr-graph, lr-thread-list, lr-knowledge-base and similar elements. Before:
 query: ({ page, pageSize }) => load(page * pageSize, pageSize);
@@ -163,6 +190,9 @@ query: ({ pageNumber, pageSize }) => load((pageNumber - 1) * pageSize, pageSize)
 
 On the same elements, `sourcePage` (`source-page`) is `sourcePageNumber` (`source-page-number`), and the old name does
 nothing. The source page events of `lr-thread-list` carry `{ pageNumber }` instead of `{ page }`.
+
+Expansion keys of grouped rows in `expandedRowKeys` changed when the grouped value or column id contains `:` or `\`, or
+when the value is a symbol. Drop such saved keys, or let the reader open those groups again; other keys still match.
 
 ## Import inner elements yourself
 
@@ -199,19 +229,19 @@ the table, a name such as `badge` stands for `<lr-badge>`, imported from `compon
 | `lr-table` | `empty`, `spinner` |
 | `lr-agent-run` | `empty`, `generation-metrics`, `task-list`, `usage-badge` |
 | `lr-condition-builder` | `icon` |
-| `lr-context-inspector` | `citation-badge`, `context-meter`, `copy-button`, `empty`, `export-button`, `icon-button`, `tooltip` |
+| `lr-context-inspector` | `citation-badge`, `empty` |
 | `lr-document-library` | `checkbox`, `chip`, `chip-group`, `empty`, `file-icon`, `spinner` |
 | `lr-document-preview` | `pan-zoom` |
 | `lr-drilldown-panel` | `breadcrumb`, `breadcrumb-item`, `button`, `empty`, `tab`, `tab-group`, `tab-panel` |
 | `lr-entity-card` | `badge`, `button`, `chip`, `empty`, `result-field` |
-| `lr-entity-dossier` | those of `lr-entity-card`, and `entity-card`, `neighbor-list`, `tab`, `tab-group`, `tab-panel` |
+| `lr-entity-dossier` | `badge`, `button`, `chip`, `result-field` |
 | `lr-eval-dataset` | `chip`, `chip-group`, `empty`, `spinner` |
 | `lr-eval-result` | `empty`, `spinner` |
 | `lr-flag`, `lr-graph`, `lr-locale-picker` | `skeleton` |
 | `lr-flow-canvas` | `empty` |
 | `lr-grounding-summary` | `badge`, `citation-badge`, `claim-evidence`, `empty` |
 | `lr-knowledge-base` | `badge`, `button`, `dropdown`, `empty`, `menu`, `menu-item`, `spinner`, `stat` |
-| `lr-knowledge-base-admin` | those of `lr-knowledge-base`, and `knowledge-base`, `table` |
+| `lr-knowledge-base-admin` | `empty`, `spinner` |
 | `lr-knowledge-graph-explorer` | `button`, `chip`, `popover`, `skeleton` |
 | `lr-message-actions` | `copy-button`, `message-feedback`, `tooltip` |
 | `lr-openapi-viewer` | `badge`, `code-block-core`, `empty`, `icon-button`, `json-schema-viewer`, `skeleton` |
@@ -257,8 +287,8 @@ on the server too if your own markup uses it.
 
 ### Dialogs
 
-`lr-dialog`, `lr-lightbox` and the three tool dialogs render their parts when they first open.
-`lr-dialog` renders them at once with `with-label` or `with-footer`.
+`lr-dialog`, `lr-drawer`, `lr-lightbox` and the three tool dialogs render their parts when they first open.
+`lr-dialog` and `lr-drawer` render them at once with `with-label` or `with-footer`.
 
 ```ts
 // Before: worked on a dialog that was never opened
@@ -269,19 +299,36 @@ await dialog.updateComplete;
 const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
 ```
 
+- The menu of `lr-attachment-trigger` is rendered at its first opening too, so `::part(menu)` matches nothing and
+  `querySelector('[part="menu"]')` returns null before.
 - The close button of `lr-dialog` and `lr-drawer` is one native `<button>` with all the earlier part names.
   Rules for `close-button` and `close-button__button` now meet on the same element: keep one.
 - While a modal surface is open, `overflow: hidden` is usually on `<body>` instead of `<html>`. Code that
   detects the lock should read both.
 
+- An inline `lr-responsive-panel` that closes with focus inside now returns focus to its opener, as the overlay does. To
+  send it elsewhere, move focus before you close the panel.
+- **`lr-dropdown trigger="manual"`** no longer opens with ArrowDown or ArrowUp, just as it ignores clicks. To keep that:
+
+  ```ts
+  trigger.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    void dropdown.show();
+  });
+  ```
+
 ### Tables, trees and transcripts
 
+- **`lr-claim-evidence`** shows the first 20 citations of a claim, and up to 500 of the selected claim. The user can show the
+  others with a button, `::part(evidence-toggle)`. Code that counts citations must read your own data.
 - **`lr-table` reuses rows** that hold only native content, so a `<tr>` can show another record later. Ask
   `rowElement()` for a row instead of keeping one that you found, or set `without-row-reuse`.
 - **`lr-tree` and `lr-file-tree` with more than 500 nodes** and **`lr-transcript-feed` with more than 200
   entries** keep only the rows near the visible area in the DOM. `querySelectorAll()` and printing see
   only those. Use event details, `selectedItems` or your own data; on the trees, `without-windowing` mounts
   every row.
+- **`lr-notification-list` with more than 200 items** renders the first 200 and a "Show more" button that adds 200 at a time.
 - **`selectedRowKeys` and `expandedRowKeys` of `lr-table`** read as frozen arrays:
 
   ```ts
@@ -293,6 +340,7 @@ const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
   `lr-selection-change`. On `lr-file-input`, turning off both `multiple` and `directory` keeps only the first file
   without firing an event. Await `updateComplete` before reading `files`. If either option stays on, all files remain.
 - **`lr-log-viewer` rows** are `<div>` elements. `aria-expanded` is on `[part="expand-button"]`.
+- **`lr-rating`** no longer has `aria-required`, which a slider cannot carry. With `required`, its `aria-description` says so.
 
 ### Arrays that you change in place
 
@@ -312,6 +360,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   lr-button { --lr-button-min-inline-size: 0; }
   ```
 
+- **`lr-animation`**: an exit with "Up" or "Down" in its name, such as `fadeOutUp` or `slideOutDown`, now leaves in that
+  direction. Before, it left the opposite way. To keep the earlier movement, swap the word: `fadeOutUp` becomes
+  `fadeOutDown`. The names with a corner, such as `rotateOutUpLeft`, now turn around a bottom corner.
+- **`lr-heatmap`**: with `row-label-width="auto"` or `col-label-height="auto"` and only blank labels, the space for the
+  labels is gone. It was at least 60px wide or 20px high. Set a number to keep it.
 - **`lr-combobox`**: a selected tag is as high as its remove button, 36px, or 44px on touch screens. Leave room
   for a taller field.
 - **`lr-command-palette`, `lr-tour` and the popup of `lr-tree-select`** are translucent on pages without a Lyra
@@ -327,6 +380,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   lr-tour::part(popover-content) { padding: 2rem; } /* after */
   ```
 
+- **`lr-stream-status` and `lr-message-parts`**: `::part(resume)` is only the button. For a margin or the place of the
+  button in the row, use `::part(resume-host)`.
 - **`lr-gauge`** with the neutral variant, and neutral highlights in **`lr-svg-viewer`** and
   **`lr-document-preview`**, are grey instead of the brand color. For the earlier look:
 
@@ -338,15 +393,35 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   }
   ```
 
+- **`lr-diff-view`** with `layout="split"` and a long diff in a limited height: every cell of a row now has the part
+  `side`, so a border or padding for `::part(side)` appears in each row there. Before, such a diff had no `side`.
+- **`lr-pdf-viewer`**: search marks are translucent and mixed from `--lr-color-warning`, no longer filled with
+  `--lr-color-warning-quiet`. For other colors, set `--lr-pdf-viewer-search-match-bg` and
+  `--lr-pdf-viewer-search-match-active-bg` to translucent ones, because the marks lie over the text.
 - **`lr-app-rail-item`**: while a current item is pressed, `--lr-app-rail-item-active-color` wins over
   `--lr-app-rail-item-current-color`.
 - **`lr-data-grid`**: rows with a formatter are exactly as high as `--row-height`, one pixel less than before.
+- **`lr-rubric-form`**: the fields have the space of `--lr-space-l` between them again, so a long form is higher. Remove a
+  margin that you added to replace it.
+- **`lr-ingestion-queue`**: `--lr-ingestion-queue-max-height` no longer limits a virtualized list (more items than
+  `virtualize-at`). Set the height of that one with
+  `lr-ingestion-queue::part(list) { --lr-virtual-list-height: 20rem; }`.
+- **`lr-graph-query-builder`**: `gap`, `display` and other layout rules for `::part(base)` no longer reach the fields. The
+  space between two fields has no part of its own any more. A filter for relationship or
+  node types is absent while there are neither options nor selected types.
+
+  ```css
+  lr-graph-query-builder::part(base) { gap: 2rem; }         /* before */
+  lr-graph-query-builder::part(form-control) { gap: 2rem; } /* after: between label, fields and hint */
+  ```
+
 - **Selectors for old attribute names.** A property set from code reflects only the new name. Replace
   `lr-input[clearable]` with `lr-input[with-clear]`, and `lr-sheet[modal]` with `lr-sheet:not([non-modal])`.
 - **More attributes in the DOM.** On charts, pickers and some viewers, options such as `loading`, `searchable` and
   `with-data-table` set from code now write their attribute. Update DOM snapshots, and check that a selector such as
   `lr-treemap[loading]` may match there too.
-- **Reduced motion.** Shadow parts have no transition at all, so a `::part()` transition of your own does
+- **Reduced motion.** With the reduced-motion setting of the operating system, or with `data-lr-motion="reduce"` on
+  the element itself, shadow parts have no transition at all. A `::part()` transition of your own then does
   nothing and `transitionend` never fires. Do not wait for it:
 
   ```ts
@@ -356,8 +431,14 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   drawer.addEventListener('lr-after-hide', finish);
   ```
 
+  With `data-lr-motion="reduce"` on `<html>` or another ancestor, the transitions of the library end at once, but one
+  of your own keeps its duration. Write it with a token to make it follow: `transition: transform var(--lr-transition-base)`.
+
 ## Documents, links and images
 
+- **`lr-document-viewer`** now types the model and audio/video payloads it already forwards through
+  `lr-load`. In exhaustive TypeScript listeners, check for `null`, then handle `'format' in detail`
+  for models and `'kind' in detail` for audio/video before assuming the remaining case is a notebook.
 - **`lr-openapi-viewer`**: links in descriptions fire the cancelable `lr-link-activate` instead of opening. Set
   `links="native"` to open them as before. Images in descriptions are not shown, and no option changes that.
 - **`lr-document-viewer`**: in the output of your own renderer, only HTTP(S), `mailto:`, plain `#fragment` and
@@ -367,15 +448,22 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`lr-spreadsheet-viewer`** shows its load error for `.xls` files that hold SYLK, DIF, RTF or dBASE data.
 - **Changing a limit** such as `max-rows` on the CSV, spreadsheet, dataset, contact and calendar viewers no longer
   downloads the file again. To reload it, assign a different `src`.
+- **`lr-animated-image`** loads again on every assignment of `src`, also of the same address. Assign it only when you want that.
 - **`lr-map`**: `glyphs` and `font-faces` must be relative or HTTP(S) addresses. With `data:`, `blob:` or a custom
   scheme the labels stay blank, and a `dataLayers` entry with a `label` can keep the whole map from loading.
 
 ## Forms, text and data
 
 - **A removed attribute gives the default.** After `removeAttribute()`, a property of the type `string` is its
-  default again, no longer `null`. To test for absence, write `!el.hasAttribute('label')` instead of
-  `el.label === null`: `el.label === ''` is also true with `label=""`. Properties typed `string | null` keep their
-  component-specific behavior.
+  default again, no longer `null`. An optional property (`string | undefined`, such as `label` of
+  `lr-app-rail`) reads `undefined`: replace `el.label === null` with `el.label === undefined`. To test for absence, write `!el.hasAttribute('label')` instead of
+  `el.label === null`: `el.label === ''` is also true with `label=""`. Properties whose declared
+  default is `null` keep reading `null`; `label` of `lr-kanban` and `lr-pivot-table` reads `undefined`. So do `min`,
+  `max` and `step` of `lr-input`, while a removed `step` of `lr-number-input` reads 1.
+- **`click()` before the first render** is applied once the component has rendered; before, many components
+  ignored it. Remove a second `click()` that you added to repeat the lost one, because both now count.
+- **`lr-heatmap`**: `cellGapX`, `cellGapY` and `cellRadius` are `undefined` until you set them, instead of 1, 1 and 0, and
+  removing the attribute unsets them. The painted sizes are the same. For arithmetic, write `heatmap.cellGapX ?? 1`.
 - **`lr-command-palette`**: set `hotkey=""` to switch the shortcut off. Removing the attribute restores `mod+k`.
 - **`lr-tree-select multiple`**: `value` is an array of the whole selection instead of its first value.
 
@@ -387,7 +475,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`lr-tool-param-form`**: a form reset restores the `value` of the first render, and only the schema's
   `required` list makes a field required.
 - **`lr-number-input`, `lr-native-time-input` and `lr-recurrence-input`** ignore `type` and do not reflect it.
-  Select them by tag name in CSS. `lr-recurrence-input` lost its keypad, mask and format members, and
+  Select them by tag name in CSS. `lr-recurrence-input` lost its keypad, mask and format members and
+  `--lr-keypad-key-min-size`: drop that property from its typed theme map, keep it for `lr-input` and `lr-number-input`.
   `instanceof LyraInput` is false for it and for `lr-number-input`.
 - **`lr-known-date`** shows `hint` and `error-text` together with slotted content. Set one of the two. Its native `input`
   and `change` events no longer carry a `detail`: listen for `lr-input` and `lr-change`, or read `value`.
@@ -395,6 +484,18 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   `lr-search-query-input` shows only while the slot `error` is empty. Put all error content into `error`.
 - **`lr-transfer-list`** fires `input` before `lr-input`, and `change` before `lr-change`.
 - **`lr-input`**: the clear button sends `lr-change-request` before `input` and `lr-input`, no longer after them.
+- **`defaultValue` in the `filters` of `lr-filter-bar`** must fit the filter: a string array for `checkbox-menu` and for a
+  `combobox` with `multiple`, a string for the other built-in types. Another shape is a type error and is ignored:
+
+  ```ts
+  { type: 'text', filterId: 'q', label: 'Query', defaultValue: ['x'] } // before
+  { type: 'text', filterId: 'q', label: 'Query', defaultValue: 'x' }   // after
+  ```
+
+- **`computeMasonryLayout()`** reads own data fields of a plain object. For a class instance or getters, pass
+  `{ ...fields }` with the values.
+- **`lr-random-content`**: `randomize()` and `lr-content-change` list the items in the order they are shown. Before, a
+  sequence that wrapped listed the last item first, and a random selection had a random order.
 - **`lr-data-grid`** refuses a paste of more than 1,000,000 characters or 100,000 cells as a whole, with a message. Before,
   it pasted a part.
 - **Setting `debounce` to 0 or removing the attribute** cancels a pending `lr-input-settled` on `lr-input`,
@@ -413,6 +514,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
 - **Norwegian.** `no` and `nb` are one language tag. If you registered messages for both, merge them under `nb`;
   `createLocaleLoader()` throws when it gets both.
+- **`lr-pivot-table`** no longer reads plain values that a record inherits, for example from `Object.create(defaults)`.
+  Copy them into the record, or set an `accessor` on the field. Getters of a class are still read.
 - **Regular expressions in `lr-log-viewer`** may hold one open-ended quantifier. Another pattern is searched as
   plain text, so check saved searches: `user=\w+ status=\d+` becomes `user=\w{1,40} status=\d+`.
 - **`exportData('svg')`** on `lr-lite-chart` and the bar and pie views of `lr-data-view` now returns a standalone
@@ -439,6 +542,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   }
   ```
 
+- **Arrow keys on a canvas `lr-lite-chart`.** With several series, ArrowUp and ArrowDown now move between the series
+  instead of the categories. Use ArrowLeft and ArrowRight for the categories, also in your tests and help texts.
+- **`--lr-chart-3d-control-hover-bg`** now also paints the selected row of `lr-chart-3d` under the pointer. If you set
+  it, choose a color on which `--lr-chart-3d-selected-color` stays readable.
+
 - **`selectLyraLook()`** always returns a promise of the style in effect, and rejects when the look cannot load:
 
   ```ts
@@ -446,11 +554,55 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   try { save((await selectLyraLook('material')).look); } catch { showLoadError(); }     // after
   ```
 
+- **Types of `lr-filter-bar`.** `filters` reads as a readonly array of definitions, no longer as your tuple, because
+  invalid and repeated definitions are left out. Find one by its id and handle its absence. The value of a `combobox` whose
+  `multiple` is a `boolean` variable is `string | readonly string[]`.
+
+  ```ts
+  bar.filters[0].label;                                   // before
+  bar.filters.find((f) => f.filterId === 'q')?.label;     // after
+  if (typeof value.tags === 'string') { /* one value */ } // narrow a dynamic combobox
+  ```
+
 - **TypeScript.** A sub-schema of `JsonSchemaNode` can be a boolean, and `min` and `max` of `lr-native-time-input`
   accept only strings. `label` and `hint` of `lr-file-input` accept only strings. An unset `label` now reads `''` instead
   of `undefined`. Removing either attribute restores `''`. `appearance` of `lr-callout` reads `undefined` while it
   is unset, now also in its type: add a default or a check where you read it.
+- **`LANGUAGE_TO_COUNTRY[tag]`** can be `undefined`, as it is for a language without an entry: use
+  `languageToCountry(tag)` or test the value.
+- **`lr-kanban`** has at most 10,000 cells (columns times lanes). With more, it shows the leading lanes that fit, says so
+  in the `limit` part, and moves no card: split such a board, or pass only the lanes that the user looks at.
+- **`page` and `offset` of `lr-pagination`.** `page` wins when you assign both in one step, now also when it keeps its
+  value or is `1` before the first render. To page by `offset`, assign only `offset`.
+- **`lr-files` of `lr-drop-zone`.** `target` is an `EventTarget`, because a file control inside the zone can be the
+  source: read `event.currentTarget` in the listener, or keep a reference to the zone.
+- **Events that you construct in TypeScript** need `query` in their detail beside the old name:
+
+  ```ts
+  new LyraFilterEvent({ value: text });              // before
+  new LyraFilterEvent({ query: text, value: text }); // after
+  ```
+
+  The same holds for `lr-search-change` of `lr-data-grid` and `lr-filter-change` of `lr-table`,
+  `lr-document-library` and `lr-log-viewer`, also for a test fixture of the type `LyraLogFilterChangeDetail`.
+  Listeners need no change.
+- **Subclasses.** Many properties that were accessors in the type declarations are now fields, so a subclass that
+  overrides one with `get` and `set` fails with TS2610 or TS2611. Move the code of the setter to `updated()`:
+
+  ```ts
+  override set variant(value) { super.variant = value; this.track(value); }                        // before
+  override updated(changed: PropertyValues) {                                                      // after
+    super.updated(changed);
+    if (changed.has('variant')) this.track(this.variant);
+  }
+  ```
+
+- **`createLyraEvent('lr-table', …)`** and other code that builds these events must pass the new detail fields:
+  `lr-column-resize` needs `columnId` (the same value as `columnKey`) and `finished` (`true` for the final width,
+  `false` during a drag), `lr-column-resize-request` needs `columnId`, and `lr-cell-edit` needs `rowKey` and `columnId`.
 - **`lr-style-panel`** in an iframe or popup styles only that document and saves nothing.
+- **`FormErrorSummaryController`** calls `onChange` for a reset only when no listener can cancel it any more: just after
+  `form.reset()` returns, no longer inside the call. If you need the result in the same step, read `controller.errors`.
 
 ## Companion packages
 
@@ -472,6 +624,7 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
 - **`@aceshooting/lyra-flags`**: `lr-flag` works with version 3 and 4. In 4 the flag tables are typed as readonly, and a
   lookup can be `undefined`. Copy a table before you edit it, and use `flagUrl()` where a code has no asset of its own.
+  `@aceshooting/lyra-flags/flags/*` now serves only `.svg` and `.webp` files; import modules from the documented entries.
 - **`@aceshooting/lyra-live`**: update both markup and property assignments on `<lr-live-chat>`. The old names do nothing.
 
   | Before | After |
@@ -515,6 +668,13 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   events without data between two events against the same limit: send a larger payload as several events. Every
   request of `httpConversationStore()` ends after 30 seconds, `read` and `export` included. For long conversations
   over slow connections, pass `{ timeoutMs: 120_000 }`.
+
+  A server with `transcripts`, on Node or in Rust, runs one turn of a conversation at a time. A second turn, or a
+  `DELETE` of the conversation, waits up to 2 seconds and then answers 429 `rate-limited` with `retry-after`. A client of your
+  own sends it again after the running turn. When several processes share a store, send the requests of a conversation to the same one.
+
+  The weather tools answer `No place found` when no place fits the country or region asked for, where they took the
+  first place of that name before.
 
   `lr-live-save` and the downloaded file now carry the complete dashboard even when the canvas displays only part
   of it. To get the displayed view, use `element.liveView?.exportDisplayedView()`. `liveView` is null while the

@@ -171,6 +171,26 @@ describe('auto-advance and backspace navigation', () => {
     expect(el.shadowRoot!.activeElement === fieldFor(el, 'year')).to.equal(true);
   });
 
+  it('stays in a field that an input listener cleared', async () => {
+    const el = (await fixture(html`<lr-known-date locale="en-GB"></lr-known-date>`)) as LyraKnownDate;
+    await el.updateComplete;
+    fieldFor(el, 'day').focus();
+    el.addEventListener('lr-input', () => { el.value = '2020-01-02'; el.value = ''; }, { once: true });
+    typeInto(fieldFor(el, 'day'), '27');
+    await el.updateComplete;
+    expect(fieldFor(el, 'day').value).to.equal('');
+    expect(el.shadowRoot!.activeElement === fieldFor(el, 'day')).to.equal(true);
+  });
+
+  it('checks min, max and readonly at once', async () => {
+    const el = (await fixture(html`<lr-known-date value="2020-05-05"></lr-known-date>`)) as LyraKnownDate;
+    await el.updateComplete;
+    el.min = '2021-01-01';
+    expect(el.checkValidity()).to.equal(false);
+    el.readonly = true;
+    expect(el.checkValidity()).to.equal(true);
+  });
+
   it('auto-advances focus after the 2nd digit in day or month, but not after the 4th digit in year', async () => {
     const el = (await fixture(html`<lr-known-date locale="en-GB"></lr-known-date>`)) as LyraKnownDate;
     await el.updateComplete;

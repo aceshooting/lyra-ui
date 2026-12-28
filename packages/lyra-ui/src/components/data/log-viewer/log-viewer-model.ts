@@ -148,6 +148,7 @@ export const SNAPSHOT_DEPTH_LIMIT = 16;
 const MAX_REGEX_PATTERN_LENGTH = 256;
 /** @internal */
 export const MAX_MATCHES_PER_LINE = 64;
+/** Text of a line that a regular expression reads. A plain search reads the whole line. */
 const MAX_SEARCH_LINE_LENGTH = 4_096;
 export const DEFAULT_MAX_FIELD_DEPTH = 6;
 export const DEFAULT_MAX_FIELD_ROWS = 200;
@@ -753,10 +754,10 @@ export function compileLogMatcher(search: string, useRegex: boolean): CompiledLo
 /** Finds non-overlapping highlight ranges for `matcher` inside `text`, bounded against large lines. */
 export function findTextMatches(text: string, matcher: CompiledLogMatcher): readonly TextMatchRange[] {
   if (!matcher.active || !text) return [];
-  const bounded = text.length > MAX_SEARCH_LINE_LENGTH ? text.slice(0, MAX_SEARCH_LINE_LENGTH) : text;
   const ranges: TextMatchRange[] = [];
 
   if (matcher.pattern) {
+    const bounded = boundedSearchSlice(text);
     const spent = slowHighlightMs.get(matcher) ?? 0;
     if (spent > MAX_REGEX_PASS_MS) return ranges;
     const started = performance.now();
@@ -783,7 +784,7 @@ export function findTextMatches(text: string, matcher: CompiledLogMatcher): read
   }
 
   const needle = matcher.literalLower;
-  const haystack = foldCase(bounded);
+  const haystack = foldCase(text);
   let cursor = 0;
   while (cursor < haystack.length && ranges.length < MAX_MATCHES_PER_LINE) {
     const found = haystack.indexOf(needle, cursor);
@@ -820,11 +821,9 @@ function boundedSearchSlice(text: string): string {
 export function textMatchesQuery(text: string, matcher: CompiledLogMatcher): boolean {
   if (!matcher.active) return true;
   if (!text) return false;
-  const bounded = boundedSearchSlice(text);
-  if (matcher.testPattern) {
-    return matcher.testPattern.test(bounded);
-  }
-  return foldCase(bounded).includes(matcher.literalLower);
+  return matcher.testPattern
+    ? matcher.testPattern.test(boundedSearchSlice(text))
+    : foldCase(text).includes(matcher.literalLower);
 }
 
 /** Whether a normalized log record passes both level filtering and search query matching. A record
@@ -844,11 +843,13 @@ export function matchesLogRecord(
   const needle = matcher.literalLower;
   const cache = getDerivedCache(record);
   if (record.message) {
-    const messageLower = (cache.messageLower ??= foldCase(boundedSearchSlice(record.message)));
+    const messageLower = record.message.length > MAX_SEARCH_LINE_LENGTH
+      ? foldCase(record.message) // Too long to keep a second copy.
+      : (cache.messageLower ??= foldCase(record.message));
     if (messageLower.includes(needle)) return true;
   }
   if (record.source !== undefined) {
-    const sourceLower = (cache.sourceLower ??= foldCase(boundedSearchSlice(record.source)));
+    const sourceLower = (cache.sourceLower ??= foldCase(record.source));
     return sourceLower.includes(needle);
   }
   return false;

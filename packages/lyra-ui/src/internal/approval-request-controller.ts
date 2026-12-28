@@ -14,6 +14,9 @@ export interface ApprovalRequestOptions<A extends string> {
   canRequest?: () => boolean;
   /** Whether the host is still in the state a settlement may finalize (still open / undecided). */
   stillOpen?: () => boolean;
+  /** Whether the proposal on screen is still the one the host holds. An answer to any other is
+   *  dropped: before the request, after its listeners ran, and when a deferral settles. */
+  unchanged?: () => boolean;
   /** Applies a decision: `sync` on the plain path, otherwise after every `waitUntil()` fulfilled. */
   onDecide: (action: A, sync: boolean) => void;
   /** A veto (`preventDefault()` or `waitUntil()`) is about to put the host into its pending state. */
@@ -66,10 +69,11 @@ export class ApprovalRequestController<A extends string> implements ReactiveCont
    */
   request(action: A, emit: (waitUntil: ApprovalWaitUntil) => Event, precheck: () => boolean = () => true): boolean {
     const { options } = this;
+    const unchanged = (): boolean => options.unchanged?.() ?? true;
     if (this._decisionDispatching) return false;
     this._decisionDispatching = true;
     try {
-      if (options.pending() != null || options.canRequest?.() === false || !precheck()) return false;
+      if (options.pending() != null || options.canRequest?.() === false || !unchanged() || !precheck()) return false;
       const { waitUntil, deferrals, seal } = createWaitUntil(options.tag);
       const mark = this.guard.open();
       let event: Event;
@@ -78,7 +82,8 @@ export class ApprovalRequestController<A extends string> implements ReactiveCont
       } finally {
         seal();
       }
-      const listenerResolvedItself = this.guard.touchedSince(mark);
+      // A listener that replaced the proposal leaves nothing here to decide or to hold.
+      const listenerResolvedItself = this.guard.touchedSince(mark) || !unchanged();
       if (deferrals.length > 0 || event.defaultPrevented) {
         if (listenerResolvedItself) {
           // Accepted promises must not surface as unhandled rejections; their outcome is not ours.
@@ -102,7 +107,7 @@ export class ApprovalRequestController<A extends string> implements ReactiveCont
     const { options } = this;
     const generation = this.generation;
     const stillOurs = (): boolean =>
-      generation === this.generation && options.pending() === action && (options.stillOpen?.() ?? true);
+      generation === this.generation && options.pending() === action && (options.stillOpen?.() ?? true) && (options.unchanged?.() ?? true);
     void promise.then(
       () => { if (stillOurs()) options.onDecide(action, false); },
       () => {

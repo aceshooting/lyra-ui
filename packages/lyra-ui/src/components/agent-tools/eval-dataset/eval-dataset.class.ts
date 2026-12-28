@@ -11,7 +11,7 @@ import {
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
-import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController } from '../../../internal/source-page-controller.js';
+import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController, sourceFailure } from '../../../internal/source-page-controller.js';
 
 import { normalizeSourcePageNumber, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
 import { createHaystackMemo } from '../../../internal/search-haystack.js';
@@ -26,7 +26,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
 import { getCollator, getListFormat, getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
-import { trueDefaultSpellcheckConverter as spellcheckConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { trueDefaultSpellcheckConverter as spellcheckConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import type { LyraTableEventMap, TableColumn } from '../../data/table/table.class.js';
 import type { ChipSelectDetail } from '../../overlays/chip/chip.class.js';
 import type { LyraFileInputEventMap } from '../../media/file-input/file-input.class.js';
@@ -456,7 +456,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
       const query: EvalDatasetSourceQuery = Object.freeze({ search: this.searchText, tags: Object.freeze([...this.activeTags]), sortKey: this.sourceSortKey, sortDir: this.sourceSortDir });
       void this.sourcePages.request(query, page, size);
     } catch (error) {
-      this.sourcePages.bind(undefined); this.sourceRows = []; this.sourceTags = []; this.sourceFacetLabels.clear(); this.sourceResult = undefined; this.sourceFailure = error;
+      this.sourcePages.bind(undefined); this.sourceRows = []; this.sourceTags = []; this.sourceFacetLabels.clear(); this.sourceResult = undefined; this.sourceFailure = sourceFailure(error);
       if (this.selectedId !== null) this.clearSelection();
     } finally { this.sourceSyncing = false; }
   }
@@ -569,7 +569,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
    *  `evalDatasetLabel` message; explicit text is used as given, and an explicit empty string leaves
    *  the grid without a name. A host `aria-label` names the host itself and is not cloned onto the
    *  independently interactive grid. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @state() private searchText = '';
   @state() private activeTags = new Set<string>();
@@ -761,10 +761,13 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     if (typeof rawId !== 'string' || !rawId.trim()) return;
     const id = rawId;
     if (id === this.selectedId) return;
+    const { dataSource } = this;
     requestThenCommit({
       requestDetail: { exampleId: id, previousExampleId: this.selectedId },
       emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-example-select-request', detail, init),
       commit: () => {
+        // A listener can replace the source, and its rows are then no longer there to select.
+        if (this.dataSource !== dataSource || this.sourceMode && (this.sourceBlocked || !this.sourceRows.includes(row))) return;
         this.selectedId = id;
         this.emit('lr-example-select', { exampleId: id });
       },

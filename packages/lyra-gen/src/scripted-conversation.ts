@@ -305,9 +305,9 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
   dispose(): void {
     if (this.status === 'disposed') return;
     this.generation++;
+    this.status = 'disposed';
     this.inFlight?.abort();
     this.inFlight = undefined;
-    this.status = 'disposed';
     this.publish();
     this.listeners.clear();
   }
@@ -331,10 +331,13 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
   private isDisposed(): boolean { return this.status === 'disposed'; }
 
   private run(reason: LyraGenScriptedTransition): void {
-    this.inFlight?.abort();
+    const generation = ++this.generation;
+    const replaced = this.inFlight;
     const task = new AbortController();
     this.inFlight = task;
-    const generation = ++this.generation;
+    replaced?.abort();
+    // An abort listener can dispose the conversation or navigate on.
+    if (generation !== this.generation) return;
     this.controlsInFlight = reason === 'controls';
     this.focus = undefined;
     this.diagnostics = [];
@@ -348,13 +351,12 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     let built: LyraGenScriptedBuildResult | Promise<LyraGenScriptedBuildResult>;
     try { built = this.options.buildStep(path, controls, freeze({ signal: task.signal, revision, reason, ...(previous ? { previous } : {}) })); }
     catch { this.fail(generation, [issue('scripted.build', '', 'The step could not be built.')]); return; }
-    if (generation !== this.generation || this.isDisposed()) return;
-    this.publish();
-    if (generation !== this.generation || this.isDisposed()) return;
+    // Attached first: a listener below can end this run, and its build may still reject.
     void Promise.resolve(built).then(
       result => { if (generation === this.generation && !this.isDisposed()) this.commit(generation, revision, previous, result); },
       () => { this.fail(generation, [issue('scripted.build', '', 'The step could not be built.')]); },
     );
+    if (generation === this.generation) this.publish();
   }
 
   private commit(generation: number, revision: number, previous: LyraGenView | undefined, result: LyraGenScriptedBuildResult): void {

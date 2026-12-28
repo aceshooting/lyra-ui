@@ -42,7 +42,7 @@ const SAMPLE_NODES: readonly LyraOrgChartNode[] = [
         id: 'ea',
         name: 'Jules Kim',
         title: 'Executive Assistant',
-        kind: 'assistant',
+        role: 'assistant',
         status: 'busy',
       },
       {
@@ -122,8 +122,8 @@ describe('<lr-org-chart>', () => {
     expect(empty!.textContent?.trim()).to.equal('No organization data');
     expect(el.matchCount).to.equal(0);
     expect(el.dataTruncated).to.equal(false);
-    // Calling fitToView on an empty chart is a safe no-op.
-    el.fitToView();
+    // Calling fit on an empty chart is a safe no-op.
+    el.fit();
     await expect(el).to.be.accessible();
 
     const slotted = await fixture<LyraOrgChart>(html`
@@ -356,7 +356,7 @@ describe('<lr-org-chart>', () => {
     expect(getCard(el, 'ic-1') === null).to.equal(true);
 
     const searches: LyraOrgChartSearchDetail[] = [];
-    el.addEventListener('lr-search', (event) => searches.push(event.detail));
+    el.addEventListener('lr-search-change', (event) => searches.push(event.detail));
 
     // Type into built-in search input -> finds collapsed Mina Park and temporarily reveals her branch.
     const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
@@ -408,7 +408,7 @@ describe('<lr-org-chart>', () => {
     expect(el.matchCount).to.equal(3);
   });
 
-  it('supports bounded pan, zoom controls, wheel zoom/pan, fitToView, and click-to-pan minimap', async () => {
+  it('supports bounded pan, zoom controls, wheel zoom/pan, fit, and click-to-pan minimap', async () => {
     const el = await fixture<LyraOrgChart>(html`
       <div style="inline-size: 720px">
         <lr-org-chart
@@ -426,7 +426,7 @@ describe('<lr-org-chart>', () => {
     const zooms: LyraOrgChartZoomDetail[] = [];
     chart.addEventListener('lr-zoom-change', (event) => zooms.push(event.detail));
 
-    // Zoom in / out / reset / fitToView via buttons and methods.
+    // Zoom in / out / reset / fit via buttons and methods.
     chart.shadowRoot!.querySelector<HTMLButtonElement>('[part="zoom-in"]')!.click();
     await chart.updateComplete;
     expect(chart.zoom).to.equal(1.25);
@@ -833,6 +833,7 @@ describe('<lr-org-chart>', () => {
     expect(deriveInitials('Ada')).to.equal('AD');
     expect(deriveInitials('Ada Byron Lovelace')).to.equal('AL');
     expect(deriveInitials('Ada', '  xyz  ')).to.equal('XYZ');
+    expect(['\u{20bb7}田 太郎', '👩‍💻 Platform', '👩‍💻👨‍🚀x'].map((name) => deriveInitials(name))).to.deep.equal(['\u{20bb7}太', '👩‍💻P', '👩‍💻👨‍🚀']);
 
     // Empty / non-array input.
     const emptyModel = normalizeOrgChartModel(null, null, 100, 32);

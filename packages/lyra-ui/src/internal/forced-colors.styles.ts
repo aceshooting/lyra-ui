@@ -1,4 +1,5 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
+import { focusRingOffsetInset } from './interactive-control.styles.js';
 
 /**
  * Forced-colors fallbacks for state and data paint. Under `(forced-colors: active)` the browser
@@ -262,6 +263,30 @@ export function forcedColorsInteractiveOutline(
       ${unsafeCSS(active)} {
         outline: var(--lr-border-width-medium) double Highlight;
         outline-offset: ${unsafeCSS(options.outset ? '0' : 'calc(-1 * var(--lr-border-width-medium))')};
+      }
+    }
+  `;
+}
+
+/**
+ * Hover, press and keyboard focus outlines for a control that is already filled with `Highlight`
+ * because it is selected, pressed or the main action: drawn in `HighlightText`, inside the fill. The unselected
+ * siblings take `forcedColorsInteractiveOutline`.
+ */
+export function forcedColorsSelectedOutline(selector: string): CSSResult {
+  return css`
+    @media (forced-colors: active) {
+      ${unsafeCSS(appendStateUnfocused(selector, ':hover'))} {
+        outline: var(--lr-border-width-thin) solid HighlightText;
+        outline-offset: calc(-1 * var(--lr-border-width-medium));
+      }
+      ${unsafeCSS(appendStateUnfocused(selector, ':active'))} {
+        outline: var(--lr-border-width-medium) double HighlightText;
+        outline-offset: calc(-1 * var(--lr-border-width-medium));
+      }
+      ${unsafeCSS(appendFocusVisible(selector))} {
+        outline-color: HighlightText;
+        ${focusRingOffsetInset}
       }
     }
   `;

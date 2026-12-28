@@ -36,7 +36,11 @@ to the default.
 (`detail: { cellId, collidedCellIds, policy, accepted }`),
 `lr-layout-change` (`detail: { layout }`, the full proposed layout after an accepted change).
 The collection-bearing collision and layout-change details are detached and recursively frozen;
-listeners apply changes by creating and assigning a new layout.
+listeners apply changes by creating and assigning a new layout. A listener of an earlier event can
+apply only the requested move or resize, or change labels: `lr-layout-change` still follows with the
+full proposal for the cells it assigned, including pushed ones. A listener that replaces the cells
+(adds or removes one, or gives one another geometry, limit or lock) ends the request, and the events
+that would follow are not sent.
 Rejected-collision feedback is appended immediately to the shared light-DOM polite announcement
 sink. Accepted move/resize success is appended only after a later controlled `layout` assignment
 contains the requested target geometry; ignoring a request never announces a change that did not

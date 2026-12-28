@@ -1303,6 +1303,9 @@ export function collectSourcePolicyFindings({
 }) {
   const findings = [];
   const rawLines = source.split('\n');
+  for (const { line, kind } of findAllInlineTypeBlocks(source)) {
+    findings.push(`${rel(file)}:${line} [type-only-import-form] use ${kind} type for an all-type block`);
+  }
   if (file.endsWith('.styles.ts')) {
     checkPhysicalCss(file, source, findings);
     checkRedundantBoxSizing(file, source, findings);
@@ -1326,9 +1329,6 @@ export function collectSourcePolicyFindings({
   const stripped = stripJsComments(source);
   for (const line of findJsonImportsWithoutAttribute(source)) {
     findings.push(`${rel(file)}:${line} [json-import-attribute] add the literal \`with { type: 'json' }\` to the JSON import (a plain dynamic import needs one with it beside it)`);
-  }
-  for (const { line, kind } of findAllInlineTypeBlocks(source)) {
-    findings.push(`${rel(file)}:${line} [type-only-import-form] use ${kind} type for an all-type block`);
   }
   checkLocalizeFallback(file, stripped, knownKeys, findings);
   if (!skipIntlOutsideCache) checkIntlOutsideCache(file, stripped, findings);

@@ -232,7 +232,7 @@ export const styles = css`
   }
   [part='value']:focus-visible ~ .exact-reveal,
   [part='row-value']:focus-visible ~ .exact-reveal,
-  .linked-shell > [part='base']:focus-visible + .linked-content [part='value-row'] > .exact-reveal {
+  .linked-shell > [part='base']:focus-visible + .linked-content :is([part='value-row'], [part='row']) > .exact-reveal {
     display: block;
     flex-basis: 100%;
     min-inline-size: 0;

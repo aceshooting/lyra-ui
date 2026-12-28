@@ -67,8 +67,8 @@ function warnRetired(host: Element, kind: 'event' | 'property' | 'attribute', na
 
 /** Reports a listener added on the element itself for an event it no longer fires. */
 export function warnRetiredListener(host: Element, type: string): void {
-  const replacement = retiredMembers(host)?.events?.[type];
-  if (replacement !== undefined) warnRetired(host, 'event', type, replacement);
+  const events = retiredMembers(host)?.events;
+  if (events && Object.hasOwn(events, type)) warnRetired(host, 'event', type, events[type]!);
 }
 
 /** Reports a removed attribute with its replacement; `false` when `name` is not one. */

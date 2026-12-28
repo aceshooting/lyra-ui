@@ -148,7 +148,7 @@ export type {
   LyraChart3dRow, LyraChart3dSelectDetail,
 } from './components/charts/chart-3d/chart-3d.class.js';
 export type {
-  LyraBoxPlotSummary, LyraBoxPlotSeries, LyraBoxPlotPointDetail, LyraBoxPlotEventMap,
+  LyraBoxPlotSummary, LyraBoxPlotSeries, LyraBoxPlotEventMap,
 } from './components/charts/chart/box-plot.class.js';
 export type {
   LyraChartAnnotation, LyraChartArea, LyraChartAxes, LyraChartBorderRadius, LyraChartConfiguration,

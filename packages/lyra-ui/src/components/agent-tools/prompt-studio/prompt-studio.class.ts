@@ -10,7 +10,7 @@ import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
-import { declaredDefaultConverter, trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, trueDefaultSpellcheckConverter as spellcheckConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { chevronIcon, closeIcon } from '../../../internal/icons.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -76,6 +76,11 @@ export interface LyraPromptStudioEventMap {
   'lr-version-select': CustomEvent<LyraEventDetailSnapshot<{ version: PromptStudioVersion }>>;
 }
 
+/** An immutable copy of the list; rows that are not frozen yet are copied too. */
+function frozenRows<T extends object>(rows: readonly T[]): T[] {
+  return Object.freeze(rows.map((row) => (Object.isFrozen(row) ? row : Object.freeze({ ...row })))) as T[];
+}
+
 type PromptStudioMessageMovePart = 'move-message-up' | 'move-message-down';
 
 const MESSAGE_ROLES = ['system', 'user', 'assistant', 'tool'] as const;
@@ -116,9 +121,9 @@ const WORKSPACE_SIZE_NOTICE_THRESHOLD = 500;
  * @event lr-run - The current prompt was requested for execution.
  * @event lr-save - The current prompt was requested for persistence.
  * @event lr-version-select - A complete saved version was activated.
- * @event {FocusEvent} focus - Re-dispatched when the message role selector, textarea, or a variable input receives focus,
- *   since native focus neither bubbles nor crosses the shadow boundary.
- * @event {FocusEvent} blur - Re-dispatched when the message role selector, textarea, or a variable input loses focus.
+ * @event {FocusEvent} focus - Re-dispatched when focus enters the message role selector, textarea, or a variable input
+ *   from outside the studio, since native focus neither bubbles nor crosses the shadow boundary.
+ * @event {FocusEvent} blur - Re-dispatched when focus leaves one of these fields for a place outside the studio.
  * @csspart base - The named studio region.
  * @csspart toolbar - Save/run controls.
  * @csspart editor - Messages and variables workspace.
@@ -194,6 +199,16 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     'lr-save',
     'lr-version-select',
   ]);
+  // Each array already met its own collection limit. Copied together into one detail they could
+  // exceed the limit of the detail, so the frozen arrays cross it as they are.
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    'lr-change-request': Object.freeze(['messages', 'variables']),
+    'lr-change': Object.freeze(['messages', 'variables']),
+    'lr-message-reorder-request': Object.freeze(['messages']),
+    'lr-run': Object.freeze(['messages', 'variables']),
+    'lr-save': Object.freeze(['messages', 'variables']),
+    'lr-version-select': Object.freeze(['version']),
+  });
 
   /** Host-controlled messages; a runtime non-array value renders as not-yet-loaded empty data. */
   @property({ attribute: false }) messages: readonly PromptStudioMessage[] = [];
@@ -205,10 +220,10 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   @property({ attribute: 'selected-version-id' }) selectedVersionId: string | null = null;
   /** Accessible name for the studio region. It is independent from the visible `heading`; when
    * absent, the heading text names the region. A host `aria-label` remains authoritative. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Visible toolbar heading. Omission localizes “Prompt studio”; any supplied string, including
    *  `''`, is rendered verbatim. */
-  @property() heading?: string;
+  @property({ converter: optionalStringConverter }) heading?: string;
   /** Semantic level of the visible toolbar heading. Use `none` to keep the visual heading text
    *  without exposing it to heading navigation. Invalid untyped values resolve to the default `none`. */
   @property({ attribute: 'heading-level', converter: declaredDefaultConverter('none') }) headingLevel: LyraHeadingLevel = 'none';
@@ -325,8 +340,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
 
   private state(): PromptStudioState {
     return {
-      messages: this.uniqueMessages().map((message) => ({ ...message })),
-      variables: this.variableItems().map((variable) => ({ ...variable })),
+      messages: frozenRows(this.uniqueMessages()),
+      variables: frozenRows(this.variableItems()),
     };
   }
 
@@ -406,10 +421,10 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
       if (!version || typeof version.id !== 'string' || version.id.trim().length === 0 || seen.has(version.id)) return false;
       seen.add(version.id);
       return true;
-    }).map((version) => ({
+    }).map((version) => Object.freeze({
       ...version,
-      messages: this.uniqueMessages(version.messages),
-      ...(version.variables === undefined ? {} : { variables: this.variableItems(version.variables) }),
+      messages: frozenRows(this.uniqueMessages(version.messages)),
+      ...(version.variables === undefined ? {} : { variables: frozenRows(this.variableItems(version.variables)) }),
     }));
     this.uniqueVersionsSource = this.versions;
     this.uniqueVersionsCache = normalized;
@@ -427,10 +442,10 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     const previousMessages = this.messages;
     const previousVariables = this.variables;
     const wasConnected = this.isConnected;
-    // A listener may mutate or retain its proposal without changing the accepted state.
+    // A listener may retain its proposal; the frozen rows keep it apart from the accepted state.
     const proposal: PromptStudioState = {
-      messages: [...messages],
-      variables: [...this.variableItems(variables)],
+      messages: frozenRows(messages),
+      variables: frozenRows(this.variableItems(variables)),
     };
     this.changeRequestPending = true;
     try {
@@ -537,7 +552,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     const [moved] = nextMessages.splice(fromIndex, 1);
     nextMessages.splice(toIndex, 0, moved!);
     const proposal = (): PromptStudioMessageReorderDetail => ({
-      messages: nextMessages.map((message) => ({ ...message })),
+      messages: frozenRows(nextMessages),
       messageId,
       fromIndex,
       toIndex,
@@ -706,22 +721,11 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     return (this.previewResult = previews);
   }
 
-  // Relay native boundary focus and blur without firing spurious blur/focus on internal moves.
-  private onFocus = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    if (isElementNode(related) && composedContains(this, related)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
-  };
-  private onBlur = (event: FocusEvent): void => {
-    const related = event.relatedTarget;
-    if (isElementNode(related) && composedContains(this, related)) {
-      event.stopPropagation();
-      return;
-    }
-    relayNativeEvent(this, event);
+  /** Relays the focus that enters or leaves the studio; a move between two of its fields does neither. */
+  private relayFocus = (event: FocusEvent): void => {
+    const { relatedTarget } = event;
+    if (isElementNode(relatedTarget) && composedContains(this, relatedTarget)) event.stopPropagation();
+    else relayNativeEvent(this, event);
   };
 
   private renderMessage = (
@@ -741,8 +745,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
           ?disabled=${this.disabled}
           @change=${(event: Event) =>
             this.updateMessage(message.id, { role: (event.target as HTMLSelectElement).value as PromptStudioRole })}
-          @focus=${this.onFocus}
-          @blur=${this.onBlur}
+          @focus=${this.relayFocus}
+          @blur=${this.relayFocus}
         >${MESSAGE_ROLES.map(
           (value) =>
             html`<option value=${value} .selected=${liveBooleanProperty(value === message.role)}>${this.roleLabel(value)}</option>`,
@@ -760,8 +764,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
         ?disabled=${this.disabled}
         @input=${(event: Event) =>
           this.updateMessage(message.id, { content: (event.target as HTMLTextAreaElement).value })}
-        @focus=${this.onFocus}
-        @blur=${this.onBlur}
+        @focus=${this.relayFocus}
+        @blur=${this.relayFocus}
       ></textarea>
       ${this.reorderable
         ? html`<div part="message-actions">
@@ -772,8 +776,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
               ?disabled=${this.disabled || index === 0}
               aria-label=${this.localize('promptStudioMoveMessageUp', undefined, { index: displayIndex })}
               @click=${() => this.requestMessageMove(message.id, index, -1)}
-              @focus=${this.onFocus}
-              @blur=${this.onBlur}
+              @focus=${this.relayFocus}
+              @blur=${this.relayFocus}
             >${chevronIcon()}</button>
             <button
               part="move-message-down"
@@ -782,8 +786,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
               ?disabled=${this.disabled || index === messageCount - 1}
               aria-label=${this.localize('promptStudioMoveMessageDown', undefined, { index: displayIndex })}
               @click=${() => this.requestMessageMove(message.id, index, 1)}
-              @focus=${this.onFocus}
-              @blur=${this.onBlur}
+              @focus=${this.relayFocus}
+              @blur=${this.relayFocus}
             >${chevronIcon()}</button>
             ${this.renderRemoveMessage(message.id, displayIndex, messageCount)}
           </div>`
@@ -803,8 +807,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
         ? this.localize('promptStudioRemoveMessageNumbered', undefined, { index: displayIndex })
         : this.localize('promptStudioRemoveMessage')}
       @click=${() => this.removeMessage(id)}
-      @focus=${this.onFocus}
-      @blur=${this.onBlur}
+      @focus=${this.relayFocus}
+      @blur=${this.relayFocus}
     >${closeIcon()}</button>`;
   }
 
@@ -854,8 +858,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             type="button"
             ?disabled=${this.disabled}
             @click=${() => { if (!this.disabled) this.emit('lr-save', this.state()); }}
-            @focus=${this.onFocus}
-            @blur=${this.onBlur}
+            @focus=${this.relayFocus}
+            @blur=${this.relayFocus}
           >${this.localize('promptStudioSave')}</button>
           <button
             part="run"
@@ -863,8 +867,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             type="button"
             ?disabled=${this.disabled || this.running}
             @click=${() => { if (!this.disabled && !this.running) this.emit('lr-run', this.state()); }}
-            @focus=${this.onFocus}
-            @blur=${this.onBlur}
+            @focus=${this.relayFocus}
+            @blur=${this.relayFocus}
           >${this.localize('promptStudioRun')}</button>
         </header>
         ${size > WORKSPACE_SIZE_NOTICE_THRESHOLD ? html`<p part="size-notice" role="note">${this.localize('promptStudioLargeWorkspace', undefined, {
@@ -881,8 +885,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             type="button"
             ?disabled=${this.disabled}
             @click=${this.addMessage}
-            @focus=${this.onFocus}
-            @blur=${this.onBlur}
+            @focus=${this.relayFocus}
+            @blur=${this.relayFocus}
           >${this.localize('promptStudioAddMessage')}</button></section>
           ${variables.length
             ? html`<section part="variables" aria-label=${this.localize('promptStudioVariables')}>
@@ -899,8 +903,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                       ?disabled=${this.disabled}
                       @input=${(event: Event) =>
                         this.updateVariable(index, { name: (event.target as HTMLInputElement).value })}
-                      @focus=${this.onFocus}
-                      @blur=${this.onBlur}
+                      @focus=${this.relayFocus}
+                      @blur=${this.relayFocus}
                     />
                     <input
                       aria-label=${this.localize('promptStudioVariableValue', undefined, { index: displayIndex })}
@@ -911,8 +915,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                       ?disabled=${this.disabled}
                       @input=${(event: Event) =>
                         this.updateVariable(index, { value: (event.target as HTMLInputElement).value })}
-                      @focus=${this.onFocus}
-                      @blur=${this.onBlur}
+                      @focus=${this.relayFocus}
+                      @blur=${this.relayFocus}
                     />
                   </div>`;
                 })}
@@ -934,8 +938,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                         this.emit('lr-version-select', { version });
                       }
                     }}
-                    @focus=${this.onFocus}
-                    @blur=${this.onBlur}
+                    @focus=${this.relayFocus}
+                    @blur=${this.relayFocus}
                   >${version.label}</button>`,
                 )}
               </nav>`

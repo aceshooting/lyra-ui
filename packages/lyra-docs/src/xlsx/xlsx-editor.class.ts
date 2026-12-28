@@ -580,7 +580,8 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     return false;
   }
   private focusToolbar(): boolean {
-    const button = [...this.renderRoot.querySelectorAll<HTMLElement & { disabled: boolean }>('[part~="tool"]')].find(candidate => !candidate.disabled);
+    // An editor that was never connected has no render root yet.
+    const button = [...(this.renderRoot?.querySelectorAll<HTMLElement & { disabled: boolean }>('[part~="tool"]') ?? [])].find(candidate => !candidate.disabled);
     if (!button) return false;
     button.focus();
     return true;

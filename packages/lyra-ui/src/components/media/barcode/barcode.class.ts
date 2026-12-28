@@ -50,16 +50,20 @@ export type {
   LyraBarcodeFormat,
 };
 
-/** @deprecated Use {@link LyraBarcodeBarRun}. */
-export type BarcodeBarRun = LyraBarcodeBarRun;
-/** @deprecated Use {@link LyraBarcodeEncodeError}. */
-export type BarcodeEncodeError = LyraBarcodeEncodeError;
-/** @deprecated Use {@link LyraBarcodeEncodeOptions}. */
-export type BarcodeEncodeOptions = LyraBarcodeEncodeOptions;
+export type {
+  /** @deprecated Use {@link LyraBarcodeBarRun}. */
+  LyraBarcodeBarRun as BarcodeBarRun,
+  /** @deprecated Use {@link LyraBarcodeEncodeError}. */
+  LyraBarcodeEncodeError as BarcodeEncodeError,
+  /** @deprecated Use {@link LyraBarcodeEncodeOptions}. */
+  LyraBarcodeEncodeOptions as BarcodeEncodeOptions,
+};
 /** @deprecated Use {@link LyraBarcodeEncodeResult}. */
 export type BarcodeEncodeResult = LyraBarcodeEncodeResult;
-/** @deprecated Use {@link LyraBarcodeEncodeSuccess}. */
-export type BarcodeEncodeSuccess = LyraBarcodeEncodeSuccess;
+export type {
+  /** @deprecated Use {@link LyraBarcodeEncodeSuccess}. */
+  LyraBarcodeEncodeSuccess as BarcodeEncodeSuccess,
+};
 /** @deprecated Use {@link LyraBarcodeErrorReason}. */
 export type BarcodeErrorReason = LyraBarcodeErrorReason;
 /** @deprecated Use {@link LyraBarcodeFormat}. */

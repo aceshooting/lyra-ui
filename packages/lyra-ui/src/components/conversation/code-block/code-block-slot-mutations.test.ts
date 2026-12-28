@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-code-block.js';
+import '../../lr-code-block-core.js';
 
 describe('lr-code-block light-DOM changes', () => {
   it('follows nested source text but not changes inside named-slot content', async () => {
@@ -25,3 +26,31 @@ it('shows no code after the source is edited and removed in one step', async () 
   el.querySelector('pre')!.remove();
   await waitUntil(() => text() === '', 'the removed source is still shown');
 });
+
+for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
+  it(`${tag} follows template edits and a slot that a child gains or loses`, async () => {
+    const el = document.createElement(tag);
+    el.innerHTML = '<template>one</template><span>two</span>';
+    (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+    const text = (): string => el.shadowRoot!.querySelector('[part~="code"], code')?.textContent?.trim() ?? '';
+    await waitUntil(() => text() === 'onetwo');
+    const template = el.querySelector('template')!;
+    template.content.textContent = '1';
+    await waitUntil(() => text() === '1two');
+    template.content.firstChild!.nodeValue = '2';
+    await waitUntil(() => text() === '2two');
+    el.querySelector('span')!.slot = 'header-actions';
+    await waitUntil(() => text() === '2');
+    template.slot = 'header-actions';
+    await waitUntil(() => text() === '');
+    el.querySelector('span')!.removeAttribute('slot');
+    template.removeAttribute('slot');
+    template.content.append('3');
+    await waitUntil(() => text() === '23two');
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    template.content.textContent = '4';
+    await waitUntil(() => text() === '4two');
+  });
+}

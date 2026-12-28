@@ -132,7 +132,6 @@ export function createMapSceneOwnerCore(options: {
     registryRevision: 0, targets: Object.freeze([]), viewport: undefined });
   let allocationRevision = 0;
   let paintFrameSerial = 0;
-  let resolvedPresentation: SceneResolvedPresentation | undefined;
   let renderPublication: SceneRenderPublication = Object.freeze({ accepted, state: stateSnapshot, phase: 'resolved',
     input: emptyRenderInput(0, 1, undefined) });
 
@@ -223,12 +222,11 @@ export function createMapSceneOwnerCore(options: {
   }
 
   function commitRender(expected: SceneRenderPublication, next: SceneRenderPublication,
-    presentation: SceneResolvedPresentation | undefined, nextAllocation: number): boolean {
+    nextAllocation: number): boolean {
     // Reflection and composition finished before this final callback and identity check.
     if (!currentPublication(expected)) return false;
     stateSnapshot = next.state;
     renderPublication = next;
-    resolvedPresentation = presentation;
     allocationRevision = nextAllocation;
     notify();
     return true;
@@ -246,7 +244,6 @@ export function createMapSceneOwnerCore(options: {
     accepted = nextAccepted;
     stateSnapshot = nextState;
     renderPublication = next;
-    resolvedPresentation = undefined;
     publish(active, objects.length === 0 ?
       Object.freeze({ revision: accepted.acceptedSceneRevision, state: 'empty' }) :
       Object.freeze({ revision: accepted.acceptedSceneRevision, state: 'loading' }));
@@ -278,7 +275,7 @@ export function createMapSceneOwnerCore(options: {
       if (revision === undefined) return false;
       const next: SceneRenderPublication = Object.freeze({ ...expected, phase: 'pending',
         input: emptyRenderInput(accepted.acceptedSceneRevision, revision, expected.state.viewport) });
-      return commitRender(expected, next, undefined, allocationRevision);
+      return commitRender(expected, next, allocationRevision);
     },
     commitPresentation(expected: SceneRenderPublication, value: SceneResolvedPresentation): boolean {
       if (closed || renderPublication !== expected || expected.phase !== 'pending') return false;
@@ -292,7 +289,7 @@ export function createMapSceneOwnerCore(options: {
         phase: 'resolved', presentationRevision: revision, presentation });
       if (!input) return false;
       const next: SceneRenderPublication = Object.freeze({ ...expected, phase: 'resolved', input });
-      return commitRender(expected, next, presentation, allocationRevision);
+      return commitRender(expected, next, allocationRevision);
     },
     failPresentation(expected: SceneRenderPublication): boolean {
       if (closed || renderPublication !== expected || expected.phase !== 'pending') return false;
@@ -300,7 +297,7 @@ export function createMapSceneOwnerCore(options: {
       if (revision === undefined) return false;
       const next: SceneRenderPublication = Object.freeze({ ...expected, phase: 'unavailable',
         input: emptyRenderInput(accepted.acceptedSceneRevision, revision, expected.state.viewport) });
-      return commitRender(expected, next, undefined, allocationRevision);
+      return commitRender(expected, next, allocationRevision);
     },
     setViewport(value: SceneViewportInput | undefined): boolean {
       const expected = renderPublication;
@@ -315,13 +312,11 @@ export function createMapSceneOwnerCore(options: {
       if (revision === undefined || nextAllocation === undefined) return false;
       const viewport = copied === undefined ? undefined : Object.freeze({ ...copied, allocationRevision: nextAllocation });
       const nextState = Object.freeze({ ...expected.state, viewport });
-      const input = expected.phase === 'resolved' && resolvedPresentation !== undefined && helpers ?
-        helpers.buildSceneRenderInput({ accepted: expected.accepted, state: nextState, phase: 'resolved',
-          presentationRevision: revision, presentation: resolvedPresentation }) :
-        emptyRenderInput(expected.accepted.acceptedSceneRevision, revision, viewport);
-      if (!input) return false;
+      // Viewport changes leave the immutable marker positions and presentation intact.
+      const input = Object.freeze({ ...emptyRenderInput(expected.accepted.acceptedSceneRevision, revision, viewport),
+        markers: expected.input.markers, reducedMotion: expected.input.reducedMotion });
       const next = Object.freeze({ ...expected, state: nextState, input });
-      return commitRender(expected, next, resolvedPresentation, nextAllocation);
+      return commitRender(expected, next, nextAllocation);
     },
     reportRenderStatus(revision: number, value: SceneRenderStatus): boolean {
       if (closed || !view.active || accepted.objects.length === 0 || revision !== accepted.acceptedSceneRevision ||
@@ -363,7 +358,6 @@ export function createMapSceneOwnerCore(options: {
       if (closed) return;
       closed = true;
       acceptedObservers.clear(); stateObservers.clear(); renderObservers.clear();
-      resolvedPresentation = undefined;
       resources?.registry.dispose(); resources?.sources.dispose();
       resources = undefined;
     },

@@ -74,6 +74,14 @@ export class LyraDivider extends LyraElement {
   private labelRuntime?: DividerLabelRuntime;
   private labelRuntimeLoad?: Promise<void>;
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // The runtime can have arrived, or failed, while the divider was away.
+    if (!this.hasUpdated || !this.withLabel || this.labelRuntime) return;
+    this.labelRuntimeLoad = undefined;
+    this.requestUpdate();
+  }
+
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.labelRuntime?.adopted();
@@ -87,6 +95,7 @@ export class LyraDivider extends LyraElement {
       this.ensureLabelRuntime();
     } else {
       this.labelRuntime?.setEnabled(false);
+      this.labelRuntimeLoad = undefined;
     }
   }
 
@@ -114,8 +123,10 @@ export class LyraDivider extends LyraElement {
     }
     if (this.labelRuntimeLoad) return;
     this.labelRuntimeLoad = loadDividerLabelModule().then((mod) => {
+      // A failed load stays recorded: a new label or a reconnect asks again, not every update.
+      if (!mod) return;
       this.labelRuntimeLoad = undefined;
-      if (!mod || !this.isConnected || !this.withLabel || this.labelRuntime) return;
+      if (!this.isConnected || !this.withLabel || this.labelRuntime) return;
       this.labelRuntime = mod.createDividerLabelRuntime(this, () => this.requestUpdate());
       this.requestUpdate();
     });

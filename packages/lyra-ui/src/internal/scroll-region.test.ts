@@ -168,6 +168,15 @@ it('reveals both inline edges across a shadow boundary without moving the outer 
   expect(outer.scrollLeft).to.equal(0);
 });
 
+it('leaves the clipped axis of a one-axis scroller where it is', async () => {
+  for (const [scrolls, clipped] of [['y', 'x'], ['x', 'y']] as const) {
+    const box = await fixture<HTMLElement>(html`<div style="width:100px;height:100px;overflow-${scrolls}:auto;overflow-${clipped}:hidden">
+      <div style="width:400px;height:400px"></div><p style="margin:0 0 0 300px;width:300px;height:300px">target</p></div>`);
+    revealWithinScrollParent(box.querySelector('p')!);
+    expect([box.scrollTop > 0, box.scrollLeft > 0], scrolls).to.deep.equal([scrolls === 'y', scrolls === 'x']);
+  }
+});
+
 describe('scroll region ownership and scrollport', () => {
   it('leaves an attribute its author rewrote after the region added it', async () => {
     const body = await fixture<HTMLElement>(html`

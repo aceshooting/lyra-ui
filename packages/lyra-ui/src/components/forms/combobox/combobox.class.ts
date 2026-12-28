@@ -36,6 +36,7 @@ import {
   autocorrectConverter,
   blankNumberConverter,
   declaredDefaultConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
 import { PositioningStrategyState, positioningStrategyConverter } from '../../../internal/positioning-strategy.js';
@@ -169,8 +170,8 @@ const LyraComboboxBase = FormAssociated(
  * `ariaDescribedByElements`) supplement internal hint/error guidance on the semantic control,
  * including live target replacement and document adoption. Removing label, hint, or
  * error attributes omits their content and restores the empty default.
- * Mounted option `selected` writes immediately update the live value and submission silently;
- * reset defaults stay independent, and later default changes preserve a dirty selection.
+ * Mounted option `selected` writes update the live value and submission silently in the next
+ * microtask; reset defaults stay independent, and later default changes preserve a dirty selection.
  *
  * Composing keys stay with text editing. Options with `disabled`, `aria-disabled="true"`, `hidden`
  * or inherited or explicit inertness are unavailable through popup rows.
@@ -787,15 +788,15 @@ export class LyraCombobox<
   private readonly autocorrectState = new AutocorrectState(this, true);
   /** Optional no-match copy override. Omission localizes `noMatches`; a supplied string, including
    * `"No matches"` or `""`, renders verbatim. */
-  @property({ attribute: 'empty-text' }) emptyText?: string;
+  @property({ attribute: 'empty-text', converter: optionalStringConverter }) emptyText?: string;
   /** Optional loading-copy override. Omission localizes `loading`; a supplied string, including
    * `"Loading…"` or `""`, renders verbatim. Shown both in the listbox's own loading row and, for a
    * committed value a `source` fetch has never resolved (see `labelFor()`), in place of the raw
    * value on the trigger/tags -- the same key covers both spots. */
-  @property({ attribute: 'loading-text' }) loadingText?: string;
+  @property({ attribute: 'loading-text', converter: optionalStringConverter }) loadingText?: string;
   /** Optional capped-list copy override. Omission localizes `comboboxOverflow`; a supplied string,
    * including the built-in English template or `""`, wins verbatim after `{n}` interpolation. */
-  @property({ attribute: 'overflow-text' }) overflowText?: string;
+  @property({ attribute: 'overflow-text', converter: optionalStringConverter }) overflowText?: string;
   /** Custom predicate `(option, query) => boolean` that replaces the built-in text match when set; `null` uses the built-in folded match. */
   @property({ attribute: false }) filter: OptionFilter | null = null;
   /** Optional bounded async row source. Receives `{ signal, limit: 2000 }`; may return a legacy

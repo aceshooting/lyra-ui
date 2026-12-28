@@ -1,6 +1,7 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-alert.js';
 import '../../lr-toast.js';
+import type { LyraToast } from '../../lr-toast.js';
 import type { LyraAlert } from './alert.class.js';
 
 it('settles a toast removed before activation without announcing a stale show', async () => {
@@ -81,4 +82,42 @@ it('ignores descendant lr-after-hide events while toasted and settles on its own
   } finally {
     el.remove();
   }
+});
+
+describe('move to another toast region', () => {
+  it('shows and settles an alert moved before its first activation', async () => {
+    const region = await fixture<LyraToast>(html`<lr-toast placement="bottom-start"></lr-toast>`);
+    const el = await fixture<LyraAlert>(html`<lr-alert data-lr-theme-scope style="--lr-transition-fast:0ms;--lr-transition-medium:0ms">Notice</lr-alert>`);
+    let shows = 0;
+    el.addEventListener('lr-show', () => { shows += 1; });
+    const shown = oneEvent(el, 'lr-after-show');
+    const completion = el.toast();
+    expect(el.parentElement === region).to.equal(false);
+    region.append(el);
+    await shown;
+    expect(el.parentElement === region).to.equal(true);
+    expect(shows).to.equal(1);
+    await el.hide();
+    await completion;
+    expect(el.isConnected).to.equal(false);
+  });
+
+  it('restarts the countdown of an open alert that waited in a full region', async () => {
+    const region = await fixture<LyraToast>(html`<lr-toast placement="bottom-start"></lr-toast>`);
+    const items = [];
+    for (let index = 0; index < 3; index += 1) items.push(await region.create(`Item ${index}`, { duration: 0 }));
+    const el = await fixture<LyraAlert>(html`<lr-alert duration="400" data-lr-theme-scope style="--lr-transition-fast:0ms;--lr-transition-medium:0ms">Notice</lr-alert>`);
+    const shown = oneEvent(el, 'lr-after-show');
+    let settled = false;
+    const completion = el.toast().then(() => { settled = true; });
+    await shown;
+    region.append(el);
+    expect(el.hasAttribute('data-toast-queued')).to.equal(true);
+    // wait-reason: exceed the duration while the alert is queued
+    await aTimeout(500);
+    expect(settled).to.equal(false);
+    items[0]!.remove();
+    await waitUntil(() => settled, 'the promoted alert never timed out', { timeout: 3000 });
+    await completion;
+  });
 });

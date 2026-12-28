@@ -1,14 +1,18 @@
 import { css } from 'lit';
+import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 import { chartNoticeText } from './chart-surface.styles.js';
 export { styles } from './chart.styles.js';
 
-/** The Chart.js description already carries the summary, so its opted-out notice is removed. */
+/** An opted-out notice is removed only when the description of the plot already says the same. */
 export const histogramStyles = css`
   lr-lite-chart[part='plot'] {
     block-size: var(--_lr-fill-block-size, auto);
   }
   :host([without-limit-summary]) [part~='notices'] > [part~='limit'] {
+    ${visuallyHidden}
+  }
+  :host([without-limit-summary]) [part~='notices'] > [part~='limit'][data-described] {
     display: none;
   }
 `;

@@ -6,8 +6,9 @@ export const styles = css`
     align-items: stretch;
     justify-content: flex-start;
     padding: 0;
-    /* Not inherited from a floating drawer around this one. */
-    --_lr-drawer-radius: initial;
+    /* Not inherited from a drawer around this one. */
+    --_lr-drawer-enter-x: initial;
+    --_lr-drawer-enter-y: initial;
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,
@@ -84,8 +85,8 @@ export const styles = css`
     );
     max-block-size: 100%;
     /* Square by default: an edge-mounted sheet is flush with the viewport. --lr-drawer-radius rounds
-       it explicitly; floating (below) supplies --lr-overlay-radius as the private default. */
-    border-radius: var(--lr-drawer-radius, var(--_lr-drawer-radius, 0));
+       it explicitly; floating (below) falls back to --lr-overlay-radius. */
+    border-radius: var(--lr-drawer-radius, 0);
     /* The panel-only fill hook, ahead of lr-dialog's own --lr-dialog-panel-bg arm, which a drawer
        still honours. Neither reaches popups opened inside the drawer. */
     --_lr-dialog-panel-fill: var(
@@ -150,8 +151,10 @@ export const styles = css`
      drawer still keeps clear of the device safe areas) and rounds every corner with the shared
      overlay radius. The host carries the gap, so the panel drops its own safe-area padding. */
   :host([floating]) {
-    --_lr-drawer-radius: var(--lr-overlay-radius, var(--lr-radius-container));
     --_lr-drawer-inset: var(--lr-drawer-inset, var(--lr-space-s));
+  }
+  :host([floating]) [part~="panel"] {
+    border-radius: var(--lr-drawer-radius, var(--lr-overlay-radius, var(--lr-radius-container)));
   }
   :host([floating]:not([contained])) {
     padding-block-start: max(var(--_lr-drawer-inset), var(--lr-safe-area-top));

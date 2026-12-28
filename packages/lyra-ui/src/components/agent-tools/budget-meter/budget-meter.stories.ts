@@ -28,7 +28,7 @@ export const Exceeded: Story = {
 };
 
 export const Unavailable: Story = {
-  render: () => html`<lr-budget-meter style="max-inline-size: 36rem" used="1800" limit="0" unit="tokens"></lr-budget-meter>`,
+  render: () => html`<lr-budget-meter style="max-inline-size: 36rem" used="1800" limit="-1" unit="tokens"></lr-budget-meter>`,
 };
 
 export const NarrowRtl: Story = {

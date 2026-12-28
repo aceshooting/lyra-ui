@@ -134,6 +134,9 @@ async function transcript(settings: HandlerSettings, conversationId: string, sco
   return found;
 }
 
+/** Whether `value` can name a conversation. */
+export const isConversationId = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
+
 /** Validate a parsed chat body; throws a `Refusal` carrying the response for the first failure. */
 export async function parseChatRequest(settings: HandlerSettings, body: unknown, scope?: LiveOwnerScope): Promise<ChatRequest> {
   if (!isRecord(body)) return bad();
@@ -145,7 +148,7 @@ export async function parseChatRequest(settings: HandlerSettings, body: unknown,
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > settings.limits.maxPromptChars) return bad();
   const isNew = body['conversationId'] === undefined;
   const conversationId = isNew ? crypto.randomUUID() : body['conversationId'];
-  if (typeof conversationId !== 'string' || !ID.test(conversationId)) return bad();
+  if (!isConversationId(conversationId)) return bad();
   const stored = isNew ? undefined : await transcript(settings, conversationId, scope);
   // A stateful server owns the conversation, so a client-sent history is ignored there.
   const messages = settings.options.transcripts ? stored?.history ?? [] : history(body['history'], settings.limits.maxMessages);

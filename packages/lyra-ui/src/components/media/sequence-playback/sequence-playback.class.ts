@@ -513,6 +513,14 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     if (itemCount !== this.itemCount) this.itemCount = itemCount;
     if (currentIndex !== this.currentIndex) this.currentIndex = currentIndex;
     const duration = this.timeDurationMs;
+    // A scheduled time tick owns an elapsed-time baseline. Neither the baseline nor the
+    // pending delay carries across a change between standalone playback modes.
+    if (changed.has('durationMs') && this.playing && !this.boundCommands &&
+        (duration > 0) !== (this.lastAdvanceAt !== undefined)) {
+      this.clearTimer();
+      this.lastAdvanceAt = undefined;
+      if (this.canPlay) this.scheduleTick();
+    }
     const time = finiteRange(this.currentTimeMs, 0, 0, duration > 0 ? duration : MAX_TIME_MS);
     if (time !== this.currentTimeMs) this.currentTimeMs = time;
     if (duration > 0) {
@@ -634,8 +642,10 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     if (next >= itemCount) {
       if (!this.withoutLoop) this.setIndex(0);
       else {
+        const generation = this.playbackGeneration;
         this.setIndex(itemCount - 1);
-        this.pause();
+        if (generation === this.playbackGeneration && this.withoutLoop &&
+            this.timeDurationMs === 0 && this.currentIndex === this.maxIndex) this.pause();
       }
     } else {
       this.setIndex(next);
@@ -649,8 +659,10 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     const next = finiteRange(this.currentTimeMs, 0, 0, duration) + elapsed * this.playbackRate;
     if (next < duration) this.setTime(next, false);
     else if (this.withoutLoop) {
+      const generation = this.playbackGeneration;
       this.setTime(duration, false);
-      this.pause();
+      if (generation === this.playbackGeneration && this.withoutLoop &&
+          this.timeDurationMs === duration && this.currentTimeMs === duration) this.pause();
     } else this.setTime(next % duration, true);
   }
 

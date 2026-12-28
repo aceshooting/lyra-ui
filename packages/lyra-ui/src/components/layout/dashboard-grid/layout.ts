@@ -26,7 +26,8 @@ export type {
  * The input read is bounded to its first 1,000 positions; malformed entries are skipped and
  * duplicate cell IDs use the first valid occurrence. The returned array and cell records are fresh
  * frozen snapshots and never alias the input collection. A `requested` value that is not a readable
- * object (null, a throwing accessor, a revoked proxy) is rejected rather than thrown, and a `push`
+ * object (null, a throwing accessor, a revoked proxy) is rejected rather than thrown, a `locked`
+ * candidate is rejected because it never moves, and a `push`
  * that cannot settle every displaced cell overlap-free within the safe integer range is rejected
  * instead of returning an overlapping layout.
  */

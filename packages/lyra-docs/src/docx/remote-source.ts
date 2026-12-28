@@ -12,7 +12,7 @@ export const DOCX_REMOTE_LIMITS: Readonly<{ bytes: number; chunks: number }> = O
 });
 
 /** Options for {@link fetchDocxBytes}. */
-export type DocxFetchOptions = RemoteFetchOptions;
+export interface DocxFetchOptions extends RemoteFetchOptions {}
 export type DocxDocumentLocation = DocumentLocation;
 
 /**

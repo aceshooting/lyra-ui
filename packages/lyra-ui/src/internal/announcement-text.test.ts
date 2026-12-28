@@ -546,4 +546,5 @@ it('reads the same text through the fast path as through the full one', async ()
   const fast = fastPlainAnnouncementText(host.childNodes);
   expect(fast).to.equal('Files (3) new (2) leftover');
   expect(fast).to.equal(composedAccessibilityText(host.childNodes).replace(/\s+/g, ' ').trim());
+  expect(fastPlainAnnouncementText([document.createTextNode('x'.repeat(5000))]), 'left to the bounded extraction').to.equal(undefined);
 });

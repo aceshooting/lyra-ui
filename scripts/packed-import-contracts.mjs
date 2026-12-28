@@ -256,7 +256,7 @@ console.log('Lit-free gemstone data import passed.');
 ${withOptionalPeers ? `import { flagUrls } from '@aceshooting/lyra-flags/compact';
 import { createFlagUrlResolver } from '@aceshooting/lyra-flags/compact/bulk';
 import { registerLyraFlagCompactBulkPeer } from '@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-compact.js';
-const urls: Promise<Record<string, string>> = flagUrls();
+const urls: Promise<Readonly<Partial<Record<string, string>>>> = flagUrls();
 const selected: Promise<string | undefined> = createFlagUrlResolver()('es', { variant: 'detailed' });
 void [urls, selected, registerLyraFlagCompactBulkPeer()];` : ''}
 import { LyraEmpty } from '@aceshooting/lyra-ui/components/overlays/empty/empty.class.js';

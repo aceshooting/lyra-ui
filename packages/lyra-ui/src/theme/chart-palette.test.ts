@@ -2,6 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing';
 import { getLyraChartPaletteTokens, getLyraChartSeriesCue, LYRA_CHART_PALETTES } from './options/charts.js';
 import { resolveLyraChartPalette, sampleLyraChartScale } from './chart-palette.js';
 import { applyLyraStyleScope } from './theme.js';
+import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
 import { seriesPalette } from '../components/charts/chart/chart-colors.js';
 
 describe('optional chart palettes', () => {
@@ -110,6 +111,29 @@ describe('optional chart palettes', () => {
       expect(palette.sequential.map(normalize)).to.deep.equal(LYRA_CHART_PALETTES.shadcn[mode].sequential.map(normalize));
       expect(palette.diverging.map(normalize)).to.deep.equal(LYRA_CHART_PALETTES.shadcn[mode].diverging.map(normalize));
     }
+  });
+
+  it('uses the closest of the theme input and the chart output', async () => {
+    const outer = await fixture<HTMLElement>(html`<section><div><i></i></div></section>`);
+    const middle = outer.querySelector('div')!;
+    const scope = outer.querySelector('i')!;
+    const first = () => resolveLyraChartPalette(scope, { mode: 'light' }).categorical[0];
+    outer.style.setProperty('--lr-theme-color-chart-1', 'rgb(1, 2, 3)');
+    expect(first()).to.equal('rgb(1, 2, 3)');
+    middle.style.setProperty('--lr-color-chart-1', 'rgb(4, 5, 6)');
+    expect(first()).to.equal('rgb(4, 5, 6)');
+    scope.style.setProperty('--lr-theme-color-chart-1', 'rgb(7, 8, 9)');
+    expect(first()).to.equal('rgb(7, 8, 9)');
+  });
+
+  it('returns the system colors in forced-colors mode', async function () {
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const scope = await fixture<HTMLElement>(html`<section></section>`);
+      const palette = resolveLyraChartPalette(scope, { mode: 'light' });
+      expect(palette.categorical).to.deep.equal(seriesPalette(scope));
+      expect(palette.categorical[0]).to.not.equal(LYRA_CHART_PALETTES.lyra.light.categorical[0]);
+    } finally { await setForcedColors('none'); }
   });
 
   it('preserves the existing categorical defaults when no chart preset is selected', () => {

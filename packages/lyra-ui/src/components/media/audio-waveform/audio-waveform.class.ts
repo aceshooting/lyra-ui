@@ -8,7 +8,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
 import { DEFAULT_CANVAS_COLOR, resolveCanvasColor } from '../../../internal/canvas-color.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
@@ -277,7 +277,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   @property({ converter: PRELOAD }) preload: LyraAudioWaveformPreload = 'metadata';
   /** Accessible name of the player group when the host has no `aria-label`. Omitted or blank uses
    *  the localized default; an empty string clears the name. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Show the trim selection handles. */
   @property({ type: Boolean, reflect: true }) trim = false;
   /** Selection start in seconds, clamped to the clip. */
@@ -326,7 +326,13 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   }
 
   private hostDuration = 0;
+  /** The requested controlled position; reads clamp it, and an update settles it on the clip. */
   private controlledTime = 0;
+  /** The owned source of the last update. */
+  private settledSrc: unknown;
+  private settledData: unknown;
+  /** A position set for an owned source whose audio element is still to be rendered. */
+  private sourceSeek: { readonly time: number; readonly src: unknown; readonly data: unknown } | null = null;
 
   private peaksInput: unknown = EMPTY_PEAKS;
   private _peaks: readonly number[] = EMPTY_PEAKS;
@@ -449,8 +455,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     const next = finiteRange(value, 0, 0);
     this.hostDuration = next;
     if (!this.hasMediaPlayback) {
-      if (next > 0) this.controlledTime = Math.min(this.controlledTime, next);
-      else if (previous > 0) this.controlledTime = 0;
+      if (next <= 0 && previous > 0) this.controlledTime = 0;
       this.currentTimeState = this.readTime();
     }
     if (next !== previous) this.requestUpdate('duration', previous);
@@ -473,6 +478,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     this.writeTime(value);
     this.currentTimeState = this.readTime();
     if (this.currentTimeState !== previous) this.requestUpdate('currentTime', previous);
+    else if (!this.hasMediaPlayback && this.controlledTime !== this.currentTimeState) this.requestUpdate();
   }
 
   /** The effective selection, clamped to the clip, whether or not `trim` is shown. */
@@ -540,6 +546,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
       return;
     }
     this.reloadOnConnect = false;
+    this.sourceSeek = null;
     this.resetDecode();
     if (this.externalMedia !== null) {
       this.syncExternalMedia(this.externalMedia);
@@ -646,8 +653,22 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     return this.decodeState === 'error' ? 'error' : 'none';
   }
 
+  /** Whether a new owned source waits for an update while the previous clip is still attached. */
+  private get sourcePending(): boolean {
+    return this.hasUpdated && this.externalMedia === null && this.hasOwnedSource &&
+      this.mediaController.element !== undefined &&
+      (this.data !== this.settledData || (this.data == null && this.src !== this.settledSrc));
+  }
+
+  /** The waiting position, unless another source has replaced the one it was set for. */
+  private get queuedSeek(): number | null {
+    const seek = this.sourceSeek;
+    return seek && this.externalMedia === null && seek.src === this.src && seek.data === this.data ? seek.time : null;
+  }
+
   private clampTime(seconds: number): number {
-    const duration = this.duration;
+    // The length of the previous clip says nothing about its replacement.
+    const duration = this.sourcePending ? 0 : this.duration;
     return finiteRange(seconds, 0, 0, duration > 0 ? duration : Number.MAX_VALUE);
   }
 
@@ -687,7 +708,11 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   private writeTime(seconds: number): void {
     let time = this.clampTime(seconds);
     if (!this.hasMediaPlayback) {
-      this.controlledTime = time;
+      this.controlledTime = finiteRange(seconds, 0, 0);
+      return;
+    }
+    if (this.sourcePending || this.queuedSeek !== null) {
+      this.sourceSeek = { time, src: this.src, data: this.data };
       return;
     }
     const end = this.mediaDuration;
@@ -706,6 +731,8 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   private readTime(): number {
     if (!this.hasMediaPlayback) return this.clampTime(this.controlledTime);
+    const queued = this.queuedSeek;
+    if (queued !== null) return queued;
     const end = this.mediaDuration;
     const time = this.externalMedia !== null
       ? finiteRange(this.externalMedia.currentTime, 0, 0, end > 0 ? end : Number.POSITIVE_INFINITY)
@@ -792,8 +819,18 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     if (changed.has('media') || (this.externalMedia === null && ownedChanged)) {
       // A late pointer release from the previous clip cannot restore its trim range on this one.
       this.abortGestures('source-change');
+      const queued = this.queuedSeek;
+      this.sourceSeek = null;
       this.refreshMediaSource();
-      if (this.externalMedia === null && this.hasOwnedSource && this.controlledTime > 0) {
+      if (queued !== null && this.hasOwnedSource && !this.sourceUnsafe) {
+        // Applied by `mediaRef()`, unless the new source resolves to the clip that is already there.
+        if (this.mediaUrl !== null && this.mediaController.element?.getAttribute('src') === this.mediaUrl) {
+          this.mediaController.currentTime = queued;
+        } else {
+          this.sourceSeek = { time: queued, src: this.src, data: this.data };
+        }
+        this.currentTimeState = queued;
+      } else if (this.externalMedia === null && this.hasOwnedSource && this.controlledTime > 0) {
         // `current-time` written before the source arrived is where that source starts.
         this.writeTime(this.controlledTime);
         this.currentTimeState = this.readTime();
@@ -812,6 +849,9 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
       // Replacing the owned decode source while external media owns playback only resets decode.
       this.resetDecode();
     }
+    this.settledSrc = this.src;
+    this.settledData = this.data;
+    if (!this.hasMediaPlayback) this.controlledTime = this.clampTime(this.controlledTime);
     if ((changed.has('decode') || changed.has('maxBytes')) && this.hasUpdated && this.decodeState !== 'ready') {
       this.resetDecode();
     }
@@ -958,6 +998,13 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     // A host disconnect also unsets the ref; the deferred teardown owns that release so a same-task
     // move keeps the element attached and playing.
     if (!element && this.hostDisconnecting) return;
+    const queued = element ? this.queuedSeek : null;
+    if (queued !== null) {
+      this.sourceSeek = null;
+      // Written while nothing is attached, the position waits for the metadata of the new clip.
+      this.mediaController.attach(undefined);
+      this.mediaController.currentTime = queued;
+    }
     this.mediaController.attach(element?.localName === 'audio' ? (element as HTMLAudioElement) : undefined);
   };
 

@@ -6,8 +6,8 @@ The shared `--lr-progress-track-color`, `--lr-progress-track-radius`, `--lr-prog
 
 `lr-research-progress` presents a read-only ordered list of host-owned research steps and an
 aggregate completion progressbar. Each step has a stable `id`, visible `label`, optional
-`description`. It retains native progress and list markup so a small progress display need not
-load full control components. Its track and fill honor `--lr-progress-track-color`,
+`description`. It renders its own `role="progressbar"` element and a native list, so a small
+progress display need not load full control components. Its track and fill honor `--lr-progress-track-color`,
 `--lr-progress-track-radius`, and `--lr-progress-indicator-color`; percentage formatting shares the
 progress controls’ locale behavior. Shared row styling and status helpers keep its presentation aligned
 with neighboring agent-work lists. Each step also has a
@@ -20,7 +20,7 @@ shared success spellings `success`, `done`, and `complete` map to `completed`, a
 step. The component keeps its research-specific status wording and `.strings` overrides. The
 component does not search or infer state. Assign a new `.steps` array after host updates. The
 component snapshots collection data, omits blank or duplicate identities after the first valid
-record, and renders at most 100 steps: running and failed steps always stay, the newest others fill the rest, and a `role="note"` limit notice reports the cut. An assignment over the shared collection limits keeps its newest steps, and the same notice reports that loss. `label` sets the visible group heading and names the group
+record, and renders at most 100 steps: the newest running and failed steps first, then the newest others, and a `role="note"` limit notice reports the cut. An assignment over the shared collection limits keeps its newest steps, and the same notice reports that loss. `label` sets the visible group heading and names the group
 unless a non-empty host `aria-label` owns it; the progressbar is always named from the label (the
 localized default for an empty one). The `headingLevel` property and `heading-level` attribute
 (`'2'` by default; `'none'` keeps the text without heading semantics) set the heading's level.

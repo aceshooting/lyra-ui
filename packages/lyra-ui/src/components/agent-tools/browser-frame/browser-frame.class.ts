@@ -309,14 +309,16 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     this.viewportObserver.clear();
   };
 
-  private onTakeOver = (): void => {
-    const requested = this.controller === 'agent' ? 'user' : 'agent';
-    this.emit('lr-take-over', { controller: requested });
-  };
+  /** `rendered` is the controller the pressed button was labelled for. */
+  private onTakeOver(rendered: BrowserFrameController): void {
+    if (this.withoutControls || this.controller !== rendered) return;
+    this.emit('lr-take-over', { controller: rendered === 'agent' ? 'user' : 'agent' });
+  }
 
   override render(): TemplateResult {
     const safeSrc = safeMediaSrcFor(this, this.frameSrc);
     const url = typeof this.url === 'string' ? this.url : '';
+    const { controller } = this;
     const pings = firstByIdentityMemo(this.pings, pingIdentity);
     return html`
       <div
@@ -336,7 +338,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
           <slot name="actions" part="actions"></slot>
           ${!this.withoutControls
             ? html`
-                <button part="take-over-button" data-agent-action="neutral" type="button" @click=${this.onTakeOver}>
+                <button part="take-over-button" data-agent-action="neutral" type="button" @click=${() => this.onTakeOver(controller)}>
                   ${this.controller === 'user'
                     ? this.localize('browserFrameHandBack')
                     : this.localize('browserFrameTakeOver')}

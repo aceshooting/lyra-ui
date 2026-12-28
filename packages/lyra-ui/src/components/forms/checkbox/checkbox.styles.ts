@@ -90,22 +90,22 @@ export const styles: CSSResultGroup = [
     color: var(--lr-color-on-brand);
     transition: var(--_lr-motion-animation, var(--lr-transition-interactive), box-shadow var(--lr-transition-fast));
   }
-  :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):hover [part~="box"] {
+  :host(:where(:not(:disabled))) :where(.checkbox-layout:not([data-disabled]):hover) [part~="box"] {
     border-color: var(--lr-checkbox-hover-border-color, var(--lr-color-brand));
   }
   /* Pressed as a ring, not a fill: the box's own fill is the state readout (page surface unchecked,
      brand checked), and tinting it under the thumb would wash out the checkmark or read as a
      half-toggled box. A ring is unambiguous in both states and visibly more than the hover's
      border-colour step -- the soft-ring pressed vocabulary <lr-slider>'s thumb uses. */
-  :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):active [part~="box"] {
+  :host(:where(:not(:disabled))) :where(.checkbox-layout:not([data-disabled]):active) [part~="box"] {
     border-color: var(--lr-checkbox-active-border-color, var(--lr-color-brand));
     box-shadow: 0 0 0 var(--lr-border-width-medium)
       var(--lr-checkbox-active-ring-color, var(--lr-color-brand-quiet));
   }
-  :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):hover [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+  :host(:where(:not(:disabled))) :where(.checkbox-layout:not([data-disabled]):hover) [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
     border-color: var(--lr-checkbox-hover-border-color, var(--lr-checkbox-checked-border-color, var(--lr-color-brand)));
   }
-  :host(:not(:disabled)) .checkbox-layout:not([data-disabled]):active [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
+  :host(:where(:not(:disabled))) :where(.checkbox-layout:not([data-disabled]):active) [part~="box"]:is([part~="checked"], [part~="indeterminate"]) {
     border-color: var(--lr-checkbox-active-border-color, var(--lr-checkbox-checked-border-color, var(--lr-color-brand)));
   }
   [part~="checked"],
@@ -118,7 +118,8 @@ export const styles: CSSResultGroup = [
   }
   /* A persistent visible affordance for a required-but-unmet checkbox, matching
      lr-combobox/lr-select's data-invalid styling hook: the native validation bubble only shows
-     momentarily around reportValidity()/form submission. */
+     momentarily around reportValidity()/form submission. The pointer rules above stay at or below its
+     specificity, so it holds under them. */
   :host([data-invalid]) [part~="box"] {
     border-color: var(--lr-checkbox-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
   }
@@ -195,7 +196,8 @@ export const styles: CSSResultGroup = [
       outline: var(--lr-border-width-medium) double CanvasText;
       outline-offset: var(--lr-border-width-thin);
     }
-    :host([data-invalid]) [part~="box"] {
+    :host([data-invalid]) [part~="box"],
+    :host([data-invalid]:not(:disabled)) .checkbox-layout:not([data-disabled]):is(:hover, :active) [part~="box"] {
       border-style: dashed;
       border-width: var(--lr-border-width-medium);
       border-color: LinkText;

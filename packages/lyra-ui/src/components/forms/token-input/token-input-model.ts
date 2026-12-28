@@ -132,7 +132,7 @@ export function resolveVisibleTokenWindow(
 ): { readonly entries: readonly TokenEntry[]; readonly windowStart: number; readonly cache: TokenWindowCache | undefined } {
   const limit = finiteCount(maxTokensVisible);
   if (!limit || entries.length <= limit) {
-    return { entries, windowStart: currentWindowStart, cache };
+    return { entries, windowStart: currentWindowStart, cache: undefined };
   }
   const lastStart = entries.length - limit;
   let start = Math.min(currentWindowStart, lastStart);

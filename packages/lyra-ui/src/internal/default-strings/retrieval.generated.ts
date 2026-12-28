@@ -232,7 +232,6 @@ export const LYRA_DEFAULT_retrievalModeLabel: LyraMessage = 'Search mode';
 export const LYRA_DEFAULT_retrievalModeVector: LyraMessage = 'Vector';
 export const LYRA_DEFAULT_retrievalResultsInputLimit: LyraMessage = 'Only the first {count} of {total} retrieval results are retained.';
 export const LYRA_DEFAULT_retrievalResultsSelectRowOrdinal: LyraMessage = 'Select result {index} of {total}, {label}';
-export const LYRA_DEFAULT_retrievalResultsSelectionLimit: LyraMessage = { one: 'You can select at most {count} result.', other: 'You can select at most {count} results.' };
 export const LYRA_DEFAULT_retrievalSearchEmptyDescription: LyraMessage = 'Try a different search term or filters.';
 export const LYRA_DEFAULT_retrievalSearchLabel: LyraMessage = 'Retrieval search';
 export const LYRA_DEFAULT_retrievalShowLessWithContext: LyraMessage = 'Show less: {label}';

@@ -1056,3 +1056,24 @@ it('adopts the shared srOnly stylesheet only once', async () => {
     expect(adopted.filter((sheet) => sheet === srOnly.styleSheet).length).to.equal(1);
   }
 });
+
+it('stays at the latest caption when the rendered window or the timestamps change while following', async () => {
+  const entries = Array.from({ length: 100 }, (_, index) => ({ id: String(index), text: `Caption ${index}`, timestamp: index }));
+  const el = await fixture<LyraTranscriptFeed>(html`
+    <lr-transcript-feed style="block-size: 240px" max-rendered-entries="1" .entries=${entries}></lr-transcript-feed>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const distance = () => base.scrollHeight - base.scrollTop - base.clientHeight;
+  el.maxRenderedEntries = 0;
+  await el.updateComplete;
+  expect(base.scrollHeight).to.be.greaterThan(base.clientHeight * 2);
+  expect(distance()).to.be.lessThan(2);
+  el.withTimestamps = true;
+  await el.updateComplete;
+  expect(distance()).to.be.lessThan(2);
+  el.follow = false;
+  base.scrollTop = 0;
+  el.maxRenderedEntries = 50;
+  await el.updateComplete;
+  expect(base.scrollTop, 'a reader who left the end stays there').to.equal(0);
+});

@@ -9,6 +9,8 @@ const SUPPORT = '@lit-labs/ssr-client/lit-element-hydrate-support.js';
 const ENTRY = '@aceshooting/lyra-ui/hydration.js';
 const SUPPORT_PACKAGE = /^.*[\\/]@lit-labs[\\/]ssr-client[\\/]/;
 const LIT_ELEMENT = /[\\/]node_modules[\\/]lit-element[\\/](?:development[\\/])?lit-element\.js(?:\?|$)/;
+/** The import paths that load `lit-element.js`; `lit/html.js` and the directives do not. */
+const LIT_IMPORT = /^(?:lit(?:\/index\.js)?|lit-element(?:\/(?:index|lit-element)\.js)?)$/;
 const PREFIX = '\0lyra-hydration/';
 
 /**
@@ -55,12 +57,13 @@ export function lyraHydrationPlugin() {
       const chunks = Object.values(bundle).filter((output) => output.type === 'chunk');
       const having = (test) => chunks.filter((chunk) => chunk.moduleIds.some(test));
       const supports = having((id) => id.startsWith(PREFIX));
-      if (!supports.length) return;
       const litChunks = having((id) => LIT_ELEMENT.test(id));
       if (!litChunks.length) {
+        const external = chunks.some((chunk) => [...chunk.imports, ...chunk.dynamicImports].some((id) => LIT_IMPORT.test(id)));
+        if (!supports.length && !external) return;
         this.warn(
-          '@aceshooting/lyra-ui/hydration.js is in this build but Lit is not (it is external). Lit can then load '
-          + 'first, and server-rendered components are rendered again instead of hydrated. Bundle Lit, or load '
+          'Lit is not in this build (it is external), so its hydration support cannot be placed before it. Lit can then '
+          + 'load first, and server-rendered components are rendered again instead of hydrated. Bundle Lit, or load '
           + 'hydration.js in its own <script type="module"> before the application.',
         );
         return;

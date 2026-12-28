@@ -30,6 +30,10 @@ export const styles = css`
     --_lr-badge-stroke: transparent;
     --_lr-badge-text: var(--lr-badge-ink, var(--_lr-badge-ink));
   }
+  /* No fill to stand on, also with appearance="accent". */
+  :host([variant='text']) [part='dot'] {
+    --_lr-badge-dot-color: var(--lr-badge-ink, var(--_lr-badge-dot-ink));
+  }
 
   /* The full hit target participates in layout so compact tags cannot overlap an adjacent target. */
   [part~='remove-button'] {

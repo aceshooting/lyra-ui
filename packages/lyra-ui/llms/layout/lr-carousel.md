@@ -48,7 +48,7 @@ slide itself; they do not change the active slide or move focus away from it.
   slide count.
 - `slidesPerMove: number = 1` (attribute `slides-per-move`) — number advanced by `next()` and
   `previous()`, clamped to `slidesPerPage`. A final partial movement lands on the last full page.
-- `orientation: 'horizontal'|'vertical' = 'horizontal'` — inline-axis or block-axis layout and
+- `orientation: 'horizontal'|'vertical' = 'horizontal'` (reflected) — inline-axis or block-axis layout and
   scrolling. Give a vertical carousel a definite block size.
 - `mouseDragging: boolean = false` (attribute `mouse-dragging`, reflected) — adds desktop
   click-and-drag scrolling without replacing native touch and trackpad scrolling. Pointer
@@ -102,7 +102,13 @@ light-DOM content or attribute changes, and their idrefs/form-identifying attrib
 slide containing a custom element or customized built-in (`is`), media/resource owner, form state,
 script/style, `<slot>`, `<dialog>`, `popover`, shadow host, or non-HTML descendant is never cloned; wrapping falls back to the original slide instead, avoiding duplicate
 lifecycle, network/playback, and state owners even when the physical wrap cannot use an endcap in
-the requested direction.
+the requested direction. With `slidesPerPage` above 1, a looping page that runs past the last slide
+shows the first slides themselves after it, moved there with the CSS `translate` property and marked
+`data-carousel-wrapped` for as long as they stand there, so everything on a resting page is operable.
+Their snapshots stand in their own place meanwhile, so no part of the track is empty when the user
+scrolls away. If one of them has no snapshot, they return themselves once they are out of view. The
+move is not animated, also when the slide has a transition of its own.
+Their DOM order, and so the Tab order, does not change.
 
 Manual active-page changes after mount are appended to Lyra's shared light-DOM polite
 announcement sink. The focusable `scroll-container` is not itself a shadow-root live

@@ -4,7 +4,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
-import { hasHeadingSemantics, slotHoldsHeading, slottedElements } from '../../../internal/heading-semantics.js';
+import { hasHeadingSemantics, slotHoldsHeading, SlottedRoleObserver, slottedElements } from '../../../internal/heading-semantics.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-exposure.js';
@@ -162,7 +162,12 @@ export class LyraEmpty extends LyraElement {
       }
       // Reading the host's own visibility needs its style, so a silent mount does it after a paint.
       void afterFrameOrHidden(this.ownerDocument).then(() => {
-        if (!this.isConnected || generation !== this.announcementGeneration || isAccessibilityVisible(this)) return;
+        if (!this.isConnected || generation !== this.announcementGeneration) return;
+        if (isAccessibilityVisible(this)) {
+          // The seed cannot see what a rule of the page hides, so its later reveal needs this one.
+          if (this.hasSlottedAnnouncementContent()) this.lastAnnouncementText = this.announcementText();
+          return;
+        }
         this.lastAnnouncementText = '';
         this.syncContentTextObserver(true);
       });
@@ -252,8 +257,14 @@ export class LyraEmpty extends LyraElement {
     if (text) this.announcements.announcePolite(text);
   }
 
-  private readonly onHeadingSlotChange = (): void => {
+  private readonly syncHeadingSemantics = (): void => {
     if (slotHoldsHeading(this, 'heading') !== this.slottedHeadingSemantics) this.requestUpdate();
+  };
+  private readonly headingRoles = new SlottedRoleObserver(this, 'heading', this.syncHeadingSemantics);
+
+  private readonly onHeadingSlotChange = (): void => {
+    this.syncHeadingSemantics();
+    this.headingRoles.sync();
     this.syncContentTextObserver();
     this.announceCurrentContent();
   };

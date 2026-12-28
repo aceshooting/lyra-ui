@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { attachMentionTrigger } from '../../lr-mention-popover.js';
 import { ref } from 'lit/directives/ref.js';
-import type { LyraMentionItem, LyraMentionPopover, LyraMentionSelectDetail } from '../../lr-mention-popover.js';
+import type { LyraMentionItem, LyraMentionPopover } from '../../lr-mention-popover.js';
 
 const meta: Meta = {
   title: 'MentionPopover',
@@ -30,7 +30,7 @@ const COMMANDS: LyraMentionItem[] = [
 // popover anchors under (mimicking wherever a trigger character would sit in
 // a real textarea) and wires `.anchor`/`.open` imperatively after mount,
 // exactly like a host application would in response to its own '@'/'/'
-// detection. See LiveComposerIntegration below for the full, real-textarea version.
+// detection. See LiveComposerIntegration below for a real textarea.
 function staticDemo(
   id: string,
   items: LyraMentionItem[],
@@ -115,99 +115,38 @@ export const NarrowLongContent: Story = {
 };
 
 /**
- * Full live integration against a real `<textarea>`: typing `@` opens the
- * popover, caret-anchored via the hidden-mirror-element technique described
- * in the class doc; ArrowUp/ArrowDown/Enter/Escape are forwarded from the
- * textarea's own `keydown` through `handleKeyDown()`, and a committed
- * mention is spliced into the text in place of the trigger + query.
+ * Typing `@` in a real `<textarea>` opens the popover at the caret, and choosing a person replaces the
+ * trigger and query. `attachMentionTrigger()` does the wiring and checks the text and caret again
+ * before it inserts.
  */
 export const LiveComposerIntegration: Story = {
-  parameters: { docs: { description: { story: 'The native textarea forwards keydown to handleKeyDown(). Composing events, including the legacy keyCode 229 signal, remain available to the input method without moving, choosing, or closing a suggestion.' } } },
+  parameters: { docs: { description: { story: 'Composing events, including the legacy keyCode 229 signal, remain available to the input method without moving, choosing, or closing a suggestion.' } } },
   render: () => {
-    const containerId = 'mention-demo';
-    setTimeout(() => wireDemo(containerId), 0);
+    let dispose: (() => void) | undefined;
     return html`
-      <div id=${containerId} style="max-width: 28rem; font-family: system-ui, sans-serif;">
+      <div ${ref(wrapper => {
+        dispose?.();
+        if (!wrapper) return;
+        dispose = attachMentionTrigger(
+          wrapper.querySelector('textarea')!,
+          wrapper.querySelector('lr-mention-popover')!,
+          [{ trigger: '@', wordStart: true, items: PEOPLE }],
+        );
+      })} style="max-width: 28rem; font-family: system-ui, sans-serif;">
         <p style="font-size: 0.875rem; margin-bottom: 0.5rem;">
           Type <code>@</code> followed by a name in the box below.
         </p>
         <textarea
-          class="demo-textarea"
+          aria-label="Message"
           rows="3"
           style="width: 100%; box-sizing: border-box; padding: 0.5rem; font: inherit;"
           placeholder="Try: Hey @a"
         ></textarea>
-        <lr-mention-popover class="demo-popover" .items=${PEOPLE} empty-text="No teammates found"></lr-mention-popover>
+        <lr-mention-popover empty-text="No teammates found"></lr-mention-popover>
       </div>
     `;
   },
 };
-
-function wireDemo(containerId: string): void {
-  const container = document.getElementById(containerId);
-  const textarea = container?.querySelector<HTMLTextAreaElement>('.demo-textarea');
-  const popover = container?.querySelector<LyraMentionPopover>('.demo-popover');
-  if (!textarea || !popover) return;
-
-  let triggerIndex = -1;
-  let suggestionGeneration = 0;
-
-  const closeMention = () => {
-    suggestionGeneration += 1;
-    triggerIndex = -1;
-    popover.open = false;
-  };
-
-  textarea.addEventListener('input', () => {
-    const caret = textarea.selectionStart ?? 0;
-    const upToCaret = textarea.value.slice(0, caret);
-    const match = /(?:^|\s)@([\w-]*)$/.exec(upToCaret);
-    if (!match) {
-      closeMention();
-      return;
-    }
-    const query = match[1] ?? '';
-    triggerIndex = caret - query.length - 1;
-    suggestionGeneration += 1;
-    popover.anchor = textarea;
-    popover.query = query;
-    popover.open = true;
-  });
-
-  textarea.addEventListener('keydown', (e) => {
-    if (
-      popover.open &&
-      popover.handleKeyDown(e) &&
-      (e.key === 'ArrowDown' || e.key === 'ArrowUp')
-    ) {
-      const generation = suggestionGeneration;
-      void popover.focusActiveOption({
-        ownsFocus: () =>
-          generation === suggestionGeneration &&
-          (textarea.ownerDocument.activeElement === textarea ||
-            textarea.ownerDocument.activeElement === popover),
-      });
-    }
-  });
-
-  textarea.addEventListener('blur', (event) => {
-    // Keyboard navigation deliberately moves real focus from the textarea
-    // into the popover. Shadow retargeting exposes that move as the host.
-    if (event.relatedTarget !== popover) closeMention();
-  });
-
-  popover.addEventListener('lr-mention-select', ((e: CustomEvent<LyraMentionSelectDetail>) => {
-    const caret = textarea.selectionStart ?? 0;
-    const before = textarea.value.slice(0, triggerIndex);
-    const after = textarea.value.slice(caret);
-    const inserted = `@${e.detail.label} `;
-    textarea.value = `${before}${inserted}${after}`;
-    const newCaret = before.length + inserted.length;
-    textarea.setSelectionRange(newCaret, newCaret);
-    textarea.focus();
-    closeMention();
-  }) as EventListener);
-}
 
 export const CandidateAdmissionLimit: Story = {
   parameters: { docs: { description: { story: 'The first 10,000 candidate positions are admitted. A localized notice discloses omitted input; the popup separately shows at most fifty matching suggestions.' } } },

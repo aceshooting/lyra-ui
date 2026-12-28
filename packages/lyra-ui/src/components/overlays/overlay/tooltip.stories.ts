@@ -13,7 +13,7 @@ type Story = StoryObj;
 
 export const Default: Story = {
   render: (_args, context) =>
-    html`<lr-tooltip .open=${context.viewMode !== 'docs'} manual show-delay="0"
+    html`<lr-tooltip .open=${context.viewMode !== 'docs'} show-delay="0"
       >Helpful context<button slot="trigger">Hover or focus</button></lr-tooltip
     >`,
 };
@@ -139,7 +139,7 @@ export const ShoelaceSlotShape: Story = {
     },
   },
   render: (_args, context) => html`
-    <lr-tooltip .open=${context.viewMode !== 'docs'} manual>
+    <lr-tooltip .open=${context.viewMode !== 'docs'}>
       <button type="button">Default-slot trigger</button>
       <span slot="content">Named tooltip content</span>
     </lr-tooltip>
@@ -176,7 +176,7 @@ export const ActionableContent: Story = {
     },
   },
   render: (_args, context) => html`
-    <lr-tooltip .open=${context.viewMode !== 'docs'} manual show-delay="0" aria-label="Helpful actions">
+    <lr-tooltip .open=${context.viewMode !== 'docs'} show-delay="0" aria-label="Helpful actions">
       <button slot="trigger">Hover or focus</button>
       <a href="#tooltip-action-target">Learn more</a>
     </lr-tooltip>

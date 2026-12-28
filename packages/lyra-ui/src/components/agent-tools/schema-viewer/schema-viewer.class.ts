@@ -338,7 +338,8 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     const accepts = isBooleanSchema(schema) ? schema : refTarget;
     // A `false` target rules every value out, whatever else the node states beside its reference.
     if (accepts === NO_SCHEMA) types.push(this.localize('schemaViewerNoValue'));
-    else if (accepts === ANY_SCHEMA && isUnconstrained(own)) types.push(this.localize('schemaViewerAnyValue'));
+    else if (accepts === ANY_SCHEMA && isUnconstrained(own)
+      && hops.slice(0, -1).every((hop) => isBooleanSchema(hop.schema) || isUnconstrained(hop.schema))) types.push(this.localize('schemaViewerAnyValue'));
     const maxDepth = this.effectiveMaxDepth;
     const childrenShown = depth < maxDepth;
     const constraints = constraintRows(own, target, {

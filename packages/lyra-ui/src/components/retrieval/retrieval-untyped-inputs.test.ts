@@ -1,7 +1,11 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../lr-entity-chip.js';
 import '../lr-knowledge-graph-explorer.js';
+import '../lr-knowledge-base.js';
 import '../lr-mind-map.js';
+import '../lr-rag-eval-dashboard.js';
+import '../lr-research-progress.js';
+import '../lr-retrieval-trace.js';
 import '../lr-provenance-panel.js';
 import '../lr-retrieval-search.js';
 import '../lr-source-list.js';
@@ -12,6 +16,25 @@ import { fittedGraphCamera, SpatialProjectionWorkspace } from './graph/graph-spa
 import type { SpatialPrimitive, SpatialWorldNode } from './graph/graph-spatial-camera.js';
 import { admitGraphEngineColumns } from './graph/graph-engine-columns.js';
 import { announceAfterFirstPaint } from './retrieval-announcements.js';
+
+for (const [name, template] of [
+  ['provenance', html`<lr-provenance-panel .provenance=${undefined}></lr-provenance-panel>`],
+  ['types', html`<lr-provenance-panel .types=${undefined}></lr-provenance-panel>`],
+  ['metrics', html`<lr-rag-eval-dashboard .metrics=${undefined}></lr-rag-eval-dashboard>`],
+  ['runs', html`<lr-rag-eval-dashboard .runs=${undefined}></lr-rag-eval-dashboard>`],
+  ['steps', html`<lr-research-progress .steps=${undefined}></lr-research-progress>`],
+  ['stages', html`<lr-retrieval-trace .stages=${undefined}></lr-retrieval-trace>`],
+] as const) {
+  it(`renders the empty state when the first ${name} binding is undefined`, async () => {
+    const el = await fixture<HTMLElement>(template);
+    expect(el.shadowRoot!.querySelectorAll('[part="empty"]').length).to.equal(1);
+  });
+}
+
+it('renders an empty knowledge table when the first sources binding is undefined', async () => {
+  const el = await fixture<HTMLElement>(html`<lr-knowledge-base .sources=${undefined}></lr-knowledge-base>`);
+  expect(el.shadowRoot!.querySelector('lr-table')!.rows.length).to.equal(0);
+});
 
 it('selects nothing from a chip without an entity id', async () => {
   const chip = await fixture<HTMLElement>(html`<lr-entity-chip entity-id=" " text="Paris"></lr-entity-chip>`);

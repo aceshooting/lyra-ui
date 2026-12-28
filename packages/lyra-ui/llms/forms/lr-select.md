@@ -270,20 +270,21 @@ unknown`, exported under that name from the component's own module, renders one
   `lr-change-request`/`lr-change` details, `with-clear`, and the entry kept when `multiple` turns
   off
 - `selectedOptions: LyraOption[]` — a writable, fresh snapshot of the live selected occurrences.
+  A committed value that matches no option has no entry here; read it from `value`.
   Assigning live child options commits their exact occurrences through the same event-silent path
   as `value`; foreign/detached options are ignored, and single mode keeps only the first. Mutating
   an array returned by the getter never mutates the control
 - `selectedData: readonly unknown[]` (read-only) — the opaque `data` payload of each committed
   value, index-aligned with `value`: `selectedData[i]` describes `value[i]` (or `value` itself in
   single mode), and stays that value's own slot — `undefined`, never shifted or dropped — when
-  that value currently matches no live option (see "Unknown committed values" below). Always an
-  array the same length as `value`, in both single and `multiple` mode. Reached by reference,
+  that value currently matches no live option (see "Unknown committed values" below). Always one
+  entry for each committed value, in both single and `multiple` mode. Reached by reference,
   never deep-cloned
 - `customError: string | null` (attribute `custom-error`) — reflected consumer validation message
 
 **Unknown committed values.** A committed value matching no current `<lr-option>` (a stale value
 from a removed option, or a programmatic assignment with a typo) still commits — the raw string
-stays fully reachable through `value`/`selectedOptions` — but renders a dashed/italic
+stays fully reachable through `value` — but renders a dashed/italic
 `[part='unknown-value']` badge next to the trigger label, or on the relevant `multiple`-mode tag,
 instead of an unexplained bare label, mirroring `<lr-model-select>`'s synthetic "not in catalog"
 stale-value row — see `--lr-select-unknown-value-border-style`/`-color` below. Set `loading` while

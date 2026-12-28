@@ -894,6 +894,9 @@ export function verifyPnpmConsumerTarballLock(
   if (snapshot.value !== undefined && snapshot.rawValue !== '{}') {
     throw new Error('Consumer pnpm Lyra snapshot must be a block map or one empty inline map.');
   }
+  if (snapshot.value !== undefined && Object.keys(profileVersions).length > 0) {
+    throw new Error('Consumer pnpm Lyra snapshot is empty and records none of the profile peers.');
+  }
   if (snapshot.value === undefined) {
     const snapshotEnd = entryEnd(lines, snapshot.index, snapshotsEnd, snapshot.indent);
     assertNoSequenceNodes(lines, snapshot.index, snapshotEnd, 'Consumer pnpm Lyra snapshot');

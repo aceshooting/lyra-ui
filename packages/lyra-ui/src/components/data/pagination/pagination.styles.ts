@@ -207,7 +207,7 @@ export const styles: CSSResultGroup = [
      rather than lightening, so it never reads as deselected. MUST stay after the generic :active
      rule above -- both are (0,1,0) after :where(), so source order decides. */
   [part~="page-current"]:where(:active:not(:disabled, [aria-disabled="true"])) {
-    background: var(--lr-pagination-current-active-bg, ${activeFill('var(--_lr-pg-current-bg)')});
+    background: var(--lr-pagination-current-active-bg, ${activeFill('var(--lr-pagination-current-hover-bg, var(--_lr-pg-current-bg))')});
     border-color: var(--lr-pagination-current-active-border-color, var(--_lr-pg-current-border));
   }
   :is(

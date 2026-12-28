@@ -58,3 +58,18 @@ test('a semantic check lists every way a node differs from what was asked', () =
   assert.equal(evaluateSemantics(view, { nodes: [{ id: 'root', type: 'text', text: 'A', props: { tone: 'info' } }] }).ok, true);
   for (const samples of [[], [Number.NaN], [-1]]) assert.throws(() => summarizeMeasurements(samples), TypeError);
 });
+
+test('output bytes are counted over the stream, also when a chunk ends inside a character', async () => {
+  const emoji = '\u{1f600}';
+  const report = await evaluateModel({ model: model('a'), prompt: 'p', budget: { ...budget, maxOutputBytes: 4 }, provider: streaming({ text: emoji[0]! }, { text: emoji[1]! }) });
+  assert.deepEqual([report.status, report.outputBytes], ['complete', 4]);
+});
+
+test('a call that breaks off uses up its reservation in the lineup budget', async () => {
+  const calls: string[] = [];
+  const reports = await evaluateLineup({ prompt: 'p', budget: { ...budget, maxCostUsd: 0.15 }, models: [model('a'), model('b')], providers: { test: async (request: { model: EvaluationModel }) => {
+    calls.push(request.model.id);
+    return (async function* () { yield { text: 'x', usage: { costUsd: 0.01 } }; throw new Error('gone'); })();
+  } } });
+  assert.deepEqual([calls, reports.map(report => report.status)], [['a'], ['provider-error', 'budget-exceeded']]);
+});

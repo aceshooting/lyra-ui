@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { expectDeprecatedUsage } from '../../../../test/expected-deprecations.js';
 import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
@@ -193,6 +193,42 @@ describe('<lr-diagram-viewer>', () => {
     textEl.textContent = 'flowchart TD\n  M[Mutated Slot] --> N[End]';
     await waitUntil(() => textEl.getSanitizedSvg()?.includes('Mutated Slot') === true);
     expect(textEl.getSanitizedSvg()?.includes('Mutated Slot')).to.equal(true);
+  });
+
+  it('follows edits inside the fallback only while it is the source', async () => {
+    const chart = (name: string) => `flowchart TD\n  X[${name}] --> Y[End]`;
+    const el = await fixture<LyraDiagramViewer>(html`<lr-diagram-viewer></lr-diagram-viewer>`);
+    const shows = (name: string) => waitUntil(() => el.getSanitizedSvg()?.includes(name) === true, `shows ${name}`);
+    const script = document.createElement('script');
+    script.type = 'text/plain';
+    script.textContent = chart('First');
+    el.append(script);
+    await shows('First');
+    script.textContent = chart('Second');
+    await shows('Second');
+    script.remove();
+    const text = document.createTextNode(chart('Third'));
+    el.append(text);
+    await shows('Third');
+    text.data = chart('Fourth');
+    await shows('Fourth');
+
+    el.code = chart('Property');
+    await shows('Property');
+    let loads = 0;
+    el.addEventListener('lr-load', () => { loads += 1; });
+    text.data = chart('Hidden');
+    // wait-reason: negative assertion, a render would load within these frames
+    await aTimeout(100);
+    expect(loads).to.equal(0);
+    el.code = '';
+    await shows('Hidden');
+
+    const parent = el.parentElement!;
+    el.remove();
+    text.data = chart('Detached');
+    parent.append(el);
+    await shows('Detached');
   });
 
   it('sanitizes hostile XSS SVG output unconditionally via DOMPurify and post-pass', async () => {

@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { html, type TemplateResult, type PropertyValues } from 'lit';
 import { attributeOf, hasAttributeOf, localNameOf } from '../../../internal/safe-dom-read.js';
 import { property, query } from 'lit/decorators.js';
@@ -109,7 +109,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   /** Header text used when `label-plural` isn't set, e.g. `"Sources"`. Omitting it falls back to
    *  a localized default; an explicit empty string uses that localized accessible fallback so the
    *  disclosure button always has a name (still overridden by `label-plural` when that's set). */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Fully consumer-built, already-pluralized header summary, e.g. `"3 sources"`
    *  or `"1 source"` — this component never counts or pluralizes on its own
@@ -219,9 +219,11 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
         role !== 'listitem'
       )
         continue;
+      this.previousRoles.delete(element);
+      // An author may have written another role that the observer has not delivered yet.
+      if (attributeOf(element, 'role') !== 'listitem') continue;
       if (role === null) element.removeAttribute('role');
       else element.setAttribute('role', role);
-      this.previousRoles.delete(element);
     }
     if (hasListSemantics) {
       for (const element of elements) {

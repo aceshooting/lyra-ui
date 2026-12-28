@@ -44,7 +44,8 @@ npm test                          # playwright serves `vite preview --host 127.0
 - A key lives in the visitor's own browser only. It is sent to the chosen provider and nowhere else;
   it never appears in the page's DOM, events or stored history.
 - By default the key is kept in `sessionStorage`: it is gone when the tab closes.
-- "Remember on this device" moves it to `localStorage`, so it survives restarts on that browser.
+- Add `remember-key` to `<lr-live-chat>` in `index.html` to offer "Remember on this device". It moves
+  the key to `localStorage`, so it survives restarts on that browser.
   Turning remember off removes the stored copy; "forget key" clears both storages.
 - `chat.storageNamespace` (set in `main.js`) prefixes the storage entries, so two apps on one origin
   do not share keys. Anyone who can run script on your origin can read the keys: serve the page from

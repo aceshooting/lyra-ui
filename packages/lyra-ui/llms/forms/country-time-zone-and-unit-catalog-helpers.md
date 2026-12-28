@@ -21,7 +21,7 @@ and skip invalid or duplicate rows. Pass the application's locale explicitly.
   `LyraCatalogPickerEventMap { 'lr-input': CustomEvent<LyraCatalogPickerChangeDetail>;
   'lr-change': CustomEvent<LyraCatalogPickerChangeDetail>;
   'lr-change-request': CustomEvent<LyraCatalogPickerChangeDetail>; 'lr-invalid': CustomEvent<null>;
-  'lr-load-error': CustomEvent<null>; input: Event; change: Event; focus: FocusEvent; blur: FocusEvent }`
+  'lr-load-error': CustomEvent<{ error: unknown }>; input: Event; change: Event; focus: FocusEvent; blur: FocusEvent }`
   plus the popup's `lr-show`, `lr-after-show`, `lr-hide`, `lr-after-hide`, `lr-activate` and
   `lr-clear` entries from `LyraSelectEventMap`, is the shared event contract extended by each
   picker-specific event map.

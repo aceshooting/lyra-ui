@@ -1,6 +1,7 @@
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-chip-group.js';
 import '../../lr-chip.js';
+import '../../lr-tag.js';
 import type { LyraChipGroup } from '../../lr-chip-group.js';
 import type { LyraChip } from '../../lr-chip.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -118,3 +119,53 @@ it('keeps the start and end adornment wrappers on one shared rendered treatment'
   }
   expect(start.fontSize).to.equal('19px');
 });
+
+for (const [name, attribute, button] of [['lr-chip', 'removable', 'remove-button'], ['lr-tag', 'with-remove', 'remove-button']] as const) {
+  describe(`${name} action named through aria-labelledby`, () => {
+    const actionName = (host: Element): string | null | undefined =>
+      host.shadowRoot!.querySelector(`[part~="${button}"]`)?.getAttribute('aria-label');
+    const mount = async (markup: string, before = ''): Promise<Element> => {
+      const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+      wrapper.innerHTML = `${before}<${name} ${attribute}>${markup}</${name}>`;
+      const host = wrapper.lastElementChild as LyraChip;
+      await host.updateComplete;
+      return host;
+    };
+    const label = '<span role="img" aria-labelledby="fruit" style="display: inline-block; inline-size: 1em; block-size: 1em"></span>';
+
+    it('leaves out what a visible target hides, but not the text of a hidden target', async () => {
+      const shown = await mount(label, '<span id="fruit">Apple <span hidden>Pear</span></span>');
+      await waitUntil(() => actionName(shown) === 'Remove Apple');
+      shown.parentElement!.remove();
+      const hidden = await mount(label, '<span id="fruit" hidden>Apple <span hidden>Pear</span></span>');
+      await waitUntil(() => actionName(hidden) === 'Remove Apple Pear');
+    });
+
+    it('leaves generated actions out of the text it refers to', async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+      const ref = (id: string) => `<span role="img" aria-labelledby="${id}" style="display: inline-block; inline-size: 1em; block-size: 1em"></span>`;
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+      const names = () => [...wrapper.querySelectorAll(name)].map(actionName);
+      wrapper.innerHTML = `<${name} id="first" ${attribute}>Apple ${ref('second')}</${name}><${name} id="second" ${attribute}>Pear ${ref('first')}</${name}>`;
+      await settle();
+      expect(names(), 'each names the other').to.deep.equal(['Remove Apple Pear', 'Remove Pear Apple']);
+      wrapper.innerHTML = `<p id="both"><${name} ${attribute}>Pear</${name}> <${name} ${attribute}>${ref('both')}</${name}></p>`;
+      await settle();
+      expect(names(), 'one names an ancestor').to.deep.equal(['Remove Pear', 'Remove Pear']);
+      wrapper.innerHTML = `<lr-chip id="toggle" toggleable>Plum</lr-chip><${name} ${attribute}>${ref('toggle')}</${name}>`;
+      await settle();
+      expect(actionName(wrapper.lastElementChild!), 'the label of a toggle').to.equal('Remove Plum');
+    });
+
+    it('follows text edits of a target outside the host and in another slot', async () => {
+      const target = '<span id="fruit" slot="start">Apple</span>';
+      for (const host of [() => mount(label, target), () => mount(label + target)]) {
+        const el = await host();
+        await waitUntil(() => actionName(el) === 'Remove Apple');
+        document.getElementById('fruit')!.firstChild!.nodeValue = 'Pear';
+        await waitUntil(() => actionName(el) === 'Remove Pear');
+        el.parentElement!.remove();
+      }
+    });
+  });
+}

@@ -13,9 +13,9 @@ match `lr-textarea`. `appearance`, `size`, `pill`, the character count and
 
 The preview is always `lr-markdown` with `html-mode="sanitize"`; there is no trusted mode. The
 component entry registers `lr-markdown` on the first preview, so a write-only editor never loads it.
-Until it is defined, or if it cannot be registered or its optional `marked`/`dompurify` peers are
-missing, the preview shows the value as plain text with a localized `preview-error` notice,
-announces the failure once, and fires `lr-preview-error`. Events from the internal renderer do not
+Until it is defined the preview shows the value as plain text. If it cannot be registered or its
+optional `marked`/`dompurify` peers are missing, the plain text stays with a localized
+`preview-error` notice, and the editor announces the failure once and fires `lr-preview-error`. Events from the internal renderer do not
 leave the editor. The renderer receives the editor's message locale and `strings`, and an editor
 adopted into another document keeps an already upgraded renderer. Validity and `aria-invalid`
 follow `readonly`, `minlength` and `maxlength` changes in the same render.

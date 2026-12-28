@@ -75,7 +75,7 @@ export const Diagnostics = {
       <lr-button @click=${event => replayInto(event, rejectedReport)}>Replay invalid candidate</lr-button>
       <lr-button @click=${event => replayInto(event, correctedReport)}>Replay corrected candidate</lr-button>
     </div>
-    <lr-gen-view .document=${requireReplay(initialReport)}></lr-gen-view>
+    <lr-gen-view .catalog=${initialCatalog} .document=${requireReplay(initialReport)}></lr-gen-view>
     <pre data-replay-output role="status" style=${outputStyle}>Accepted fixture revision 0. Replay the invalid candidate to inspect its diagnostic.</pre>
     <details><summary>Recorded provenance</summary><pre style=${outputStyle}>${JSON.stringify({ source: initialReport.source, model: initialReport.model, package: initialReport.package, timings: initialReport.timings }, null, 2)}</pre></details>
   </section>`,
@@ -126,13 +126,17 @@ const sourcedReport = record('source-replay', {
   ],
 });
 
+// The view keeps component events inside, so the host listens on its shadow root.
+function showSource(event) {
+  const source = allowedSources.get(event.detail.sourceId);
+  event.currentTarget.host.closest('[data-gen-replay]').querySelector('[data-replay-output]').textContent = source ? `Source revision ${source.revision}: ${source.value.excerpt}` : 'This source is unavailable to the current viewer.';
+}
+
 export const Provenance = {
   render: () => html`<section data-gen-replay style=${panelStyle}>
     <header><h1 style=${headingStyle}>Resolve only host-provided source references</h1><p>The displayed total is resolved from this example’s source map before rendering. Missing references produce an explicit diagnostic, never an invented value or verified badge.</p></header>
-    <lr-gen-view .document=${requireReplay(sourcedReport)} @lr-citation-activate=${event => {
-      const source = allowedSources.get(event.detail.sourceId);
-      event.currentTarget.closest('[data-gen-replay]').querySelector('[data-replay-output]').textContent = source ? `Source revision ${source.revision}: ${source.value.excerpt}` : 'This source is unavailable to the current viewer.';
-    }}></lr-gen-view>
+    <lr-gen-view .catalog=${initialCatalog} .document=${requireReplay(sourcedReport)}
+      @lr-gen-ready=${event => event.currentTarget.shadowRoot.addEventListener('lr-citation-activate', showSource, true)}></lr-gen-view>
     <lr-button @click=${event => {
       const result = resolveReferences({ $ref: '@data:unavailable-report#/total' }, { data: allowedSources });
       event.currentTarget.closest('[data-gen-replay]').querySelector('[data-replay-output]').textContent = result.ok ? 'Reference resolved.' : `Source unavailable. ${result.diagnostics.map(item => item.code).join(', ')}. No replacement value was generated.`;

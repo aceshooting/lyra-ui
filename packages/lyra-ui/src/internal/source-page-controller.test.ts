@@ -846,3 +846,21 @@ it('reports a provider that answers two pages with the same rows', async () => {
     expect(String(warnings[0]!.args[0])).to.include('pages 1 and 2');
   } finally { test.disconnect(); }
 });
+
+it('reports a page or lookup that fails without a reason', async () => {
+  for (const reason of [undefined, null, '']) {
+    const test = setup();
+    const source = provider(3);
+    test.bind(source);
+    source.query = async () => { throw reason; };
+    expect(await test.control.request({ search: '' }, 1, 1)).to.equal(false);
+    expect(test.control.state.error).to.be.instanceOf(TypeError);
+    source.query = provider(3).query;
+    expect(await test.control.request({ search: '' }, 1, 1), 'a retry loads').to.equal(true);
+    expect(Boolean(test.control.state.error)).to.equal(false);
+    source.lookup = async () => { throw reason; };
+    await resolveSourceSelection(test.control, ['key-2']);
+    expect(test.control.state.selectionError).to.be.instanceOf(TypeError);
+    test.disconnect();
+  }
+});

@@ -29,6 +29,22 @@ async function send(value: object, fill: (form: HTMLFormElement, host: LyraOpena
 const settled = (form: HTMLFormElement) => waitUntil(() => form.querySelector('[data-action="cancel"]') === null && form.querySelector('[part="response"]') !== null);
 
 describe('OpenAPI request form', () => {
+  for (const phase of ['submit', 'formdata']) {
+    it(`ignores a form retired during ${phase}`, async () => {
+      let calls = 0;
+      const { host, form } = await open({}, () => { calls++; return new Response(); });
+      let replaced = false;
+      form.addEventListener(phase, () => {
+        replaced = true;
+        host.spec = operation({}, 'get');
+        host.operationFetcher = () => { calls++; return new Response(); };
+      }, { capture: true });
+      form.requestSubmit();
+      await host.updateComplete;
+      expect([replaced, calls]).to.deep.equal([true, 0]);
+    });
+  }
+
   it('offers choices for enum and boolean parameters and starts from schema defaults', async () => {
     const parameters = [
       { in: 'query', name: 'sort', schema: { type: 'string', enum: ['asc', 'desc'], default: 'desc' } },
@@ -105,6 +121,21 @@ describe('OpenAPI request form', () => {
     expect([calls, field.validationMessage]).to.deep.equal([0, 'Invalid JSON.']);
     field.value = '{}';
     field.dispatchEvent(new Event('input', { bubbles: true }));
+    form.requestSubmit();
+    expect(calls).to.equal(1);
+  });
+
+  it('rejects whitespace only in required JSON fields and clears the error on input', async () => {
+    let calls = 0;
+    const schema = { required: ['meta'], properties: { meta: { type: 'object' }, extra: { type: 'object' } } };
+    const { form } = await open({ requestBody: { content: { 'multipart/form-data': { schema } } } },
+      () => { calls++; return new Response(); });
+    const field = form.querySelector<HTMLTextAreaElement>('textarea[required]')!;
+    for (const textarea of form.querySelectorAll('textarea')) textarea.value = ' ';
+    form.requestSubmit();
+    expect([calls, field.validationMessage]).to.deep.equal([0, 'Invalid JSON.']);
+    field.value = '{}';
+    field.dispatchEvent(new Event('input'));
     form.requestSubmit();
     expect(calls).to.equal(1);
   });
@@ -211,6 +242,16 @@ describe('OpenAPI response', () => {
     stream.error(new Error('connection lost'));
     await settled(form);
     expect(form.querySelector('lr-code-block-core')?.code).to.equal('data: 1\n\n');
+  });
+
+  it('stops immediately when an open event stream fills the last byte', async () => {
+    let cancelled = false;
+    const chunk = new TextEncoder().encode('data: x\n\n');
+    const { form, code } = await answered(new Response(new ReadableStream({
+      start(controller) { controller.enqueue(chunk); },
+      cancel() { cancelled = true; },
+    }), { headers: { 'content-type': 'text/event-stream' } }), host => { host.maxResponseBytes = chunk.length; });
+    expect([cancelled, code, form.querySelector('[part="response-note"]') !== null]).to.deep.equal([true, 'data: x\n\n', true]);
   });
 
   it('stops an event stream at the limit', async () => {

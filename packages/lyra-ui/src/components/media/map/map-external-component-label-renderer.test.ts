@@ -157,6 +157,9 @@ describe('lr-map external data layers and labels: label, renderer', () => {
     expect([...peer.sources.values()][0] === source).to.equal(true);
     expect(peer.sourceWrites).to.equal(sourceWrites);
     expect(peer.order).to.deep.equal(order);
+    element.dataLayers = [{ ...row, label: { ...row.label, color: 'rgb(1, 2, 3)', haloColor: 'rgb(4, 5, 6)' } }];
+    await waitUntil(() => peer.paint.get(`${labelId}:text-color`) === 'rgb(1, 2, 3)' &&
+      peer.paint.get(`${labelId}:text-halo-color`) === 'rgb(4, 5, 6)', 'the colors before the theme change were taken for the shown ones');
     expect(peer.removed).to.equal(false);
   });
 

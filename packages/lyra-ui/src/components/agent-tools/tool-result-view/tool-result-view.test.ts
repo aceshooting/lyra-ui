@@ -864,3 +864,19 @@ it('contains undeclared fallback events while forwarding lr-copy-error and custo
   );
   expect(customReceived).to.equal(true);
 });
+
+it('loads a renderer again after clearToolRenderers() when the mounted view resolves next', async () => {
+  let version = 'a';
+  const load = (): Promise<DirectToolRendererDefinition> => {
+    const loaded = version;
+    return Promise.resolve({ render: () => litHtml`<span class=${loaded}></span>` });
+  };
+  registerToolRenderer('hot', { load });
+  const el = await fixture<LyraToolResultView>(html`<lr-tool-result-view tool-name="hot" .result=${1}></lr-tool-result-view>`);
+  await waitUntil(() => base(el).querySelector('.a') !== null);
+  version = 'b';
+  clearToolRenderers();
+  registerToolRenderer('hot', { load });
+  el.result = 2;
+  await waitUntil(() => base(el).querySelector('.b') !== null);
+});

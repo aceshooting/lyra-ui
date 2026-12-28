@@ -5,9 +5,9 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 ### Attributes & properties
 
 - `items: readonly LyraTransferItem[]` — full assignable item catalog (`{ value, label, description?, group?, disabled? }`). Detached and frozen on write. Default `[]`.
-- `value: readonly string[]` — selected item values in order; submits one `FormData` entry per value under `name`. Reflected `value` attribute (comma-separated) sets `defaultValue`. Default `[]`.
+- `value: readonly string[]` — up to 10,000 selected item values in order, including values absent from the current catalog. Transfers accept only the remaining capacity and leave other checked items available. The control submits one `FormData` entry per value under `name`. Reflected `value` attribute (comma-separated) sets `defaultValue`. Default `[]`.
 - `defaultValue: readonly string[]` — reset default restored by `formResetCallback()`. Mirrors the comma-separated `value` content attribute. Default `[]`.
-- `searchable: boolean` — show per-pane search inputs for filtering available and selected lists. Default `false`.
+- `searchable: boolean` — show per-pane search inputs for filtering available and selected lists. Turning search off clears both filters and returns filtered panes to the top. Default `false`.
 - `reorderable: boolean` — enable move-up and move-down reordering controls inside the selected pane. Default `false`. The legacy `allow-reorder` / `allowReorder` alias is deprecated.
 - `available-label` / `availableLabel: string` — custom heading for the available pane (defaults to localized `'Available'`). Default `''`.
 - `selected-label` / `selectedLabel: string` — custom heading for the selected pane (defaults to localized `'Selected'`). Default `''`.

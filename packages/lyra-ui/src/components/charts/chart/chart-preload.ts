@@ -37,20 +37,22 @@ async function preloadBoxPlot(): Promise<boolean> {
 export async function preloadCharts(
   options: LyraChartPreloadOptions = {},
 ): Promise<LyraChartPreloadResult> {
+  // The caller may reuse its object while the peers load.
+  const { zoom: wantsZoom, dataLabels: wantsDataLabels, annotations: wantsAnnotations, boxPlot: wantsBoxPlot } = options;
   const [core, zoom, dataLabels, annotations, boxPlot] = await Promise.all([
     loadChartJs(),
-    options.zoom ? loadChartJsWithZoomResult() : undefined,
-    options.dataLabels ? loadChartJsWithDataLabelsResult() : undefined,
-    options.annotations ? loadChartJsWithAnnotationResult() : undefined,
-    options.boxPlot
+    wantsZoom ? loadChartJsWithZoomResult() : undefined,
+    wantsDataLabels ? loadChartJsWithDataLabelsResult() : undefined,
+    wantsAnnotations ? loadChartJsWithAnnotationResult() : undefined,
+    wantsBoxPlot
       ? preloadBoxPlot()
       : undefined,
   ]);
   return {
     core: core !== null,
-    ...(options.zoom ? { zoom: zoom?.kind === 'available' } : {}),
-    ...(options.dataLabels ? { dataLabels: dataLabels?.kind === 'available' } : {}),
-    ...(options.annotations ? { annotations: annotations?.kind === 'available' } : {}),
-    ...(options.boxPlot ? { boxPlot } : {}),
+    ...(wantsZoom ? { zoom: zoom?.kind === 'available' } : {}),
+    ...(wantsDataLabels ? { dataLabels: dataLabels?.kind === 'available' } : {}),
+    ...(wantsAnnotations ? { annotations: annotations?.kind === 'available' } : {}),
+    ...(wantsBoxPlot ? { boxPlot } : {}),
   };
 }

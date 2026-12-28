@@ -21,6 +21,7 @@ import { testResultDetailSlotName } from './test-results-slots.js';
 export { testResultDetailSlotName } from './test-results-slots.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatShortDuration } from '../../../internal/duration.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -464,7 +465,6 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   private legacyFilterAnnouncement = false;
   private legacyRows: { suiteId: string; suiteName: string; test: TestCaseResult; key: string; order: number }[] = [];
   private pendingCompletionRun: { id: string; source: TestResultsSource | undefined } | undefined;
-  private normalizedSuitesCache: TestSuiteResult[] = [];
   private projectedSuitesCache: TestSuiteResult[] = [];
   private completeStatusCounts: Record<TestStatus, number> = { passed: 0, failed: 0, skipped: 0, running: 0 };
   private detailSlotNames = new Set<string>();
@@ -546,12 +546,11 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     const current = () => generation === this.legacyGeneration && this.ownerDocument === owner && !this.sourceMode && (!owner || this.isConnected);
     const input = this.suites;
     this.legacyPending = true; this.legacyError = false;
-    this.normalizedSuitesCache = []; this.projectedSuitesCache = []; this.legacyRows = [];
+    this.projectedSuitesCache = []; this.legacyRows = [];
     this.completeStatusCounts = { passed: 0, failed: 0, skipped: 0, running: 0 };
     this.projectionTruncated = false;
     this.legacyDone = new Promise(resolve => { this.settleLegacy = resolve; });
     const rows: typeof this.legacyRows = [];
-    const suites: TestSuiteResult[] = [];
     const keys = new Set<string>();
     const suiteIds = new Set<string>();
     const counts = { passed: 0, failed: 0, skipped: 0, running: 0 };
@@ -572,7 +571,6 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         if (suiteId.length + suiteName.length > SOURCE_TEXT_UNIT_LIMIT) throw new RangeError('Result text limit');
         suiteIds.add(suiteId);
         const testIds = new Set<string>();
-        const tests: TestCaseResult[] = [];
         const inputTests = suite.tests;
         if (!current()) return;
         for (const test of Array.isArray(inputTests) ? inputTests : []) {
@@ -595,11 +593,10 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
           const normalized: TestCaseResult = { id, name: typeof name === 'string' ? name : '', status,
             ...(typeof message === 'string' ? { message } : {}), ...(typeof durationMs === 'number' ? { durationMs } : {}) };
           checkRowText(suiteId, suiteName, normalized);
-          testIds.add(id); tests.push(normalized);
+          testIds.add(id);
           const key = host.testKey(suiteId, id); keys.add(key); counts[status]++;
           rows.push({ suiteId, suiteName, test: normalized, key, order: rows.length });
         }
-        if (tests.length) suites.push({ id: suiteId, name: suiteName, tests });
       }
     }
     const iterator = normalize();
@@ -611,7 +608,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
           const next = iterator.next();
           if (!current()) return;
           if (next.done) {
-            this.normalizedSuitesCache = suites; this.legacyRows = rows;
+            this.legacyRows = rows;
             this.completeStatusCounts = counts; this.legacyPending = false;
             for (const key of this.manualExpanded.keys()) if (!keys.has(key)) this.manualExpanded.delete(key);
             this.rebuildProjection(); this.settleLegacy?.(); this.settleLegacy = undefined;
@@ -704,7 +701,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         });
         if (current()) {
           this.pendingCompletionRun = undefined;
-          this.liveRegion?.announce(text, { force: true });
+          announceVia(this.liveRegion, this.announcements, text);
         }
       }
     }
@@ -754,10 +751,6 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         .map((child) => attributeOf(child, 'slot'))
         .filter((name): name is string => name !== null),
     );
-  }
-
-  private hasDetail(suiteId: string, testId: string): boolean {
-    return this.detailSlotNames.has(this.scopedDetailSlot(suiteId, testId));
   }
 
   private isExpanded(suiteId: string, test: TestCaseResult): boolean {
@@ -850,14 +843,11 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     const current = () => this.isConnected && this.ownerDocument === owner && this.dataSource === source && (this.sourceMode ? (this.sourcePages.state === state && !!state.result) : generation === this.legacyGeneration && !this.legacyPending && !this.legacyError);
     const expanded = this.isExpanded(suiteId, test);
     const scopedSlot = this.scopedDetailSlot(suiteId, test.id);
-    const canExpand = test.status === 'failed' || this.hasDetail(suiteId, test.id);
+    const canExpand = test.status === 'failed' || this.detailSlotNames.has(scopedSlot);
     const domKey = `${suiteIndex}-${testIndex}`;
     const failureId = `${this.idPrefix}-${domKey}-failure`;
     const statusId = `${this.idPrefix}-${domKey}-status`;
     const testName = normalizeLabel(test.name) ?? this.localize('testResultsUnnamedTest');
-    const toggleName = this.localize('testResultsToggleTest', undefined, {
-      name: [normalizeLabel(suiteName), testName].filter(Boolean).join(this.localize('accessibleLabelSeparator')),
-    });
     return html`
       <div part="test" role="listitem" data-status=${test.status}>
         <span part="test-status" id=${statusId} data-status=${test.status}>
@@ -886,7 +876,9 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
               type="button"
               aria-expanded=${expanded ? 'true' : 'false'}
               aria-controls=${failureId}
-              aria-label=${toggleName}
+              aria-label=${this.localize('testResultsToggleTest', undefined, {
+                name: [normalizeLabel(suiteName), testName].filter(Boolean).join(this.localize('accessibleLabelSeparator')),
+              })}
               @click=${() => this.toggleExpanded(suiteId, test, current)}
             >
               ${this.localize('details')}
@@ -948,7 +940,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         })}</p>`
       : nothing;
     return html`
-      ${this.normalizedSuitesCache.length === 0
+      ${this.legacyRows.length === 0
         ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>${limitNote}`
         : html`
             <div

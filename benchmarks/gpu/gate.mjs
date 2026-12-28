@@ -2,6 +2,12 @@
 // documented target only when a hardware GPU drew it; software and unidentified renderers record
 // the same numbers as advisory observations, never as a pass or a failure.
 
+/** Kind of hardware behind a renderer report; a masked or missing name identifies none. */
+export function rendererHardware(renderer) {
+  if (/swiftshader|llvmpipe|software/i.test(renderer?.renderer ?? '')) return 'software';
+  return renderer?.webgl2 && !renderer.masked ? 'gpu' : 'none';
+}
+
 /**
  * Share of the target rate the drawn frames must reach. A display-synchronized animation clock
  * jitters around its period, so a run that draws every 60 Hz frame measures slightly under 60.
@@ -21,11 +27,13 @@ export function gateScenario(scenario, hardware) {
   if (target === undefined) return { verdict: 'untargeted' };
   if (!Number.isFinite(target) || target <= 0) throw new TypeError('targetFps must be a positive number');
   if (scenario.status !== 'measured') return { verdict: 'unmeasured', targetFps: target, reason: `status ${scenario.status}` };
-  const drawnFps = Math.round(scenario.fps * scenario.drawnFrameRatio * 100) / 100;
+  // The recorded rate and ratio are rounded for display; the verdict uses the exact rate.
+  const exactFps = scenario.exactDrawnFps ?? scenario.fps * scenario.drawnFrameRatio;
+  const drawnFps = Math.round(exactFps * 100) / 100;
   if (hardware !== 'gpu') {
     return { verdict: 'advisory', targetFps: target, drawnFps, reason: `rendered by ${hardware} hardware; only a hardware GPU qualifies` };
   }
-  return { verdict: drawnFps >= target * GATE_TOLERANCE ? 'pass' : 'fail', targetFps: target, drawnFps };
+  return { verdict: exactFps >= target * GATE_TOLERANCE ? 'pass' : 'fail', targetFps: target, drawnFps };
 }
 
 /**

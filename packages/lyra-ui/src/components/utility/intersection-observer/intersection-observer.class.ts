@@ -65,10 +65,9 @@ function normalizedThreshold(value: unknown): number[] {
   }
 }
 
-function sameThreshold(value: unknown, old: unknown): boolean {
+function sameThreshold(value: unknown, configured: readonly number[] | undefined): boolean {
   const next = normalizedThreshold(value);
-  const previous = normalizedThreshold(old);
-  return next.length === previous.length && next.every((entry, index) => entry === previous[index]);
+  return next.length === configured?.length && next.every((entry, index) => entry === configured[index]);
 }
 
 /** A root id with the optional leading `#` removed; empty means the viewport. */
@@ -129,7 +128,7 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
   /** Margin around the root used to grow or shrink the intersection area (attribute `root-margin`), in CSS margin syntax. Defaults to `'0px'`. */
   @property({ attribute: 'root-margin', converter: declaredDefaultConverter('0px') }) rootMargin = '0px';
   /** Visibility ratio or ratios (0 to 1) at which an intersection is reported: a number, an array, or a whitespace-separated string. Invalid input falls back to `0`. */
-  @property({ hasChanged: (value, old) => !sameThreshold(value, old), converter: declaredDefaultConverter('0') })
+  @property({ converter: declaredDefaultConverter('0') })
   threshold: number | number[] | string = '0';
   /** Element root or mapped element-ID string, resolved in the host's tree before the document. */
   @property() root: Element | string | null = null;
@@ -139,6 +138,9 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
    * ignored even within the same batch. Consumed targets stay consumed across observer rebuilds
    * and reconnects; setting `once` to false resets them. */
   @property({ type: Boolean, reflect: true }) once = false;
+
+  /** The thresholds in use. The caller may have changed its own array since, so that one is no reference. */
+  private configuredThreshold?: readonly number[];
 
   private readonly pendingRoot = new OwnedMutationObserver(this, () => {
     if (this.resolveRoot()) this.slotted.rebuild();
@@ -228,7 +230,7 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
     if (
       changed.has('disabled') ||
       changed.has('rootMargin') ||
-      changed.has('threshold') ||
+      (changed.has('threshold') && !sameThreshold(this.threshold, this.configuredThreshold)) ||
       changed.has('root') ||
       changed.has('intersectClass') ||
       changed.has('once')
@@ -246,6 +248,7 @@ export class LyraIntersectionObserver extends LyraElement<LyraIntersectionObserv
       const rootMarginValue = this.rootMargin;
       const rootMargin = typeof rootMarginValue === 'string' ? rootMarginValue : '0px';
       const threshold = normalizedThreshold(this.threshold);
+      this.configuredThreshold = threshold;
       const classValue = this.intersectClass;
       const classes = typeof classValue === 'string'
         ? Object.freeze(classValue.trim().split(/\s+/).filter(Boolean))

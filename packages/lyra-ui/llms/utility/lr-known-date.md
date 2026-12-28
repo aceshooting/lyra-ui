@@ -125,9 +125,9 @@ CSS `content` string; `''` suppresses it), `--lr-form-control-required-color` (d
 `var(--lr-color-danger)`) and `--lr-form-control-required-offset` (default `0`). One declaration on
 an ancestor — `:root` included — retunes this marker along with every other one in the page. The
 one detail specific to this component: `[part="legend"]` owns the marker, while
-`[part="form-control-label"]` owns only the label content inside that legend. A
-`::part(form-control-label)` rule therefore cannot retheme the marker; use the three public marker
-properties above. With no label the legend is hidden and nothing is painted. Full description in
+`[part="form-control-label"]` owns only the label content inside that legend, so a
+`::part(form-control-label)` rule does not retheme the marker (with `label-placement="start"` both
+names are on one element). Use the three public marker properties above. With no label the legend is hidden and nothing is painted. Full description in
 `llms/shared/forms-and-accessibility.md` → "The required-field marker".
 
 **CSS states:** `:state(blank)` while the composite value is empty/incomplete;
@@ -177,7 +177,8 @@ The two height knobs work as a pair on `[part='field-input']`, the same way
 - Field _order_ is derived from the locale by formatting a probe date (Jan 2 2026) with
   `Intl.DateTimeFormat` and reading back the part order — not from `Date.parse()`'s mm/dd/yyyy bias.
   It falls back to `month, day, year` only when that sampling fails.
-- Auto-advance (typing a field's last digit moves to the next) and backspace-into-the-previous-field
+- Auto-advance (typing the last digit of the day or month moves to the next field; the year never
+  advances) and backspace-into-the-previous-field
   are this library's own additions, not Web Awesome parity. Auto-advance is purely digit-count
   based, never value based.
 - Each `<input>` keeps exactly the digits that were typed — never zero-padded, range-clamped, or

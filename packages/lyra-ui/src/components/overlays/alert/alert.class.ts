@@ -32,6 +32,7 @@ import { semanticVariantConverter, type SemanticVariant } from '../../../interna
 import { variants } from '../../../internal/variants.styles.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { missingInScope, reportMissingFor, scopeOf } from '../../../internal/definition-registry.js';
+import { holdSlideIn } from '../../../internal/registered-animation.js';
 import { getToastRegion } from '../../../internal/toast-region.js';
 import {
   AutoDismissTimerController,
@@ -284,7 +285,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
 
   // Seeded from real light DOM before the first render, so an initially-slotted icon never waits
   // for `slotchange` and fallback-only/empty content never reserves an icon column.
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
 
   private transitionToken = 0;
   private readonly frameWaiter = new OwnerAnimationFrameWaiter(this);
@@ -319,7 +320,10 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   private toastLifecycleGeneration = 0;
   private toastRegionOwner?: ToastRegionController;
   private toastRegionActive = false;
-  private toastActivationStarted = false;
+  /** The region whose activation has started; another region starts its own. */
+  private toastActivationOwner?: ToastRegionController;
+  /** Whether an activation decided to show this toast, so a later one never replays the show. */
+  private toastActivated = false;
 
   constructor() {
     super();
@@ -481,7 +485,6 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     this.toastPromise = completion;
     this.toastResolve = resolveCompletion;
     this.toastLifecycleGeneration += 1;
-    this.toastActivationStarted = false;
 
     const onAfterHide = (event: Event): void => {
       if (event.target !== this) return;
@@ -550,6 +553,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
       this.beginToastActivation();
     } else {
       this.transitionToken += 1;
+      this.toastActivationOwner = undefined;
       if (focusRepair) applyComposedFocusRepair(focusRepair, returnFocusTarget);
       this.pendingFocusRepair = undefined;
       this.clearAutoHide();
@@ -569,8 +573,8 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   private beginToastActivation(): void {
     const completion = this.toastPromise;
     const owner = this.toastRegionOwner;
-    if (!completion || !owner || !this.toastRegionActive || this.toastActivationStarted) return;
-    this.toastActivationStarted = true;
+    if (!completion || !owner || !this.toastRegionActive || this.toastActivationOwner === owner) return;
+    this.toastActivationOwner = owner;
     const generation = this.toastLifecycleGeneration;
     void this.updateComplete.then(() => {
       if (
@@ -583,10 +587,15 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
       ) {
         return;
       }
+      const activated = this.toastActivated;
+      this.toastActivated = true;
       if (this.open) {
-        this.restartAutoHide();
+        // A show in progress starts the timer when it has finished.
+        if (!this.transitionRequest) this.restartAutoHide();
         return;
       }
+      // Already shown once and closing: the move only resumes that close.
+      if (activated) return;
       const accepted = this.requestOpenState(true);
       if (accepted) return;
       if (
@@ -618,7 +627,8 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     this.toastPromise = undefined;
     this.toastRegionOwner = undefined;
     this.toastRegionActive = false;
-    this.toastActivationStarted = false;
+    this.toastActivationOwner = undefined;
+    this.toastActivated = false;
     this.toastLifecycleGeneration += 1;
     this.removeAttribute('data-toast-queued');
     this.requestUpdate();
@@ -710,6 +720,14 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     if (prefersReducedMotion(this)) return;
     await this.frameWaiter.wait();
   }
+
+  private readonly slideHold = {
+    capture: true,
+    handleEvent: (event: PointerEvent): void => {
+      if (!this.open) return;
+      holdSlideIn(event, (animation) => (animation as CSSTransition).transitionProperty === 'transform');
+    },
+  };
 
   private async waitForMotion(base: HTMLElement | null): Promise<void> {
     const view = this.ownerDocument.defaultView;
@@ -819,6 +837,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
         part="base"
         ?hidden=${Boolean(this.toastPromise && !this.toastRegionActive)}
         ?inert=${Boolean(this.toastPromise && !this.toastRegionActive)}
+        @pointerdown=${this.slideHold}
       >
         ${renderInertPresentation(html`<slot name="icon"></slot>`, {
           part: 'icon',

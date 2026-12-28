@@ -1,7 +1,7 @@
 import { activeFill, disabledControl, focusRing, focusRingInset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart, forcedColorsSelectedOutline } from '../../../internal/forced-colors.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -142,7 +142,21 @@ export const styles = css`
 
   /* The second selector matches the held rule's (0,3,0), or the press would drop the system fill
      while keeping HighlightText. */
-  ${forcedColorsPart('[part="vote-button"][data-selected], [part="vote-button"][data-selected]:where(:not(:disabled)):active')}
+  ${forcedColorsPart('[part="vote-button"][data-selected]:where(:not(:disabled)), [part="vote-button"][data-selected]:where(:not(:disabled)):active')}
+  ${forcedColorsInteractiveOutline('[part="vote-button"]:not(:disabled, [data-selected])')}
+  ${forcedColorsSelectedOutline('[part="vote-button"][data-selected]:not(:disabled)')}
+  @media (forced-colors: active) {
+    [part="vote-button"]:disabled {
+      background: Canvas;
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+    [part="vote-button"][data-selected]:disabled {
+      outline: var(--lr-border-width-thin) solid GrayText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+  }
 
   @container ${wideContainerQuery} {
     [part="panes"] {

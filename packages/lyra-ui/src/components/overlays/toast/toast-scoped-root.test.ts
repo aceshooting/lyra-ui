@@ -35,3 +35,19 @@ it('keeps a toast in its markup that its own scope defines later than the page d
     expect(region.textContent).to.include('Pending');
   } finally { host.remove(); }
 });
+
+it('keeps a toast whose own scope defines the region later than the toast', async function () {
+  if (!supportsScopedRegistries()) this.skip();
+  const scope = createScopedRegistry({ 'lr-toast-item': LyraToastItem });
+  const host = document.createElement('div');
+  const root = scope.attachShadow(host);
+  root.innerHTML = '<lr-toast><lr-toast-item>Pending</lr-toast-item></lr-toast>';
+  document.body.append(host);
+  try {
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(root.querySelectorAll('lr-toast-item').length).to.equal(1);
+    scope.define('lr-toast', LyraToast);
+    const item = root.querySelector('lr-toast-item') as LyraToastItem;
+    await waitUntil(() => item.hasAttribute('data-visible'), 'the region shows the toast');
+  } finally { host.remove(); }
+});

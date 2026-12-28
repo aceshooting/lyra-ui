@@ -1,4 +1,5 @@
 import { resolveCanvasColor } from '../internal/canvas-color.js';
+import { flattenedParentElement } from '../internal/composed-tree.js';
 import { finiteRange } from '../internal/numbers.js';
 import { LYRA_CHART_PALETTES } from './options/charts.js';
 import type { LyraChartPalette, LyraChartPaletteMode, LyraChartPaletteName, LyraChartScale } from './options/charts.js';
@@ -18,11 +19,14 @@ export function resolveLyraChartPalette(scope: Element | null, options: LyraChar
   const fallback = LYRA_CHART_PALETTES[options.palette ?? 'lyra'][options.mode];
   const style = scope?.ownerDocument.defaultView?.getComputedStyle(scope);
   if (!scope || !style) return fallback;
+  const view = scope.ownerDocument.defaultView!;
+  const forced = Boolean(view.matchMedia?.('(forced-colors: active)').matches);
   const resolve = (kind: 'categorical' | 'sequential' | 'diverging') => fallback[kind].map((color, index) => {
     const suffix = kind === 'categorical' ? `${index + 1}` : `${kind}-${index + 1}`;
-    // The theme input wins: theme.css also declares the resolved output at :root.
-    const value = style.getPropertyValue(`--lr-theme-color-chart-${suffix}`).trim()
-      || style.getPropertyValue(`--lr-color-chart-${suffix}`).trim();
+    const input = style.getPropertyValue(`--lr-theme-color-chart-${suffix}`).trim();
+    const output = style.getPropertyValue(`--lr-color-chart-${suffix}`).trim();
+    // Forced colors exist only in the output.
+    const value = input && (!output || (output !== input && !forced && inputIsNearer(scope, suffix, input, output))) ? input : output;
     return value ? resolveCanvasColor(scope, value, color) : color;
   });
   return Object.freeze({
@@ -30,6 +34,20 @@ export function resolveLyraChartPalette(scope: Element | null, options: LyraChar
     sequential: freezeScale(resolve('sequential')),
     diverging: freezeScale(resolve('diverging')),
   });
+}
+
+/**
+ * Whether the theme input was set on a closer element than the output. The output then still holds the
+ * color of an ancestor, for example of :root in theme.css.
+ */
+function inputIsNearer(scope: Element, suffix: string, input: string, output: string): boolean {
+  const view = scope.ownerDocument.defaultView!;
+  for (let node = flattenedParentElement(scope); node; node = flattenedParentElement(node)) {
+    const style = view.getComputedStyle(node);
+    if (style.getPropertyValue(`--lr-color-chart-${suffix}`).trim() !== output) return false;
+    if (style.getPropertyValue(`--lr-theme-color-chart-${suffix}`).trim() !== input) return true;
+  }
+  return false;
 }
 
 function freezeScale(colors: readonly string[]): LyraChartScale {

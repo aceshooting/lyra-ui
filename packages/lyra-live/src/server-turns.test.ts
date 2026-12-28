@@ -594,3 +594,76 @@ test('no line is longer than clients read: long text is split, a large tool inpu
   assert.equal(texts.join(''), reply);
   assert.ok(texts.length > 1 && texts.every(text => !/\p{Surrogate}/u.test(text)), 'a surrogate pair stays whole');
 });
+
+/** A stateful handler whose first turn is finished and whose second one waits in a tool until `open()`. */
+async function overlapping(extra: Parameters<typeof harness>[1] = {}, headers: Record<string, string> = {}) {
+  let open!: () => void;
+  const gate = new Promise<void>(resolve => { open = resolve; });
+  const wait = defineTool({ name: 'wait', description: 'Wait.', inputSchema: anyInput, run: async () => { await gate; return 'ok'; } });
+  const store = transcripts();
+  const h = harness([textRound('one'), toolRound([{ id: 'c1', name: 'wait', input: {} }]), textRound('two'), textRound('three'), textRound('four')], { transcripts: store, tools: [wait], ...extra });
+  const send = (prompt: string, body: Record<string, unknown> = {}, as = headers) => h.handler(post('/chat', chat({ history: undefined, prompt, ...body }), as));
+  const conversationId = String((await lines(await send('first')))[0]!['conversationId']);
+  const running = send('second', { conversationId }).then(lines);
+  while (h.connector.calls < 2) await settled();
+  const asked = () => store.saved.get(conversationId)!.history.filter(message => message.role === 'user').map(message => (message.parts[0] as { text: string }).text);
+  return { h, store, conversationId, open, send, running, asked };
+}
+const remove = (id: string) => new Request(get(`/history/${id}`), { method: 'DELETE', headers: { 'x-lyra-live': '1' } });
+
+test('a second turn or a deletion is refused while a stateful turn runs, and no exchange is lost', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { h, conversationId, open, send, running, asked } = await overlapping();
+  const refused = Promise.all([send('third', { conversationId }), h.handler(remove(conversationId))]);
+  assert.equal(await afterMs(t, 1999, refused), undefined);
+  for (const response of (await afterMs(t, 1, refused))!) {
+    assert.deepEqual([response.status, response.headers.get('retry-after'), await response.json()], [429, '2', { error: 'rate-limited' }]);
+  }
+  assert.deepEqual([h.store.deleted, h.connector.calls], [[], 2]);
+  assert.equal((await lines(await send('other'))).at(-1)!['type'], 'done', 'another conversation goes on');
+  open();
+  assert.equal((await running).at(-1)!['type'], 'done');
+  assert.equal((await lines(await send('third', { conversationId }))).at(-1)!['type'], 'done');
+  assert.deepEqual(asked(), ['first', 'second', 'third']);
+  assert.equal((await h.handler(remove(conversationId))).status, 204);
+});
+
+test('a turn sent just before the running one ends waits for it and continues from its answer', async () => {
+  const { conversationId, open, send, running, asked } = await overlapping();
+  const next = send('third', { conversationId }).then(lines);
+  await settled();
+  open();
+  assert.deepEqual([(await running).at(-1)!['type'], (await next).at(-1)!['type']], ['done', 'done']);
+  assert.deepEqual(asked(), ['first', 'second', 'third']);
+});
+
+test('a save that outlasts its turn keeps the conversation taken until it ends', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { store, conversationId, open, send, running, asked } = await overlapping();
+  const { save } = store;
+  store.save = async (id, transcript, scope) => { await sleep(15_000); await save(id, transcript, scope); };
+  open();
+  await settled();
+  assert.equal((await afterMs(t, 10_000, running))?.at(-1)?.['code'], 'failed');
+  assert.equal((await afterMs(t, 2000, send('third', { conversationId })))?.status, 429);
+  await advance(t, 3000);
+  store.save = save;
+  assert.equal((await lines(await send('third', { conversationId }))).at(-1)!['type'], 'done');
+  assert.deepEqual(asked(), ['first', 'second', 'third']);
+});
+
+test('a refused request frees its conversation, and another caller learns nothing about a running turn', async () => {
+  const owners = new Map<string, unknown>();
+  const store = transcripts();
+  const owned: LiveTranscriptStore = {
+    load: async (id, scope) => (owners.get(id) === scope?.owner ? store.load(id) : undefined),
+    save: async (id, transcript, scope) => { owners.set(id, scope?.owner); await store.save(id, transcript); },
+  };
+  const user = (name: string) => ({ 'x-user': name });
+  const { conversationId, open, send, running } = await overlapping({ transcripts: owned, identify: request => request.headers.get('x-user')! }, user('ada'));
+  assert.equal((await send('hi', { conversationId }, user('bob'))).status, 404);
+  open();
+  await running;
+  for (const model of ['unknown', 'unknown']) assert.equal((await send('hi', { conversationId, model })).status, 400);
+  assert.equal((await lines(await send('hi', { conversationId }))).at(-1)!['type'], 'done');
+});

@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { activeFill, focusRingInwardOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer, limitNote, noticeText, tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   :host {
@@ -77,11 +78,16 @@ export const styles = css`
   [part~='day']:focus-visible {
     ${focusRingInwardOffset}
   }
-  [part='weekdays'] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  /* The days keep their minimum target width; a narrower calendar scrolls its weekday names and
+     days together instead of laying the days over each other. Only there: a scroll container also
+     clips its block axis, which cuts off day content positioned below the last week. Eight columns
+     fit above this width up to an --lr-icon-button-size of 3.6rem; larger ones run past the edge. */
+  @container ${mediumContainerQuery} { .month-scroll { overflow-x: auto; } }
+  [part='weekdays'] { display: grid; grid-template-columns: repeat(7, minmax(var(--lr-icon-button-size), 1fr)); }
   [part='weekday'] { padding: var(--lr-calendar-weekday-padding, var(--lr-space-xs)); color: var(--lr-color-text-quiet); font-size: var(--lr-font-size-sm); text-align: center; }
-  [part='grid'] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border); border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-border); }
+  [part='grid'] { display: grid; grid-template-columns: repeat(7, minmax(var(--lr-icon-button-size), 1fr)); border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border); border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-border); }
   :host([with-week-numbers]) :is([part='weekdays'], [part='grid']) {
-    grid-template-columns: var(--lr-icon-button-size) repeat(7, minmax(0, 1fr));
+    grid-template-columns: var(--lr-icon-button-size) repeat(7, minmax(var(--lr-icon-button-size), 1fr));
   }
   [part='week-number'] {
     min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size);

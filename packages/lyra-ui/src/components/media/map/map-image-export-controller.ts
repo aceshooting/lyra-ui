@@ -1,3 +1,4 @@
+import { customAttributionList } from './map-attribution-order.js';
 import { normalizeMapControlOptions } from './map-control-options.js';
 import { collectMapExportAttribution } from './map-export-attribution.js';
 import { LyraMapImageExportError, type LyraMapImageExportErrorCode } from './map-image-export-error.js';
@@ -91,7 +92,7 @@ export class MapImageExportController {
               const control = normalized.controls.get('attribution');
               const customAttribution = control?.attributionText, attributionOrder = control?.attributionOrder;
               attribution = await collectMapExportAttribution({ getStyle: () => map.getStyle!(), getSource: id => map.getSource(id) },
-                { document: element.ownerDocument, customAttribution, signal, current, ...(attributionOrder ? { attributionOrder } : {}) });
+                { document: element.ownerDocument, customAttribution, customMarkup: customAttributionList(control?.options['customAttribution']), signal, current, ...(attributionOrder ? { attributionOrder } : {}) });
             } catch (error) {
               request.attributionFailed = error instanceof LyraMapImageExportError && error.code === 'attribution-failed';
               throw error;

@@ -461,7 +461,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     return nearestEnabledIndex(preferred, videos.length, (at) => !this.isEnabled(videos[at]!));
   }
 
-  private reconcileChildren(): void {
+  private reconcileChildren(preferred?: LyraVideo): void {
     if (!this.isConnected) return;
     const previousVideos = this.playlistVideos;
     const previousActive = this.activeVideo;
@@ -487,6 +487,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     let active = previousActive && videoSet.has(previousActive) && this.isEnabled(previousActive)
       ? previousActive
       : undefined;
+    if (!active && preferred && videoSet.has(preferred) && this.isEnabled(preferred)) active = preferred;
     let nextIndex = active ? videos.indexOf(active) : this.nearestEnabledIndex(videos, previousIndex);
     if (!active && nextIndex >= 0) active = videos[nextIndex];
     if (!active) nextIndex = -1;
@@ -829,9 +830,9 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
 
   /** Adopts children added, removed or reordered in the current task before an imperative
    *  navigation reads them; the slot change that would otherwise reconcile them arrives later. */
-  private reconcileIfStale(): void {
+  private reconcileIfStale(preferred?: LyraVideo): void {
     if (this.isConnected && this.hasUpdated && !sameVideos(this.playlistVideos, this.directVideos())) {
-      this.reconcileChildren();
+      this.reconcileChildren(preferred);
     }
   }
 
@@ -864,12 +865,14 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
 
   private onSlotChange = (): void => this.reconcileChildren();
 
-  private onItemClick(event: MouseEvent): void {
-    const button = event.currentTarget as HTMLButtonElement;
-    const index = Number(button.dataset['index']);
-    if (!Number.isInteger(index)) return;
-    this.navigationIndex = index;
-    this.goTo(index);
+  private activateRow(video?: LyraVideo): void {
+    if (!video || video.parentElement !== this || !this.isEnabled(video)) return;
+    const generation = this.activationGeneration;
+    this.reconcileIfStale(video);
+    // Replacing a removed active child already selected the requested video and notified
+    // listeners. Their selection must survive the rest of this activation.
+    if (generation !== this.activationGeneration) return;
+    this.switchTo(this.playlistVideos.indexOf(video));
   }
 
   /** The playlist row holding focus, or `undefined` when focus is elsewhere. */
@@ -932,7 +935,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     });
   }
 
-  private onItemKeyDown(event: KeyboardEvent): void {
+  private onItemKeyDown(event: KeyboardEvent, video?: LyraVideo): void {
     const button = event.currentTarget as HTMLButtonElement;
     const index = Number(button.dataset['index']);
     if (!Number.isInteger(index) || button.disabled || shouldIgnoreNavigationKey(event)) return;
@@ -940,8 +943,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
       event.preventDefault();
       // A held key activates once, not on every auto-repeat.
       if (isRepeatedActivationKey(event) || event.shiftKey) return;
-      this.navigationIndex = index;
-      this.goTo(index);
+      this.activateRow(video);
       return;
     }
     if (event.shiftKey) return;
@@ -971,6 +973,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     index: number,
     current: boolean,
     disabled: boolean,
+    video?: LyraVideo,
   ): TemplateResult {
     const title = this.itemTitle(item.title, index);
     const poster = safeMediaSrcFor(this, typeof item.poster === 'string' ? item.poster : '');
@@ -990,8 +993,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
           aria-describedby=${duration > 0 ? durationId : nothing}
           tabindex=${disabled ? '-1' : '0'}
           ?disabled=${disabled}
-          @click=${this.onItemClick}
-          @keydown=${this.onItemKeyDown}
+          @click=${() => this.activateRow(video)}
+          @keydown=${(event: KeyboardEvent) => this.onItemKeyDown(event, video)}
           @focus=${this.onItemFocus}
           @blur=${this.onItemBlur}
         ><span part="playlist-thumbnail" aria-hidden="true" inert>${poster
@@ -1021,6 +1024,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
           index,
           video === this.activeVideo,
           !this.isEnabled(video),
+          video,
         ))
       : repeat(seededItems, (_item, index) => index, (item, index) => this.renderItem(
           item,

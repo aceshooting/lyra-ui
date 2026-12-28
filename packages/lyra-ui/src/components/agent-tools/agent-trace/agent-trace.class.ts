@@ -18,7 +18,7 @@ import { projectLyraSpans, type LyraSpan } from '../../../internal/trace-span.js
 import type { LyraTraceTree, TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 export type { TraceTreeSource } from '../trace-tree/trace-tree.class.js';
 import type { LyraGraphLegendVisibilityDetail } from '../../retrieval/graph-legend/graph-legend.class.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentTraceFilterLabel, LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanProjectionLimit } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -308,7 +308,7 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
   /** Optional accessible-name override forwarded to the composed `<lr-trace-tree>`. Omission
    *  leaves the composed tree's own `label` unset, so it localizes its own default; any supplied
    *  string, including `''`, is forwarded verbatim. See `<lr-trace-tree>`'s own `label` property. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Adds the tokens-in/tokens-out columns; forwarded verbatim to the composed `<lr-trace-tree>`. */
   @property({ type: Boolean, attribute: 'with-tokens' }) withTokens = false;

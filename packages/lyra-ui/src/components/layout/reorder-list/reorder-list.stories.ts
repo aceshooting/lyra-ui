@@ -50,7 +50,7 @@ export const WithADisabledRow: StoryObj = {
   render: () => html`
     <lr-reorder-list label="Form fields" style="max-width: 20rem;">
       <lr-reorder-item value="name">Name</lr-reorder-item>
-      <lr-reorder-item value="email" disabled>Email (locked)</lr-reorder-item>
+      <lr-reorder-item value="email" disabled>Email (disabled)</lr-reorder-item>
       <lr-reorder-item value="phone">Phone</lr-reorder-item>
     </lr-reorder-list>
   `,
@@ -116,8 +116,10 @@ export const Controlled: StoryObj = {
           order = (e as CustomEvent<{ order: readonly string[] }>).detail.order.slice();
           const root = (e.currentTarget as HTMLElement).parentElement;
           // Storybook's `render()` return value isn't reactive on its own -- force a re-render
-          // of this story's own root the same way the table stories do.
-          if (root) render(template(), root);
+          // of this story's own root, once the list has settled the request.
+          queueMicrotask(() => {
+            if (root) render(template(), root);
+          });
         }}
       >
         ${order.map((value) => html`<lr-reorder-item .value=${value}>${labels[value]}</lr-reorder-item>`)}

@@ -238,7 +238,7 @@ export const styles = css`
     --_lr-icon-button-background-hover-default: var(--lr-alert-close-hover-bg,
       ${hoverFill('transparent')});
     --_lr-icon-button-background-active-default: var(--lr-alert-close-active-bg,
-      ${activeFill('var(--lr-alert-close-hover-bg, transparent)')});
+      ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-alert-close-hover-bg, transparent))')});
     transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
     ${iconCentring}
   }

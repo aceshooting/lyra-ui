@@ -1,5 +1,5 @@
 import { composedParentElement } from '../../../internal/active-element.js';
-import { attributeOf, getRootNodeOf, isConnectedOf, matchesOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, getRootNodeOf, isConnectedOf, matchesOf, querySelectorAllOf, shadowRootOf } from '../../../internal/safe-dom-read.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 
 // WAI-ARIA 1.2 aria-expanded roles, including inherited support. A semantic role alone does not
@@ -112,6 +112,7 @@ export class OverlayTriggerObserver {
       if (this.host.isConnected) this.onChange();
     });
     this.upgrades.observeElement(trigger);
+    for (const pending of querySelectorAllOf(trigger, ':not(:defined)')) this.upgrades.observeElement(pending);
     const Observer = this.host.ownerDocument.defaultView?.MutationObserver;
     if (!Observer) return;
     this.observer ??= new Observer(() => {

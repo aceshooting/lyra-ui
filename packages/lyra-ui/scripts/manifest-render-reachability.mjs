@@ -835,6 +835,22 @@ function invokedRenderMethodNames(program) {
   return names;
 }
 
+// Names of the class's own members that `methodName` uses through `this`, itself included.
+function ownMembersReachedFrom(classNode, methodName) {
+  const reached = new Set([methodName]);
+  for (const name of reached) {
+    for (const member of classNode.body.body) {
+      if (member.computed || memberKeyName(member.key) !== name) continue;
+      visitAst(member.value, (node) => {
+        if (node.type === "MemberExpression" && node.object?.type === "ThisExpression" && !node.computed) {
+          reached.add(memberKeyName(node.property));
+        }
+      });
+    }
+  }
+  return reached;
+}
+
 // Collect class-member bindings to imported collaborator class names inside a module:
 // - `this.prop = new LocalClass(...)`, field `prop = new LocalClass(...)`, or `prop = this.make()`
 //   where `make()` is typed or returns `new LocalClass(...)`
@@ -844,7 +860,8 @@ function invokedRenderMethodNames(program) {
 // - `direct`: Map<localClassName, Set<renderMethodName>> for `prop.renderX()` calls
 // - `viaAccessor`: Map<localClassName, Array<{ accessor: string, renderMethod: string }>> for
 //   `const rt = this.prop.getRt(); rt.renderX()` or `this.prop.getRt()?.renderX()` calls
-function collaboratorRenderMethodCalls(program, importedClassNames) {
+// `scope` ({ className, methodName }) limits the calls to that method and the `this.x` members it reaches.
+function collaboratorRenderMethodCalls(program, importedClassNames, scope) {
   const direct = new Map();
   const viaAccessor = new Map();
   if (!importedClassNames.size) return { direct, viaAccessor };
@@ -861,7 +878,8 @@ function collaboratorRenderMethodCalls(program, importedClassNames) {
 
   for (const statement of program.body) {
     const decl = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-    if (decl?.type !== "ClassDeclaration") continue;
+    if (decl?.type !== "ClassDeclaration" || (scope && decl.id?.name !== scope.className)) continue;
+    const reached = scope ? ownMembersReachedFrom(decl, scope.methodName) : undefined;
     const methodReturnClass = new Map();
     for (const member of decl.body.body) {
       if (member.type !== "MethodDefinition" || member.computed) continue;
@@ -957,6 +975,7 @@ function collaboratorRenderMethodCalls(program, importedClassNames) {
 
     for (const member of decl.body.body) {
       if (member.type !== "MethodDefinition" || !member.value?.body) continue;
+      if (reached && (member.computed || !reached.has(memberKeyName(member.key)))) continue;
       const localPropAliases = new Map();
       const localAccessorValues = new Map();
       visitAst(member.value.body, (node) => {
@@ -1098,7 +1117,11 @@ function classMethodReachesTemplate(modulePath, className, methodName, sources, 
       importedClasses.set(local, { target, orig });
     }
   }
-  const { direct: delegated } = collaboratorRenderMethodCalls(parsed.program, new Set(importedClasses.keys()));
+  const { direct: delegated } = collaboratorRenderMethodCalls(
+    parsed.program,
+    new Set(importedClasses.keys()),
+    { className, methodName }
+  );
   for (const [localClass, methods] of delegated) {
     const info = importedClasses.get(localClass);
     if (!info) continue;

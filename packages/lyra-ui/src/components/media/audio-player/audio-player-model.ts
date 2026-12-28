@@ -35,7 +35,7 @@ export const MAX_SKIP_SECONDS = 300;
 /** Maximum playlist items retained from a single `items` assignment. */
 export const MAX_AUDIO_PLAYER_ITEMS = 10_000;
 
-/** Maximum playback-rate choices retained from a single `playbackRates` assignment. */
+/** Maximum playback-rate choices retained from a single `rates` assignment. */
 const MAX_AUDIO_PLAYER_RATES = 32;
 
 /** Repeat mode union for `<lr-audio-player>`. */
@@ -102,7 +102,7 @@ export interface LyraAudioPlayerEventMap {
 }
 
 /** Resolution for a native `ended` event when automatic advancement is enabled. */
-export type EndedTrackTransition =
+export type LyraAudioPlayerEndedTransition =
   | { readonly kind: 'restart' }
   | { readonly kind: 'advance'; readonly nextIndex: number }
   | { readonly kind: 'playlist-end' }
@@ -169,9 +169,8 @@ export function snapshotAudioPlayerItems(value: unknown): readonly LyraAudioPlay
 }
 
 /**
- * Normalizes, deduplicates, sorts ascending, and bounds selectable playback rates to the native
- * media range `[0.0625, 16]`. An explicit empty array hides the rate selector; non-array inputs
- * fall back to `DEFAULT_PLAYBACK_RATES`.
+ * Deduplicates selectable playback rates in their own order and bounds them to the native media
+ * range `[0.0625, 16]`. Non-array inputs fall back to `DEFAULT_PLAYBACK_RATES`.
  */
 export function normalizePlaybackRates(value: unknown): readonly number[] {
   try {
@@ -197,7 +196,6 @@ export function normalizePlaybackRates(value: unknown): readonly number[] {
         rates.push(candidate);
       }
     }
-    rates.sort((a, b) => a - b);
     const frozen = Object.freeze(rates);
     OWNED_RATE_COLLECTIONS.add(frozen);
     return frozen;
@@ -211,7 +209,7 @@ export function resolveEndedTransition(
   itemCount: number,
   activeIndex: number,
   repeat: LyraAudioPlayerRepeat,
-): EndedTrackTransition {
+): LyraAudioPlayerEndedTransition {
   if (itemCount <= 0) {
     return repeat === 'none' ? { kind: 'stop' } : { kind: 'restart' };
   }

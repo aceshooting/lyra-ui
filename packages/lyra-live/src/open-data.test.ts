@@ -276,8 +276,8 @@ test('arguments outside a tool\'s bounds are refused before any request', async 
 
 test('answers without the expected fields give nulls, empty series or a plain message', async () => {
   const empty = tools(serve({ '/v1/forecast': { current: { weather_code: 1234 } }, '/v1/archive': {} }));
-  const forecast = await run(empty['get_weather_forecast'], { places: ['Nowhere, X'] }) as any;
-  assert.deepEqual(forecast.places[0], { place: 'Nowhere, X', current: { temperature: null, wind: null, condition: null }, daily: { date: [], tmax: [], tmin: [], precip: [], windMax: [] } });
+  const forecast = await run(empty['get_weather_forecast'], { places: ['Nowhere'] }) as any;
+  assert.deepEqual(forecast.places[0], { place: 'Nowhere', current: { temperature: null, wind: null, condition: null }, daily: { date: [], tmax: [], tmin: [], precip: [], windMax: [] } });
   const history = { places: [','.repeat(3)], start_date: '2026-01-01', end_date: '2026-06-30' };
   assert.deepEqual((await run(empty['get_weather_history'], history) as any).places[0].monthly, { month: [], tmaxMean: [], tminMean: [], precipTotal: [], windMax: [], days: [] });
   const holes = tools(serve({ '/v1/archive': { daily: { time: ['2026-01-01', 'soon', 7] } } }));
@@ -328,7 +328,7 @@ test('a slow, silent or cancelled source is named without its answer; the page f
   await assert.rejects(safeJsonFetch(url, fetchOptions(slow)), /did not respond in time/u);
   await assert.rejects(safeJsonFetch(url, fetchOptions((async () => new Response(null)) as typeof fetch)), /sent no body/u);
   const cut = (async () => new Response(new ReadableStream({ start(controller) { controller.error(new Error(SECRET)); } }))) as typeof fetch;
-  await assert.rejects(safeJsonFetch(url, fetchOptions(cut)), /did not respond in time/u);
+  await assert.rejects(safeJsonFetch(url, fetchOptions(cut)), /could not be reached/u);
   const controller = new AbortController();
   const left = (async () => { controller.abort(); return new Response(SECRET, { status: 503 }); }) as typeof fetch;
   await assert.rejects(safeJsonFetch(url, fetchOptions(left, { signal: controller.signal })), /was cancelled/u);
@@ -365,4 +365,37 @@ test('openDataTools defaults now to the live clock and ignores non-finite figure
   const cryptoOut = await run(crypto, { coins: ['bitcoin'] }) as { series: { last: number | null; high: number | null; dates: string[]; price: number[] }[] };
   const [coin] = cryptoOut.series;
   assert.deepEqual([coin?.last, coin?.high, coin?.dates, coin?.price], [0.000123, 0.000123, ['2023-11-14'], [0.000123]]);
+});
+
+test('a transfer that breaks off is tried once more, a cancelled or too large one is not', async () => {
+  const url = 'https://api.worldbank.org/x';
+  const broken = () => new Response(new ReadableStream({ start(controller) { controller.error(new TypeError('terminated')); } }));
+  let attempts = 0;
+  const answer = (...bodies: (() => Response)[]) => { attempts = 0; return (async () => bodies[attempts++]!()) as typeof fetch; };
+  assert.deepEqual(await safeJsonFetch(url, fetchOptions(answer(broken, () => json('{"ok":1}')))), { ok: 1 });
+  await assert.rejects(safeJsonFetch(url, fetchOptions(answer(broken, broken))), /could not be reached/u);
+  assert.equal(attempts, 2);
+  await assert.rejects(safeJsonFetch(url, fetchOptions(answer(() => json(' '.repeat(2000))))), /too large/u);
+  const stop = new AbortController();
+  await assert.rejects(safeJsonFetch(url, fetchOptions(answer(() => { stop.abort(); return broken(); }), { signal: stop.signal })), /could not be reached/u);
+  assert.equal(attempts, 1);
+});
+
+test('a qualified place is found in that country or not at all, and a missing condition stays unknown', async () => {
+  const place = (country: string, country_code: string, admin1: string, latitude: number) => ({ name: 'Place', country, country_code, admin1, latitude, longitude: 1 });
+  const results = [place('United Kingdom', 'GB', 'England', 1), place('United States', 'US', 'California', 2), place('Canada', 'CA', 'Ontario', 3)];
+  const latitudes: string[] = [];
+  const answer = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    if (url.hostname.startsWith('geocoding')) return json(JSON.stringify({ results }));
+    latitudes.push(url.searchParams.get('latitude')!);
+    return json(JSON.stringify({ current: { weather_code: null }, daily: {} }));
+  }) as typeof fetch;
+  const forecast = async (query: string) => await run(tools(answer)['get_weather_forecast'], { places: [query] }) as any;
+  // "CA" is the code of Canada before it is the beginning of California.
+  for (const query of ['Place', 'Place, UK', 'Place, Canada', 'Place, CA', 'Place, Cali', 'Place, California, USA']) {
+    assert.equal((await forecast(query)).places[0].current.condition, null);
+  }
+  assert.deepEqual(latitudes, ['1', '1', '3', '3', '2', '2']);
+  for (const query of ['Place, France', 'Place, Ontario, USA']) await assert.rejects(forecast(query), /No place found/u);
 });

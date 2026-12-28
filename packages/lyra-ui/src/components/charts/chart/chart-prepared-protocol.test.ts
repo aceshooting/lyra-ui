@@ -222,6 +222,21 @@ describe('lr-chart prepared updates', () => {
     expect(points(el).at(-1)!.y).to.equal(23);
   });
 
+  it('reveals a point of the latest prepared data while a replacement waits for the next frame', async () => {
+    const el = await mounted();
+    await nextFrame();
+    el.preparedData = stream(2);
+    await el.updateComplete;
+    el.preparedData = stream(9);
+    await el.updateComplete;
+    expect(points(el).at(-1)!.y, 'the replacement waits').to.equal(5);
+    // The data before had six points.
+    expect(await el.revealSourcePoint({ seriesId: 's0', sourceIndex: 7 })).to.equal(true);
+    await el.updateComplete;
+    expect(points(el).some(({ x }) => x === 7)).to.equal(true);
+    expect(points(el).some(({ y }) => y === 12), 'the latest data').to.equal(true);
+  });
+
   it('keeps synchronized charts current when prepared data is replaced', async () => {
     const el = await mounted('prepared-protocol-sync');
     el.preparedData = stream(2);

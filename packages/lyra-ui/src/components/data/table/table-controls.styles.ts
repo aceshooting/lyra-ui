@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   activeFill,
@@ -99,4 +100,5 @@ export const tableControlsStyles = css`
   [part='more-button']:where([aria-disabled='true']) {
     cursor: progress;
   }
+  ${forcedColorsInteractiveOutline("[part='row-expand-toggle'], [part='more-button']:not([aria-disabled='true']), [part='reveal-columns-button']")}
 `;

@@ -58,7 +58,7 @@ fragment jump reports `found: false`. Use a text-quote anchor for event content.
 - `lr-anchor-result` — `detail: { found: boolean }` — fired after an `anchor` assignment or
   `scrollToAnchor()` call is applied.
 - `lr-text-select` — `detail: TextSelectDetail` (`{ text: string; anchor: LyraAnchor | null; rects:
-DOMRect[] }`) — fired after a selection ends inside the rendered calendar.
+readonly TextSelectRect[] }`) — fired after a selection ends inside the rendered calendar.
 
 `lr-highlight-activate` is not part of this viewer's event contract: painted text highlights are
 passive and cannot be activated.

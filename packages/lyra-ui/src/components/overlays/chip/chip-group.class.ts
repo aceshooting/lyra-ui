@@ -21,7 +21,7 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { composedContains, sameNodes } from '../../../internal/composed-tree.js';
 import { styles } from './chip-group.styles.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMoreCollapsed, LYRA_DEFAULT_showMoreOverflowLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -298,11 +298,11 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
 
   /** The `value` of the optional "all" chip (selection mode only). Unset or blank means no all
    *  chip. */
-  @property({ attribute: 'all-value' }) allValue?: string;
+  @property({ attribute: 'all-value', converter: optionalStringConverter }) allValue?: string;
 
   /** The "all" chip's value, or `undefined` while none is named. */
   private get activeAllValue(): string | undefined {
-    return typeof this.allValue === 'string' && this.allValue !== '' ? this.allValue : undefined;
+    return typeof this.allValue === 'string' && this.allValue.trim() !== '' ? this.allValue : undefined;
   }
 
   /**

@@ -22,7 +22,7 @@ export type { IngestionQueueItem } from '../ingestion-queue/ingestion-queue.clas
 import { styles } from './knowledge-base-admin.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -51,6 +51,7 @@ export interface LyraKnowledgeBaseAdminEventMap {
   'lr-source-delete': CustomEvent<{ sourceId: string }>;
   'lr-ingestion-retry': CustomEvent<RetryEventDetail & { itemId: string }>;
   'lr-ingestion-cancel': CustomEvent<CancelEventDetail & { itemId: string }>;
+  'lr-ingestion-item-action': CustomEvent<{ itemId: string; actionId: string }>;
 }
 
 /**
@@ -91,6 +92,7 @@ export interface LyraKnowledgeBaseAdminEventMap {
  * @event lr-source-delete - Forwarded source deletion request. `detail: { sourceId }`.
  * @event lr-ingestion-retry - Forwarded ingestion retry request.
  * @event lr-ingestion-cancel - Forwarded ingestion cancel request.
+ * @event lr-ingestion-item-action - Forwarded activation of a custom action of an ingestion item. `detail: { itemId, actionId }`.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart input-limit - Original collection admission-loss notice.
  * @csspart base - The root admin wrapper.
@@ -196,8 +198,9 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     const normalized = KNOWLEDGE_BASE_ADMIN_TAB.normalizeReflected(this, 'active-tab', next);
     const old = this._activeTab;
     this._activeTab = normalized;
+    // Every assignment decides anew: a valid one takes back the correction of an invalid one before it.
+    this.pendingInvalidTabCorrection = invalid;
     if (invalid) {
-      this.pendingInvalidTabCorrection = true;
       this.requestUpdate('activeTab', next);
       return;
     }
@@ -206,7 +209,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
   }
   /** Accessible name and visible heading. Omitted falls back to a localized default; an
    *  explicitly empty `label` empties the visible heading, and the tablist keeps the localized name. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Semantic level of the heading, with the nested source inventory's heading one level below it;
    *  `none` removes heading semantics from both. */
   @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
@@ -470,7 +473,8 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
                   @lr-cancel=${(
                     event: CustomEvent<CancelEventDetail & { itemId: string }>
                   ) => this.forward(event, 'lr-ingestion-cancel', current(event), () => event.detail)}
-                  @lr-item-action=${this.containChildEvent}
+                  @lr-item-action=${(event: CustomEvent<{ itemId: string; actionId: string }>) =>
+                    this.forward(event, 'lr-ingestion-item-action', current(event), () => event.detail)}
                 ></lr-ingestion-queue>`
               : nothing}
           </div>`}

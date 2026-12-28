@@ -1,3 +1,5 @@
+import { attributeOf, containsOf, firstElementChildOf, getRootNodeOf, nodeTypeOf, ownerDocumentOf } from './safe-dom-read.js';
+
 /** Nodes read per mutation batch before refreshing instead: re-resolving a few ids is cheaper. */
 const MAX_SCANNED_NODES = 512;
 
@@ -15,28 +17,30 @@ export function idReferenceRecordsMatter(
   root?: Node | ReadonlySet<Node>,
 ): boolean {
   const roots: ReadonlySet<Node> | undefined = root === undefined ? undefined : root instanceof Set ? root : new Set([root as Node]);
+  // Read through the prototype: a form answers `form.id` with a field of that name.
+  const hasKnownId = (node: Node): boolean => ids.has(attributeOf(node, 'id') ?? '');
   let visited = 0;
   const affects = (node: Node): boolean => {
-    if (node.nodeType !== 1) return false;
+    if (nodeTypeOf(node) !== 1) return false;
     if (++visited > MAX_SCANNED_NODES) return true;
     const element = node as Element;
-    if (referenced.has(element) || ids.has(element.id)) return true;
-    for (const reference of referenced) if (element.contains(reference)) return true;
-    if (element.childElementCount === 0) return false;
-    const descendants = element.ownerDocument.createTreeWalker(element, 1);
+    if (referenced.has(element) || hasKnownId(element)) return true;
+    for (const reference of referenced) if (containsOf(element, reference)) return true;
+    if (!firstElementChildOf(element)) return false;
+    const descendants = ownerDocumentOf(element)!.createTreeWalker(element, 1);
     while (descendants.nextNode()) {
-      if (++visited > MAX_SCANNED_NODES || ids.has((descendants.currentNode as Element).id)) return true;
+      if (++visited > MAX_SCANNED_NODES || hasKnownId(descendants.currentNode)) return true;
     }
     return false;
   };
   return records.some((record) => {
     if (record.type === 'attributes') {
       const target = record.target as Element;
-      return referenced.has(target) || ids.has(target.id);
+      return referenced.has(target) || hasKnownId(target);
     }
     if (record.removedNodes.length > 0 && roots !== undefined) {
       for (const reference of referenced) {
-        if (!roots.has(reference.getRootNode())) return true;
+        if (!roots.has(getRootNodeOf(reference))) return true;
       }
     }
     // A removed subtree matters like an added one: it can take a referenced element, or an element

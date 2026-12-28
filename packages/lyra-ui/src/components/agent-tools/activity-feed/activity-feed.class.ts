@@ -30,12 +30,14 @@ import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache
 import { finiteCount } from '../../../internal/numbers.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import type { LyraVirtualList, LyraVirtualListRange } from '../../layout/virtual-list/virtual-list.class.js';
 import { styles } from './activity-feed.styles.js';
 import {
   literalSetConverter,
   trueDefaultBooleanConverter,
   blankNumberConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import { callerFormatted, callerFormattedText } from '../../../internal/caller-format.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
@@ -208,7 +210,8 @@ function variantDotPart(variant: LyraVariant): string {
  *   returned from `renderText`. Such an anchor renders inside this component's shadow root (or
  *   the internal `<lr-virtual-list>`'s, once virtualized), so page CSS cannot reach it and
  *   `::part()` cannot select past the first compound selector to reach it either; without this
- *   hook it computes to the UA default link blue. Set `revert` for the UA default.
+ *   hook it computes to the UA default link blue. For the browser's own link colors, set
+ *   `color: revert` on the anchor itself.
  * @cssprop [--lr-activity-feed-bg=var(--lr-color-surface)] - Fill of the outer card
  *   (`[part="base"]`) while `frame="card"`. `frame="plain"` still removes the fill entirely.
  * @cssprop [--lr-activity-feed-border-color=var(--lr-color-border-subtle)] - Colour of the outer card's
@@ -269,7 +272,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    *  including `'Activity'` or `''`, is rendered verbatim. The semantic list uses an authored host
    *  `aria-label` when present (including an explicit empty value), otherwise its localized
    *  `activityFeedLabel` fallback, while this remains the visible header text. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the header and
@@ -550,17 +553,13 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     const wasMounting = this.isMounting;
     this.isMounting = false;
     const inputNotice = this.inputLimitMessage();
-    if (!wasMounting && inputNotice && inputNotice !== this.lastInputNotice) this.liveRegion?.announce(inputNotice, { force: true });
+    if (!wasMounting && inputNotice && inputNotice !== this.lastInputNotice) announceVia(this.liveRegion, this.loadAnnouncements, inputNotice);
     this.lastInputNotice = inputNotice;
 
     if (!wasMounting && changed.has('mode')) {
       const previousMode = changed.get('mode') as ActivityFeedMode | undefined;
       if (previousMode === 'live' && this.mode === 'post-hoc') {
-        const region = this.liveRegion;
-        if (region) {
-          region.mode = 'polite';
-          region.announce(this.completedStepsSummary(this.normalizedEntries.length), { force: true });
-        }
+        announceVia(this.liveRegion, this.loadAnnouncements, this.completedStepsSummary(this.normalizedEntries.length));
       }
     }
 

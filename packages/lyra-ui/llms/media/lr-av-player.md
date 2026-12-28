@@ -246,7 +246,7 @@ Once positive native media metadata is authoritative, envelope duration must agr
 `0.001 + 4 * Number.EPSILON * max(mediaDuration, envelopeDuration)` seconds. Mismatch shows a
 localized `error` and plain seek rail until metadata/envelope agree, without changing native
 duration or seek coordinates. Before metadata the envelope may show proportions, but cannot enable
-native seeking. Source/kind/MIME changes reset old metadata authority; duration changes recheck it.
+native seeking. A change of source, kind or MIME type that replaces the media resets old metadata authority; duration changes recheck it.
 
 Malformed/mismatched waveforms use localized `avPlayerWaveformUnavailable` feedback and a fresh
 post-mount assertive light-DOM announcement, without a new waveform event or `lr-render-error`.
@@ -277,7 +277,7 @@ resets the query and match state. `focus(options?)`, `blur()`, and `click()` for
 affordance. A source the browser cannot decode can make the native element report a non-finite
 position; the player then removes `controls` from `[part='media']` at once (some engines' built-in
 controls throw an uncaught error formatting that position) and keeps it off until `src`, `kind` or
-`mimeType` changes, while the localized error text remains the visible state. `scrollToAnchor(target: LyraAnchor | string): Promise<boolean>` seeks to a resolved
+`mimeType` replaces the media, while the localized error text remains the visible state. `scrollToAnchor(target: LyraAnchor | string): Promise<boolean>` seeks to a resolved
 `time-range` anchor's `start` after media metadata loads and makes an id-addressed highlight active;
 unsupported or unresolved targets report `false` through the return value and `lr-anchor-result`.
 

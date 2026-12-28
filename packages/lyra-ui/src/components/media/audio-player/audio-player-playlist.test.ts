@@ -426,7 +426,7 @@ describe('<lr-audio-player> playlist, synchronous auto-advance, keyboard & local
 
     const audio = el.getAudioElement()!;
     audio.play = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
-    await el.play();
+    await el.toggle();
     await el.updateComplete;
     expect(part(el, 'error')!.textContent!.trim()).to.equal('STR_ERR_PLAY');
 

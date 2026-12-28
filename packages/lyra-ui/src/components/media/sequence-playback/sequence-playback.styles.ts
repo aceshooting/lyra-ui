@@ -10,10 +10,6 @@ export const styles: CSSResultGroup = [
     display: inline-flex;
     align-items: center;
     gap: var(--lr-space-s);
-    /* Derived from --lr-icon-button-size (0.35 * 2.5rem = 0.875rem, the prior bare literal) so the
-       play/pause SVG icon tracks the button's own token instead of drifting from it -- icons
-       render at width/height: 1em, so this font-size sets their pixel size. */
-    --_lr-sequence-playback-icon-size: calc(var(--lr-icon-button-size) * 0.35);
   }
   [part="base"] {
     display: flex;
@@ -137,10 +133,8 @@ export const styles: CSSResultGroup = [
     color: var(--lr-color-text);
     cursor: pointer;
     display: inline-flex;
-    font-size: var(
-      --lr-sequence-playback-icon-size,
-      var(--_lr-sequence-playback-icon-size)
-    );
+    /* The glyph is 1em wide, so it scales with the button. */
+    font-size: var(--lr-sequence-playback-icon-size, calc(var(--lr-icon-button-size) * 0.35));
     ${interactiveTransition}
     ${iconCentring}
   }

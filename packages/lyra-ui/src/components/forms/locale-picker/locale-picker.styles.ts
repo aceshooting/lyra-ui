@@ -51,14 +51,6 @@ export const styles: CSSResultGroup = [
       --_lr-locale-picker-expand-size-default: var(--lr-size-1-75rem);
       --_lr-locale-picker-gap-default: var(--lr-space-xs);
       --_lr-locale-picker-radius-default: var(--lr-form-control-radius);
-      --_lr-form-control-focus-shadow: var(
-        --lr-form-control-focus-shadow,
-        var(--lr-locale-picker-trigger-shadow, none)
-      );
-      --_lr-locale-picker-listbox-fill: var(
-        --lr-locale-picker-listbox-bg,
-        var(--lr-overlay-surface, var(--lr-color-surface-container-high))
-      );
     }
     :host([size='2xs']) {
       --_lr-locale-picker-trigger-padding-default: var(--lr-size-0-0625rem) var(--lr-space-2xs);
@@ -106,6 +98,8 @@ export const styles: CSSResultGroup = [
       font-family: var(--lr-locale-picker-font-family, inherit);
       font-size: var(--lr-locale-picker-font-size, var(--_lr-locale-picker-font-size-default));
       box-shadow: var(--lr-locale-picker-trigger-shadow, none);
+      /* Resolved here, like the plain paint below, so a value set through ::part() counts. */
+      --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, var(--lr-locale-picker-trigger-shadow, none));
       text-align: start;
       cursor: pointer;
       ${interactiveTransition}
@@ -165,7 +159,7 @@ export const styles: CSSResultGroup = [
     :host([appearance='accent']) [part='trigger'] [part='expand-icon'] {
       color: inherit;
     }
-    :host([appearance='plain']) {
+    :host([appearance='plain']) [part='trigger'] {
       --_lr-locale-picker-plain-base: var(--lr-locale-picker-trigger-fill, var(--lr-icon-button-bg, var(--lr-color-surface)));
       --_lr-locale-picker-plain-fill: var(--lr-locale-picker-trigger-fill, var(--lr-icon-button-bg, transparent));
       --_lr-locale-picker-plain-edge: var(--lr-locale-picker-trigger-border-color, transparent);
@@ -179,10 +173,8 @@ export const styles: CSSResultGroup = [
       );
       --_lr-locale-picker-plain-active-fill: var(
         --lr-icon-button-active-bg,
-        ${activeFill('var(--lr-locale-picker-trigger-hover-bg, var(--_lr-locale-picker-plain-base))')}
+        ${activeFill('var(--lr-locale-picker-trigger-hover-bg, var(--lr-icon-button-hover-bg, var(--_lr-locale-picker-plain-base)))')}
       );
-    }
-    :host([appearance='plain']) [part='trigger'] {
       background: var(--_lr-locale-picker-plain-fill);
       border-color: var(--_lr-locale-picker-plain-edge);
     }
@@ -266,6 +258,11 @@ export const styles: CSSResultGroup = [
       padding: var(--lr-locale-picker-listbox-padding, var(--lr-space-xs));
       ${overlaySurfaceFill}
       ${overlaySurfaceControlEdge}
+      /* Resolved here, so a value set through ::part() counts. */
+      --_lr-locale-picker-listbox-fill: var(
+        --lr-locale-picker-listbox-bg,
+        var(--lr-overlay-surface, var(--lr-color-surface-container-high))
+      );
       background: var(--_lr-locale-picker-listbox-fill);
       --_lr-glass-surface-fill: var(--_lr-locale-picker-listbox-fill);
       border-color: var(--lr-locale-picker-listbox-border-color, var(--lr-overlay-border, var(--_lr-overlay-edge, var(--lr-color-border))));

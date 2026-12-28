@@ -57,7 +57,8 @@ export const styles: CSSResultGroup = [formControlTextDirection,
   [part~='input-wrapper'],
   [part~='submit-button'],
   [part~='token'],
-  [part~='token-remove-button'] {
+  [part~='clear-button'],
+  [part~='token-remove'] {
     --_lr-search-query-input-resolved-radius: var(--lr-search-query-input-radius, var(--_lr-search-query-input-radius));
     --_lr-search-query-input-resolved-token-radius: var(--lr-search-query-input-token-radius, var(--_lr-search-query-input-token-radius));
   }
@@ -139,8 +140,11 @@ export const styles: CSSResultGroup = [formControlTextDirection,
     display: contents;
   }
 
+  /* Key and value share the width that the remove button leaves: the shorter one stays whole. */
   [part='token'] {
-    display: inline-flex;
+    display: inline-grid;
+    grid-template-columns: minmax(0, auto) minmax(0, auto) auto;
+    justify-content: start;
     align-items: center;
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -158,7 +162,9 @@ export const styles: CSSResultGroup = [formControlTextDirection,
     color: var(--lr-search-query-input-negated-token-color, var(--lr-color-text));
   }
   [part='token-key'] {
-    flex: 0 0 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--lr-search-query-input-token-key-color, inherit);
     font-weight: var(--lr-font-weight-semibold);
     white-space: nowrap;
@@ -173,7 +179,6 @@ export const styles: CSSResultGroup = [formControlTextDirection,
   }
   [part='token-remove'] {
     display: inline-flex;
-    flex: 0 0 auto;
     ${iconHitTarget}
     padding: 0;
     border: 0;

@@ -252,35 +252,6 @@ describe('popover forElement and external anchors', () => {
     await closing;
   });
 
-  it('tolerates throwing hover queries on popover triggers and popups', async () => {
-    const wrapper = await fixture<HTMLDivElement>(html`<div>
-      <button id="first-hover">First</button>
-      <button id="second-hover">Second</button>
-      <lr-popover trigger="hover-card" style="--lr-duration-fast: 0ms"><span>Card</span></lr-popover>
-    </div>`);
-    const first = wrapper.querySelector<HTMLButtonElement>('#first-hover')!;
-    const second = wrapper.querySelector<HTMLButtonElement>('#second-hover')!;
-    const popover = wrapper.querySelector<LyraPopover>('lr-popover')!;
-    const originalMatches = Element.prototype.matches;
-    const throwHover = function (this: Element, selector: string): boolean {
-      if (selector === ':hover') throw new DOMException('detached');
-      return originalMatches.call(this, selector);
-    } as Element['matches'];
-    first.matches = throwHover;
-    second.matches = throwHover;
-    popupOf(popover).matches = throwHover;
-    popover.forElement = first;
-    await popover.updateComplete;
-    popover.forElement = second;
-    await popover.updateComplete;
-    await popover.show();
-    await placed(popover);
-    expect(() =>
-      popover.dispatchEvent(new FocusEvent('focusout', { relatedTarget: document.body, bubbles: true, composed: true })),
-    ).to.not.throw();
-    expect(popover.open).to.equal(false);
-  });
-
   it('cancels pending transitions and positioning when adopted into another document', async () => {
     const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Popover realm"></iframe>`);
     const frameDoc = frame.contentDocument!;
@@ -395,19 +366,13 @@ describe('tooltip remediation', () => {
     }
   });
 
-  it('handles throwing hover queries and foreign relatedTarget safely when leaving an actionable tooltip', async () => {
+  it('handles a foreign relatedTarget safely when leaving an actionable tooltip', async () => {
     const tooltip = await fixture<LyraTooltip>(html`<lr-tooltip data-lr-theme-scope trigger="hover focus" hide-delay="0" style="--lr-transition-fast: 0ms; --lr-duration-fast: 0ms">
       <button slot="trigger">Info</button><a href="#more">More</a>
     </lr-tooltip>`);
-    const trigger = tooltip.querySelector<HTMLButtonElement>('button')!;
     await tooltip.show();
     await placed(tooltip);
     await waitUntil(() => popupOf(tooltip).getAttribute('role') === 'dialog', 'the popup became actionable');
-    const originalMatches = Element.prototype.matches;
-    trigger.matches = function (this: Element, selector: string): boolean {
-      if (selector === ':hover') throw new DOMException('detached');
-      return originalMatches.call(this, selector);
-    } as Element['matches'];
     const fakeEvent = new FocusEvent('focusout', { bubbles: true, composed: true });
     Object.defineProperty(fakeEvent, 'relatedTarget', { value: { nodeType: 1 } });
     expect(() => popupOf(tooltip).dispatchEvent(fakeEvent)).to.not.throw();

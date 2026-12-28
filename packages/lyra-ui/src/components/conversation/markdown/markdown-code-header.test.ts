@@ -842,3 +842,27 @@ it('skips framing an empty open fence and clears copy-success feedback as an ope
     else Reflect.deleteProperty(navigator, 'clipboard');
   }
 });
+
+it('copies an open fence with the tabs it was written with', async () => {
+  const el = await fixture<LyraMarkdown>(html`
+    <lr-markdown streaming streaming-render="progressive" code-block-header without-syntax-highlighting></lr-markdown>
+  `);
+  const writes: string[] = [];
+  await withClipboard({ writeText: async (text: string) => { writes.push(text); } }, async () => {
+    for (const [content, source] of [
+      ['Intro\n\n```make\nall:\n\techo hi\n  \tb\n', 'all:\n\techo hi\n  \tb'],
+      ['Other\r\n\r\n~~~make\r\nall:\r\n\techo\r\n', 'all:\n\techo'],
+      // Here the fence's own indentation is taken off each line.
+      ['Third\n\n  ```make\n  all:\n\techo\n  \tb\n', 'all:\n  echo\n  b'],
+    ]) {
+      el.content = content!;
+      await el.updateComplete;
+      const shown = (): HTMLElement | null => el.shadowRoot!.querySelector('[part="code-block-frame"]');
+      await waitUntil(() => el.shadowRoot!.querySelector('p')?.textContent === content!.slice(0, 5) && shown()?.querySelector('button'));
+      const copied = oneEvent(el, 'lr-copy');
+      shown()!.querySelector('button')!.click();
+      await copied;
+      expect(writes.at(-1)).to.equal(source);
+    }
+  });
+});

@@ -144,6 +144,9 @@ export const styles = css`
   }
 
   :host(:where([toggleable], [removable])) [part='base'] {
+    /* A pinned height below the shared target keeps the room of that target around the pill, so the
+       targets of two stacked chips never overlap. */
+    margin-block: max(0px, calc((var(--lr-icon-button-size) - var(--lr-chip-height, var(--lr-icon-button-size))) / 2));
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-chip-height, max(var(--lr-chip-min-height, var(--_lr-chip-min-height)), var(--lr-icon-button-size)));
   }
@@ -229,7 +232,8 @@ export const styles = css`
 
   [part='toggle-button'] {
     position: absolute;
-    inset: 0;
+    /* Centred on the pill where the target is larger. */
+    inset: min(0px, calc((100% - var(--lr-icon-button-size)) / 2));
     ${iconHitTarget}
     padding: 0;
     border: none;

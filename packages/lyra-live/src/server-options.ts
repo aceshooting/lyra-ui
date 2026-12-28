@@ -251,6 +251,8 @@ export interface HandlerSettings {
   verdicts: PendingVerdicts;
   /** Flagged tool calls awaiting a client approval decision. */
   approvals: PendingApprovals;
+  /** Stored conversations with a running turn or deletion; each promise resolves when its claim ends. */
+  claims: Map<string, Promise<void>>;
   basePath: string;
   limits: Required<LiveLimits> & { maxBodyBytes: number; maxMessages: number; timeoutMs: number; maxContextBytes: number };
 }
@@ -356,6 +358,7 @@ export function resolveSettings(options: LiveHandlerOptions): HandlerSettings {
     // Only the exact opt-in opens the route; no other option does.
     historyAppend: options.historyAppend === 'public' ? 'public' : 'authorized',
     verdicts: new Map(),
+    claims: new Map(),
     approvals: new Map(),
     basePath: withoutTrailingSlashes((options.basePath ?? '')),
     limits: {

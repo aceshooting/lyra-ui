@@ -5,7 +5,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { declaredDefaultConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalLiteralSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   optionalSizeConverter,
   type LyraAppearance,
@@ -92,6 +92,7 @@ export type LyraExportFormatInput = LyraExportFormatOption | (Pick<LyraExportFor
   readonly extension?: string | undefined;
 });
 
+/** Most choices a format menu takes. Holes and rejected entries do not count. */
 const MAX_EXPORT_FORMATS = 10_000;
 
 function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction): void {
@@ -188,15 +189,6 @@ function projectExportColumn(value: unknown): Readonly<LyraCsvColumn> | undefine
       ? label.value
       : key.value;
   return Object.freeze({ key: key.value, label: header });
-}
-
-function formatArrayLength(value: unknown): { source: object; length: number } | undefined {
-  try {
-    const length = Array.isArray(value) ? readOwnArrayLength(value) : undefined;
-    return length === undefined ? undefined : { source: value as object, length: Math.min(length, MAX_EXPORT_FORMATS) };
-  } catch {
-    return undefined;
-  }
 }
 
 /** Projects the fields that menu rendering and export events subsequently consume. */
@@ -452,28 +444,23 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     if (next === this.formatsSource || next === this._formats) return;
     this.formatsSource = next;
     const previous = this._formats;
-    const source = formatArrayLength(next);
-    const seen = new Set<string>();
-    const formats: LyraExportFormatOption[] = [];
-    for (let index = 0; source && index < source.length; index += 1) {
-      const descriptor = getOwnDataDescriptor(source.source, String(index));
-      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-      const snapshot = projectExportFormat(descriptor.value);
-      if (!snapshot) continue;
-      const id = typeof snapshot === 'string' ? snapshot : snapshot.formatId;
-      if (typeof id !== 'string' || id.trim() === '' || seen.has(id)) continue;
-      seen.add(id);
-      formats.push(snapshot);
-    }
-    this._formats = Object.freeze(formats);
+    const formats = new Map<string, LyraExportFormatOption>();
+    snapshotExportArray(next, (entry) => {
+      if (formats.size >= MAX_EXPORT_FORMATS) return undefined;
+      const snapshot = projectExportFormat(entry);
+      const id = typeof snapshot === 'object' ? snapshot.formatId : snapshot;
+      if (snapshot && id && !formats.has(id)) formats.set(id, snapshot);
+      return undefined;
+    });
+    this._formats = Object.freeze([...formats.values()]);
     this.requestUpdate('formats', previous);
   }
 
   /** Optional density tier on the shared ladder. Omission preserves the original trigger geometry. */
-  @property({ reflect: true, converter: optionalSizeConverter }) size?: LyraSize;
+  @property({ reflect: true, converter: optionalSizeConverter }) size: LyraSize | undefined;
 
   /** Optional compact trigger treatment. Omission preserves the original trigger chrome. */
-  @property({ reflect: true, converter: EXPORT_BUTTON_APPEARANCE }) appearance?: LyraExportButtonAppearance;
+  @property({ reflect: true, converter: EXPORT_BUTTON_APPEARANCE }) appearance: LyraExportButtonAppearance | undefined;
 
   /** Disables the trigger and closes the menu so no export can start. Reflects to the `disabled` attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -483,7 +470,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    * `aria-label` supplies a more specific name. `undefined` uses the localized default; every
    * supplied string, including `''` and `'Export'`, is caller-owned visible copy. An empty or
    * whitespace-only visible label retains the localized default as the trigger's accessible name. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Renders a square trigger with a download glyph or the decorative icon slot.
    * The trigger retains its name from `aria-label`, `label`, or the localized default. */
   @property({ attribute: 'icon-only', type: Boolean, reflect: true }) iconOnly = false;
@@ -900,6 +887,11 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     if (!changed.has('open') || this._isFirstUpdate || this.forcedMenuClose || !this.isConnected) return;
     const previousOpen = Boolean(changed.get('open'));
     const opening = this._open;
+    if (previousOpen === opening) {
+      // Opened and closed again (or the reverse) before this update: nothing to announce or to sync.
+      this.openVetoed = true;
+      return;
+    }
     const generation = this.openGeneration;
     const name = opening ? 'lr-show' : 'lr-hide';
     const prevented = this.emit(name, null, { cancelable: true }).defaultPrevented;
@@ -1065,14 +1057,13 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     if (!this.isConnected || this.disabled || this.loading) return;
     const generation = this.connectionGeneration;
     const format = this.formatId(formatOption);
+    // Every attempt clears an earlier failure, also one that a listener takes over or refuses.
+    this.exportFailed = false;
     const request = this.emit('lr-export-request', Object.freeze({ format }), { cancelable: true });
     if (!this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading) return;
     // A prevented request is still a completed choice: the application supplies its own download.
     this.#finishMenuChoice();
     if (!this.isConnected || generation !== this.connectionGeneration || this.disabled || this.loading) return;
-    // A fresh attempt clears any earlier failure's visible/announced state, whether or not it
-    // reaches the built-in download path below.
-    this.exportFailed = false;
     if (request.defaultPrevented || !this.formats.some(option => this.formatId(option) === format)) return;
 
     if (format !== 'csv' && format !== 'json') {

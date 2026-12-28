@@ -214,12 +214,13 @@ re-invented:
   confirm forwarding passes on Chromium/Firefox and silently proves nothing on WebKit — assert the
   rendered *attribute*, not the IDL property, when testing native-attribute forwarding across
   engines.
-- **A `?bool-attr=${false}` (or a literal `bool-attr="false"`) binding can never set a reactive
+- **A `?bool-attr=${false}` binding can never set a reactive
   boolean property back to `false` once that property's own default is `true`** — Lit's
   boolean-attribute binding only *toggles the attribute's presence*, and removing an attribute
   that was never present fires no `attributeChangedCallback`, so the property stays at its
-  constructor default. The only way to assign `false` from a template is a **property** binding:
-  `.boolProp=${false}`. Grep for `?` bindings against any property whose class-field default is `true`
+  constructor default. Assign `false` from a template with a **property** binding: `.boolProp=${false}`.
+  A literal `bool-attr="false"` works on properties that use `trueDefaultBooleanConverter`; keep it
+  where the markup contract is what you test. Grep for `?` bindings against any property whose class-field default is `true`
   before trusting a `?attr=${false}` test setup at face value. The authoring-side fix is a custom
   converter — see the `true`-defaulting boolean rule in
   [coding-conventions.md](coding-conventions.md).
@@ -263,7 +264,7 @@ re-invented:
 
   Reproduce with `WTR_STRICT_CONSOLE=1 WTR_BROWSER=<engine> pnpm exec wtr --files <file>`; a green
   plain local run proves nothing about these lanes.
-- **Only the merged coverage summary is the library-wide headline.** `pnpm test:coverage` runs eight
+- **Only the merged coverage summary is the library-wide headline.** `pnpm test:coverage` runs ten
   sequential shards, and Web Test Runner prints a `Code coverage: X %` line for each partial shard.
   Each such line is the arithmetic mean of that shard's statements/branches/functions/lines, not
   the complete suite. After the runner merges the shards, compute the release-wide mean from

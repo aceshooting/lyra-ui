@@ -287,7 +287,7 @@ export class LiteChartInputs {
       const rawPoints = readOwnDataValue(series, 'points');
       if (!Array.isArray(rawData) && !Array.isArray(rawPoints)) continue;
       const single = [series];
-      const bounded = boundChartSeriesValues(single, 1, { ...mode, offset: common });
+      const bounded = boundChartSeriesValues(single, 1, { ...mode, offset: common, seriesCount: count });
       if (bounded) truncated = true;
       const snapped = snapshotPublicCollection(bounded ?? single, view, {
         ...options,

@@ -302,19 +302,20 @@ async function withWorkSlot<Result>(context: LoaderContext, task: () => Promise<
 }
 
 /**
- * Constructors of the children a tag composes. A child the peer policy leaves out is not loaded, and
- * one whose import fails is left to ordinary discovery, which reports and retries it once the host
+ * Constructors of the children a tag composes. A child that is registered already, or that the peer
+ * policy leaves out, is not loaded, and one whose import fails is left to ordinary discovery, which reports and retries it once the host
  * renders it.
  */
 async function loadDefinitionChildren(
   tag: AutoloadableTagName,
   { options, root }: LoaderContext,
+  registry: CustomElementRegistry,
 ): Promise<ReadonlyArray<readonly [AutoloadableTagName, CustomElementConstructor]>> {
   const ownerDocument = ownerDocumentFor(root);
   const integrationFor = ownerDocument &&
     autoloaderIntegrationsFor(ownerDocument, options.namesPeers ? options.optionalPeers : undefined);
   const children = (await autoloaderDefinitionChildren(tag))
-    .filter((child) => isEligible(child, options) || integrationFor?.(child) !== undefined);
+    .filter((child) => !registry.get(child) && (isEligible(child, options) || integrationFor?.(child) !== undefined));
   const loads = await Promise.allSettled(
     children.map(async (child) => [child, await loadAutoloaderConstructor(child)] as const),
   );
@@ -359,7 +360,7 @@ async function defineTag(
       // guarantees they exist by importing their registrations first, so define them first too.
       const [constructor, children] = await Promise.all([
         loadAutoloaderConstructor(tag),
-        loadDefinitionChildren(tag, context),
+        loadDefinitionChildren(tag, context, registry),
       ]);
       if (!context.active) return;
       // The frame was removed while the modules loaded: Chromium would never settle `whenDefined()`.

@@ -23,7 +23,7 @@ const overlayHostTriggerStyles = css`
   [part='trigger'] { display: inline-flex; align-items: center; }
   :host([full-width-trigger]) { display: block; }
   :host([full-width-trigger]) [part='trigger'] { display: block; }
-  :host([full-width-trigger]) slot[name='trigger']::slotted(*) {
+  :host([full-width-trigger]) [part='trigger'] > slot::slotted(*) {
     box-sizing: border-box;
     inline-size: 100%;
   }
@@ -129,6 +129,10 @@ export const styles: CSSResultGroup = [
   [part='close-button']:focus-visible {
     ${focusRing}
     ${focusRingOffsetInset}
+  }
+  @media (forced-colors: active) {
+    /* The inset ring lies on the Highlight fill of these states. */
+    [part='close-button']:focus-visible:is(:hover, :active) { outline-color: HighlightText; }
   }
   /* An arrow protrudes past the popup's edge, so the popup opens its outer overflow for it while
      the inner content continues to own scrolling. */

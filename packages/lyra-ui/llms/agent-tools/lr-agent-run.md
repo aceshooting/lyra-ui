@@ -75,8 +75,8 @@ assigned array or record has no effect; create and reassign a new value after ch
 `RetryEventDetail` — `attempt` is this component's own retry counter, reset when `run.id` changes). A visible action belongs to
 the run that rendered it. Replacing the run before the click handler runs discards that action.
 
-**Slots:** `header` and `summary` replace the corresponding built-in chrome; `tasks`, `tools`,
-`reasoning`, `output`, and `actions` are host-controlled composition regions.
+**Slots:** `header` and `summary` replace the corresponding built-in chrome; a `header` replaces the
+whole header, so `summary` and `actions` then do not render. `tasks`, `tools`, `reasoning`, `output`, and `actions` are host-controlled composition regions.
 
 The fallback task list keeps its state across equivalent step updates and handles its toggle events internally. Cancel applies to in-progress runs. A queued subagent can also be cancelled from its panel.
 

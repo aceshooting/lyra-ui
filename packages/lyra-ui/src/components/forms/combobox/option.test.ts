@@ -731,6 +731,7 @@ it('is accessible', async () => {
     </div>
   `);
   await expect(listbox).to.be.accessible();
+  await expect(listbox.querySelector('lr-option')!).to.be.accessible();
 });
 
 it('contains unbroken labels and end adornments in a 320px LTR or RTL allocation', async () => {

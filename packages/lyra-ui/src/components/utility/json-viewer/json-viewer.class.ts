@@ -101,6 +101,15 @@ interface JsonSnapshotBudget {
   remainingNodes: number;
   remainingInspections: number;
   truncated: boolean;
+  /** Containers left empty at the depth limit so far. */
+  depthCuts: number;
+}
+
+/** A finished copy with `cut` misses content that only a visit at a smaller depth can add. */
+interface JsonSnapshotCopy {
+  readonly container: JsonSnapshotContainer;
+  readonly depth: number;
+  cut: boolean;
 }
 
 type JsonSnapshotContainer = { readonly [key: string]: JsonSnapshotValue } | JsonSnapshotValue[];
@@ -135,8 +144,9 @@ function snapshotJsonData(value: unknown, maxNodes: number): JsonSnapshot {
     // they cannot consume the smaller admitted JSON-node budget.
     remainingInspections: maxNodes * 2,
     truncated: false,
+    depthCuts: 0,
   };
-  const copies = new WeakMap<object, JsonSnapshotContainer>();
+  const copies = new WeakMap<object, JsonSnapshotCopy>();
   const projected = snapshotJsonValue(value, budget, copies, 0);
   return Object.freeze({
     value: projected === OMIT_JSON_SNAPSHOT ? undefined : projected,
@@ -147,7 +157,7 @@ function snapshotJsonData(value: unknown, maxNodes: number): JsonSnapshot {
 function snapshotJsonValue(
   value: unknown,
   budget: JsonSnapshotBudget,
-  copies: WeakMap<object, JsonSnapshotContainer>,
+  copies: WeakMap<object, JsonSnapshotCopy>,
   depth: number,
 ): JsonSnapshotValue | typeof OMIT_JSON_SNAPSHOT {
   // Callers admit a value only while `remainingNodes` is positive (`effectiveMaxNodes` is at least 1).
@@ -168,23 +178,29 @@ function snapshotJsonValue(
   }
   const source = value;
   const existing = copies.get(source);
-  if (existing) return existing;
+  if (existing && (!existing.cut || depth >= existing.depth)) {
+    if (existing.cut) budget.depthCuts += 1;
+    return existing.container;
+  }
   const array = isArrayContainer(source);
   if (depth >= MAX_JSON_DEPTH) {
     budget.truncated = true;
-    const shell: JsonSnapshotContainer = array ? [] : Object.create(null);
-    copies.set(source, shell);
-    return Object.freeze(shell);
+    budget.depthCuts += 1;
+    return Object.freeze(array ? [] : Object.create(null));
   }
-  return array
+  const cuts = budget.depthCuts;
+  const projected = array
     ? snapshotJsonArray(source, budget, copies, depth)
     : snapshotJsonObject(source, budget, copies, depth);
+  const copy = copies.get(source);
+  if (copy) copy.cut = budget.depthCuts > cuts;
+  return projected;
 }
 
 function snapshotJsonArray(
   source: readonly unknown[],
   budget: JsonSnapshotBudget,
-  copies: WeakMap<object, JsonSnapshotContainer>,
+  copies: WeakMap<object, JsonSnapshotCopy>,
   depth: number,
 ): JsonSnapshotValue | typeof OMIT_JSON_SNAPSHOT {
   const length = getOwnDataDescriptor(source, 'length');
@@ -199,7 +215,7 @@ function snapshotJsonArray(
     return OMIT_JSON_SNAPSHOT;
   }
   const projected: JsonSnapshotValue[] = [];
-  copies.set(source, projected);
+  copies.set(source, { container: projected, depth, cut: false });
   let retainedLength = 0;
   const count = Math.min(length.value, budget.remainingInspections);
   if (count < length.value) budget.truncated = true;
@@ -230,11 +246,11 @@ function snapshotJsonArray(
 function snapshotJsonObject(
   source: object,
   budget: JsonSnapshotBudget,
-  copies: WeakMap<object, JsonSnapshotContainer>,
+  copies: WeakMap<object, JsonSnapshotCopy>,
   depth: number,
 ): JsonSnapshotValue | typeof OMIT_JSON_SNAPSHOT {
   const projected = Object.create(null) as Record<string, JsonSnapshotValue>;
-  copies.set(source, projected);
+  copies.set(source, { container: projected, depth, cut: false });
   try {
     // Object.keys()/for-in resolve every key's enumerability first, which lets one hostile Proxy
     // descriptor trap abort its later valid siblings before getOwnDataDescriptor() can contain it.
@@ -658,18 +674,20 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const source = this.treeSource;
     const epoch = control.epoch;
     const key = node?.path ?? null;
+    // A row may have any key, also `toolbar`, so its feedback has a name of its own.
+    const feedbackKey = node ? `row:${node.path}` : 'toolbar';
     const projection = control.projection;
     const label = node ? this.localize('jsonCopyLabel', undefined, { label: node.name }) : this.localize('copyJson');
     return html`<button part="copy-button" type="button" tabindex=${node ? '-1' : nothing}
-      aria-label=${this.copyLabel(key ?? 'toolbar', label)}
+      aria-label=${this.copyLabel(feedbackKey, label)}
       @keydown=${node ? this.onSourceRowCopyKeyDown : nothing}
       @click=${(event: Event) => {
         event.stopPropagation();
         const button = event.currentTarget as HTMLButtonElement;
         if (button.isConnected && button.getRootNode() === this.renderRoot && !control.loading &&
           projection === control.projection && source === this.treeSource && epoch === control.epoch)
-          void this.sourceCopy?.copy(key, runtime.search.hierarchyCopyScope(node?.kind), MAX_CLIPBOARD_BYTES, key ?? 'toolbar');
-      }}>${this.copyLabel(key ?? 'toolbar', this.localize('copy'))}</button>`;
+          void this.sourceCopy?.copy(key, runtime.search.hierarchyCopyScope(node?.kind), MAX_CLIPBOARD_BYTES, feedbackKey);
+      }}>${this.copyLabel(feedbackKey, this.localize('copy'))}</button>`;
   }
   private renderSourceNode(node: LyraInspectionNode): TemplateResult {
     const search = this.sourceSearch;
@@ -1199,6 +1217,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         this.dataSnapshot = snapshot.value;
         this.dataSnapshotTruncated = snapshot.truncated;
       }
+      // The rows of the former data are of no further use.
+      this.virtualProjectionCache = undefined;
     }
     const hasQuery = Boolean(this.query);
     const isPrimitiveSnapshot = this.dataSnapshot === null || typeof this.dataSnapshot !== 'object';
@@ -1513,7 +1533,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const deps = [this.dataSnapshot, this.searchState, this.expandedOverrides, this.expandDepth,
       this.copyable, this.copyFeedback.state, this.strings, this.effectiveLocale,
       this.renderMessageLocale,
-      lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxNodes, capped];
+      lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxNodes, capped, hostAriaLabel(this)];
     let memo = this.treeMemo;
     if (!memo || deps.some((value, index) => value !== memo!.deps[index])) {
       const previousSource = this.virtualProjectionCache?.source ?? null;

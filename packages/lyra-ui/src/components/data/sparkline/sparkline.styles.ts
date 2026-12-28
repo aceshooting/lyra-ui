@@ -53,12 +53,14 @@ export const styles = css`
     fill: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
     stroke: none;
   }
+  /* The gradient is only the mask of the fill part, which keeps its own color. */
   .gradient-start {
-    stop-color: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
+    stop-color: white;
     stop-opacity: var(--lr-opacity-muted);
   }
   .gradient-end {
-    stop-color: transparent;
+    stop-color: white;
+    stop-opacity: 0;
   }
   [part="bar"] {
     fill: var(--lr-sparkline-fill-color, var(--fill-color, var(--_lr-sparkline-fill-color)));
@@ -77,10 +79,12 @@ export const styles = css`
     [part="bar"] {
       fill-opacity: 1;
     }
-    /* An inline gradient fill outranks the rule above, so its stop follows the same system color. */
-    .gradient-start {
+    [part~="fill"][mask] {
+      fill-opacity: 1;
+    }
+    .gradient-start,
+    .gradient-end {
       forced-color-adjust: none;
-      stop-color: Highlight;
     }
   }
 `;

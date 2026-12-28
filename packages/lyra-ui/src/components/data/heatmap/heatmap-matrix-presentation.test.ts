@@ -32,7 +32,7 @@ function click(el: LyraHeatmap, x: number, y: number): void {
 
 it('keeps the default matrix pixels and geometry when presentation controls are unset', async () => {
   const el = await matrix();
-  expect([el.cellGapX, el.cellGapY, el.cellRadius, el.colLabelInterval]).to.deep.equal([1, 1, 0, 1]);
+  expect([el.cellGapX, el.cellGapY, el.cellRadius, el.colLabelInterval]).to.deep.equal([undefined, undefined, undefined, 1]);
   expect(el.matrixGeometry).to.deep.equal({ padLeft: 60, padTop: 20, cellSize: 24 });
   const original = canvas(el).toDataURL();
   el.cellGapX = 1;

@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import type { LyraPageResult } from '../../../data-sources.js';
 import { formatLocaleNumber } from '../../../internal/locale-number.js';
 import type { LyraElement } from '../../../internal/lyra-element.js';
-import { SourcePageController, resolveSourceSelection } from '../../../internal/source-page-controller.js';
+import { SourcePageController, resolveSourceSelection, sourceFailure } from '../../../internal/source-page-controller.js';
 import { normalizeSourcePageNumber, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
 import type { TableSortDirection } from '../table/table.class.js';
 import {
@@ -183,7 +183,7 @@ export class DocumentLibraryPageSourceController {
       this.rows = [];
       this.tags = [];
       this.result = undefined;
-      this.failure = error;
+      this.failure = sourceFailure(error);
     } finally {
       this.syncing = false;
     }

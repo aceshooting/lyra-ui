@@ -209,7 +209,7 @@ export class LyraBadge<
 
   // A `[part]` always contains a literal `<slot>` child element regardless of assigned content, so
   // `:empty` never matches -- real emptiness is tracked in JS and reflected through `hidden`.
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: () => !this.dot });
 
   protected normalizeVariant(next: unknown): Variant {
     return BADGE_VARIANT.normalizeReflected(this, 'variant', next) as Variant;
@@ -232,6 +232,8 @@ export class LyraBadge<
     if (this.getAttribute('data-effective-size') !== size) this.setAttribute('data-effective-size', size);
     // Controllers refresh slot presence only after willUpdate(); content appended before this update
     // must already count, or a text badge would keep a dot-only role nothing re-renders away.
+    // Only a dot asks for the default slot, so that is not read before.
+    if (this.dot && changed.has('dot')) this.slotPresence.invalidate();
     this.slotPresence.hostUpdate();
     this.syncDotSemantics();
   }

@@ -98,6 +98,7 @@ describe('viewer shared and model-viewer forced-colors cues', () => {
         'csv cell-highlight-action never rendered',
       );
       const cellAction = csv.shadowRoot!.querySelector<HTMLElement>('[part="cell-highlight-action"]')!;
+      expect(cellAction.getBoundingClientRect().width).to.be.at.most(cellAction.parentElement!.clientWidth + 0.5);
       await assertHoverAndActiveOutlines(cellAction, 'table-viewer-shared cell-highlight-action');
 
       await waitUntil(

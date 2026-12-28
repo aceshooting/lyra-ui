@@ -212,6 +212,9 @@ assert.equal(zero.stats.tags, 0);
 assert.equal(zero.stats.bindings, 0);
 assert.match(zero.findings.join('\n'), /nonzero coverage/);
 
+const slashed = extractComposedChildBindings('html`<lr-fixture-child href=/docs/a .unknown=${true} />`;', 'fixture.ts');
+assert.deepEqual(slashed.tags[0].bindings.map((binding) => binding.name), ['href', 'unknown'], 'a slash in an unquoted value hides no later binding');
+
 const extracted = extractComposedChildBindings(
   `
     const plain = \`<lr-fixture-child bogus>\`;

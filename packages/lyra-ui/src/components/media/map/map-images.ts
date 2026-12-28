@@ -24,7 +24,7 @@ export interface MapImagePreparationContext {
 interface MapImageRasterInput {
   readonly mime: 'image/svg+xml' | 'image/png' | 'image/jpeg' | 'image/webp';
   readonly svg?: string;
-  readonly bytes?: Uint8Array;
+  readonly bytes?: Uint8Array<ArrayBuffer>;
   readonly width: number;
   readonly height: number;
   readonly intrinsicWidth: number;
@@ -71,7 +71,7 @@ function webUrl(owner: Element, source: string): ReturnType<typeof resolveOwnerF
 }
 async function readRemoteImage(
   source: string, context: MapImagePreparationContext, check: () => void, limit: number, timeout: number,
-): Promise<{ mime: string; encoded: Uint8Array }> {
+): Promise<{ mime: string; encoded: Uint8Array<ArrayBuffer> }> {
   const target = webUrl(context.owner, source)!;
   let rejectRead!: (reason: ImageFailure) => void;
   const stopped = new Promise<never>((_, reject) => { rejectRead = reject; });
@@ -186,7 +186,7 @@ async function rasterizeMapImage(input: MapImageRasterInput, context: MapImagePr
   let canvas: HTMLCanvasElement | undefined;
   try {
     const src = input.svg === undefined
-      ? (objectUrl = view.URL.createObjectURL(new view.Blob([input.bytes!.slice().buffer], { type: input.mime })))
+      ? (objectUrl = view.URL.createObjectURL(new view.Blob([input.bytes!], { type: input.mime })))
       : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(input.svg)}`;
     await new Promise<void>((resolve, reject) => {
       // The owner window's timers: the module realm can be a detached frame that never fires them.
@@ -258,7 +258,7 @@ export async function prepareMapImages(value: unknown, context: MapImagePreparat
       check();
       if (totalBytes >= MAP_IMAGE_LIMITS.totalBytes) return fail('limit');
       let mime = 'image/svg+xml';
-      let encoded: Uint8Array;
+      let encoded: Uint8Array<ArrayBuffer>;
       if (descriptor.source.kind === 'svg') encoded = bytesOf(descriptor.source.markup, MAP_IMAGE_LIMITS.svgBytes);
       else {
         const remaining = Math.min(MAP_IMAGE_LIMITS.encodedBytes, MAP_IMAGE_LIMITS.totalBytes - totalBytes);

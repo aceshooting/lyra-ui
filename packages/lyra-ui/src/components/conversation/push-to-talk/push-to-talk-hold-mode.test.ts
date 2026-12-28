@@ -1,3 +1,6 @@
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, oneEvent, aTimeout, html, waitUntil } from '@open-wc/testing';
@@ -733,5 +736,52 @@ describe('keyboard hold release suppression after early end', () => {
         window.MediaRecorder = originalMediaRecorder;
       }
     });
+  }
+});
+
+it('routes Escape from a pointer hold started with focus in another field', async () => {
+  const capture = stubControlledCaptures();
+  try {
+    const wrapper = await fixture(html`<div><input><lr-push-to-talk></lr-push-to-talk></div>`);
+    const el = wrapper.querySelector('lr-push-to-talk')!;
+    await el.updateComplete;
+    const events: string[] = [];
+    for (const name of ['lr-record-cancel', 'lr-record-stop']) el.addEventListener(name, () => events.push(name));
+    const field = wrapper.querySelector('input')!;
+    const button = trigger(el);
+    await focusByKeyboard(field);
+    await hoverUntilMatched(button, 'The recording trigger did not receive the pointer');
+    expect(document.activeElement === field).to.equal(true);
+    const pressed = oneEvent(button, 'pointerdown');
+    await sendMouse({ type: 'down' });
+    await pressed;
+    expect(el.shadowRoot!.activeElement === button).to.equal(true);
+    expect(capture.requestCount()).to.equal(1);
+    expect(el.state).to.equal('requesting');
+    const started = oneEvent(el, 'lr-record-start');
+    capture.resolve(0);
+    await started;
+    expect(el.state).to.equal('recording');
+    await sendKeys({ press: 'Escape' });
+    await sendMouse({ type: 'up' });
+    await waitUntil(() => el.state === 'idle');
+    expect(events).to.deep.equal(['lr-record-cancel']);
+  } finally {
+    await resetMouse();
+    capture.restore();
+  }
+});
+
+it('does not start a hold when a focus listener disables the trigger', async () => {
+  const restore = stubSuccessfulCapture();
+  try {
+    const el = await fixture<LyraPushToTalk>(html`<lr-push-to-talk></lr-push-to-talk>`);
+    const button = trigger(el);
+    button.addEventListener('focus', () => { el.disabled = true; }, { once: true });
+    button.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
+    expect(el.disabled).to.equal(true);
+    expect(el.state).to.equal('idle');
+  } finally {
+    restore();
   }
 });

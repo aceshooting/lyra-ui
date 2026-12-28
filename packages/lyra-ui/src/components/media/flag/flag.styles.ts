@@ -77,7 +77,10 @@ export const styles = css`
      and clip the error text. */
   :host([shape='circle']:not([data-error])) {
     block-size: var(--lr-flag-size, var(--lr-size-1em));
-    inline-size: var(--lr-flag-size, var(--lr-size-1em));
+    /* The width follows the height, also one set as a plain height. fit-content keeps a stretching
+       flex column from widening the circle. */
+    aspect-ratio: 1;
+    inline-size: fit-content;
   }
   :host([shape='circle']) :is([part='image'], [part='fallback-image']) {
     inline-size: 100%;

@@ -49,7 +49,7 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
 - `offset?: number` (attribute `offset`) — for offset/limit back ends: while set to a finite
   non-negative number it derives `page` as `floor(offset / pageSize) + 1` whenever it changes, and
   again on a `pageSize` change (a non-multiple floors to the page that contains it); `page` wins when
-  both are set in the same update, a `page` written on its own leaves the stale `offset` inert until
+  both are set in the same update, a `page` written on its own (also with the value it has) leaves the stale `offset` inert until
   `offset` is written again (even with the same value), and negative or non-finite values normalize to unset. Pair it
   with `detail.offset` on the change events and no call site converts page numbers by hand:
 
@@ -75,8 +75,8 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   pager.offset = state.offset; // derives page = floor(offset / pageSize) + 1
   ```
 
-  Drop the manual `(page - 1) * size` and `Math.floor(offset / size) + 1` conversions. `<lr-data-grid>` is
-  already offset-first with a zero-based `page`.
+  Drop the manual `(page - 1) * size` and `Math.floor(offset / size) + 1` conversions. `<lr-data-grid>` uses
+  the same one-based `page` and the same `offset`.
 - `total: number = 0` (attribute `total`) — total item count; finite values are truncated
   to a non-negative integer for display and page-count calculations, except for the exact sentinel
   `-1`, which enters indeterminate mode (see below) instead of clamping to the ordinary empty state.
@@ -196,9 +196,9 @@ selector to the applied size. If accepted, `lr-page-size-change` follows with th
 size until the host sets both `pageSize` and `page` from the detail. When the applied `pageSize`
 changes while the selector is shown, the polite region announces it (`"{count} per page"`), followed
 by the usual applied-page announcement when `page` changes too. Focus stays on the selector.
-`focus` and `blur` are re-dispatched as exactly one bubbling, composed native `FocusEvent` from
-whichever internal control the user reached — a page button or link, previous/next, first/last,
-the page input, or the page-size selector. The shadow-origin event is stopped, and the host event preserves its native focus
+When focus enters or leaves the pager, `focus` or `blur` is re-dispatched as exactly one bubbling, composed
+native `FocusEvent`, whichever internal control the user reached — a page button or link, previous/next,
+first/last, the page input, or the page-size selector. A move between two of these controls fires neither. The shadow-origin event is stopped, and the host event preserves its native focus
 payload, including `relatedTarget`. The page field's own editing events (`beforeinput`, `input`,
 `change`, and the localized field's `lr-input`/`lr-change`/`lr-change-request`/`lr-invalid`) stay
 inside the pager, so an ancestor can neither observe nor veto a typed draft; text the field cannot

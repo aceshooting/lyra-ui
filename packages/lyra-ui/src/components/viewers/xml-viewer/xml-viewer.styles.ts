@@ -1,5 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRingOffset, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -280,6 +281,8 @@ export const styles = css`
     background: var(--lr-xml-viewer-action-active-bg, ${activeFill('var(--lr-xml-viewer-action-hover-bg, var(--lr-color-brand-quiet))')});
     color: var(--lr-color-brand);
   }
+  /* policy-allow(cross-root-part): row-projection="light" */
+  ${forcedColorsInteractiveOutline("[part='highlight-action'], [part='toggle'], [part='copy-button']")}
   .row [part='copy-button'] { /* policy-allow(cross-root-part): row-projection="light" */
     margin-inline-start: auto;
     opacity: 0;

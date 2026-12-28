@@ -29,8 +29,9 @@ import type { LyraLiveRegion } from '../../utility/live-region/live-region.class
 import { styles } from './lite-chart.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
 import { bidiStyles, type ChartTextDirection } from './chart-bidi.js';
-import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import {
   normalizeChartChromeLegendPosition,
   type LyraChartChromeLegendPosition,
@@ -125,6 +126,8 @@ const liteLabelKeys = new Set<PropertyKey>(['strings', 'locale', LYRA_CONTEXT_UP
 const loadLiteChartExportSvg = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-export.js'));
 const loadLiteChartExportPng = /* @__PURE__ */ mapFeatureLoader(() => import('./lite-chart-export-png.js'));
 const liteActivationKeys = new Set<PropertyKey>(['barInteraction', 'missingCategories', 'hiddenDatasets', 'datasets', 'labels', 'preparedData', 'preparedView', 'type', 'maxRecords', 'stacked']);
+/** Read at once, unlike prepared data, which keeps its shown model until the update. */
+const liteDatumKeys = new Set<PropertyKey>(['datasets', 'labels', 'type']);
 
 const LITE_CHART_LAYOUT = literalSetConverter<LyraLiteChartLayout>(['fit', 'scroll'], 'fit');
 const LITE_CHART_RENDERER = literalSetConverter<LyraLiteChartRenderer>(['auto', 'svg', 'canvas'], 'auto');
@@ -447,7 +450,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     updateComplete: () => this.updateComplete,
     effectiveDirection: () => this.effectiveDirection,
     showTimeReading: (time) => this.prepared.showTimeReading(time),
-    announceLive: (text) => this.liveRegion?.announce(text, { force: true }),
+    announceLive: (text) => announceVia(this.liveRegion, this.announcements, text),
     emit: this.emit.bind(this),
   });
 
@@ -463,7 +466,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     effectiveLocale: () => this.effectiveLocale,
     localize: this.localize.bind(this),
     emitPoint: (dataset, index) => this.interaction.emitPoint(dataset, index),
-    announce: (text) => this.liveRegion?.announce(text, { force: true }),
+    announce: (text) => announceVia(this.liveRegion, this.announcements, text),
     requestStreamUpdate: () => super.requestUpdate(...LITE_CHART_STREAM_UPDATE),
   });
 
@@ -617,7 +620,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Overrides per-category x-origin for `type="bar"`. */
   @property({ attribute: false }) barX?: ((index: number) => number) | undefined;
   /** Places categorical marks at band centers (`'band'`) or edge-to-edge (`'edge'`) for lines and bars. */
-  @property({ attribute: 'category-alignment' }) categoryAlignment?: LyraLiteChartCategoryAlignment | undefined;
+  @property({ attribute: 'category-alignment', converter: optionalStringConverter }) categoryAlignment?: LyraLiteChartCategoryAlignment | undefined;
   /** Formats per-bar/per-point native `<title>` tooltip and accessible name. */
   @property({ attribute: false }) pointText?: (label: string, value: number, datasetIndex: number) => string;
   /** Formats extra per-item text appended in `<span part="legend-text">` for cartesian and polar legends. */
@@ -634,7 +637,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Omits bar marks whose value is exactly `0`. */
   @property({ type: Boolean, attribute: 'skip-zero' }) skipZero = false;
   /** Calendar tick unit for prepared line series with epoch-millisecond x coordinates. */
-  @property({ attribute: 'time-axis' }) timeAxis?: LyraChartTimeUnit;
+  @property({ attribute: 'time-axis', converter: optionalStringConverter }) timeAxis?: LyraChartTimeUnit;
   /** IANA time zone (or `'local'`) for `timeAxis` ticks and readouts; defaults to UTC. */
   @property({ attribute: 'time-zone', converter: declaredDefaultConverter('') }) timeZone = '';
   /** Value-axis gutter width in px, or `'auto'` to measure rendered tick strings. */
@@ -695,7 +698,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
     if (!this.model.zoomResettable) return;
     this.plot.ensurePart('zoom');
-    void liteChartParts.zoom().then(() => { if (this.isConnected) this.#loadedZoom()?.reset(); }, () => undefined);
+    const { xRange } = this;
+    // A range set while the module loads is newer than this reset.
+    void liteChartParts.zoom().then(() => { if (this.isConnected && this.xRange === xRange) this.#loadedZoom()?.reset(); }, () => undefined);
   }
 
   @state() private plotWidth = 0;
@@ -1019,6 +1024,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (changed.has('preparedData') || changed.has('timeComparison') || changed.has('hiddenDatasets') || changed.has('preparedView')) this.prepared.showTimeReading();
     const wasMounting = this.#isMounting;
     this.model.changed = false;
+    this.interaction.shownData = this.interaction.dataGeneration;
     this.setAttribute('aria-busy', String(this.model.pending || this.loading));
     if (!wasMounting && this.prepared.invalid && !this.prepared.announcedInvalid) this.announcements.announceAssertive(this.localize('chartPreparedUnavailable'));
     this.prepared.announcedInvalid = this.prepared.invalid;
@@ -1093,6 +1099,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   readonly #onSvgClick = (event: MouseEvent): void => {
     if (this.zoomable && this.model.zoomSupported && this.zoom?.consumeSuppressedClick(event)) return;
+    if (this.#dataReplaced()) return;
     if (this.canvasCtrl.geometry) {
       this.canvasCtrl.onClick(event);
       return;
@@ -1100,7 +1107,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.plot.handleSvgMarkClick(event);
   };
 
+  /** Whether the plot still shows data that was replaced since, so its marks name other values. A
+   *  streamed point is drawn before it is activated. */
+  #dataReplaced(): boolean {
+    return this.isUpdatePending && !this.inputs.streamBuffer && this.interaction.shownData !== this.interaction.dataGeneration;
+  }
+
   readonly #onSvgKeyDown = (event: KeyboardEvent): void => {
+    if ((event.key === 'Enter' || event.key === ' ') && this.#dataReplaced()) return;
     if (this.canvasCtrl.geometry) {
       this.canvasCtrl.onKeyDown(event);
       return;
@@ -1171,6 +1185,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       if (!this.table.streaming || this.dataTableVisible) this.table.clearDeferred();
     }
     if (args[0] === undefined || liteActivationKeys.has(args[0])) this.interaction.activationGeneration++;
+    if (args[0] !== undefined && liteDatumKeys.has(args[0])) this.interaction.dataGeneration++;
     super.requestUpdate(...args);
   }
 

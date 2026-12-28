@@ -12,6 +12,7 @@ import {
   blankNumberConverter,
   literalSetConverter,
   trueDefaultBooleanConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
@@ -109,6 +110,11 @@ interface StopFocusRepair {
   index: number;
   repair: ComposedFocusRepairSnapshot;
   stop: HTMLElement;
+}
+
+/** Whether `element` needs the arrow keys for its caret, by the same rule that leaves them to it. */
+function isTextEntry(element: HTMLElement): boolean {
+  return isEditableKeyEventTarget({ composedPath: () => [element] } as unknown as Event);
 }
 
 /** Whether `element` is or sits inside a composite widget (menu, listbox, etc.) that owns its own roving focus. */
@@ -271,14 +277,14 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
    * Accessible name for the toolbar. Omitting it (or setting blank/whitespace text) falls back to
    * the localized `actionBarLabel` message. Host `aria-label` (`accessibleLabel`) always wins.
    */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Overrides the toolbar's accessible name; wins over `label` and the localized default. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   @query('[part="toolbar"]') private toolbar?: HTMLElement;
 
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly hostDescription = new HostDescriptionController(
     this,
@@ -515,6 +521,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     const previous = this._open;
     if (previous === next) return;
     this._open = next;
+    this.clearGeneration += 1;
     if (next) this.openings += 1;
     this.requestUpdate('open', previous);
   }
@@ -546,6 +553,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
       // A listener that reopened the bar owns the state now: reporting a close would be wrong.
       if (openings !== this.openings) return false;
       this.emit('lr-close', detail);
+      if (openings !== this.openings) return false;
     }
     return true;
   }
@@ -587,7 +595,8 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     void this.syncRovingStops();
   };
 
-  private toolbarStops(): HTMLElement[] {
+  /** The actions that share one Tab stop, and the text fields that keep their own. */
+  private toolbarTargets(): HTMLElement[] {
     const toolbar = this.toolbar;
     if (!toolbar) return [];
     return collectComposedFocusTargets(toolbar, {
@@ -598,6 +607,10 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
         (Boolean(isSemanticActionElement(element)) || this.hasAuthoredTabIndex(element)) &&
         !insideComposite(element, toolbar),
     );
+  }
+
+  private toolbarStops(targets = this.toolbarTargets()): HTMLElement[] {
+    return targets.filter((element) => !isTextEntry(element));
   }
 
   private slottedElements(): Element[] {
@@ -631,8 +644,9 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     this.managedStops.clear();
   }
 
-  private setRovingStops(toolbar: HTMLElement, stops: HTMLElement[], index: number): void {
+  private setRovingStops(toolbar: HTMLElement, targets: HTMLElement[], index: number): void {
     this.stopObserver?.disconnect();
+    const stops = this.toolbarStops(targets);
     const nextStops = new Set(stops);
     for (const [previous, lease] of [...this.managedStops]) {
       if (!nextStops.has(previous)) {
@@ -644,7 +658,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     stops.forEach((stop, stopIndex) => {
       this.writeStopTabIndex(stop, stopIndex === this.activeStopIndex ? 0 : -1);
     });
-    this.observeStopMutations(toolbar, stops);
+    this.observeStopMutations(toolbar, targets);
   }
 
   private observeStopMutations(toolbar: HTMLElement, stops: HTMLElement[]): void {
@@ -696,18 +710,20 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     ) {
       return;
     }
-    const stops = this.toolbarStops();
+    const targets = this.toolbarTargets();
+    const stops = this.toolbarStops(targets);
     const focused = this.focusedStop;
+    const focusLost = focused !== undefined && !targets.includes(focused.stop);
     const exactIndex = focused ? stops.indexOf(focused.stop) : -1;
     const targetIndex =
       exactIndex >= 0
         ? exactIndex
-        : focused
+        : focusLost
           ? Math.min(Math.max(0, focused.index), Math.max(0, stops.length - 1))
           : Math.min(Math.max(0, this.activeStopIndex), Math.max(0, stops.length - 1));
-    this.setRovingStops(toolbar, stops, targetIndex);
+    this.setRovingStops(toolbar, targets, targetIndex);
     const target = stops[targetIndex];
-    if (focused && target !== focused.stop) {
+    if (focusLost) {
       this.focusedStop = undefined;
       applyComposedFocusRepair(focused.repair, target ?? toolbar);
     }
@@ -715,17 +731,18 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
 
   private readonly onToolbarFocusIn = (event: FocusEvent): void => {
     const toolbar = event.currentTarget as HTMLElement;
-    const stops = this.toolbarStops();
+    const targets = this.toolbarTargets();
     const path = event.composedPath();
-    const index = stops.findIndex((stop) => path.includes(stop));
-    if (index < 0) {
+    const position = targets.findIndex((target) => path.includes(target));
+    if (position < 0) {
       this.focusedStop = undefined;
       return;
     }
-    const stop = stops[index]!;
+    const stop = targets[position]!;
+    const index = this.toolbarStops(targets.slice(0, position)).length;
     const repair = captureComposedFocusRepair(stop, toolbar);
     this.focusedStop = repair ? { index, repair, stop } : undefined;
-    this.setRovingStops(toolbar, stops, index);
+    if (!isTextEntry(stop)) this.setRovingStops(toolbar, targets, index);
   };
 
   private readonly onToolbarFocusOut = (event: FocusEvent): void => {
@@ -742,7 +759,8 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
   private readonly onToolbarKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || isEditableKeyEventTarget(event)) return;
     const toolbar = event.currentTarget as HTMLElement;
-    const stops = this.toolbarStops();
+    const targets = this.toolbarTargets();
+    const stops = this.toolbarStops(targets);
     if (stops.length === 0) return;
     const path = event.composedPath();
     const originIndex = stops.findIndex((stop) => path.includes(stop));
@@ -752,7 +770,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     if (next === null) return;
     event.preventDefault();
     this.focusedStop = undefined;
-    this.setRovingStops(toolbar, stops, next);
+    this.setRovingStops(toolbar, targets, next);
     stops[next]!.focus();
   };
 

@@ -90,6 +90,21 @@ describe('<lr-audio-player> core controls & states', () => {
     expect(calls).to.deep.equal(['play', 'pause']);
   });
 
+  it('returns a refused start from play(), and reports it from toggle() and the play button', async () => {
+    const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player src=${createWavUrl(1)}></lr-audio-player>`);
+    const refusal = new DOMException('refused', 'NotAllowedError');
+    el.getAudioElement()!.play = () => Promise.reject(refusal);
+    const codes: string[] = [];
+    el.addEventListener('lr-render-error', (event) => codes.push(event.detail.code));
+    let caught: unknown;
+    await el.play().catch((error: unknown) => { caught = error; });
+    expect([caught === refusal, codes.length]).to.deep.equal([true, 0]);
+    await el.toggle();
+    expect(codes).to.deep.equal(['playback-failed']);
+    part<HTMLButtonElement>(el, 'play-button')!.click();
+    await waitUntil(() => codes.length === 2);
+  });
+
   it('renders distinct empty state with zero native browser controls and passes accessibility checks', async () => {
     const el = await fixture<LyraAudioPlayer>(html`<lr-audio-player></lr-audio-player>`);
     const base = part(el, 'base')!;
@@ -362,13 +377,13 @@ describe('<lr-audio-player> core controls & states', () => {
     expect((await nativeRatePromise).detail).to.deep.equal({ rate: 2 });
     expect(el.playbackRate).to.equal(2);
 
-    // Empty playbackRates hides the rate selector.
-    el.playbackRates = [];
-    await el.updateComplete;
-    expect(part(el, 'rate-select') === null).to.equal(true);
-    el.playbackRates = DEFAULT_PLAYBACK_RATES;
-    await el.updateComplete;
-    expect(part(el, 'rate-select') !== null).to.equal(true);
+    // The caller's order is kept, and the current rate (2) is always offered.
+    for (const [rates, offered] of [[[2, 1], ['2', '1']], [[], ['2']], [DEFAULT_PLAYBACK_RATES, DEFAULT_PLAYBACK_RATES.map(String)]] as const) {
+      el.rates = rates;
+      await el.updateComplete;
+      const options = part<HTMLSelectElement>(el, 'rate-select')!.options;
+      expect([...options].map((option) => option.value)).to.deep.equal(offered);
+    }
 
     // Mute toggle and volume slider unmuting.
     part<HTMLButtonElement>(el, 'mute-button')!.click();
@@ -479,13 +494,13 @@ describe('<lr-audio-player> core controls & states', () => {
       playbackErrors += 1;
     };
     el.addEventListener('lr-render-error', countErrors);
-    await el.play();
+    await el.toggle();
     expect(playbackErrors).to.equal(0);
     el.removeEventListener('lr-render-error', countErrors);
 
     stub.setPlayBehavior(() => Promise.reject(new DOMException(secretMessage, 'NotAllowedError')));
     const playErrPromise = oneEvent(el, 'lr-render-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
-    await el.play();
+    await el.toggle();
     const playErr = await playErrPromise;
     expect(playErr.detail.code).to.equal('playback-failed');
     await el.updateComplete;
@@ -497,7 +512,7 @@ describe('<lr-audio-player> core controls & states', () => {
       throw new Error('sync play error');
     });
     const syncErrPromise = oneEvent(el, 'lr-render-error') as Promise<CustomEvent<LyraAudioPlayerErrorDetail>>;
-    await el.play();
+    await el.toggle();
     expect((await syncErrPromise).detail.code).to.equal('playback-failed');
 
     // Non-thenable play() return resolves cleanly.
@@ -728,7 +743,7 @@ describe('<lr-audio-player> core controls & states', () => {
     expect(normalizePlaybackRates(null)).to.equal(DEFAULT_PLAYBACK_RATES);
     expect(normalizePlaybackRates(DEFAULT_PLAYBACK_RATES)).to.equal(DEFAULT_PLAYBACK_RATES);
     expect(normalizePlaybackRates([])).to.deep.equal([]);
-    expect(normalizePlaybackRates([2, 1, 1, Number.NaN, 0.01, 50, 'x', 0.5])).to.deep.equal([0.5, 1, 2]);
+    expect(normalizePlaybackRates([2, 1, 1, Number.NaN, 0.01, 50, 'x', 0.5])).to.deep.equal([2, 1, 0.5]);
     const revokedRates = Proxy.revocable([1], {});
     revokedRates.revoke();
     expect(normalizePlaybackRates(revokedRates.proxy)).to.equal(DEFAULT_PLAYBACK_RATES);

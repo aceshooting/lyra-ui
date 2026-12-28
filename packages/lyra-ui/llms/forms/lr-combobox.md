@@ -62,7 +62,7 @@ focus explicitly — the browser does not replay the focus event after custom-el
   <input id="country-native" name="country" list="country-options">
   <datalist id="country-options"><option value="France"></option></datalist>
 </div>
-<lr-combobox id="country-enhanced" name="country" label="Country" hidden>
+<lr-combobox id="country-enhanced" name="country" label="Country" hidden disabled>
   <lr-option value="France">France</lr-option>
 </lr-combobox>
 <script type="module">
@@ -76,11 +76,12 @@ focus explicitly — the browser does not replay the focus event after custom-el
       "@aceshooting/lyra-ui/components/lr-combobox.js"
     ).catch((error) => {
       registration = undefined; // let a later interaction retry
-      throw error;
+      console.error(error);
     });
-    await registration;
-    await customElements.whenDefined("lr-combobox");
+    if (!(await registration)) return;
     combobox.value = input.value;
+    input.disabled = true; // only one of the two fields may submit "country"
+    combobox.disabled = false;
     fallback.hidden = true;
     combobox.hidden = false;
     combobox.focus();
@@ -413,7 +414,7 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
 
 **Unknown committed values.** A committed value matching no current option/row (a stale value from
 a removed option, or a programmatic assignment with a typo) still commits — the raw string stays
-fully reachable through `value`/`selectedRows` — but renders a dashed/italic
+fully reachable through `value`, while `selectedRows` leaves it out — but renders a dashed/italic
 `[part='unknown-value']` badge next to the closed single-select input, or on the relevant
 `multiple`-mode tag, instead of an unexplained bare label, mirroring `<lr-model-select>`'s synthetic
 "not in catalog" stale-value row — see `--lr-combobox-unknown-value-border-style`/`-color` below.

@@ -3,8 +3,10 @@
 `<lr-xlsx-editor>` opens, edits and saves `.xlsx`, `.xlsm`, `.xltx` and `.xltm` workbooks in the browser.
 It is experimental: names and limits can change in a minor version.
 
-It changes only the cells that are edited. Every other part of the file, such as styles, charts, comments,
-macros and custom data, is copied without a change. Formulas are kept and can be written, but never
+It changes only the cells that are edited. The rest of the workbook, such as existing styles, charts, comments,
+macros and custom data, is kept. A save can also change what depends on the edit: it adds a date format to
+the styles for a date, removes the stored results of formulas and the list of their calculation order, and asks
+for a new calculation when the file is opened. Formulas are kept and can be written, but never
 calculated: a result that depends on an edit is calculated by a spreadsheet program when it opens the saved
 file. Macros are kept and never run.
 

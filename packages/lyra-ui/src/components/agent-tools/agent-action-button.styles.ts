@@ -1,4 +1,4 @@
-import { forcedColorsPart } from '../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill } from '../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -57,6 +57,7 @@ export const agentActionButtonStyles = css`
   button[data-agent-action]:disabled {
     ${disabledControl}
   }
+  ${forcedColorsInteractiveOutline("button[data-agent-action]:not([data-agent-action='brand'], [aria-pressed='true'], :disabled, [aria-disabled='true'])")}
   ${forcedColorsPart("button[data-agent-action][aria-pressed='true']:where(:not(:disabled):not([aria-disabled='true']))")}
   @media (forced-colors: active) {
     button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])),
@@ -70,6 +71,10 @@ export const agentActionButtonStyles = css`
     button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])):hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    button[data-agent-action='brand']:where(:not(:disabled):not([aria-disabled='true'])):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
     button[data-agent-action]:disabled,
     button[data-agent-action][aria-disabled='true'] {

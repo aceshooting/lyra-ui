@@ -554,13 +554,13 @@ it('resets an active drag session when disabled is set mid-drag', async () => {
   expect(el.dragging, 'setting disabled mid-drag resets the session').to.equal(false);
 });
 
-it('lr-files carries a typed target reachable without a cast', async () => {
+it('gives a listener on the zone a typed currentTarget', async () => {
   const el = await fixture<LyraDropZone>(html`<lr-drop-zone><div>region</div></lr-drop-zone>`);
-  const result = oneEvent<LyraDropZoneFilesEvent>(el, 'lr-files');
+  let dragging: boolean | undefined;
+  el.addEventListener('lr-files', event => { if (event.target === event.currentTarget) dragging = event.currentTarget.dragging; });
   dropWith(base(el), [makeFile('typed.txt')]);
-  const event = await result;
-  expect(event.target === el).to.equal(true);
-  expect(event.target.dragging).to.equal(false);
+  await waitUntil(() => dragging !== undefined);
+  expect(dragging).to.equal(false);
 });
 
 it('is accessible with the drag-over overlay showing', async () => {

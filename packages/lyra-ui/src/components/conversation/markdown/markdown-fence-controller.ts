@@ -232,6 +232,8 @@ export class MarkdownFenceController implements ReactiveController {
     try {
       const result = renderer(mount.fence);
       if (!isDeferred(result)) { this.commit(mount, result, false); return; }
+      // The source shows while a promise is pending, also when it replaces another output.
+      this.commit(mount, nothing, false);
       result.then(
         (content) => {
           if (!current()) return;

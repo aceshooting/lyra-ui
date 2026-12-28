@@ -15,15 +15,18 @@ import { motionScrollBehavior } from '../../../internal/motion.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
 import { styles } from './path-strip.styles.js';
 import {
+  retrievalLabelOr,
   retrievalSemanticLabel,
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_pathNodeStatus, LYRA_DEFAULT_pathRelationForward, LYRA_DEFAULT_pathRelationReverse, LYRA_DEFAULT_pathRelationStatus, LYRA_DEFAULT_pathStripLabel } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export type LyraPathElement =
   | { kind: 'node'; node: LyraEntity }
@@ -124,7 +127,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
   /** Accessible name for the stable group when the host has no `aria-label`; falls back to
    *  localized `pathStripLabel` when omitted. An explicitly empty host label stays empty, and so
    *  does an explicitly empty `label`. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @state() private activeIndex = 0;
   private restoreFocusAfterPathChange?: () => boolean;
@@ -327,9 +330,20 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
     this.renderedNodeIdAfterPath = this.nodeIdAfterRenderedPath;
     const label = retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('pathStripLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('pathStripLabel'))
     );
     const role = retrievalSemanticRole(this, 'group');
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
+    const total = numberFormat.format(path.length);
+    // Entries the collection boundary dropped on assignment are part of the disclosed total too.
+    const loss = publicCollectionTruncation(this, 'path');
+    const disclosedTotal = this.pathOccurrenceTotal + (loss ? Math.max(0, loss.source - loss.retained) : 0);
+    const limit = disclosedTotal > path.length
+      ? html`<p part="limit" role="note">${this.localize('graphDataListLimit', undefined, {
+          shown: total,
+          total: numberFormat.format(disclosedTotal),
+        })}</p>`
+      : nothing;
     if (path.length === 0) {
       return html`<div
         part="base"
@@ -338,13 +352,9 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
         tabindex="-1"
       >
         <div part="empty">${this.localize('noData')}</div>
+        ${limit}
       </div>`;
     }
-    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
-    const total = numberFormat.format(path.length);
-    // Entries the collection boundary dropped on assignment are part of the disclosed total too.
-    const loss = publicCollectionTruncation(this, 'path');
-    const disclosedTotal = this.pathOccurrenceTotal + (loss ? Math.max(0, loss.source - loss.retained) : 0);
     return html`
       <div
         part="base"
@@ -362,12 +372,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
               : this.renderEdge(element, i, activate);
           })}
         </lr-scroller>
-        ${disclosedTotal > path.length
-          ? html`<p part="limit" role="note">${this.localize('graphDataListLimit', undefined, {
-              shown: total,
-              total: numberFormat.format(disclosedTotal),
-            })}</p>`
-          : nothing}
+        ${limit}
       </div>
     `;
   }

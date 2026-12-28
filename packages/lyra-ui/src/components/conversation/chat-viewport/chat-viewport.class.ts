@@ -1,5 +1,8 @@
 import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
-import { attributeOf } from '../../../internal/safe-dom-read.js';
+import {
+  assignedSlotOf, attributeOf, boundingRectOf, childNodesOf, elementsByTagNameOf, hasAttributeOf, isConnectedOf, localNameOf, matchesOf,
+  nodeTypeOf, parentNodeOf, querySelectorOf, shadowRootOf,
+} from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -25,6 +28,7 @@ import {
   literalSetConverter,
   trueDefaultBooleanConverter,
   blankNumberConverter,
+  optionalStringConverter,
 } from '../../../internal/converters.js';
 import {
   AnnouncementSinkController,
@@ -91,7 +95,7 @@ interface ReadingAnchor {
 }
 
 const isUnreadBoundaryNode = (node: Node): boolean =>
-  isElementNode(node) && node.hasAttribute('data-lr-chat-viewport-unread-boundary');
+  isElementNode(node) && hasAttributeOf(node, 'data-lr-chat-viewport-unread-boundary');
 
 /**
  * `<lr-chat-viewport>` — the transcript scroll container: owns stick-to-bottom behavior while an
@@ -264,7 +268,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   /** Accessible name for the log region. Omitting it localizes the default `chatViewportLabel`
    *  message; an explicit empty string (`label=""` or `.label = ''`) suppresses that default and
    *  renders no label. A host `aria-label` (see `accessibleLabel`) wins over both. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Host `aria-label`, forwarded to the internal `role="log"` element -- an `aria-label` left
    *  on the custom-element host itself names nothing, because the log role lives inside the
@@ -345,7 +349,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     else this.onContentMutations(records);
   });
   private readonly slotMutationObserver = new OwnedMutationObserver(this, records => {
-    if (records.some((record) => record.target.parentNode === this)) this.sawOtherChange = true;
+    if (records.some((record) => parentNodeOf(record.target) === this)) this.sawOtherChange = true;
   });
   private readonly announcements = new AnnouncementSinkController(this);
   private announcementGeneration = 0;
@@ -412,15 +416,15 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // viewport's default content (agent-workspace does this). Native
     // `flatten:true` does not expand a slot that is itself an assigned node,
     // so expand those forwarding slots explicitly with a small depth cap.
-    for (let depth = 0; depth < 4 && elements.some((element) => element.localName === 'slot'); depth++) {
+    for (let depth = 0; depth < 4 && elements.some((element) => localNameOf(element) === 'slot'); depth++) {
       elements = elements.flatMap((element) =>
-        element.localName === 'slot'
+        localNameOf(element) === 'slot'
           ? (element as HTMLSlotElement).assignedElements({ flatten: true })
           : [element],
       );
     }
     const messages = elements.filter(
-      (element) => !element.hasAttribute('data-lr-chat-viewport-unread-boundary'),
+      (element) => !hasAttributeOf(element, 'data-lr-chat-viewport-unread-boundary'),
     ) as HTMLElement[];
     this.hasSeveralMessages = messages.length > 1;
     return messages;
@@ -680,8 +684,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const reading = findReadingRow(this.messageElements, view);
     this.setReadingAnchor(reading && {
       message: reading.element,
-      above: reading.above.map(row => ({ row, height: row.getBoundingClientRect().height })),
-      offset: reading.element.getBoundingClientRect().top - view.top,
+      above: reading.above.map(row => ({ row, height: boundingRectOf(row).height })),
+      offset: boundingRectOf(reading.element).top - view.top,
       scrollTop,
       contentHeight,
       owned: scrollTop < 1 || this.nativeAnchoringInert,
@@ -695,7 +699,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
    * back near its old place already is the correction, and one that went elsewhere sets a new place.
    */
   private followUncorrectedScroll(anchor: ReadingAnchor, moved: number, view: DOMRect): boolean {
-    const left = Math.abs(anchor.message.getBoundingClientRect().top - view.top - anchor.offset);
+    const left = Math.abs(boundingRectOf(anchor.message).top - view.top - anchor.offset);
     const length = Math.abs(moved);
     const restored = left < length - 1 && left < view.height;
     const byReader = this.pendingUserIntent || this.keyboardScrollIntent !== undefined || this.scrollbarDragActive;
@@ -713,7 +717,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const contentHeight = this.contentEl?.offsetHeight;
     if (!el || !contentHeight) return;
     const anchor = this.readingAnchor;
-    const rect = anchor?.message.getBoundingClientRect();
+    const rect = anchor && boundingRectOf(anchor.message);
     const view = el.getBoundingClientRect();
     const before = el.scrollTop;
     const moved = anchor ? before - anchor.scrollTop : 0;
@@ -728,7 +732,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       return;
     }
     for (const above of anchor.above) {
-      const height = above.row.isConnected ? above.row.getBoundingClientRect().height : 0;
+      const height = isConnectedOf(above.row) ? boundingRectOf(above.row).height : 0;
       if (height > 0) anchor.offset += height - above.height;
       above.height = height;
     }
@@ -781,9 +785,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       const message = tag('chat-message');
       // The collection is live: an unchanged row answers from it without another search.
       const isMessage = (row: HTMLElement): boolean => {
-        if (row.localName === message) return true;
+        if (localNameOf(row) === message) return true;
         let inside = this.messagesInRow.get(row);
-        if (!inside) this.messagesInRow.set(row, inside = row.getElementsByTagName(message));
+        if (!inside) this.messagesInRow.set(row, inside = elementsByTagNameOf(row, message));
         return inside.item(0) !== null;
       };
       const rows = this.messageElements;
@@ -831,8 +835,9 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // With a `--lr-chat-viewport-gap` (or any other space between the rows), the divider is
     // centred in the space above the first unread row rather than straddling that row's own top
     // edge. Rows that touch keep the previous position exactly, since both edges then coincide.
-    const targetTop = target.getBoundingClientRect().top;
-    const previousBottom = children[unreadStartIndex - 1]?.getBoundingClientRect().bottom;
+    const targetTop = boundingRectOf(target).top;
+    const previous = children[unreadStartIndex - 1];
+    const previousBottom = previous && boundingRectOf(previous).bottom;
     const contentTop = content.getBoundingClientRect().top;
     const boundaryTop =
       previousBottom !== undefined && previousBottom < targetTop
@@ -849,7 +854,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.unreadBoundaryEl = undefined;
       return;
     }
-    const parent = target.parentNode;
+    const parent = parentNodeOf(target);
     if (!parent) return;
     const boundary = this.unreadBoundaryEl ?? this.ownerDocument.createElement('div');
     if (!boundary.hasAttribute('data-lr-chat-viewport-unread-boundary')) {
@@ -1120,10 +1125,11 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.announceNewProjectedNodes();
     const wasVirtual = !!this.listenedVirtualList;
     this.armObservers();
-    // `[part="base"]`'s `data-virtual` marker is computed in render() from the light-DOM children,
-    // and a slot assignment change alone schedules no Lit update -- re-render only when the mode
-    // actually flipped, so an ordinary slotchange stays as cheap as before.
-    if (!!this.listenedVirtualList !== wasVirtual) this.requestUpdate();
+    // `[part="base"]`'s `data-virtual` marker and the unread count of the pill are computed in
+    // render() from the projected children, and a slot assignment change alone schedules no update.
+    if (!!this.listenedVirtualList !== wasVirtual || (!this.follow && this.effectiveUnreadStartIndex !== null)) {
+      this.requestUpdate();
+    }
   };
 
   /** Whether this slotchange only reports children that the mutation observer, which runs first, has
@@ -1165,8 +1171,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
    */
   private announcementTextFor(node: Node): string {
     const primary = composedAccessibilityText(node);
-    if (node.nodeType !== Node.ELEMENT_NODE || !(node as Element).shadowRoot) return primary;
-    const content = composedAccessibilityText(node.childNodes);
+    if (nodeTypeOf(node) !== Node.ELEMENT_NODE || !shadowRootOf(node)) return primary;
+    const content = composedAccessibilityText(childNodesOf(node));
     const normalizedPrimary = primary.replace(/\s+/g, ' ').trim();
     const normalizedContent = content.replace(/\s+/g, ' ').trim();
     if (!normalizedContent || normalizedPrimary.includes(normalizedContent)) return primary;
@@ -1204,7 +1210,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     for (const record of records) {
       if (record.removedNodes?.length) this.sawOtherChange = true;
       for (const node of record.addedNodes ?? []) {
-        if (slot && node.nodeType === Node.ELEMENT_NODE && (node as Element).assignedSlot === slot) {
+        if (slot && nodeTypeOf(node) === Node.ELEMENT_NODE && assignedSlotOf(node) === slot) {
           this.sawAddition = true;
           if (!sink && !isUnreadBoundaryNode(node)) this.knownProjectedNodes.add(node);
         }
@@ -1214,7 +1220,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         }
         this.knownProjectedNodes.add(node);
         // A node added and removed again within one observer batch is still listed here.
-        if (node.parentNode !== this) continue;
+        if (parentNodeOf(node) !== this) continue;
         this.announceProjectedNode(node, sink);
       }
     }
@@ -1237,7 +1243,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       sink.announce(text);
       return;
     }
-    if (node.nodeType === Node.ELEMENT_NODE && (node as Element).localName.includes('-')) {
+    if (nodeTypeOf(node) === Node.ELEMENT_NODE && localNameOf(node).includes('-')) {
       void this.announceAfterRender(node as Element, sink, this.announcementGeneration);
     }
   }
@@ -1246,11 +1252,11 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const current = () =>
       generation === this.announcementGeneration &&
       this.isConnected &&
-      (node.parentNode === this || this.messageElements.includes(node as HTMLElement));
+      (parentNodeOf(node) === this || this.messageElements.includes(node as HTMLElement));
     const registry = node.ownerDocument.defaultView?.customElements;
     try {
-      if (!node.matches(':defined') && registry && !registry.get(node.localName)) {
-        await registry.whenDefined(node.localName);
+      if (!matchesOf(node, ':defined') && registry && !registry.get(localNameOf(node))) {
+        await registry.whenDefined(localNameOf(node));
         if (!current()) return;
       }
       const pending = (node as Element & { updateComplete?: unknown }).updateComplete;
@@ -1303,7 +1309,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       !sink ||
       !this.isConnected ||
       this.ownerDocument.defaultView !== entry.owner ||
-      !(node.parentNode === this || this.messageElements.includes(node as HTMLElement))
+      !(parentNodeOf(node) === this || this.messageElements.includes(node as HTMLElement))
     ) {
       this.settlingNodes.delete(node);
       return;
@@ -1339,15 +1345,13 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   }
 
   private reportsStreaming(node: Node): boolean {
-    if (node.nodeType !== Node.ELEMENT_NODE) return false;
-    const element = node as Element;
-    return element.matches('[status="streaming"]') || element.querySelector('[status="streaming"], [streaming]') !== null;
+    if (nodeTypeOf(node) !== Node.ELEMENT_NODE) return false;
+    return matchesOf(node, '[status="streaming"]') || querySelectorOf(node, '[status="streaming"], [streaming]') !== null;
   }
 
   private reportsBusy(node: Node): boolean {
-    if (node.nodeType !== Node.ELEMENT_NODE) return false;
-    const element = node as Element;
-    return element.matches('[aria-busy="true"]') || element.querySelector('[aria-busy="true"]') !== null;
+    if (nodeTypeOf(node) !== Node.ELEMENT_NODE) return false;
+    return matchesOf(node, '[aria-busy="true"]') || querySelectorOf(node, '[aria-busy="true"]') !== null;
   }
 
   private clearSettlingNodes(): void {

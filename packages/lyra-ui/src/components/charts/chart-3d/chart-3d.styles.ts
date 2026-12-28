@@ -104,11 +104,11 @@ export const styles = css`
   }
 
   [part='row-button']:where([aria-pressed='true']):hover {
-    background: ${hoverFill('var(--lr-chart-3d-selected-bg, var(--lr-color-brand))')};
+    background: var(--lr-chart-3d-control-hover-bg, ${hoverFill('var(--lr-chart-3d-selected-bg, var(--lr-color-brand))')});
   }
 
   [part='row-button']:where([aria-pressed='true']):active {
-    background: ${activeFill('var(--lr-chart-3d-selected-bg, var(--lr-color-brand))')};
+    background: ${activeFill('var(--lr-chart-3d-control-hover-bg, var(--lr-chart-3d-selected-bg, var(--lr-color-brand)))')};
   }
 
   [part='cursor'] {

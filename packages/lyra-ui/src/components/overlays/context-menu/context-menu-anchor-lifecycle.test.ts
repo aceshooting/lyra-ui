@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-context-menu.js';
@@ -116,4 +116,59 @@ it('applies a preflight veto to the nested request and accepts a fresh show afte
   await shown;
   expect(requests).to.equal(2);
   await menu.hide();
+});
+
+it('opens at the last point requested before the first render', async () => {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const create = () => {
+    const menu = document.createElement('lr-context-menu') as LyraContextMenu;
+    menu.innerHTML = '<lr-menu-item>Inspect</lr-menu-item>';
+    host.append(menu);
+    return menu;
+  };
+  const menu = create();
+  const points: number[] = [];
+  menu.addEventListener('lr-show', event => points.push((event as CustomEvent<LyraContextMenuShowDetail>).detail.clientX));
+  const shown = oneEvent(menu, 'lr-after-show');
+  menu.showAt({ x: 30, y: 30 });
+  menu.showAt({ x: 60, y: 30 });
+  await shown;
+  expect(points).to.deep.equal([60]);
+  expect(menu.open).to.equal(true);
+  await menu.hide();
+
+  let shows = 0;
+  for (const cancel of ['hide', 'disable', 'remove'] as const) {
+    const cancelled = create();
+    cancelled.addEventListener('lr-show', () => { shows += 1; });
+    cancelled.showAt({ x: 30, y: 30 });
+    if (cancel === 'hide') void cancelled.hide();
+    else if (cancel === 'disable') cancelled.disabled = true;
+    else cancelled.remove();
+    host.append(cancelled);
+    await cancelled.updateComplete;
+    await nextFrame();
+    expect(cancelled.open, cancel).to.equal(false);
+  }
+  expect(shows).to.equal(0);
+});
+
+it('closes when an anchor moved into another shadow root scrolls away', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <button id="anchor">Anchor</button><div id="scope"></div>
+    <lr-context-menu><lr-menu-item>Inspect</lr-menu-item></lr-context-menu>
+  </div>`);
+  const menu = wrapper.querySelector('lr-context-menu')!;
+  const anchor = wrapper.querySelector<HTMLButtonElement>('#anchor')!;
+  const root = wrapper.querySelector('#scope')!.attachShadow({ mode: 'open' });
+  root.innerHTML = '<div style="block-size:100px;overflow:auto"><div style="block-size:600px"></div></div>';
+  const scroller = root.firstElementChild!;
+  const shown = oneEvent(menu, 'lr-after-show');
+  menu.showAt({ x: 60, y: 40, contextElement: anchor });
+  await shown;
+  scroller.prepend(anchor);
+  await nextFrame();
+  expect(menu.open, 'a move alone keeps the menu').to.equal(true);
+  scroller.scrollTop = 50;
+  await waitUntil(() => !menu.open, 'scrolling the new container closes the menu');
 });

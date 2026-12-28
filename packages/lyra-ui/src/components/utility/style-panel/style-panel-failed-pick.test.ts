@@ -285,3 +285,25 @@ describe('<lr-style-panel> discardFailed()', () => {
     expect(log).to.deep.equal({ errors: [], clears: [['surface'], ['accent'], ['look']], changes: [] });
   });
 });
+
+describe('<lr-style-panel> retrying a failed reset', () => {
+  it('resets only what nobody chose since', async () => {
+    setLyraStyle({ mode: 'light', surface: null });
+    const defaultSurface = getLyraStyle().surface;
+    setLyraStyle({ surface: defaultSurface === 'glass' ? 'solid' : 'glass', surfaceOpacity: 0.5, contrast: 'more' });
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="mode surface surface-opacity contrast"></lr-style-panel>`);
+    await settled(panel);
+    const log = record(panel);
+    part(panel, 'reset').click();
+    await waitUntil(() => log.errors.length === 1, 'the failed reset is reported');
+    await settled(panel);
+    segmentButton(part<LyraSegmented>(panel, 'mode'), 'dark').click();
+    setLyraStyle({ surfaceOpacity: 0.7 });
+    loads = true;
+    panel.retry('surface');
+    await waitUntil(() => getLyraStyle().surface === defaultSurface, 'the reset is retried');
+    const { mode, surfaceOpacity, contrast } = getLyraStyle();
+    expect({ mode, surfaceOpacity }).to.deep.equal({ mode: 'dark', surfaceOpacity: 0.7 });
+    expect(contrast, 'an axis nobody touched is reset').to.not.equal('more');
+  });
+});

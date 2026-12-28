@@ -107,10 +107,13 @@ export const AllStages: Story = {
 export const Virtualized: Story = {
   name: 'Virtualized (500 items)',
   render: () => html`
+    <style>
+      .virtualized-queue::part(list) { --lr-virtual-list-height: 20rem; }
+    </style>
     <div style="max-inline-size: 40rem;">
       <lr-ingestion-queue
+        class="virtualized-queue"
         virtualize-at="50"
-        style="--lr-ingestion-queue-max-height: 20rem;"
         .items=${Array.from({ length: 500 }, (_, i) => ({
           id: String(i),
           document: { id: String(i), name: `document-${i}.pdf` },

@@ -1,4 +1,7 @@
-import { expect } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../components/lr-app-rail-group.js';
+import '../components/lr-empty.js';
+import '../components/lr-widget.js';
 import { hasHeadingSemantics, slotHoldsHeading, slottedElements } from './heading-semantics.js';
 
 function element(markup: string): Element {
@@ -35,3 +38,24 @@ describe('heading-semantics', () => {
     }
   });
 });
+
+for (const [name, slot] of [['lr-empty', 'heading'], ['lr-app-rail-group', 'heading'], ['lr-widget', 'label']] as const) {
+  it(`${name} follows a heading role that changes in place, also after a move`, async () => {
+    const root = await fixture<HTMLElement>(html`<div></div>`);
+    root.innerHTML = `<${name} heading-level="3"><div slot="${slot}" role="heading" aria-level="2">Reports</div></${name}>`;
+    const host = root.firstElementChild!;
+    const heading = host.firstElementChild!;
+    const wrapped = (): boolean => host.shadowRoot!.querySelector('[role="heading"]') !== null;
+    await waitUntil(() => host.shadowRoot?.querySelector(`slot[name="${slot}"]`) && !wrapped(), 'the slotted heading owns the role');
+    for (const moved of [false, true]) {
+      if (moved) {
+        host.remove();
+        root.append(host);
+      }
+      heading.removeAttribute('role');
+      await waitUntil(wrapped, 'the wrapper takes the role');
+      heading.setAttribute('role', 'heading');
+      await waitUntil(() => !wrapped(), 'the wrapper drops the role');
+    }
+  });
+}

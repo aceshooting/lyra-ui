@@ -8,19 +8,6 @@ export const styles = css`
     max-inline-size: var(--_lr-timeline-item-max-inline-size, 100%);
     content-visibility: var(--_lr-timeline-item-cv, visible);
     contain-intrinsic-block-size: auto var(--lr-size-4rem);
-    --_lr-timeline-marker-color-default: var(--lr-timeline-marker-neutral-color, var(--lr-color-text-quiet));
-  }
-  :host([variant='brand']) {
-    --_lr-timeline-marker-color-default: var(--lr-timeline-marker-brand-color, var(--lr-color-brand));
-  }
-  :host([variant='success']) {
-    --_lr-timeline-marker-color-default: var(--lr-timeline-marker-success-color, var(--lr-color-success));
-  }
-  :host([variant='warning']) {
-    --_lr-timeline-marker-color-default: var(--lr-timeline-marker-warning-color, var(--lr-color-warning));
-  }
-  :host([variant='danger']) {
-    --_lr-timeline-marker-color-default: var(--lr-timeline-marker-danger-color, var(--lr-color-danger));
   }
 
   [part~='base'] {
@@ -49,15 +36,18 @@ export const styles = css`
     grid-row: 1;
     /* The marker's resting size, which the rail halves of a centered marker measure around. */
     --_lr-timeline-marker-extent: var(--lr-timeline-marker-size, var(--lr-size-1em));
-    padding-block-end: var(--_lr-timeline-item-track-pad, 0);
+    padding-block-end: calc(var(--_lr-timeline-item-track-pad, 0) * var(--lr-timeline-gap, var(--lr-space-l)));
   }
   [part='track'][data-has-icon] {
     --_lr-timeline-marker-extent: var(--lr-timeline-icon-marker-size, calc(2 * var(--lr-size-1em)));
   }
+  [part='track'][data-ordered] {
+    --_lr-timeline-marker-extent: var(--lr-timeline-ordered-marker-size, var(--lr-timeline-marker-size, var(--lr-size-1-5rem)));
+  }
 
   [part='marker'] {
-    --_lr-ti-marker-size: var(--_lr-timeline-marker-extent, var(--lr-timeline-marker-size, var(--lr-size-1em)));
-    --_lr-ti-marker-color: var(--lr-timeline-marker-color, var(--_lr-timeline-marker-color-default));
+    --_lr-ti-marker-size: var(--lr-timeline-marker-size, var(--lr-size-1em));
+    --_lr-ti-marker-color: var(--lr-timeline-marker-color, var(--lr-timeline-marker-neutral-color, var(--lr-color-text-quiet)));
     inline-size: var(--_lr-ti-marker-size);
     block-size: var(--_lr-ti-marker-size);
     border-radius: 50%;
@@ -69,7 +59,20 @@ export const styles = css`
     justify-content: center;
     overflow: hidden;
   }
+  :host([variant='brand']) [part='marker'] {
+    --_lr-ti-marker-color: var(--lr-timeline-marker-color, var(--lr-timeline-marker-brand-color, var(--lr-color-brand)));
+  }
+  :host([variant='success']) [part='marker'] {
+    --_lr-ti-marker-color: var(--lr-timeline-marker-color, var(--lr-timeline-marker-success-color, var(--lr-color-success)));
+  }
+  :host([variant='warning']) [part='marker'] {
+    --_lr-ti-marker-color: var(--lr-timeline-marker-color, var(--lr-timeline-marker-warning-color, var(--lr-color-warning)));
+  }
+  :host([variant='danger']) [part='marker'] {
+    --_lr-ti-marker-color: var(--lr-timeline-marker-color, var(--lr-timeline-marker-danger-color, var(--lr-color-danger)));
+  }
   [part='marker'][data-has-icon] {
+    --_lr-ti-marker-size: var(--lr-timeline-icon-marker-size, calc(2 * var(--lr-size-1em)));
     background: transparent;
   }
 
@@ -118,13 +121,14 @@ export const styles = css`
 
   [part~='rail'] {
     --_lr-ti-connector-gap: var(--lr-timeline-connector-gap, var(--lr-size-0-35em));
+    --_lr-ti-gap: calc(var(--_lr-timeline-item-gap-block-end, 0) * var(--lr-timeline-gap, var(--lr-space-l)));
     flex: 1 1 auto;
     position: var(--_lr-timeline-item-rail-position, static);
     inset: 0;
     inline-size: var(--_lr-timeline-item-rail-inline, var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium))));
     block-size: var(--_lr-timeline-item-rail-block, var(--lr-timeline-connector-width, var(--lr-timeline-rail-width, var(--lr-border-width-medium))));
     margin-block: var(--_lr-timeline-item-rail-gap-block, var(--_lr-ti-connector-gap));
-    margin-inline: var(--_lr-timeline-item-rail-gap-inline, 0);
+    margin-inline: calc(var(--_lr-timeline-item-rail-gap-inline, 0) * var(--_lr-ti-connector-gap));
     background: var(--_lr-timeline-item-rail-bg, var(--lr-timeline-connector-color, var(--lr-timeline-rail-color, var(--lr-color-border-subtle))));
     /* Suppressed for the last item by <lr-timeline>'s own ::slotted(:last-child) rule; visibility,
        not display, keeps the layout box every other item's track has, so marker alignment stays
@@ -147,14 +151,14 @@ export const styles = css`
   [part~='rail']::before {
     inset-block-start: 0;
     block-size: calc(
-      (100% - var(--_lr-timeline-item-gap-block-end, 0px)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
+      (100% - var(--_lr-ti-gap)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
         var(--_lr-ti-connector-gap)
     );
   }
   [part~='rail']::after {
     inset-block-end: 0;
     block-size: calc(
-      (100% + var(--_lr-timeline-item-gap-block-end, 0px)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
+      (100% + var(--_lr-ti-gap)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
         var(--_lr-ti-connector-gap)
     );
   }
@@ -176,8 +180,8 @@ export const styles = css`
        element's own size (see [part='track']), meets the next item's marker with no seam. Exactly
        one of the two is non-zero at a time, set together by <lr-timeline>'s
        :host / :host([orientation='horizontal']) rules; both default to 0 standalone. */
-    padding-block-end: var(--_lr-timeline-item-gap-block-end, 0);
-    padding-inline-end: var(--_lr-timeline-item-gap-inline-end, 0);
+    padding-block-end: calc(var(--_lr-timeline-item-gap-block-end, 0) * var(--lr-timeline-gap, var(--lr-space-l)));
+    padding-inline-end: calc(var(--_lr-timeline-item-gap-inline-end, 0) * var(--lr-timeline-gap, var(--lr-space-l)));
   }
 
   /* The opposite column: a fixed share beside the rail so every item's rail lines up, or the other
@@ -288,7 +292,10 @@ export const styles = css`
     :host([active]) [part='marker'] {
       outline-color: Highlight;
     }
-    [part~='rail'],
+    /* The rail of a centered marker lies over the marker, so only its halves are painted. */
+    [part~='rail'] {
+      background: var(--_lr-timeline-item-rail-bg, CanvasText);
+    }
     [part~='rail']::before,
     [part~='rail']::after {
       background: CanvasText;

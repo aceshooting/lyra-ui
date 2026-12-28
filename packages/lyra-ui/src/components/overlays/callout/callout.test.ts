@@ -570,3 +570,38 @@ for (const dir of ['ltr', 'rtl'] as const) {
     expect(Math.abs(centre(many.icon) - centre(many.close)), 'icon stays on the first line band').to.be.at.most(1);
   });
 }
+
+it('follows a heading role that changes in place', async () => {
+  const roleOf = (callout: Element) => callout.shadowRoot!.querySelector('[part="heading"]')!.getAttribute('role');
+  const outer = await fixture<HTMLElement>(html`<div><div slot="title" role="heading" aria-level="4">Update</div></div>`);
+  const root = outer.attachShadow({ mode: 'open' });
+  root.innerHTML = '<lr-callout><slot name="title" slot="heading"></slot>Message</lr-callout>';
+  const forwarded = root.querySelector('lr-callout')!;
+  const direct = await fixture<LyraCallout>(html`<lr-callout><div slot="heading" role="heading" aria-level="4">Update</div>Message</lr-callout>`);
+  for (const [callout, heading] of [[direct, direct.querySelector('div')!], [forwarded, outer.querySelector('div')!]] as const) {
+    await waitUntil(() => roleOf(callout) === null, 'the slotted heading owns the role');
+    heading.removeAttribute('role');
+    await waitUntil(() => roleOf(callout) === 'heading', 'the wrapper takes the role');
+    heading.setAttribute('role', 'heading');
+    await waitUntil(() => roleOf(callout) === null, 'the wrapper drops the role');
+  }
+  const heading = direct.querySelector('div')!;
+  const parent = direct.parentElement!;
+  direct.remove();
+  heading.removeAttribute('role');
+  parent.append(direct);
+  await waitUntil(() => roleOf(direct) === 'heading', 'a reconnected callout reads the role again');
+  heading.setAttribute('role', 'heading');
+  await waitUntil(() => roleOf(direct) === null, 'and still follows it');
+});
+
+it('uses --lr-callout-gap in an inline callout, with the tighter default when it is unset', async () => {
+  const root = await fixture<HTMLElement>(html`<div>
+    <lr-callout inline><span slot="icon">i</span>Text</lr-callout>
+    <lr-callout inline style="--lr-callout-gap: 31px"><span slot="icon">i</span>Text</lr-callout>
+    <span style="margin-inline-end: var(--lr-space-xs)"></span>
+  </div>`);
+  const gapOf = (el: Element): string => getComputedStyle(el).marginInlineEnd;
+  const [unset, set] = [...root.querySelectorAll('lr-callout')].map((el) => gapOf(el.shadowRoot!.querySelector('[part="icon"]')!));
+  expect([unset, set]).to.deep.equal([gapOf(root.lastElementChild!), '31px']);
+});

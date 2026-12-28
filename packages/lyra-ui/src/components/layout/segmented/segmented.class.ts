@@ -529,41 +529,39 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   private select(item: Readonly<LyraSegmentedItem>): boolean {
     if (item.disabled || this.disabled) return false;
     let committedItem = item;
-    if (item !== this.selectedItem) {
-      if (item.value === this.value) {
-        this.selectedItem = item;
-      } else {
-        const connected = this.isConnected;
-        let committed = false;
-        const request = requestThenCommit({
-          requestDetail: { value: item.value, previousValue: this.value },
-          emitRequest: (detail, init: { cancelable: true }) =>
-            this.emit('lr-change-request', detail, init),
-          guard: this.selectGuard,
-          commit: () => {
-            // A listener may have replaced `items` (removing or disabling this segment) or moved
-            // the control out of the document; commit only a segment that is still selectable.
-            const current = this.items.find((candidate) => candidate.value === item.value);
-            if (!current || current.disabled || this.disabled || this.isConnected !== connected) return;
-            committed = true;
-            committedItem = current;
-            this.selectedItem = current;
-            this.value = current.value;
-            this.emit('lr-change', { value: current.value });
-          },
-        });
-        if (this.value !== item.value) return false;
-        if (!committed) {
-          // The listener resolved the request itself by writing the proposed value: the same
-          // selection, provided the segment is still selectable. Any other outcome stays refused.
+    // The live value decides: a write in the same task has not updated `selectedItem` yet.
+    if (item.value === this.value) this.selectedItem = item;
+    else {
+      const connected = this.isConnected;
+      let committed = false;
+      const request = requestThenCommit({
+        requestDetail: { value: item.value, previousValue: this.value },
+        emitRequest: (detail, init: { cancelable: true }) =>
+          this.emit('lr-change-request', detail, init),
+        guard: this.selectGuard,
+        commit: () => {
+          // A listener may have replaced `items` (removing or disabling this segment) or moved
+          // the control out of the document; commit only a segment that is still selectable.
           const current = this.items.find((candidate) => candidate.value === item.value);
-          if (!current || current.disabled || this.disabled || this.isConnected !== connected) return false;
+          if (!current || current.disabled || this.disabled || this.isConnected !== connected) return;
+          committed = true;
           committedItem = current;
           this.selectedItem = current;
-          // A listener that also prevented the request made the change on its own terms: the segment
-          // is selected, so focus follows, but the refused activation is not announced.
-          if (request.defaultPrevented) return true;
-        }
+          this.value = current.value;
+          this.emit('lr-change', { value: current.value });
+        },
+      });
+      if (this.value !== item.value) return false;
+      if (!committed) {
+        // The listener resolved the request itself by writing the proposed value: the same
+        // selection, provided the segment is still selectable. Any other outcome stays refused.
+        const current = this.items.find((candidate) => candidate.value === item.value);
+        if (!current || current.disabled || this.disabled || this.isConnected !== connected) return false;
+        committedItem = current;
+        this.selectedItem = current;
+        // A listener that also prevented the request made the change on its own terms: the segment
+        // is selected, so focus follows, but the refused activation is not announced.
+        if (request.defaultPrevented) return true;
       }
     }
     if (this.isConnected && !this.disabled && this.value === item.value && this.items.includes(committedItem)) {
@@ -573,6 +571,8 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   }
 
   private segmentButtonAt(index: number): HTMLElement | null {
+    // A segment whose item was just removed has index -1 too, so a missing item must not match it.
+    if (index < 0) return null;
     return [...this.renderRoot.querySelectorAll<HTMLElement>('[part="segment"]')]
       .find((segment) => this.renderedItemIndex(segment) === index) ?? null;
   }

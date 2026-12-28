@@ -31,6 +31,12 @@ function box(el: Element): Box {
   return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
 }
 
+/** What a reader sees of the element. An upgraded badge paints its base part; its host is the line of
+ *  text around that part, whose height depends on the font and the engine. */
+function visible(el: Element): Element {
+  return (el.localName === 'lr-badge' && el.shadowRoot?.querySelector('[part~="base"]')) || el;
+}
+
 const MEASURED = ['#first-group', '#first-group-after', '#active-group', '#active-group-after', 'lr-checkbox',
   '#checkbox-after', 'lr-badge', '#badge-line', 'lr-chat-composer', '#composer-after', '#composer-below', '#composer-below-after',
   'lr-radio', '#radio-after', '#radio-as-button', 'lr-radio-button', '#radio-button-after', '#bar', '#bar-labelled', '#bar-small', '#bar-after'] as const;
@@ -73,7 +79,7 @@ describe('reservations.css upgrade shift', () => {
     `);
     for (const tagName of TAGS) expect(customElements.get(tagName) === undefined, `${tagName} must start undefined`).to.equal(true);
     const snapshot = (): Record<string, Box> =>
-      Object.fromEntries(MEASURED.map((selector) => [selector, box(root.querySelector(selector)!)]));
+      Object.fromEntries(MEASURED.map((selector) => [selector, box(visible(root.querySelector(selector)!))]));
     const before = snapshot();
     expect(getComputedStyle(root.querySelector('#first-group > lr-tab-panel[name="b"]')!).display).to.equal('none');
     expect(getComputedStyle(root.querySelector('#active-group > lr-tab-panel[name="a"]')!).display).to.equal('none');
@@ -95,6 +101,7 @@ describe('reservations.css upgrade shift', () => {
     }
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const upgraded = snapshot();
+    expect(visible(root.querySelector('lr-badge')!).localName, 'the base part of the badge').to.not.equal('lr-badge');
 
     const shifts: string[] = [];
     for (const selector of MEASURED) {

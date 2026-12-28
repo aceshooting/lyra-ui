@@ -142,7 +142,8 @@ is now literal.
   throwing or hostile result safely falls back to the normal coordinate for that position.
 - Annotation, controlled selection and keyboard focus use independent concentric canvas rings;
   selection/focus also use distinct dash patterns so forced-color rendering does not collapse the
-  three public states into one overwritten outline. Under `forced-colors: active`, the heatmap
+  three public states into one overwritten outline. With `matrixSource`, the overview draws the cursor around
+  a cell that is too small for both rings. Under `forced-colors: active`, the heatmap
   automatically resolves system colors (`Canvas`, `GrayText`, `Highlight`, `CanvasText`) via
   `getComputedStyle` for the canvas ramp, no-data cell boundaries, axis labels, overlays, and
   continuous legend bar so consumers do not need manual forced-colors media queries.
@@ -167,12 +168,8 @@ is now literal.
   `inline-size: fit-content`, floating it, ...) to chase the capped canvas — that makes the host's
   width a function of its own rendered content while the content's width is derived from the host's
   width, a circular sizing dependency the browser cannot resolve stably. Keep the host at its normal
-  block-level, fully-sized width and position the canvas within it instead:
-  `::part(canvas) { margin-inline: auto }` centers it, `::part(canvas) { margin-inline-start: auto }`
-  end-aligns it. Reach for `::part(canvas)`, not `::part(base)`: `[part="base"]` is a flex column, so
-  `::part(base) { align-items: center }` also centers the canvas, but shrink-wraps every other base
-  child along with it — the legend row included, which loses its full-width wrap layout and
-  collapses to the canvas's own (possibly capped) inline size.
+  block-level, fully-sized width and set `--lr-heatmap-grid-justify` to `center` or `end` on it instead.
+  Margins on `::part(canvas)` move only the painted cells, not their focus targets and tooltips.
 - the host is `role="group"` (not `role="img"`) with a dimensions+range summary `aria-label`
   (calendar mode: a day-count + range summary instead). In default canvas mode,
   `[part="canvas"]` is itself a named `role="application"`, focusable, keyboard-operable,

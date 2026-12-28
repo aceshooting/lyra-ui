@@ -99,3 +99,33 @@ it('does not publish admission failure after the caller withdraws source authori
     expect(test.control.count).to.equal(64); expect(test.control.isCurrent(test.control.epoch)).to.equal(true);
   } finally { test.dispose(); }
 });
+
+for (const [name, validUntil, moved, discontinuity, committed] of [
+  ['uses a slow answer that covers the time playback has reached', 60, 5, false, true],
+  ['drops an answer that playback has left behind', 2, 5, false, false],
+  ['drops an answer asked before a seek', 60, 5, true, false],
+] as const) {
+  it(name, async () => {
+    const test = setup(); const provider = source(); const times: number[] = []; const replies: (() => void)[] = [];
+    provider.activeAt = time => { times.push(time); return new Promise(resolve => replies.push(() => resolve({ index: 0, cue: cue(), validFrom: 0, validUntil }))); };
+    try {
+      test.control.bind(provider, () => true);
+      test.control.updateTime(1);
+      await waitUntil(() => replies.length === 1, 'first request');
+      test.control.updateTime(3);
+      test.control.updateTime(moved, discontinuity);
+      replies[0]!();
+      if (committed) {
+        await waitUntil(() => test.control.active, 'the answer is used');
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(times).to.deep.equal([1]);
+        expect(test.changes).to.deep.equal(['cue-0']);
+      } else {
+        await waitUntil(() => replies.length === 2, 'the current time is asked for');
+        expect(times).to.deep.equal([1, moved]);
+        expect(test.control.active).to.equal(undefined);
+      }
+      expect(test.control.unavailable).to.equal(false);
+    } finally { test.dispose(); }
+  });
+}

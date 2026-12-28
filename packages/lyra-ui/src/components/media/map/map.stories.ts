@@ -179,7 +179,7 @@ export const Markers: Story = { render: camera.markers };
 /**
  * Camera commands and the camera API around them. `flyTo()`, `easeTo()` and `jumpTo()` move the
  * camera and report it through `lr-map-view-change` with `source: command`; `fitToData()` frames
- * the markers without a hand-computed box; `cameraPadding` keeps the left 12rem (the pretend
+ * the markers without a hand-computed box; `cameraPadding` keeps the left 192px (the pretend
  * side panel) out of every fit; and `project()` plus `lr-map-move` keep the pin label glued to
  * Paris while the map travels. Pan the map away and press "Re-centre": `jumpTo()` is the explicit
  * way back, because re-assigning an equal `center` is a no-op. Under

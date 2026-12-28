@@ -93,7 +93,7 @@ Scope, decisions, migration contract and release gates are in
 | [lyra-docs](roadmap/document-editing.md) | The experimental spreadsheet editor, then the rest of phases 4 to 8 (pagination and Word fidelity API, prose edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
 | [lyra-map](roadmap/geospatial-scenes.md) | [Georeferenced models](roadmap/geospatial-scenes.md#p1). |
 | [Lyra Live](roadmap/lyra-live.md) | Hosted-provider qualification, opening saved dashboards, and freezing `lyra-live/1` toward 1.0.0. |
-| [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-2x) | 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
+| [lyra-3d](roadmap/lyra-3d.md#later) | 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and
 maintained consumers are upgraded afterwards as described in

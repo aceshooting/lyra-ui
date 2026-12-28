@@ -2,6 +2,7 @@ import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } 
 import { css } from 'lit';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { highlightToneStyles } from '../../../internal/text-highlight.styles.js';
 
 export const styles = css`
@@ -126,6 +127,8 @@ export const styles = css`
     outline: var(--lr-border-width-thick) solid var(--lr-docx-viewer-highlight-active-outline, var(--lr-color-brand));
     outline-offset: calc(-1 * var(--lr-border-width-thick));
   }
+
+  ${forcedColorsInteractiveOutline(`[part="highlight-action"]:not([aria-current="true"])`)}
 
   ${highlightToneStyles('docx-viewer', {
     interactive: true,

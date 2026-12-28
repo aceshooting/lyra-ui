@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingShorthand, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -114,6 +114,8 @@ export const styles = css`
     background: transparent;
     color: var(--lr-color-text-quiet);
   }
+  /* Before the current page's rule, which has the same weight: ::part() takes no :not() for it. */
+  ${forcedColorsInteractiveOutline('lr-virtual-list::part(page)')}
   ${forcedColorsPart('lr-virtual-list::part(page-current), lr-virtual-list::part(page-current):hover, lr-virtual-list::part(page-current):active')}
   /* Heat dots are data drawn only by a background fill, which forced colours would drop: keep the
      authored tone, edge it in CanvasText, and give each status tone its own shape. */

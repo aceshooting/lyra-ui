@@ -1057,3 +1057,106 @@ async fn a_failed_first_save_gives_the_conversation_another_id() {
     assert_ne!(refused[0], id, "a late empty save must not reach this id");
     assert!(store.inner.load(id, None).unwrap().is_some());
 }
+
+/// Answers at once, but a prompt "slow" only after a permit of `gate`; counts the messages it gets.
+#[derive(Debug, Default)]
+struct GatedConnector {
+    gate: Arc<Notify>,
+    messages: Mutex<Vec<usize>>,
+}
+
+impl Connector for GatedConnector {
+    fn provider(&self) -> &str {
+        "gated"
+    }
+    fn stream(&self, request: ModelRequest) -> EventStream {
+        let slow = format!("{:?}", request.messages.last()).contains("slow");
+        self.messages.lock().unwrap().push(request.messages.len());
+        let gate = Arc::clone(&self.gate);
+        let events = futures::stream::iter([
+            Ok(StreamEvent::TextDelta("ok".to_owned())),
+            Ok(StreamEvent::Stop {
+                reason: StopReason::End,
+                category: None,
+            }),
+        ]);
+        futures::stream::once(async move {
+            if slow {
+                gate.notified().await;
+            }
+            events
+        })
+        .flatten()
+        .boxed()
+    }
+}
+
+#[tokio::test]
+async fn overlapping_turns_of_a_stateful_conversation_lose_no_exchange() {
+    let connector = Arc::new(GatedConnector::default());
+    let store = Arc::new(MemoryStore::new(10));
+    let server = LiveServer::builder(OpenHost)
+        .provider(
+            ProviderConfig::new("gated", connector.clone()).models(vec![ModelInfo::new("m", "M")]),
+        )
+        .shared_history(true)
+        .transcripts(store.clone())
+        .store(store.clone())
+        .build()
+        .unwrap();
+    let send = async |prompt: &str, id: Option<&str>| {
+        let mut body = json!({ "model": "m", "prompt": prompt });
+        if let Some(id) = id {
+            body["conversationId"] = json!(id);
+        }
+        let request = Request::builder()
+            .method("POST")
+            .uri("/chat")
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        server.handle(request, None).await
+    };
+    let finish = async |response: Response| {
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX);
+        String::from_utf8(bytes.await.unwrap().to_vec()).unwrap()
+    };
+    let remove = async |id: &str| {
+        let request = Request::builder()
+            .method("DELETE")
+            .uri(format!("/history/{id}"))
+            .header("x-lyra-live", "1")
+            .body(Body::empty())
+            .unwrap();
+        server.handle(request, None).await
+    };
+    let first = finish(send("first", None).await).await;
+    let start: Json = serde_json::from_str(first.lines().next().unwrap()).unwrap();
+    let id = start["conversationId"].as_str().unwrap();
+
+    // Both turns would load the same transcript; the second is refused, and so is a deletion.
+    let running = send("slow", Some(id)).await;
+    for refused in [send("third", Some(id)).await, remove(id).await] {
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(refused.headers()[header::RETRY_AFTER], "2");
+        assert_eq!(json_of(refused).await, json!({ "error": "rate-limited" }));
+    }
+    connector.gate.notify_one();
+    assert!(finish(running).await.contains("\"done\""));
+    finish(send("third", Some(id)).await).await;
+
+    // One that comes shortly before the end waits for it.
+    let running = send("slow", Some(id)).await;
+    let gate = Arc::clone(&connector.gate);
+    let (next, done) = tokio::join!(send("fifth", Some(id)), async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        gate.notify_one();
+        finish(running).await
+    });
+    assert!(done.contains("\"done\""));
+    finish(next).await;
+    assert_eq!(*connector.messages.lock().unwrap(), [1, 3, 5, 7, 9]);
+    assert_eq!(remove(id).await.status(), StatusCode::NO_CONTENT);
+    assert!(store.load(id, None).unwrap().is_none());
+}

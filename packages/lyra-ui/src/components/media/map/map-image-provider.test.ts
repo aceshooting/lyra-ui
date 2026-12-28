@@ -26,7 +26,7 @@ class ProviderMap {
 const IMAGE_PROVIDER_KEY = 'lyra-map-image-provider:';
 const asMap = (map: ProviderMap) => map as unknown as MapLibreMapCapability;
 
-async function harness(owned: readonly string[] = [], usage = { count: 0, encodedBytes: 0, decodedPixels: 0 }) {
+async function harness(owned: readonly string[] = [], usage = { count: 0, encodedBytes: 0, decodedPixels: 0, backingPixels: 0 }) {
   const owner = await fixture<HTMLElement>(html`<div></div>`);
   const prepared: string[] = []; let disposed = 0;
   const prepare: typeof prepareMapImages = async (value) => {
@@ -55,6 +55,36 @@ describe('map lazy image provider', () => {
     expect(asked).to.deep.equal(['station', 'a']); expect([...provider.ids].sort()).to.deep.equal(['a', 'station']);
   });
 
+  for (const pending of [false, true]) {
+    it(`charges resized pixels before and after preparation with ${pending ? 'pending' : 'current'} declarations`, async () => {
+      const usage = { count: 4, encodedBytes: 4, decodedPixels: 4, backingPixels: MAP_IMAGE_LIMITS.totalPixels - 32 };
+      const h = await harness([], pending ? undefined : usage);
+      const provider = new MapImageProvider(), map = new ProviderMap();
+      let notices = 0;
+      provider.configure(asMap(map), (id: string) => descriptor(id), {
+        ...h.context, onBudgetExceeded: () => { notices++; },
+        prepare: async (value, options) => {
+          const result = await h.context.prepare(value, options);
+          if (!result.ok) return result;
+          return { ...result, images: result.images.map(image => ({ ...image, decodedPixels: 1 })) };
+        },
+      });
+      const update = pending ? provider.beginOwnedUpdate([]) : undefined;
+      try {
+        if (update) expect(update.budget(usage)).to.equal(true);
+        await map.resolver!('first');
+        await captureDevWarnings(async () => {
+          await Promise.all([map.resolver!('second'), map.resolver!('late')]);
+          expect(notices).to.equal(1);
+          await map.resolver!('over');
+        }, [IMAGE_PROVIDER_KEY]);
+        expect([...map.images.keys()]).to.deep.equal(['first', 'second']);
+        expect(h.prepared).to.deep.equal(['first', 'second', 'late']);
+        expect(h.disposed).to.equal(1);
+      } finally { update?.rollback(); provider.dispose(); }
+    });
+  }
+
   it('leaves images owned by images alone and hands supplied copies over to them', async () => {
     const owned = new Set(['pin']); const { context } = await harness();
     const map = new ProviderMap(); const provider = new MapImageProvider(); const asked: string[] = [];
@@ -65,7 +95,7 @@ describe('map lazy image provider', () => {
   });
 
   it('keeps declined, invalid, failing and over-budget images missing without asking again', async () => {
-    const { context } = await harness([], { count: MAP_IMAGE_LIMITS.count - 1, encodedBytes: 0, decodedPixels: 0 });
+    const { context } = await harness([], { count: MAP_IMAGE_LIMITS.count - 1, encodedBytes: 0, decodedPixels: 0, backingPixels: 0 });
     const map = new ProviderMap(); const provider = new MapImageProvider(); const asked: string[] = [];
     const warnings = await captureDevWarnings(async () => {
       provider.configure(asMap(map), (id: string) => {
@@ -171,9 +201,9 @@ it('keeps a successor provider request pending when an older request finishes', 
 });
 
 for (const usage of [
-  { count: MAP_IMAGE_LIMITS.count, encodedBytes: 0, decodedPixels: 0 },
-  { count: 1, encodedBytes: MAP_IMAGE_LIMITS.totalBytes, decodedPixels: 1 },
-  { count: 1, encodedBytes: 1, decodedPixels: MAP_IMAGE_LIMITS.totalPixels },
+  { count: MAP_IMAGE_LIMITS.count, encodedBytes: 0, decodedPixels: 0, backingPixels: 0 },
+  { count: 1, encodedBytes: MAP_IMAGE_LIMITS.totalBytes, decodedPixels: 1, backingPixels: 1 },
+  { count: 1, encodedBytes: 1, decodedPixels: MAP_IMAGE_LIMITS.totalPixels, backingPixels: 1 },
 ]) {
   it(`rejects provider growth beyond existing declarative usage ${JSON.stringify(usage)}`, async () => {
     const { context } = await harness([], usage); const map = new ProviderMap(); const provider = new MapImageProvider();
@@ -231,9 +261,9 @@ describe('map provider synchronous ownership boundaries', () => {
   });
 
   for (const usage of [
-    { count: MAP_IMAGE_LIMITS.count, encodedBytes: 0, decodedPixels: 0 },
-    { count: 1, encodedBytes: MAP_IMAGE_LIMITS.totalBytes, decodedPixels: 1 },
-    { count: 1, encodedBytes: 1, decodedPixels: MAP_IMAGE_LIMITS.totalPixels },
+    { count: MAP_IMAGE_LIMITS.count, encodedBytes: 0, decodedPixels: 0, backingPixels: 0 },
+    { count: 1, encodedBytes: MAP_IMAGE_LIMITS.totalBytes, decodedPixels: 1, backingPixels: 1 },
+    { count: 1, encodedBytes: 1, decodedPixels: MAP_IMAGE_LIMITS.totalPixels, backingPixels: 1 },
   ]) {
     it(`bounds new provider work against measured pending declarations ${JSON.stringify(usage)}`, async () => {
       const { context } = await harness(); const map = new ProviderMap(); const provider = new MapImageProvider();
@@ -253,7 +283,7 @@ describe('map provider synchronous ownership boundaries', () => {
     const update = provider.beginOwnedUpdate([]);
     try {
       await map.resolver!('extra'); const image = map.images.get('extra');
-      expect(update.budget({ count: MAP_IMAGE_LIMITS.count, encodedBytes: 0, decodedPixels: 0 })).to.equal(false);
+      expect(update.budget({ count: MAP_IMAGE_LIMITS.count, encodedBytes: 0, decodedPixels: 0, backingPixels: 0 })).to.equal(false);
       update.rollback(); expect(map.images.get('extra') === image).to.equal(true);
     } finally { provider.dispose(); }
   });

@@ -22,9 +22,12 @@ it('honors a row expansion veto before writing keys or notifying listeners', asy
     .rowDetail=${(row: Person) => row.name}></lr-data-grid>`);
   const button = grid.shadowRoot!.querySelector<HTMLButtonElement>('[part="expand-button"]')!;
   const requests: boolean[] = [];
+  const keys: unknown[] = [];
   const commits: boolean[] = [];
   grid.addEventListener('lr-row-expand-request', event => {
-    requests.push((event as CustomEvent).detail.expanded);
+    const { expanded, rowKey, key } = (event as CustomEvent).detail;
+    requests.push(expanded);
+    keys.push(rowKey, key);
     event.preventDefault();
   }, { once: true });
   grid.addEventListener('lr-row-expand', () => commits.push(true));
@@ -32,6 +35,7 @@ it('honors a row expansion veto before writing keys or notifying listeners', asy
   button.click();
   expect(grid.expandedKeys).to.deep.equal([]);
   expect(requests).to.deep.equal([true]);
+  expect(keys).to.deep.equal([1, 1]);
   expect(commits).to.deep.equal([]);
   button.click();
   button.click();

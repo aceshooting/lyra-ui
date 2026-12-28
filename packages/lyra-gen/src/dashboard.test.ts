@@ -197,3 +197,23 @@ test('shared state, navigation and layout refuse limits and values a host or a s
   assert.deepEqual(editDashboardLayout([panel], { type: 'move', id: 'a', columns: 1, rows: 2 }, constraints).map(({ column, row }) => [column, row]), [[1, 2]]);
   for (const [previous, proposed] of [['x', []], [[], 'x'], [() => 1, []]]) assert.throws(() => regenerateDashboardLayout(previous as never, proposed as never, constraints), /Invalid layout regeneration/u);
 });
+test('a listener that updates the scope leaves every other listener with the newest state, told once', () => {
+  const state = new SharedDashboardState(() => true);
+  const seen: string[] = [];
+  state.subscribe('s', 'first', event => {
+    seen.push(`first${event.snapshot.revision}`);
+    if (event.snapshot.revision === 1) state.update('s', 'first', { selection: ['b'] });
+  });
+  state.subscribe('s', 'second', event => { seen.push(`second${event.snapshot.revision}:${event.snapshot.selection.join()}`); });
+  state.update('s', 'origin', { selection: ['a'] });
+  assert.deepEqual(seen, ['first1', 'second2:b']);
+  state.update('s', 'origin', { selection: ['c'] });
+  assert.deepEqual(seen.slice(2), ['first3', 'second3:c']);
+});
+test('a pinned panel that is added never moves the panels already placed', () => {
+  const constraints = { columns: 2, maxRows: 4, maxPanels: 8, collision: 'pack' } as const;
+  const placed = constrainDashboardLayout([{ id: 'a', column: 0, row: 0, width: 1, height: 1 }], constraints);
+  const panel = { id: 'b', column: 0, row: 0, width: 1, height: 1, pinned: true };
+  assert.deepEqual(editDashboardLayout(placed, { type: 'add', panel }, constraints), [...placed, { ...panel, column: 1 }]);
+  assert.throws(() => editDashboardLayout(placed, { type: 'add', panel: { ...panel, width: 3 } }, constraints), /Pinned panel exceeds allocation/u);
+});

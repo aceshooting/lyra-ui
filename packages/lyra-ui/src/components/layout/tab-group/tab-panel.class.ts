@@ -3,7 +3,7 @@ import { property } from 'lit/decorators.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
-import { serverSlotOwner, type ServerTabGroup } from '../../../internal/server-ancestor.js';
+import { serverParentOwner, type ServerTabGroup } from '../../../internal/server-ancestor.js';
 import { styles } from './tab-panel.styles.js';
 
 /**
@@ -42,7 +42,7 @@ export class LyraTabPanel extends LyraElement {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (typeof Node !== 'undefined') return;
-    const group = serverSlotOwner(this, tag('tab-group')) as ServerTabGroup | null;
+    const group = serverParentOwner(this, tag('tab-group')) as ServerTabGroup | null;
     if (!group) return;
     const tabs = group.serverTabs ?? [];
     const panels = (group.serverPanels ??= []);

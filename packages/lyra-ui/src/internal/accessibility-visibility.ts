@@ -270,6 +270,8 @@ export function releaseAccessibleTextAncestors(ancestors: AccessibleTextAncestor
 export interface AccessibleTextReferences {
   readonly releases: Array<() => void>;
   readonly changed: () => void;
+  /** The targets observed since the last bind. */
+  elements?: ReadonlySet<Element>;
 }
 
 export function releaseAccessibleTextReferences(references: AccessibleTextReferences): void {
@@ -333,7 +335,7 @@ export function bindAccessibleTextObserver(
     ancestor = composedParentElement(ancestor);
   }
   let hasElementChild = false;
-  for (let child = host.firstChild; child; child = child.nextSibling) {
+  for (let child = host.firstChild; child; child = nextSiblingOf(child)) {
     if (nodeTypeOf(child) === 1) {
       hasElementChild = true;
       break;
@@ -518,7 +520,7 @@ function collectStructuralObservationTargets(
               for (let index = 0; index < reflected.length && workUnits < maxNodes; index += 1) {
                 workUnits += 1;
                 const refTarget = reflected[index];
-                if (!refTarget || refTarget.nodeType !== 1) continue;
+                if (!refTarget || nodeTypeOf(refTarget) !== 1) continue;
                 referencedElements.add(refTarget);
                 addRefRoot(refTarget);
                 if (!visited.has(refTarget) && depth + 1 <= maxDepth) {
@@ -567,6 +569,7 @@ export function observeAccessibleTextReferences(
   references: AccessibleTextReferences,
   extraAttributes: readonly string[] = [],
 ): void {
+  references.elements = result.referencedElements;
   for (const reference of result.referencedElements) observeAccessibleTextNode(observer, reference, extraAttributes);
   if (!result.labelReferenceIds.size) return;
   const Observer = host.ownerDocument.defaultView?.MutationObserver;
@@ -587,6 +590,10 @@ function isNodeValue(value: unknown): value is Node {
   return safeNodeType(value) !== undefined;
 }
 
+/** How a walk reached a node through an ID reference. A hidden target lends all of its text, its
+ *  hidden descendants included; those of a shown target stay out of the name. */
+type Referenced = false | 'shown' | 'hidden';
+
 type TextWork =
   | { kind: 'text'; value: string }
   | {
@@ -596,7 +603,9 @@ type TextWork =
       inheritedTextVisible: boolean;
       kind: 'nodes';
       nodes: ArrayLike<Node>;
-      referenced: boolean;
+      referenced: Referenced;
+      /** The nodes are ID reference targets, each of which is shown or hidden by itself. */
+      targets?: boolean;
     }
   | {
       available: boolean;
@@ -604,7 +613,7 @@ type TextWork =
       inheritedTextVisible: boolean;
       kind: 'node';
       node: Node;
-      referenced: boolean;
+      referenced: Referenced;
       workCharged?: boolean;
     };
 
@@ -790,7 +799,7 @@ function scheduleNode(
   node: Node,
   depth: number,
   inheritedTextVisible: boolean,
-  referenced: boolean,
+  referenced: Referenced,
   available: boolean,
   workCharged = false,
 ): boolean {
@@ -815,7 +824,7 @@ function scheduleNodeList(
   nodes: ArrayLike<Node>,
   depth: number,
   inheritedTextVisible: boolean,
-  referenced: boolean,
+  referenced: Referenced,
   available: boolean,
 ): void {
   if (nodes.length === 0) return;
@@ -842,7 +851,7 @@ function scheduleRenderedChildNodes(
   element: Element,
   depth: number,
   inheritedTextVisible: boolean,
-  referenced: boolean,
+  referenced: Referenced,
   available: boolean,
 ): void {
   if (localNameOf(element) === 'slot') {
@@ -1057,6 +1066,12 @@ function isRenderedAccessibilityBranch(
   }
 }
 
+function referenceKind(context: AccessibilityTextContext, target: Element): Referenced {
+  const state = cachedElementState(context, target);
+  return cachedSubtreeExcluded(context, target) || state.visibilityHidden ||
+    (context.requireRendered && !isRenderedAccessibilityBranch(context, target, state.display)) ? 'hidden' : 'shown';
+}
+
 function processAccessibilityTextWork(context: AccessibilityTextContext): void {
   while (context.stack.length > 0) {
     const work = context.stack.pop()!;
@@ -1074,7 +1089,7 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
         node,
         work.depth,
         work.inheritedTextVisible,
-        work.referenced,
+        work.targets ? referenceKind(context, node as Element) : work.referenced,
         work.available,
       );
       const previous = work.nodes[work.index - 1];
@@ -1091,13 +1106,13 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
     if (!work.referenced && context.shouldPruneNode?.(work.node)) continue;
 
     if (nodeTypeOf(work.node) === 3) {
-      if (work.referenced || (work.available && work.inheritedTextVisible)) {
+      if (work.referenced === 'hidden' || (work.available && work.inheritedTextVisible)) {
         appendBoundedText(context, textContentOf(work.node)!);
       }
       continue;
     }
     if (nodeTypeOf(work.node) === 11) {
-      if (!work.referenced && !work.available) continue;
+      if (work.referenced !== 'hidden' && !work.available) continue;
       if ('host' in work.node) context.traversedShadowRoots.add(work.node as ShadowRoot);
       scheduleNodeList(
         context,
@@ -1115,29 +1130,29 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
     if (NON_CONTENT_ELEMENTS.has(localNameOf(element)) || context.shouldPrune?.(element)) continue;
     const state = cachedElementState(context, element);
     const excluded = cachedSubtreeExcluded(context, element);
-    const available = work.referenced || (work.available && !excluded);
+    const hiddenTarget = work.referenced === 'hidden';
+    const available = hiddenTarget || (work.available && !excluded);
     if (!available) continue;
     if (
-      !work.referenced &&
+      !hiddenTarget &&
       context.requireRendered &&
       !isRenderedAccessibilityBranch(context, element, state.display)
     ) continue;
     const ownTextVisible =
-      work.referenced || !state.visibilityHidden || context.visibilityBaselineHidden;
+      hiddenTarget || !state.visibilityHidden || context.visibilityBaselineHidden;
 
     const labelledBy = ownTextVisible
       ? labelledByElements(context, element)
       : { authoritative: false, elements: [] };
     if (labelledBy.elements.length > 0) {
       for (const reference of labelledBy.elements) context.referencedElements.add(reference);
-      scheduleNodeList(
-        context,
-        labelledBy.elements,
-        work.depth + 1,
-        true,
-        true,
-        true,
-      );
+      if (work.depth + 1 > context.maxDepth) context.reasons.add('depth');
+      else {
+        context.stack.push({
+          available: true, depth: work.depth + 1, index: 0, inheritedTextVisible: true, kind: 'nodes',
+          nodes: labelledBy.elements, referenced: false, targets: true,
+        });
+      }
       continue;
     }
     if (labelledBy.authoritative) continue;
@@ -1265,7 +1280,7 @@ export function composedAccessibilityTextResult(
       // With ancestor validation skipped, text and comment roots already start visible and
       // have no descendant visibility to normalize. Otherwise a text root can inherit a
       // hidden state from validation and still needs that state normalized for stable names.
-      (root.nodeType === 1 || isShadowRoot(root) || !resolved.skipRootAncestorValidation) &&
+      (nodeTypeOf(root) === 1 || isShadowRoot(root) || !resolved.skipRootAncestorValidation) &&
       context.ignoreInheritedVisibility && inheritedVisibilityHidden(context, root);
     const ancestorState = context.visibilityBaselineHidden
       ? { available: validated.available, inheritedTextVisible: true }
@@ -1275,8 +1290,9 @@ export function composedAccessibilityTextResult(
       root,
       0,
       resolved.inheritedTextVisible && ancestorState.inheritedTextVisible,
-      resolved.referencedRoots === true && (!validated.available || (root.nodeType === 1 &&
-        (cachedSubtreeExcluded(context, root as Element) || cachedElementState(context, root as Element).visibilityHidden))),
+      resolved.referencedRoots === true && (!validated.available || (nodeTypeOf(root) === 1 &&
+        (cachedSubtreeExcluded(context, root as Element) || cachedElementState(context, root as Element).visibilityHidden)))
+        ? 'hidden' : false,
       ancestorState.available,
     );
     processAccessibilityTextWork(context);

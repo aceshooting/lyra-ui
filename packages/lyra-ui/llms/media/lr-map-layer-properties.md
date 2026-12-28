@@ -426,8 +426,8 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   };
   ```
 
-  Within each corner the visual and keyboard order is navigation, scale, geolocate, globe, terrain, attribution,
-  including when constructors load in a different order or one fails. A subset keeps that relative
+  Here `order: -1` puts geolocation first. With equal `order`, the visual and keyboard order within
+  a corner is navigation, scale, geolocate, globe, terrain, attribution, including when constructors load in a different order or one fails. A subset keeps that relative
   order. Changing only a corner moves the existing controls and retains focused buttons. Corners
   continue to follow text direction under RTL. Geolocation is never activated by reconfiguration
   or reconnect.

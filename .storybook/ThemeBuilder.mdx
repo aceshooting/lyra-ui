@@ -12,7 +12,7 @@ The builder runs only in the documentation site. It adds no package dependency, 
 
 Selecting another look preserves your other axes and options. A preset replaces its own token group. Manual field edits take precedence over presets. **Changed tokens** shows the resulting override map.
 
-**Reset this group** removes that group's edits. **Use look value** removes the selected token from every override group. **Reset all** restores the initial Lyra, solid, comfortable, light preview without an accent, and returns preferences to system; **Undo reset** restores the preceding draft. None of these actions changes the Storybook toolbar or an application's saved preferences.
+**Reset this group** removes the group's preset; tokens that you edited by hand stay. **Use look value** removes the selected token from every override group. **Reset all** restores the initial Lyra, solid, comfortable, light preview without an accent, and returns preferences to system; **Undo reset** restores the preceding draft. None of these actions changes the Storybook toolbar or an application's saved preferences.
 
 Fast and normal motion inputs control discrete transitions. Slow controls ambient cycles; icon controls icon cycles. Explicit and operating-system reduced motion remain authoritative. The replay action is finite and user initiated.
 
@@ -30,14 +30,14 @@ Paste JSON or select a file up to 256 KiB. Validation completes before the previ
 | --- | --- |
 | Look `{ id, tokens }` | Replaces only the look; token pairs retain light/dark branches |
 | `LyraThemeTokens` map | Replaces imported token overrides |
-| Version-2 saved style record | Replaces axes, runtime look tokens and overrides |
+| Version-2 saved style record | Replaces axes, runtime look tokens and overrides. Style options (`contrast`, `motion`, `shape`, `elevation`, `typography`, `chartPalette`) and `surfaceOpacity` are kept and exported again; `contrast` and `motion` also set the two preferences |
 | `LyraPreferences` | Replaces requested contrast/motion preferences |
 
 The saved style record uses `treatment` for solid/glass and `surface` for an accent reference background. The live API uses `surface` and `accentBackground` respectively. Portable exports preserve these existing formats; the private one-use reload recovery envelope is separate from them.
 
 ## Export and application setup
 
-**Recipe** provides scoped runtime calls and explicit imports. **Look** and **CSS** compose the authored look and edited overrides under your application-owned id. **Tokens** exports only overrides. **Style record** retains the selected axes and runtime look map. Preferences use a separate file because the style storage format does not contain them.
+**Recipe** provides scoped runtime calls and explicit imports. **Look** and **CSS** compose the authored look and edited overrides under your application-owned id. **Tokens** exports only overrides. **Style record** retains the selected axes and runtime look map. The builder exports contrast and motion preferences as a separate file and writes them to the style record only when the imported record had them.
 
 A look stylesheet is only one part of a complete selection. Install `theme.css`, the exported stylesheet, and the optional surface/density/accent/preference sheets named in the export. Add the selected axis attributes. A custom runtime accent also needs the runtime recipe; exporting look CSS alone does not reproduce that derivation.
 

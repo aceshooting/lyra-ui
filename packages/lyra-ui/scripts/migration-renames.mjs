@@ -861,8 +861,8 @@ export function migrateRenameText(original, contract, options) {
           }
         }
       }
-      for (const { child, slot, start, typed, siblings } of children.flatMap((entry) => entry.names.map((name) => (
-        { child: entry.child, slot: name.value, start: name.start, typed: name.typed, siblings: children.filter((other) => other !== entry) })))) {
+      for (const entry of children) for (const { value: slot, start, typed } of entry.names) {
+        const { child } = entry;
         const review = profile.reviewFor(tag, 'slot', slot);
         if (review) reportReview(start, review);
         const retired = retiredSlots.find((entry) => entry.tag === tag && entry.from === slot);
@@ -873,8 +873,8 @@ export function migrateRenameText(original, contract, options) {
           });
         }
         const rule = slot === '' ? null : profile.renameFor(tag, 'slot', slot);
-        const taken = rule && siblings.some((other) => other.names.some((name) => name.value === rule.to));
-        if (rule && !taken && (typed || siblings.some((other) => other.unknown.length))) {
+        const taken = rule && children.some((other) => other !== entry && other.names.some((name) => name.value === rule.to));
+        if (rule && !taken && (typed || children.some((other) => other !== entry && other.unknown.length))) {
           warn(start, {
             tag, member: slot, code: typed ? RENAME_REVIEW : RENAME_CONFLICT_REVIEW, target: rule.to,
             message: `The ${tag} slot ${slot} is now ${rule.to}. ` + (typed

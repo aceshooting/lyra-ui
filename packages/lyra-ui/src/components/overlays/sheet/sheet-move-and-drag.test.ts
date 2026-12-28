@@ -65,3 +65,42 @@ describe('<lr-sheet> moved in the page or closed during a drag', () => {
     expect(dragSize(el)).to.equal('');
   });
 });
+
+describe('<lr-sheet> dismissed by a drag', () => {
+  beforeEach(() => setReducedMotion('no-preference'));
+  const release = (el: LyraSheet): void => {
+    drag(el);
+    const init = { bubbles: true, composed: true, cancelable: true, pointerId: 7, button: 0, clientY: 200 + window.innerHeight };
+    window.dispatchEvent(new PointerEvent('pointermove', init));
+    window.dispatchEvent(new PointerEvent('pointerup', init));
+  };
+
+  it('leaves from where the drag ended', async () => {
+    const { el } = await openSheet();
+    release(el);
+    expect(el.open).to.equal(false);
+    expect(dragSize(el)).to.not.equal('');
+    await waitUntil(() => dragSize(el) === '', 'the end of the exit clears the size', { timeout: 4000 });
+  });
+
+  it('returns to its snap point when the close is refused', async () => {
+    const { el } = await openSheet();
+    el.addEventListener('lr-close-request', (event) => event.preventDefault(), { once: true });
+    release(el);
+    expect(el.open).to.equal(true);
+    expect(dragSize(el)).to.equal('');
+  });
+
+  it('does not size a sheet inside it', async () => {
+    const { el } = await openSheet();
+    const inner = document.createElement('lr-sheet') as LyraSheet;
+    inner.label = 'Inner';
+    inner.nonModal = true;
+    el.append(inner);
+    await inner.show();
+    const before = getComputedStyle(part(inner, 'panel')).blockSize;
+    drag(el);
+    expect(getComputedStyle(part(inner, 'panel')).blockSize).to.equal(before);
+    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7 }));
+  });
+});

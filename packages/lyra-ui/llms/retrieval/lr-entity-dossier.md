@@ -30,8 +30,8 @@ LyraVariant; exactValue?: string; caption?: string; rows?: readonly StatRow[] }`
   evidence for _this entity's own_ summary/properties
 - `provenance: LyraProvenance | null = null` (attribute: false) — forwarded to
   `lr-provenance-panel.provenance`; deliberately a separate input from `chunks` (the broader
-  grounding chain, which may span other entities/relationships/communities). Pass the same array to
-  both when the two genuinely coincide
+  grounding chain, which may span other entities/relationships/communities). When the two
+  coincide, set `chunks` to the array and `provenance` to `{ chunks }` with the same array
 - `types: LyraNodeTypeStyle[] = []` (attribute: false) — readonly `{ id: string; label: string; color?: string;
 shape?: 'circle' | 'square' | 'diamond' }`, the `lr-graph.nodeTypes` entry shape; forwarded to both
   `lr-entity-card` and `lr-provenance-panel`

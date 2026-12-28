@@ -1,4 +1,4 @@
-import { elementUpdated, expect, fixture, html } from '@open-wc/testing';
+import { elementUpdated, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { layoutPassDone } from '../../../../test/layout-pass.js';
 import '../../lr-split-panel.js';
 import type { LyraSplitPanel } from '../../lr-split-panel.js';
@@ -268,3 +268,17 @@ it('keeps a fixed-size pane at its size within the resize delivery, before the f
     ro.restore();
   }
 });
+
+for (const [primary, position] of [['start', undefined], ['end', undefined], ['start', 40]] as const) {
+  it(`opens a hidden split with primary ${primary} at its ${position ? 'position' : 'default position'} once it is shown`, async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div style="display:none;inline-size:600px"><lr-split-panel default-position="30"
+      style="block-size:100px"></lr-split-panel></div>`);
+    const split = wrapper.querySelector('lr-split-panel')!;
+    if (position) split.position = position;
+    split.primary = primary;
+    await split.updateComplete;
+    wrapper.style.display = 'block';
+    await waitUntil(() => split.positionInPixels > 0, 'the split is measured');
+    expect(split.position).to.be.closeTo(position ?? 30, 0.01);
+  });
+}

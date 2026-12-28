@@ -266,8 +266,8 @@ export class ChartPaint {
       showLine: false,
       pointRadius: 0,
       backgroundColor: Array.isArray(background) ? background[0] : background,
-      // Bands never accumulate into line stacks.
-      stack: series.stack ?? `lr-band-${index}`,
+      // Bands never accumulate into line stacks, whatever `stack` says.
+      stack: `lr-band-${index}`,
       ...(rowIndexes ? { [CHART_BAND_BREAK_KEY]: sampledBandBreaks(lower, rowIndexes) } : {}),
       [CHART_BAND_LOWER_KEY]: rowIndexes ? rowIndexes.map(row => lower[row] ?? null) : lower,
       ...(series.bandOpacity !== undefined ? { [CHART_BAND_OPACITY_KEY]: series.bandOpacity } : {}),
@@ -330,6 +330,14 @@ export class ChartPaint {
   }
 
   forcedColorPatterns = new Map<string, CanvasPattern | string>();
+
+  /** `palette` with the `--fill-color-N` or `--border-color-N` overrides of the plotted series. */
+  seriesHookColors(hook: '--fill-color' | '--border-color', palette: string[]): string[] {
+    const computed = this.computedStyle();
+    const raw = Array.from({ length: Math.min(6, palette.length) }, (_, index) => computed.getPropertyValue(`${hook}-${index + 1}`).trim());
+    return palette.map((fallback, index) =>
+      index < 6 ? this.canvasTokens.resolveProperty(`${hook}-${index + 1}`, raw[index]!, fallback) : fallback);
+  }
 
   chartStyleOptions(palette: string[]): ChartStyleOptions {
     const computed = this.computedStyle();
@@ -563,7 +571,7 @@ export class ChartPaint {
     const stackedY2 = stackableType && model.view.stacked('y2');
     const horizontalCategorical =
       (effectiveType === 'bar' || effectiveType === 'line') && model.effectiveIndexAxis() === 'y';
-    const pointChart = (!model.prepared && !model.view.config()?.data && effectiveType === 'line' && !horizontalCategorical && host.datasets.some(series => series.type === 'band' && series.bandPoints !== undefined)) || model.prepared?.kind === 'series' || effectiveType === 'scatter' || effectiveType === 'bubble';
+    const pointChart = (!model.prepared && !model.hasExplicitConfigDatasets() && effectiveType === 'line' && !horizontalCategorical && host.datasets.some(series => series.type === 'band' && series.bandPoints !== undefined)) || model.prepared?.kind === 'series' || effectiveType === 'scatter' || effectiveType === 'bubble';
     const xKind: 'category' | 'value' = pointChart || horizontalCategorical ? 'value' : 'category';
     const yKind: 'category' | 'value' = model.prepared?.kind === 'series' ? 'value' : horizontalCategorical ? 'category' : 'value';
     const valueAxis =
@@ -574,7 +582,8 @@ export class ChartPaint {
       const domains = prepared?.kind === 'series' ? prepared.series.flatMap(series => series[axis] ? [series[axis]!] : []) : [];
       return domains.length ? { min: Math.min(...domains.map(domain => domain.min)), max: Math.max(...domains.map(domain => domain.max)) } : {};
     };
-    const categoryBounds = model.categoryWindow ? model.dataTableSample().window : undefined;
+    const window = model.categoryWindow ? model.dataTableSample().window : undefined;
+    const categoryBounds = (axis: 'x' | 'y') => window && model.zoomRangeAxis === axis ? { min: window.min, max: window.max } : {};
     return {
       x: {
         ...this.tickLabelIsolation(direction),
@@ -582,7 +591,7 @@ export class ChartPaint {
         type: xKind === 'value' ? this.#valueScaleType() : 'category',
         beginAtZero: xKind === 'value' ? this.#valueBeginAtZero() : undefined,
         ...fullBounds('xDomain'),
-        ...(categoryBounds ? { min: categoryBounds.min, max: categoryBounds.max } : {}),
+        ...categoryBounds('x'),
         ...(valueAxis === 'x' ? bounds : {}),
         title: { display: !!host.xLabel, text: isolateCanvasLabel(host.xLabel, direction), color: theme.tick },
         ticks: this.#tickOptions(theme, xKind, 'x'),
@@ -601,6 +610,7 @@ export class ChartPaint {
         position: rtl ? 'right' : 'left',
         beginAtZero: yKind === 'value' ? this.#valueBeginAtZero() : undefined,
         ...fullBounds('yDomain'),
+        ...categoryBounds('y'),
         ...(valueAxis === 'y' ? bounds : {}),
         title: { display: !!host.yLabel, text: isolateCanvasLabel(host.yLabel, direction), color: theme.tick },
         ticks: this.#tickOptions(theme, yKind, 'y'),

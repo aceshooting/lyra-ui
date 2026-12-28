@@ -339,7 +339,7 @@ export class ChartText {
     const present = new Set<'y' | 'y2'>();
     for (const dataset of this.model.effectiveData().datasets) {
       const axis = chartDatasetAxis(dataset);
-      if (this.model.view.stacked(axis)) present.add(axis);
+      if (this.model.view.stacked(axis) && !chartBandLowerValues.has(dataset)) present.add(axis);
     }
     return (['y', 'y2'] as const).filter((axis) => present.has(axis));
   }

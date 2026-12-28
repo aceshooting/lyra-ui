@@ -68,7 +68,7 @@ function isPersistedPanelLayout(value: unknown): value is PersistedPanelLayout {
       version === 2 &&
       ((record.collapsed !== undefined && typeof record.collapsed !== 'boolean') ||
         (record.expandedSize !== undefined &&
-          !(typeof record.expandedSize === 'number' && Number.isFinite(record.expandedSize) && record.expandedSize > 0)))
+          !(typeof record.expandedSize === 'number' && Number.isFinite(record.expandedSize) && record.expandedSize >= 0)))
     ) {
       return false;
     }
@@ -350,6 +350,8 @@ export function rebalancePanelSizes(
   }
   const kept = sizes.slice(0, panelCount);
   const removedTotal = sizes.slice(panelCount).reduce((sum, s) => sum + s, 0);
-  const keptTotal = kept.reduce((sum, s) => sum + s, 0) || 1;
+  const keptTotal = kept.reduce((sum, s) => sum + s, 0);
+  // Panels without a share have no proportion to keep.
+  if (!(keptTotal > 0)) return kept.map(() => 100 / panelCount);
   return kept.map((s) => s + (s / keptTotal) * removedTotal);
 }

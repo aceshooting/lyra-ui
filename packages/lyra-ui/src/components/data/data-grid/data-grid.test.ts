@@ -965,7 +965,7 @@ describe('data-grid user action events', () => {
       const expandDetail = (await expandRequest).detail;
       expect(expandDetail.rowKey).to.equal(1);
       expect(expandDetail.expanded).to.equal(true);
-      expect('key' in expandDetail).to.equal(false);
+      expect(expandDetail.key).to.equal(1);
     } finally {
       recorder.restore();
     }

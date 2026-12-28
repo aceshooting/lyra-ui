@@ -202,7 +202,7 @@ function makeFrame(
   };
 }
 
-function parseJs(lines: string[], internalPatterns: readonly (string | RegExp)[]): StackGroup[] {
+function parseJs(lines: string[], clipped: ReadonlySet<number>, internalPatterns: readonly (string | RegExp)[]): StackGroup[] {
   const groups: StackGroup[] = [];
   let current: StackGroup = { message: '', frames: [] };
   let messageLines: string[] = [];
@@ -211,7 +211,7 @@ function parseJs(lines: string[], internalPatterns: readonly (string | RegExp)[]
     current.message = messageLines.join('\n').trim();
     groups.push(current);
   };
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const causeMatch = JS_CAUSE.exec(line);
     if (causeMatch) {
       flush();
@@ -220,20 +220,11 @@ function parseJs(lines: string[], internalPatterns: readonly (string | RegExp)[]
       sawFrame = false;
       continue;
     }
-    const withFn = matchV8FrameWithFn(line);
-    const bare = !withFn ? matchV8BareFrame(line) : null;
-    const firefox = !withFn && !bare ? matchFirefoxFrame(line) : null;
-    if (withFn) {
-      const { fn, file, line: ln, col } = withFn;
-      const frame = makeFrame(line, file, ln, col, fn, internalPatterns);
-      current.frames.push(frame);
-      sawFrame ||= frame.file !== undefined;
-    } else if (bare) {
-      const frame = makeFrame(line, bare.file, bare.line, bare.col, undefined, internalPatterns);
-      current.frames.push(frame);
-      sawFrame ||= frame.file !== undefined;
-    } else if (firefox) {
-      const frame = makeFrame(line, firefox.file, firefox.line, firefox.col, firefox.fn, internalPatterns);
+    const match: FirefoxFrame | null = matchV8FrameWithFn(line) ?? matchV8BareFrame(line) ?? matchFirefoxFrame(line);
+    if (match) {
+      const frame: StackFrame = clipped.has(index)
+        ? { internal: false, raw: line }
+        : makeFrame(line, match.file, match.line, match.col, match.fn, internalPatterns);
       current.frames.push(frame);
       sawFrame ||= frame.file !== undefined;
     } else if (sawFrame && line.trim() !== '') {
@@ -247,7 +238,7 @@ function parseJs(lines: string[], internalPatterns: readonly (string | RegExp)[]
   return structuredCount > 0 ? groups : [];
 }
 
-function parsePython(lines: string[], internalPatterns: readonly (string | RegExp)[]): StackGroup[] {
+function parsePython(lines: string[], clipped: ReadonlySet<number>, internalPatterns: readonly (string | RegExp)[]): StackGroup[] {
   const groups: { frames: StackFrame[]; trailerLines: string[] }[] = [];
   let current: { frames: StackFrame[]; trailerLines: string[] } | null = null;
   let i = 0;
@@ -268,7 +259,9 @@ function parsePython(lines: string[], internalPatterns: readonly (string | RegEx
       const [, file, ln, fn] = frameMatch;
       // PYTHON_FRAME's function group is required on a structural match. Coordinate safety stays
       // centralized in makeFrame(), which returns a raw frame when the line token is malformed.
-      const frame = makeFrame(line, file!, ln!, undefined, fn!.trimEnd(), internalPatterns);
+      const frame: StackFrame = clipped.has(i)
+        ? { internal: false, raw: line }
+        : makeFrame(line, file!, ln!, undefined, fn!.trimEnd(), internalPatterns);
       current.frames.push(frame);
       i++;
       const maybeSource = lines[i];
@@ -327,16 +320,27 @@ function utf8Prefix(value: string, byteLimit: number): { source: string; truncat
   return { source: value.slice(0, index), truncated: index < value.length };
 }
 
-function boundedLines(trace: string): { source: string; lines: string[]; truncated: boolean } {
+interface BoundedLines {
+  readonly source: string;
+  readonly lines: string[];
+  /** Lines whose end was cut off. What is left can still read like a frame, with a wrong location. */
+  readonly clipped: ReadonlySet<number>;
+  readonly truncated: boolean;
+}
+
+function boundedLines(trace: string): BoundedLines {
   const byteBound = utf8Prefix(trace, STACK_TRACE_LIMITS.bytes);
   const split = splitLines(byteBound.source, STACK_TRACE_LIMITS.lines + 1);
   let truncated = byteBound.truncated || split.length > STACK_TRACE_LIMITS.lines;
-  const lines = split.slice(0, STACK_TRACE_LIMITS.lines).map((line) => {
+  const clipped = new Set<number>();
+  if (byteBound.truncated && !/[\r\n]/.test(trace.charAt(byteBound.source.length))) clipped.add(split.length - 1);
+  const lines = split.slice(0, STACK_TRACE_LIMITS.lines).map((line, index) => {
     if (line.length <= STACK_TRACE_LIMITS.lineCharacters) return line;
     truncated = true;
+    clipped.add(index);
     return line.slice(0, STACK_TRACE_LIMITS.lineCharacters);
   });
-  return { source: lines.join('\n'), lines, truncated };
+  return { source: lines.join('\n'), lines, clipped, truncated };
 }
 
 function boundedGroups(groups: StackGroup[]): { groups: StackGroup[]; truncated: boolean } {
@@ -371,7 +375,7 @@ export function parseStackTrace(trace: string, options: StackTraceParseOptions =
   const patterns = (options.internalPatterns ?? DEFAULT_INTERNAL_PATTERNS).map((pattern) =>
     typeof pattern === 'string' ? pattern : new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, '')),
   );
-  const parsed = isPython ? parsePython(bounded.lines, patterns) : parseJs(bounded.lines, patterns);
+  const parsed = isPython ? parsePython(bounded.lines, bounded.clipped, patterns) : parseJs(bounded.lines, bounded.clipped, patterns);
   const limited = boundedGroups(parsed);
   return {
     groups: limited.groups,

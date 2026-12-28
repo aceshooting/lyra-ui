@@ -16,15 +16,6 @@ export const styles = css`
        --_lr-json-viewer-max-height/--_lr-diff-view-max-height. */
     --_lr-markdown-max-height: none;
   }
-  /* On the parts too, so a token set through ::part() counts there. */
-  :host,
-  [part~='code-block'],
-  [part~='code-block-frame'],
-  [part~='content'],
-  [part~='table'],
-  [part~='table-wrapper'] {
-    --_lr-md-block-gap: var(--lr-markdown-block-gap, var(--lr-space-s));
-  }
   [part='content'] {
     /* A document-sized reading region, not an icon-sized target: no floor unless a consumer sets one,
        so a one-line reply keeps its own line box. */
@@ -63,10 +54,12 @@ export const styles = css`
      read as a selection, not an affordance. */
   [part='content']:focus-visible,
   [part='code-block']:focus-visible,
+  [part='math']:focus-visible,
   [part='table-wrapper']:focus-visible {
     ${focusRingInwardOffset}
   }
   [part='code-block']:focus-visible,
+  [part='math']:focus-visible,
   [part='table-wrapper']:focus-visible {
     ${focusRingOffsetInsetOffset}
   }
@@ -92,9 +85,9 @@ export const styles = css`
     codeFill: 'var(--lr-markdown-code-bg, var(--lr-color-brand-quiet))',
     quoteBorderColor: 'var(--lr-markdown-blockquote-border-color, var(--lr-color-border-subtle))',
     quoteColor: 'var(--lr-markdown-blockquote-color, var(--lr-color-text-quiet))',
-    blockGap: 'var(--_lr-md-block-gap)',
-    paragraphGap: 'var(--lr-markdown-paragraph-gap, var(--_lr-md-block-gap))',
-    listGap: 'var(--lr-markdown-list-gap, var(--_lr-md-block-gap))',
+    blockGap: 'var(--lr-markdown-block-gap, var(--lr-space-s))',
+    paragraphGap: 'var(--lr-markdown-paragraph-gap, var(--lr-markdown-block-gap, var(--lr-space-s)))',
+    listGap: 'var(--lr-markdown-list-gap, var(--lr-markdown-block-gap, var(--lr-space-s)))',
     listIndent: 'var(--lr-markdown-list-indent, var(--lr-size-2-5rem))',
     headingMarginBlockStart: 'var(--lr-markdown-heading-margin-block-start, var(--lr-space-l))',
     headingLineHeight: 'var(--lr-line-height-compact)',
@@ -165,7 +158,7 @@ export const styles = css`
   [part='code-block'] {
     font-family: var(--lr-markdown-font-mono, var(--lr-font-mono));
     line-height: var(--lr-markdown-code-block-line-height, var(--lr-line-height-normal));
-    margin-block: 0 var(--_lr-md-block-gap);
+    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
     padding: var(--lr-markdown-code-block-padding, var(--lr-space-s) var(--lr-space-m));
     border-radius: var(--lr-markdown-code-block-radius, var(--lr-radius));
     border: var(--lr-markdown-code-block-border-width, 0) solid var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle));
@@ -240,7 +233,7 @@ export const styles = css`
     ${focusRing}
   }
   [part='table-wrapper'] {
-    margin-block: 0 var(--_lr-md-block-gap);
+    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
     overflow-x: auto;
     overflow-y: hidden;
     overflow-inline: auto;
@@ -248,7 +241,7 @@ export const styles = css`
   }
   [part='table'] {
     border-collapse: collapse;
-    margin-block: 0 var(--_lr-md-block-gap);
+    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
     inline-size: 100%;
   }
   [part='table-wrapper'] > [part='table'] {
@@ -288,7 +281,7 @@ export const styles = css`
   ${highlightToneStyles('markdown', { neutralBackground: 'var(--lr-color-surface)' })}
 
   [part~='code-block-frame']:where([data-lr-code-chrome]) {
-    margin-block: 0 var(--_lr-md-block-gap);
+    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
     border: var(--lr-markdown-code-block-border-width, var(--lr-border-width-thin)) solid var(--lr-markdown-code-block-border-color, var(--lr-color-border-subtle));
     border-radius: var(--lr-markdown-code-block-radius, var(--lr-radius));
     overflow: clip;
@@ -300,7 +293,7 @@ export const styles = css`
   }
   /* A host renderer's output stands in for the hidden code block, at the same distance from its neighbours. */
   [data-lr-fence-output] {
-    margin-block: 0 var(--_lr-md-block-gap);
+    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
   }
   [part~='code-block-frame']:where([data-lr-code-chrome]) > [data-lr-fence-output] {
     margin-block-end: 0;
@@ -339,7 +332,7 @@ export const styles = css`
     --_lr-icon-button-color-hover-default: var(--lr-markdown-code-copy-hover-color, var(--lr-color-brand));
     --_lr-icon-button-color-active-default: var(
       --lr-markdown-code-copy-active-color,
-      var(--lr-markdown-code-copy-hover-color, var(--lr-color-brand))
+      var(--lr-icon-button-hover-color, var(--lr-markdown-code-copy-hover-color, var(--lr-color-brand)))
     );
     --_lr-icon-button-background-active-default: var(
       --lr-markdown-code-copy-active-bg,

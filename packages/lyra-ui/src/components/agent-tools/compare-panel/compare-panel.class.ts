@@ -5,6 +5,8 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { styles } from './compare-panel.styles.js';
@@ -114,6 +116,7 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     disabled: { type: Boolean, reflect: true, noAccessor: true },
   };
 
+  private readonly announcements = new AnnouncementSinkController(this);
   private readonly slotPresence = new SlotPresenceController(this);
 
   @query('[part="pane-a"]') private paneAEl?: HTMLElement;
@@ -212,6 +215,7 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.announcements.adopted();
     this.resetScrollSyncFrame();
   }
 
@@ -221,12 +225,12 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
   }
 
   private voteDispatching = false;
-  private castVote(choice: CompareVote): void {
-    if (this.voteDispatching) return;
+  private castVote(choice: CompareVote, itemId: string): void {
+    // A vote belongs to the pair on screen, not to one assigned since the last render.
+    if (this.voteDispatching || itemId !== this.itemId) return;
     this.voteDispatching = true;
     try {
       if (this.disabled || choice === this.vote || !Array.isArray(this.allowedVotes) || !this.allowedVotes.includes(choice)) return;
-      const itemId = this.itemId;
       const voteVersion = this.voteWriteVersion;
       const labelAText = normalizeLabel(this.labelA) ?? this.localize('compareResponseA');
       const labelBText = normalizeLabel(this.labelB) ?? this.localize('compareResponseB');
@@ -249,9 +253,11 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
       // A listener can advance to a new pair during dispatch. Keep its vote state intact.
       if (this.itemId === itemId) {
         this.vote = choice;
+        // The recorded vote answers this pair. A listener that moves on to the next one starts it empty.
+        this.voteAssignedInCommit = false;
         this.emit('lr-vote-change', Object.freeze({ vote: choice, itemId }));
       }
-      this.liveRegion?.announce(this.localize('compareVoteRecorded', undefined, { label }), { force: true });
+      announceVia(this.liveRegion, this.announcements, this.localize('compareVoteRecorded', undefined, { label }));
     } finally {
       this.voteDispatching = false;
     }
@@ -259,13 +265,14 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
 
   private voteButton(choice: CompareVote, label: string): TemplateResult | typeof nothing {
     if (!Array.isArray(this.allowedVotes) || !this.allowedVotes.includes(choice)) return nothing;
+    const { itemId } = this;
     return html`<button
       part="vote-button"
       type="button"
       ?disabled=${this.disabled}
       aria-pressed=${this.vote === choice ? 'true' : 'false'}
       ?data-selected=${this.vote === choice}
-      @click=${() => this.castVote(choice)}
+      @click=${() => this.castVote(choice, itemId)}
     >
       ${label}
     </button>`;

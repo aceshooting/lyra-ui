@@ -1,4 +1,5 @@
 import { CollectionSourceTracker, SnapshotProperty } from '../../../internal/collection-source-tracker.js';
+import { attributeOf, parentNodeOf } from '../../../internal/safe-dom-read.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import type { LyraGraphSource } from '../../../data-sources.js';
 import { html, nothing, svg, type TemplateResult, type PropertyValues } from 'lit';
@@ -615,6 +616,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.requestUpdate('presentation', undefined);
       return super.getUpdateComplete();
     },
+    () => this.requestUpdate('listLoad', false),
   );
   // Lit calls requestUpdate() from super(), before native private fields exist.
   private explicitRefresh = false;
@@ -764,7 +766,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       attributeFilter: ['node-id'],
       subtree: true,
       onChange: (records) => {
-        if (records.some((record) => record.type === 'childList' ? record.target === this : record.target.parentNode === this)) {
+        if (records.some((record) => record.type === 'childList' ? record.target === this : parentNodeOf(record.target) === this)) {
           this.scheduleAuthoredCardReconciliation();
         }
       },
@@ -782,7 +784,8 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.layout.scheduleCompanionNotify();
     // Reparenting can reconnect without a render. Re-observe the existing wrappers.
     if (this.hasUpdated) {
-      this.#list.observeAllocation(this.presentation === 'auto');
+      // A detached load can finish without notifying this presentation.
+      if (this.presentation !== 'canvas') this.requestUpdate('presentation', undefined);
       this.layout.observeNodeWrappers();
       if (this.camera.surface) this.layout.resizeObserver.observe(this.camera.surface);
       if (this.#modelNodes.length > 0) this.layout.scheduleLayoutPass();
@@ -876,7 +879,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     )
       this.#announcements.announcePolite(this.localize('flowCanvasInputLimit'));
     this.model.ensure();
-    void this.editing.ensureReady();
+    this.editing.sync();
     if (!this.#hasSource && this.model.hasUnpositionedNodes) this.layout.preloadAutoLayout();
     this.#syncPresentation(changed);
     let transient = !this.explicitRefresh;
@@ -929,13 +932,17 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     }
   }
 
-  /** Whether the canvas misses its source or its layout because that code could not be loaded. */
+  /** Only report failures for code needed by the current presentation. */
   get #loadFailed(): boolean {
-    return this.#hasSource ? this.source.loadFailed : !this.listShown && this.layout.autoLayoutFailed;
+    if (this.#hasSource) return this.source.loadFailed;
+    if (this.#list.loadFailed && this.presentation !== 'canvas' && this.#modelNodes.length > 0) return true;
+    return !this.listShown && (this.layout.autoLayoutFailed || (!this.readonly && this.editing.loadFailed));
   }
 
   readonly #retryLoad = (): void => {
-    this.camera.surface?.focus({ preventScroll: true });
+    this.#list.loadFailed = false;
+    this.editing.loadFailed = false;
+    if (!this.listShown) this.camera.surface?.focus({ preventScroll: true });
     this.requestUpdate();
     if (!this.#hasSource) this.layout.scheduleLayoutPass();
   };
@@ -947,14 +954,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   /** Chooses the presentation before anything reads the roving order, which differs between them. */
   #syncPresentation(changed: PropertyValues): void {
     const wantsList = this.presentation === 'list' || this.presentation === 'auto';
-    if (wantsList && !this.#list.ensureLoaded()) {
-      if (this.listShown) {
-        this.listShown = false;
-        this.model.rovingCache = undefined;
-      }
-      return;
-    }
-    if (changed.has('presentation')) {
+    if (!wantsList) this.#list.loadFailed = false;
+    // Keep an explicit list noneditable even while the renderer is unavailable.
+    const ready = !wantsList || (!this.#list.loadFailed && this.#list.ensureLoaded());
+    if (ready && changed.has('presentation')) {
       const auto = this.presentation === 'auto';
       this.#list.observeAllocation(auto && this.isConnected);
       this.narrowAllocation = auto && this.#list.isNarrow(this.narrowAllocation);
@@ -1222,17 +1225,20 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   #focusedNodeId(): string | undefined {
     for (let element = activeFocusFromHost(this); element && element !== this; element = composedParentElement(element)) {
-      const id = element.getAttribute('data-node-id');
+      const id = attributeOf(element, 'data-node-id');
       if (id && this.layout.nodeWrappers.get(id) === element) return id;
-      if (element.parentNode === this) return element.getAttribute('node-id') ?? undefined;
+      if (parentNodeOf(element) === this) return attributeOf(element, 'node-id') ?? undefined;
     }
     return undefined;
   }
 
   #renderList(options: FlowNodesRenderOptions, label: string): TemplateResult | typeof nothing {
+    if (this.#list.loadFailed) return nothing;
+    const entries = this.#listEntries;
+    if (entries.length === 0) return html`<div>${this.localize('loading')}</div>`;
     const renderNode = flowNodeRenderer(options, true);
     return this.#list.render({
-      entries: this.#listEntries,
+      entries,
       label,
       idPrefix: this.#listId,
       relationText: (node) => {

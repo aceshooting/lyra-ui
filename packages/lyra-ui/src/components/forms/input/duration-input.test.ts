@@ -13,6 +13,21 @@ function edit(field: LyraDurationInput, text: string, type: 'input' | 'change' =
   field.input!.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
 }
 
+it('revalidates the submitted amount in the same task as a unit change', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-duration-input name="elapsed" value="0.5"></lr-duration-input></form>`);
+  const field = form.querySelector('lr-duration-input')!;
+  await field.updateComplete;
+  let submits = 0;
+  form.addEventListener('submit', event => { event.preventDefault(); submits++; });
+  field.unit = 'seconds';
+  form.requestSubmit();
+  expect(submits).to.equal(0);
+  await field.updateComplete;
+  field.unit = 'minutes';
+  form.requestSubmit();
+  expect(submits).to.equal(1);
+});
+
 it('submits the parsed amount, preserves incomplete drafts and restores a dirty default on reset', async () => {
   const form = await fixture<HTMLFormElement>(html`<form>
     <lr-duration-input name="paid" label="Paid time" hint="Hours and minutes" value="475" required></lr-duration-input>

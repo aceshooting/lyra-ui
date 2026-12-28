@@ -343,6 +343,87 @@ describe('<lr-tree-select> interactions', () => {
     expect(el.value).to.equal('ops-fin');
   });
 
+  for (const { name, children, expected } of [
+    {
+      name: 'valid siblings around a malformed child',
+      children: [{ id: 'a', label: 'A' }, { id: 'existing' }, { id: 'b', label: 'B' }],
+      expected: ['a', 'b'],
+    },
+    { name: 'only malformed children', children: [null, { label: 'No ID' }], expected: [] },
+    {
+      name: 'another ID sharing an existing value',
+      children: [{ id: 'alias', label: 'Alias', value: 'shared' }],
+      expected: ['alias'],
+    },
+  ]) {
+    it(`finishes a lazy load with ${name}`, async () => {
+      const el = await fixture<LyraTreeSelect>(html`
+        <lr-tree-select label="Catalog" .nodes=${[
+          { id: 'existing', label: 'Existing', value: 'shared' },
+          { id: 'lazy', label: 'Lazy', hasChildren: true },
+        ]}></lr-tree-select>
+      `);
+      el.loadChildren = async () => children as unknown as readonly LyraTreeSelectNode[];
+      await el.show();
+      const root = el.shadowRoot!;
+      let expanded = 0;
+      el.addEventListener('lr-expand', () => { expanded += 1; });
+      root.querySelector<HTMLElement>('[data-node-id="lazy"] [part="toggle"]')!.click();
+      await waitUntil(() => expanded > 0 || !!root.querySelector('[part="retry-button"]'));
+      await el.updateComplete;
+      expect(expanded).to.equal(1);
+      expect(root.querySelector('[part="load-error"]') === null).to.equal(true);
+      expect(el.nodes[0]?.value).to.equal('shared');
+      expect(el.nodes[1]?.children?.map(child => child.id) ?? []).to.deep.equal(expected);
+      expect(!!el.nodes[1]?.hasChildren).to.equal(expected.length > 0);
+      expect(!!root.querySelector('[data-node-id="lazy"] [part="toggle"]')).to.equal(expected.length > 0);
+      for (const id of expected) expect(!!root.querySelector(`[data-node-id="${id}"]`)).to.equal(true);
+    });
+  }
+
+  for (const limit of ['count', 'depth', 'duplicate ID']) {
+    it(`rejects a lazy branch exceeding the combined tree's ${limit} constraint and accepts an empty retry`, async () => {
+      const existing = { id: 'existing', label: 'Existing', children: Array.from(
+        { length: limit === 'count' ? 9998 : 0 }, (_, i) => ({ id: String(i), label: String(i) })) };
+      let child: LyraTreeSelectNode = { id: limit === 'duplicate ID' ? 'existing' : 'child', label: 'Child' };
+      if (limit === 'depth') {
+        for (let i = 0; i < 32; i++) child = { id: String(i), label: String(i), children: [child] };
+      }
+      const el = await fixture<LyraTreeSelect>(html`
+        <lr-tree-select label="Catalog" .nodes=${[{ id: 'lazy', label: 'Lazy', hasChildren: true }, existing]}></lr-tree-select>
+      `);
+      let calls = 0;
+      el.loadChildren = async () => ++calls === 1 ? [child] : [];
+      await el.show();
+      const before = el.nodes;
+      el.shadowRoot!.querySelector<HTMLElement>('[data-node-id="lazy"] [part="toggle"]')!.click();
+      await waitUntil(() => !!el.shadowRoot!.querySelector('[part="retry-button"]'));
+      expect(el.nodes === before).to.equal(true);
+      el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!.click();
+      await waitUntil(() => !el.nodes[0]?.hasChildren);
+      expect(calls).to.equal(2);
+      expect(el.nodes[1]?.id).to.equal('existing');
+    });
+  }
+
+  it('keeps a busy branch alive when its loader is rebound unchanged', async () => {
+    const el = await fixture<LyraTreeSelect>(html`
+      <lr-tree-select label="Catalog" .nodes=${[{ id: 'lazy', label: 'Lazy', hasChildren: true }]}></lr-tree-select>
+    `);
+    let resolve!: (children: readonly LyraTreeSelectNode[]) => void;
+    const loader = () => new Promise<readonly LyraTreeSelectNode[]>(done => { resolve = done; });
+    el.loadChildren = loader;
+    await el.show();
+    const row = () => el.shadowRoot!.querySelector<HTMLElement>('[data-node-id="lazy"]')!;
+    row().querySelector<HTMLElement>('[part="toggle"]')!.click();
+    await el.updateComplete;
+    expect(row().getAttribute('aria-busy')).to.equal('true');
+    el.loadChildren = loader;
+    resolve([{ id: 'leaf', label: 'Leaf' }]);
+    await waitUntil(() => !!el.shadowRoot!.querySelector('[data-node-id="leaf"]'));
+    expect(row().getAttribute('aria-busy')).not.to.equal('true');
+  });
+
   it('handles async loadChildren with loading state, error fallback + retry, and stale-response guard', async () => {
     const lazyNodes: LyraTreeSelectNode[] = [
       { id: 'na', label: 'North America', hasChildren: true },
@@ -517,7 +598,7 @@ describe('tree select keyboard and loading edges', () => {
     const loader = new TreeSelectLazyLoader();
     const node = normalizeTreeSelectNodes([{ id: 'a', label: 'A', hasChildren: true }]).roots[0]!;
     let starts = 0;
-    const hooks = { isConnected: () => true, onStart: () => { starts += 1; }, onSuccess: () => {}, onError: () => {} };
+    const hooks = { roots: () => [node.snapshot], isConnected: () => true, onStart: () => { starts += 1; }, onSuccess: () => {}, onError: () => {} };
     const first = loader.load(node, async () => [], hooks);
     await loader.load(node, async () => [], hooks);
     await first;

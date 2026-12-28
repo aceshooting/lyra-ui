@@ -1,5 +1,5 @@
 export type {} from '../../overlays/empty/empty.class.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   frameConverter,
   requiredSizeConverter,
@@ -43,8 +43,8 @@ export interface ResearchStep {
 
 const MAX_RENDERED_STEPS = 100;
 const STATUSES: readonly ResearchStepStatus[] = ['pending', 'running', 'completed', 'failed', 'incomplete'];
-/** The rows to render when there are more than `limit`: running and failed steps always stay, the
- *  newest remaining steps fill the rest, and the original order is preserved. */
+/** The rows to render when there are more than `limit`: the newest running and failed steps come first,
+ *  the newest remaining steps fill the rest, and the original order is preserved. */
 function windowSteps<T extends { status: string }>(steps: readonly T[], limit: number): readonly T[] {
   if (steps.length <= limit) return steps;
   const keep = new Set<number>();
@@ -126,7 +126,7 @@ export class LyraResearchProgress extends LyraElement {
   /** Ordered host-owned steps. Reassign a new array after changes; the component never mutates it. */
   @property({ attribute: false }) steps: readonly ResearchStep[] = [];
   /** Accessible group name and visible heading. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens `[part="base"]` padding; `m` (the default) and larger keep the full padding.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
@@ -145,7 +145,7 @@ export class LyraResearchProgress extends LyraElement {
 
   private getStepView(): NonNullable<LyraResearchProgress['stepView']> {
     const source = this.steps;
-    if (this.stepView?.source === source) return this.stepView;
+    if (this.stepView && this.stepView.source === source) return this.stepView;
     const steps = this.normalizeSteps(source);
     const completed = steps.filter((step) => step.status === 'completed').length;
     return this.stepView = {

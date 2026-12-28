@@ -195,7 +195,15 @@ lane_visual() {
 }
 
 lane_workspace() {
-  pnpm --filter '!@aceshooting/lyra-ui' -r test
+  # These packages build before their own tests. The build above is shared with the lanes that run now, so
+  # test it as it is: a second build would delete files under their readers.
+  local name built=(lyra-3d lyra-docs lyra-gen lyra-live lyra-cdn) only=() rest=(--filter '!@aceshooting/lyra-ui')
+  for name in "${built[@]}"; do
+    only+=(--filter "@aceshooting/$name")
+    rest+=(--filter "!@aceshooting/$name")
+  done
+  pnpm "${rest[@]}" -r test
+  pnpm "${only[@]}" -r run test:built
 }
 
 # Browser pages this host affords: every core but two (scripts/local-parallelism.mjs), at two
@@ -259,7 +267,7 @@ engine_shard_lane() { # browser index
   local browser=$1 index=$2 base
   case "$browser" in
     firefox) base=18100 ;;
-    webkit) base=18140 ;;
+    webkit) base="$((18100 + (ENGINE_SHARDS > 40 ? ENGINE_SHARDS : 40)))" ;; # after the last Firefox port
     *) echo "unknown engine lane: $browser" >&2; return 2 ;;
   esac
   WTR_PORT="$((base + index))" \

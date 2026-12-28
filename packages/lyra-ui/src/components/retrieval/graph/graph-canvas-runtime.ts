@@ -27,6 +27,9 @@ import { type GraphScene, type SimNode, type SimLink, FOCUS_HALO_PADDING, NODE_L
 import type { GraphViewport } from './graph-viewport.js';
 import type { GraphActions } from './graph-actions.js';
 
+/** As the SVG style of `[part="link"][data-dangling]`. */
+const DANGLING_DASH: readonly number[] = [2, 2];
+
 /** Lazily loaded 2D canvas runtime: visible & picking canvases, offscreen viewport bitmap cache, and pointer gestures. */
 export class GraphCanvasRuntime {
   constructor(
@@ -269,6 +272,10 @@ export class GraphCanvasRuntime {
     }
     for (let i = 0; i < simLinks.length; i++)
       this.scene.writeLinkCoordinates(simLinks[i]!, scene.links[i]!);
+    // buildCanvasScene() appends the dangling stubs after the resolved links.
+    this.scene.danglingLinks.forEach((link, i) => {
+      this.scene.writeLinkCoordinates(link, scene.links[simLinks.length + i]!);
+    });
     for (let i = 0; i < this.#canvasLabelNodes.length; i++) {
       const node = this.#canvasLabelNodes[i]!;
       scene.nodeLabels[i]!.x = (node.x ?? 0) + this.scene.nodeRadius(node) + 2;
@@ -326,7 +333,7 @@ export class GraphCanvasRuntime {
         cs.getPropertyValue('--lr-graph-edge-color').trim() ||
         cs.getPropertyValue('--lr-color-border').trim();
       const linkKeys: string[] = new Array(simLinks.length);
-      const links = simLinks.map((l, index) => {
+      const links: CanvasScene['links'] = simLinks.map((l, index) => {
         const coords = this.scene.linkCoordinates(l);
         const own = sanitizeNodeColor(l.color);
         const key = this.scene.linkKey(l);
@@ -344,6 +351,10 @@ export class GraphCanvasRuntime {
           dimmed: hasDimmedLinks && dimmedLinks.has(key),
         };
       });
+      const stubColor = resolveColor(linkColorDefault);
+      for (const l of this.scene.danglingLinks) {
+        links.push({ ...this.scene.linkCoordinates(l), color: stubColor, width: 1.5, dash: DANGLING_DASH, dimmed: true });
+      }
       const edgeLabels =
         this.host.withEdgeLabels && this.viewport.canvasCamera.k >= this.scene.safeEdgeLabelMinZoom
           ? simLinks.flatMap((l) => {
@@ -776,6 +787,8 @@ export class GraphCanvasRuntime {
 
   private onCanvasPointerDown = (e: PointerEvent): void => {
     if (e.button !== 0) return; // primary button only, matching native `click`'s own semantics
+    // Another finger must not take over a node drag: the first one would never release its node.
+    if (this.canvasDragNode && this.canvasPointerId !== e.pointerId) return;
     this.canvasPointerDownAt = { x: e.clientX, y: e.clientY };
     this.#canvasPointerDownId = e.pointerId;
     if (this.host.layout !== 'force') return; // drag disabled in layered and preset modes, same as svg mode

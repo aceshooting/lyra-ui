@@ -1,4 +1,4 @@
-import { expect, fixtureCleanup, oneEvent } from '@open-wc/testing';
+import { aTimeout, expect, fixtureCleanup, oneEvent, waitUntil } from '@open-wc/testing';
 import { html, type ReactiveController, type TemplateResult } from 'lit';
 import { LyraElement, SEED_FIRST_RENDER_STATE } from './lyra-element.js';
 import { defineElement, tag } from './prefix.js';
@@ -515,29 +515,32 @@ it('skips re-scanning steady-state light DOM on subsequent host updates when no 
     option.textContent = `Item ${index}`;
     return option;
   });
-  const host = createHost(...items);
+  // The scan reads the value of a leading text directly from the node, so an own getter counts scans.
+  const lead = document.createTextNode('Lead');
+  const host = createHost(lead, ...items);
   await host.updateComplete;
   expect(host.slots.has()).to.equal(true);
   expect(host.slots.textless()).to.equal(false);
+  // The first question about the default slot makes the next update scan once more, to observe its text.
+  host.requestUpdate();
+  await host.updateComplete;
+  await aTimeout(0);
 
-  let siblingReads = 0;
-  const target = items[0]!;
-  const protoDescriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'nextSibling')!;
-  Object.defineProperty(target, 'nextSibling', {
+  let scans = 0;
+  Object.defineProperty(lead, 'nodeValue', {
     configurable: true,
     get() {
-      siblingReads += 1;
-      return protoDescriptor.get!.call(this);
+      scans += 1;
+      return 'Lead';
     },
   });
-  try {
-    host.requestUpdate();
-    await host.updateComplete;
-    await Promise.resolve();
-    expect(siblingReads, 'unchanged steady-state update should not rescan light DOM').to.equal(0);
-  } finally {
-    delete (target as unknown as Record<string, unknown>)['nextSibling'];
-  }
+  host.requestUpdate();
+  await host.updateComplete;
+  await aTimeout(0);
+  expect(scans, 'unchanged steady-state update should not rescan light DOM').to.equal(0);
+
+  host.append(document.createElement('span'));
+  await waitUntil(() => scans > 0, 'a new child is scanned');
 });
 
 class NamedOnlySlotPresenceFixture extends LyraElement {
@@ -637,3 +640,37 @@ it('reads slot attributes via safe DOM getters when a child shadows getAttribute
     host.remove();
   }
 });
+
+for (const forwarded of [false, true]) {
+  it(`follows ${forwarded ? 'forwarded' : 'bare'} text that turns blank and back in place, also after a move`, async () => {
+    const text = document.createTextNode(' ');
+    let host: SlotPresenceFixture;
+    if (forwarded) {
+      const outer = document.createElement('div');
+      outer.append(text);
+      host = document.createElement(fixtureTag) as SlotPresenceFixture;
+      host.append(document.createElement('slot'));
+      outer.attachShadow({ mode: 'open' }).append(host);
+      document.body.append(outer);
+    } else host = createHost(text);
+    try {
+      host.slots.has();
+      await host.updateComplete;
+      for (const moved of [false, true]) {
+        if (moved) {
+          const parent = host.parentNode!;
+          host.remove();
+          parent.append(host);
+          await host.updateComplete;
+        }
+        expect(host.slots.has()).to.equal(false);
+        text.data = 'F5';
+        await waitUntil(() => host.slots.has(), 'the text counts');
+        text.data = ' ';
+        await waitUntil(() => !host.slots.has(), 'blank text does not');
+      }
+    } finally {
+      (forwarded ? (host.getRootNode() as ShadowRoot).host : host).remove();
+    }
+  });
+}

@@ -186,6 +186,11 @@ export const styles = css`
     .point-marker {
       forced-color-adjust: none;
     }
+    [part='page-button']:disabled {
+      opacity: 1;
+      border-color: GrayText;
+      color: GrayText;
+    }
   }
   /* The selected row's tint and weight alone do not survive forced colors. */
   ${forcedColorsPart('[part="row"][aria-selected="true"]')}

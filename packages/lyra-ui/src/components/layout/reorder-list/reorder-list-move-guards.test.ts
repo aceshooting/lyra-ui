@@ -86,4 +86,46 @@ describe('lr-reorder-list move guards', () => {
     expect(requests).to.equal(0);
     expect(valuesOf(el)).to.deep.equal(['a', 'b', 'c']);
   });
+
+  for (const [name, locked, direction, expected] of [
+    ['a move down past a duplicate', false, 'down', ['b:B', 'a:First', 'a:Again']],
+    ['a move down past a duplicate and a locked row', true, 'down', ['b:B', 'l:Locked', 'a:First', 'a:Again']],
+    ['a move up past a duplicate and a locked row', true, 'up', ['b:B', 'l:Locked', 'a:First', 'a:Again']],
+  ] as const) {
+    it(`keeps the first row the owner of its value after ${name}`, async () => {
+      const el = await fixture<LyraReorderList>(html`<lr-reorder-list>
+        <lr-reorder-item value="a">First</lr-reorder-item><lr-reorder-item value="a">Again</lr-reorder-item>
+        ${locked ? html`<lr-reorder-item value="l" locked>Locked</lr-reorder-item>` : ''}
+        <lr-reorder-item value="b">B</lr-reorder-item></lr-reorder-list>`);
+      await Promise.all(itemsOf(el).map((item) => item.updateComplete));
+      const orders: (readonly string[])[] = [];
+      el.addEventListener('lr-reorder-request', (event) => orders.push(event.detail.order));
+      moveRequest(itemsOf(el).at(direction === 'down' ? 0 : -1)!, direction);
+      expect(itemsOf(el).map((item) => `${item.value}:${item.textContent}`)).to.deep.equal(expected);
+      expect(orders).to.deep.equal([locked ? ['b', 'l', 'a'] : ['b', 'a']]);
+    });
+  }
+
+  for (const controlled of [true, false]) {
+    for (const held of [true, false]) {
+      it(`drops a ${held ? 'held ' : ''}move when a listener sets controlled to ${!controlled}`, async () => {
+        const el = await renderList();
+        el.controlled = controlled;
+        await el.updateComplete;
+        el.addEventListener('lr-reorder-request', (event) => {
+          el.controlled = !controlled;
+          if (held) event.preventDefault();
+        }, { once: true });
+        moveRequest(itemsOf(el)[0]!, 'down');
+        el.finalizePendingMove();
+        await el.updateComplete;
+        expect(valuesOf(el)).to.deep.equal(['a', 'b', 'c']);
+        // The list is not left waiting: the next move works in the new mode.
+        let requests = 0;
+        el.addEventListener('lr-reorder-request', () => { requests += 1; });
+        moveRequest(itemsOf(el)[0]!, 'down');
+        expect(requests).to.equal(1);
+      });
+    }
+  }
 });

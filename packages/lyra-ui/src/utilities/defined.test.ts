@@ -16,6 +16,18 @@ describe('allDefined', () => {
     expect(resolved).to.equal(true);
   });
 
+  it('takes a form with fields named like node members for a root', async () => {
+    const form = await fixture<HTMLElement>(html`<form><input name="nodeType"><input name="match"></form>`);
+    await allDefined(form);
+    form.append(document.createElement('lr-qr-code'));
+    let resolved = false;
+    const pending = allDefined(form).then(() => { resolved = true; });
+    await Promise.resolve();
+    expect(resolved).to.equal(false);
+    customElements.define('lr-qr-code', class extends HTMLElement {});
+    await pending;
+  });
+
   it('does not wait for an SVG element with the name of a component', async () => {
     const root = await fixture<HTMLElement>(html`<div></div>`);
     root.append(document.createElementNS('http://www.w3.org/2000/svg', 'lr-never-an-element'), document.createElementNS('http://www.w3.org/2000/svg', 'lr-barcode-scanner'));

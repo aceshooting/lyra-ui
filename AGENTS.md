@@ -54,7 +54,7 @@ packages/lyra-ui/                 @aceshooting/lyra-ui, the library
                                   GENERATED; never edit, CI diffs them
 packages/lyra-flags/              optional <lr-flag> SVG companion (Noto Emoji, Public Domain)
 packages/lyra-docs/               public experimental editor companion; viewers stay in lyra-ui for now
-packages/lyra-gen/                catalog, generated-view and saved-dashboard companion (2.x stable; A2UI candidate experimental)
+packages/lyra-gen/                catalog, generated-view and saved-dashboard companion (3.x stable; A2UI candidate experimental)
 packages/lyra-live/               provider connectors, agent loop, <lr-live-chat>, server handler; no provider SDKs
 packages/lyra-map/                optional modular map renderer and shared module worker; generated from pinned source
 packages/lyra-3d/                 optional WebGL engines (three.js) behind opted-in 3D views; loaded lazily
@@ -277,7 +277,7 @@ Full rules: **[docs/agents/form-controls.md](docs/agents/form-controls.md)**.
 - `formResetCallback()` restores the default, clears dirty flags, re-syncs validity; never blanks;
   `setCustomValidity()` survives it.
 - `type="submit"|"reset"` needs `static formAssociated`, `attachInternals()`, and
-  `closest('form')?.requestSubmit()`/`.reset()`.
+  `requestFormSubmit()`/`resetForm()` on the owning form (`getForm()`).
 
 ## Optional peers and remote content — digest
 

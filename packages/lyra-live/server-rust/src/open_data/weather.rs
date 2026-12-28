@@ -10,8 +10,8 @@ use super::Net;
 use super::fetch::OpenDataError;
 use super::shape::{
     child, date_arg, elements, encode_uri_component, finite, int, is_place, is_valid_calendar_date,
-    iso_day, js_number, js_number_text, js_trim, label, one_of, opt_num, parse_day, pick, record,
-    round, round_to, sample_indices, string_list,
+    iso_day, js_number_text, js_trim, label, one_of, opt_num, parse_day, pick, record, round,
+    round_to, sample_indices, string_list,
 };
 use crate::types::Json;
 
@@ -61,27 +61,36 @@ async fn geocode(query: &str, net: &Net) -> Result<Place, OpenDataError> {
         .filter(|part| !part.is_empty())
         .collect();
     let name = parts.first().copied().unwrap_or(query);
-    let qualifier = parts.get(1..).unwrap_or_default().join(" ").to_lowercase();
+    let qualifiers: Vec<String> = parts
+        .iter()
+        .skip(1)
+        .map(|part| match part.to_lowercase().as_str() {
+            // Common short names that are not the country code.
+            "uk" => "gb".to_owned(),
+            "usa" => "us".to_owned(),
+            other => other.to_owned(),
+        })
+        .collect();
     let url = format!(
         "https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name={}",
         encode_uri_component(name)
     );
     let body = net.get_json(&url).await?;
     let results = elements(child(Some(&body)).get("results"));
-    let qualified = |result: &&Json| {
-        let fields = child(Some(*result));
-        ["country", "country_code", "admin1"].iter().any(|key| {
-            fields
-                .get(*key)
-                .and_then(Json::as_str)
-                .is_some_and(|field| field.to_lowercase().starts_with(&qualifier))
+    // Every qualifier has to fit, in full or else as a beginning; without one the first place counts.
+    let fitting = |fits: fn(&str, &str) -> bool| {
+        results.iter().find(|result| {
+            let fields = child(Some(*result));
+            qualifiers.iter().all(|qualifier| {
+                ["country", "country_code", "admin1"].iter().any(|key| {
+                    let field = fields.get(*key).and_then(Json::as_str);
+                    field.is_some_and(|field| fits(&field.to_lowercase(), qualifier))
+                })
+            })
         })
     };
-    let found = if qualifier.is_empty() {
-        results.first()
-    } else {
-        results.iter().find(qualified).or_else(|| results.first())
-    };
+    let found = fitting(|field, qualifier| field == qualifier)
+        .or_else(|| fitting(|field, qualifier| field.starts_with(qualifier)));
     let fields = child(found);
     let (Some(latitude), Some(longitude)) = (
         fields.get("latitude").and_then(Json::as_f64),
@@ -248,7 +257,7 @@ pub(crate) async fn forecast(input: &Json, net: &Net) -> Result<Json, OpenDataEr
             "current": {
                 "temperature": opt_num(round(current.get("temperature_2m"), 1)),
                 "wind": opt_num(round(current.get("wind_speed_10m"), 1)),
-                "condition": wmo(js_number(current.get("weather_code"))),
+                "condition": current.get("weather_code").and_then(Json::as_f64).and_then(wmo),
             },
             "daily": daily_series(child(body.get("daily")), 47),
         }))

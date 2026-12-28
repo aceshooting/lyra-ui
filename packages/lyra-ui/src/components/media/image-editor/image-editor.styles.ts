@@ -36,7 +36,7 @@ export const styles = css`
     min-inline-size: 0;
   }
   .comparison-stage > canvas { cursor: ew-resize; }
-  .comparison-stage > canvas:hover { outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong); }
+  :where(.comparison-stage) > canvas:hover { outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong); }
   label { gap: var(--lr-space-2xs); }
   .adjustment {
     display: grid;
@@ -73,6 +73,9 @@ export const styles = css`
   }
   button:where([aria-pressed='true']) { --_lr-image-editor-button-fill: var(--lr-color-brand-quiet); }
   button:where(:not(:disabled)) { cursor: pointer; }
+  button:where(:not(:disabled)):hover, select:where(:not(:disabled)):hover, input:where(:not(:disabled)):hover {
+    outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong);
+  }
   button:where(:not(:disabled)):active { background: ${activeFill('var(--_lr-image-editor-button-fill)')}; }
   /* Forced colours flatten the pressed fill into the resting button; the system selection pair
      keeps the pressed toggle distinguishable. A disabled pressed tool keeps the disabled colours,
@@ -89,9 +92,6 @@ export const styles = css`
     button:where(:not(:disabled, :focus-visible)):active {
       outline: var(--lr-border-width-medium) double Highlight;
     }
-  }
-  button:where(:not(:disabled)):hover, select:where(:not(:disabled)):hover, input:where(:not(:disabled)):hover {
-    outline: var(--lr-border-width-thin) solid var(--lr-color-border-strong);
   }
   button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible { ${focusRing} }
   .ranges { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -1,7 +1,8 @@
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
-import { activeFill, focusRing, focusRingInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInset, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { css } from 'lit';
+import { forcedColorsHoverOutline } from '../../../internal/forced-colors.styles.js';
 
 export const styles = css`
   :host {
@@ -43,6 +44,11 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border); border-radius: var(--lr-radius);
     max-inline-size: 100%;
   }
+  [part='source-navigator'] :where(select) { cursor: pointer; }
+  [part='source-navigator'] :where(input, select):where(:hover:not(:disabled)) {
+    background: ${hoverFill('var(--lr-color-surface)')};
+  }
+  ${forcedColorsHoverOutline("[part='source-navigator'] :is(input, select):not(:disabled)")}
   ${nativeSelectOption("[part='source-navigator'] select")}
   [part='source-navigator'] :where(input, select):where(:focus-visible) {
     ${focusRing}
@@ -305,7 +311,7 @@ export const styles = css`
     block-size: auto;
     padding: var(--lr-space-xs);
   }
-  .list-mode > :is([part='overlay-rail'], .limits) {
+  .list-mode > :is([part='overlay-rail'], .limits, .source-scene-status) {
     position: static;
     max-inline-size: 100%;
   }

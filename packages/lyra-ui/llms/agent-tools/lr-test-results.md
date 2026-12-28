@@ -62,8 +62,8 @@ run/source or lifecycle revocation cancels obsolete deferred completion announce
 
 Reassign even the same source, or call a keyless `requestUpdate()`, after revision/state changes.
 Named presentation updates reuse accepted data; source/lifecycle/locale changes revoke obsolete
-requests, controls and announcements. Source-only parts are `source-status`, `source-retry` and
-`source-pagination`; existing summary/filter/test/detail parts remain applicable. A failed page
+requests, controls and announcements. Source-only parts are `source-retry` and
+`source-pagination`; `source-status` also shows while a large assigned array is prepared; existing summary/filter/test/detail parts remain applicable. A failed page
 has a localized retry and light-DOM announcement. The following `suites` behavior describes the
 legacy route.
 
@@ -124,7 +124,8 @@ Each expand/collapse action's localized accessible name includes both suite and 
 repeated row controls remain distinguishable. The name is the constant `testResultsToggleTest`
 (`Details: {name}`) in both states while `aria-expanded` carries the state, and the visible label
 reads `details`; override the visible word and its contextual name together so the visible words
-stay inside the accessible name. Provider rows of one suite share a single named list.
+stay inside the accessible name. Neighboring provider rows of one suite share
+one named list; a suite whose rows are interleaved with others gets one list per run of rows.
 
 Passed, failed, and skipped rows use language-neutral decorative marks (`✓`, `×`, and `–`); the
 adjacent localized status word carries the meaning. Running rows use the decorative spinner.
@@ -140,7 +141,8 @@ and retries on the next update.
 `data-status`), `test-status`, `test-name`, `test-duration`, `test-expand-toggle`, `failure`
 (hidden while collapsed), `failure-message`, `limit`, `input-error` (rejected legacy snapshot), and `empty`.
 
-With `dataSource` set, additional CSS parts are `source-status` (provider loading or failure text), `source-retry` (retry
+`source-status` is the loading or failure text, for a provider and for a large assigned array still
+being prepared. With `dataSource` set, additional CSS parts are `source-retry` (retry
 the current failed provider request), and `source-pagination` (provider page controls).
 
 **Themeable custom properties:** `--lr-test-results-filter-active-bg` (default

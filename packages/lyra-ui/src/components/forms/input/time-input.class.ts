@@ -64,6 +64,7 @@ import {
   isTimeInRange,
   normalizeTimeValue,
   parseTimeValue,
+  timeStepBaseMilliseconds,
   timeValueFromMilliseconds,
   wrapTimeMilliseconds,
   type TimeHourFormat,
@@ -591,6 +592,17 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.requestUpdate();
   }
 
+  override get defaultValue(): string {
+    return super.defaultValue;
+  }
+
+  override set defaultValue(next: string | null) {
+    const previous = this.stepBase;
+    super.defaultValue = next;
+    // The form reads stored validity directly, even when a dirty value skips the reset write.
+    if (previous !== this.stepBase) this.updateValidity();
+  }
+
   private get stepBase(): string | number {
     return this.stepOrigin ?? this.defaultValue;
   }
@@ -705,7 +717,9 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   private get includeSeconds(): boolean {
-    return this.numericStep < 60 || this.secondsVisible;
+    // A step of a day or more reaches only the grid base.
+    return this.secondsVisible || (this.step !== 'any' &&
+      ((this.numericStep < 86_400 && this.numericStep % 60 !== 0) || timeStepBaseMilliseconds(this.min, this.stepBase) % 60_000 !== 0));
   }
 
   /** One-entry memo: every segment, option and grid candidate reads the locale pattern. */

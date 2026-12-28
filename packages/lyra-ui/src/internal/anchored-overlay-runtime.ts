@@ -179,6 +179,7 @@ export function deferredPlaceReady(
             }
             options.onPlaced?.(result);
           },
+          onFailed: fail,
         });
         if (active) cleanup = next;
         else next();
@@ -230,6 +231,7 @@ export function deferredPlaceSession(
           if (settle) { release(); finish(true); }
           options.onPlaced?.(result);
         },
+        onFailed: () => finish(false),
       };
       const next = capability ? capability.call(runtime, anchor, popup, placementOptions) : runtime.place(anchor, popup, placementOptions);
       if (!active) { next(); return; }
@@ -288,7 +290,9 @@ export async function waitForDeferredPlacement(
   return true;
 }
 
+/** Whether the animation ends by itself: a loop, a paused one and one at rate 0 never do. */
 function finishes(animation: Animation): boolean {
+  if (animation.playState === 'paused' || animation.playbackRate === 0) return false;
   try {
     const end = animation.effect?.getComputedTiming().endTime;
     return end === undefined || Number.isFinite(Number(end));
@@ -310,7 +314,6 @@ export async function awaitPopupAnimations(
   if (host.ownerDocument !== ownerDocument || !isCurrent()) return false;
   const element = popup();
   const animations = (typeof element?.getAnimations === 'function' ? element.getAnimations({ subtree: true }) : undefined) ?? [];
-  // A looping animation (a spinner inside the popup) never finishes; only finite ones settle.
   await Promise.all(animations.filter(finishes).map(animation => animation.finished.catch(() => undefined)));
   return host.ownerDocument === ownerDocument && isCurrent();
 }

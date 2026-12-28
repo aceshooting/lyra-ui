@@ -42,12 +42,10 @@ import {
   DEFAULT_MATRIX_DATA,
   normalizeCellSizeClamp,
   bucketCountConverter,
-  type CalendarSpacingProperty,
-  CALENDAR_SPACING_PROPERTIES,
 } from './heatmap-config.js';
 import { legendStopsChanged } from './heatmap-model.js';
 import type { LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels, OwnedAnimationFrame, HeatmapScale, HeatmapData, MatrixCellPos, CalendarCellPos, CellPos, HeatmapAnnotation, HeatmapLegendStop, HeatmapSelectedCell, LyraHeatmapMatrixGeometryChangeDetail, LyraHeatmapCalendarGeometry, LyraHeatmapEventMap, LyraHeatmapExportFormat } from './heatmap-model.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { samePos, HeatmapCells } from './heatmap-cells.js';
 import { HeatmapLayout } from './heatmap-layout.js';
 import { HeatmapPainter } from './heatmap-painter.js';
@@ -502,7 +500,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   /** Legend caption. Unset uses the localized default; every supplied string is literal. */
-  @property({ attribute: 'value-label' }) valueLabel?: string;
+  @property({ attribute: 'value-label', converter: optionalStringConverter }) valueLabel?: string;
   /** Hides `[part="legend"]` and its `legend` slot from the DOM while keeping cells, tooltips, and accessible summaries intact. */
   @property({ type: Boolean, attribute: 'without-legend', reflect: true }) withoutLegend = false;
   /** Omits the visible legend caption while retaining the value label in the accessible summary. */
@@ -526,13 +524,14 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   @state() private axisFocus = { row: 0, col: 0 };
   /** Color scaling: `'linear'` (default) or `'sqrt'` square-root compression in both modes. */
   @property({ converter: declaredDefaultConverter('linear') }) scale: HeatmapScale = 'linear';
-  /** Trailing horizontal gap in CSS px (default 1 in matrix mode; opt-in override of the 2px default in calendar mode). */
-  // A blank or removed attribute is `null`: unset, so calendar mode keeps its own spacing.
-  @property({ converter: blankNumberConverter(null), attribute: 'cell-gap-x' }) cellGapX = 1;
-  /** Trailing vertical gap in CSS px (default 1 in matrix mode; opt-in override of the 2px default in calendar mode). */
-  @property({ converter: blankNumberConverter(null), attribute: 'cell-gap-y' }) cellGapY = 1;
-  /** Painted cell corner radius in CSS px, clamped to half the smaller painted side. */
-  @property({ converter: blankNumberConverter(null), attribute: 'cell-radius' }) cellRadius = 0;
+  /** Trailing horizontal gap in CSS px. Unset, matrix mode uses 1 and calendar mode 2; read the painted gap
+   *  from `calendarGeometry`. */
+  @property({ converter: blankNumberConverter(undefined), attribute: 'cell-gap-x' }) cellGapX?: number | undefined;
+  /** Trailing vertical gap in CSS px. Unset, matrix mode uses 1 and calendar mode 2; read the painted gap
+   *  from `calendarGeometry`. */
+  @property({ converter: blankNumberConverter(undefined), attribute: 'cell-gap-y' }) cellGapY?: number | undefined;
+  /** Painted cell corner radius in CSS px, clamped to half the smaller painted side. Unset paints square corners. */
+  @property({ converter: blankNumberConverter(undefined), attribute: 'cell-radius' }) cellRadius?: number | undefined;
   /** Paint every Nth matrix column label starting at column 0 (integer >= 1). */
   @property({ converter: blankNumberConverter(1), attribute: 'col-label-interval' }) colLabelInterval = 1;
 
@@ -613,12 +612,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Controlled selection list in `multiple` mode (up to 10,000 entries, clone-owned). */
   @property({ attribute: false }) selectedCells: readonly HeatmapSelectedCell[] = [];
 
-  /** Proposes toggling all interactive cells in one row (calendar: weekday row 0..6). No-op outside `multiple` mode. */
+  /** Proposes toggling all interactive cells in one row (calendar: weekday row 0..6). No-op outside `multiple` mode and with a `matrixSource`. */
   toggleRowSelection(row: number): void {
     this.selection.toggleAxis(row, true);
   }
 
-  /** Proposes toggling all interactive cells in one column (calendar: zero-based week column). No-op outside `multiple` mode. */
+  /** Proposes toggling all interactive cells in one column (calendar: zero-based week column). No-op outside `multiple` mode and with a `matrixSource`. */
   toggleColumnSelection(col: number): void {
     this.selection.toggleAxis(col, false);
   }
@@ -664,9 +663,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const host = this;
     this.layout = new HeatmapLayout(this, this.cells, {
       fit: size => this.clampFitCellSize(size),
-      spacing: name => this.explicitCalendarSpacing(name),
-      customShape: () => finiteNumber(this.cellGapX, 1) !== 1 || finiteNumber(this.cellGapY, 1) !== 1 ||
-        finiteRange(this.cellRadius, 0, 0) > 0,
+      spacing: name => this[name] ?? undefined,
+      customShape: () => finiteNumber(this.cellGapX ?? 1, 1) !== 1 || finiteNumber(this.cellGapY ?? 1, 1) !== 1 ||
+        finiteRange(this.cellRadius ?? 0, 0, 0) > 0,
     });
     this.selection = new HeatmapSelection(this, this.cells, this.layout, {
       get canvas() { return host.canvas; },
@@ -708,15 +707,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     new ThemeWatcher(this, () => {
       if (this.painter.themeChanged()) this.scheduleDraw();
     });
-    // Arm after field initialization so Lit's default spacing assignments leave calendar spacing
-    // untouched.
-    this.calendarSpacingTrackingArmed = true;
   }
-
-  /** With useDefineForClassFields off, this stays undefined until the constructor arms it. */
-  private calendarSpacingTrackingArmed?: boolean;
-  /** Lit replays pre-upgrade properties through the same setters as later assignments. */
-  private explicitCalendarSpacingProperties?: Set<PropertyKey>;
 
   override requestUpdate(
     name?: PropertyKey,
@@ -725,16 +716,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   ): void {
     // Recording our own semantics as presentation changes would prevent selection-only repaint.
     if (name === LYRA_CONTEXT_UPDATE && this.syncingGeneratedSemantics) return;
-    // Only the setter distinguishes explicit assignments from first-update defaults.
-    if (this.calendarSpacingTrackingArmed && name !== undefined && CALENDAR_SPACING_PROPERTIES.has(name)) {
-      const explicit = (this.explicitCalendarSpacingProperties ??= new Set());
-      // An explicit 1px gap replaces the calendar's 2px gap even though 1px is the property
-      // default.
-      if (!explicit.has(name)) {
-        explicit.add(name);
-        options = { ...options, hasChanged: () => true };
-      }
-    }
     if (name === undefined) {
       this.sourceBindingGeneration = (this.sourceBindingGeneration ?? 0) + 1;
       this.matrixController?.invalidate();
@@ -743,12 +724,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     super.requestUpdate(name, oldValue, options);
   }
 
-  /** Unset or cleared properties, including removed attributes, restore calendar spacing. */
-  private explicitCalendarSpacing(name: CalendarSpacingProperty): number | undefined {
-    if (!this.explicitCalendarSpacingProperties?.has(name)) return undefined;
-    const value = this[name] as number | null | undefined;
-    return value == null ? undefined : value;
-  }
   /** Dirty-cell repaint requires a completed canvas pass. */
   private canvasHasContent = false;
   private canvasVisible = true;

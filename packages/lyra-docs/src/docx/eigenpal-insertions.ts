@@ -5,6 +5,7 @@ type Surface = NonNullable<DocxEditorInstance['surface']>;
 type State = ReturnType<Surface['state']>;
 type Position = State['selection']['anchor'];
 type Part = ReturnType<Surface['session']['part']>;
+type Element = Part['root'];
 
 /** Where content goes, with the text that its offsets count in. */
 interface Place {
@@ -14,6 +15,8 @@ interface Place {
   readonly cells: State['cellSelection'];
   readonly anchorText: string | null;
   readonly headText: string | null;
+  /** The selected paragraphs, and the selected cells, in the order of the document; empty within one paragraph. */
+  readonly content: readonly Element[];
 }
 interface Insertion { place: Place | null }
 
@@ -45,14 +48,39 @@ const samePosition = (a: Position, b: Position): boolean => a.paragraphId === b.
 const samePlace = (a: Place, b: Place): boolean => samePosition(a.anchor, b.anchor) && samePosition(a.head, b.head) &&
   JSON.stringify([a.scope, a.cells]) === JSON.stringify([b.scope, b.cells]);
 
-/** The offset in `after` of a position in `before`. A position inside replaced text moves to its start. */
-function movedOffset(before: string, after: string, offset: number): number {
+/** An edit makes new objects of the elements that it changes, and only of those. */
+function contentOf(part: Part, anchorId: string, headId: string, cells: State['cellSelection']): Element[] {
+  const found: Element[] = [];
+  if (anchorId === headId && !cells) return found;
+  let ends = 0;
+  const visit = (element: Element): void => {
+    const end = element.id === anchorId || element.id === headId;
+    if (end) ends += anchorId === headId ? 2 : 1;
+    if (end || (ends === 1 && element.kind === 'paragraph') || cells?.cellIds.includes(element.id)) found.push(element);
+    for (const child of element.children) if (child.kind !== 'textValue') visit(child);
+  };
+  visit(part.root);
+  return found;
+}
+
+/** Both ends of a selection in the order of the document. */
+const endsOf = ({ anchor, head, content }: Place): [Position, Position] =>
+  (anchor.paragraphId === head.paragraphId ? head.offset < anchor.offset
+    : content.find(({ id }) => id === anchor.paragraphId || id === head.paragraphId)?.id === head.paragraphId) ? [head, anchor] : [anchor, head];
+
+/**
+ * The offset in `after` of a position in `before`. A position inside replaced text moves to its start. An edit leaves
+ * the caret at its end, which tells where it was among equal characters; a caret that does not fit the edit is ignored.
+ */
+function movedOffset(before: string, after: string, offset: number, caret: number | null): number {
   const shared = Math.min(before.length, after.length);
-  let start = 0;
+  let start = 0, end = 0;
   while (start < shared && before[start] === after[start]) start++;
+  while (end < shared && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+  const tail = caret === null ? -1 : after.length - caret;
+  if (tail >= 0 && tail <= end && shared - tail <= start) [start, end] = [shared - tail, tail];
+  else end = Math.min(end, shared - start);
   if (offset <= start) return offset;
-  let end = 0;
-  while (end < shared - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
   return offset >= before.length - end ? offset + after.length - before.length : start;
 }
 
@@ -68,28 +96,32 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
     try { return host.paragraphText?.(surface.session.part(), paragraphId) ?? null; }
     catch { return null; }
   };
+  const placeAt = (surface: Surface, scope: Place['scope'], anchor: Position, head: Position, cells: Place['cells']): Place =>
+    ({ scope, anchor: { ...anchor }, head: { ...head }, cells, anchorText: textOf(surface, anchor.paragraphId),
+      headText: textOf(surface, head.paragraphId), content: contentOf(surface.session.part(), anchor.paragraphId, head.paragraphId, cells) });
   const read = (surface: Surface): Place => {
-    const { selection: { anchor, head }, cellSelection: cells } = surface.state();
-    return { scope: surface.activeScope(), anchor: { ...anchor }, head: { ...head }, cells,
-      anchorText: textOf(surface, anchor.paragraphId), headText: textOf(surface, head.paragraphId) };
+    const { selection: { anchor, head }, cellSelection } = surface.state();
+    return placeAt(surface, surface.activeScope(), anchor, head, cellSelection);
   };
   /** The place after an edit, or null when its paragraphs are gone. */
   const followed = (surface: Surface, place: Place): Place | null => {
     if (JSON.stringify(surface.activeScope()) !== JSON.stringify(place.scope)) return place;
     const { anchor, head } = place, anchorText = textOf(surface, anchor.paragraphId), headText = textOf(surface, head.paragraphId);
-    if (anchorText === place.anchorText && headText === place.headText) return place;
+    const content = contentOf(surface.session.part(), anchor.paragraphId, head.paragraphId, place.cells);
+    if (anchorText === place.anchorText && headText === place.headText && content.length === place.content.length &&
+        content.every((element, index) => element === place.content[index])) return place;
+    const { selection } = surface.state(), typed = samePosition(selection.anchor, selection.head) ? selection.head : null;
     const moved = (position: Position, before: string | null, after: string | null): Position | null =>
-      after === null ? null : { ...position, offset: before === null ? Math.min(position.offset, after.length) : movedOffset(before, after, position.offset) };
+      after === null ? null : { ...position, offset: before === null ? Math.min(position.offset, after.length)
+        : movedOffset(before, after, position.offset, typed?.paragraphId === position.paragraphId ? typed.offset : null) };
     const from = moved(anchor, place.anchorText, anchorText), to = moved(head, place.headText, headText);
-    const at = from ?? to;
-    if (!at) return null;
+    const caret = (endsOf(place)[0] === head ? to : from) ?? from ?? to;
+    if (!caret) return null;
     // Selected text is replaced only while it is still the text that was selected.
     const kept = from && to && anchor.paragraphId === head.paragraphId && place.anchorText !== null && anchorText !== null &&
       place.anchorText.slice(Math.min(anchor.offset, head.offset), Math.max(anchor.offset, head.offset)) ===
         anchorText.slice(Math.min(from.offset, to.offset), Math.max(from.offset, to.offset));
-    const caret = from && to && anchor.paragraphId === head.paragraphId && to.offset < from.offset ? to : at;
-    return { ...place, anchor: kept ? from : caret, head: kept ? to : caret, cells: null, anchorText: kept || caret === from ? anchorText : headText,
-      headText: kept || caret === to || anchor.paragraphId === head.paragraphId ? headText : anchorText };
+    return placeAt(surface, place.scope, kept ? from : caret, kept ? to : caret, null);
   };
   const select = (surface: Surface, place: Place): void => {
     if (JSON.stringify(surface.activeScope()) !== JSON.stringify(place.scope)) surface.setActiveScope(place.scope);
@@ -115,7 +147,9 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
       const surface = host.surface();
       if (!surface) return;
       surface.flushPendingInput();
-      const here = read(surface), place = item.place ?? here, elsewhere = !samePlace(here, place);
+      const here = read(surface), [caret] = endsOf(here);
+      // Without its own place, content goes to the caret, and never replaces what is selected now.
+      const place = item.place ?? placeAt(surface, here.scope, caret, caret, null), elsewhere = !samePlace(here, place);
       const revision = surface.session.packageRevision();
       inserting = true;
       let landed: boolean, stopped: Place;
@@ -139,15 +173,13 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
 
   /** A place that was read before content went in at `target`, ending at `stopped`. */
   const after = (surface: Surface, place: Place, target: Place, stopped: Place): Place => {
-    const single = target.anchor.paragraphId === target.head.paragraphId;
-    const [start, end] = single && target.head.offset < target.anchor.offset ? [target.head, target.anchor] : [target.anchor, target.head];
+    const [start, end] = endsOf(target);
     const moved = (position: Position): Position => {
       if (position.paragraphId === end.paragraphId && position.offset >= end.offset)
         return { ...stopped.head, offset: stopped.head.offset + position.offset - end.offset };
       return position.paragraphId === start.paragraphId && position.offset >= start.offset ? stopped.head : position;
     };
-    const anchor = moved(place.anchor), head = moved(place.head);
-    return { ...place, anchor, head, anchorText: textOf(surface, anchor.paragraphId), headText: textOf(surface, head.paragraphId) };
+    return placeAt(surface, place.scope, moved(place.anchor), moved(place.head), place.cells);
   };
   const shift = (surface: Surface, item: Insertion, target: Place, stopped: Place): void => {
     for (const other of waiting) if (other !== item && other.place)

@@ -214,6 +214,16 @@ export class EditorMarkupInteraction {
     if (event.pointerId === this.pointer?.id) this.discard();
   };
 
+  /** Commits the shape a first Enter started, as the second Enter does. */
+  finishKeyboardShape(): void {
+    const options = this.options;
+    if (!options || !this.keyboardStart) return;
+    const draft = this.shape(this.keyboardStart, this.markerSource());
+    this.keyboardStart = undefined;
+    options.onDraft(undefined);
+    if (this.valid(draft)) options.onCommit(draft);
+  }
+
   private readonly key = (event: KeyboardEvent) => {
     const options = this.options;
     if (!options || isHandledOrComposingKey(event)) return;
@@ -241,10 +251,7 @@ export class EditorMarkupInteraction {
         options.onDraft(this.shape(point, point));
         return;
       }
-      const draft = this.shape(this.keyboardStart, point);
-      this.keyboardStart = undefined;
-      options.onDraft(undefined);
-      if (this.valid(draft)) options.onCommit(draft);
+      this.finishKeyboardShape();
       return;
     }
     const step = event.shiftKey ? 0.1 : 0.01;

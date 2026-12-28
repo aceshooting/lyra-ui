@@ -38,6 +38,12 @@ describe('lr-data-grid row identity', () => {
     await tree.updateComplete;
     expect(names(tree)).to.deep.equal(['Item 1', 'Item 11', 'Renamed']);
 
+    let written = 0;
+    tree.columns = [{ field: 'name', label: 'Name', valueSetter: (row, value) => { written += 1; return { ...row, name: String(value) }; } }];
+    await tree.updateComplete;
+    expect(tree.updateCells([{ rowKey: 11, columnId: 'name', value: 'Lost' }]), 'a nested row is not in data').to.equal(0);
+    expect(written).to.equal(0);
+
     const grouped = await dataGrid<Item>(html`<lr-data-grid label="Groups" row-key="id" .groupBy=${['size']} .columns=${columns}
       .data=${[item(1), item(2, { size: 'b' })]}></lr-data-grid>`);
     await waitUntil(() => names(grouped).length === 2 || root(grouped).querySelector('[part~="group-row"]') !== null, 'no groups');
@@ -122,4 +128,83 @@ describe('lr-data-grid window changes', () => {
     await scroll(0, 0);
     expect(root(grid).querySelector('[role="gridcell"][tabindex="0"]')?.getAttribute('data-column-id')).to.equal('c0');
   });
+});
+
+describe('lr-data-grid pending cell patches', () => {
+  interface Coded extends Item { code: string }
+  const coded = (): Coded[] => [{ ...item(1), code: 'x' }, { ...item(2), code: 'y' }, { ...item(3), code: 'z' }];
+  const patched = ['New', 'Item 2', 'Item 3'];
+  const mount = (data: Item[] = coded()) => dataGrid<Item>(html`<lr-data-grid label="Parts" row-key="id" .columns=${columns} .data=${data}></lr-data-grid>`);
+  const patch = (grid: LyraDataGrid<Item>, rowKey: number | string, value: string) => grid.updateCells([{ rowKey, columnId: 'name', value }]);
+
+  const cases: [string, (grid: LyraDataGrid<Item>) => void | Promise<void>][] = [
+    ['a read right after a new rowKey', (grid) => { grid.rowKey = 'code'; }],
+    ['an update with a new rowKey', async (grid) => { grid.rowKey = 'code'; await grid.updateComplete; }],
+    ['a refresh without a property', async (grid) => { grid.requestUpdate(); await grid.updateComplete; }],
+    ['a reconnect', async (grid) => { const parent = grid.parentElement!; grid.remove(); parent.append(grid); await grid.updateComplete; }],
+  ];
+  for (const [name, act] of cases) {
+    it(`keeps the patched row through ${name}`, async () => {
+      const grid = await mount();
+      expect(patch(grid, 1, 'New')).to.equal(1);
+      await act(grid);
+      expect(grid.data.map(row => row.name)).to.deep.equal(patched);
+      await grid.updateComplete;
+      expect(names(grid)).to.deep.equal(patched);
+    });
+  }
+
+  it('patches by the new keys right after rowKey changed', async () => {
+    const grid = await mount();
+    patch(grid, 1, 'New');
+    grid.rowKey = 'code';
+    expect(patch(grid, 'y', 'Second')).to.equal(1);
+    grid.selectedKeys = ['x'];
+    expect(grid.selectedRows.map(row => row.name)).to.deep.equal(['New']);
+    expect(grid.data.map(row => row.name)).to.deep.equal(['New', 'Second', 'Item 3']);
+  });
+
+  for (const sorted of [false, true]) {
+    it(`leaves a later row with the same key alone ${sorted ? 'while sorted by the patched column' : 'in place'}`, async () => {
+      const grid = await mount([item(1, { name: 'A' }), item(1, { name: 'B' })]);
+      if (sorted) { grid.sort = [{ id: 'name', desc: false }]; await grid.updateComplete; }
+      expect(patch(grid, 1, 'New')).to.equal(1);
+      expect(grid.data.map(row => row.name)).to.deep.equal(['New', 'B']);
+    });
+  }
+});
+
+describe('lr-data-grid group keys', () => {
+  const groups = async (data: { id: number; a: unknown; b: unknown }[], groupBy: string[]) => {
+    const grid = await dataGrid<{ id: number; a: unknown; b: unknown }>(html`<lr-data-grid label="Groups" row-key="id" .groupBy=${groupBy}
+      .columns=${[{ field: 'id' }, { field: 'a' }, { field: 'b' }]} .data=${data}></lr-data-grid>`);
+    await waitUntil(() => grid.shadowRoot!.querySelector('[part~="group-row"]') !== null, 'no groups');
+    grid.expandAllRows();
+    await grid.updateComplete;
+    const shown = (): string[] => [...grid.shadowRoot!.querySelectorAll('[role="gridcell"][data-column-id="id"]')].map(cell => cell.textContent!.trim());
+    return { grid, shown };
+  };
+  const pairs: [string, unknown, unknown, unknown, unknown][] = [
+    ['values that contain the separator', 'x:b:string:y', 'z', 'x', 'y:b:string:z'],
+    ['symbols with the same description', Symbol('s'), 'z', Symbol('s'), 'z'],
+  ];
+  for (const [name, a1, b1, a2, b2] of pairs) {
+    it(`separates ${name}`, async () => {
+      const { grid, shown } = await groups([{ id: 1, a: a1, b: b1 }, { id: 2, a: a2, b: b2 }], ['a', 'b']);
+      const keys = [...grid.expandedKeys];
+      expect(new Set(keys).size).to.equal(4);
+      expect(shown()).to.have.members(['1', '2']);
+      const inner = keys.find(key => String(key).includes(':b:string:'));
+      grid.expandedKeys = keys.filter(key => key !== inner);
+      await grid.updateComplete;
+      expect(shown().length, 'one inner group closes alone').to.equal(1);
+      const state = grid.getState();
+      const kept = shown();
+      grid.expandAllRows();
+      await grid.updateComplete;
+      grid.setState(state);
+      await grid.updateComplete;
+      expect(shown()).to.deep.equal(kept);
+    });
+  }
 });

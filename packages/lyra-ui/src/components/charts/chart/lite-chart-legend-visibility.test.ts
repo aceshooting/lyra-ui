@@ -136,3 +136,29 @@ it('renders timeComparison bands with data-encoding="band", dashed swatches, leg
   const medSwatch = cmp.shadowRoot!.querySelector('button[part~="legend-item"] [part="legend-swatch"]');
   expect(medSwatch?.getAttribute('data-dash')).to.equal('8 4');
 });
+
+it('totals the plotted points of a scatter series', async () => {
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="scatter" with-legend legend-display="value" style="width:400px"
+    .datasets=${[{ label: 'Runs', data: [], points: [{ x: 1, y: 4 }, { x: 2, y: 6 }] }]}></lr-lite-chart>`);
+  await waitUntil(() => !!el.shadowRoot!.querySelector('[part~="legend-item"]'));
+  expect(el.shadowRoot!.querySelector('[part~="legend-item"]')!.textContent!.trim()).to.equal('Runs10');
+});
+
+it('keeps the band of two visible series when a third is hidden, in the plot and in the legend', async () => {
+  const preparedData = {
+    kind: 'series' as const, revision: 'three', getPoint: () => null,
+    series: ['a', 'b', 'c'].map((id, y) => ({
+      id, label: id, counts: { sourceCount: 2, validCount: 2, invalidCount: 0 }, xDomain: { min: 0, max: 1000 }, yDomain: { min: y, max: y + 1 },
+      samples: [0, 1].map(i => ({ x: i * 1000, y: y + i, sourceIndex: i, breakBefore: i === 0 })),
+    })),
+  };
+  const bands = [['a', 'b'], ['a', 'c'], ['b', 'c']].map(([lower, upper]) => ({ lower: lower!, upper: upper!, label: `${lower}–${upper}`, legend: true }));
+  const el = await fixture<LyraLiteChart>(html`<lr-lite-chart type="line" time-axis="hour" with-legend style="width:400px"
+    .preparedData=${preparedData} .timeComparison=${{ bands }}></lr-lite-chart>`);
+  const shown = () => ['path[part="time-band"]', '[data-legend-band]'].map(selector =>
+    [...el.shadowRoot!.querySelectorAll(selector)].map(node => node.getAttribute('aria-label') ?? node.textContent!.trim()));
+  await waitUntil(() => shown()[0]!.length === 3);
+  el.hiddenDatasets = [0];
+  await el.updateComplete;
+  expect(shown()).to.deep.equal([['b–c'], ['b–c']]);
+});

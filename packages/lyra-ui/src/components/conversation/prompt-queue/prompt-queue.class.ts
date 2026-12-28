@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ref } from 'lit/directives/ref.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
@@ -187,7 +187,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
    *  `promptQueueLabel` message; an explicit empty string (`label=""` or `.label = ''`) suppresses
    *  that default, rendering no visible heading (`accessibleLabel` still overrides the region's
    *  own accessible name independently). */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Overrides the region's accessible name; wins over `label` and the localized default. Reads from the `aria-label` attribute. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Heading level of the visible label; `none` renders it as plain text. */
@@ -455,10 +455,15 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
   }
 
   private edit(item: CanonicalPromptQueueItem, value: string): void {
-    if (this.disabled || this.readonly) return;
-    this.drafts.set(item.id, { sourceValue: item.value, value });
+    if (!this.isConnected || this.disabled || this.readonly) return;
+    const items = this.effectiveItems;
+    const current = items.find(candidate => candidate.id === item.id);
+    // Consecutive input events may arrive before the accepted draft has rendered.
+    const draft = this.drafts.get(item.id);
+    if (!current || (current.value !== (draft?.sourceValue ?? item.value) && current.value !== draft?.value)) return;
+    this.drafts.set(item.id, { sourceValue: current.value, value });
     this.emitChange(
-      this.effectiveItems.map((candidate) => toPromptQueueItem(
+      items.map((candidate) => toPromptQueueItem(
         candidate,
         candidate.id === item.id ? value : candidate.value,
       )),
@@ -502,10 +507,9 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     const current = this.effectiveItems.find((candidate) => candidate.id === item.id);
     if (!current) return;
 
-    const value = renderedReadonly ? item.value : this.editableValue(item);
-    // A controlled write may have landed before this button's row rerenders. The visible
-    // draft is still applicable if the host kept its base value or accepted that draft.
-    if (current.value !== item.value && current.value !== value) return;
+    const draft = renderedReadonly ? undefined : this.drafts.get(item.id);
+    if (current.value !== (draft?.sourceValue ?? item.value) && current.value !== draft?.value) return;
+    const value = renderedReadonly ? item.value : this.editableValue(current);
     this.emit('lr-send-now', { item: toPromptQueueItem(current, value) });
   }
 
@@ -531,7 +535,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
             resize="auto"
             @lr-input=${(event: CustomEvent<{ value: string }>) => {
               event.stopPropagation();
-              if (this.disabled || this.readonly) return;
+              if (this.disabled || this.readonly || !(event.currentTarget as Element).isConnected) return;
               this.edit(item, event.detail.value);
             }}
           ></lr-textarea>`

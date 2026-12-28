@@ -1,7 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { assignedConsumerNodes, isSlotElement, slotContentKindOf, type SlotContentKind } from './slot-content.js';
-import { HostChildrenObserver } from './owned-observer.js';
-import { attributeOf } from './safe-dom-read.js';
+import { HostChildrenObserver, OwnedMutationObserver } from './owned-observer.js';
+import { attributeOf, firstChildOf, nextSiblingOf, nodeTypeOf, textContentOf } from './safe-dom-read.js';
 import { SEED_FIRST_RENDER_STATE, SLOT_PRESENCE_UNRESOLVED } from './lyra-element.js';
 import { requestContextUpdate } from './context-update.js';
 
@@ -26,10 +26,14 @@ type SlotPresenceHost = ReactiveControllerHost &
  * default slot is an option/item collection keep their specialized assigned-element handler for
  * identity, ordering, and mutation semantics. Conditional passthrough slots may opt into
  * light-DOM observation so new content is discovered before their internal slot is mounted.
+ * A text node that turns blank, or back, in place fires no `slotchange`: once a host has asked for its
+ * default slot, the bare text there is observed.
  */
 export class SlotPresenceController implements ReactiveController {
   readonly #presence = new Map<string, SlotContentKind>();
-  readonly #namedOnly: boolean;
+  readonly #namedOnlyOption: boolean | (() => boolean);
+  #readsDefault = false;
+  #textObserver?: OwnedMutationObserver;
   #listeningRoot?: EventTarget;
   #reconcileQueued = false;
   #connected = false;
@@ -43,9 +47,9 @@ export class SlotPresenceController implements ReactiveController {
 
   constructor(
     private readonly host: SlotPresenceHost,
-    options: { observeLightDom?: boolean; namedOnly?: boolean } = {},
+    options: { observeLightDom?: boolean; namedOnly?: boolean | (() => boolean) } = {},
   ) {
-    this.#namedOnly = Boolean(options.namedOnly);
+    this.#namedOnlyOption = options.namedOnly ?? false;
     host.addController(this);
     if (options.observeLightDom) {
       new HostChildrenObserver(host as ReactiveControllerHost & HTMLElement, {
@@ -59,8 +63,20 @@ export class SlotPresenceController implements ReactiveController {
     }
   }
 
+  get #namedOnly(): boolean {
+    return typeof this.#namedOnlyOption === 'function' ? this.#namedOnlyOption() : this.#namedOnlyOption;
+  }
+
+  /** The first question about the default slot queues the pass that observes its text. */
+  #noteRead(name: string): void {
+    if (name || this.#readsDefault) return;
+    this.#readsDefault = true;
+    this.#reconciled = false;
+  }
+
   /** Whether the named slot has real content. Omit `name` for the default slot. */
   has(name = ''): boolean {
+    this.#noteRead(name);
     return (this.#presence.get(name) ?? 0) > 0 ||
       (this.host[SLOT_PRESENCE_UNRESOLVED]?.() ?? false);
   }
@@ -75,6 +91,7 @@ export class SlotPresenceController implements ReactiveController {
    *  resolved the slot. Use it where absence renders fallback content, which must stay in the
    *  server markup rather than be hidden behind content that may not exist. */
   hasResolved(name = ''): boolean {
+    this.#noteRead(name);
     return (this.#presence.get(name) ?? 0) > 0;
   }
 
@@ -146,6 +163,7 @@ export class SlotPresenceController implements ReactiveController {
     this.#lastChildCount = -1;
     this.#lastFirstChild = null;
     this.#lastLastChild = null;
+    this.#textObserver?.clear();
     this.#stopListening();
   }
 
@@ -163,9 +181,20 @@ export class SlotPresenceController implements ReactiveController {
     }
     // Slot assignment can move one node between two names, so reseed every light-DOM group instead
     // of trusting only event.target.name.
+    this.#reread();
+  };
+
+  readonly #reread = (): void => {
     this.#dirty = true;
     this.#queueRenderedSlotReconciliation();
   };
+
+  #observeTexts(texts: readonly Node[]): void {
+    this.#textObserver?.clear();
+    if (texts.length === 0 || !this.#connected) return;
+    this.#textObserver ??= new OwnedMutationObserver(this.host, this.#reread);
+    for (const text of texts) this.#textObserver.observe(text, { characterData: true });
+  }
 
   #queueRenderedSlotReconciliation(): void {
     if (this.#reconcileQueued) return;
@@ -210,6 +239,7 @@ export class SlotPresenceController implements ReactiveController {
     // safe pre-hydration answer is false; a browser reconnect seeds the real light DOM later.
     if (typeof Node === 'undefined' || !('childNodes' in this.host)) return;
     if (this.#childless()) {
+      this.#observeTexts([]);
       for (const name of [...this.#presence.keys()]) this.#setPresence(name, 0, requestUpdate);
       this.#seeded = true;
       if (expandForwardingSlots || this.#namedOnly) this.#reconciled = true;
@@ -222,12 +252,13 @@ export class SlotPresenceController implements ReactiveController {
     }
 
     const kinds = new Map<string, SlotContentKind>();
+    const texts: Node[] = [];
     let sawForwardingSlot = false;
     let childCount = 0;
     const namedOnly = this.#namedOnly;
-    for (let node = this.host.firstChild; node; node = node.nextSibling) {
+    for (let node = this.host.firstChild; node; node = nextSiblingOf(node)) {
       childCount += 1;
-      const nodeType = node.nodeType;
+      const nodeType = nodeTypeOf(node);
       if (namedOnly ? nodeType !== 1 : nodeType !== 1 && nodeType !== 3) continue;
       const name = nodeType === 1 ? (attributeOf(node as Element, 'slot') ?? '') : '';
       if (namedOnly && !name) continue;
@@ -239,18 +270,23 @@ export class SlotPresenceController implements ReactiveController {
       if (nodeType === 1 && isSlotElement(node)) {
         sawForwardingSlot = true;
         if (expandForwardingSlots) {
-          const kind = slotContentKindOf(assignedConsumerNodes(node));
+          const assigned = assignedConsumerNodes(node);
+          if (this.#readsDefault && !name) texts.push(...assigned.filter((entry) => nodeTypeOf(entry) === 3));
+          const kind = slotContentKindOf(assigned);
           if (kind === 1 || (kind === 2 && current === 0)) kinds.set(name, kind);
           continue;
         }
       }
-      const text = nodeType === 3 ? node.nodeValue : node.firstChild !== null ? node.textContent : null;
+      if (nodeType === 3 && this.#readsDefault) texts.push(node);
+      const text = nodeType === 3 ? node.nodeValue : firstChildOf(node) !== null ? textContentOf(node) : null;
       if (text && /\S/.test(text)) {
         kinds.set(name, 1);
       } else if (nodeType === 1 && current === 0) {
         kinds.set(name, 2);
       }
     }
+
+    this.#observeTexts(texts);
 
     // Retain old names in the pass so removing the final node from a slot flips it back to false.
     for (const name of [...this.#presence.keys()]) {

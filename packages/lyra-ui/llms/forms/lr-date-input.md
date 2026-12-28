@@ -24,7 +24,7 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   including a raw attribute/property write outside this type, clamps to the `'outlined'` default
 - `appliedPreset: LyraDateRangePreset | undefined` (read-only) — the `presets` entry
   whose button produced the current `value`, or `undefined` when the value was picked on the
-  calendar, typed into the field, cleared, or reset. Read it inside your own `change`/`input`
+  calendar, typed into the field, cleared, reset, or replaced by other code. Read it inside your own `change`/`input`
   handler; it is updated before those events are relayed, so a handler observes the preset that
   caused the very commit it is handling, and it is `undefined` while the popover has never been
   opened. Mirrors the nested `lr-date-picker`'s identically-named property across this component's
@@ -150,7 +150,7 @@ element-valued `form` IDL.
 `show()`. The shared form contract additionally exposes `getForm()`, `checkValidity()`, and
 `reportValidity()`; Lyra's native wrapper also exposes `click()`. `show()` and `hide()` return promises that settle after their corresponding transition;
 they do nothing when already settled, and respect cancellation of their request event. `clear()`
-is a no-op while blank, disabled, or readonly; otherwise it emits `input`, then `change`, then
+is a no-op while blank, disabled, or readonly; otherwise it emits `input`, `lr-input`, `change`, `lr-change`, then
 `lr-clear`. The clear button runs the same sequence and then
 returns focus to the text field; `clear()` itself leaves focus where it is. Lyra also retains native-wrapper `select()`, `setSelectionRange()`, and `setRangeText()`.
 The nested calendar (`::part(date-picker)`) is rendered only while the popup is open or closing,
@@ -392,7 +392,7 @@ and `dateTimeFormat(locale, options)`.
   corresponding month/year/decade selection-view states, independently themeable from day cells.
 - `--lr-date-input-placeholder-color` — Placeholder text color. Default: `var(--lr-color-text-quiet)`.
 - `--lr-date-input-gap` — Gap between input-row children. Default: `var(--lr-space-xs)`.
-- `--lr-date-input-radius` — Input-row corner radius. Default: `var(--lr-radius)`.
+- `--lr-date-input-radius` — Input-row corner radius. Default: `var(--lr-form-control-radius)`.
 - `--lr-date-input-focus-border-color` — Focused row border color. Default: `var(--lr-color-brand)`.
 - `--lr-date-input-fill` — Resting input-row background. Default: `var(--lr-color-surface)`, or `var(--lr-color-surface-raised)` under the
   `filled`/`filled-outlined` treatments; a value set here wins over every treatment.

@@ -99,6 +99,11 @@ export const FRESHNESS_RANK: Record<LibraryDocumentFreshness, number> = {
 };
 export const MAX_LIBRARY_COLLECTION_ENTRIES = 10_000;
 export const MAX_TAG_FACETS = 500;
+
+/** Whether a provider still accepts these ids: their text shares one budget. */
+export function fitsSelectionText(ids: readonly string[]): boolean {
+  return ids.reduce((units, id) => units + id.length, 0) <= 2_000_000;
+}
 export const documentKey = (document: LibraryDocument): string => document.id;
 const INVALID_DOCUMENT_DATE = Symbol('invalid-document-date');
 export const FRESHNESS_TONE: Record<

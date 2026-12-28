@@ -210,6 +210,19 @@ describe('label', () => {
     expect(getComputedStyle(line).borderLeftWidth).to.not.equal('0px');
   });
 
+  it('follows its label after it was away while the label code loaded', async () => {
+    const el = await fixture<LyraDivider>(html`<lr-divider></lr-divider>`);
+    const box = el.parentElement!;
+    const internal = el as unknown as { labelRuntime?: unknown; labelRuntimeLoad?: Promise<void> };
+    el.textContent = 'One';
+    await waitUntil(() => el.withLabel);
+    el.remove();
+    internal.labelRuntime = undefined;
+    internal.labelRuntimeLoad = Promise.resolve();
+    box.append(el);
+    await waitUntil(() => internal.labelRuntime !== undefined, 'the label code runs');
+  });
+
   it('defers label runtime creation for unlabeled dividers until a label is slotted', async () => {
     const el = await fixture<LyraDivider>(html`<lr-divider></lr-divider>`);
     const internal = el as unknown as { labelRuntime?: unknown };

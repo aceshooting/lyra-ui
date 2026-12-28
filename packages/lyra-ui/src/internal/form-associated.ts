@@ -28,7 +28,7 @@ type Constructor<T> = new (...args: any[]) => T;
 
 /** Properties that decide the validity a form reads from the control without asking it. */
 const FORM_READ_CONSTRAINTS: ReadonlySet<string> = new Set([
-  'readonly', 'type', 'pattern', 'min', 'max', 'step', 'minlength', 'maxlength', 'length', 'format', 'match', 'timeZone', 'validators',
+  'readonly', 'type', 'pattern', 'min', 'max', 'step', 'minlength', 'maxlength', 'length', 'format', 'unit', 'match', 'timeZone', 'validators',
   'minTags', 'maxTags', 'maxEntries', 'keyPattern', 'allowDuplicates', 'valuePresent', 'nonRetaining',
   'disabledDates', 'disabledDaysOfWeek', 'isDateDisabled', 'minRange', 'maxRange', 'today',
 ]);

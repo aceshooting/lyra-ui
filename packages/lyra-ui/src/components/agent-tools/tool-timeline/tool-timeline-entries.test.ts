@@ -349,3 +349,24 @@ it('returns to an earlier entries list without losing or repeating rows', async 
   await el.updateComplete;
   expect(entriesEl(el).length).to.equal(1);
 });
+
+it('masks a field added to a shared path list before the record reached this timeline', async () => {
+  const redactedFields: string[] = [];
+  const record = makeEntry({ result: { amount: 42 }, redactedFields });
+  await fixture(html`<lr-tool-timeline .entries=${[record]}></lr-tool-timeline>`);
+  redactedFields.push('result.amount');
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline .entries=${[record]}></lr-tool-timeline>`);
+  const { result } = resultViewIn(await openEntry(el));
+  expect((result as { amount: unknown }).amount === 42).to.equal(false);
+});
+
+it('keeps the input order of opened entries without a timestamp, however they were opened', async () => {
+  const old = ['a', 'b', 'c'].map((id) => makeEntry({ id }));
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline .entries=${old}></lr-tool-timeline>`);
+  await openEntry(el, 1);
+  await openEntry(el, 0);
+  el.entries = [...old, ...Array.from({ length: 500 }, (_, index) => makeEntry({ id: `new-${index}` }))];
+  await el.updateComplete;
+  const ids = entriesEl(el).map((row) => chipIn(row).callId);
+  expect([ids.length, ids.slice(0, 3)]).to.deep.equal([500, ['a', 'b', 'new-2']]);
+});

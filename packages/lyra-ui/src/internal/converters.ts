@@ -172,9 +172,9 @@ export function normalizedOptionalProperty<T extends string>(
  * Number-or-CSS-length attributes (`rail-width`, `gap`, `thumb-width`): text `Number()` reads as a
  * finite number becomes that number of pixels, a removed or blank attribute yields `fallback` (the
  * declared default), and anything else (`12rem`, `Infinity`) stays the authored CSS length string.
- * An optional property passes `null`, Lit's value for "unset"; every reader treats it as unset.
+ * An optional property passes `undefined`.
  */
-export function lengthOrNumberConverter(fallback: number | null): ComplexAttributeConverter<number | string> {
+export function lengthOrNumberConverter(fallback: number | undefined): ComplexAttributeConverter<number | string> {
   return {
     fromAttribute: (value) => {
       if (value === null || value.trim() === '') return fallback as number;
@@ -197,6 +197,14 @@ const spellcheckUnlessFalse = (value: string | null): boolean =>
 export const omittedEmptyStringConverter: ComplexAttributeConverter<string> = {
   fromAttribute: (value) => value ?? '',
   toAttribute: (value) => value || null,
+};
+
+/**
+ * An optional text property (`string | undefined`, no initial value): a removed attribute reads
+ * `undefined`, as one that was never set, instead of Lit's `null`, which is outside the type.
+ */
+export const optionalStringConverter: ComplexAttributeConverter<string | undefined> = {
+  fromAttribute: (value) => value ?? undefined,
 };
 
 /**

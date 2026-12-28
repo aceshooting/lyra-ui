@@ -14,13 +14,8 @@ export const styles = css`
        default a composing parent supplies. */
     --_lr-code-block-copy-bg: transparent;
     --_lr-code-block-copy-bg-hover: var(--lr-color-brand-quiet);
-    /* Reads the PUBLIC hover token (not this component's own -bg-hover default) so that an
-       ancestor override of just the hover tier still shapes the press mix -- a cross-reference to a
-       DIFFERENT public token than the one being defined here, so it introduces no loop. */
-    --_lr-code-block-copy-bg-active: ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-color-brand-quiet))')};
     --_lr-code-block-copy-color: var(--lr-color-text-quiet);
     --_lr-code-block-copy-color-hover: var(--lr-color-brand);
-    --_lr-code-block-copy-color-active: var(--lr-icon-button-hover-color, var(--lr-color-brand));
     --_lr-code-block-copy-radius: var(--lr-radius);
     display: block;
     /* Unsized, the host follows its content even inside a stretched grid/flex item; an explicit
@@ -92,7 +87,8 @@ export const styles = css`
     collapsedRtl: ":host([collapsed]:dir(rtl)) [part='toggle'] .chevron",
   })}
   [part='filename'] {
-    flex: 1 1 auto;
+    /* Takes what the language leaves, so a long name never squeezes the language. */
+    flex: 1 1 0;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -105,7 +101,8 @@ export const styles = css`
   [part='language'] {
     direction: ltr;
     unicode-bidi: isolate;
-    flex: none;
+    /* A long language name gives way before the copy button leaves the header. */
+    flex: 0 1 auto;
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow: hidden;
@@ -138,10 +135,8 @@ export const styles = css`
     line-height: var(--lr-line-height-none);
     --_lr-icon-button-background-default: var(--_lr-code-block-copy-bg);
     --_lr-icon-button-background-hover-default: var(--_lr-code-block-copy-bg-hover);
-    --_lr-icon-button-background-active-default: var(--_lr-code-block-copy-bg-active);
     --_lr-icon-button-color-default: var(--_lr-code-block-copy-color);
     --_lr-icon-button-color-hover-default: var(--_lr-code-block-copy-color-hover);
-    --_lr-icon-button-color-active-default: var(--_lr-code-block-copy-color-active);
     --_lr-icon-button-radius-default: var(--_lr-code-block-copy-radius);
   }
   /* The text appearance needs inline padding around its label; the icon appearance is a square
@@ -345,8 +340,9 @@ export const styles = css`
      component's resolved --lr-color-text and --lr-color-surface) rather than prefers-color-scheme
      -- a consumer who sets --lr-theme-color-* independently of the OS must still get the dark shiki
      theme, matching every --lr-color token's consumer-overrides-first resolution. */
-  [part='body'][data-dark-theme='true'] [part='pre'],
-  [part='body'][data-dark-theme='true'] [part='pre'] span {
+  /* Only what shiki colored: a plain block and the highlighted lines keep their own colors. */
+  [part='body'][data-dark-theme='true'] [part='pre'].shiki,
+  [part='body'][data-dark-theme='true'] [part='pre'] span[style*='--shiki-dark'] {
     color: var(--shiki-dark, inherit) !important;
     background-color: var(--shiki-dark-bg, transparent) !important;
   }
@@ -374,12 +370,6 @@ export const styles = css`
   [data-token='selector'] { --_lr-syntax: var(--selector-color); }
   [data-token='inserted'] { --_lr-syntax: var(--inserted-color); }
   [data-token='deleted'] { --_lr-syntax: var(--deleted-color); }
-  [part='body'][data-dark-theme='true'] [part='pre'] .line-number {
-    color: var(--lr-code-block-line-number-color, var(--lr-color-text-quiet)) !important;
-  }
-  [part='body'][data-dark-theme='true'] [part='pre'] [data-highlighted] {
-    background: var(--lr-code-block-highlighted-line-bg, var(--lr-color-warning-quiet)) !important;
-  }
   [part='limit'] {
     padding: var(--lr-space-s);
     color: var(--lr-color-text-quiet);

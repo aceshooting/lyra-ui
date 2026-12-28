@@ -32,6 +32,10 @@ export interface GraphSourceOptions {
   stopLayout(): void;
   focusSceneNode(id: string, options: { zoom?: number } | undefined, current: () => boolean): Promise<boolean>;
   isSelected(kind: LyraGraphPickKind, id: string): boolean;
+  /** Tells whether an action started now may still propose a selection. */
+  selectionActionAuthority(): () => boolean;
+  /** Where the current view draws the node, if it does. */
+  nodePosition(id: string): { x: number; y: number; z?: number } | undefined;
   emitSelectionIntent(kind: LyraGraphPickKind, id: string, toggle: boolean): void;
 }
 /** Shared bridge state owned by `GraphSourceNavigator` and read by `GraphSourceRuntime`. @internal */

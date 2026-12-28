@@ -306,3 +306,15 @@ it('submits once when Enter repeats while the prompt is closing', async () => {
   expect(await answer).to.equal('first');
   expect(validated).to.deep.equal(['first']);
 });
+
+it('resolves the validated value when a listener clears the field while the dialog closes', async () => {
+  const answer = prompt({ title: 'Rename', label: 'Name', value: 'Draft', validate: (value) => (value ? null : 'Enter a name') });
+  const dialog = await getMountedDialog();
+  const field = await ready(dialog);
+  dialog.addEventListener('lr-hide', () => {
+    field.value = '';
+    field.dispatchEvent(new CustomEvent('lr-input', { detail: { value: '' } }));
+  });
+  await press(actions(dialog)[1]);
+  expect(await answer).to.equal('Draft');
+});

@@ -18,8 +18,9 @@
   `var(--lr-color-surface-raised)` for the card frame and inverse ANSI fallback foreground; a plain
   frame stays transparent. `--lr-terminal-toolbar-button-hover-bg`,
   `--lr-terminal-toolbar-button-active-bg`, `--lr-terminal-line-hover-bg`, and
-  `--lr-terminal-line-active-bg` independently theme toolbar-button and ordinary-line hover/pressed
-  states; highlighted lines retain their tone-specific backgrounds.
+  `--lr-terminal-line-active-bg` independently theme the hover/pressed states of toolbar buttons and
+  of highlighted lines without a `tone`; lines without a highlight have none, and a `tone` keeps its
+  own background.
 - **Approval lifecycle:** when a selected pending request disappears or resolves,
   `lr-approval-close.detail.reason` can be `'request-invalidated'`; selection and open state clear
   before that noncancelable event.

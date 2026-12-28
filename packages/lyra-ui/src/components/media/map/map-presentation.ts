@@ -148,8 +148,9 @@ export class MapPresentation {
             : html`<span class="sr-only">${view.localize('loading')}</span>`}<lr-skeleton class="initialization-skeleton" part="initialization-skeleton" shape="rect" .announce=${false} .strings=${host.strings}></lr-skeleton>${
           outlines}</div>` : initializationControls.length ? outlines : nothing}${
         session.scene.render()}${
-        view.hashIssue || view.controlIssue || view.sceneControlIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue || view.lazyParts.any ? html`<div class="configuration-errors">${
+        view.hashIssue || view.controlIssue || view.sceneControlIssue || view.imageBudgetIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue || view.lazyParts.any ? html`<div class="configuration-errors">${
           view.hashIssue || view.controlIssue || view.sceneControlIssue ? html`<div part="configuration-error">${session.controls.configurationMessage(view.hashIssue ?? view.controlIssue ?? 'mapControlUnavailable')}</div>` : nothing}${
+          view.imageBudgetIssue ? html`<div part="configuration-error">${view.localize('imageViewerFailedToLoad')}</div>` : nothing}${
           view.exportIssue ? html`<div part="configuration-error">${view.localize('mapExportUnavailable')}</div>` : nothing}${
           view.dataLayerIssue || view.styleIssue ? html`<div part="configuration-error">${view.localize('mapInitializationFailed')}</div>` : nothing}${
           view.featureStateIssue ? html`<div part="configuration-error">${view.localize('mapFeatureStateUnavailable')}</div>` : nothing}${

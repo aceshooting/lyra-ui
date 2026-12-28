@@ -342,8 +342,9 @@ function compareDomOrder(a: HTMLElement, b: HTMLElement): number {
 }
 
 function isOwnedByForm(control: HTMLElement, form: HTMLFormElement): boolean {
-  if (readControlFormOwner(control) === form) return true;
-  return nodeContainsOf(form, control);
+  const owner = readControlFormOwner(control);
+  // `form="other"` takes a control out of the form around it.
+  return owner ? owner === form : nodeContainsOf(form, control);
 }
 
 function entriesEqual(
@@ -486,6 +487,8 @@ export class FormErrorSummaryController {
   private snapshot: readonly FormErrorSummaryEntry[] = Object.freeze([]);
   private _connected = false;
   private connectedDocument: Document | null = null;
+  /** A reset that a later listener may still cancel. */
+  private pendingReset: Event | undefined;
 
   constructor(form: HTMLFormElement, options: FormErrorSummaryControllerOptions = {}) {
     this.form = form;
@@ -501,17 +504,18 @@ export class FormErrorSummaryController {
 
   /** Frozen DOM-ordered snapshot of currently invalid form entries. */
   get errors(): readonly FormErrorSummaryEntry[] {
+    this.settleReset();
     return this.snapshot;
   }
 
   /** Number of invalid entries currently tracked. */
   get count(): number {
-    return this.snapshot.length;
+    return this.errors.length;
   }
 
   /** Whether at least one invalid entry is currently tracked. */
   get hasErrors(): boolean {
-    return this.snapshot.length > 0;
+    return this.errors.length > 0;
   }
 
   /** Attaches event listeners to the form. Idempotent when already connected to the same document. */
@@ -535,6 +539,10 @@ export class FormErrorSummaryController {
   /** Detaches all event listeners from the form. Safe to call repeatedly. */
   disconnect(): void {
     if (!this._connected) return;
+    // A listener of the reset can disconnect, for example a dialog that closes then.
+    const reset = this.pendingReset;
+    this.pendingReset = undefined;
+    if (reset && !reset.defaultPrevented) this.clear();
     this._connected = false;
     this.connectedDocument = null;
     removeListenerOf(this.form, 'invalid', this.handleInvalid, true);
@@ -548,6 +556,7 @@ export class FormErrorSummaryController {
 
   /** Performs a side-effect-free validity scan of the form and updates the tracked snapshot. */
   collect(): readonly FormErrorSummaryEntry[] {
+    this.pendingReset = undefined;
     const entries = collectFormErrors(this.form, { maxControls: this.maxControls });
     this.tracked.clear();
     for (const entry of entries) this.tracked.set(entry.element, entry);
@@ -557,6 +566,7 @@ export class FormErrorSummaryController {
 
   /** Clears all tracked errors and notifies `onChange` if any were present. */
   clear(): void {
+    this.pendingReset = undefined;
     if (this.tracked.size === 0 && this.snapshot.length === 0) return;
     this.tracked.clear();
     this.commit(Object.freeze([]));
@@ -568,8 +578,9 @@ export class FormErrorSummaryController {
     options?: FocusFormErrorOptions,
   ): boolean {
     if (typeof target === 'number') {
-      if (!Number.isInteger(target) || target < 0 || target >= this.snapshot.length) return false;
-      return focusFormError(this.snapshot[target], options);
+      const { errors } = this;
+      if (!Number.isInteger(target) || target < 0 || target >= errors.length) return false;
+      return focusFormError(errors[target], options);
     }
     return focusFormError(target, options);
   }
@@ -586,6 +597,9 @@ export class FormErrorSummaryController {
     if (this.suppressNativeValidation && event.cancelable) {
       event.preventDefault();
     }
+    this.settleReset();
+    // An error that is reported while the reset is still dispatched is newer than the reset.
+    this.pendingReset = undefined;
     this.pruneTracked();
     if (this.tracked.size < this.maxControls || this.tracked.has(target)) {
       this.tracked.set(target, buildEntry(target));
@@ -594,6 +608,7 @@ export class FormErrorSummaryController {
   };
 
   private readonly handleLiveEdit = (): void => {
+    this.settleReset();
     if (!this.hasActiveOwnerDocument() || this.tracked.size === 0) return;
     this.pruneTracked();
     this.rebuildSnapshot();
@@ -601,9 +616,25 @@ export class FormErrorSummaryController {
 
   private readonly handleReset = (event: Event): void => {
     if (!this.hasActiveOwnerDocument()) return;
+    // An earlier reset of the same task that nobody canceled still counts.
+    this.settleReset();
     if (event.defaultPrevented) return;
-    this.clear();
+    this.pendingReset = event;
+    // After `form.reset()` the microtask comes behind the last listener. A click on a reset button
+    // runs it between two listeners, so that a task has to follow.
+    queueMicrotask(() => {
+      this.settleReset();
+      if (this.pendingReset) setTimeout(() => this.settleReset());
+    });
   };
+
+  /** Clears the errors after a reset, once no listener can cancel it any more. */
+  private settleReset(): void {
+    const event = this.pendingReset;
+    if (!event || event.eventPhase !== 0) return;
+    this.pendingReset = undefined;
+    if (!event.defaultPrevented) this.clear();
+  }
 
   private pruneTracked(): void {
     for (const element of [...this.tracked.keys()]) {

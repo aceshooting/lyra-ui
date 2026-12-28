@@ -1,4 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-table.js';
 import type { LyraTable, TableColumn } from './table.class.js';
 
@@ -86,4 +88,22 @@ describe('lr-table lazy feature stylesheets', () => {
       iframe.remove();
     }
   });
+});
+
+it('shows hover on optional controls in forced colors', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table aria-label="Items" filterable has-more
+    .columns=${EDITABLE_COLUMNS} .rows=${ROWS}></lr-table>`);
+  await el.updateComplete;
+  if (!(await enterForcedColors())) return;
+  try {
+    for (const selector of ['[part="filter"]', '[part="more-button"]', 'select[part="cell-editor"]']) {
+      const target = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+      expect(getComputedStyle(target).outlineStyle, selector).to.equal('none');
+      await hoverUntilMatched(target, `${selector} never matched :hover`);
+      expect(getComputedStyle(target).outlineStyle, selector).to.equal('solid');
+    }
+  } finally {
+    await setForcedColors('none');
+    await resetMouse();
+  }
 });

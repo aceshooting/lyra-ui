@@ -712,7 +712,7 @@ export const styles: CSSResultGroup = [
       );
       --_lr-lv-jump-active-bg: var(
         --lr-log-viewer-jump-active-bg,
-        ${activeFill('var(--lr-log-viewer-jump-hover-bg, var(--lr-color-brand))')}
+        ${activeFill('var(--lr-log-viewer-jump-hover-bg, var(--lr-log-viewer-jump-bg, var(--lr-color-brand)))')}
       );
       ${iconHitTarget}
       position: absolute;

@@ -1,7 +1,7 @@
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRingRoom, focusRingShorthand, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -106,6 +106,10 @@ export const styles = css`
   }
   /* As specific as the hover and press rules above, so the system highlight also wins over them. */
   ${forcedColorsPart("button[part='nav-item'][aria-current='true']:not(:disabled), button[part='nav-operation'][aria-current='true']:not(:disabled)")}
+  ${forcedColorsInteractiveOutline("button:not(:disabled, [aria-current='true'])")}
+  @media (forced-colors: active) {
+    button:disabled { opacity: 1; color: GrayText; border-color: GrayText; }
+  }
   @container ${mediumContainerQuery} {
     :host([with-navigation]) [part='base'] {
       grid-template-columns: minmax(0, 1fr);
@@ -114,7 +118,7 @@ export const styles = css`
     [part='navigation-toggle'] { display: block; }
     [part='navigation-list']:not([data-open]) { display: none; }
     [part='navigation-list'] {
-      max-block-size: 60dvh;
+      max-block-size: min(60dvh, var(--lr-openapi-viewer-navigation-max-block-size, 60dvh));
       margin-block-start: var(--lr-space-2xs);
       padding-inline-end: ${focusRingRoom};
       border-inline-end: 0;

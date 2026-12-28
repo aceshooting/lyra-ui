@@ -424,3 +424,21 @@ it('skips non-positive band bounds on logarithmic scales and breaks runs on non-
   expect(pixelAt(el, validX, midY).slice(0, 3)).to.deep.equal([255, 0, 0]);
   expect(pixelAt(el, brokenX, midY).slice(0, 3)).not.to.deep.equal([255, 0, 0]);
 });
+
+for (const stack of [undefined, 'a']) it(`counts no band in the stack totals (stack ${stack})`, async () => {
+  const group = stack === undefined ? {} : { stack };
+  const el = await mount([{ label: 'Line', data: [3, 3, 3, 3], ...group }, { ...BAND, ...group }], { stacked: true, stackTotals: true });
+  const model = (el as unknown as { model: { computeStackTotals(axis: 'y', stack?: string): (number | null)[] } }).model;
+  expect(model.computeStackTotals('y', stack)).to.deep.equal([3, 3, 3, 3]);
+  const labels = (el as unknown as { buildConfig(): { options: { plugins: { datalabels: {
+    display(context: object): boolean; formatter(value: unknown, context: object): string } } } } }).buildConfig().options.plugins.datalabels;
+  const shown = [0, 1].map(datasetIndex => {
+    const context = { datasetIndex, dataIndex: 0 };
+    return labels.display(context) ? labels.formatter(0, context) : '';
+  });
+  expect(shown).to.deep.equal(['3', '']);
+  const points = [0, 1].map(index => ((el.chart as unknown as { getDatasetMeta(index: number): { _parsed: { _stacks: { y: Record<string, unknown> } }[] } })
+    .getDatasetMeta(index)._parsed[0]!._stacks.y));
+  expect(points[0]).to.not.equal(points[1]);
+  if (stack === undefined) expect([...el.shadowRoot!.querySelectorAll('tbody tr:first-child td')].at(-1)!.textContent!.trim()).to.equal('3');
+});

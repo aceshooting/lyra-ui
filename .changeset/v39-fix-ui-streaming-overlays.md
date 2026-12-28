@@ -35,7 +35,8 @@
 - `lr-chat-viewport`: with `live-settle`, a message with `status="streaming"` is announced only when it ends, also after a long stream with a pause.
 - `lr-widget-renderer`: a button of a widget document reports no action before the button element has loaded, so a disabled one cannot be used.
 - `lr-json-viewer`, `lr-xml-viewer` and `lr-diff-view`: in a scoped element registry that has `lr-virtual-list`, they no longer register it globally.
-- `lr-stream-status` and `lr-message-parts`: `::part(resume)` styles only the button, not also the element around it, so a border or padding is drawn once.
+- `lr-stream-status`: a stream that stalls and recovers, or restarts, within one task is watched for the next stall again.
+- `lr-stream-status` and `lr-message-parts`: `::part(resume)` styles only the button, not also the element around it, so a border or padding is drawn once. The new part `resume-host` is the element around it: use it for a margin or the place of the button.
 - `lr-markdown`: when the code for progressive streaming cannot be loaded, the streamed text stays visible as plain text, `lr-render-error` is dispatched once and the code is not asked for again with every token.
 - `lr-markdown`: a view that was shown as plain text because its parser or sanitizer could not be loaded renders Markdown once the code is available.
 - `lr-markdown`: `lr-text-select` no longer reports text that was replaced while the code for quotes was loading or failed to load.

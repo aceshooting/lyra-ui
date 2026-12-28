@@ -1,4 +1,4 @@
-import { fixture, expect, html } from '@open-wc/testing';
+import { fixture, expect, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-result-field.js';
 import type { LyraResultField } from '../../lr-result-field.js';
 
@@ -135,4 +135,22 @@ it('is accessible with a rich slotted value', async () => {
     <lr-result-field label="Status"><span>Live</span></lr-result-field>
   `);
   await expect(el).to.be.accessible();
+});
+
+it('follows the text of an assigned text node, also across a reconnect', async () => {
+  const el = await fixture<LyraResultField>(html`<lr-result-field value="Fallback"></lr-result-field>`);
+  const text = document.createTextNode('');
+  el.append(text);
+  const shown = (): string => el.shadowRoot!.querySelector('[part="value"]')!.textContent!.trim();
+  await nextFrame();
+  expect(shown()).to.equal('Fallback');
+  text.data = 'Slotted';
+  await waitUntil(() => shown() === '', 'filled text replaces the value');
+  text.data = '';
+  await waitUntil(() => shown() === 'Fallback', 'emptied text brings the value back');
+  const parent = el.parentElement!;
+  el.remove();
+  text.data = 'Slotted';
+  parent.append(el);
+  await waitUntil(() => shown() === '', 'text changed while disconnected');
 });

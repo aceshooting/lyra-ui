@@ -391,6 +391,24 @@ describe('search', () => {
     } finally { restore(); }
   });
 
+  it('reserves enough marks for the active multi-node result even inside a cached window', async () => {
+    const { el, restore } = await loadWithMarkup('<p>ca<strong>t</strong></p>'.repeat(101));
+    try {
+      expect(await el.search('cat')).to.equal(101);
+      const paragraphs = el.shadowRoot!.querySelectorAll('[part="content"] p');
+      const checkActive = (index: number) => {
+        const active = paragraphs[index]!.querySelectorAll('[part~="search-match-active"]');
+        expect([...active].map(mark => mark.textContent)).to.deep.equal(['ca', 't']);
+        expect(el.shadowRoot!.querySelectorAll('[part~="search-match"]').length).to.equal(200);
+      };
+      checkActive(0);
+      await el.searchNext();
+      checkActive(1);
+      await el.searchPrevious();
+      checkActive(0);
+    } finally { restore(); }
+  });
+
   it('fails closed before a cross-node search match would exceed the 200-mark mutation ceiling', async () => {
     const markup = `<p>${'<span>x</span>'.repeat(201)}</p>`;
     const { el, restore } = await loadWithMarkup(markup);

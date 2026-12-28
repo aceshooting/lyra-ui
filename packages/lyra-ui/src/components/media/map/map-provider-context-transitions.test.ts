@@ -45,7 +45,7 @@ async function context(existingOwner?: Element) {
     return { ok: true, images, dispose() { for (const image of images) image.dispose(); } };
   };
   const value: MapImageProviderContext = { owner, prepare, ownedIds: () => owned,
-    ownedUsage: () => ({ count: owned.size, encodedBytes: 0, decodedPixels: 0 }) };
+    ownedUsage: () => ({ count: owned.size, encodedBytes: 0, decodedPixels: 0, backingPixels: 0 }) };
   return { value, owned, prepared, disposed };
 }
 function aborted(run: () => void): void {
@@ -72,7 +72,7 @@ describe('map image provider context transitions', () => {
       expect(map.resolver === resolver).to.equal(true); expect(map.installations).to.equal(1);
       expect(first.disposed).to.deep.equal([]);
       aborted(() => update.commit());
-      expect(update.budget({ count: 0, encodedBytes: 0, decodedPixels: 0 })).to.equal(false);
+      expect(update.budget({ count: 0, encodedBytes: 0, decodedPixels: 0, backingPixels: 0 })).to.equal(false);
       await map.resolver!('retained'); await map.resolver!('declared'); await map.resolver!('fresh');
       expect(asked).to.deep.equal(['retained', 'fresh']);
       expect(first.prepared).to.deep.equal(['retained']); expect(next.prepared).to.deep.equal(['fresh']);

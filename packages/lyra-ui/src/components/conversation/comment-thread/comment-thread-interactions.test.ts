@@ -238,6 +238,50 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     ).to.equal(true);
   });
 
+  it('keeps the drafts and announces nothing when a submit, edit or delete request is canceled', async () => {
+    const el = await fixture<LyraCommentThread>(html`
+      <lr-comment-thread .comments=${THREAD_COMMENTS}></lr-comment-thread>
+    `);
+    const press = async (selector: string) => {
+      el.shadowRoot!.querySelector<HTMLButtonElement>(selector)!.click();
+      await el.updateComplete;
+    };
+    const type = async (selector: string, value: string) => {
+      const input = el.shadowRoot!.querySelector<HTMLTextAreaElement>(selector)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await el.updateComplete;
+    };
+    const values = () => [...el.shadowRoot!.querySelectorAll('textarea')].map((input) => input.value).sort();
+    const steps = ['[data-comment-id="c2"] [data-action="delete"]', '[data-action="save-edit"]', '[part="submit-button"]'];
+    const details = [{ commentId: 'c2' }, { commentId: 'c1', body: 'Edited text' }, { body: 'New text', parentId: null }];
+    const names = ['delete', 'edit', 'submit'].map((action) => `lr-comment-${action}`);
+    const seen: unknown[] = [];
+    let veto = true;
+    for (const name of names) {
+      el.addEventListener(`${name}-request`, (event) => {
+        seen.push([event.type, (event as CustomEvent).detail]);
+        if (veto) event.preventDefault();
+      });
+      el.addEventListener(name, (event) => seen.push([event.type, (event as CustomEvent).detail, event.cancelable]));
+    }
+    await press('[data-comment-id="c1"] [data-action="edit"]');
+    await type('[part="edit-form"] .edit-input', 'Edited text');
+    await type('[part="composer-input"]', 'New text');
+    const announced = sinkTexts('polite');
+
+    for (const step of steps) await press(step);
+    expect(seen).to.deep.equal(names.map((name, index) => [`${name}-request`, details[index]]));
+    expect(values()).to.deep.equal(['Edited text', 'New text']);
+    expect(sinkTexts('polite')).to.deep.equal(announced);
+
+    seen.length = 0;
+    veto = false;
+    for (const step of steps) await press(step);
+    expect(seen).to.deep.equal(names.flatMap((name, index) => [[`${name}-request`, details[index]], [name, details[index], false]]));
+    expect(values()).to.deep.equal(['']);
+  });
+
   it('emits lr-comment-delete and repairs focus to a surviving neighbor when synchronously removed', async () => {
     const el = await fixture<LyraCommentThread>(html`
       <lr-comment-thread .comments=${THREAD_COMMENTS}></lr-comment-thread>
@@ -789,4 +833,39 @@ it('keeps focus and an open edit on their own comment when another comment arriv
   el.comments = [{ ...first, reactions: [{ emoji: '🎉', label: 'Party', count: 1, reacted: false }, ...reactions] }, later];
   await el.updateComplete;
   expect(deepActiveElementIn(document)?.getAttribute('aria-label')).to.include('Heart');
+});
+
+for (const [title, reopen, type, withdraw] of [
+  ['disabled', false, 'lr-thread-resolve-request', (el) => { el.disabled = true; }],
+  ['readonly', false, 'lr-thread-resolve-request', (el) => { el.readonly = true; }],
+  ['without Resolve', false, 'lr-thread-resolve-request', (el) => { el.allowResolve = false; }],
+  ['without Resolve before the click arrives', false, 'click', (el) => { el.allowResolve = false; }],
+  ['readonly while reopening', true, 'lr-thread-resolve-request', (el) => { el.readonly = true; }],
+] as [string, boolean, string, (el: LyraCommentThread) => void][]) {
+  it(`keeps the thread as it is when a listener makes it ${title}`, async () => {
+    const el = await fixture<LyraCommentThread>(html`
+      <lr-comment-thread allow-resolve .resolved=${reopen} .comments=${THREAD_COMMENTS}></lr-comment-thread>
+    `);
+    let settled = 0;
+    el.addEventListener('lr-thread-resolve', () => { settled += 1; });
+    el.addEventListener(type, () => withdraw(el), { capture: true });
+    el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-action="${reopen ? 'reopen' : 'resolve'}"]`)!.click();
+    await el.updateComplete;
+    expect(el.resolved).to.equal(reopen);
+    expect(settled).to.equal(0);
+  });
+}
+
+it('says so when a comment has more reactions than are shown', async () => {
+  const comment = (id: string, count: number): LyraComment => ({
+    id, author: 'Ada', body: 'Hi', reactions: Array.from({ length: count }, (_, index) => ({ emoji: String.fromCodePoint(0x1f400 + index), count: 1 })),
+  });
+  const el = await fixture<LyraCommentThread>(html`
+    <lr-comment-thread .comments=${[comment('full', 64), comment('over', 65)]}></lr-comment-thread>
+  `);
+  const shown = [...el.shadowRoot!.querySelectorAll('[part="comment"]')].map((row) => [
+    row.querySelectorAll('[part="reaction"]').length, row.querySelector('.limit-notice')?.textContent ?? null,
+  ]);
+  expect(shown).to.deep.equal([[64, null], [64, 'Only the first 64 items are shown.']]);
+  await expect(el).to.be.accessible();
 });

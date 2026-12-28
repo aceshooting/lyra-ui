@@ -98,7 +98,8 @@ of use, so any can be set on the element or on an ancestor, same as `lr-confirm-
 by selector from outside the shadow root it renders into (the plain or the internal
 `<lr-virtual-list>`'s), so a returned anchor specifically is given
 `--lr-activity-feed-entry-text-link-color` (default `var(--lr-color-brand)`), mirroring
-`lr-table`'s identical `cell(row)`-anchor hook; set it to `revert` for the UA default link color.
+`lr-table`'s identical `cell(row)`-anchor hook; for the
+browser's own link colors, set `style="color: revert"` on the anchor itself.
 The card chrome itself is retunable the same way:
 `--lr-activity-feed-bg` (default `var(--lr-color-surface)`) fills `[part="base"]`,
 `--lr-activity-feed-border-color` (default `var(--lr-color-border-subtle)`) colors both its border and the

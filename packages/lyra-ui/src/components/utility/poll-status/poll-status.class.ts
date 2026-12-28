@@ -354,7 +354,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
         this.pausedRemainingMs = undefined;
         this.disarmTicker();
         this.emit('lr-poll-due', Object.freeze({ manual: false }));
-        this.announce(this.localize('pollRefreshingAnnounce'));
+        if (this.active && !this.paused) this.announce(this.localize('pollRefreshingAnnounce'));
       } else {
         this.scheduleTick(remaining);
       }

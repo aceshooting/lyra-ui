@@ -9184,6 +9184,18 @@
           "to": "withoutClose"
         },
         {
+          "tag": "lr-drilldown-panel",
+          "kind": "attribute",
+          "from": "without-focus-button",
+          "to": "without-focus"
+        },
+        {
+          "tag": "lr-drilldown-panel",
+          "kind": "property",
+          "from": "withoutFocusButton",
+          "to": "withoutFocus"
+        },
+        {
           "tag": "lr-editable",
           "kind": "attribute",
           "from": "select-on-focus",
@@ -9759,6 +9771,11 @@
           "summary": "Read detail.query; detail.value is deprecated and carries the same text."
         },
         {
+          "tag": "lr-command-palette",
+          "event": "lr-hide",
+          "summary": "lr-hide now fires after the close: open is false and query is empty. Read query in lr-close-request, which fires before the close."
+        },
+        {
           "tag": "lr-comment-thread",
           "event": "lr-thread-resolve",
           "summary": "lr-thread-resolve is now a non-cancelable notification after the thread is resolved or reopened; move preventDefault() to lr-thread-resolve-request."
@@ -9802,7 +9819,7 @@
         {
           "tag": "lr-data-grid",
           "event": "lr-row-expand-request",
-          "summary": "Read detail.rowKey; detail.key was removed to match lr-table."
+          "summary": "Read detail.rowKey; detail.key is deprecated."
         },
         {
           "tag": "lr-data-grid",
@@ -10603,7 +10620,7 @@
           "tag": "lr-data-grid",
           "property": "setState",
           "method": true,
-          "summary": "A state that an earlier version saved with getState() counts its page from 0. Add 1 once: grid.setState(saved.page === undefined ? saved : { ...saved, page: saved.page + 1 }), and mark the converted states. A state without page stays as it is."
+          "summary": "A state that an earlier version saved with getState() counts its page from 0. Add 1 when saved.formatVersion is undefined and saved.page is set: grid.setState({ ...saved, page: saved.page + 1 }). getState() writes formatVersion since 39."
         },
         {
           "tag": "lr-data-view",
@@ -10636,6 +10653,14 @@
           "summary": "lr-dialog no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed."
         },
         {
+          "tag": "lr-dialog",
+          "property": "withLabel",
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "The inner parts are rendered when it first opens, or at once with with-label or with-footer. Code or tests that look up a part before that get null; open it first."
+        },
+        {
           "tag": "lr-document-library",
           "property": "dataSource",
           "summary": "query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset."
@@ -10661,6 +10686,14 @@
           "property": "open",
           "attribute": "open",
           "summary": "lr-drawer no longer registers lr-icon-button (import @aceshooting/lyra-ui/components/lr-icon-button.js where you use it) and locks scroll on document.body.style.overflow when <html> has overflow: visible and no scrollbar width compensation is needed."
+        },
+        {
+          "tag": "lr-drawer",
+          "property": "withLabel",
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "The inner parts are rendered when it first opens, or at once with with-label or with-footer. Code or tests that look up a part before that get null; open it first."
         },
         {
           "tag": "lr-drilldown-panel",
@@ -10773,6 +10806,27 @@
             "source-page"
           ],
           "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-heatmap",
+          "property": "cellGapX",
+          "attribute": "cell-gap-x",
+          "reads": true,
+          "summary": "Reads as undefined until it is set, instead of 1. Write `heatmap.cellGapX ?? 1` where you calculate with it."
+        },
+        {
+          "tag": "lr-heatmap",
+          "property": "cellGapY",
+          "attribute": "cell-gap-y",
+          "reads": true,
+          "summary": "Reads as undefined until it is set, instead of 1. Write `heatmap.cellGapY ?? 1` where you calculate with it."
+        },
+        {
+          "tag": "lr-heatmap",
+          "property": "cellRadius",
+          "attribute": "cell-radius",
+          "reads": true,
+          "summary": "Reads as undefined until it is set, instead of 0. Write `heatmap.cellRadius ?? 0` where you calculate with it."
         },
         {
           "tag": "lr-html-viewer",
@@ -10929,6 +10983,14 @@
             "source-page"
           ],
           "summary": "Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values."
+        },
+        {
+          "tag": "lr-notification-list",
+          "property": "items",
+          "reliesOn": [
+            "shadowRoot"
+          ],
+          "summary": "More than 200 items render only the first 200 and a \"Show more\" button that adds 200 at a time. Code that counts or looks up rows finds only those; read your own data."
         },
         {
           "tag": "lr-number-input",
@@ -11184,7 +11246,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11192,7 +11253,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11200,7 +11260,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11208,7 +11267,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11290,7 +11348,7 @@
           "event": "lr-resize-input",
           "replacement": "lr-resize",
           "direct": true,
-          "summary": "Both events fired for each accepted step with the same detail; listen to lr-resize only."
+          "summary": "Both events fired for each accepted step with the same detail; listen to lr-resize only. Other elements inside the panel, such as lr-split-panel, fire lr-resize too: ignore an event whose target is not the panel."
         },
         {
           "tag": "lr-document-compare",
@@ -11304,7 +11362,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11355,7 +11412,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11363,7 +11419,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11378,7 +11433,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11386,7 +11440,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11455,7 +11508,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11470,7 +11522,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11478,7 +11529,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -11502,7 +11552,6 @@
           "event": "lr-point-activate",
           "replacement": "lr-datum-activate",
           "direct": true,
-          "reportGained": true,
           "summary": "The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener."
         },
         {
@@ -12444,6 +12493,34 @@
           "module": "./events",
           "from": "LyraAnnotationUpdateEvent",
           "summary": "The event lr-annotation-update is gone; import LyraAnnotationUpdateRequestEvent for lr-annotation-update-request.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": ".",
+          "from": "LyraBoxPlotPointDetail",
+          "summary": "Charts no longer dispatch lr-point-activate; type an lr-datum-activate listener with LyraBoxPlotEventMap[\"lr-datum-activate\"], whose readonly detail adds kind.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/charts",
+          "from": "LyraBoxPlotPointDetail",
+          "summary": "Charts no longer dispatch lr-point-activate; type an lr-datum-activate listener with LyraBoxPlotEventMap[\"lr-datum-activate\"], whose readonly detail adds kind.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/charts/chart/box-plot.class.js",
+          "from": "LyraBoxPlotPointDetail",
+          "summary": "Charts no longer dispatch lr-point-activate; type an lr-datum-activate listener with LyraBoxPlotEventMap[\"lr-datum-activate\"], whose readonly detail adds kind.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "retired-export",
+          "module": "./components/lr-box-plot.js",
+          "from": "LyraBoxPlotPointDetail",
+          "summary": "Charts no longer dispatch lr-point-activate; type an lr-datum-activate listener with LyraBoxPlotEventMap[\"lr-datum-activate\"], whose readonly detail adds kind.",
           "since": "39.0.0"
         },
         {

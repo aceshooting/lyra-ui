@@ -10,7 +10,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'Omit the page/previous/next/first/last label overrides to use localized control names. Any supplied string, including the built-in English wording or an empty string, is used verbatim.',
+          'Omit the page/previous/next/first/last label overrides to use localized control names. Any supplied text, including the built-in English wording, is used instead; an empty or blank one counts as unset.',
       },
     },
   },
@@ -237,11 +237,12 @@ export const CancelableRequest: Story = {
   `,
 };
 
+/** Every icon points right; the component turns those of the backward buttons, and swaps them under RTL. */
 export const CustomNavigationIcons: Story = {
   render: () => html`
     <lr-pagination total="237" page="4" with-edges>
-      <span slot="first-icon" aria-hidden="true">⇤</span>
-      <span slot="previous-icon" aria-hidden="true">←</span>
+      <span slot="first-icon" aria-hidden="true">⇥</span>
+      <span slot="previous-icon" aria-hidden="true">→</span>
       <span slot="next-icon" aria-hidden="true">→</span>
       <span slot="last-icon" aria-hidden="true">⇥</span>
     </lr-pagination>

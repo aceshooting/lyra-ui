@@ -7,6 +7,8 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { tag } from '../../../internal/prefix.js';
+import { localNameOf, parentElementOf } from '../../../internal/safe-dom-read.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -31,7 +33,7 @@ interface StepOwnerView {
   readonly connectorStartVariant?: LyraVariant;
 }
 
-/** What the server renders: it sees no owning stepper. */
+/** What a step without a stepper renders, and the server, which cannot see one. */
 const SERVER_OWNER_VIEW: StepOwnerView = Object.freeze({
   position: 0,
   clickable: false,
@@ -245,6 +247,11 @@ export class LyraStep extends LyraElement {
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.hasAttribute('role')) this.setAttribute('role', 'listitem');
+    // A step moved out of its stepper (which numbered it) becomes a standalone one.
+    const parent = parentElementOf(this);
+    if (this.position > 0 && !(parent && localNameOf(parent) === tag('stepper'))) {
+      Object.assign(this, SERVER_OWNER_VIEW, { active: false, connectorStartVariant: undefined });
+    }
     this.syncMotionWatch();
   }
 

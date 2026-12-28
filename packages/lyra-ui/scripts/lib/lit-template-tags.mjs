@@ -61,8 +61,8 @@ export function parseTagBindings(
   const bindings = [];
   let index = 0;
   while (index < attributeText.length) {
-    while (/\s/.test(attributeText[index] ?? '')) index += 1;
-    if (index >= attributeText.length || attributeText[index] === '/') break;
+    while (/[\s/>]/.test(attributeText[index] ?? '')) index += 1;
+    if (index >= attributeText.length) break;
     const start = index;
     while (index < attributeText.length && !/[\s=/>]/.test(attributeText[index])) index += 1;
     const rawName = attributeText.slice(start, index);
@@ -80,7 +80,7 @@ export function parseTagBindings(
         if (index < attributeText.length) index += 1;
       } else {
         const valStart = index;
-        while (index < attributeText.length && !/[\s/>]/.test(attributeText[index])) index += 1;
+        while (index < attributeText.length && !/[\s>]/.test(attributeText[index])) index += 1; // a slash belongs to the value
         rawValue = attributeText.slice(valStart, index);
       }
     }

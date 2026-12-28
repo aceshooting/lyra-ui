@@ -10,7 +10,7 @@ import { captureComposedFocusRepair } from '../../../internal/focus-navigation.j
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { containShadowChildEvent } from '../../../internal/child-event-containment.js';
-import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { requestContextUpdate } from '../../../internal/context-update.js';
 import type { FlatToolParamSchema, LyraToolParamForm, LyraToolParamFormEventMap, ToolParamFormValue } from '../tool-param-form/tool-param-form.class.js';
 import { EMPTY_SCHEMA, isSupportedFlatToolParamSchema, snapshotFormValue } from '../../../internal/tool-param-schema.js';
@@ -36,6 +36,7 @@ export interface LyraAgentQuestionEventMap {
   'lr-question-response': CustomEvent<LyraEventDetailSnapshot<AgentQuestionResponse>>;
   'lr-validity-change': LyraToolParamFormEventMap['lr-validity-change'];
 }
+interface RenderedQuestion { readonly requestId: string; readonly requester: string; readonly message: string }
 const QUESTION_STATUS = literalSetConverter<AgentQuestionStatus>(['pending', 'submitted'], 'pending');
 
 /**
@@ -99,7 +100,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   /** Visible question text supplied by the caller. */
   @property({ converter: declaredDefaultConverter('') }) message = '';
   /** Visible heading and accessible name; omission localizes the default. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Level of the visible heading: `'1'`-`'6'`, or `'none'` for no heading semantics. */
   @property({ attribute: 'heading-level', converter: declaredDefaultConverter('2') }) headingLevel: LyraHeadingLevel = '2';
   /** Supported flat primitive form schema. Unknown keywords block acceptance. */
@@ -132,6 +133,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   get value(): ToolParamFormValue { return this._value; }
   set value(value: ToolParamFormValue) {
     this.valueAssignedInCommit = true;
+    this.expireAssignments();
     if (value === this.assignedValue) return;
     this.assignedValue = value;
     this.setDraft(value);
@@ -153,10 +155,21 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   get status(): AgentQuestionStatus { return this._status; }
   set status(value: AgentQuestionStatus) {
     this.statusAssignedInCommit = true;
+    this.expireAssignments();
     this.setStatus(QUESTION_STATUS.normalizeReflected(this, 'status', value));
   }
   private _status: AgentQuestionStatus = 'pending';
   private statusAssignedInCommit = false;
+  private assignmentVersion = 0;
+  /** An assignment that changed nothing starts no update, so it must not count for a later request. */
+  private expireAssignments(): void {
+    const version = ++this.assignmentVersion;
+    queueMicrotask(() => {
+      if (this.assignmentVersion !== version || this.isUpdatePending) return;
+      this.valueAssignedInCommit = false;
+      this.statusAssignedInCommit = false;
+    });
+  }
   private setStatus(value: AgentQuestionStatus): void {
     const previous = this._status;
     this._status = value;
@@ -246,12 +259,9 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
           this.announcements.announceAssertive(this.localize('agentQuestionFormLoadFailed'));
         }
       });
-    } else if (this.formLoadFailed) {
-      const form = this.renderRoot.querySelector(tag('tool-param-form'));
-      const ownerRegistry = this.ownerDocument.defaultView?.customElements;
-      if (form?.matches(':defined') || ownerRegistry?.get(tag('tool-param-form'))) {
-        this.formLoadFailed = false;
-      }
+    } else if (this.formLoadFailed && this.renderRoot.querySelector(tag('tool-param-form'))?.matches(':defined')) {
+      // Only the form of this element counts: a class registered elsewhere leaves it unusable.
+      this.formLoadFailed = false;
     }
     if (this.restoreActionFocus) {
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLButtonElement>('button[part="action"]:enabled'));
@@ -282,8 +292,13 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     this.emit('lr-question-input', { requestId, value: this.value });
   }
   private responseDispatching = false;
-  private respond(action: AgentQuestionAction, requestId: string): void {
-    if (this.responseDispatching || this.inactive || requestId !== this.requestId) return;
+  /** Whether the host still asks what the pressed button was rendered for. */
+  private asks(question: RenderedQuestion): boolean {
+    return question.requestId === this.requestId && question.requester === this.requester && question.message === this.message;
+  }
+  private respond(action: AgentQuestionAction, question: RenderedQuestion): void {
+    const { requestId } = question;
+    if (this.responseDispatching || this.inactive || !this.asks(question)) return;
     this.responseDispatching = true;
     try {
       let content: ToolParamFormValue | undefined;
@@ -301,7 +316,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
           form.value = value;
           if (!form.reportValidity()) return;
           // Validation events can synchronously replace the host request or its draft.
-          if (this.inactive || requestId !== this.requestId || this.schema !== schema || this.value !== value) return;
+          if (this.inactive || !this.asks(question) || this.schema !== schema || this.value !== value) return;
           const effective = form.effectiveValue;
           content = Object.fromEntries(Object.keys(schema.properties)
             .filter((key) => Object.prototype.hasOwnProperty.call(effective, key) && effective[key] !== undefined)
@@ -317,7 +332,8 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     }
   }
   override render(): TemplateResult {
-    const requestId = this.requestId;
+    const { requestId, requester, message } = this;
+    const question: RenderedQuestion = { requestId, requester, message };
     const defaultLabel = this.localize('agentQuestionLabel');
     const label = this.label === '' ? '' : normalizeLabel(this.label) ?? defaultLabel;
     const level = resolveHeadingLevel(this.headingLevel, '2');
@@ -332,7 +348,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
         ? html`<p part="error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing}
       <div part="actions">${(['accept', 'decline', 'cancel'] as const).map((action) => html`<button
         part="action" type="button" data-action=${action} data-agent-action=${action === 'accept' ? 'brand' : 'neutral'} ?disabled=${this.inactive || (action === 'accept' && (this.schemaKind === 'unsupported' || this.formLoadFailed))}
-        @click=${() => this.respond(action, requestId)}>${this.localize(action === 'accept' ? 'agentQuestionAccept' : action === 'decline' ? 'agentQuestionDecline' : 'cancel')}</button>`)}</div>
+        @click=${() => this.respond(action, question)}>${this.localize(action === 'accept' ? 'agentQuestionAccept' : action === 'decline' ? 'agentQuestionDecline' : 'cancel')}</button>`)}</div>
       ${this.status === 'submitted' ? html`<p part="status" tabindex="-1">${this.localize('agentQuestionSubmitted')}</p>` : nothing}
     </div>`;
   }

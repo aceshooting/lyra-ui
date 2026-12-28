@@ -1,4 +1,4 @@
-import { snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
+import { snapshotPublicCollection, type CollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
@@ -157,9 +157,13 @@ export function snapshotKeyValueEntries(
   nextId: () => string,
   limit = MAX_SAFE_ENTRIES,
   view?: Window | null,
+  onTruncate?: (loss: CollectionTruncation) => void,
 ): readonly KeyValueRow[] {
   const boundedLimit = Math.min(Math.max(1, Math.trunc(limit)), MAX_SAFE_ENTRIES);
+  // One array position plus all seven public properties per entry.
   const detached = snapshotPublicCollection(input, view, {
+    ceilings: { nodes: MAX_SAFE_ENTRIES * 8 },
+    onTruncate,
     limits: { entries: boundedLimit, depth: 8 },
   });
   if (!isRuntimeArray(detached)) return EMPTY_ROWS;
@@ -167,6 +171,14 @@ export function snapshotKeyValueEntries(
   if (length === 0) return EMPTY_ROWS;
 
   const rows: KeyValueRow[] = [];
+  const reserved = new Set<string>();
+  for (let index = 0; index < length; index += 1) {
+    const slot = getOwnDataDescriptor(detached, String(index));
+    if (slot === MISSING_OWN_DATA_DESCRIPTOR || slot === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    if (!isPlainDataRecord(slot.value)) continue;
+    const id = readOwnString(slot.value, 'id')?.trim();
+    if (id) reserved.add(id);
+  }
   const usedIds = new Set<string>();
   for (let index = 0; index < length; index += 1) {
     const slot = getOwnDataDescriptor(detached, String(index));
@@ -185,7 +197,10 @@ export function snapshotKeyValueEntries(
       }
     }
     const rawId = readOwnString(item, 'id')?.trim();
-    const id = rawId && !usedIds.has(rawId) ? rawId : nextId();
+    let id = rawId;
+    if (!id || usedIds.has(id)) {
+      do { id = nextId(); } while (reserved.has(id) || usedIds.has(id));
+    }
     usedIds.add(id);
     rows.push(
       createKeyValueRow(id, {
@@ -317,11 +332,12 @@ function parseJsonSerializedValue(
   nextId: () => string,
   boundedLimit: number,
   view?: Window | null,
+  onTruncate?: (loss: CollectionTruncation) => void,
 ): readonly KeyValueRow[] | null {
   try {
     const parsed: unknown = JSON.parse(trimmed);
     if (isRuntimeArray(parsed)) {
-      return snapshotKeyValueEntries(parsed, nextId, boundedLimit, view);
+      return snapshotKeyValueEntries(parsed, nextId, boundedLimit, view, onTruncate);
     }
     if (isPlainDataRecord(parsed)) {
       const rows: KeyValueRow[] = [];
@@ -353,6 +369,7 @@ export function parseSerializedValue(
   nextId: () => string,
   limit = MAX_SAFE_ENTRIES,
   view?: Window | null,
+  onTruncate?: (loss: CollectionTruncation) => void,
 ): readonly KeyValueRow[] {
   if (typeof raw !== 'string') return EMPTY_ROWS;
   const boundedText = raw.length > MAX_TEXT_LENGTH ? raw.slice(0, MAX_TEXT_LENGTH) : raw;
@@ -361,10 +378,10 @@ export function parseSerializedValue(
   const boundedLimit = Math.min(Math.max(1, Math.trunc(limit)), MAX_SAFE_ENTRIES);
 
   if (format === 'json') {
-    const fromJson = parseJsonSerializedValue(trimmed, nextId, boundedLimit, view);
+    const fromJson = parseJsonSerializedValue(trimmed, nextId, boundedLimit, view, onTruncate);
     if (fromJson !== null) return fromJson;
   } else if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    const fromJson = parseJsonSerializedValue(trimmed, nextId, boundedLimit, view);
+    const fromJson = parseJsonSerializedValue(trimmed, nextId, boundedLimit, view, onTruncate);
     if (fromJson !== null) return fromJson;
   }
 

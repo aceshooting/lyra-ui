@@ -63,11 +63,12 @@ it('reveals the exact value visibly while the value or a linked card has keyboar
   states['row'] = shown('[part="row"] > .exact-reveal');
   states['headlineAfterRow'] = shown('[part="value-row"] > .exact-reveal');
 
-  const linked = await fixture<LyraStat>(html`<lr-stat href="#stat" label="Revenue" value="1.2M" exact-value="1,234,567.89"></lr-stat>`);
+  const linked = await fixture<LyraStat>(html`<lr-stat href="#stat" label="Revenue" value="1.2M" exact-value="1,234,567.89"
+    .rows=${[{ label: 'Tokens', value: '1.2K', exactValue: '1,204' }]}></lr-stat>`);
   const anchor = linked.shadowRoot!.querySelector<HTMLElement>('a[part="base"]')!;
   await focusByKeyboard(anchor);
-  const linkedReveal = linked.shadowRoot!.querySelector<HTMLElement>('.exact-reveal')!;
-  states['linked'] = getComputedStyle(linkedReveal).display !== 'none';
+  const linkedReveals = [...linked.shadowRoot!.querySelectorAll<HTMLElement>('.exact-reveal')];
+  states['linked'] = linkedReveals.length === 2 && linkedReveals.every(reveal => getComputedStyle(reveal).display !== 'none');
   expect(states).to.deep.equal({
     rest: false, pointerFocus: false, keyboard: true, keyboardText: true, row: true, headlineAfterRow: false, linked: true,
   });

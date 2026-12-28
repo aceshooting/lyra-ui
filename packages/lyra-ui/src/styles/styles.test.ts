@@ -865,6 +865,7 @@ describe('layout compositions', () => {
     const el = await fixture(html`
       <div>
         <div id="sq" class="lr-frame-square" style="inline-size: 120px"><img id="img" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" /></div>
+        <div id="wrapped" class="lr-frame-square" style="inline-size: 200px"><picture><img id="nested" alt="" width="40" height="20" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" /></picture></div>
         <div id="ls" class="lr-frame-landscape" style="inline-size: 160px"></div>
         <div id="pt" class="lr-frame-portrait" style="inline-size: 120px"></div>
         <div id="custom" class="lr-frame" style="inline-size: 100px; --lr-frame-ratio: 2 / 1"></div>
@@ -876,6 +877,8 @@ describe('layout compositions', () => {
     expect(box('pt').height).to.equal(160);
     expect(box('custom').height).to.equal(50);
     expect(getComputedStyle(el.querySelector('#img')!).objectFit).to.equal('cover');
+    expect([box('nested').width, box('nested').height, box('wrapped').height]).to.deep.equal([200, 200, 200]);
+    expect(getComputedStyle(el.querySelector('#nested')!).objectFit).to.equal('cover');
   });
 
   it('lets lr-span-grid take the whole row at every container width', async () => {

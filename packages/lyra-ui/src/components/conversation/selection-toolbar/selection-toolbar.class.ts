@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { attributeOf, getRootNodeOf } from '../../../internal/safe-dom-read.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
@@ -207,7 +207,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   /** Accessible name for the toolbar. Omitting it localizes the default `selectionToolbarLabel`
    *  message; an explicit empty string (`label=""` or `.label = ''`) suppresses that default and
    *  renders no label. `accessibleLabel` wins over both. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Overrides the toolbar's accessible name; wins over `label` and the localized default. Reads from the `aria-label` attribute. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   @state() private copyFailed = false;
@@ -378,10 +378,11 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   }
 
   private async activate(action: SelectionAction): Promise<void> {
+    if (!this.isConnected || !this.open || !this.text || !this.effectiveActions.includes(action)) return;
     const text = this.text;
     const anchor = this.anchor;
     const generation = this.lifecycleGeneration;
-    const owner = this.isConnected ? this.ownerDocument.defaultView : null;
+    const owner = this.ownerDocument.defaultView;
     const activation = ++this.activationGeneration;
     const current = () => this.isCurrentLifecycle(generation, owner) && activation === this.activationGeneration;
     this.copyFailed = false;

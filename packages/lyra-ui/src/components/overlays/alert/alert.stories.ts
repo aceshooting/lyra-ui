@@ -12,7 +12,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'A closed-by-default inline alert whose host serializes `role="alert"` for SSR/no-JS output; an explicitly authored alternate role remains authoritative. Unsupported `variant` values normalize to `primary`, while unsupported `countdown` values normalize to omission.',
+          'A closed-by-default inline alert whose host serializes `role="alert"` for SSR/no-JS output; an explicitly authored alternate role remains authoritative. Unsupported `variant` values normalize to `brand`, while unsupported `countdown` values normalize to omission.',
       },
       source: {
         type: 'code',
@@ -75,11 +75,14 @@ export const Countdown: StoryObj = {
 };
 
 export const Toast: StoryObj = {
-  render: () => html`
+  render: () => {
+    // Keep the reference: a toasted alert leaves its place in the page.
+    let alert: LyraAlert | undefined;
+    return html`
     <button
       type="button"
       @click=${(event: Event) => {
-        const alert = (event.currentTarget as HTMLElement).nextElementSibling as LyraAlert;
+        alert ??= (event.currentTarget as HTMLElement).nextElementSibling as LyraAlert;
         void alert.toast();
       }}
     >
@@ -89,7 +92,8 @@ export const Toast: StoryObj = {
       <span slot="icon" aria-hidden="true">✓</span>
       Changes saved.
     </lr-alert>
-  `,
+  `;
+  },
 };
 
 export const NarrowLongContent: StoryObj = {

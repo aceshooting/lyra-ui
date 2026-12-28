@@ -285,8 +285,8 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   summary but is excluded from pointer picking and keyboard navigation, so invisible geometry never
   becomes an operable control. An edge whose `source` id doesn't resolve to a real node is still dropped entirely
   (there's no position to draw a stub from). An edge whose `target` id doesn't resolve instead renders
-  as a short, dashed, non-interactive stub off `source`'s own position
-  (`[part='link'][data-dangling]`, `aria-hidden="true"`) rather than being silently dropped — e.g. for
+  as a short, dashed, non-interactive stub off `source`'s own position, with either renderer
+  (as `[part='link'][data-dangling]`, `aria-hidden="true"`, in SVG) rather than being silently dropped — e.g. for
   a wiki-style `[[link]]` reference to a not-yet-created node. A dangling stub is excluded from
   `d3-force`'s own simulation input and from click/keyboard interaction. The graph data type is `LyraGraphEdge`; the old
   `LyraGraphLink` type was removed in 23.0.0
@@ -357,7 +357,7 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   `focusNode()`/`fit()`, hulls, edge labels, and `hiddenTypes` filtering all work identically to
   force mode. Switching `layout` at runtime repositions every node without a tween. The layering
   algorithm itself lives in the standalone, dependency-free `layeredLayout()` export
-  (`@aceshooting/lyra-ui/utilities/layered-layout`), reusable by any other layered-diagram consumer
+  (`@aceshooting/lyra-ui/utilities/layered-layout.js`), reusable by any other layered-diagram consumer
 - `renderer: 'svg' | 'canvas' = 'svg'` — a removed or unsupported value resolves to `'svg'`, as an
   unsupported `fitTo` resolves to `'none'`, `selectionMode` to `'none'`, and `nodeLabels` to unset.
   `'canvas'` swaps the per-node/per-link SVG DOM for a single

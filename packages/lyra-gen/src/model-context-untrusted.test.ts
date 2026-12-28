@@ -4,7 +4,7 @@ import { createModelContext, parseModelContext, toPromptText } from './model-con
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { createSurfaceState, validateView } from './runtime.js';
 import type { LyraGenModelContext } from './model-context.js';
-import type { LyraGenCatalog, LyraGenView } from './types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenView } from './types.js';
 
 const view: LyraGenView = { version: '1', catalog: { id: 'c', version: '1' }, surfaceId: 'surface', revision: 2, root: { id: 'root', type: 'column', children: [{ id: 'name', type: 'field', props: { label: 'Name' }, bindings: { value: '/form/name' } }] } };
 const good = { surfaceId: 'surface', revision: 2, nodes: [{ id: 'root', type: 'column', children: ['name'] }, { id: 'name', type: 'field', label: 'Name' }], values: { form: { name: 'Ada' } }, dirty: ['/form/name'] };
@@ -149,4 +149,32 @@ test('a context may not add children to a node of the view, nor name bindings of
   assert.equal(parsed.ok && JSON.stringify(parsed.value).includes('Ada'), false);
   const odd = (bindings?: object) => ({ ...view, root: { ...view.root, children: [{ ...view.root.children![0]!, bindings }] } }) as unknown as LyraGenView;
   for (const bindings of [undefined, { value: 7 }]) assert.equal(parseModelContext({ surfaceId: 'surface', revision: 2 }, { view: odd(bindings), catalog: secret }).ok, true);
+});
+
+test('a mask that makes the context too large fails instead of returning no value', () => {
+  const guarded: LyraGenView = { version: '1', catalog: { id: 'c', version: '1' }, surfaceId: 's', revision: 1, root: { id: 'pin', type: 'field', props: { type: 'password' }, bindings: { value: '/pin' } } };
+  const input = { surfaceId: 's', revision: 1, values: { pin: '' }, liveData: [...Array.from({ length: 16 }, () => 'a'.repeat(65_000)), ''] };
+  input.liveData[16] = 'a'.repeat(1_048_576 - JSON.stringify(input).length);
+  const result = parseModelContext(input, { view: guarded, maxBytes: 1_048_576 });
+  assert.deepEqual([result.ok, result.diagnostics[0]?.code], [false, 'limit.bytes']);
+  input.liveData[16] = '';
+  const fits = parseModelContext(input, { view: guarded, maxBytes: 1_048_576 });
+  assert.deepEqual(fits.ok && fits.value.values, { pin: '[redacted]' });
+});
+
+test('a context that leaves out entries says so', () => {
+  const state = createSurfaceState(view);
+  const numbers = Array.from({ length: 51 }, (_, index) => index);
+  const long = 'k'.repeat(63);
+  const cases: [JsonValue, true | undefined][] = [
+    [numbers.slice(1), undefined], [numbers, true], [Object.fromEntries(numbers.map(index => [`k${index}`, index])), true],
+    [{ [`${long}aa`]: 1 }, undefined], [{ [`${long}aa`]: 1, [`${long}bb`]: 2 }, true], [Array.from({ length: 9 }).reduce<JsonValue>(inner => [inner], 'end'), true],
+  ];
+  for (const [selection, truncated] of cases) {
+    const result = createModelContext(view, state, { selection });
+    assert.ok(result.ok);
+    assert.equal(result.value.truncated, truncated, JSON.stringify(selection).slice(0, 80));
+  }
+  const colliding = createModelContext(view, state, { selection: { [`${long}aa`]: 1, [`${long}bb`]: 2 } });
+  assert.deepEqual(colliding.ok && colliding.value.selection, { [`${long}…`]: 1 });
 });

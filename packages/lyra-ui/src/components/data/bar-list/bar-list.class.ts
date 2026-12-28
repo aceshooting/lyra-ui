@@ -10,7 +10,8 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { callerFormatterString } from '../../../internal/caller-format.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
@@ -23,8 +24,7 @@ import type { LyraVariant } from '../../../internal/variants.js';
 import { styles } from './bar-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_radialBarSegment } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_details, LYRA_DEFAULT_noData, LYRA_DEFAULT_radialBarSegment } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** One ranked row of a bar list. */
@@ -163,7 +163,8 @@ function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
  *
  * `items` is an owned collection: each assignment is detached into a frozen snapshot of at most
  * the first 10,000 entries, so later caller mutation has no effect until a new array is assigned.
- * Entries that are not records, or that have no string `label`, are skipped.
+ * Entries that are not records, or that have no string `label`, are skipped. When entries were left
+ * out by the limit, `[part="limit"]` says so, and a later change of it is announced.
  *
  * An empty list renders the localized no-data text in `[part="empty"]` and no list.
  *
@@ -185,6 +186,7 @@ function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
  * @csspart hint-trigger - The disclosure control.
  * @csspart marker - The hatched absolute portion of the visible bar.
  * @csspart empty - The localized no-data text shown when there are no rows.
+ * @csspart limit - Notice that entries of `items` were left out because the input limit was reached.
  * @cssprop [--lr-bar-list-bar-color=var(--lr-color-brand-fill-quiet)] - Fill of every bar whose row
  *   has no `variant`.
  * @cssprop [--lr-bar-list-bar-size=var(--lr-size-2rem)] - Block size of each row's bar.
@@ -201,6 +203,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     chart: LYRA_DEFAULT_chart,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     details: LYRA_DEFAULT_details,
     noData: LYRA_DEFAULT_noData,
     radialBarSegment: LYRA_DEFAULT_radialBarSegment,
@@ -280,6 +283,8 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   }
 
   private hints?: BarListHints;
+  /** The last pointer event on a row with its own control, for a hint module that is still loading. */
+  private hintPointer?: { row: HTMLElement; event: PointerEvent };
   private loadingHints?: Promise<void>;
   private hintLoadGeneration = 0;
   @state() private hintLoadFailed = false;
@@ -296,6 +301,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     this.loadingHints = undefined;
     this.hints?.disconnect();
     super.adoptedCallback();
+    this.announcements.adopted();
   }
 
   override connectedCallback(): void {
@@ -304,8 +310,16 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     if (this.hasUpdated) this.requestUpdate();
   }
 
+  private readonly announcements = new AnnouncementSinkController(this);
+
+  private inputLimitMessage(): string {
+    return publicCollectionTruncation(this, 'items') ? this.localize('chartInputLimit') : '';
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const notice = this.inputLimitMessage();
+    this.announcements.transition('input-limit', notice ? 'limited' : 'ready', notice, 'polite');
     if (changed.has('hintMode')) this.hintLoadFailed = false;
     if (this.hintMode !== 'tooltip' || this.hintLoadFailed) {
       if (this.hintMode !== 'tooltip') {
@@ -323,6 +337,8 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
         this.hintLoadFailed = false;
         this.hints = new BarListHints(this);
         this.hints.sync(this.renderRoot, true);
+        const pointer = this.hintPointer;
+        if (pointer?.row.matches(':hover')) this.hints.point(pointer.row, pointer.event);
       }, () => {
         if (generation === this.hintLoadGeneration && this.isConnected && this.hintMode === 'tooltip') {
           this.hintLoadFailed = true;
@@ -359,14 +375,24 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
       tabindex=${tooltipHint ? '0' : nothing}>${row.key
         ? html`<slot name=${'label-' + row.key}
             @slotchange=${(event: Event) => this.hints?.syncSlot(event.currentTarget as HTMLSlotElement)}>${bdi(row.label)}</slot>` : bdi(row.label)}</span>`;
-    return html`<li part="row">
+    // The label of a row with its own control lets clicks through, so the row follows the pointer for it.
+    const rowHint = tooltipHint && Boolean((this.selectable && row.key) || row.href);
+    const hover = (entered: boolean) => (event: PointerEvent): void => {
+      if (!(entered && event.pointerType === 'touch')) this.hints?.hover(event.currentTarget as HTMLElement, entered);
+    };
+    const point = rowHint ? (event: PointerEvent): void => {
+      const rowElement = event.currentTarget as HTMLElement;
+      this.hintPointer = { row: rowElement, event };
+      this.hints?.point(rowElement, event);
+    } : nothing;
+    return html`<li part="row" @pointerenter=${point} @pointermove=${point} @pointerleave=${point}>
       <span part="bar" aria-hidden="true" data-variant=${row.variant ?? nothing}
         style=${styleMap({ inlineSize: this.barLength(row.value, scale), '--_lr-bar-list-color': row.color })}>
         ${marker > 0 ? html`<span part="marker" style=${styleMap({ inlineSize: this.barLength(marker, row.value ?? 0) })}></span>` : nothing}
       </span>
       ${tooltipHint ? html`<span class="hint-anchor"
-        @pointerenter=${(event: PointerEvent) => { if (event.pointerType !== 'touch') this.hints?.hover(event.currentTarget as HTMLElement, true); }}
-        @pointerleave=${(event: PointerEvent) => this.hints?.hover(event.currentTarget as HTMLElement, false)}
+        @pointerenter=${rowHint ? nothing : hover(true)}
+        @pointerleave=${rowHint ? nothing : hover(false)}
         @focusin=${(event: FocusEvent) => this.hints?.focusIn(event.currentTarget as HTMLElement, event)}
         @focusout=${() => this.hints?.blur()}>
         ${label}
@@ -409,8 +435,10 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
 
   override render(): TemplateResult {
     const rows = this.resolvedRows();
+    const message = this.inputLimitMessage();
+    const notice = message ? html`<p part="limit">${message}</p>` : nothing;
     if (rows.length === 0) {
-      return html`<div part="base"><p part="empty">${this.localize('noData')}</p></div>`;
+      return html`<div part="base"><p part="empty">${this.localize('noData')}</p>${notice}</div>`;
     }
     const scale = this.scaleMax(rows);
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
@@ -418,7 +446,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
       <ul part="list" role="list" aria-label=${name}>
         ${repeat(rows, row => row.key ? 'key:' + row.key : 'row:' + row.index + ':' + row.label,
           row => this.renderRow(row, scale))}
-      </ul>
+      </ul>${notice}
     </div>`;
   }
 }

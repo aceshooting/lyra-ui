@@ -46,7 +46,6 @@ export const styles = css`
        than as full-contrast body ink; non-neutral variants re-point --_lr-badge-dot-ink to their
        loud fill below, and appearance="accent" re-points --_lr-badge-dot-color to on-solid. */
     --_lr-badge-dot-ink: var(--lr-color-text-quiet);
-    --_lr-badge-dot-color: var(--lr-badge-ink, var(--_lr-badge-dot-ink));
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,
@@ -61,9 +60,7 @@ export const styles = css`
     --_lr-badge-dot-size: var(--lr-badge-dot-size, var(--lr-size-0-5rem));
   }
   /* Duration and easing are separate, so the 'animation' shorthand expands to one timing function. */
-  :host,
-  [part~="base"],
-  [part~="dot"] {
+  :host(:is([pulse], [attention])) :is([part~="base"], [part~="dot"]) {
     --_lr-badge-attention-duration: var(--lr-badge-attention-duration, var(--lr-duration-ambient));
     --_lr-badge-attention-easing: var(--lr-badge-attention-easing, var(--lr-easing-emphasized));
     --_lr-badge-pulse-anim: var(--_lr-motion-animation, lr-badge-pulse var(--_lr-badge-attention-duration) var(--_lr-badge-attention-easing) infinite);
@@ -142,6 +139,7 @@ export const styles = css`
   }
 
   [part='dot'] {
+    --_lr-badge-dot-color: var(--lr-badge-ink, var(--_lr-badge-dot-ink));
     flex: none;
     inline-size: var(--_lr-badge-dot-size);
     block-size: var(--_lr-badge-dot-size);
@@ -188,10 +186,12 @@ export const styles = css`
   }
   :host([appearance='accent']),
   :host([appearance='accent']) [part~='base'] {
-    --_lr-badge-dot-color: var(--lr-badge-on-solid, var(--_lr-badge-on-solid));
     --_lr-badge-fill: var(--lr-badge-solid, var(--_lr-badge-solid));
     --_lr-badge-stroke: var(--lr-badge-solid, var(--_lr-badge-solid));
     --_lr-badge-text: var(--lr-badge-on-solid, var(--_lr-badge-on-solid));
+  }
+  :host([appearance='accent']) [part='dot'] {
+    --_lr-badge-dot-color: var(--lr-badge-on-solid, var(--_lr-badge-on-solid));
   }
   :host([appearance='plain']),
   :host([appearance='plain']) [part~='base'] {
@@ -228,13 +228,6 @@ export const styles = css`
   }
 
   /* --- attention ---------------------------------------------------------------------------- */
-  :host([pulse]:not([attention])),
-  :host([attention='pulse']) {
-    --_lr-badge-pulse-color: var(
-      --pulse-color,
-      color-mix(in srgb, currentColor 40%, transparent)
-    );
-  }
   :host([pulse]:not([attention])) [part~='base'],
   :host([attention='pulse']) [part~='base'] {
     animation: var(--_lr-badge-pulse-anim);
@@ -254,7 +247,7 @@ export const styles = css`
 
   @keyframes lr-badge-pulse {
     0% {
-      box-shadow: 0 0 0 0 var(--lr-badge-pulse-color, var(--_lr-badge-pulse-color));
+      box-shadow: 0 0 0 0 var(--lr-badge-pulse-color, var(--pulse-color, color-mix(in srgb, currentColor 40%, transparent)));
     }
     70% {
       box-shadow: 0 0 0 var(--lr-badge-pulse-spread, var(--_lr-badge-pulse-spread)) transparent;

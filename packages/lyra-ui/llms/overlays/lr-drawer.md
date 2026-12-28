@@ -143,7 +143,7 @@ slide too and the reduced-motion flattening of the shared `--lr-duration-*` toke
 
 ---
 
-The drawer inherits the dialog's opt-in `fullscreen-narrow` attribute (a viewport narrower than 40rem fills the screen) and the panel sizing tokens `--lr-dialog-max-height`, `--lr-dialog-viewport-inset` and `--lr-dialog-divider-color`, exactly as on `<lr-dialog>`.
+The drawer inherits the dialog's opt-in `fullscreen-narrow` attribute (a viewport narrower than 40rem fills the screen) and `--lr-dialog-divider-color`. `--lr-dialog-max-height` and `--lr-dialog-viewport-inset` have no effect on a drawer: use `--lr-drawer-height` for a top or bottom drawer, and `--lr-drawer-inset` for the gap of a `floating` one.
 
 Further custom properties:
 

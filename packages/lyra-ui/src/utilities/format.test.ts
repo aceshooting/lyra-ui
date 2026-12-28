@@ -47,6 +47,25 @@ it('honors inherited and non-enumerable options through public formatting helper
   expect(formatNumber(0.5, 'en-US', proxy)).to.equal('50%');
 });
 
+it('reads current options even when the proxy target is frozen', () => {
+  let style = 'percent';
+  const options = new Proxy(Object.freeze({}), {
+    get(target, key, receiver) {
+      return key === 'style' ? style : Reflect.get(target, key, receiver);
+    },
+  });
+  expect(formatNumber(0.5, 'en-US', options)).to.equal('50%');
+  style = 'decimal';
+  expect(formatNumber(0.5, 'en-US', options)).to.equal('0.5');
+});
+
+it('formats readable options without requiring an extensibility check', () => {
+  const options = new Proxy({ style: 'percent' } as const, {
+    isExtensible() { throw new Error('Unsupported reflection'); },
+  });
+  expect(formatNumber(0.5, 'en-US', options)).to.equal('50%');
+});
+
 it('formatNumber shares the memoized Intl.NumberFormat instance across identical calls instead of constructing a new one', () => {
   const locale = 'en-US';
   const options = { style: 'decimal', maximumFractionDigits: 4 } as const;

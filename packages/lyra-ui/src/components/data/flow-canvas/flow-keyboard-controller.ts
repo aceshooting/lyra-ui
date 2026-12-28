@@ -1,6 +1,6 @@
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import type { Announcer } from '../../../internal/announcer.js';
-import { isHtmlElement, isSvgElement } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement, isSvgElement } from '../../../internal/dom-guards.js';
 import { DEFAULT_FLOW_INPUTS, DEFAULT_FLOW_OUTPUTS } from '../../../internal/flow-model.js';
 import { isActionableElement, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
@@ -19,7 +19,7 @@ import { isFromTopLayerSurface, type FlowViewport } from './flow-viewport.js';
 function startedOnAction(event: Event, boundary: EventTarget | null): boolean {
   for (const entry of event.composedPath()) {
     if (entry === boundary) break;
-    if ((entry as Node).nodeType === 1 && isActionableElement(entry as Element)) return true;
+    if (isElementNode(entry) && isActionableElement(entry)) return true;
   }
   return false;
 }
@@ -488,7 +488,7 @@ export class FlowKeyboardController {
     const targets = this.model.eligibleConnectTargets(sourceId);
     const target = targets[this.hooks.getKeyboardConnectTargetIndex()];
     this.hooks.setKeyboardConnectSourceId(null);
-    if (!target) return;
+    if (!target || this.model.isInvalidConnectTarget({ sourceId }, target.id)) return;
     const sourceOutputs = this.model.nodeOf(sourceId)?.outputs ?? DEFAULT_FLOW_OUTPUTS;
     const targetInputs = target.inputs ?? DEFAULT_FLOW_INPUTS;
     if (this.hooks.hasSource() || !this.host.connectable || this.host.readonly) return;

@@ -162,6 +162,13 @@ describe('chart series longer than the snapshot bound', () => {
     expect(el.datasets.every((series) => series.data.length === 9_000)).to.equal(true);
   });
 
+  it('lr-lite-chart gives ordinary series next to a typed one the same share', () => {
+    expectDevWarning('lr-chart-series-cap');
+    const el = document.createElement('lr-lite-chart') as LyraLiteChart;
+    el.datasets = [new Float32Array(9_000), ...range(4).map(() => range(CAP))].map((data, series) => ({ label: `S${series}`, data }));
+    expect(el.datasets.map((series) => series.data.length)).to.deep.equal([9_000, 9_000, 9_000, 9_000, 9_000]);
+  });
+
   it('lr-lite-chart ignores a same-reference datasets rebind', () => {
     const el = document.createElement('lr-lite-chart') as LyraLiteChart;
     const source = [{ label: 'A', data: [1, 2, 3] }];

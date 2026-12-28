@@ -241,11 +241,12 @@ function managedRelationshipElements(state: RelationshipOwnershipState): Element
 }
 
 function isIdResolvableFromTarget(target: HTMLElement, element: Element): boolean {
-  if (!isSingleAsciiWhitespaceToken(element.id)) return false;
+  const id = attributeOf(element, 'id') ?? '';
+  if (!isSingleAsciiWhitespaceToken(id)) return false;
   // Both are the platform's own node methods on a live element, which cannot throw.
   const root = getRootNodeOf(target);
   return 'getElementById' in root &&
-    (root as Document | ShadowRoot).getElementById(element.id) === element;
+    (root as Document | ShadowRoot).getElementById(id) === element;
 }
 
 function isIdResolvableIdFromTarget(target: HTMLElement, id: string): boolean {
@@ -289,17 +290,17 @@ function serializedRelationshipIds(
     ids.push(id);
   };
   for (const element of relationshipElements(state, 'before')) {
-    if (isIdResolvableFromTarget(state.target, element)) add(element.id);
+    if (isIdResolvableFromTarget(state.target, element)) add(attributeOf(element, 'id') ?? '');
   }
   if (state.baseline.kind === 'attribute') {
     for (const id of asciiWhitespaceTokens(state.baseline.value)) add(id);
   } else {
     for (const element of state.baseline.elements) {
-      if (isIdResolvableFromTarget(state.target, element)) add(element.id);
+      if (isIdResolvableFromTarget(state.target, element)) add(attributeOf(element, 'id') ?? '');
     }
   }
   for (const element of relationshipElements(state, 'after')) {
-    if (isIdResolvableFromTarget(state.target, element)) add(element.id);
+    if (isIdResolvableFromTarget(state.target, element)) add(attributeOf(element, 'id') ?? '');
   }
   return ids;
 }

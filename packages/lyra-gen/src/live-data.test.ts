@@ -306,3 +306,34 @@ test('a query that disposes its controller when it is aborted publishes nothing 
     await assert.rejects(controller.refresh('sales'), /disposed/u);
   }
 });
+
+test('a refresh started while the old request is aborted wins over what aborted it', async () => {
+  for (const act of ['refresh', 'cancel', 'revoke', 'setContext'] as const) {
+    const registry = new HostQueryRegistry();
+    const controller = new LiveDataController(registry, context);
+    const started = deferred<void>();
+    const viewers: string[] = [];
+    let newer: Promise<unknown> | undefined;
+    registry.register('slow', { maxBytes: 1000, maxRows: 20, authorize: () => true, execute: (_params, _context, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => { newer = controller.refresh('next'); reject(new Error('aborted')); });
+      started.resolve();
+    }) });
+    registry.register('next', { maxBytes: 1000, maxRows: 20, authorize: () => true, execute: async (_params, current) => { viewers.push(current.viewerId); return { data: ['newer'] }; } });
+    registry.register('outer', { maxBytes: 1000, maxRows: 20, authorize: () => true, execute: async () => ({ data: ['outer'] }) });
+    const pending = controller.refresh('slow');
+    await started.promise;
+    const outer = act === 'refresh' ? controller.refresh('outer') : act === 'setContext' ? controller.setContext({ ...context, viewerId: 'other' }) : controller[act]();
+    await Promise.all([pending, outer, newer]);
+    assert.deepEqual([act, controller.snapshot.status, controller.snapshot.result?.data], [act, 'ready', ['newer']]);
+    assert.deepEqual(viewers, [act === 'setContext' ? 'other' : 'viewer']);
+    controller.dispose();
+  }
+});
+
+test('a queue lets go of the items it dropped or handed out', () => {
+  const queue = new DashboardDataQueue<string>({ maxItems: 2, maxBytes: 1000, batchSize: 1, overflow: 'drop-oldest' });
+  for (const item of ['a', 'b', 'c']) queue.push(item);
+  queue.takeBatch();
+  const held = (queue as unknown as { items: ({ value: string } | undefined)[] }).items;
+  assert.deepEqual(held.filter(Boolean).map(item => item!.value), ['c']);
+});

@@ -285,7 +285,7 @@ export const SlottedItems: Story = {
           <img src=${image.src} alt=${image.alt} width="160" height="90" />
           <span slot="caption">${image.caption}</span>
         </lr-lightbox-item>
-        ${index === 1 ? html`<lr-lightbox-item type="video" src="data:video/mp4;base64,AAAA" thumbnail=${image.src} alt="Clip"></lr-lightbox-item>` : ''}
+        ${index === 1 ? html`<lr-lightbox-item type="video" src="fixtures/sample-video.mp4" thumbnail=${image.src} alt="Clip"></lr-lightbox-item>` : ''}
       `)}
     </lr-lightbox>`,
 };

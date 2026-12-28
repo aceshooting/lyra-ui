@@ -36,7 +36,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import type { BreakpointBasis } from '../../../internal/orientation-breakpoint.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
-import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { styles } from './multi-split.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -235,7 +235,7 @@ const COLLAPSE_MODE = literalSetConverter<LyraMultiSplitCollapseMode>(['start', 
  *   resting color.
  * @cssprop [--lr-multi-split-divider-hover-color=var(--lr-color-brand)] - The divider hairline's
  *   color on hover.
- * @cssprop [--lr-multi-split-divider-active-color=color-mix(in oklab,var(--lr-color-brand),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ * @cssprop [--lr-multi-split-divider-active-color=color-mix(in oklab,var(--lr-multi-split-divider-hover-color,var(--lr-color-brand)),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   The divider hairline's color while a resize gesture is pressed (pointer capture holds this
  *   through the whole drag).
  * @cssprop [--lr-multi-split-collapsed-panel-size=var(--lr-size-2-5rem)] - The rail a per-panel
@@ -345,7 +345,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  `calc()` (which would mix reference boxes against an element-relative measurement) — behaves
    *  exactly as unset. Set `orientationBreakpointBasis="viewport"` for a viewport-relative
    *  breakpoint instead. */
-  @property({ attribute: 'orientation-breakpoint' }) orientationBreakpoint?:
+  @property({ attribute: 'orientation-breakpoint', converter: optionalStringConverter }) orientationBreakpoint?:
     | number
     | string;
   /** Which box `orientationBreakpoint` measures. `'container'` (the default) observes this
@@ -372,7 +372,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  explicit authored layout for THIS mount always wins and is never silently replaced), then a
    *  valid persisted layout, then `defaultSizes`, then equal distribution. Restoring persisted
    *  state never fires an event -- read `sizes` after the component's first update to observe it. */
-  @property({ attribute: 'storage-key' }) storageKey?: string;
+  @property({ attribute: 'storage-key', converter: optionalStringConverter }) storageKey?: string;
   /** Optional px and/or percent min/max per panel, index-aligned with `sizes`. A
    *  `null`/missing entry leaves that panel purely percent-based (the
    *  existing `min`-only behavior). `sizes`, the `lr-resize` payload, and
@@ -916,6 +916,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         aria-valuemin=${Math.round(valueMin)}
         aria-valuemax=${Math.round(valueMax)}
         aria-disabled=${disabled ? 'true' : 'false'}
+        ?data-beside-collapsed=${this.#sizing.isBesideCollapsedPane(i)}
         tabindex=${disabled ? '-1' : '0'}
         style=${styleMap({ order: `${i * 2 + 1}` })}
         @pointerdown=${(e: PointerEvent) => this.#resize.onPointerDown(e, i)}

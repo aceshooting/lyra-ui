@@ -199,6 +199,7 @@ test('a theme-scope warning names the line and column of the authored file, what
     const [warning] = migrateThemeScopes(text, { file }).warnings;
     return [warning.line, warning.column];
   };
+  assert.deepEqual(position('.card { color: red; }\r\n'.repeat(1000) + rule, 'a.css'), [1001, 9]);
   for (const file of ['a.css', 'a.scss']) assert.deepEqual(position(comment + rule, file), [3, 12], file);
   assert.deepEqual(position((comment + rule).replaceAll('\n', '\r\n'), 'a.css'), [3, 12]);
   assert.deepEqual(position(`<style>\n${comment}${rule}</style>`, 'a.html'), [4, 12]);

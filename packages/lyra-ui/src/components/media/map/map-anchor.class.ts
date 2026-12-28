@@ -8,12 +8,13 @@ import { setCustomState } from '../../../internal/custom-states.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { litDevWarnings } from '../../../internal/dev-warning.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { tag } from '../../../internal/prefix.js';
 import { parentElementOf } from '../../../internal/safe-dom-read.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraMapAnchorBoundary, LyraMapAnchorCloseDetail, LyraMapAnchorCloseReason, LyraMapAnchorDisconnectDetail, LyraMapAnchorSafeArea } from './map-anchor-options.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChildOperation, type MapAnchorOwner } from './map-anchor-seam.js';
@@ -143,6 +144,14 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
     return [...super.observedAttributes, 'hidden'];
   }
 
+  /** Observes every `open` and `lngLat` write, including one that restores the value it had. */
+  private readonly closeGuard = new VetoWriteGuard();
+
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (args[0] === 'open' || args[0] === 'lngLat') markVetoGuardWrite(this.closeGuard);
+    super.requestUpdate(...args);
+  }
+
   /** The owner's open request. A close action or Escape writes `false`; assigning it never emits events. */
   @property({ type: Boolean, reflect: true }) open = false;
 
@@ -166,7 +175,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   @property({ attribute: 'arrow-padding', converter: blankNumberConverter(8) }) arrowPadding = 8;
 
   /** Accessible name of the panel, which then becomes a group. A host `aria-label` wins. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Additional clipping Elements intersected with the map allocation, as for the map's
    * `anchorBoundary`, which applies while this is `undefined`. An empty array adds none. */
@@ -314,10 +323,11 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   /** The request/close sequence of every close source; placement and focus repair come from the map. */
   private requestClose(reason: LyraMapAnchorCloseReason): boolean {
     if (!this.open || this.requestingClose) return false;
-    const owner = this.owner, lngLat = this.lngLat, revision = this.attachmentRevision;
+    const owner = this.owner, revision = this.attachmentRevision;
     const repair = owner?.[MAP_ANCHOR_SEAM](this, 'capture');
     const detail = Object.freeze({ reason } satisfies LyraMapAnchorCloseDetail);
-    const current = () => this.open && this.lngLat === lngLat && this.owner === owner && this.attachmentRevision === revision;
+    const mark = this.closeGuard.open();
+    const current = () => !this.closeGuard.touchedSince(mark) && this.owner === owner && this.attachmentRevision === revision;
     this.requestingClose = true;
     try {
       if (this.emit('lr-map-anchor-dismiss-request', detail, { cancelable: true }).defaultPrevented || !current()) return false;

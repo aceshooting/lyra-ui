@@ -86,7 +86,7 @@ bad input.
 
 ### `lr-date-picker`
 
-The granular date-input entry loads its calendar when opened. Await `show()` or `updateComplete` before accessing it. The granular date-picker and date-input entries load the time fields on first use of a day range with `with-time`. Await the picker’s `updateComplete` before accessing a newly enabled time field. For server rendering with only granular registrations, import `@aceshooting/lyra-ui/components/lr-time-input.js` alongside the picker to render its nested clock fields on the server.
+The granular date-input entry loads its calendar when opened. Await `show()` or `updateComplete` before accessing it. The granular date-picker entry loads the time fields on first use of a day range with `with-time`, which only `lr-date-picker` has. Await the picker’s `updateComplete` before accessing a newly enabled time field. For server rendering with only granular registrations, import `@aceshooting/lyra-ui/components/lr-time-input.js` alongside the picker to render its nested clock fields on the server.
 
 Inline month-grid calendar, not form-associated (used standalone or embedded inside
 `lr-date-input`'s popover).
@@ -254,8 +254,8 @@ looks forward, and moves back from its target only when nothing after it is enab
 Under `forced-colors: active` the keyboard focus ring wins over hover, press, selected, today and
 range outlines.
 
-Lyra retains the additive `previousLabel`/`nextLabel` accessible-label overrides and the `selection`
-range getter. Their initial readback remains `'Previous month'` and `'Next month'`; omitted labels
+Lyra retains the additive `previousLabel`/`nextLabel` accessible-label overrides and the writable `selection`
+range. The initial readback of the two labels remains `'Previous month'` and `'Next month'`; omitted labels
 localize (`previousMonth`/`nextMonth` in the days view, the generic `previous`/`next` in the
 months/years/decades views, which page by 1, 12 and 120 years), while explicit text, the built-in
 English labels, and empty strings win over locale and `.strings` copy in every view. Year-range
@@ -266,7 +266,7 @@ and the localized label.
 **Methods:** `clear()`, `focus(options?)`, `goToToday()`, and
 `goToDate(date: string | Date)`. Valid navigation dates are clamped to `min`/`max`; invalid values
 are ignored. `clear()` is a no-op while blank, disabled, or readonly; otherwise it emits `input`,
-`change`, then `lr-clear` — the clear sequence every Lyra field uses.
+`lr-input`, `change`, `lr-change`, then `lr-clear` — the clear sequence every Lyra field uses.
 
 **Keyboard:** The day grid uses one roving Tab stop. Month, year, and decade selection views do the
 same: Arrow keys move through their four-column visual grid (with horizontal movement mirrored in

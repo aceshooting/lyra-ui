@@ -1,3 +1,4 @@
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
@@ -412,6 +413,7 @@ export const styles = css`
       border-inline: var(--lr-border-width-thin) solid CanvasText;
     }
   }
+  ${forcedColorsInteractiveOutline('[part~="skip-to-content"], [part~="navigation-toggle"]')}
 
   ::slotted(*) {
     min-inline-size: 0;

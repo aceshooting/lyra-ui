@@ -156,6 +156,8 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   private animation?: Animation;
   private readonly frame = new OwnedFrame(this);
   private readonly delayTimer = new OwnedTimeout(this);
+  /** When the delay of the current run ends; a value change during the delay keeps it. */
+  private delayEnd = 0;
   /** The value of the last settled run; a run that settles on another one is announced. */
   private settledValue?: number;
   private run = 0;
@@ -212,7 +214,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     this.intersecting = false;
     this.run++;
     // An interrupted run resumes on reconnect; a finished ticker stays finished.
-    if (this.animation) this.pending = true;
+    if (this.animation || this.finishing) this.pending = true;
     this.stop();
   }
 
@@ -255,8 +257,13 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   private start(): void {
     const from = finiteNumber(this.displayValue ?? this.startValue, 0);
     const to = finiteNumber(this.value, 0);
-    // The delay applies only when counting from the start value.
-    const delay = this.displayValue === null ? finiteDuration(this.delay, 0, 0) : 0;
+    // The delay applies only when counting from the start value, and once per run.
+    let delay = 0;
+    if (this.displayValue === null) {
+      const now = performance.now();
+      delay = this.animation ? Math.max(0, this.delayEnd - now) : finiteDuration(this.delay, 0, 0);
+      this.delayEnd = now + delay;
+    }
     const duration = finiteDuration(this.duration, 2000, 0);
 
     this.stop();
@@ -358,13 +365,18 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     tick();
   }
 
+  /** The final value is rendering; the end of the run is not reported yet. */
+  private finishing = false;
+
   private async finish(): Promise<void> {
     this.stop();
     const run = ++this.run;
+    this.finishing = true;
     this.displayValue = finiteNumber(this.value, 0);
     await this.updateComplete;
     // A newer run started while rendering, or the element left the page.
     if (run !== this.run || !this.isConnected || this.animation || this.pending) return;
+    this.finishing = false;
     // Announce before the event so a listener that changes the value cannot change what is spoken.
     const settled = this.displayValue ?? 0;
     if (this.settledValue !== undefined && settled !== this.settledValue) this.announcer.announcePolite(this.format(settled));
@@ -373,6 +385,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   }
 
   private stop(): void {
+    this.finishing = false;
     this.frame.cancel();
     this.delayTimer.cancel();
     setCustomState(this.internals, 'counting', false);

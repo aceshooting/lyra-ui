@@ -33,7 +33,7 @@ import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import { announceAfterFirstPaint } from '../retrieval-announcements.js';
-import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { canonicalIdentityList, isRecord } from '../retrieval-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -263,11 +263,11 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
 
   /** Placeholder for the query field. When omitted, the localized generic "Search" placeholder
    *  is used; an explicit empty string intentionally suppresses that fallback. */
-  @property() placeholder?: string;
+  @property({ converter: optionalStringConverter }) placeholder?: string;
 
   /** Accessible name for the inner search landmark when the host has no `aria-label`. Omitting it
    *  falls back to the localized default; an explicit empty string clears it. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** JS-only accessible-name override for the inner search landmark. A non-empty markup
    *  `aria-label` names the host as the sole overall owner instead. */

@@ -214,6 +214,13 @@ function toolbarLayoutContracts(editor: HTMLElementTagNameMap['lr-docx-editor'])
 }
 void toolbarLayoutContracts;
 
+// An application can add its own options to the interface.
+declare module '@aceshooting/lyra-docs/docx' {
+  interface DocxFetchOptions { readonly requestLabel?: string }
+}
+const labelled: DocxFetchOptions = { baseUrl: 'https://example.test/', requestLabel: 'report' };
+void labelled;
+
 async function remoteContracts(editor: LyraDocxEditor): Promise<void> {
   const fetched: DocxResult<Uint8Array> = await fetchDocxBytes('/files/report.docx', { signal: new AbortController().signal, baseUrl: 'https://example.test/' });
   const limits: { readonly bytes: number; readonly chunks: number } = DOCX_REMOTE_LIMITS;

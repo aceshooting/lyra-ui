@@ -184,6 +184,8 @@ export class ChartModel {
   baseModel?: PreparedChartModel;
   prepared?: PreparedChartModel;
   builtPrepared?: PreparedChartModel;
+  /** The data of the last complete draw; unset while streamed records are drawn in place. */
+  drawnData?: EffectiveChartData;
   preparedCache?: { model: PreparedChartModel; data: EffectiveChartData };
 
   /** Returns a style/config fingerprint when a live Chart.js instance can update prepared series in place. */
@@ -313,7 +315,7 @@ export class ChartModel {
           ...(point.label === undefined ? {} : { label: point.label }),
         }));
         Object.freeze(data);
-        const dataset = Object.freeze({ label: series.label, data });
+        const dataset = Object.freeze({ label: series.label, ...(series.color === undefined ? {} : { color: series.color }), data });
         canonicalChartDatasetValues.set(dataset, data);
         return dataset;
       });
@@ -371,9 +373,11 @@ export class ChartModel {
     Object.freeze(generated.labels);
     Object.freeze(generated.datasets);
     const override = projectChartDataConfiguration(this.view.config()?.data);
-    // Only raw overrides need merging. Simplified series already crossed the descriptor boundary.
+    // Only raw datasets need merging. Simplified series already crossed the descriptor boundary.
     let value = generated;
-    if (override) {
+    if (override && override.datasets === undefined) {
+      value = { labels: (override.labels ?? generated.labels) as unknown[], datasets: generated.datasets };
+    } else if (override) {
       const projected = projectChartDataConfiguration(deepMerge(generated, override));
       value = {
         labels: (projected?.labels ?? []) as unknown[],
@@ -497,6 +501,11 @@ export class ChartModel {
     return data !== MISSING_OWN_DATA_DESCRIPTOR && data !== UNSAFE_OWN_DATA_DESCRIPTOR;
   }
 
+  /** `config.data` may replace only the labels; the simplified series are then still in use. */
+  hasExplicitConfigDatasets(): boolean {
+    return projectChartDataConfiguration(this.view.config()?.data)?.datasets !== undefined;
+  }
+
   datasetLabel(dataset: LyraChartDatasetConfiguration, index: number): string {
     return chartDatasetLabel(dataset) || this.view.localize('chartPointLabel', undefined, {
       n: getNumberFormat(this.view.locale()).format(index + 1),
@@ -515,10 +524,12 @@ export class ChartModel {
   visualSeries?: readonly number[];
   visualRows?: readonly number[];
   categoryWindow?: LyraChartCategoryRange;
+  /** The axis that a completed zoom reports, and the only one that can hold a category window. */
+  get zoomRangeAxis(): 'x' | 'y' { return this.zoomMode === 'y' ? 'y' : 'x'; }
 
   /**
    * Sum one axis and stack group using the table's source values. Unnamed series share the implicit
-   * group. A category with no values has a null total.
+   * group and bands belong to none. A category with no values has a null total.
    */
   computeStackTotals(
     axisId: 'y' | 'y2' = 'y',
@@ -526,7 +537,7 @@ export class ChartModel {
   ): (number | null)[] {
     const effective = this.effectiveData();
     const members = effective.datasets.filter(
-      (dataset) => chartDatasetAxis(dataset) === axisId && chartDatasetStack(dataset) === stackGroup,
+      (dataset) => chartDatasetAxis(dataset) === axisId && chartDatasetStack(dataset) === stackGroup && !chartBandLowerValues.has(dataset),
     );
     const categoryCount = members.reduce(
       (max, dataset) => Math.max(max, chartDatasetValues(dataset).length),
@@ -566,7 +577,7 @@ export class ChartModel {
   /** Keep proportional slice geometry finite while every Lyra readout retains source values. */
   scaleExtremeSlices(config: RuntimeChartConfiguration): void {
     this.scaledSliceDatasets.clear();
-    if ((config.type !== 'pie' && config.type !== 'doughnut') || this.hasExplicitConfigData()) return;
+    if ((config.type !== 'pie' && config.type !== 'doughnut') || this.hasExplicitConfigDatasets()) return;
     for (const [index, dataset] of config.data.datasets.entries()) {
       const source = chartDatasetValues(dataset);
       const maximum = source.reduce<number>((largest, value) => {
@@ -646,7 +657,7 @@ export class ChartModel {
       const controller = chartDatasetValue(dataset, 'type');
       return controller === undefined || controller === 'line' || controller === 'bar' || controller === 'band';
     });
-    return compatible && (this.preparedActive || config?.data || !this.host.datasets.some(series => series.bandPoints !== undefined)) ? axis : undefined;
+    return compatible && (this.preparedActive || this.hasExplicitConfigDatasets() || !this.host.datasets.some(series => series.bandPoints !== undefined)) ? axis : undefined;
   }
 
   generatedDataIsSampled(): boolean {

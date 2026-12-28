@@ -122,6 +122,8 @@ const CAPTION_HALF = Math.floor((RADIUS - STROKE / 2) / Math.SQRT2);
 const CAPTION_ORIGIN = CENTER - CAPTION_HALF;
 const CAPTION_SIZE = CAPTION_HALF * 2;
 const MAX_CONTEXT_METER_SEGMENTS = 10_000;
+/** Above this many visible bands their minimum widths alone could fill a narrow track. */
+const MAX_FLOORED_BANDS = 64;
 /** Forced-colours dash patterns (viewBox units) that tell the status tones apart once every arc
  *  paints in the same system colour. Bar bands carry the same distinction as border styles. */
 function forcedColorsArcPattern(tone: unknown): readonly number[] | undefined {
@@ -640,6 +642,8 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     const { used, total } = this.clampedUsedTotal;
     const summary = this.summary;
     const name = normalizeLabel(this.hostAccessibleLabel) ?? normalizeLabel(this.label) ?? summary;
+    // Fifteen digits hide the noise of adding fractions, but could round a large value past the maximum.
+    const now = Number.isSafeInteger(used) ? used : Math.min(Number(used.toPrecision(15)), total);
     return html`
       <div
         part="semantic"
@@ -647,7 +651,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
         role=${total > 0 ? 'meter' : 'group'}
         aria-label=${name}
         aria-valuetext=${total > 0 && name !== summary ? summary : nothing}
-        aria-valuenow=${total > 0 ? String(Number(used.toPrecision(15))) : nothing}
+        aria-valuenow=${total > 0 ? String(now) : nothing}
         aria-valuemin=${total > 0 ? '0' : nothing}
         aria-valuemax=${total > 0 ? String(total) : nothing}
       ></div>
@@ -668,7 +672,8 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     return html`
       <div part="base">
         ${this.label ? html`<div part="label" aria-hidden="true">${this.label}</div>` : nothing}
-        <div part="track" aria-hidden=${this.interactive ? nothing : 'true'}>
+        <div part="track" ?data-dense=${ratios.filter(({ ratio }) => ratio > 0).length > MAX_FLOORED_BANDS}
+          aria-hidden=${this.interactive ? nothing : 'true'}>
           ${ratios.map(({ segment, value, ratio }, index) => {
             const title = this.segmentTitle(segment, value, ratio);
             const selected = this.isSelected(index);
@@ -686,6 +691,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
                   part=${this.segmentPart('segment', index, segment)}
                   type="button"
                   data-tone=${segment.tone ?? this.fallbackTone}
+                  ?data-empty=${ratio === 0}
                   ?disabled=${segment.disabled === true}
                   aria-pressed=${selected ? 'true' : 'false'}
                   aria-label=${title}
@@ -696,6 +702,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
               : html`<span
                   part="segment"
                   data-tone=${segment.tone ?? this.fallbackTone}
+                  ?data-empty=${ratio === 0}
                   title=${title}
                   style=${styleMap(style)}
                 ></span>`;

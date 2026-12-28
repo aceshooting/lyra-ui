@@ -30,11 +30,13 @@ import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } 
 import { styles } from './subagent-panel.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import type { AgentRunActivateDetail } from '../run-events.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_subagentPanelCancelRun, LYRA_DEFAULT_subagentPanelEmpty, LYRA_DEFAULT_subagentPanelLabel, LYRA_DEFAULT_subagentPanelLimit, LYRA_DEFAULT_subagentPanelLimitAllOmitted, LYRA_DEFAULT_subagentPanelRetry, LYRA_DEFAULT_subagentPanelRetryRun } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_progress, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export interface SubagentRun {
   readonly id: string;
@@ -186,7 +188,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
   @property({ attribute: 'selected-run-id' }) selectedRunId: string | null = null;
   /** Optional accessible-name override for the interactive tree or read-only list. Omission localizes the
    *  default; any supplied string, including `''`, is rendered verbatim. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens run-row

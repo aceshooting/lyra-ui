@@ -1,7 +1,7 @@
 export type {} from '../provenance-panel/provenance-panel.class.js';
 export type {} from '../../agent-tools/confirm-bar/confirm-bar.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   frameConverter,
   requiredSizeConverter,
@@ -443,7 +443,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
   /** Fallback overall group name. A non-empty host `aria-label` makes the host the sole owner; an
    *  explicitly empty host label stays empty on the group, and so does an explicitly empty
    *  `label`. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens `[part="item"]` padding; `m` (the default) and larger keep the full padding. A removed or unrecognized value falls back to `m`.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';

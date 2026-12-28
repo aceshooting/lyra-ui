@@ -1,3 +1,4 @@
+import { styleSingleSlot } from './before-paint.js';
 import { defineLyraLook, type LyraLook } from './theme.js';
 import {
   lookModeResolver,
@@ -30,8 +31,8 @@ export function lyraLookCss(input: LyraLook, options: LyraLookCssOptions = {}): 
     }
     const suffix = name.slice(11);
     if (LOOK_SINGLE_MODE_INPUTS.includes(name)) {
-      const branch = typeof value === 'string' ? value : value.light;
-      if (branch != null) lines.push(`    --_lr-ll-${suffix}: ${branch};`);
+      const branch = styleSingleSlot(value);
+      if (branch !== undefined) lines.push(`    --_lr-ll-${suffix}: ${branch};`);
       continue;
     }
     const channel = name.match(/^--lr-theme-color-(?:success|warning|danger|neutral)-((?:fill|border|on)-(?:quiet|normal|loud))$/)?.[1];

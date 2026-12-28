@@ -456,7 +456,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   private readonly hostDescription = new HostDescription(this, () => this.input);
   private readonly resizeFrame = new OwnedFrame(this);
   private lastTextareaWidth?: number;
-  private fittedTextarea?: { value: string; minRows: number; maxRows: number };
+  private fittedTextarea?: { value: string; wrap: string; minRows: number; maxRows: number };
   private readonly textareaResizeObserver = new OwnedResizeObserver(this, entries => {
     const width = readInlineSize(entries[0]);
     if (width === undefined) return;
@@ -577,7 +577,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     if (this.value !== '' || this.effectiveMinRows > 1 || (reconnecting && textarea?.style.height)) {
       this.resizeTextarea();
     } else {
-      this.fittedTextarea = { value: '', minRows: 1, maxRows: this.effectiveMaxRows };
+      this.fittedTextarea = { value: '', wrap: this.wrap, minRows: 1, maxRows: this.effectiveMaxRows };
     }
     this.hostDescription.sync();
   }
@@ -619,7 +619,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     if (
       (changed.has('value') ||
         changed.has('minRows') ||
-        changed.has('maxRows')) &&
+        changed.has('maxRows') ||
+        changed.has('wrap')) &&
       this.needsTextareaResize()
     ) {
       this.resizeTextarea();
@@ -694,6 +695,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     return (
       fitted.value !== this.value ||
       ta.value !== fitted.value ||
+      fitted.wrap !== this.wrap ||
       fitted.minRows !== this.effectiveMinRows ||
       fitted.maxRows !== this.effectiveMaxRows
     );
@@ -744,7 +746,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     // Half a line of slack absorbs scrollHeight's integer rounding.
     const multiline = next > lineHeight * 1.5 + paddingBlock + borderBlock;
     this.renderRoot.querySelector('[part="row"]')?.toggleAttribute('data-multiline', multiline);
-    this.fittedTextarea = { value: ta.value, minRows, maxRows };
+    this.fittedTextarea = { value: ta.value, wrap: this.wrap, minRows, maxRows };
   }
 
   private resetTextareaResizeWork(): void {
@@ -759,12 +761,14 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
       event.stopPropagation();
       return;
     }
-    this.value = (event.target as HTMLTextAreaElement).value;
+    // The typed events report this text, also when a native listener replaces the value.
+    const { value } = event.target as HTMLTextAreaElement;
+    this.value = value;
     const input = event.type === 'input';
     if (input) this.resizeTextarea();
     relayNativeEvent(this, event);
-    if (input) this.emit('lr-input', { value: this.value });
-    else this.emit('lr-change', { value: this.value });
+    if (input) this.emit('lr-input', { value });
+    else this.emit('lr-change', { value });
   };
 
   private onTextareaKeyDown = (e: KeyboardEvent): void => {

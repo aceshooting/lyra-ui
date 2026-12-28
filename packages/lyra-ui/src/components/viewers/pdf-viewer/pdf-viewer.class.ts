@@ -278,8 +278,8 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * @cssprop [--lr-pdf-viewer-toolbar-button-hover-bg=var(--lr-color-surface)] - Hover fill of the toolbar buttons.
  * @cssprop --lr-viewer-pager-button-hover-bg - Hover fill and press tint base for the pager buttons.
  * @cssprop [--lr-pdf-viewer-text-selection-bg=var(--lr-color-brand-quiet)] - Background of a native text selection over a `text-span`.
- * @cssprop [--lr-pdf-viewer-search-match-bg=var(--lr-color-warning-quiet)] - Background of a painted, non-active search match.
- * @cssprop [--lr-pdf-viewer-search-match-active-bg=var(--lr-color-warning)] - Background of the currently active search match.
+ * @cssprop [--lr-pdf-viewer-search-match-bg=color-mix(in srgb, var(--lr-color-warning) 30%, transparent)] - Background of a painted, non-active search match. It lies over the text, so keep it translucent.
+ * @cssprop [--lr-pdf-viewer-search-match-active-bg=color-mix(in srgb, var(--lr-color-warning) 45%, transparent)] - Background of the currently active search match, which also has an outline. Keep it translucent.
  * @status stable
  * @since 4.0.0
  */
@@ -646,6 +646,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (this.page !== this.#knownPage) this.scrollDrivenPage = false;
     this.#knownPage = this.page;
     if (!this.scrollDrivenPage && (changed.has('page') || changed.has('scrollDrivenPage'))) this.#jumpHeld = true;
+    if (changed.has('forms') && this.forms) this.formsController.clearFailedFields();
     if (changed.has('zoom')) {
       this.zoom = finiteRange(this.zoom, 1, MIN_ZOOM, MAX_ZOOM);
       if (changed.get('zoom') !== undefined && this.zoom !== this.renderer.fittedZoom && !changed.has('fit')) {
@@ -1179,13 +1180,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** Maps pdf.js's `getOutline()` tree to `PdfOutlineItem[]`, empty when it cannot be read. */
   async getOutline(): Promise<PdfOutlineItem[]> {
     const doc = this.#currentDocument()?.doc;
-    if (!doc?.getOutline) return [];
-    // Initiate `doc.getOutline()` synchronously while `doc` is still current, in parallel with the lazy outline mapper.
-    const pendingRaw = doc.getOutline();
-    pendingRaw.catch(() => undefined);
-    const reader = await this.loadOutlineReader().catch(() => undefined);
-    if (!reader || this.#currentDocument()?.doc !== doc) return [];
-    return reader.readPdfOutline(doc, () => this.#currentDocument()?.doc === doc, pendingRaw);
+    try {
+      if (!doc?.getOutline) return [];
+      // Start the peer read immediately, in parallel with the lazy mapper.
+      const pendingRaw = doc.getOutline().catch(() => null);
+      const reader = await this.loadOutlineReader();
+      if (this.#currentDocument()?.doc !== doc) return [];
+      return await reader.readPdfOutline(doc, () => this.#currentDocument()?.doc === doc, pendingRaw);
+    } catch { return []; }
   }
 
   /** @internal Focused-test seam for one-scope-per-content-generation verification. */

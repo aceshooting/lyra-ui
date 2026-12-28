@@ -130,6 +130,29 @@ it('keeps the interactive legend accessible in both visible and hidden states', 
   await expect(el).to.be.accessible();
 });
 
+it('charges label length and truncation only to accepted legend entries', async () => {
+  const invalid = { color: 'red', label: 'x'.repeat(257), get value(): string { throw new Error('Unreadable'); } };
+  const el = await interactiveLegendMap([...Array.from({ length: 32 }, () => invalid), ...CATEGORY_LEGEND]);
+  expect(el.legend.map(row => row.label)).to.deep.equal(CATEGORY_LEGEND.map(row => row.label));
+  expect(el.legendProjection.truncatedLabelCount).to.equal(0);
+  expect(el.legendProjection.omittedCount).to.equal(32);
+});
+
+it('announces the saved category limit when a requested hide cannot be committed', async () => {
+  const saved = Array.from({ length: 100 }, (_, index) => String(index));
+  const el = await interactiveLegendMap(CATEGORY_LEGEND, saved);
+  el.strings = { keyValueInputLimitReached: 'Limit {max}', legendTypeHidden: 'Incorrect hide' };
+  await el.updateComplete;
+  const requested = oneEvent(el, 'lr-map-legend-toggle-request');
+  legendToggles(el)[0]!.click();
+  expect((await requested).detail).to.deep.equal({ value: 'home', visible: false, hiddenCategories: [...saved, 'home'] });
+  await el.updateComplete;
+  expect(el.hiddenCategories).to.deep.equal(saved);
+  expect(legendToggles(el)[0]!.getAttribute('aria-pressed')).to.equal('true');
+  await waitUntil(() => politeAnnouncements().includes('Limit 100'), 'category limit announced');
+  expect(politeAnnouncements()).not.to.include('Incorrect hide');
+});
+
 it('announces a legend visibility change through the shared polite light-DOM sink', async () => {
   const el = await interactiveLegendMap();
   legendToggles(el)[0]!.click();

@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-sequence-playback.js';
+import { probeTimers, skewPerformanceClock } from '../../../../test/timer-probe.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { createSimulationClock } from '../../../simulation-clock.js';
@@ -37,6 +38,53 @@ it('keeps an unavailable play button at rest under hover and press, retaining en
     );
     expect(read()).to.not.deep.equal(enabledRest);
   } finally { await resetMouse(); }
+});
+
+for (const duration of [0, 1]) {
+  it(`keeps a new run started by the terminal step at duration ${duration}`, async () => {
+    const el = await fixture<LyraSequencePlayback>(html`
+      <lr-sequence-playback item-count="2" .durationMs=${duration} interval-ms="20" without-loop></lr-sequence-playback>
+    `);
+    let terminalSteps = 0;
+    let playingAfterTick: boolean | undefined;
+    el.addEventListener('lr-sequence-step', () => {
+      if (el.currentIndex !== 1 || ++terminalSteps !== (duration ? 1 : 2)) return;
+      el.pause();
+      el.play();
+      queueMicrotask(() => {
+        playingAfterTick = el.playing;
+        el.pause();
+      });
+    });
+    el.play();
+    await waitUntil(() => playingAfterTick !== undefined, 'terminal step did not restart playback');
+    expect(playingAfterTick).to.equal(true);
+    expect(el.currentIndex).to.equal(0);
+  });
+}
+
+it('changes timer cadence and starts a fresh time baseline across live mode switches', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`
+    <lr-sequence-playback item-count="2" duration-ms="60000" interval-ms="9876"></lr-sequence-playback>
+  `);
+  const probe = probeTimers(delay => delay === 9876);
+  let restore: (() => void) | undefined;
+  try {
+    el.play();
+    el.durationMs = 0;
+    await el.updateComplete;
+    expect(probe.pending()).to.deep.equal([9876]);
+    restore = skewPerformanceClock(10000);
+    el.durationMs = 60000;
+    await el.updateComplete;
+    expect(probe.pending()).to.deep.equal([]);
+    await waitUntil(() => el.currentTimeMs > 0, 'time playback did not resume');
+    expect(el.currentTimeMs).to.be.lessThan(10000);
+  } finally {
+    el.pause();
+    restore?.();
+    probe.restore();
+  }
 });
 
 it('installs a time-mode restart before lr-play and keeps a seek made by an lr-play listener', async () => {

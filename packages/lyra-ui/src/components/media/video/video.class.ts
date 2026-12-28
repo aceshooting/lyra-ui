@@ -78,8 +78,10 @@ export interface LyraVideoState {
   playbackRate: number;
 }
 
-/** @deprecated Use {@link LyraVideoState}. */
-export type VideoState = LyraVideoState;
+export type {
+  /** @deprecated Use {@link LyraVideoState}. */
+  LyraVideoState as VideoState,
+};
 
 export interface LyraVideoEventMap {
   'lr-engine-fallback': CustomEvent<Engine3dFallbackDetail>;
@@ -630,8 +632,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     ) ?? null;
   }
 
-  /** Focus the play/pause control. A `controls="none"` player renders none, so this is a no-op
-   *  there — the bare host has no focusable area of its own. */
+  /** Focus the play/pause control. A `controls="none"` player has only the play button of a visible
+   *  poster; without one this is a no-op, because the bare host has no focusable area of its own. */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     this.playControl?.focus(options);
@@ -667,7 +669,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       this.scheduleAfterUpdate(() => this.bindCaptionTracks(), 'video-caption-reconnect');
       this.scheduleAfterUpdate(() => this.configureVisibilityObserver(), 'video-visibility-reconnect');
       if (this.thumbnails) {
-        this.scheduleAfterUpdate(() => void this.loadThumbnails(), 'video-thumbnails-reconnect');
+        this.scheduleAfterUpdate(() => void this.loadThumbnails(), 'video-thumbnails');
       }
     }
   }
@@ -1398,8 +1400,10 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const timeline = this.renderRoot.querySelector<HTMLElement>('[part="timeline"]');
     if (!timeline) return;
     const cached = this.thumbnailGeometry;
-    const trackLeft = cached ? cached.trackLeft : timeline.getBoundingClientRect().left;
-    const trackWidth = cached ? cached.trackWidth : timeline.getBoundingClientRect().width;
+    const { left: trackLeft, width: trackWidth } = timeline.getBoundingClientRect();
+    if (cached && (cached.trackLeft !== trackLeft || cached.trackWidth !== trackWidth)) {
+      this.thumbnailGeometry = undefined;
+    }
     if (trackWidth <= 0) {
       this.thumbnailGeometry = undefined;
       this.activeThumbnail = undefined;

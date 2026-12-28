@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { normalizePublicApi, normalizeType, readPackageApi } from './public-api-diff.mjs';
-import { addTypeSurface, findTopLevelOpeningParen } from './public-api-diff-entries.mjs';
+import { addTypeSurface, findTopLevelOpeningParen, normalizeParameterText } from './public-api-diff-entries.mjs';
 
 test('reads a typed non-component package from its root declaration entries', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'lyra-public-api-flags-'));
@@ -338,4 +338,24 @@ test('findTopLevelOpeningParen does not let arrow defaults inside generic lists 
       [...entries.entries()].find(([key]) => key.endsWith(':parameters'))?.[1]?.value,
     ['value:x:required:T', 'value:y:required:U'],
   );
+});
+
+test('only an assignment, never an arrow, makes a required parameter optional', () => {
+  assert.equal(normalizeParameterText('cb: () => string'), 'value:cb:required:()=>string');
+  assert.equal(normalizeParameterText('cb: () => string = defaultFn'), 'value:cb:optional:()=>string');
+  assert.equal(normalizeParameterText('n: number = 1'), 'value:n:optional:number');
+});
+
+test('literal content survives escaped quotes and formatting around delimiters', () => {
+  assert.equal(normalizeType(String.raw`{ x : 'a\' :  b' }`), String.raw`{x:'a\' :  b'}`);
+  assert.equal(normalizeType('[x?: number | string, ...rest: boolean[]]'), '[x?:number|string,...rest:boolean[]]');
+});
+
+test('template type interpolation trims code whitespace and preserves literal spans', () => {
+  for (const [source, expected] of [
+    ['`cell-${   string   }`', '`cell-${string}`'],
+    ['`a:  ${  "b:  c"  }  d`', '`a:  ${"b:  c"}  d`'],
+    ['`x ${ `inner |  text ${ number }` }  y`', '`x ${`inner |  text ${number}`}  y`'],
+    ['`x \\${  string } ${ string }  y`', '`x \\${  string } ${string}  y`'],
+  ]) assert.equal(normalizeType(source), expected, source);
 });

@@ -78,6 +78,7 @@
 - `lr-scheduler`: events outside the visible hours no longer use up the limit of 500 drawn events and hide the visible ones.
 - `lr-scheduler`: with `editable`, keyboard focus stays on its time slot when the view, the date or the visible hours change, and moves to the selected slot when its own is no longer shown. Before, it was lost or stayed on a cell of another day.
 - `lr-flow-canvas`: Delete and Backspace in the list presentation no longer ask to delete nodes that are selected on the hidden canvas.
+- `lr-color-picker`: without `opacity`, a typed or assigned color with alpha is painted opaque, as `value` reports it, and its palette entry is marked as selected.
 - `lr-color-picker`: a panel that cannot be placed after `lr-show` closes with `lr-hide` and `lr-after-hide`.
 - `lr-select`, `lr-combobox`: a change of content that a wrapper forwards into an `lr-option` no longer empties the list. In Safari a change of the text was enough.
 - `lr-accordion`, `lr-avatar-group`, `lr-chip-group`, `lr-dropdown`, `lr-icon-button`, `lr-menu`, `lr-menu-item`, `lr-popover`, `lr-responsive-panel`, `lr-source-list`, `lr-tooltip`: children stay known when a wrapper forwards content into them, or forwards them through more than one slot, and that content changes.

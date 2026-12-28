@@ -307,6 +307,8 @@ export class MapAnchorController {
   #fresh = true;
   private listening = false;
   #listenedWrapper?: HTMLElement;
+  #arrowObserver?: ResizeObserver;
+  #observedArrow?: HTMLElement;
   #measuredArrow?: { readonly element: HTMLElement; readonly document: Document; readonly height: number };
   readonly #onWrapperPointerDown = (): void => { this.raise(); };
   readonly #onWrapperFocusOut = (): void => { queueMicrotask(() => { this.focusOut(); }); };
@@ -598,7 +600,33 @@ export class MapAnchorController {
     return this.host.content()?.assignedNodes({ flatten: true }).some(node => node.nodeType === 1 || node.nodeType === 3 && !!node.textContent?.trim()) ?? false;
   }
 
+  /** Reads the arrow's height again, and places the panel, when a style changes its size. */
+  #observeArrow(arrow: HTMLElement): void {
+    this.#arrowObserver?.disconnect();
+    this.#observedArrow = arrow;
+    const ResizeObserverClass = this.#view()?.ResizeObserver;
+    if (!ResizeObserverClass) return;
+    let height = this.#measuredArrow?.height ?? 0;
+    this.#arrowObserver = new ResizeObserverClass((entries) => {
+      const next = entries[entries.length - 1]!.contentRect.height;
+      // A hidden panel measures zero and is placed again when it shows.
+      if (Math.abs(next - height) < 0.1 || arrow.getClientRects().length === 0) return;
+      height = next;
+      this.#measuredArrow = undefined;
+      if (this.host.element.isConnected) this.schedule();
+    });
+    this.#arrowObserver.observe(arrow);
+  }
+
+  #stopObservingArrow(): void {
+    this.#arrowObserver?.disconnect();
+    this.#arrowObserver = undefined;
+    this.#observedArrow = undefined;
+    this.#measuredArrow = undefined;
+  }
+
   #stopObservingBoundaries(): void {
+    this.#stopObservingArrow();
     this.#boundaryObserver?.disconnect();
     this.#boundaryObserver = undefined;
     this.#observedBoundaries = [];
@@ -682,10 +710,11 @@ export class MapAnchorController {
         const view = this.#view();
         arrowHeight = Math.max(0, finiteNumber(view ? Number.parseFloat(view.getComputedStyle(arrow).height) : Number.NaN, 6));
         this.#measuredArrow = { element: arrow, document, height: arrowHeight };
+        if (this.#observedArrow !== arrow) this.#observeArrow(arrow);
       }
       offset = ANCHOR_ARROW_GAP + arrowHeight;
     } else {
-      this.#measuredArrow = undefined;
+      this.#stopObservingArrow();
     }
     const epoch = this.#epoch, map = host.map(), coordinates = host.request();
     const boundary = host.boundary(), safeArea = host.safeArea(), direction = host.direction();

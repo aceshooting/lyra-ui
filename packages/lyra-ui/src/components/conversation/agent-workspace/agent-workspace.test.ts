@@ -1568,3 +1568,13 @@ it('streams a message that has only text while its status is streaming', async (
   await el.updateComplete;
   expect(body().streaming).to.equal(false);
 });
+
+it('keeps tool calls whose source and id only look alike when joined, and treats a blank source as none', async () => {
+  const call = (sourceKey: string | undefined, id: string): ToolTimelineEntry =>
+    ({ id, name: 'search', args: {}, status: 'pending', ...(sourceKey === undefined ? {} : { sourceKey }) });
+  const el = await fixture<LyraAgentWorkspace>(html`
+    <lr-agent-workspace .tools=${[call('a', 'b\u0000c'), call('a\u0000b', 'c'), call(undefined, 'd'), call(' ', 'd')]}></lr-agent-workspace>
+  `);
+  const timeline = el.shadowRoot!.querySelector<LyraToolTimeline>('lr-tool-timeline')!;
+  expect(timeline.entries.map((entry) => entry.id)).to.deep.equal(['b\u0000c', 'c', 'd']);
+});

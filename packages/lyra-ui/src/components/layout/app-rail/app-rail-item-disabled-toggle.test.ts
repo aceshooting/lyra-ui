@@ -46,3 +46,13 @@ describe('<lr-app-rail-item disabled> disclosure', () => {
     expect(active === document.body || active === null, 'focus never falls to the body').to.equal(false);
   });
 });
+
+it('drops a toggle whose request disabled the item', async () => {
+  const item = await fixture<LyraAppRailItem>(html`<lr-app-rail-item>Parent
+    <lr-app-rail-item slot="children" href="#a">Child</lr-app-rail-item></lr-app-rail-item>`);
+  let toggles = 0;
+  item.addEventListener('lr-toggle', () => { toggles += 1; });
+  item.addEventListener('lr-toggle-request', () => { item.disabled = true; });
+  toggleOf(item).click();
+  expect([item.expanded, toggles]).to.deep.equal([false, 0]);
+});

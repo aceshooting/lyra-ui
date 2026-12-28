@@ -4,6 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-otp-input.js';
 import '../../lr-button.js';
 import type { LyraOtpInput } from './otp-input.class.js';
+import { key, type } from '../../../../test/otp-input-fixtures.js';
 
 for (const state of ['own disabled', 'fieldset disabled', 'readonly'] as const) {
   it(`cancels queued OTP autosubmission when a completion listener makes it ${state}`, async () => {
@@ -82,4 +83,34 @@ it('keeps autosubmission enabled for a control in the first legend of a disabled
   await sendKeys({ type: '7' });
   await waitUntil(() => submittedCode === '7');
   expect(el.effectiveDisabled).to.equal(false);
+});
+
+for (const path of ['native', 'cell'] as const) {
+  for (const [what, text] of [['a partial', '1'], ['the completing', '12']] as const) {
+    it(`does not complete or submit a code that a listener writes during ${what} ${path} edit`, async () => {
+      const form = await fixture<HTMLFormElement>(html`
+        <form><lr-otp-input name="code" label="Code" length="2" autosubmit></lr-otp-input></form>
+      `);
+      const el = form.querySelector<LyraOtpInput>('lr-otp-input')!;
+      const events: string[] = [];
+      form.addEventListener('submit', (event) => { event.preventDefault(); events.push('submit'); });
+      el.addEventListener('lr-complete', () => { events.push('lr-complete'); });
+      el.addEventListener('lr-input', (event) => { if (event.detail.value === text) el.value = '42'; });
+      if (path === 'native') await type(el, text);
+      else for (const digit of text) key(el, digit);
+      // wait-reason: a submission would follow one task later (negative assertion)
+      await aTimeout(30);
+      expect(el.value).to.equal('42');
+      expect(events).to.deep.equal([]);
+    });
+  }
+}
+
+it('still completes when a listener writes back the code it was given', async () => {
+  const el = await fixture<LyraOtpInput>(html`<lr-otp-input label="Code" length="2"></lr-otp-input>`);
+  const completed: string[] = [];
+  el.addEventListener('lr-complete', (event) => { completed.push(event.detail.value); });
+  el.addEventListener('lr-input', (event) => { el.value = event.detail.value; });
+  await type(el, '12');
+  expect(completed).to.deep.equal(['12']);
 });

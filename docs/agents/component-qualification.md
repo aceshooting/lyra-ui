@@ -64,7 +64,7 @@ source signal is a review pointer, not a claim that behavior passed.
 | RTL | Component-local rendered RTL test signal. Arrow semantics and logical layout still require review. |
 | Reduced motion | Motion applicability from implementation plus a component-local reduced-motion test signal. |
 | Narrow allocation | Component-local 320px allocation assertion signal. |
-| Engines | Per-commit Chromium full suite and Firefox/WebKit platform subset, plus weekly/manual full Firefox/WebKit shards. |
+| Engines | Chromium full suite on every commit that changes runtime files, the platform subset in all three engines on every commit, plus weekly/manual full Firefox/WebKit shards. |
 | SSR/hydration | Per-tag mode from `LYRA_SSR_SUPPORT_MATRIX`, exercised by the SSR and hydration crawls. |
 | Visual | Per-tag story/axis enrollment from the visual manifest and its separate human-review record. |
 | Optional-peer failure | Applicability from declared peers and a component-local failure-path test signal. |
@@ -82,7 +82,7 @@ The browser entries describe automation, not an evergreen compatibility promise:
 
 | Engine | Per-commit coverage | Additional coverage |
 |---|---|---|
-| Chromium | Complete test suite | Visual-regression captures use the manifest-pinned Playwright browser. |
+| Chromium | Complete test suite when runtime files changed; otherwise (a documentation-only push) the `test:platform` subset | Visual-regression captures use the manifest-pinned Playwright browser. |
 | Firefox | Curated `test:platform` subset | Complete deterministic shards run weekly and by manual dispatch. |
 | WebKit | Curated `test:platform` subset | Complete deterministic shards run weekly and by manual dispatch. |
 

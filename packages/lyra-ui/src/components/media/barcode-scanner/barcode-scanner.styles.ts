@@ -14,6 +14,7 @@ import { containerHost, wrapGuard } from '../../../internal/layout-fragments.sty
 export const styles = css`
   :host {
     ${containerHost}
+    --_lr-scanner-min-height: var(--lr-size-14rem);
   }
 
   :host([size='2xs']),
@@ -50,7 +51,7 @@ export const styles = css`
     overflow: hidden;
     inline-size: 100%;
     min-inline-size: 0;
-    min-block-size: var(--lr-barcode-scanner-min-height, var(--_lr-scanner-min-height, var(--lr-size-14rem)));
+    min-block-size: var(--lr-barcode-scanner-min-height, var(--_lr-scanner-min-height));
     aspect-ratio: var(--lr-barcode-scanner-aspect-ratio, 4 / 3);
     border-radius: var(--lr-barcode-scanner-radius, var(--lr-radius-container));
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
@@ -170,8 +171,6 @@ export const styles = css`
   ${iconActionStyles(":where([part='pause-button'], [part='switch-camera-button'], [part='torch-button'])", {
     background: 'var(--lr-color-surface)',
     color: 'var(--lr-color-text)',
-    hoverBackground: hoverFill('var(--lr-color-surface)').cssText,
-    activeBackground: activeFill('var(--lr-color-surface)').cssText,
   })}
 
   [part='pause-button'][aria-pressed='true'],
@@ -320,11 +319,6 @@ export const styles = css`
       background: Highlight;
       color: HighlightText;
       border-color: Highlight;
-    }
-
-    [part='pause-button'][aria-pressed='true']:focus-visible,
-    [part='torch-button'][aria-pressed='true']:focus-visible {
-      outline-color: HighlightText;
     }
 
     [part='pause-button']:disabled,

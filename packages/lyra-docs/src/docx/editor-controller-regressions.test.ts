@@ -308,6 +308,30 @@ test('EditorDocumentPanels clears spent reviewIntent.lease after refused add-com
   assert.equal(texts.includes(DOCX_EDITOR_STRINGS.docxEditorReviewStale), true, 'stale-selection guidance renders');
 });
 
+test('a review action clears a comment draft only when it submitted exactly that text', async () => {
+  const revision: DocxRevision = { documentId: 'doc', value: 1 };
+  const snapshot = { status: 'ready', revision, selection: { kind: 'text', version: 2 }, composing: false, readOnly: false, activity: null };
+  const run = async (action: Record<string, unknown>, typed = 'Check this') => {
+    const owner = session({ snapshot: () => snapshot });
+    const { i, stub } = editor({ session: owner, currentSnapshot: snapshot });
+    const panels = i.panels as unknown as Record<string, unknown> & { runReviewAction(action: unknown): Promise<void> };
+    stub('can', () => ({ enabled: true }));
+    stub('localize', resolveEnglish);
+    stub('execute', async (): Promise<DocxResult<DocxRevision>> => { panels['reviewText'] = typed; return { ok: true, value: revision }; });
+    Object.assign(panels, { documentPanel: 'review', reviewAuthor: 'Ada', reviewText: 'Check this',
+      reviewReport: { revision, items: [], truncated: false, hasUnsupported: false, trackingSupported: true, enabled: false, author: null },
+      reviewIntent: { session: owner, revision, selectionVersion: 2, lease: { release() {} } } });
+    await panels.runReviewAction(action);
+    return panels['reviewText'];
+  };
+  const comment = { author: 'Ada', text: 'Check this' };
+  assert.equal(await run({ type: 'track-changes', enabled: true, author: 'Ada' }), 'Check this');
+  assert.equal(await run({ type: 'review-decision', id: 'r1', decision: 'accept' }), 'Check this');
+  assert.equal(await run({ type: 'add-comment', ...comment }), '');
+  assert.equal(await run({ type: 'reply-comment', id: 'r1', ...comment }), '');
+  assert.equal(await run({ type: 'add-comment', ...comment }, 'Check this too'), 'Check this too');
+});
+
 test('table context pluralizes 1x1 dimensions and avoids <bdi> sentence concatenation', () => {
   const make = (rows: number, columns: number, rowIndex: number | null, columnIndex: number | null) => {
     const { i, stub } = editor({

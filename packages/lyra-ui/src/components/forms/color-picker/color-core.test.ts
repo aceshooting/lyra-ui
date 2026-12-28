@@ -442,3 +442,28 @@ it('rejects a channel or an angle whose digits overflow a number', () => {
   expect(parseColor(`hsv(0, ${huge}, 50%)`)).to.equal(null);
   expect(parseColor(`hsv(${huge}deg, 50%, 50%)`)).to.equal(null);
 });
+
+it('rejects a color with a second alpha separator', () => {
+  for (const text of ['rgb(255 0 0 / 0.5 / bad)', 'hsl(0 100% 50% / 1 / 1)', 'hsv(0 100% 50% //)']) {
+    expect(parseColor(text), text).to.equal(null);
+  }
+});
+
+it('resolves a color that depends on the document again each time', () => {
+  const root = document.documentElement;
+  const read = (text: string): string => formatColor(parseColor(text)!, 'hex');
+  try {
+    for (const [brand, hex] of [['red', '#ff0000'], ['blue', '#0000ff']] as const) {
+      root.style.setProperty('--test-brand', brand);
+      expect(read('var(--test-brand)')).to.equal(hex);
+      expect(read('color-mix(in srgb, var(--test-brand) 100%, white 0%)')).to.equal(hex);
+    }
+    root.style.colorScheme = 'light';
+    const light = read('CanvasText');
+    root.style.colorScheme = 'dark';
+    expect(read('CanvasText')).not.to.equal(light);
+  } finally {
+    root.style.removeProperty('--test-brand');
+    root.style.removeProperty('color-scheme');
+  }
+});

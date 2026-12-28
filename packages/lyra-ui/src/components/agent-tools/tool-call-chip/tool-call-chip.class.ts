@@ -18,10 +18,11 @@ import { resolveEffectivePositioningStrategy } from '../../../internal/positioni
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
+import { SlotTextObserver } from '../../../internal/slot-text-observer.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 
 import { TOOL_CALL_STATUSES, TOOL_STATUS_LABEL_KEY, toolStatusIcon, type ToolStatus } from '../tool-status.js';
-import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { styles } from './tool-call-chip.styles.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -163,7 +164,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
   /** The tool's display label, e.g. an application-translated `Lecture d’un fichier`. Replaces
    *  `name` in the visible chip and its accessible name only; `lr-tool-call-chip-select` still
    *  reports `name`. Unset or empty shows `name`. */
-  @property({ attribute: 'display-name' }) displayName?: string;
+  @property({ attribute: 'display-name', converter: optionalStringConverter }) displayName?: string;
 
   /** Optional grouping label, e.g. `research`. Removing the attribute clears its displayed text. */
   @property({ converter: declaredDefaultConverter('') }) category = '';
@@ -303,6 +304,11 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
       if (!this.hasDetailSlot) this.hideTooltip();
     });
   };
+
+  constructor() {
+    super();
+    new SlotTextObserver(this, [''], this.onDetailSlotChange);
+  }
 
   private showTooltip(): void {
     if (!this.hasDetailSlot || this.tooltipOpen) return;

@@ -43,6 +43,43 @@ describe('lr-highlight-layer hardening', () => {
     expect(el.shadowRoot!.querySelector('[part="rect"]')!.getAttribute('data-tone')).to.equal('accent');
   });
 
+  it('skips an unreadable record and keeps those around it', async () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    const rect = { x: 1, y: 1, width: 2, height: 2 };
+    const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer></lr-highlight-layer>`);
+    el.items = [{ id: 'a', rects: [rect] }, proxy, { id: 'b', rects: [proxy, rect] }] as unknown as HighlightLayerItem[];
+    expect(el.items.map((item) => [item.id, item.rects.length])).to.deep.equal([['a', 1], ['b', 1]]);
+    expect(el.itemsTruncated).to.equal(true);
+  });
+
+  for (const actionList of [false, true]) {
+    it(`activates the pressed highlight or none when a listener replaces the items first (action list: ${actionList})`, async () => {
+      const item = (id: string): HighlightLayerItem => ({ id, rects: [{ x: 1, y: 1, width: 2, height: 2 }] });
+      const el = await fixture<LyraHighlightLayer>(html`<lr-highlight-layer .actionList=${actionList}></lr-highlight-layer>`);
+      const activated: string[] = [];
+      el.addEventListener('lr-highlight-activate', (event) => activated.push(event.detail.highlightId));
+      let next: HighlightLayerItem[] = [];
+      for (const type of ['keydown', 'click']) {
+        el.addEventListener(type, () => { el.items = next; }, { capture: true });
+      }
+      const cases: [HighlightLayerItem[], string[]][] = [
+        [[item('b')], []], [[], []], [[{ id: 'a', rects: [] }], []], [[item('b'), item('a')], ['a', 'a']],
+      ];
+      for (const [replacement, expected] of cases) {
+        activated.length = 0;
+        for (const event of [new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }),
+          new MouseEvent('click', { bubbles: true, composed: true })]) {
+          el.items = [item('a')];
+          await el.updateComplete;
+          next = replacement;
+          el.shadowRoot!.querySelector('[data-item-action]')!.dispatchEvent(event);
+        }
+        expect(activated, JSON.stringify(replacement)).to.deep.equal(expected);
+      }
+    });
+  }
+
   it('skips a record whose fields are accessors without running them and keeps later records', async () => {
     let reads = 0;
     const hostile = {

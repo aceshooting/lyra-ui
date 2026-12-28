@@ -183,11 +183,13 @@ it('reads formatter values exposed by a proxy instead of using its descriptors a
 });
 
 it('includes formatter options inherited directly from Object.prototype', () => {
-  getNumberFormat('en-US', {});
+  const frozen = Object.freeze({});
+  getNumberFormat('en-US', frozen);
   const original = Object.getOwnPropertyDescriptor(Object.prototype, 'style');
   try {
     Object.defineProperty(Object.prototype, 'style', { value: 'percent', configurable: true });
     expect(getNumberFormat('en-US', {}).format(0.5)).to.equal('50%');
+    expect(getNumberFormat('en-US', frozen).format(0.5)).to.equal('50%');
     expect(getNumberFormat('en-US', { style: 'decimal' }).format(0.5)).to.equal('0.5');
   } finally {
     if (original) Object.defineProperty(Object.prototype, 'style', original);

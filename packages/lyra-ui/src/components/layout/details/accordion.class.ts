@@ -169,6 +169,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     this.#onAvailabilityMutation(records)
   );
   #panelsInitialized = false;
+  /** Counts `mode` writes, so that one from a listener of a close wins over the write that closed. */
+  #modeWrites = 0;
   @query('slot:not([name])') private itemsSlot?: HTMLSlotElement;
 
   /**
@@ -182,6 +184,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   set mode(next: LyraAccordionMode) {
     const old = this.#_mode;
     const normalized = modeConverter.normalize(next);
+    const write = ++this.#modeWrites;
     if (normalized === old) {
       // An unsupported attribute value resolves to the current mode, so nothing reflects it back.
       modeConverter.normalizeReflected(this, 'mode', normalized);
@@ -190,7 +193,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     if (
       this.#panelsInitialized &&
       normalized !== 'multiple' &&
-      !this.#reconcileExpandedPanels(false, normalized)
+      (!this.#reconcileExpandedPanels(false, normalized) || this.#hasSecondExpandedPanel() ||
+        write !== this.#modeWrites)
     ) {
       // Reflect the still-authoritative old value after an attribute write whose required policy
       // close was vetoed. A direct property write observes the same rejection synchronously.
@@ -354,6 +358,12 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
         stateChanged: this.#handleOwnedItemStateChange,
       });
     }
+  }
+
+  /** Whether more than one item is open, with `source` counted as open. A listener of a close can
+   *  open an item that the pass closing the others has already visited. */
+  #hasSecondExpandedPanel(source?: LyraAccordionItem): boolean {
+    return [...this.panels].filter((panel) => panel === source || (panel.expanded && this.#isLiveMember(panel))).length > 1;
   }
 
   #reconcileExpandedPanels(silent = false, mode = this.mode): boolean {
@@ -543,7 +553,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
       if (panel === source || !panel.expanded || !this.#isLiveMember(panel)) continue;
       if (!this.#requestCollapse(panel)) return false;
     }
-    return true;
+    return !this.#hasSecondExpandedPanel(source);
   }
 
   #handleSlotChange = (event: Event): void => {

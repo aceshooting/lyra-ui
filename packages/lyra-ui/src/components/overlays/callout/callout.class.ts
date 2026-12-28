@@ -21,7 +21,7 @@ import {
   type LyraHeadingLevel,
 } from '../../../internal/heading-level.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
+import { slotHoldsHeading, SlottedRoleObserver } from '../../../internal/heading-semantics.js';
 import type {
   LyraAppearance,
   LyraSize,
@@ -257,7 +257,7 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
   /** The host `aria-label`: names the grouped panel and prefixes announced updates, winning by
    *  presence. */
   @property({ attribute: 'aria-label' }) private hostAriaLabel: string | null = null;
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { namedOnly: true });
   /** Set by the first arming, whether or not that mount announced: the opt-in is read once. */
   private initialMountSettled = false;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
@@ -343,8 +343,9 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
   private seedAnnouncementText(controller: SlottedAnnouncementController): string {
     controller.resetRoots();
     if (!isAccessibilityVisible(this)) return '';
+    // Any element can be hidden by a rule of the page, which only the full walk sees.
     const collectSeed = (nodes: Node[]): string =>
-      fastPlainAnnouncementText(nodes) ?? controller.collect(nodes);
+      (nodes.some((node) => node.nodeType === 1) ? undefined : fastPlainAnnouncementText(nodes)) ?? controller.collect(nodes);
     const context = this.normalizedText(this.hostAriaLabel);
     const heading = [
       this.heading,
@@ -427,7 +428,10 @@ export class LyraCallout extends LyraElement<LyraCalloutEventMap> {
 
   private readonly onHeadingSlotChange = (): void => {
     this.updateBrowserDerivedState(this.syncSlottedHeadingSemantics);
+    this.headingRoles.sync();
   };
+
+  private readonly headingRoles = new SlottedRoleObserver(this, 'heading', this.onHeadingSlotChange);
 
   override render(): TemplateResult {
     if (!this.open) return html``;

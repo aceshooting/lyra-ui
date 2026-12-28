@@ -1124,3 +1124,28 @@ it('re-admits the same key array when maxRows or maxSelected is raised before re
   el.selectedRowKeys = cappedSelected;
   expect([...el.selectedRowKeys]).to.deep.equal(['a', 'b', 'c']);
 });
+
+it('re-admits the same key set when either of two active limits changes', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table .columns=${columns} .rows=${rows}
+    .rowKey=${(row: Row) => row.id} selection-mode="multiple" max-selected="1" max-rows="1"></lr-table>`);
+  const keys = new Set(['a', 'b']);
+  el.selectedRowKeys = keys;
+  expect([...el.selectedRowKeys]).to.deep.equal(['a']);
+  el.maxRows = 2;
+  el.selectedRowKeys = keys;
+  expect([...el.selectedRowKeys]).to.deep.equal(['b']);
+});
+
+it('selects and expands a clicked row when off-page keys already fill max-rows', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table .columns=${columns} .rows=${rows.slice(0, 1)}
+    .rowKey=${(row: Row) => row.id} selection-mode="multiple" expansion-mode="multiple" max-rows="1"
+    .expandedContent=${(row: Row) => row.name} .selectedRowKeys=${['off-page']} .expandedRowKeys=${['off-page']}></lr-table>`);
+  const key = rows[0]!.id;
+  const seen: unknown[] = [];
+  el.addEventListener('lr-selection-change', event => seen.push((event as CustomEvent).detail.selectedRowKeys));
+  el.addEventListener('lr-row-expand-toggle', event => seen.push((event as CustomEvent).detail.expanded));
+  el.rowElement(key)!.click();
+  el.shadowRoot!.querySelector<HTMLElement>('[part="row-expand-toggle"]')!.click();
+  expect(seen).to.deep.equal([[key], true]);
+  expect([...el.expandedRowKeys]).to.deep.equal([key]);
+});

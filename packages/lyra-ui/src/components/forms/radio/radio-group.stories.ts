@@ -26,7 +26,7 @@ export const NativeMethods: StoryObj = {
     docs: {
       description: {
         story:
-          '`focus()` and `blur()` forward to the checked enabled radio, or the first available radio. `click()` activates that same option and emits the native-compatible selection events. `reportValidity()` validates the group aggregate.',
+          '`focus()` forwards to the checked enabled radio, or the first available radio; `blur()` releases the radio that has focus. `click()` activates that same option and emits the native-compatible selection events. `reportValidity()` validates the group aggregate.',
       },
     },
   },

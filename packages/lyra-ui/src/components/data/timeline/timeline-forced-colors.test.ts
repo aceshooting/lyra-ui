@@ -39,6 +39,22 @@ describe('forced colors', () => {
     expect(rail.backgroundColor).to.equal(getComputedStyle(probe).backgroundColor);
   });
 
+  it('does not cover a centered marker with its rail', async () => {
+    const el = await fixture<HTMLElement>(html`
+      <lr-timeline aria-label="Steps" ordered marker-alignment="center">
+        <lr-timeline-item>One</lr-timeline-item><lr-timeline-item>Two</lr-timeline-item><lr-timeline-item>Three</lr-timeline-item>
+      </lr-timeline>
+    `);
+    await setForcedColors('active');
+    await twoFrames();
+    const rail = el.querySelectorAll('lr-timeline-item')[1]!.shadowRoot!.querySelector('[part~="rail"]')!;
+    expect(getComputedStyle(rail).backgroundColor).to.match(/, 0\)$/);
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'CanvasText';
+    el.append(probe);
+    expect(getComputedStyle(rail, '::before').backgroundColor).to.equal(getComputedStyle(probe).backgroundColor);
+  });
+
   it('marks the selected tree row with a system fill', async () => {
     const el = await fixture<HTMLElement>(html`
       <lr-tree label="Files"><lr-tree-item id="a" selected>A</lr-tree-item><lr-tree-item id="b">B</lr-tree-item></lr-tree>

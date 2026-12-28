@@ -46,6 +46,9 @@ describe('devtools event log', () => {
     assert.equal(new DevtoolsEventLog(Number.NaN).capacity, 200);
     assert.equal(new DevtoolsEventLog(0).capacity, 200);
     assert.equal(new DevtoolsEventLog(7.9).capacity, 7);
+    const huge = new DevtoolsEventLog(1e12);
+    huge.push({ type: 'lr-gen-ready', time: 0, summary: '' });
+    assert.deepEqual([huge.capacity, huge.size], [100_000, 1]);
   });
 });
 

@@ -18,6 +18,7 @@ import {
 } from './data-grid-clipboard.js';
 import { editingStyles } from './data-grid-editing.styles.js';
 import type { DataGridEditingKit } from './data-grid-editing-kit.js';
+import type { GridHost } from './data-grid-projection.js';
 import type {
   DataGridCellAddress,
   DataGridCellChange,
@@ -69,15 +70,26 @@ interface Rectangle {
   readonly end: number;
 }
 
-interface Proposal {
+type RowKeySource<Row> = GridHost<Row>['rowKey'];
+
+interface Proposal<Row> {
   readonly rowKey: DataGridKey;
   readonly columnId: string;
   readonly value: unknown;
   /** Replay only: the stored value required to apply this step, and the argument for the opposite step. */
-  readonly history?: { readonly expected: unknown; readonly reverse: unknown };
+  readonly history?: { readonly expected: unknown; readonly reverse: unknown; readonly keySource: RowKeySource<Row> };
 }
 
-type HistoryBatch = readonly Proposal[];
+type HistoryBatch<Row> = readonly Proposal<Row>[];
+
+/** The typed value of the option chosen in a select editor; its text can stand for several options. */
+interface EditorChoice {
+  readonly value: DataGridEditorOption['value'];
+}
+
+function sameChoice(left: EditorChoice | undefined, right: EditorChoice | undefined): boolean {
+  return left === right || (left !== undefined && right !== undefined && Object.is(left.value, right.value));
+}
 
 /** What a data cell renders while editing or cell selection is on. */
 export interface DataGridEditingCellState {
@@ -92,7 +104,7 @@ export interface DataGridEditingCellState {
 export interface DataGridEditingHost<Row> extends HTMLElement {
   readonly data: readonly Row[];
   readonly columns: readonly DataGridColumn<Row>[];
-  readonly rowKey: unknown;
+  readonly rowKey: RowKeySource<Row>;
   readonly editable: boolean;
   readonly cellSelection: boolean;
   readonly undoLimit: number;
@@ -115,11 +127,13 @@ export interface DataGridEditingAccess<Row> {
   /** The caller's whole `data` source, including rows beyond the `maxRows` admission. */
   readonly sourceRows: () => readonly Row[];
   readonly setData: (rows: readonly Row[]) => void;
-  readonly rowIdentity: (row: Row) => DataGridKey | undefined;
+  readonly rowIdentity: (row: Row, rowKey?: RowKeySource<Row>) => DataGridKey | undefined;
   /** Returns the root row (or `null` if absent) in flat grids, or `undefined` when tree rows need root filtering. */
   readonly flatRootRow?: (key: DataGridKey) => Row | null | undefined;
   readonly transferRowIdentity: (previous: Row, next: Row) => void;
   readonly displayItemAt: (position: number) => DisplayItem<Row> | undefined;
+  /** Where the row a rendered body cell shows is displayed now, or -1 once it is gone. */
+  readonly displayPositionOf: (cell: HTMLElement) => number;
   readonly displayCount: () => number;
   /** Changes identity whenever the displayed rows or their order change. */
   readonly displayVersion: () => object;
@@ -304,6 +318,12 @@ export class DataGridEditingController<Row> {
     return this.editableRows.get(this.kit.typedKey(key));
   }
 
+  /** Whether `key`, read with `keySource`, still names `row`. After a change of the grid's `rowKey` the
+   *  same key can name another row. */
+  private keyNamesRow(row: Row, key: DataGridKey, keySource: RowKeySource<Row>): boolean {
+    return keySource === this.host.rowKey || Object.is(this.access.rowIdentity(row, keySource), key);
+  }
+
   cellEditable(row: Row, key: DataGridKey, column: DataGridColumn<Row>): boolean {
     if (!this.host.editable || this.rootRowForKey(key) !== row) return false;
     if (!column.field && typeof column.valueSetter !== 'function') return false;
@@ -409,8 +429,8 @@ export class DataGridEditingController<Row> {
 
   // ---- Commit pipeline and history -----------------------------------------------------------
 
-  private undoStack: HistoryBatch[] = [];
-  private redoStack: HistoryBatch[] = [];
+  private undoStack: HistoryBatch<Row>[] = [];
+  private redoStack: HistoryBatch<Row>[] = [];
 
   get canUndo(): boolean {
     return this.undoStack.length > 0;
@@ -446,7 +466,7 @@ export class DataGridEditingController<Row> {
    * `lr-cell-edit`.
    */
   private commitCellValues(
-    proposals: readonly Proposal[],
+    proposals: readonly Proposal<Row>[],
     source: DataGridEditSource,
     isCurrent = this.captureModel(),
   ): { readonly outcome: 'committed' | 'vetoed' | 'empty'; readonly count: number } {
@@ -456,7 +476,8 @@ export class DataGridEditingController<Row> {
       const column = this.access.column(proposal.columnId);
       if (original === undefined || !column || !this.cellEditable(original, proposal.rowKey, column)) continue;
       const previousValue = this.kit.columnValue(column, original);
-      if (proposal.history && !Object.is(previousValue, proposal.history.expected)) continue;
+      if (proposal.history && (!Object.is(previousValue, proposal.history.expected) ||
+        !this.keyNamesRow(original, proposal.rowKey, proposal.history.keySource))) continue;
       if (Object.is(previousValue, proposal.value)) continue;
       changes.push({ rowKey: proposal.rowKey, columnId: proposal.columnId, columnKey: proposal.columnId, row: original, previousValue, value: proposal.value, column,
         reverse: proposal.history ? proposal.history.reverse : previousValue });
@@ -501,14 +522,14 @@ export class DataGridEditingController<Row> {
           return;
         }
         if (!isCurrent()) return;
-        const inverse: Proposal[] = [];
+        const inverse: Proposal<Row>[] = [];
         const nextChanges = applied.map(({ rowKey, columnId, columnKey, row, previousValue, value, column, reverse }) => {
           const nextRow = replaced.get(row)!;
           if (this.host.undoLimit !== 0) {
             // A setter may normalize its input or update a sibling field. Read from the final row.
             try {
               const expected = this.kit.columnValue(column, nextRow);
-              inverse.push({ rowKey, columnId, value: reverse, history: { expected, reverse: value } });
+              inverse.push({ rowKey, columnId, value: reverse, history: { expected, reverse: value, keySource: this.host.rowKey } });
             } catch {
               // An unreadable value cannot be replayed safely; other cells retain their history.
             }
@@ -527,7 +548,7 @@ export class DataGridEditingController<Row> {
     return { outcome: committed.length > 0 ? 'committed' : 'vetoed', count: committed.length };
   }
 
-  private recordHistory(inverse: HistoryBatch, source: DataGridEditSource): void {
+  private recordHistory(inverse: HistoryBatch<Row>, source: DataGridEditSource): void {
     const limit = this.kit.finiteInteger(this.host.undoLimit, 100, 0, 1000);
     if (source === 'undo') this.undoStack.pop();
     else if (source === 'redo') this.redoStack.pop();
@@ -543,7 +564,7 @@ export class DataGridEditingController<Row> {
     source: DataGridEditSource,
     isCurrent = this.captureModel(),
   ): { readonly count: number; readonly rejected: readonly DataGridRejectedCellValue[] } {
-    const proposals: Proposal[] = [];
+    const proposals: Proposal<Row>[] = [];
     const rejected: DataGridRejectedCellValue[] = [];
     const locale = this.access.locale();
     const decimal = source === 'paste' || source === 'editor' ? this.kit.localeDecimalMark(locale) : undefined;
@@ -578,6 +599,11 @@ export class DataGridEditingController<Row> {
     /** The cell's text when the editor opened; a draft that still equals it was never edited. */
     readonly opened: string;
     readonly error: string;
+    /** The chosen option of a select editor, and the one shown when it opened. */
+    readonly choice?: EditorChoice;
+    readonly openedChoice?: EditorChoice;
+    /** The `rowKey` the row's key was read with. */
+    readonly keySource: RowKeySource<Row>;
   } | null = null;
   /** Whether the editor held focus at the last update, so its removal can hand focus back. */
   private editorHadFocus = false;
@@ -600,6 +626,20 @@ export class DataGridEditingController<Row> {
     return this.access.visibleColumns().findIndex((entry) => entry.id === id);
   }
 
+  /** The option a select editor shows for `value`: the same value, else the first with the same text. */
+  private choiceFor(column: DataGridColumn<Row>, value: unknown, text: string): EditorChoice | undefined {
+    if (this.editorType(column) !== 'select') return undefined;
+    const { options } = this.editorChoices(column);
+    return options.find((option) => Object.is(option.value, value)) ??
+      options.find((option) => this.kit.safeText(option.value) === text);
+  }
+
+  /** The displayed row under edit, while its key still names the row the editor opened on. */
+  private editedItem(editing: { readonly rowKey: DataGridKey; readonly keySource: RowKeySource<Row> }): DataDisplayRow<Row> | undefined {
+    const item = this.access.displayItemAt(this.access.displayRowPosition(editing.rowKey));
+    return item?.kind === 'row' && this.keyNamesRow(item.row, editing.rowKey, editing.keySource) ? item : undefined;
+  }
+
   startEditing(rowKey: DataGridKey, columnId: string, seed?: string): boolean {
     if (!this.host.isConnected || !this.host.editable || !this.kit.isKey(rowKey)) return false;
     if (this.editing) this.stopEditing();
@@ -611,8 +651,10 @@ export class DataGridEditingController<Row> {
     if (!item || item.kind !== 'row' || !column || !this.cellEditable(item.row, item.key, column)) return false;
     if (this.editorType(column) === 'checkbox') return false;
     this.endDrag(false);
-    const opened = this.valueToText(column, this.kit.columnValue(column, item.row));
-    const session = { rowKey: item.key, columnId, draft: seed ?? opened, opened, error: '' };
+    const value = this.kit.columnValue(column, item.row);
+    const opened = this.valueToText(column, value);
+    const choice = this.choiceFor(column, value, opened);
+    const session = { rowKey: item.key, columnId, draft: seed ?? opened, opened, error: '', choice, openedChoice: choice, keySource: this.host.rowKey };
     this.setEditing(session);
     this.access.setFocusedCell(position, columnPosition);
     const seeded = seed !== undefined;
@@ -650,11 +692,15 @@ export class DataGridEditingController<Row> {
     this.setEditing(null);
     // Text cannot carry every value (a number under the text editor, a date's time of day), so
     // untouched text never replaces the cell, nor a value refreshed while the editor was open.
-    if (cancel || editing.draft === editing.opened) return true;
-    const item = this.access.displayItemAt(this.access.displayRowPosition(editing.rowKey));
+    if (cancel || (editing.draft === editing.opened && sameChoice(editing.choice, editing.openedChoice))) return true;
+    const item = this.editedItem(editing);
     const column = this.access.column(editing.columnId);
-    if (!item || item.kind !== 'row' || !column) return true;
-    const { rejected } = this.commitCellTexts([{ item, id: editing.columnId, column, text: editing.draft }], 'editor');
+    if (!item || !column) return true;
+    // A column's own parser gets the text. Otherwise a chosen option that is still offered is the value itself.
+    const chosen = typeof column.parseValue !== 'function' && this.editorType(column) === 'select'
+      ? this.editorChoices(column).options.find((option) => sameChoice(option, editing.choice)) : undefined;
+    const { rejected } = this.commitCellTexts(
+      [{ item, id: editing.columnId, column, ...(chosen ? { value: chosen.value } : { text: editing.draft }) }], 'editor');
     if (rejected.length > 0) {
       if (this.host.isConnected && this.host.editable && this.editing === null) {
         this.setEditing({ ...editing, error: rejected[0]!.message });
@@ -667,7 +713,13 @@ export class DataGridEditingController<Row> {
   private onEditorInput = (event: Event): void => {
     event.stopPropagation();
     const control = event.currentTarget as HTMLInputElement | HTMLSelectElement;
-    if (this.editing) this.setEditing({ ...this.editing, draft: control.value, error: '' });
+    if (!this.editing) return;
+    const column = this.access.column(this.editing.columnId);
+    const picked = control.localName === 'select' ? (control as HTMLSelectElement).selectedOptions[0] : undefined;
+    const option = column && picked ? this.editorChoices(column).options[Number(picked.dataset['optionIndex'])] : undefined;
+    // The column may have got other options since the editor rendered; then the text decides.
+    const choice = option && this.kit.safeText(option.value) === control.value ? option : undefined;
+    this.setEditing({ ...this.editing, draft: control.value, choice, error: '' });
   };
 
   private onEditorKeyDown = (event: KeyboardEvent): void => {
@@ -735,7 +787,8 @@ export class DataGridEditingController<Row> {
     let editor: TemplateResult;
     if (type === 'select') {
       const { options, empty } = this.editorChoices(column);
-      const selectedIndex = options.findIndex((option) => safeText(option.value) === editing.draft);
+      const chosenIndex = options.findIndex((option) => sameChoice(option, editing.choice));
+      const selectedIndex = chosenIndex >= 0 ? chosenIndex : options.findIndex((option) => safeText(option.value) === editing.draft);
       const hasUnlisted = editing.draft !== '' && selectedIndex < 0;
       editor = html`<select
           part="cell-editor"
@@ -756,6 +809,7 @@ export class DataGridEditingController<Row> {
             : html`<option value="" .selected=${liveBooleanProperty(editing.draft === '')}>${this.access.emptyChoiceLabel()}</option>`}
           ${options.map((option, index) => html`<option
             value=${safeText(option.value)}
+            data-option-index=${index}
             .selected=${liveBooleanProperty(index === selectedIndex)}
           >${option.label}</option>`)}
         </select>`;
@@ -805,9 +859,9 @@ export class DataGridEditingController<Row> {
   reconcile(): void {
     const editing = this.editing;
     if (!editing) return;
-    const item = this.access.displayItemAt(this.access.displayRowPosition(editing.rowKey));
+    const item = this.editedItem(editing);
     const column = this.access.visibleColumns().find((entry) => entry.id === editing.columnId)?.column;
-    if (!item || item.kind !== 'row' || !column || !this.cellEditable(item.row, item.key, column)) {
+    if (!item || !column || !this.cellEditable(item.row, item.key, column)) {
       if (this.editorFocused()) this.editorHadFocus = true;
       this.editing = null;
     }
@@ -1138,7 +1192,7 @@ export class DataGridEditingController<Row> {
   }
 
   private positionOf(cell: HTMLElement): { row: number; column: number; item: DisplayItem<Row> | undefined } {
-    const row = Number(cell.dataset['rowPosition']);
+    const row = this.access.displayPositionOf(cell);
     return { row, column: Number(cell.dataset['columnPosition']), item: this.access.displayItemAt(row) };
   }
 

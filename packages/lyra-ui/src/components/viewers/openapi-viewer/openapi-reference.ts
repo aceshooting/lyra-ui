@@ -287,19 +287,26 @@ export function schemaNames(doc: Fields, item: Operation): readonly string[] {
   const seen = new Set<object>();
   const { operation } = item;
   const queue: unknown[] = [item.parameters, operation['parameters'], operation['requestBody'], operation['responses']];
+  const maps = new Set<unknown>([operation['responses']]);
   for (let index = 0; index < queue.length && seen.size < MAX_NAMED_SCHEMA_NODES; index++) {
     const node = queue[index];
     if (node === null || typeof node !== 'object' || seen.has(node)) continue;
     seen.add(node);
-    const ref = (node as Fields)['$ref'];
+    const map = maps.has(node);
+    const ref = map ? undefined : (node as Fields)['$ref'];
     if (typeof ref === 'string') {
       const name = /^#\/components\/schemas\/([^/]+)$/.exec(ref.slice(0, 4096))?.[1];
       if (name === undefined) queue.push(resolvePointerTarget(doc, ref));
       else names.add(decodedToken(name));
     }
     for (const key in node) {
-      // Free text and sample data can hold anything, a `$ref` included.
-      if (Object.hasOwn(node, key) && !/^(?:examples?|default|enum|const)$/.test(key)) queue.push((node as Fields)[key]);
+      // Map entries are names, even when they spell a sample keyword like default.
+      if (!Object.hasOwn(node, key) || (!map && /^(?:examples?|default|enum|const)$/.test(key))) continue;
+      const child = (node as Fields)[key];
+      if (!map && (SCHEMA_RECORD_MAP_KEYS.has(key) || /^(?:headers|content|encoding|dependentSchemas)$/.test(key))) {
+        maps.add(child);
+      }
+      queue.push(child);
     }
   }
   return [...names];

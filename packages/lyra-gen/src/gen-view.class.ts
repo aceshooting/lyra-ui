@@ -408,6 +408,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   readonly #live = new LiveValues(() => this.#host.acceptedPreview);
   #renderFailed?: () => boolean;
   #renderFollowUp = false;
+  /** Whether this update only shows or removes the edit controls. */
+  #editOnly = false;
   #committedInputs?: RenderInputs;
   #renderComplete: Promise<void> = Promise.resolve();
   #committedSource?: LyraGenView;
@@ -525,8 +527,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       return;
     }
     const effective = this.#consumePendingChanges(changed);
-    const editOnly = effective.size === 1 && effective.has('editable');
-    if (editOnly && this.#readinessStatus === 'ready' && this.#showsAccepted) return;
+    // Nothing is rendered or loaded again for the edit controls, so a pending readiness check goes on.
+    this.#editOnly = effective.size === 1 && effective.has('editable') && this.#showsAccepted
+      && (this.#readinessStatus === 'ready' || this.#host.readinessTask !== undefined);
+    if (this.#editOnly) return;
     const liveOnly = effective.size === 1 && effective.has('liveData');
     const coalesce = liveOnly && this.#renderCurrent?.() === true;
     if (coalesce) this.#renderFollowUp = true;
@@ -697,16 +701,16 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       this.#renderEmptyOrErrorSurface(surface);
     } else {
       surface.inert = this.#host.acceptedPreview;
-      const editOnly = changed.size === 1 && changed.has('editable');
-      if (editOnly && this.#showsAccepted) {
+      if (this.#editOnly) {
         if (!this.editable) this.#editController?.clear();
         else if (this.#editController) this.#syncEditControls();
         else {
           const generation = this.#host.generation;
+          const rendered = this.#renderComplete;
           this.#renderComplete = this.ensureEditController().then(
             () => { if (this.isConnected && this.editable && !this.#host.invalid && this.#host.generation === generation) this.#syncEditControls(); },
             () => { if (this.isConnected && this.editable && !this.#host.invalid && this.#host.generation === generation) this.#report('genViewLoadFailed', 'component.load'); },
-          );
+          ).then(() => rendered);
         }
       } else if (!this.#renderTask && !this.#renderFailed?.()) {
         const task = new AbortController();

@@ -138,6 +138,7 @@ export function exportChartCsv(
       .filter((point): point is LyraChartPoint => point !== null);
     return {
       dataset,
+      values,
       label,
       band: chartBandLowerValues.get(dataset),
       point: model.isPointDataset(dataset),
@@ -164,23 +165,23 @@ export function exportChartCsv(
     ),
   ], csv);
   let rowCount = effective.labels.length;
-  for (const dataset of effective.datasets) {
-    rowCount = Math.max(rowCount, chartDatasetValues(dataset).length);
-  }
+  for (const { values } of columns) rowCount = Math.max(rowCount, values.length);
   const exportCell = (value: unknown,
     metadata: LyraChartFormatterMetadata): unknown => {
     if (typeof value !== 'number' || !Number.isFinite(value)) return value ?? '';
     return formatValue(value, metadata);
   };
   const rows = Array.from({ length: rowCount }, (_, index) => {
-    const firstPoint = effective.datasets
-      .map((dataset) => normalizedChartPoint(chartDatasetValues(dataset)[index]))
-      .find((point): point is LyraChartPoint => point !== null);
-    const label = labelText(effective.labels[index]) || firstPoint?.label || '';
+    let label = labelText(effective.labels[index]);
+    if (!label) {
+      let first: LyraChartPoint | null = null;
+      for (const column of columns) if ((first = normalizedChartPoint(column.values[index]))) break;
+      label = first?.label || '';
+    }
     return csvRow([
       label,
       ...columns.flatMap((column, datasetIndex) => {
-        const value = chartDatasetValues(column.dataset)[index];
+        const value = column.values[index];
         // Keep unformatted export cells numeric.
         const axis = text.datasetValueAxis(column.dataset);
         const metadata = {

@@ -130,3 +130,25 @@ it('forwards only plain named audio constraints and drops a record it cannot lis
   await el.updateComplete;
   expect(capture.audioConstraints).to.equal(undefined);
 });
+
+it('drops controls retired during click capture, including a superseded mute request', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-realtime-session']>(html`<lr-realtime-session></lr-realtime-session>`);
+  const actions: string[] = [];
+  for (const name of ['lr-connect', 'lr-disconnect', 'lr-mute-change', 'lr-interrupt']) {
+    el.addEventListener(name, () => actions.push(name));
+  }
+  for (const part of ['connect', 'disconnect', 'mute', 'interrupt']) {
+    el.state = part === 'connect' ? 'disconnected' : 'connected';
+    await el.updateComplete;
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${part}"]`)!;
+    el.addEventListener('click', () => { el.disabled = true; }, { capture: true, once: true });
+    button.click();
+    el.disabled = false;
+    el.addEventListener('click', () => {
+      if (part === 'mute') el.muted = true;
+      else el.state = part === 'connect' ? 'connected' : 'disconnected';
+    }, { capture: true, once: true });
+    button.click();
+    expect(actions, part).to.deep.equal([]);
+  }
+});

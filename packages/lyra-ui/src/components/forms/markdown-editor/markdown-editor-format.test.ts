@@ -84,6 +84,26 @@ describe('markdown editor formatting', () => {
     expect(run('a docs b', 1, 7, 'link')).to.deep.equal({ value: 'a [docs](https://) b', selection: 'https://' });
   });
 
+  it('formats a selection of a million lines', () => {
+    const value = 'a\n'.repeat(1_000_000);
+    const edit = formatMarkdown(value, 0, value.length, 'quote');
+    expect([edit.from, edit.to, edit.text.length]).to.deep.equal([0, value.length - 1, 3_999_999]);
+    expect(formatMarkdown(value, 0, value.length, 'bulleted-list').text.startsWith('- a\n- a\n')).to.equal(true);
+  });
+
+  it('formats an empty first line without touching the next one', () => {
+    expect(formatMarkdown('\ntext', 0, 0, 'quote')).to.include({ from: 0, to: 0 });
+    expect(run('\ntext', 0, 0, 'quote').value).to.equal('> \ntext');
+  });
+
+  it('removes the code marks it put around content with backticks', () => {
+    for (const source of ['a`b', '`a', 'a``b`', '`']) {
+      const wrapped = formatMarkdown(source, 0, source.length, 'code');
+      const value = applyMarkdownEdit(source, wrapped);
+      expect(run(value, wrapped.selectionStart, wrapped.selectionEnd, 'code'), source).to.deep.equal({ value: source, selection: source });
+    }
+  });
+
   it('parses the action list', () => {
     expect(parseMarkdownEditorActions(' bold  nope bold link ')).to.deep.equal(['bold', 'link']);
     expect(parseMarkdownEditorActions(null)).to.deep.equal([]);

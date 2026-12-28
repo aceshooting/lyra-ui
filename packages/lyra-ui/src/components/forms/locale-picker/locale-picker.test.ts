@@ -372,6 +372,36 @@ it('with locales unset, the offered list matches getRegisteredLyraLocales and up
   expect(rows(el).length).to.equal(after.length);
 });
 
+it('refreshes the discovered list after a locale was registered while detached', async () => {
+  const el = await fixture<LyraLocalePicker>(html`<lr-locale-picker without-flags></lr-locale-picker>`);
+  const parent = el.parentNode!;
+  el.remove();
+  registerLyraLocale('x-lp-detached', { noData: 'test' });
+  parent.appendChild(el);
+  await el.show();
+  expect([...rows(el)].some(row => row.dataset['value'] === 'x-lp-detached')).to.equal(true);
+});
+
+it('keeps search open for a press inside a closed application root and dismisses on its sibling', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const root = host.attachShadow({ mode: 'closed' });
+  const el = document.createElement('lr-locale-picker');
+  el.locales = ['en', 'fr'];
+  el.searchable = true;
+  el.withoutFlags = true;
+  const sibling = document.createElement('button');
+  root.append(el, sibling);
+  await el.updateComplete;
+  await el.show();
+  const press = (target: HTMLElement) => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+  press(el.input!);
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  press(sibling);
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+});
+
 // An explicit `locales` catalog overrides auto-discovery entirely, in both forms.
 it('locales set as a plain string[] overrides the auto-discovered list', async () => {
   const el = (await fixture(

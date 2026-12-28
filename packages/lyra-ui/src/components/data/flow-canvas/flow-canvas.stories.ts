@@ -386,7 +386,7 @@ export const SourceViewport: Story = {
       overview: async () => ({ bounds: worldBounds, bins: [{ bounds: worldBounds, count: nodes.length }] }),
     };
     return html`<lr-flow-canvas style="height:32rem" .graphSource=${source}>
-      <lr-flow-controls slot="controls"></lr-flow-controls><lr-flow-minimap slot="minimap"></lr-flow-minimap>
+      <lr-flow-controls slot="bottom-start"></lr-flow-controls><lr-flow-minimap slot="bottom-end"></lr-flow-minimap>
     </lr-flow-canvas>`;
   },
 };
@@ -462,8 +462,8 @@ const longRunEdges: readonly FlowEdge[] = longRun.slice(1).map(({ id }, index) =
   target: id,
 }));
 
-/** A long read-only run starts at a readable size and scrolls. Only its nodes take focus, and each is
- *  named with its state. */
+/** A long read-only run starts at a readable size and scrolls. Its edges take no focus;
+ *  the scrollable viewport and the nodes do, and each node is named with its state. */
 export const LongReadOnlyRun: Story = {
   render: () => html`
     <lr-flow-canvas readonly pan-while-readonly without-edge-selection describe-predecessors initial-min-zoom="0.8"

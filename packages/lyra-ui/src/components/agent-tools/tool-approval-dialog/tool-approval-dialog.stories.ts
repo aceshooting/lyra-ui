@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
+import { ref } from 'lit/directives/ref.js';
 import '../../lr-tool-approval-dialog.js';
 import type { LyraToolApprovalDialog } from '../../lr-tool-approval-dialog.js';
 
@@ -188,7 +189,7 @@ export const PendingApprovalChrome: Story = {
     docs: {
       description: {
         story:
-          'While an approval is pending, Edit is genuinely disabled and keeps its disabled appearance under hover/press instead of relighting with the brand interaction tint.',
+          'While an approval is pending, Edit is genuinely disabled and keeps its disabled appearance under hover/press instead of relighting with the brand interaction tint. Opening the dialog clears `pendingAction`, so the story sets it afterwards and clears it after ten seconds.',
       },
     },
   },
@@ -196,8 +197,14 @@ export const PendingApprovalChrome: Story = {
     <lr-tool-approval-dialog
       .open=${context.viewMode !== 'docs'}
       tool-name="send_email"
-      pending-action="approve"
       .args=${{ to: 'ops@example.com', subject: 'Nightly build failed' }}
+      ${ref((element) => {
+        const dialog = element as LyraToolApprovalDialog | undefined;
+        void dialog?.updateComplete.then(() => {
+          dialog.pendingAction = 'approve';
+          setTimeout(() => { dialog.pendingAction = null; }, 10_000);
+        });
+      })}
     ></lr-tool-approval-dialog>
   `,
 };

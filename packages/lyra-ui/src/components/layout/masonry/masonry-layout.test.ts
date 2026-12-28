@@ -246,6 +246,13 @@ describe('masonry-layout', () => {
     expect(fromThrowingHeights.items.length).to.equal(2);
     expect(fromThrowingHeights.items.every((item) => item.height === 0)).to.equal(true);
 
+    // A dense array is placed in full, however long.
+    const dense = computeMasonryLayout({
+      containerWidth: 240, columns: 1, minColumnWidth: 240, columnGap: 0, rowGap: 0,
+      packing: 'balanced', itemHeights: new Array<number>(10_001).fill(1), rtl: false,
+    });
+    expect([dense.items.length, dense.height]).to.deep.equal([10_001, 10_001]);
+
     // Sparse huge array is bounded and never hangs the thread.
     const sparseHuge: number[] = [];
     sparseHuge[0] = 50;

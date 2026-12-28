@@ -80,7 +80,8 @@ export function registrationIdentifier(source) {
 export function familyKeys(familyIndex, family) {
   const keys = [];
   for (const [key, owners] of familyIndex.keyToFamilies) {
-    if (family === 'shared' ? owners.size > 1 : owners.size === 1 && owners.has(family)) {
+    // A key of one owner sits in that owner's slice, also when the owner is `shared` itself.
+    if ((owners.size === 1 ? [...owners][0] : 'shared') === family) {
       keys.push(key);
     }
   }

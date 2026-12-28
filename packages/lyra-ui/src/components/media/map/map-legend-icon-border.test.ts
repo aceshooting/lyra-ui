@@ -42,3 +42,30 @@ for (const forcedColors of ['none', 'active'] as const) {
     }
   });
 }
+
+it('centres legend patterns the same way in both directions', async () => {
+  for (const dir of ['ltr', 'rtl']) {
+    const el = await fixture<LyraMap>(html`<lr-map engine="maplibre" dir=${dir}></lr-map>`);
+    el.legend = (['diagonal', 'crosshatch', 'dots'] as const).map(pattern => ({ color: '#006b5e', label: pattern, pattern }));
+    await el.updateComplete;
+    for (const swatch of el.shadowRoot!.querySelectorAll('[part="legend-swatch"]')) {
+      const [mark, matrix] = [getComputedStyle(swatch, '::before'), new DOMMatrix(getComputedStyle(swatch, '::before').transform)];
+      const centre = parseFloat(mark.left) + parseFloat(mark.width) / 2 + matrix.e;
+      expect(centre, `${dir} ${swatch.getAttribute('data-pattern')}`).to.be.closeTo(swatch.clientWidth / 2, 0.6);
+    }
+  }
+});
+
+it('keeps legend patterns visible in forced colors', async () => {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await fixture<LyraMap>(html`<lr-map engine="maplibre"></lr-map>`);
+    el.legend = [{ color: '#006b5e', label: 'Dots', pattern: 'dots' }];
+    await el.updateComplete;
+    const swatch = el.shadowRoot!.querySelector('[part="legend-swatch"]')!;
+    expect(getComputedStyle(swatch, '::before').backgroundColor).not.to.equal(getComputedStyle(swatch).backgroundColor);
+  } finally {
+    await setForcedColors('none');
+  }
+});

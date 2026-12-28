@@ -1,4 +1,5 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../internal/forced-colors.styles.js';
 import { activeFill, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../internal/interactive-control.styles.js';
 
 /** Shared frame for document viewers with a bordered surface. */
@@ -41,15 +42,8 @@ export const viewerEmptyNoteStyles = css`
  */
 export function viewerDownloadLinkStyles(tag: string, extra: CSSResult = css``): CSSResult {
   const hoverToken = unsafeCSS(`--lr-${tag}-download-link-hover-bg`);
-  const hoverDefault = unsafeCSS(`--_lr-${tag}-download-link-hover-bg`);
   const activeToken = unsafeCSS(`--lr-${tag}-download-link-active-bg`);
-  const activeDefault = unsafeCSS(`--_lr-${tag}-download-link-active-bg`);
   return css`
-    :host {
-      ${hoverDefault}: ${hoverFill('var(--lr-color-brand)')};
-      ${activeDefault}: ${activeFill('var(--lr-color-brand)')};
-    }
-
     [part="download-link"] {
       display: inline-flex;
       align-items: center;
@@ -69,15 +63,16 @@ export function viewerDownloadLinkStyles(tag: string, extra: CSSResult = css``):
     }
 
     [part="download-link"]:hover {
-      background: var(${hoverToken}, var(${hoverDefault}));
+      background: var(${hoverToken}, ${hoverFill('var(--lr-color-brand)')});
     }
 
     [part="download-link"]:active {
-      background: var(${activeToken}, var(${activeDefault}));
+      background: var(${activeToken}, ${activeFill(`var(--lr-${tag}-download-link-hover-bg, var(--lr-color-brand))`)});
     }
 
     [part="download-link"]:focus-visible {
       ${focusRingShorthand}
     }
+    ${forcedColorsInteractiveOutline('[part="download-link"]')}
   `;
 }

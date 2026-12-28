@@ -13,6 +13,69 @@ function key(el: LyraInput, text: string): HTMLButtonElement {
   return keys(el).find(button => button.textContent?.trim() === text)!;
 }
 
+it('masks staged passwords and keeps their contents out of announcements even while revealed', async () => {
+  const el = await fixture<LyraInput>(html`<lr-input type="password" keypad keypad-commit="staged" value="pin"></lr-input>`);
+  const output = () => el.shadowRoot!.querySelector('[part="keypad-output"]')!.textContent;
+  expect(output()).to.equal('•••');
+  el.value = 'code';
+  await el.updateComplete;
+  expect(output()).to.equal('••••');
+  el.setSelectionRange(4, 4);
+  key(el, '7').click();
+  await el.updateComplete;
+  expect(output()).to.equal('•••••');
+  await waitUntil(() => sinkTexts().includes('•••••'));
+  el.passwordVisible = true;
+  await el.updateComplete;
+  expect(output()).to.equal('code7');
+  key(el, 'Cancel').click();
+  await waitUntil(() => sinkTexts().includes('••••'));
+  expect(sinkTexts().some(text => text.includes('code'))).to.equal(false);
+  el.passwordVisible = false;
+  await el.updateComplete;
+  expect(output()).to.equal('••••');
+});
+
+for (const mode of ['immediate', 'staged'] as const) {
+  it(`counts canonical digits toward maxlength on the ${mode} keypad`, async () => {
+    const el = await fixture<LyraInput>(html`<lr-input keypad keypad-commit=${mode} mask="99-99" maxlength="4" value="123"></lr-input>`);
+    el.setSelectionRange(4, 4);
+    key(el, '4').click();
+    await el.updateComplete;
+    if (mode === 'staged') key(el, 'Apply').click();
+    await el.updateComplete;
+    expect(el.value).to.equal('1234');
+    expect(el.input!.value).to.equal('12-34');
+  });
+}
+
+it('keeps staged taps inside nested closed roots and discards a draft on an outside press', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+  const parent = document.createElement('div');
+  wrapper.attachShadow({ mode: 'closed' }).append(parent);
+  const root = parent.attachShadow({ mode: 'closed' });
+  const el = document.createElement('lr-input');
+  el.keypad = true;
+  el.keypadCommit = 'staged';
+  const sibling = document.createElement('button');
+  root.append(el, sibling);
+  await el.updateComplete;
+  for (const text of ['1', '2', 'Apply']) {
+    const button = key(el, text);
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    button.click();
+    await el.updateComplete;
+  }
+  expect(el.value).to.equal('12');
+  for (const outside of [sibling, parent, document.body]) {
+    key(el, '3').click();
+    await el.updateComplete;
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(key(el, 'Apply').disabled).to.equal(true);
+  }
+});
+
 it('renders no keypad unless opted in', async () => {
   const el = await fixture<LyraInput>(html`<lr-input label="Tax ID"></lr-input>`);
   expect(el.keypad).to.equal(false);

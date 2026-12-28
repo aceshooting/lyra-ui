@@ -63,6 +63,17 @@ it('prefers scoped sparkline tokens while preserving the mirrored tokens', async
   expect([line.stroke, line.strokeWidth, fill.fill]).to.deep.equal(['rgb(255, 0, 0)', '6px', 'rgb(0, 128, 0)']);
 });
 
+it('takes the color of a gradient fill from the fill part', async () => {
+  const box = await fixture<HTMLElement>(html`<div>
+    <style>.a::part(fill) { --lr-sparkline-fill-color: rgb(1, 2, 3); }</style>
+    <lr-sparkline class="a" fill-style="gradient" .values=${[2, 4, 1]}></lr-sparkline>
+  </div>`);
+  const root = box.querySelector('lr-sparkline')!.shadowRoot!;
+  const fill = root.querySelector('[part~="fill"]')!;
+  expect(getComputedStyle(fill).fill).to.equal('rgb(1, 2, 3)');
+  expect(fill.getAttribute('mask')).to.equal(`url(#${root.querySelector('mask')!.id})`);
+});
+
 it('paints a gradient fill from the system highlight in forced colors', async () => {
   try {
     await setForcedColors('active');
@@ -74,7 +85,7 @@ it('paints a gradient fill from the system highlight in forced colors', async ()
     const wrapper = await fixture<HTMLDivElement>(html`<div><lr-sparkline fill-style="gradient" .values=${[2, 4, 1]}></lr-sparkline><svg style="forced-color-adjust:none;stroke:Highlight"></svg></div>`);
     const el = wrapper.firstElementChild!;
     const probe = getComputedStyle(wrapper.lastElementChild!);
-    expect(getComputedStyle(el.shadowRoot!.querySelector('.gradient-start')!).stopColor).to.equal(probe.stroke);
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part~="fill"]')!).fill).to.equal(probe.stroke);
   } finally {
     await setForcedColors('none');
   }

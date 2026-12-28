@@ -27,6 +27,22 @@ describe('lr-task-list virtual rows', () => {
     expect(mounted(el)).to.equal(5);
   });
 
+  it('stops listening to the scrolling ancestor when a tree source takes over', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
+      <lr-task-list .maxNodes=${5_000} .items=${items(1_500)}></lr-task-list></div>`);
+    const el = scroller.querySelector('lr-task-list')!;
+    await el.updateComplete;
+    let removed = 0;
+    const remove = scroller.removeEventListener.bind(scroller);
+    scroller.removeEventListener = (type: string, ...rest: unknown[]) => {
+      if (type === 'scroll') removed += 1;
+      remove(type, rest[0] as EventListener);
+    };
+    el.treeSource = null;
+    await el.updateComplete;
+    expect(removed).to.equal(1);
+  });
+
   it('follows its own scroll box, and the page when nothing else scrolls', async () => {
     const own = await fixture<LyraTaskList>(html`<lr-task-list .maxNodes=${5_000}
       style="display: block; block-size: 240px; overflow: auto" .items=${items(1_200)}></lr-task-list>`);

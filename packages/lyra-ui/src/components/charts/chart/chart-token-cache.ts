@@ -38,7 +38,7 @@ export class ChartTokenCache {
   readonly #drawCacheKeys = new Set<string>();
   generation = 0;
   /** The context and live style of the running draw, which reads them several times. */
-  #draw?: { computed?: CSSStyleDeclaration };
+  #draw?: { computed?: CSSStyleDeclaration; readonly colors: Map<string, string> };
 
   constructor(private readonly scope: HTMLElement) {}
 
@@ -143,7 +143,7 @@ export class ChartTokenCache {
 
   /** Starts dependency collection for a new canvas draw. */
   beginThemeDraw(): void {
-    const draw = (this.#draw = {});
+    const draw = (this.#draw = { colors: new Map() });
     // Drawing is synchronous; one that throws must not leave its context behind.
     queueMicrotask(() => { if (this.#draw === draw) this.#draw = undefined; });
     this.#drawColorVariables.clear();
@@ -220,9 +220,16 @@ export class ChartTokenCache {
   }
 
   readonly resolve = (color: string, fallback: string): string => {
-    this.#trackColorVariables(color);
-    return this.#memo(`${color}\n${fallback}`, !SCOPE_DEPENDENT_COLOR.test(color), () =>
-      resolveCanvasColor(this.scope, color, fallback));
+    // Nothing can change the theme within one draw, so every color is resolved once in it.
+    const colors = this.#draw?.colors;
+    const key = `${color}\n${fallback}`;
+    let resolved = colors?.get(key);
+    if (resolved === undefined) {
+      this.#trackColorVariables(color);
+      resolved = this.#memo(key, !SCOPE_DEPENDENT_COLOR.test(color), () => resolveCanvasColor(this.scope, color, fallback));
+      colors?.set(key, resolved);
+    }
+    return resolved;
   };
 
   /** Resolves each distinct batch color once while retaining its live theme dependencies. */

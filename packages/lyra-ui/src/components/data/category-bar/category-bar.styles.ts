@@ -141,7 +141,8 @@ export const styles = css`
     text-overflow: ellipsis;
   }
 
-  [part='empty'] {
+  [part='empty'],
+  [part='limit'] {
     margin: 0;
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);

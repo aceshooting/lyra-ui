@@ -36,7 +36,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'Text edits relay native input then lr-input; commits relay native change then lr-change, and a country pick emits both pairs. Focus/blur preserve native FocusEvent payload before their lr-* aliases.',
+          'Text edits relay native input then lr-input; commits relay native change then lr-change, and a country pick emits both pairs. Focus and blur are native FocusEvents without lr-* aliases.',
       },
     },
   },
@@ -289,11 +289,11 @@ export const AuthoredCopy: StoryObj = {
     <lr-phone-input
       label="Phone number"
       default-country="LU"
-      country-label="Select"
+      country-label="Calling code"
       incomplete-text="Enter the complete contact number."
       invalid-text="Check the contact number."
       .adapter=${demoAdapter}
-      .strings=${{ select: 'Choisir', phoneInputIncomplete: 'Numéro incomplet.', phoneInputInvalid: 'Numéro invalide.' }}
+      .strings=${{ countryPickerLabel: 'Pays', phoneInputIncomplete: 'Numéro incomplet.', phoneInputInvalid: 'Numéro invalide.' }}
     ></lr-phone-input>
   `,
 };

@@ -435,11 +435,15 @@ fn to_usage(raw: &Map<String, Json>) -> Usage {
 }
 
 /// Adds newer counts. A later event may send `null` for a count it does not repeat; the earlier one
-/// then stays.
+/// then stays, also inside a group of counts.
 fn merge_usage(usage: &mut Map<String, Json>, newer: &Map<String, Json>) {
     for (key, value) in newer {
-        if !value.is_null() {
-            usage.insert(key.clone(), value.clone());
+        match (usage.get_mut(key), value) {
+            (_, Json::Null) => {}
+            (Some(Json::Object(earlier)), Json::Object(newer)) => merge_usage(earlier, newer),
+            _ => {
+                usage.insert(key.clone(), value.clone());
+            }
         }
     }
 }
@@ -680,6 +684,16 @@ impl Reader {
                 }
             }
             Some("message_stop") => {
+                // Open text has been passed on already; any other open block, or a tool stop
+                // without a tool, lost its content.
+                let is_text = |block: &OpenBlock| {
+                    block.start.get("type").and_then(Json::as_str) == Some("text")
+                };
+                if !self.blocks.values().all(is_text)
+                    || (self.stop == Some(StopReason::ToolUse) && self.tool_calls == 0)
+                {
+                    return Err(failure());
+                }
                 let reason = self.stop.unwrap_or(StopReason::Other);
                 out.extend(self.changed_usage());
                 out.push(StreamEvent::Stop {
@@ -1047,6 +1061,51 @@ mod tests {
                 ..Usage::default()
             })
         );
+    }
+
+    #[test]
+    fn a_partial_group_of_counts_keeps_the_earlier_counts() {
+        for (newer, hour, tools) in [
+            (json!(null), 60, vec![("web_search", 2)]),
+            (json!(0), 0, vec![]),
+        ] {
+            let mut reader = Reader::default();
+            reader.event(&sse(json!({ "type": "message_start", "message": { "usage": { "cache_creation": { "ephemeral_1h_input_tokens": 60 }, "server_tool_use": { "web_search_requests": 2 } } } }))).unwrap();
+            reader.event(&sse(json!({ "type": "message_delta", "usage": { "output_tokens": 7, "cache_creation": { "ephemeral_1h_input_tokens": newer }, "server_tool_use": { "web_search_requests": newer, "web_fetch_requests": 3 } } }))).unwrap();
+            let mut expected = tools;
+            expected.push(("web_fetch", 3));
+            let usage = to_usage(&reader.usage);
+            assert_eq!((usage.output, usage.cache_write_1h), (7, Some(hour)));
+            let expected = expected.into_iter().map(|(name, n)| (name.to_owned(), n));
+            assert_eq!(usage.server_tools, Some(expected.collect()));
+        }
+    }
+
+    #[test]
+    fn a_reply_that_ends_inside_a_tool_call_is_a_broken_stream() {
+        let block = |content: Json| json!({ "type": "content_block_start", "index": 0, "content_block": content });
+        let open_tool = block(json!({ "type": "tool_use", "id": "t", "name": "a", "input": {} }));
+        for (start, stop, ok) in [
+            (Some(open_tool), "tool_use", false),
+            (None, "tool_use", false),
+            (
+                Some(block(json!({ "type": "text", "text": "Hi" }))),
+                "end_turn",
+                true,
+            ),
+        ] {
+            let mut reader = Reader::default();
+            if let Some(start) = start {
+                reader.event(&sse(start)).unwrap();
+            }
+            reader
+                .event(&sse(
+                    json!({ "type": "message_delta", "delta": { "stop_reason": stop } }),
+                ))
+                .unwrap();
+            let end = reader.event(&sse(json!({ "type": "message_stop" })));
+            assert_eq!(end.is_ok(), ok, "{stop}");
+        }
     }
 
     #[test]

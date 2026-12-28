@@ -27,15 +27,15 @@ export const RangesOnly: StoryObj = {
   render: () => html`<lr-category-bar label="Response time budget" .values=${[200, 300, 500]} with-labels style="max-inline-size: 28rem"></lr-category-bar>`,
 };
 
-/** Exact 320px allocation keeps only the scale's two end values. */
+/** At 320px every boundary value shows; below 20rem, as in the second bar, only the two end values do. */
 export const Narrow320: StoryObj = {
-  render: () => html`<lr-category-bar
-    label="Credit score"
+  render: () => html`${['320px', '17rem'].map((size) => html`<lr-category-bar
+    label=${`Credit score at ${size}`}
     marker="55"
     with-labels
     .values=${[10, 20, 30, 40]}
-    style="inline-size: 320px; max-inline-size: 100%"
-  ></lr-category-bar>`,
+    style=${`inline-size: ${size}; max-inline-size: 100%; margin-block-end: var(--lr-space-l)`}
+  ></lr-category-bar>`)}`,
 };
 
 export const RightToLeft: StoryObj = {

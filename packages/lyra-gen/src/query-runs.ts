@@ -43,6 +43,11 @@ export function changedQueries(before: ReadonlyMap<string, QueryReading>, after:
   return changed;
 }
 
+/** JSON text that is the same for the same parameters, in whatever order their members come. */
+const sharingKey = (params: JsonValue): string => JSON.stringify(params, (_key, value: unknown) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, (value as Record<string, unknown>)[key]])) : value);
+
 interface QueryRequest { readonly key: string; readonly name: string; readonly params: JsonValue }
 interface QueryRequestCache {
   readonly definition: LyraGenQueryDefinition;
@@ -141,7 +146,7 @@ export class QueryRuns {
     const params: Record<string, JsonValue> = { ...query.params };
     names.forEach((name, index) => { const value = reads[index]; if (value !== undefined) params[name] = value; });
     const checked = validateSchema(params, definition.params, limits);
-    const request = checked.ok ? { key: `${surfaceId}\u0000${query.name}\u0000${JSON.stringify(checked.value)}`, name: query.name, params: checked.value } : undefined;
+    const request = checked.ok ? { key: `${surfaceId}\u0000${query.name}\u0000${sharingKey(checked.value)}`, name: query.name, params: checked.value } : undefined;
     this.#requests.set(query, { definition, limits, surfaceId, reads, request });
     return request;
   }

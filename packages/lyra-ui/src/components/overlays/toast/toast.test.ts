@@ -1303,3 +1303,14 @@ it('aborts toast-item dismissal cleanly when removed inside lr-close-request', a
   expect(events2).to.deep.equal(['lr-close-request']);
   expect(item2.hasAttribute('data-hiding')).to.equal(false);
 });
+
+it('rejects create() when the icon factory removes the region', async () => {
+  const region = await fixture<LyraToast>(html`<lr-toast></lr-toast>`);
+  const outcome = await Promise.race([
+    region.create({ message: 'Saved', icon: () => { region.remove(); return '!'; } }).then(() => 'resolved', error => String(error)),
+    // wait-reason: failure-detection guard only; never reached when create() rejects
+    aTimeout(500).then(() => 'timed out'),
+  ]);
+  expect(outcome).to.include('must be connected');
+  expect(region.childElementCount).to.equal(0);
+});

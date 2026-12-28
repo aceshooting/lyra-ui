@@ -18,6 +18,7 @@ use serde_json::{Map, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat;
+use crate::claims::{CLAIM_WAIT, Claim, Claims};
 use crate::connector::ModelInfo;
 use crate::dashboard::{PendingVerdicts, VerdictAnswer, deliver};
 use crate::history::{
@@ -110,6 +111,25 @@ pub(crate) struct Inner {
     pub host: Box<dyn Host>,
     pub settings: Settings,
     pub verdicts: Arc<PendingVerdicts>,
+    /// Stored conversations with a running turn or deletion.
+    pub claims: Arc<Claims>,
+}
+
+impl Inner {
+    /// Claims a conversation of a server with transcripts; 429 while a turn of it still runs.
+    pub(crate) async fn claim(
+        &self,
+        id: &str,
+        owner: Option<&str>,
+    ) -> Result<Option<Arc<Claim>>, Refusal> {
+        if self.settings.transcripts.is_none() {
+            return Ok(None);
+        }
+        let claim = self.claims.claim(id, owner).await;
+        claim
+            .map(Some)
+            .ok_or_else(|| rate_limited(Some(CLAIM_WAIT)))
+    }
 }
 
 /// A `lyra-live/1` server. Cheap to clone; every clone serves the same state.
@@ -193,6 +213,7 @@ impl LiveServer {
                 host: Box::new(host),
                 settings,
                 verdicts: Arc::new(PendingVerdicts::default()),
+                claims: Arc::new(Claims::default()),
             }),
         }
     }
@@ -586,12 +607,15 @@ impl LiveServer {
     }
 
     /// Deleting another caller's conversation is 404, as is any unknown one for a named caller; a
-    /// host that names nobody keeps the plain 204.
+    /// host that names nobody keeps the plain 204. While a stateful turn of it runs it is 429, as
+    /// that turn would store the conversation again.
     async fn delete(&self, id: &str, owner: Option<&str>) -> Result<Response, Refusal> {
+        let claim = self.inner.claim(id, owner).await?;
         let id = id.to_owned();
         let owned = owner.map(str::to_owned);
         let deleted = self
             .run_store(move |store| {
+                let _claim = claim;
                 let own = OwnerScope::Owned(owned.as_deref());
                 if !store.contains(&id, own)?
                     && (owned.is_some() || store.contains(&id, OwnerScope::Any)?)

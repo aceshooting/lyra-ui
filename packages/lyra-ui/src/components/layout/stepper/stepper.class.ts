@@ -1,6 +1,6 @@
 import { finiteCount } from '../../../internal/numbers.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { checkIcon } from '../../../internal/icons.js';
 import { OwnedMutationObserver, OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { requestLayoutPass } from '../../../internal/layout-pass.js';
@@ -16,6 +16,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isRtl } from '../../../internal/rtl.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import {
@@ -41,7 +42,8 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { isElementNode } from '../../../internal/dom-guards.js';
+import { isElementNode, isShadowRoot } from '../../../internal/dom-guards.js';
+import { getRootNodeOf } from '../../../internal/safe-dom-read.js';
 import { findDeclarativeAction, isDeclarativeActionInert } from '../../../internal/declarative-overlay-action.js';
 import { asciiWhitespaceTokens } from '../../../internal/ascii-whitespace.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -134,18 +136,27 @@ interface StepperInvokerRecord {
   count: number;
   handler: (event: Event) => void;
 }
-const invokerRecords = new WeakMap<Document, StepperInvokerRecord>();
+const invokerRecords = new WeakMap<Document | ShadowRoot, StepperInvokerRecord>();
+/** Clicks a closed shadow root answered, which its document must not answer again. */
+const answeredClicks = new WeakSet<Event>();
 const INVOKER_COMMANDS = new Set(['next', 'previous', 'goto']);
 
-/** One shared document listener per document resolves `data-stepper="<command> [id] [args]"`
- *  invokers, which may sit anywhere on the page, inside a shadow root or inside the stepper itself.
+/** One shared listener per document (and per shadow root the document cannot see into) resolves
+ *  `data-stepper="<command> [id] [args]"` invokers, which may sit anywhere on the page, inside a shadow root or inside the stepper itself.
  *  Registered while at least one stepper is connected, so importing the module has no side effect.
  *  A click a listener already prevented, or one on a disabled, `aria-disabled` or inert invoker,
  *  does nothing; so does a `next`/`previous` naming an id that is not a stepper. */
 function handleInvokerClick(event: Event): void {
-  if (event.defaultPrevented) return;
+  if (event.defaultPrevented || answeredClicks.has(event)) return;
   const invoker = findDeclarativeAction(event.composedPath(), 'data-stepper');
-  if (!invoker || isDeclarativeActionInert(invoker)) return;
+  if (!invoker) return;
+  const scope = event.currentTarget;
+  if (isShadowRoot(scope)) {
+    // Only this root's own invokers: any other is answered where it is visible.
+    if (getRootNodeOf(invoker) !== scope) return;
+    answeredClicks.add(event);
+  }
+  if (isDeclarativeActionInert(invoker)) return;
   const [rawCommand, ...rest] = [...asciiWhitespaceTokens(invoker.getAttribute('data-stepper'))];
   const command = (rawCommand ?? '').toLowerCase();
   if (!INVOKER_COMMANDS.has(command)) return;
@@ -162,7 +173,17 @@ function handleInvokerClick(event: Event): void {
   else if (args.length > 0) target.goTo(args.join(' '));
 }
 
-function acquireInvokers(doc: Document): void {
+/** The stepper's own shadow root when it, or one around it, is closed, so that the document sees no
+ *  click target inside it. */
+function hiddenRootOf(stepper: Element): ShadowRoot | undefined {
+  const own = getRootNodeOf(stepper);
+  for (let root = own; isShadowRoot(root); root = getRootNodeOf(root.host)) {
+    if (root.mode === 'closed') return own as ShadowRoot;
+  }
+  return undefined;
+}
+
+function acquireInvokers(doc: Document | ShadowRoot): void {
   const existing = invokerRecords.get(doc);
   if (existing) {
     existing.count += 1;
@@ -172,7 +193,7 @@ function acquireInvokers(doc: Document): void {
   invokerRecords.set(doc, { count: 1, handler: handleInvokerClick });
 }
 
-function releaseInvokers(doc: Document): void {
+function releaseInvokers(doc: Document | ShadowRoot): void {
   const record = invokerRecords.get(doc);
   if (!record) return;
   record.count -= 1;
@@ -474,7 +495,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  unset (no responsive observation at all), rather than as an armed breakpoint that can never
    *  be crossed. Set `orientationBreakpointBasis="viewport"` for a viewport-relative breakpoint
    *  instead. */
-  @property({ attribute: 'orientation-breakpoint' }) orientationBreakpoint?:
+  @property({ attribute: 'orientation-breakpoint', converter: optionalStringConverter }) orientationBreakpoint?:
     | number
     | string;
 
@@ -532,7 +553,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   /** Accessible name when no aria-label is supplied. In child mode it names the stepper's group or
    *  navigation landmark (a localized "Steps" when unset). */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Child mode: the `name` of the current `<lr-step>`. Falls back to the first visible step when
    *  unset or when it matches no visible step. Changing it from script moves the step without the veto event;
@@ -602,7 +623,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   }
 
   private get visibleChildSteps(): LyraStep[] {
-    return this.childSteps.filter((step) => !step.hasAttribute('hidden'));
+    // A step can have left since the child observer last ran.
+    return this.childSteps.filter((step) => step.parentNode === this && !step.hasAttribute('hidden'));
   }
 
   constructor() {
@@ -728,19 +750,18 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  reports `lr-stepper-orientation-change`, even when hydration defers it past the first render. */
   private readonly seedChildStepsNow = (): void => this.syncChildSteps(false);
 
-  private invokerDocument?: Document;
+  private invokerScopes: readonly (Document | ShadowRoot)[] = [];
 
   private registerInvokers(): void {
-    const doc = this.ownerDocument;
-    if (this.invokerDocument === doc) return;
     this.unregisterInvokers();
-    this.invokerDocument = doc;
-    acquireInvokers(doc);
+    const hiddenRoot = hiddenRootOf(this);
+    this.invokerScopes = hiddenRoot ? [this.ownerDocument, hiddenRoot] : [this.ownerDocument];
+    this.invokerScopes.forEach(acquireInvokers);
   }
 
   private unregisterInvokers(): void {
-    if (this.invokerDocument) releaseInvokers(this.invokerDocument);
-    this.invokerDocument = undefined;
+    this.invokerScopes.forEach(releaseInvokers);
+    this.invokerScopes = [];
   }
 
   private seedInlineSize(): void {
@@ -872,7 +893,6 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     if (this.childMode && this.isConnected) this.announcements.current('polite');
     else this.announcements.releaseChannel('polite');
     this.syncCustomStates();
-    this.registerInvokers();
     // Each step's own intrinsic geometry (a label, image, font, or slot change) can alter scroll
     // reachability without [part="base"]'s own border box changing at all -- the primary observer
     // above only watches that one container, so every current step rides along on its single
@@ -1325,7 +1345,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       count: navigable.length,
       current: navigable.indexOf(current),
       orientation: this.effectiveOrientation === 'vertical' ? 'vertical' : 'horizontal',
-      direction: this.effectiveDirection,
+      direction: isRtl(this) ? 'rtl' : 'ltr',
       wrap: false,
       clamp: true,
       backwardFromMissing: 'first',
@@ -1351,11 +1371,14 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       : html`<div part="stepper" role="group" aria-label=${name}>${body}</div>`;
   }
 
-  private selectStep(step: LyraStepItem, index: number): void {
+  /** `stepId` and `index` are those of the rendered step. `steps` can already hold others that have
+   *  not rendered yet; the activation of a step that is no longer there is dropped. */
+  private selectStep(stepId: string | undefined, index: number): void {
+    const step = this.steps[index];
     // `readonly` is re-checked here, not only in render(): a read-only step binds no @click, but a
     // host can still dispatch a synthetic click at the part, and a passive progress display must
     // never publish a selection it has no way to have been asked for.
-    if (this.readonly || step.disabled) return;
+    if (this.readonly || !step || step.stepId !== stepId || step.disabled) return;
     this.emit('lr-step-select', {
       stepId: step.stepId,
       index,
@@ -1387,17 +1410,14 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (isRepeatedActivationKey(e)) return;
-      if (currentIndex >= 0) {
-        const target = navigable[currentIndex]!;
-        this.selectStep(target.step, target.index);
-      }
+      this.selectStep(focused?.dataset['stepId'], focusedIndex);
       return;
     }
     const targetIndex = resolveListMove(e, {
       count: navigable.length,
       current: currentIndex,
       orientation: this.effectiveOrientation === 'vertical' ? 'vertical' : 'horizontal',
-      direction: this.effectiveDirection,
+      direction: isRtl(this) ? 'rtl' : 'ltr',
       wrap: false,
       clamp: true,
       backwardFromMissing: 'first',
@@ -1494,7 +1514,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
                   aria-disabled=${step.disabled ? 'true' : 'false'}
                   tabindex=${index === rovingIndex ? '0' : '-1'}
                   title=${step.title ?? nothing}
-                  @click=${() => this.selectStep(step, index)}
+                  @click=${() => this.selectStep(step.stepId, index)}
                 >
                   ${stepGlyphs(step, index)}
                   <span part="step-label">${step.label}</span>

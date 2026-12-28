@@ -442,3 +442,29 @@ test('a null count in message_delta keeps the count from message_start', async (
   const usage = events.filter(e => e.type === 'usage').at(-1);
   assert.deepEqual(usage?.type === 'usage' && usage.usage, { input: 1200, output: 42, cacheRead: 800, cacheWrite: 300 });
 });
+
+const streamed = async (...events: unknown[]) => collect(connector(() => sseResponse(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join(''))).stream(request(), new AbortController().signal));
+
+test('a partial group of counts keeps the earlier counts of the group', async () => {
+  const start = { type: 'message_start', message: { usage: { input_tokens: 10, output_tokens: 1, cache_creation: { ephemeral_1h_input_tokens: 60 }, server_tool_use: { web_search_requests: 2 } } } };
+  const cases: [Record<string, unknown>, Record<string, unknown>][] = [
+    [{ cache_creation: { ephemeral_1h_input_tokens: null }, server_tool_use: { web_search_requests: null } }, { cacheWrite1h: 60, serverTools: { web_search: 2 } }],
+    [{ cache_creation: { ephemeral_5m_input_tokens: 5 }, server_tool_use: { web_fetch_requests: 3 } }, { cacheWrite1h: 60, serverTools: { web_search: 2, web_fetch: 3 } }],
+    [{ cache_creation: { ephemeral_1h_input_tokens: 0 }, server_tool_use: { web_search_requests: 0 } }, { cacheWrite1h: 0 }],
+  ];
+  for (const [newer, expected] of cases) {
+    const events = await streamed(start, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 7, ...newer } }, { type: 'message_stop' });
+    const usage = events.filter(event => event.type === 'usage').at(-1);
+    assert.deepEqual(usage?.type === 'usage' && usage.usage, { input: 10, output: 7, ...expected });
+  }
+});
+
+test('a reply that ends inside a tool call, or announces a tool and sends none, is a broken stream', async () => {
+  const block = (content_block: unknown) => ({ type: 'content_block_start', index: 0, content_block });
+  const end = [{ type: 'message_delta', delta: { stop_reason: 'tool_use' } }, { type: 'message_stop' }];
+  const code = async (...events: unknown[]) => (await failure(() => streamed(...events))).code;
+  assert.equal(await code(block({ type: 'tool_use', id: 't', name: 'a', input: {} }), { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"a":' } }, ...end), 'provider-stream');
+  assert.equal(await code(...end), 'provider-stream');
+  const text = await streamed(block({ type: 'text', text: 'Hi' }), { type: 'message_delta', delta: { stop_reason: 'end_turn' } }, { type: 'message_stop' });
+  assert.deepEqual(text.map(event => event.type), ['text-delta', 'usage', 'stop'], 'open text is complete');
+});

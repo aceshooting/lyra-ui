@@ -98,6 +98,8 @@ const SCENE_FALLBACK_METHODS: ReadonlySet<PropertyKey> = new Set([
   'stopLargeForceLoop',
   'pauseLargeForceForHover',
   'resumeLargeForceLoop',
+  'settleSimulation',
+  'reheatSimulation',
 ]);
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- createLazySurfaceProxy() supplies the merged members from the lazy runtime.

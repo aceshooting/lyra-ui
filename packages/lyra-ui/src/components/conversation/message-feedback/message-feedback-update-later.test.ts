@@ -131,6 +131,19 @@ describe('feedback saved at once and completed later', () => {
     expect(selected(el)).to.deep.equal(['Wrong']);
     expect(query<HTMLTextAreaElement>(el, 'comment').value).to.equal('Private draft');
   });
+
+  it('drops the kept draft when a rating without a panel is removed', async () => {
+    const el = await fixture<LyraMessageFeedback>(html`<lr-message-feedback keep-comment .detail=${detail}></lr-message-feedback>`);
+    await press(el, 'down-button');
+    await choose(el, 'Wrong');
+    await type(el, 'Private draft');
+    await press(el, 'up-button');
+    await press(el, 'up-button');
+    expect(el.rating).to.equal(null);
+    await press(el, 'down-button');
+    expect(selected(el)).to.deep.equal([]);
+    expect(query<HTMLTextAreaElement>(el, 'comment').value).to.equal('');
+  });
 });
 
 describe('feedback details per rating', () => {

@@ -92,6 +92,9 @@ const BUTTON_TYPES: ReadonlySet<string> = new Set(['button', 'submit', 'reset'])
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const pendingEnterEvents = new WeakSet<KeyboardEvent>();
 
+/** Reads `true` on a custom element that reports `type="submit"` but currently renders as a link. */
+export const LINK_MODE = Symbol('lr-link-mode');
+
 type NativeButtonKind = 'button' | 'input';
 
 /**
@@ -186,7 +189,8 @@ export function isNativeSubmitter(
 /** Whether `element` is a submit control — native or a `type="submit"` custom element. */
 function isSubmitControl(element: Element): boolean {
   if (isNativeSubmitter(element)) return true;
-  return localNameOf(element).includes('-') && customElementType(element) === 'submit';
+  return localNameOf(element).includes('-') && customElementType(element) === 'submit' &&
+    (element as { [LINK_MODE]?: boolean })[LINK_MODE] !== true;
 }
 
 /** Native single-line fields that participate in implicit submission, including adopted inputs. */

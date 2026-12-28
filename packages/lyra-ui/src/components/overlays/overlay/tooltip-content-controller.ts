@@ -11,6 +11,7 @@ import {
   labelReferenceRecordsMatter,
   type AccessibilityElementState,
 } from '../../../internal/accessibility-visibility.js';
+import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
 import { imageMapImageFor } from '../../../internal/dom-guards.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 import { subscribeInheritedAttributes } from '../../../internal/inherited-attribute-hub.js';
@@ -24,7 +25,7 @@ const BLANK_TEXT = /^[ \t\n\f\r]*$/;
 
 /** Template whitespace between slotted elements: a text node holding only ASCII whitespace. */
 function isBlankText(node: Node): boolean {
-  return node.nodeType === Node.TEXT_NODE && BLANK_TEXT.test((node as Text).data);
+  return nodeTypeOf(node) === Node.TEXT_NODE && BLANK_TEXT.test((node as Text).data);
 }
 
 export interface TooltipContentSnapshot {
@@ -68,6 +69,10 @@ export class TooltipContentController {
   private descriptionProxy?: HTMLSpanElement;
   private contentObserver?: MutationObserver;
   private contentSnapshot?: TooltipContentSnapshot;
+  /** A definition that arrives late can bring a shadow root without any DOM mutation. */
+  private readonly upgrades = new CustomElementUpgradeObserver(() => {
+    if (this.host.isConnected && this.contentNeeded) this.hooks.requestUpdateInteractiveContent();
+  });
   private stopLabelReferenceIdentityObservation?: () => void;
   private readonly contentSlotListeners = new Set<HTMLSlotElement>();
   private _shadowContentScanFrame?: number;
@@ -123,6 +128,7 @@ export class TooltipContentController {
   }
 
   disconnect(): void {
+    this.upgrades.disconnect();
     this.contentObserver?.disconnect();
     this.contentObserver = undefined;
     this.stopLabelReferenceIdentityObservation?.();
@@ -132,6 +138,7 @@ export class TooltipContentController {
   }
 
   adopt(): void {
+    this.upgrades.disconnect();
     this.cancelShadowContentScan();
     this.contentObserver?.disconnect();
     this.contentObserver = undefined;
@@ -162,6 +169,7 @@ export class TooltipContentController {
 
   /** The cheap closed-state observation: direct structure only, no content inspection. */
   observeStructureOnly(): void {
+    this.upgrades.disconnect();
     this.stopLabelReferenceIdentityObservation?.();
     this.stopLabelReferenceIdentityObservation = undefined;
     this.cancelShadowContentScan();
@@ -300,7 +308,10 @@ export class TooltipContentController {
           visitedContentElements.add(element);
           if (element.localName === 'slot') snapshot.forwardingSlots.add(element as HTMLSlotElement);
           if (shadow) snapshot.shadowRoots.add(shadow);
-          else if (localNameOf(element).includes('-')) snapshot.awaitingShadowRoot = true;
+          else if (localNameOf(element).includes('-')) {
+            snapshot.awaitingShadowRoot = true;
+            this.upgrades.observeElement(element);
+          }
           return false;
         },
         onElementState: (element, state) => elementStates.set(element, state),
@@ -357,11 +368,12 @@ export class TooltipContentController {
   }
 
   private observeContentNode(observer: MutationObserver, node: Node): void {
-    if (node.nodeType === 3) {
+    const type = nodeTypeOf(node);
+    if (type === 3) {
       observer.observe(node, { characterData: true });
       return;
     }
-    if (node.nodeType !== 1 && node.nodeType !== 11) return;
+    if (type !== 1 && type !== 11) return;
     observer.observe(node, {
       attributes: true,
       attributeFilter: [

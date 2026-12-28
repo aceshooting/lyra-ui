@@ -475,3 +475,78 @@ it('announces annotation counts with effectiveLocale digits and preserved plural
   expect(sinkTexts().at(-1)).to.equal(`two:${arFmt.format(2)}`);
 });
 
+
+const blueRedact = '--lr-image-editor-redact-color: rgb(0 0 255)';
+const blue = [0, 0, 255, 255];
+
+/** Starts a redaction from the centre to (240, 120) with the keyboard and leaves it unfinished. */
+async function openRedaction(template = html`<lr-image-editor tools="redact" style=${blueRedact} .src=${halves()}></lr-image-editor>`) {
+  const { el, root } = await editor(template);
+  root.querySelector<HTMLButtonElement>('[data-tool="redact"]')!.click();
+  await el.updateComplete;
+  await focusByKeyboard(root.querySelector('canvas')!);
+  for (const press of ['Enter', 'Shift+ArrowRight', 'Shift+ArrowDown']) await sendKeys({ press });
+  await waitUntil(() => previewPixel(root, 210, 110)[2] === 255, 'the open shape is painted');
+  return { el, root };
+}
+
+it('keeps every redaction of a long document through save and restore', async () => {
+  const { el } = await editor(html`<lr-image-editor style=${blueRedact} .src=${halves()}></lr-image-editor>`);
+  const document: LyraImageEditorAnnotation[] = Array.from({ length: 1000 }, () => ({ tool: 'pen', points: [[1, 1]] }));
+  document.push({ tool: 'redact', points: [[100, 50], [200, 150]] });
+  el.annotations = document;
+  el.annotations = JSON.parse(JSON.stringify(el.annotations));
+  expect(el.annotations.length).to.equal(1001);
+  expect((await blobPixels(await el.exportBlob())).at(150, 100)).to.deep.equal(blue);
+
+  const kept = el.annotations;
+  expect(() => { el.annotations = new Array(100_001); }).to.throw(RangeError);
+  expect(el.annotations === kept).to.equal(true);
+});
+
+const interruptions: [string, (el: LyraImageEditor) => void][] = [
+  ['its tool is removed', el => { el.tools = []; }],
+  ['the crop box was shown', el => { el.cropBox = true; }],
+  ['the split comparison was shown', el => { el.comparison = 'split'; }],
+];
+for (const [name, interrupt] of interruptions) {
+  it(`drops an unfinished redaction from the preview when ${name}`, async () => {
+    const { el, root } = await openRedaction();
+    interrupt(el);
+    await el.updateComplete;
+    el.cropBox = false;
+    el.comparison = 'buttons';
+    await el.updateComplete;
+    await waitUntil(() => previewPixel(root, 210, 110)[2] === 0, 'the preview shows the image again');
+    expect(el.annotations.length).to.equal(0);
+    expect((await blobPixels(await el.exportBlob())).at(210, 110)).to.deep.equal(previewPixel(root, 210, 110));
+  });
+}
+
+it('drops an unfinished redaction when the preview moves to another canvas', async () => {
+  const { el } = await openRedaction();
+  const canvas = document.createElement('canvas');
+  el.previewCanvas = canvas;
+  await el.updateComplete;
+  await nextFrame();
+  await nextFrame();
+  expect([...canvas.getContext('2d')!.getImageData(210, 110, 1, 1).data]).to.deep.equal([0, 200, 0, 255]);
+});
+
+it('exports a redaction the keyboard left unfinished when Export is pressed', async () => {
+  const { el, root } = await openRedaction();
+  const exported = oneEvent(el, 'lr-export');
+  [...root.querySelectorAll<HTMLButtonElement>('.actions button')].at(-1)!.click();
+  const { detail } = await exported;
+  expect((await blobPixels(detail.blob)).at(210, 110)).to.deep.equal(blue);
+  expect(el.annotations.map(({ tool }) => tool)).to.deep.equal(['redact']);
+});
+
+it('names a decorative preview while the crop box makes it focusable', async () => {
+  const { el, root } = await editor(html`<lr-image-editor alt="" crop-box .src=${halves()}></lr-image-editor>`);
+  const canvas = root.querySelector('canvas')!;
+  expect([canvas.tabIndex, canvas.getAttribute('role'), canvas.getAttribute('aria-label')]).to.deep.equal([0, 'img', 'Image editor']);
+  el.cropBox = false;
+  await el.updateComplete;
+  expect([canvas.tabIndex, canvas.getAttribute('role'), canvas.hasAttribute('aria-label')]).to.deep.equal([-1, 'presentation', false]);
+});

@@ -142,7 +142,7 @@ export function createRichTextEngine(
   let htmlBlockCacheLinkPolicy = '';
   let cachedHtmlDoc: PMNode | null = null;
   let cachedHtmlLinkPolicy = '';
-  let cachedHtmlParsePolicy = '';
+  let appliedParsePolicy: string | null = null;
   let cachedHtml = '';
 
   const blockTextCache = new WeakMap<PMNode, { readonly text: string; readonly contributes: boolean }>();
@@ -157,7 +157,7 @@ export function createRichTextEngine(
 
   const currentLinkPolicy = (): string => `${settings.linkTarget()}\u0000${settings.linkRel()}`;
   const currentParsePolicy = (): string =>
-    `${settings.images()}\u0000${settings.linkSchemes() ?? ''}\u0000${settings.headingLevels()}\u0000${taskListEnabled() ? '1' : '0'}\u0000${tableEnabled() ? '1' : '0'}`;
+    JSON.stringify([settings.images(), settings.linkSchemes(), settings.headingLevels(), taskListEnabled(), tableEnabled()]);
 
   let pendingSource: RichTextIngressSource | null = null;
   let pendingRemoved = 0;
@@ -413,7 +413,7 @@ export function createRichTextEngine(
     : { html: serialize(initial.doc), removed: initial.removed };
   cachedHtmlDoc = initial.doc;
   cachedHtmlLinkPolicy = currentLinkPolicy();
-  cachedHtmlParsePolicy = currentParsePolicy();
+  appliedParsePolicy = currentParsePolicy();
   cachedHtml = initialCanonical.html;
 
   let rulesEnabled = settings.inputRules();
@@ -459,7 +459,9 @@ export function createRichTextEngine(
     },
     dispatchTransaction(tr: Transaction) {
       const before = view.state;
-      view.updateState(before.apply(tr));
+      // An edit under different settings can mix policies. Only a full parse can certify the result.
+      if (tr.docChanged && appliedParsePolicy !== currentParsePolicy()) appliedParsePolicy = null;
+      updateState(before.apply(tr));
       if (pendingSource && (tr.getMeta('paste') || tr.getMeta('uiEvent') === 'drop')) {
         flushPendingFilter();
       }
@@ -467,7 +469,6 @@ export function createRichTextEngine(
       if (insertRemoved) callbacks.filtered('insert', insertRemoved);
       if (destroyed) return;
       if (tr.docChanged) {
-        cachedHtmlParsePolicy = currentParsePolicy();
         callbacks.documentChanged(tr.getMeta(API_META) ? 'api' : 'user');
       }
       if (destroyed) return;
@@ -475,6 +476,13 @@ export function createRichTextEngine(
     },
   });
   syncDomAttributes(view.dom);
+
+  const updateState = (state: EditorState): void => {
+    // The normalized selection retains its source document and undo history.
+    cachedCmdStateFor = null;
+    cachedCmdState = null;
+    view.updateState(state);
+  };
 
   /** A select-all starts in the document node itself; block commands need it in a text block. */
   const commandState = (state: EditorState): EditorState => {
@@ -768,7 +776,7 @@ export function createRichTextEngine(
         options?.onlyIfChanged &&
         view.state.doc === cachedHtmlDoc &&
         linkPolicy === cachedHtmlLinkPolicy &&
-        parsePolicy === cachedHtmlParsePolicy &&
+        parsePolicy === appliedParsePolicy &&
         html === cachedHtml
       ) {
         return { html: cachedHtml, removed: 0, changed: false };
@@ -776,15 +784,15 @@ export function createRichTextEngine(
       const { doc, removed } = parseDoc(html);
       if (options?.onlyIfChanged && doc.eq(view.state.doc)) {
         const currentHtml = serialize(view.state.doc);
-        cachedHtmlParsePolicy = parsePolicy;
+        appliedParsePolicy = parsePolicy;
         return { html: currentHtml, removed, changed: false };
       }
       const serialized = serialize(doc);
       cachedHtmlDoc = doc;
       cachedHtmlLinkPolicy = linkPolicy;
-      cachedHtmlParsePolicy = parsePolicy;
+      appliedParsePolicy = parsePolicy;
       cachedHtml = serialized;
-      view.updateState(createState(doc));
+      updateState(createState(doc));
       syncDomAttributes(view.dom);
       return { html: serialized, removed, changed: true };
     },
@@ -909,7 +917,7 @@ export function createRichTextEngine(
         rulesEnabled = enabled;
         taskRulesEnabled = nextTaskRules;
         lastEditable = nextEditable;
-        view.updateState(view.state.reconfigure({ plugins: plugins() }));
+        updateState(view.state.reconfigure({ plugins: plugins() }));
       } else if (nextEditable !== lastEditable) {
         lastEditable = nextEditable;
         // Re-runs the `editable` prop without touching unrelated DOM attributes.

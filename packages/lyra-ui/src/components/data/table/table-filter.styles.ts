@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { searchClearChrome, webkitSearchInputReset } from '../../../internal/data-search-chrome.styles.js';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
@@ -73,4 +74,5 @@ export const tableFilterStyles = css`
     }
   }
   ${formControlTouchFontFloor(css`[part='filter']`)}
+  ${forcedColorsInteractiveOutline("[part='filter'], [part='filter-clear']")}
 `;

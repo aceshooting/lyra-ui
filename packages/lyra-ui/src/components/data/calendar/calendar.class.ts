@@ -3,9 +3,8 @@ import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../int
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { occurrenceKeys } from '../../../internal/render-keys.js';
 import { property, state } from 'lit/decorators.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
@@ -40,6 +39,7 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
   getOwnDataDescriptor,
   projectStringList,
+  readOwnDataValue,
 } from '../../../internal/data-descriptors.js';
 import { bdi } from '../../../internal/bidi.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
@@ -152,6 +152,8 @@ interface CanonicalCalendarEvent {
   readonly color?: string;
   readonly textColor?: string;
   readonly date: string;
+  /** The day plus the event's `id`, or its title when it has none. */
+  readonly key: string;
   readonly source: CalendarEvent;
   readonly title: string;
 }
@@ -180,11 +182,6 @@ const canonicalEventSnapshots = new WeakMap<
 >();
 const EMPTY_EVENTS: readonly CanonicalCalendarEvent[] = Object.freeze([]);
 
-/** A `repeat()` identity for a rendered event from its projected fields (the source stays opaque). */
-function calendarEventKey(event: CanonicalCalendarEvent): string {
-  return `${event.date}\u0000${event.title}`;
-}
-
 /** Copies only fields rendered by the calendar; the original event stays opaque and is emitted by identity. */
 function projectCalendarEvent(value: unknown): CanonicalCalendarEvent | undefined {
   if (!isSafeNonArrayObject(value)) return undefined;
@@ -203,9 +200,11 @@ function projectCalendarEvent(value: unknown): CanonicalCalendarEvent | undefine
     return undefined;
   const normalizedDate = eventLocalIsoDay(date.value);
   if (!normalizedDate) return undefined;
+  const id = readOwnDataValue(value, 'id');
   return Object.freeze({
     source: value as CalendarEvent & Record<string, unknown>,
     date: normalizedDate,
+    key: `${normalizedDate}\u0000${typeof id === 'string' && id.trim() ? `id\u0000${id}` : `title\u0000${title.value}`}`,
     title: title.value,
     color:
       color === MISSING_OWN_DATA_DESCRIPTOR ||
@@ -460,7 +459,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
    *  leaves that month without content. Default: unset (no content). */
   @property({ attribute: false }) monthContent?: LyraCalendarMonthContent;
   /** Accessible name of the calendar (attribute `aria-label`). A host `aria-label` wins; when absent, the localized default label is used. */
-  @property({ attribute: 'aria-label' }) accessibleLabel?: string;
+  @property({ attribute: 'aria-label', converter: optionalStringConverter }) accessibleLabel?: string;
   @state() private focusedDate = '';
   /** The `viewDate` this browser's clock chose; any other value was set by the page. */
   private readonly defaultViewDate = this.viewDate;
@@ -666,11 +665,17 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const monthEnd = localDate(month.getFullYear(), month.getMonth() + 1, 0);
     return (bounds.min !== undefined && monthEnd < bounds.min) || (bounds.max !== undefined && month > bounds.max);
   }
-  private changeMonth(delta: number): void {
-    const target = addMonths(this.viewStart, delta);
-    const viewDate = formatISO(target);
-    if (!viewDate || this.isMonthOutOfRange(target)) return;
-    this.commitMonth(viewDate);
+  /** The month a navigation button opens (`YYYY-MM-DD`), or empty. From a view outside the range it is
+   *  the nearest allowed month in that direction, otherwise the next one. */
+  private monthTarget(delta: 1 | -1, bounds = this.dateBounds): string {
+    let target = addMonths(this.viewStart, delta);
+    if (delta > 0 && bounds.min && target < bounds.min) target = monthStart(bounds.min);
+    else if (delta < 0 && bounds.max && target > bounds.max) target = monthStart(bounds.max);
+    return this.isMonthOutOfRange(target, bounds) ? '' : formatISO(target);
+  }
+  private changeMonth(delta: 1 | -1): void {
+    const viewDate = this.monthTarget(delta);
+    if (viewDate) this.commitMonth(viewDate);
   }
   private changeYear(delta: number): void {
     const year = this.year + delta;
@@ -971,9 +976,39 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     return html`<div part=${dayParts} role="gridcell" data-date=${dateIso} data-outside=${String(outside)} data-today=${String(current)} data-selected=${String(selected)} ?data-year-day-custom=${customYearDay} aria-selected=${String(selected)} aria-disabled=${outOfRange ? 'true' : nothing} aria-current=${current ? 'date' : nothing} tabindex=${!outOfRange && dateIso === cell.anchor ? '0' : '-1'}><span part=${unnumbered ? nothing : 'date'} ?hidden=${unnumbered}>${unnumbered ? nothing : dayNumber}</span> <span class="sr-only">${fullDate}</span>${body === nothing ? nothing : html` ${body}`}</div>`;
   }
 
+  /** The occurrence each event record got among those with the same key. */
+  private readonly eventOccurrences = new WeakMap<object, { readonly key: string; readonly occurrence: number }>();
+
+  /** One `repeat()` key per event. Events that share a day and title (or id) stay apart: a record keeps its
+   *  number when the list is reordered, and only new records take the free ones. */
+  private eventKeys(events: readonly CanonicalCalendarEvent[]): string[] {
+    const used = new Set<string>();
+    const claim = (event: CanonicalCalendarEvent, occurrence: number): string | undefined => {
+      const key = `${event.key}\u0000${occurrence}`;
+      if (used.has(key)) return undefined;
+      used.add(key);
+      this.eventOccurrences.set(event.source, { key: event.key, occurrence });
+      return key;
+    };
+    const keys = events.map((event) => {
+      const known = this.eventOccurrences.get(event.source);
+      return known?.key === event.key ? claim(event, known.occurrence) : undefined;
+    });
+    const next = new Map<string, number>();
+    return keys.map((known, index) => {
+      if (known !== undefined) return known;
+      const event = events[index]!;
+      let occurrence = next.get(event.key) ?? 0;
+      let key = claim(event, occurrence);
+      while (key === undefined) key = claim(event, ++occurrence);
+      next.set(event.key, occurrence + 1);
+      return key;
+    });
+  }
+
   private renderDayEvents(events: readonly CanonicalCalendarEvent[]): TemplateResult {
     const visible = events.slice(0, MAX_DAY_CELL_EVENTS);
-    const keys = occurrenceKeys(visible, calendarEventKey);
+    const keys = this.eventKeys(visible);
     return html`${repeat(visible, (_item, index) => keys[index], (item, index) => {
       const { background, foreground } = this.eventPaint(item);
       return html`<button part="event" type="button" data-event-index=${index} style=${styleMap({ backgroundColor: background, color: foreground })}>${bdi(item.title)}</button> `;
@@ -994,17 +1029,15 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const agendaDateFmt = dateTimeFormat(this.effectiveLocale, { dateStyle: 'medium' });
     const events = this.renderedEvents;
     const bounds = this.dateBounds;
-    const prevMonth = addMonths(start, -1);
-    const nextMonth = addMonths(start, 1);
-    const canGoBack = Boolean(formatISO(prevMonth)) && !this.isMonthOutOfRange(prevMonth, bounds);
-    const canGoForward = Boolean(formatISO(nextMonth)) && !this.isMonthOutOfRange(nextMonth, bounds);
+    const canGoBack = this.monthTarget(-1, bounds) !== '';
+    const canGoForward = this.monthTarget(1, bounds) !== '';
     const monthPrefix = formatISO(start).slice(0, 7);
     const agenda = this.view === 'agenda'
       ? this.agendaEvents(events, monthPrefix)
       : [];
     const agendaTruncated = agenda.length > MAX_AGENDA_EVENTS;
     const renderedAgenda = agenda.slice(0, MAX_AGENDA_EVENTS);
-    const agendaKeys = occurrenceKeys(renderedAgenda, calendarEventKey);
+    const agendaKeys = this.eventKeys(renderedAgenda);
     // The roving tab stop is the first of focusedDate, value and today inside the visible 6-week
     // grid; any of them can lie outside it (after navigating months), and the first enabled day of
     // the displayed month keeps one cell tabbable when none is visible.
@@ -1027,7 +1060,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     return html`<section aria-label=${label} data-clock-month=${formatISO(start)} data-clock-day=${today}>${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}${this.renderHeader(monthTitle, canGoBack, canGoForward)}${this.view === 'agenda' ? html`<div part="agenda" @click=${this.onAgendaClick}>${agenda.length ? html`${repeat(renderedAgenda, (_event, index) => agendaKeys[index], (event, index) => { const date = parseISO(event.date); const { background: bg, foreground: fg } = this.eventPaint(event); return html`<button part="agenda-event" type="button" data-agenda-index=${index} style=${styleMap(bg ? { '--_lr-calendar-agenda-event-background': bg, '--_lr-calendar-agenda-event-foreground': fg ?? 'var(--lr-color-on-brand)' } : fg ? { '--_lr-calendar-agenda-event-foreground': fg } : {})}><strong>${date ? agendaDateFmt.format(date) : event.date}</strong> ${bdi(event.title)}</button>`; })}${agendaTruncated ? (() => {
       const overflow = agenda.length - MAX_AGENDA_EVENTS;
       return html`<span part="agenda-limit">${this.localize('calendarEventsOverflow', undefined, { n: this.formatLocaleNumber(overflow), pluralCount: overflow })}</span>`;
-    })() : nothing}` : html`<p part="empty">${this.localize('calendarEmpty')}</p>`}</div>` : html`<div part="weekdays">${this.withWeekNumbers ? html`<span aria-hidden="true"></span>` : nothing}${this.weekdays().map((day) => html`<span part="weekday">${day}</span>`)}</div><div part="grid" role="grid" aria-label=${monthTitle} @click=${this.onGridClick} @keydown=${this.onGridKeyDown}>${weeks.map((week) => html`<div part="week" role="row">${this.withWeekNumbers ? this.renderWeekNumber(week) : nothing}${week.map(date => this.renderDayCell(date, start.getMonth(), cell!))}</div>`)}</div>`}</section>`;
+    })() : nothing}` : html`<p part="empty">${this.localize('calendarEmpty')}</p>`}</div>` : html`<div class="month-scroll"><div part="weekdays">${this.withWeekNumbers ? html`<span aria-hidden="true"></span>` : nothing}${this.weekdays().map((day) => html`<span part="weekday">${day}</span>`)}</div><div part="grid" role="grid" aria-label=${monthTitle} @click=${this.onGridClick} @keydown=${this.onGridKeyDown}>${weeks.map((week) => html`<div part="week" role="row">${this.withWeekNumbers ? this.renderWeekNumber(week) : nothing}${week.map(date => this.renderDayCell(date, start.getMonth(), cell!))}</div>`)}</div></div>`}</section>`;
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-calendar': LyraCalendar; } }

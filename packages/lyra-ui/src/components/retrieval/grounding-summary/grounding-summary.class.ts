@@ -2,7 +2,7 @@ export type {} from '../../data/stat/stat.class.js';
 export type {} from '../citation-badge/citation-badge.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 export type {} from '../claim-evidence/claim-evidence.class.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -344,7 +344,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
   /** Accessible name used by the stable group when the host has no `aria-label`; falls back to the
    *  localized `groundingSummaryLabel` default. An explicitly empty host label stays empty, and so
    *  does an explicitly empty `label`. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Omits the `assessment.claims` detail that otherwise renders through `<lr-claim-evidence>`. */
   @property({ type: Boolean, attribute: 'without-claims', reflect: true })

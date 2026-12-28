@@ -88,7 +88,7 @@ hint, matching `lr-switch` without duplicating the label idiom.
 
 The `checkbox`/`base` semantic role owner retains `--lr-icon-button-size` as its minimum inline and
 block size at every tier. The visible `box` remains tied to `size`, so a label-less `2xs` checkbox
-centres a compact square inside a `--lr-icon-button-size` clickable target instead of inflating the
+keeps a compact square at the inline start of a `--lr-icon-button-size` clickable target instead of inflating the
 glyph itself.
 
 The label wrapper tracks flattened forwarding-slot assignment and later mutations. Its presence is
@@ -158,18 +158,16 @@ clear of the label in both directions even when the hit target is wider than the
 
 It is published so you can align your own per-option hint text under the label without re-deriving
 that formula by reading the shadow styles. **But custom properties inherit down, not sideways**, so
-a _sibling_ node in your tree cannot read it off the checkbox. Align a sibling by computing the
-same formula from the `--lr-theme-*` inputs you control — the tier below is the default `m`;
-substitute the one you actually use:
+a _sibling_ node in your tree cannot read it off the checkbox. Set the token on a wrapper of both,
+so the label and your text always start at the same place. The default indent is larger on touch
+screens; `2.5rem` leaves room for the default `m` box there too:
 
 ```css
-.checkbox-hint {
-  padding-inline-start: calc(
-    min(
-        var(--lr-theme-icon-button-size, 2.25rem),
-        calc(var(--lr-theme-form-control-height-m, 2.25rem) * 0.7)
-      ) + var(--lr-theme-space-s, 0.5rem)
-  );
+.option {
+  --lr-checkbox-label-indent: 2.5rem;
+}
+.option .checkbox-hint {
+  padding-inline-start: var(--lr-checkbox-label-indent);
 }
 ```
 

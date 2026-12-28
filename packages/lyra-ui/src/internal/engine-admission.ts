@@ -1,6 +1,7 @@
 import { isAccessibilityVisible } from './accessibility-exposure.js';
 import { composedParentElement } from './active-element.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
+import { getRootNodeOf } from './safe-dom-read.js';
 
 /**
  * Attributes whose change on an element or a composed ancestor can hide, inert or reveal it
@@ -27,7 +28,7 @@ export function observeAncestorFences(start: Element, onChange: () => void): () 
   const roots = new Set<Node>();
   for (let element: Element | null = start, depth = 0; element && depth <= FENCE_DEPTH; depth++) {
     chain.add(element);
-    roots.add(element.getRootNode());
+    roots.add(getRootNodeOf(element));
     element = composedParentElement(element);
   }
   let queued = false;

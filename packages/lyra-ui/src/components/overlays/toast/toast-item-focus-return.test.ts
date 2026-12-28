@@ -120,3 +120,24 @@ describe('lr-toast-item focus return', () => {
     expect(document.activeElement === origin).to.equal(true);
   });
 });
+
+for (const [action, completions] of [['removes', 0], ['moves', 1]] as const) {
+  it(`reports lr-after-hide only on a connected toast when returned focus ${action} the region`, async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><button>Open</button><lr-toast></lr-toast></div>`);
+    const opener = wrapper.querySelector('button')!;
+    const region = wrapper.querySelector<LyraToast>('lr-toast')!;
+    const item = await region.create('Saved', { duration: 0 });
+    await waitUntil(() => item.hasAttribute('data-visible'), 'toast visible');
+    opener.focus();
+    item.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!.focus();
+    const connected: boolean[] = [];
+    item.addEventListener('lr-after-hide', () => connected.push(item.isConnected));
+    opener.addEventListener('focus', () => {
+      if (action === 'removes') region.remove();
+      else wrapper.prepend(region);
+    }, { once: true });
+    await item.hide();
+    expect(connected).to.deep.equal(Array.from({ length: completions }, () => true));
+    expect(item.isConnected).to.equal(false);
+  });
+}

@@ -241,3 +241,25 @@ it('keeps the branch of an assistant with several reports beside the line from t
     for (const id of ['aide', 'a', 'b', 'c']) expect(box(id)[across.start], `${orientation} ${id}`).to.be.greaterThan(stem);
   }
 });
+
+for (const orientation of ['vertical', 'horizontal'] as const) {
+  it(`makes room for tall and growing custom cards in a ${orientation} chart`, async () => {
+    const el = await chart([{ id: 'boss', name: 'Boss', children: [
+      { id: 'a', name: 'A', children: [{ id: 'a1', name: 'A1' }] }, { id: 'b', name: 'B' },
+    ] }], { renderNode: (node) => html`<div class="body" style=${`height: ${node.id === 'boss' || node.id === 'a' ? 300 : 20}px`}>${node.name}</div>` });
+    el.orientation = orientation;
+    await settle(el);
+    const collisions = (): string[] => {
+      const boxes = ['boss', 'a', 'a1', 'b'].map((id) => ({ id, box: card(el, id).getBoundingClientRect() }));
+      return boxes.flatMap(({ id, box }, index) => boxes.slice(index + 1)
+        .filter((other) => box.left < other.box.right && other.box.left < box.right && box.top < other.box.bottom && other.box.top < box.bottom)
+        .map((other) => `${id}/${other.id}`));
+    };
+    expect(card(el, 'boss').offsetHeight).to.be.greaterThan(300);
+    expect(collisions()).to.deep.equal([]);
+    card(el, 'b').querySelector<HTMLElement>('.body')!.style.height = '500px';
+    card(el, 'boss').querySelector<HTMLElement>('.body')!.style.height = '600px';
+    await settle(el);
+    expect(collisions()).to.deep.equal([]);
+  });
+}

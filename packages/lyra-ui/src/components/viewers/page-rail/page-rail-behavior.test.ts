@@ -155,6 +155,22 @@ describe('lr-page-rail', () => {
     expect(el.page).to.equal(2);
   });
 
+  it('binds a viewer assigned while detached only on reconnect', async () => {
+    const el = await fixture<LyraPageRail>(html`<lr-page-rail></lr-page-rail>`);
+    const parent = el.parentElement!;
+    el.remove();
+    const viewer = new StubViewer();
+    el.viewer = viewer;
+    await el.updateComplete;
+    viewer.emitPageChange(3);
+    expect(el.page).to.equal(1);
+    parent.append(el);
+    await el.updateComplete;
+    expect(el.page).to.equal(3);
+    viewer.emitPageChange(4);
+    expect(el.page).to.equal(4);
+  });
+
   it('wired mode: keeps tracking the viewer after a bare reconnect with no property change (e.g. a reparent)', async () => {
     const viewer = new StubViewer();
     const el = await fixture<LyraPageRail>(html`<lr-page-rail .viewer=${viewer}></lr-page-rail>`);
@@ -381,16 +397,18 @@ describe('lr-page-rail', () => {
     await waitUntil(() => label(0) === 'Seite 1', 'strings did not repaint');
   });
 
-  it('accepts the page digits of the effective locale in type-ahead', async () => {
-    const el = await fixture<LyraPageRail>(html`<lr-page-rail locale="ar-EG" page-count="20"></lr-page-rail>`);
-    await el.updateComplete;
-    const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
-    for (const key of ['١', '٢']) {
-      base.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
-    }
-    await el.updateComplete;
-    expect(el.page).to.equal(12);
-  });
+  for (const [locale, digits] of [['ar-EG', '١٢'], ['en-u-nu-adlm', '\u{1E951}\u{1E952}']] as const) {
+    it(`accepts the page digits of ${locale} in type-ahead`, async () => {
+      const el = await fixture<LyraPageRail>(html`<lr-page-rail locale=${locale} page-count="20"></lr-page-rail>`);
+      await el.updateComplete;
+      const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
+      for (const key of digits) {
+        base.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+      }
+      await el.updateComplete;
+      expect(el.page).to.equal(12);
+    });
+  }
 
   it('calls viewer.renderPageThumbnail(page, canvas, { width: thumbWidth }) as rows materialize', async () => {
     const viewer = new StubViewer();

@@ -31,10 +31,11 @@ the custom element upgrades, so finish the handoff explicitly with `show()`:
       "@aceshooting/lyra-ui/components/lr-popover.js"
     ).catch((error) => {
       registration = undefined; // let a later interaction retry
-      throw error;
+      console.error(error);
     });
-    await registration;
-    await customElements.whenDefined("lr-popover");
+    if (!(await registration)) return;
+    // The reader may have closed the disclosure while the module loaded.
+    if (!fallback.open || !popover.hidden || !popover.isConnected) return;
     fallback.hidden = true;
     popover.hidden = false;
     await popover.show();
@@ -122,8 +123,9 @@ If the import fails, leave the native disclosure visible and usable.
   for an owner with no id or outside this popover's root. While connected it wins over `for` for
   both positioning and interaction (a slotted trigger still wins interaction, a direct `.anchor`
   still wins positioning); removing it while open closes the surface. Under `hover-card`,
-  re-pointing it at an element the pointer is already over starts the `showDelay` timer, and an
-  open card moves to the new owner without closing, so one popover can serve a whole list:
+  re-pointing it at an element that the pointer is already over or that has keyboard focus starts the
+  `showDelay` timer, and an open card moves to the new owner without closing, so one popover can serve
+  a whole list:
 
   ```js
   const card = document.querySelector('lr-popover[trigger="hover-card"]');
@@ -151,8 +153,10 @@ If the import fails, leave the native disclosure visible and usable.
   descendants keep the popup open, so a collection's own activation handler can change `.anchor`
   without a hide/show cycle. Automatic DOM anchor tracking remains active. The boundary must belong
   to the popover's document; detached or foreign-document elements are ignored. It supplies no
-  positioning, activation, generated ARIA, or focus return. Changes apply live, and configuration
-  persists across close and reconnect. Containment uses the event's composed path; when the
+  positioning, activation or generated ARIA. Escape with focus inside it returns focus as from
+  inside the popup: to `returnFocusTo`, else to the slotted/`for` owner. Focus already inside that
+  owner stays unless `returnFocusTo` is set. Changes apply live, and configuration persists across
+  close and reconnect. Containment uses the event's composed path; when the
   collection lives inside a closed shadow tree, supply its exposed host. Unset, existing dismissal
   behavior is unchanged. Virtual `showAt()` anchors use only their independent per-call
   `options.interactionBoundary`.
@@ -272,8 +276,8 @@ coordinates to re-anchor — the popover stays open across such a call. A popove
 the current open/anchor state unchanged. While virtual anchoring is active, no slotted/`for` DOM
 element owns click or generated ARIA. Optional `interactionBoundary` includes a connected element
 and its composed descendants in light-dismiss containment, so its own click handler can toggle
-`open` or re-anchor without a document capture listener. It supplies no positioning, activation,
-ARIA, or focus-return behavior; use `returnFocusTo` independently. SVG elements and canvas
+`open` or re-anchor without a document capture listener. It supplies no positioning, activation or
+ARIA. Escape with focus inside it moves focus only to a `returnFocusTo` target. SVG elements and canvas
 wrappers are valid boundaries. The element must belong to the popover's document. Each valid
 `showAt()` call replaces the boundary (omitting it clears the previous one); successful close or
 disconnect clears it. Vetoed transitions retain the previous state. Non-finite rectangles remain

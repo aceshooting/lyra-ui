@@ -7,7 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraMessageKey } from '../../../internal/localization.js';
 import { formatFileSize } from '../../../internal/bytes.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   defaultFileTypeMetadataRegistry,
   type LyraFileTypeIcon,
@@ -155,7 +155,7 @@ export class LyraFileIcon extends LyraElement {
   /** Optional visible/accessibility label override. Explicit empty text is preserved for the
    *  visible `mode="label"` text, but never leaves a non-decorative `role="img"` unnamed -- the
    *  computed accessible name falls back to the resolved file-type metadata label instead. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Immutable metadata authority for this instance. */
   @property({ attribute: false }) registry: LyraFileTypeMetadataRegistry = defaultFileTypeMetadataRegistry;
 

@@ -69,9 +69,10 @@ export function alpha3ToAlpha2(code: string): string | undefined {
 /**
  * Default mapping from a language subtag to a representative country flag
  * (ISO 3166-1 alpha-2). Languages don't map 1:1 to countries; these are the
- * conventional choices for language pickers. Override per-app as needed.
+ * conventional choices for language pickers. Override per-app as needed. A language without an entry
+ * reads as `undefined`.
  */
-export const LANGUAGE_TO_COUNTRY: Record<string, string> = {
+export const LANGUAGE_TO_COUNTRY: Partial<Record<string, string>> = {
   en: 'gb',
   fr: 'fr',
   de: 'de',

@@ -1,4 +1,4 @@
-import { getRootNodeOf, shadowRootOf } from './safe-dom-read.js';
+import { containsOf, getRootNodeOf, shadowRootOf } from './safe-dom-read.js';
 import { prefersReducedMotion } from './motion.js';
 import { flattenedThemeParent } from './theme-observation.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
@@ -17,7 +17,7 @@ const rootWatches = new WeakMap<Node, RootWatch>();
 const mediaWatches = new WeakMap<Window, MediaWatch>();
 
 function touches(nodes: NodeList, { ancestors }: Subscription, nearest?: Element): boolean {
-  for (const node of nodes) if (ancestors.has(node as Element) || (nearest && node.contains(nearest))) return true;
+  for (const node of nodes) if (ancestors.has(node as Element) || (nearest && containsOf(node, nearest))) return true;
   return false;
 }
 

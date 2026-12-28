@@ -54,8 +54,9 @@ function result(
  * concrete IDs. Duplicates, cycles or bounds violations return no executable operations.
  *
  * The caller removes obsolete owned layers first and supplies prepared descriptors for additions.
- * Execution is synchronous and follows the returned operation order. Both stable topological
- * selection and replay simulation are O(N²), bounded by the layer/group admission limits.
+ * Execution is synchronous and follows the returned operation order. Stable topological
+ * selection advances through the basemap once. Group selection and replay remain bounded by
+ * the layer and group admission limits.
  */
 export function planMapLayerOrder(
   existingLayerIds: readonly string[],
@@ -116,15 +117,16 @@ export function planMapLayerOrder(
     }
   }
 
-  const selected = new Set<number>();
+  let firstBase = 0;
   const order: string[] = [];
-  while (selected.size < count) {
-    let next = -1;
-    for (let index = 0; index < count; index += 1) {
-      if (!selected.has(index) && incoming[index] === 0) { next = index; break; }
+  for (let emitted = 0; emitted < count; emitted++) {
+    // Every later base depends on this one, so only groups can unblock it.
+    let next = firstBase < groupOffset && incoming[firstBase] === 0 ? firstBase++ : -1;
+    for (let index = groupOffset; next < 0 && index < count; index += 1) {
+      if (incoming[index] === 0) { next = index; break; }
     }
     if (next < 0) return fail('cycle');
-    selected.add(next);
+    incoming[next] = -1;
     if (next < groupOffset) order.push(base[next]!);
     else order.push(...groups[next - groupOffset]!.layerIds);
     for (const target of edges[next]!) incoming[target] = incoming[target]! - 1;

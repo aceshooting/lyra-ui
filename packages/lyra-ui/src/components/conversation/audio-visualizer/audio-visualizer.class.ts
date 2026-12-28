@@ -10,7 +10,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { DEFAULT_CANVAS_COLOR, resolveCanvasColor } from '../../../internal/canvas-color.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { styles } from './audio-visualizer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -117,7 +117,7 @@ export class LyraAudioVisualizer extends LyraElement {
   /** Accessible-name override. Unset (the default) auto-generates "Voice activity: {state}"; an
    *  explicit empty string (`label=""` or `.label = ''`) suppresses that default and renders an
    *  empty accessible name, which makes the host `role="presentation"` instead of an unnamed image. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   @query('canvas') private canvas?: HTMLCanvasElement;
   private resizeObserver?: ResizeObserver;
@@ -229,7 +229,27 @@ export class LyraAudioVisualizer extends LyraElement {
     this.stopDprWatch = undefined;
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
+    this.watchTracks(null);
   }
+
+  private watchedStream: MediaStream | null = null;
+
+  private watchTracks(stream: MediaStream | null): void {
+    if (this.watchedStream === stream) return;
+    for (const type of ['addtrack', 'removetrack']) {
+      this.watchedStream?.removeEventListener?.(type, this.onTracksChange);
+      stream?.addEventListener?.(type, this.onTracksChange);
+    }
+    this.watchedStream = stream;
+  }
+
+  /** An audio source keeps the track it was created with, so other tracks need a new one. */
+  private onTracksChange = (event: Event): void => {
+    if ((event as MediaStreamTrackEvent).track?.kind === 'video') return;
+    this.wiredStream = undefined;
+    this.syncAnalyser();
+    this.scheduleDraw();
+  };
 
   /** Redraws canvas content after an upstream token or theme change. */
   refreshTheme(): void {
@@ -276,6 +296,7 @@ export class LyraAudioVisualizer extends LyraElement {
       this.wiredMode = undefined;
     }
     const stream = this.stream;
+    this.watchTracks(this.isConnected ? stream : null);
     if (!this.isConnected || !this.isUsableAudioStream(stream)) {
       this.disconnectSourceNode();
       this.sourceNode = undefined;

@@ -7,7 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
@@ -192,7 +192,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
    *  `name` in the header verb only; `name` still selects the result renderer and is still reported
    *  in `lr-render-error`. Unset or empty shows `name`. A `label` override replaces the whole
    *  header, this included. */
-  @property({ attribute: 'display-name' }) displayName?: string;
+  @property({ attribute: 'display-name', converter: optionalStringConverter }) displayName?: string;
 
   /** Invocation id, echoed in `lr-toggle` and `lr-render-error` details. */
   @property({ attribute: 'call-id', converter: declaredDefaultConverter('') }) callId = '';
@@ -223,7 +223,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
 
   /** Header text override, used verbatim (including `''`). When set, the localized status text is
    *  shown beside it; unset renders the localized status verb with `name`. */
-  @property() label?: string | undefined;
+  @property({ converter: optionalStringConverter }) label?: string | undefined;
 
   /** How long the call took, in milliseconds. Hidden unless finite; negative values clamp to 0. */
   // numeric-guard-exempt: safeDurationMs() in internal/duration.ts rejects non-finite values and clamps negatives.
@@ -236,7 +236,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
   @property({ attribute: false }) result: unknown;
 
   /** Error text. A non-empty string renders the error section. */
-  @property({ attribute: 'error-text' }) errorText?: string;
+  @property({ attribute: 'error-text', converter: optionalStringConverter }) errorText?: string;
 
   private redactedFieldsValue: readonly string[] = EMPTY_REDACTION_PATHS as readonly string[];
   private projectedPaths: readonly unknown[] = EMPTY_REDACTION_PATHS;

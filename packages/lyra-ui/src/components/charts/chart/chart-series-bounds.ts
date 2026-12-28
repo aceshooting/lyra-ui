@@ -36,6 +36,8 @@ export interface ChartSeriesBoundOptions {
    * length minus the bound.
    */
   readonly offset?: number;
+  /** How many series share the bound, when `value` holds only some of them. */
+  readonly seriesCount?: number;
 }
 
 /** Series count and longest `data` length of a `datasets` value; reads own data properties only. */
@@ -81,7 +83,7 @@ export function boundChartSeriesValues(value: unknown, weight = 1, options: Char
   try {
     if (!Array.isArray(value)) return undefined;
     const count = Math.min(readOwnArrayLength(value) ?? 0, MAX_CHART_SERIES_VALUES);
-    const limit = chartSeriesValueLimit(count, weight, options.long);
+    const limit = chartSeriesValueLimit(options.seriesCount ?? count, weight, options.long);
     const newest = options.retain === 'newest';
     const common = newest
       ? Math.max(0, Math.floor(options.offset ?? chartSeriesExtent(value).domain - limit))

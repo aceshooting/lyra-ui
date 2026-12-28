@@ -215,6 +215,7 @@ export class MapViewState {
   #dataLayerIssue = false;
   #drawingIssue?: MapDrawingError;
   #exportIssue = false;
+  #imageBudgetIssue = false;
   #failure?: MapFailureReason;
   #featureStateIssue = false;
   #hashIssue?: MapHashIssue;
@@ -331,6 +332,14 @@ export class MapViewState {
     if (Object.is(previous, value)) return;
     this.#drawingIssue = value;
     this.#notify('drawingIssue', previous);
+  }
+
+  get imageBudgetIssue(): boolean { return this.#imageBudgetIssue; }
+  set imageBudgetIssue(value: boolean) {
+    const previous = this.#imageBudgetIssue;
+    if (previous === value) return;
+    this.#imageBudgetIssue = value;
+    this.#notify('imageBudgetIssue', previous);
   }
 
   get exportIssue(): boolean { return this.#exportIssue; }

@@ -238,6 +238,27 @@ describe('elevated scene line chunking, caching and clipping', () => {
     return { env, context, frame, origins };
   }
 
+  for (const [zoom, count] of [[18, 5], [21, 1]] as const) {
+    it(`reports the whole layer unavailable before allocating over-budget geometry at zoom ${zoom}`, () => {
+      const { env, context, frame } = tiledEnvironment(zoom);
+      const reports: string[] = [];
+      const paths = Array.from({ length: count }, (_, index): ElevatedSceneLine => ({
+        ...line(String(index), [0, 0]), coordinates: [[0, 0, 10], [135, 0, 10]],
+      }));
+      const layer = createElevatedSceneLineLayer('paths', paths).create({
+        ...context, reportState(state, code) { reports.push(`${state}/${code}`); },
+      });
+      // Stop an unbounded implementation before the first large upload.
+      env.gl.createBuffer = () => { throw new Error('Unexpected line buffer'); };
+      try {
+        layer.render(frame(1));
+        expect(reports).to.deep.equal(['unavailable/resource']);
+        expect(env.arrays.length).to.equal(0);
+        expect(env.draws).to.equal(0);
+      } finally { layer.dispose(); env.close(); }
+    });
+  }
+
   it('keeps every encoded vertex within three tiles of its draw origin for a line spanning many tiles', () => {
     const { env, context, frame, origins } = tiledEnvironment(7);
     // London to Rome spans more than four tiles of latitude at zoom 7.

@@ -786,6 +786,11 @@ function validateNestedReadable(
     if (current === root || tracker?.has(current)) continue;
     const proto = Object.getPrototypeOf(current) as object | null;
     if (proto === Date.prototype && !Object.hasOwn(current, 'toJSON')) continue;
+    // JSON reads what toJSON() returns, never the object's own fields.
+    if (typeof (current as { toJSON?: unknown }).toJSON === 'function') {
+      tracker = serializeNestedValue(root, current, tracker).seen;
+      continue;
+    }
     let tracked = false;
     const visit = (item: unknown): void => {
       if (typeof item !== 'object' || item === null) return;

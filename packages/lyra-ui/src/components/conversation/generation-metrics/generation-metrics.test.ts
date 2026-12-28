@@ -953,3 +953,19 @@ it('isolates elapsed, token, and throughput readouts in <bdi dir="auto"> with un
   expect(el.shadowRoot!.querySelector('[part="elapsed"] bdi')?.getAttribute('dir')).to.equal('auto');
   expect(el.shadowRoot!.querySelector('[part="throughput"] bdi')?.getAttribute('dir')).to.equal('auto');
 });
+
+for (const [title, offset, expected] of [['a past', -5000, 5.9], ['a future', 60_000, 0]] as const) {
+  it(`keeps counting from ${title} start when startedAt is removed between two ticks`, async () => {
+    const el = await fixture<LyraGenerationMetrics>(html`<lr-generation-metrics></lr-generation-metrics>`);
+    el.startedAt = Date.now() + offset;
+    el.status = 'running';
+    await el.updateComplete;
+    // wait-reason: time has to pass, but less than one tick
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    el.startedAt = undefined;
+    await el.updateComplete;
+    el.status = 'complete';
+    await el.updateComplete;
+    expect(parseElapsedSeconds(elapsedText(el))).to.be.closeTo(expected, 0.4);
+  });
+}

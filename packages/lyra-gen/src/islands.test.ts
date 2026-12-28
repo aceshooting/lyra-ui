@@ -174,3 +174,10 @@ test('post-source-byte-limit push exceeding maxLength preserves source-byte-limi
   assert.equal(second.diagnostics[0]?.code, 'source-byte-limit');
   assert.equal(parser.finish().diagnostics[0]?.code, 'source-byte-limit');
 });
+test('prose before an island ends where the fence line starts', () => {
+  for (const before of ['Before\n', 'One\r\nTwo\r\n']) {
+    const source = `${before}\`\`\`lyra\n${markup}\n\`\`\`\nAfter`;
+    const [prose] = parseIslands(source, options).parts;
+    assert.deepEqual([prose!.start, prose!.end, source.slice(prose!.start, prose!.end)], [0, before.length, prose!.source]);
+  }
+});

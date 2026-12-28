@@ -1,7 +1,7 @@
 import { forcedColorsDivider, forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { activeTint, disabledControl, focusRingOffset, focusRingOffsetInsetOffset, hoverTint, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { css, type CSSResult } from 'lit';
+import { css, unsafeCSS, type CSSResult } from 'lit';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
@@ -11,9 +11,16 @@ const lineWidth = css`var(--border-width, var(--_lr-data-grid-border-width))`;
 const line = css`${lineWidth} solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)))`;
 const height = (value: CSSResult): CSSResult => css`max(var(--lr-size-24px), var(--_lr-density-target-min, 0px), ${value})`;
 const rowHeight = height(css`var(--row-height, var(--_lr-data-grid-row-height))`);
+const controlBorder = css`${lineWidth} solid var(--border-color, var(--_lr-data-grid-border-color))`;
+const radius = css`var(--border-radius, var(--_lr-data-grid-border-radius))`;
+const surface = css`var(--background-color, var(--_lr-data-grid-background-color))`;
+const ink = css`var(--text-color, var(--_lr-data-grid-text-color))`;
 const accent = 'var(--accent-color, var(--_lr-data-grid-accent-color))';
+const accentColor = unsafeCSS(accent);
 const sortableHover = css`var(--lr-data-grid-sortable-header-hover-bg, ${hoverTint(accent)})`;
 const sortableActive = css`var(--lr-data-grid-sortable-header-active-bg, ${activeTint(accent)})`;
+const headerBackground = css`var(--header-background, var(--_lr-data-grid-header-background))`;
+const duration = css`var(--_lr-motion-duration, var(--transition-duration, var(--lr-duration-fast)))`;
 const headerHeight = height(css`var(--header-row-height, var(--_lr-data-grid-header-row-height))`);
 
 export const styles = css`
@@ -45,7 +52,8 @@ export const styles = css`
     --_lr-data-grid-selected-background: var(--lr-color-brand-quiet);
     --_lr-data-grid-stripe-background: var(--lr-color-surface-raised);
     --_lr-data-grid-text-color: var(--lr-color-text);
-    --_lr-data-grid-transition-duration: var(--_lr-motion-duration, var(--transition-duration, var(--lr-duration-fast)));
+    /* A grid inside a cell or row detail does not take the fill of the outer row. */
+    --_lr-data-grid-row-fill: initial;
     /* The viewport computes the position of every virtual row from the height on the host, so these
        rows take it from here and never from a value set on one part. */
     --_lr-dg-virtual-row-h: ${rowHeight};
@@ -53,7 +61,7 @@ export const styles = css`
     min-inline-size: 0;
     color: var(--_lr-dg-text);
   }
-  /* On these parts too, so a token set through ::part() counts there. Rows, cells and the controls in
+  /* On these parts too, so a token set through ::part() counts there. Rows, cells and the buttons in
      them are many: they inherit the values, and read the public token themselves where it matters. */
   :host,
   [part="data-grid"],
@@ -64,7 +72,12 @@ export const styles = css`
   [part="filter-panel"],
   [part="row-detail"],
   [part="loading-overlay"],
-  [part="drag-ghost"] {
+  [part="drag-ghost"],
+  [part="search"],
+  [part="search-clear"],
+  [part="filter-panel-clear"],
+  [part="page-size"],
+  [part~="cell-editor"] {
     --_lr-dg-accent: var(--accent-color, var(--_lr-data-grid-accent-color));
     --_lr-dg-bg: var(--background-color, var(--_lr-data-grid-background-color));
     --_lr-dg-border-color: var(--border-color, var(--_lr-data-grid-border-color));
@@ -130,13 +143,13 @@ export const styles = css`
 
   [part="load-error"] {
     padding: var(--lr-space-s) var(--lr-space-m);
-    border-block-start: var(--_lr-dg-border);
+    border-block-start: ${line};
   }
   [part="paste-limit"],
   [part="tree-limit"],
   [part="row-limit"] {
     padding: var(--lr-space-s) var(--lr-space-m);
-    border-block-start: var(--_lr-dg-border);
+    border-block-start: ${line};
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
   }
@@ -145,7 +158,7 @@ export const styles = css`
   [part="resize-handle"]:focus-visible,
   [role="gridcell"]:focus-visible,
   [role="columnheader"]:focus-visible {
-    outline: var(--_lr-dg-focus);
+    outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
     ${focusRingOffset}
     ${focusRingOffsetInsetOffset}
   }
@@ -154,26 +167,26 @@ export const styles = css`
     min-block-size: var(--lr-icon-button-size);
     min-inline-size: var(--lr-icon-button-size);
     padding: var(--lr-space-s);
-    border: var(--_lr-dg-border-w) solid var(--_lr-dg-border-color);
-    border-radius: var(--_lr-dg-radius);
-    background: var(--_lr-dg-bg);
-    color: var(--_lr-dg-text);
+    border: ${controlBorder};
+    border-radius: ${radius};
+    background: ${surface};
+    color: ${ink};
     font: inherit;
     cursor: pointer;
     transition: var(
       --_lr-motion-animation,
-      background-color var(--_lr-data-grid-transition-duration) var(--lr-easing-standard),
-      border-color var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
+      background-color ${duration} var(--lr-easing-standard),
+      border-color ${duration} var(--lr-easing-standard)
     );
   }
 
   :where(button:not(:disabled):not([part="retry-button"])):hover {
-    border-color: var(--_lr-dg-accent);
+    border-color: ${accentColor};
     background: var(--_lr-data-grid-control-hover-fill);
   }
 
   :where(button:not(:disabled):not([part="retry-button"])):active {
-    border-color: var(--_lr-dg-accent);
+    border-color: ${accentColor};
     background: var(--_lr-data-grid-control-active-fill);
   }
 
@@ -256,13 +269,13 @@ export const styles = css`
   [part="header"] > [part~="header-cell"][data-sortable][data-pin]:hover {
     background:
       linear-gradient(${sortableHover}, ${sortableHover}),
-      var(--_lr-dg-header-bg);
+      ${headerBackground};
   }
 
   [part="header"] > [part~="header-cell"][data-sortable][data-pin]:active {
     background:
       linear-gradient(${sortableActive}, ${sortableActive}),
-      var(--_lr-dg-header-bg);
+      ${headerBackground};
   }
 
   [part="body"] {
@@ -322,7 +335,7 @@ export const styles = css`
     background: var(--background-color, var(--_lr-data-grid-background-color));
     transition: var(
       --_lr-motion-animation,
-      background-color var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
+      background-color ${duration} var(--lr-easing-standard)
     );
   }
 
@@ -372,11 +385,11 @@ export const styles = css`
     border-inline-end-width: 0;
   }
 
-  /* Each body-row state writes its fill to a private variable as well as painting it, so pinned
+  /* The stripe leaves out the rows in a state: its selector is stronger than theirs.
+     Each body-row state writes its fill to a private variable as well as painting it, so pinned
      (sticky) cells can layer the same fill over an opaque base instead of inheriting a translucent
      one that lets horizontally scrolled cells show through. */
-  :host([striped]) [part~="row"]:not([data-virtual-pooled]):not([data-in-detail-pair]):nth-of-type(even),
-  :host([striped]) [part~="row"][data-stripe] {
+  :host([striped]) [part~="row"]:is([data-stripe], :nth-of-type(even):not([data-virtual-pooled], [data-in-detail-pair])):not([aria-selected="true"], :hover, :active) {
     --_lr-data-grid-row-fill: var(
       --stripe-background,
       var(--_lr-data-grid-stripe-background)
@@ -589,8 +602,8 @@ export const styles = css`
   [part="pin-indicator"] {
     position: absolute;
     inset-block: 0;
-    inline-size: var(--_lr-dg-border-w);
-    background: var(--_lr-dg-accent);
+    inline-size: ${lineWidth};
+    background: ${accentColor};
     pointer-events: none;
   }
 
@@ -632,7 +645,7 @@ export const styles = css`
     display: inline-flex;
     transition: var(
       --_lr-motion-animation,
-      transform var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
+      transform ${duration} var(--lr-easing-standard)
     );
   }
 
@@ -657,7 +670,7 @@ export const styles = css`
     transform: rotate(0deg);
     transition: var(
       --_lr-motion-animation,
-      transform var(--_lr-data-grid-transition-duration) var(--lr-easing-standard)
+      transform ${duration} var(--lr-easing-standard)
     );
   }
 

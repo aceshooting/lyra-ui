@@ -169,8 +169,8 @@ and `--lr-document-preview-highlight-neutral-color` (defaulting respectively to 
 brand/success/warning/danger color tokens, and to `--lr-color-neutral-border-normal` for
 neutral). `--lr-document-preview-download-link-hover-bg`
 defaults to `color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner)
-var(--lr-color-mix-hover))`; `--lr-document-preview-download-link-active-bg` uses the same mix with
-`var(--lr-color-mix-active)`, styling the native download action's hover and pressed backgrounds.
+var(--lr-color-mix-hover))`; `--lr-document-preview-download-link-active-bg` mixes with
+`var(--lr-color-mix-active)` from the hover token, or from `var(--lr-color-brand)` when that is unset, styling the native download action's hover and pressed backgrounds.
 Plus shared tokens
 `--lr-color-border` (action buttons and the progress ring), `--lr-color-border-subtle` (the frame
 and header rule), `--lr-radius`, `--lr-color-surface`, `--lr-space-s/-m/-l/-xs`,

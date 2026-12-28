@@ -413,6 +413,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     stopLayout: () => { this.viewport.cancelCameraTween(); this.scene.simulation?.stop(); },
     focusSceneNode: (id, options, current) => this.#lifecycle.focusSceneNode(id, options, current),
     isSelected: (kind, id) => this.scene.isSelected(kind, id),
+    selectionActionAuthority: () => this.actions.selectionActionAuthority(),
+    nodePosition: id => this.view === '2d' ? this.getNodePosition(id) : this.getNodePosition3d(id),
     emitSelectionIntent: (kind, id, toggle) => this.actions.emitSelectionIntent(kind, id, toggle),
   });
   private readonly viewport = new GraphViewport(this, this.messages, {

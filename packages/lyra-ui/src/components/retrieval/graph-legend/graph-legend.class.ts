@@ -7,6 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import {
+  appendIdentity,
   canonicalIdentityList,
   firstByRetrievalIdentity,
 } from '../retrieval-identity.js';
@@ -14,6 +15,7 @@ import { graphTokens } from '../../../internal/specialist-host-tokens.styles.js'
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { styles } from './graph-legend.styles.js';
 import {
+  retrievalLabelOr,
   retrievalSemanticLabel,
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
@@ -24,11 +26,13 @@ import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_graphLegendLabel } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_legendTypeHidden, LYRA_DEFAULT_legendTypeShown } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export interface LyraGraphLegendVisibilityDetail {
@@ -140,7 +144,7 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
   /** Fallback name for the group; defaults to localized `graphLegendLabel`, and an explicitly empty
    *  value stays empty. A non-empty host `aria-label` makes the host the sole overall owner; an
    *  explicitly empty host label stays empty on the group. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   @state() private liveText = '';
   /** Announce in light DOM for assistive technologies that miss shadow live regions. */
   private readonly announcementSink = new AnnouncementSinkController(this, { eager: ['polite'] });
@@ -180,7 +184,7 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     const hiddenTypes = canonicalIdentityList(previous);
     const wasVisible = !hiddenTypes.includes(type.id);
     const next = wasVisible
-      ? [...hiddenTypes, type.id]
+      ? appendIdentity(hiddenTypes, type.id, types, (entry) => entry?.id)
       : hiddenTypes.filter((id) => id !== type.id);
     requestThenCommit({
       requestDetail: { hiddenTypes: next },
@@ -225,7 +229,7 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     const list = this.withoutInteraction && this.getAttribute('role') === 'list';
     const groupLabel = list ? null : retrievalSemanticLabel(
       this,
-      this.label == null ? this.localize('graphLegendLabel') : this.label
+      retrievalLabelOr(this.label, this.localize('graphLegendLabel'))
     );
     const groupRole = list ? null : retrievalSemanticRole(this, 'group');
     const hiddenTypes = new Set(canonicalIdentityList(this.hiddenTypes));

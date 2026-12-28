@@ -191,7 +191,7 @@ describe('<lr-number-ticker>', () => {
   });
 });
 
-it('drops an already-settled finish on synchronous reattachment', async () => {
+it('reports the end of a restarted count once after a synchronous reattachment', async () => {
   const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="20" duration="0"></lr-number-ticker>`);
   const parent = el.parentElement!;
   let finishes = 0;
@@ -199,9 +199,10 @@ it('drops an already-settled finish on synchronous reattachment', async () => {
   el.restart();
   el.remove();
   parent.append(el);
+  await waitUntil(() => finishes > 0);
   await el.updateComplete;
   expect(shownText(el)).to.equal('20');
-  expect(finishes).to.equal(0);
+  expect(finishes).to.equal(1);
 });
 
 it('runs without an IntersectionObserver constructor', async () => {
@@ -681,4 +682,14 @@ it('announces a value that changes with restart(), but not a plain replay', asyn
   el.restart();
   await oneEvent(el, 'lr-finish');
   await waitUntil(() => sinkTexts().includes('9,302'), 'changed value announced');
+});
+
+it('starts counting after one delay however often the value changes meanwhile', async () => {
+  const el = await fixture<LyraNumberTicker>(html`<lr-number-ticker eager value="1000" duration="5000" delay="400"></lr-number-ticker>`);
+  const updates = setInterval(() => { el.value += 1000; }, 60);
+  try {
+    await waitUntil(() => el.matches(':state(counting)'), 'the count starts', { timeout: 3000 });
+  } finally {
+    clearInterval(updates);
+  }
 });

@@ -69,8 +69,11 @@ export function sampleChartTableIndexes(
   const rowBudget = Math.min(selected.rows, width);
   const seriesIndexes = evenlySpacedIndexes(series, selected.series);
   const { valueAt } = options;
-  const extremaAt = options.extremaAt ?? (valueAt && ((start: number, end: number, dataset: number) =>
-    scanSeriesExtrema(Array.from({ length: end - start }, (_, row) => valueAt(start + row, dataset)), 0, end - start, start)));
+  const values: unknown[] = [];
+  const extremaAt = options.extremaAt ?? (valueAt && ((start: number, end: number, dataset: number) => {
+    for (let row = start; row < end; row += 1) values[row - start] = valueAt(row, dataset);
+    return scanSeriesExtrema(values, 0, end - start, start);
+  }));
   const rowIndexes = extremaAt && rows > rowBudget
     ? extremaIndexes(rows, rowBudget, seriesIndexes, extremaAt)
     : evenlySpacedIndexes(rows, rowBudget);

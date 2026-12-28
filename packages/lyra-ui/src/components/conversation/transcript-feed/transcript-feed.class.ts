@@ -16,7 +16,7 @@ import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js'
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { styles } from './transcript-feed.styles.js';
-import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -172,7 +172,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   /** Accessible name for the `role="log"` region. Optional. Omitting it localizes the default
    *  `transcriptFeedLabel` message; an explicit empty string renders no visible/accessible label,
    *  unless `accessibleLabel` is also set (it wins over both). */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Overrides the log region's computed accessible name. Wins over `label` and the localized
    *  default. Attribute-reflects from a host-level `aria-label` so a plain-markup consumer gets
    *  ARIA-name forwarding without setting a JS property. */
@@ -596,7 +596,10 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       this.baseElement.scrollTop = pendingScrollTop;
       this.expectedScrollTop = this.baseElement.scrollTop;
     }
-    if (changed.has('entries') || reengaged || pinNow) {
+    if (
+      changed.has('entries') || changed.has('maxRenderedEntries') || changed.has('withTimestamps') ||
+      reengaged || pinNow
+    ) {
       const base = this.follow ? this.baseElement : null;
       if (base) {
         base.scrollTop = base.scrollHeight;
@@ -665,12 +668,13 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     }
     this.lastAnnouncedEntries = entries;
 
-    // Preserve currently retained captions and a bounded recent history for remove/re-add cycles
-    // via O(1) FIFO eviction of retired IDs.
+    // A final that reverted to interim still owns its history. Keep its place in
+    // the eviction queue until it leaves the feed or becomes final again.
     for (const oldest of this.retiredFinalIds) {
       if (alreadyAnnounced.size <= ANNOUNCED_HISTORY_LIMIT) break;
+      if (currentIds.has(oldest)) continue;
       this.retiredFinalIds.delete(oldest);
-      if (!currentIds.has(oldest)) alreadyAnnounced.delete(oldest);
+      alreadyAnnounced.delete(oldest);
     }
     if (!fresh || fresh.length === 0) return;
     const sink = this.announcements.current('polite');

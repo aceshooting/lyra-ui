@@ -28,11 +28,13 @@ import {
 import { hasRetrievalMetadata, renderRetrievalMetadata } from '../retrieval-metadata.js';
 import { styles } from './retrieval-trace.styles.js';
 import { retrievalSemanticLabel, retrievalSemanticRole } from '../retrieval-semantic-owner.js';
+import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_retrievalStageEmbed, LYRA_DEFAULT_retrievalStageFilter, LYRA_DEFAULT_retrievalStageKindUnknown, LYRA_DEFAULT_retrievalStageQueryRewrite, LYRA_DEFAULT_retrievalStageRerank, LYRA_DEFAULT_retrievalStageRetrieve, LYRA_DEFAULT_retrievalTraceEmpty, LYRA_DEFAULT_retrievalTraceEvidenceToggle, LYRA_DEFAULT_retrievalTraceLabel, LYRA_DEFAULT_valueTruncated } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
 
 /** One of the five fixed stages a retrieval pipeline moves through, in order. */
 export type RetrievalStageKind =
@@ -242,7 +244,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
   /** Accessible name for the internal timeline; omitting it keeps the timeline's localized default
    *  and an explicit empty string clears it. A host `aria-label` independently names the trace as
    *  a whole. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens evidence toggle and body padding; `m` (the default) and larger keep the full padding.
    * @default 'm' */
   @property({ reflect: true, converter: requiredSizeConverter }) size: LyraSize = 'm';
@@ -262,7 +264,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
   private normalizedStagesCache?: { source: unknown; value: RetrievalStage[] };
 
   private get normalizedStages(): RetrievalStage[] {
-    if (this.normalizedStagesCache?.source !== this.stages)
+    if (!this.normalizedStagesCache || this.normalizedStagesCache.source !== this.stages)
       this.normalizedStagesCache = {
         source: this.stages,
         value: firstByRetrievalIdentity(

@@ -4,8 +4,9 @@
  * after the router's origin, authorize and identify gates.
  */
 import type { LiveOwner } from './history.js';
-import { parseChatRequest, type ChatRequest } from './server-chat-request.js';
-import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, readJsonBody, Refusal } from './server-http.js';
+import { isConversationId, parseChatRequest, type ChatRequest } from './server-chat-request.js';
+import { claimConversation } from './conversation-claims.js';
+import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, readJsonBody, Refusal, type RateLimitGrant } from './server-http.js';
 import type { HandlerSettings, LiveChatRequestBody, LiveTurnOptions } from './server-options.js';
 import { turnStream } from './server-turn.js';
 import { askHook, orAborted } from './time-limit.js';
@@ -59,14 +60,21 @@ async function hostContext(settings: HandlerSettings, request: Request, chat: Ch
 /**
  * `POST {base}/chat`: bounded body, validation, then the rate limit (so an invalid request
  * never consumes a turn), the host hooks and the streamed turn. The limiter's `release` runs when
- * the stream ends, or at once when a later step refuses the request.
+ * the stream ends, or at once when a later step refuses the request. A stateful conversation takes
+ * one turn at a time: another one is 429 `rate-limited`.
  */
 export async function chatRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
   const scope = ownerScope(settings, owner);
   const body = await readJsonBody(settings, request);
-  const chat = await parseChatRequest(settings, body, scope);
-  const limit = await checkRateLimit(settings, request, 'chat');
+  const stateful = settings.options.transcripts !== undefined;
+  const id = stateful && isRecord(body) && isConversationId(body['conversationId']) ? body['conversationId'] : undefined;
+  // Before the transcript is loaded: a turn that still runs would save over what this one adds.
+  let claim = id === undefined ? undefined : await claimConversation(settings, id, scope);
+  let limit: RateLimitGrant | undefined;
   try {
+    const chat = await parseChatRequest(settings, body, scope);
+    if (stateful) claim ??= await claimConversation(settings, chat.conversationId, scope);
+    limit = await checkRateLimit(settings, request, 'chat');
     const options = await turnOptions(settings, request, chat);
     const context = await hostContext(settings, request, chat);
     return ndjsonResponse(turnStream(settings, request, chat, {
@@ -75,10 +83,12 @@ export async function chatRoute(settings: HandlerSettings, request: Request, own
       ...(owner === undefined ? {} : { owner }),
       ...(scope ? { scope } : {}),
       ...(options.serverTools === false ? { serverTools: false } : {}),
+      ...(claim ? { claim } : {}),
       release: limit.release,
     }));
   } catch (error) {
-    limit.release();
+    limit?.release();
+    claim?.release();
     throw error;
   }
 }

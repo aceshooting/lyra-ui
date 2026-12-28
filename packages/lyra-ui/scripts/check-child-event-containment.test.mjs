@@ -139,6 +139,23 @@ test('flags late containShadowChildEvents installed only in firstUpdated()', () 
   assert.match(findings[0].message, /firstUpdated\(\) instead of createRenderRoot\(\)/);
 });
 
+test('an early listener excuses only the late events it stops itself', () => {
+  const late = (events) => findUncontainedChildEvents({
+    source: `
+      import { html } from 'lit';
+      export class LyraParent {
+        override createRenderRoot() { const root = super.createRenderRoot(); containShadowChildEvents(root, ${JSON.stringify(events)}); return root; }
+        override firstUpdated() { containShadowChildEvents(this.renderRoot, ['lr-show', 'lr-hide']); }
+        render() { return html\`<lr-popover></lr-popover>\`; }
+      }
+    `,
+    file: 'src/components/demo/parent.class.ts', parentTag: 'lr-parent', cemEventsByTag,
+  }).map(({ code, event }) => `${code} ${event}`);
+  assert.deepEqual(late(['input']), ['child-event-containment-late lr-show']);
+  assert.deepEqual(late(['lr-show']), ['child-event-containment-late lr-hide']);
+  assert.deepEqual(late(['lr-show', 'lr-hide']), []);
+});
+
 test('ignores recursive self-renders and checks sibling render helper modules', () => {
   const source = `
     export class LyraPopover {
@@ -309,4 +326,5 @@ test('accepts a module-level stopping handler and ignores events the child canno
   assert.deepEqual(uncontained('@lr-change=${stopOwned}'), []);
   assert.deepEqual(uncontained('@lr-change=${note}'), ['lr-change']);
   assert.deepEqual(uncontained('?removable=${true} @lr-change=${stopOwned}'), ['lr-remove']);
+  assert.deepEqual(uncontained('?with-remove=${true} @lr-change=${stopOwned}'), ['lr-remove']);
 });

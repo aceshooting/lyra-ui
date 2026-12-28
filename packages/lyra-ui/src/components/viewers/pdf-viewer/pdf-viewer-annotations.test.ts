@@ -3,8 +3,8 @@ import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-pdf-viewer.js';
 import type { LyraPdfAnnotation, LyraPdfViewer } from '../../lr-pdf-viewer.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { announcementTexts } from '../../../../test/graph-test-support.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 
@@ -349,6 +349,107 @@ describe('lr-pdf-viewer annotations', () => {
     expect(el.activeAnnotationId).to.equal('r1');
   });
 
+  it('deletes, undoes and redoes synchronously before the first render', () => {
+    const el = document.createElement('lr-pdf-viewer');
+    el.annotations = sample;
+    const actions: string[] = [];
+    el.addEventListener('lr-annotation-change', event => { actions.push(event.detail.action); });
+    const snapshot = el.annotations;
+    el.addEventListener('lr-annotation-delete-request', () => { el.annotations = snapshot; }, { once: true });
+    expect(el.deleteAnnotation('r1')).to.equal(false);
+    expect(el.deleteAnnotation('r1')).to.equal(true);
+    expect(el.undo()).to.equal(true);
+    expect(el.redo()).to.equal(true);
+    expect(el.annotations.map(entry => entry.id)).to.deep.equal(['h1', 'n1']);
+    expect(el.undo()).to.equal(true);
+    expect(el.annotations).to.deep.equal(sample);
+    expect(actions).to.deep.equal(['delete', 'create', 'delete', 'create']);
+  });
+
+  it('does not announce a cleared selection after a listener picks another annotation', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer .annotations=${sample}></lr-pdf-viewer>`);
+    el.activeAnnotationId = 'h1';
+    const activated: (string | null)[] = [];
+    el.addEventListener('lr-annotation-activate', event => { activated.push(event.detail.annotationId); });
+    el.addEventListener('lr-annotation-change', () => { el.activeAnnotationId = 'r1'; }, { once: true });
+    expect(el.deleteAnnotation('h1')).to.equal(true);
+    expect(el.activeAnnotationId).to.equal('r1');
+    expect(activated).to.deep.equal([]);
+    expect(el.deleteAnnotation('r1')).to.equal(true);
+    expect(activated).to.deep.equal([null]);
+    el.activeAnnotationId = 'n1';
+    el.addEventListener('lr-annotation-change', () => { el.workerSrc = '/worker.js'; }, { once: true });
+    expect(el.deleteAnnotation('n1')).to.equal(true);
+    expect(activated).to.deep.equal([null]);
+  });
+
+  it('highlights every page while a listener assigns the annotations, and stops when it replaces the document', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="highlight"></lr-pdf-viewer>`);
+    await open(el);
+    await waitUntil(() => (el as unknown as { annotationRuntimeState: string }).annotationRuntimeState === 'ready');
+    el.maxHeight = '900px';
+    const layers = () => [...rows(el).querySelectorAll('[part="text-layer"]')];
+    await waitUntil(() => {
+      const [upper, lower] = layers();
+      return upper?.querySelector('span') && lower?.querySelector('span')
+        && lower.getBoundingClientRect().top >= upper.getBoundingClientRect().bottom;
+    }, 'measured page rows');
+    const range = document.createRange();
+    range.setStart(layers()[0]!.querySelector('span')!.firstChild!, 0);
+    range.setEnd(layers()[1]!.querySelector('span')!.firstChild!, 9);
+    const viewer = el as unknown as { computeSelectionAnchor(range: Range): unknown };
+    const pages: number[] = [];
+    el.addEventListener('lr-annotation-create-request', event => { pages.push(event.detail.annotation.page); });
+    viewer.computeSelectionAnchor(range);
+    expect(pages).to.deep.equal([1, 2]);
+    const own = (event: CustomEvent<{ annotation: LyraPdfAnnotation }>): void => {
+      el.annotations = [...el.annotations, event.detail.annotation];
+    };
+    const mirror = (event: CustomEvent<{ annotations: readonly LyraPdfAnnotation[] }>): void => {
+      el.annotations = event.detail.annotations;
+    };
+    for (const assign of [
+      () => { el.addEventListener('lr-annotation-create-request', own); },
+      () => {
+        el.removeEventListener('lr-annotation-create-request', own);
+        el.addEventListener('lr-annotation-change', mirror);
+      },
+    ]) {
+      assign();
+      el.annotations = [];
+      pages.length = 0;
+      viewer.computeSelectionAnchor(range);
+      expect([pages, el.annotations.map(({ page }) => page)]).to.deep.equal([[1, 2], [1, 2]]);
+    }
+    el.annotations = sample;
+    pages.length = 0;
+    el.addEventListener('lr-annotation-create-request', () => { el.data = new ArrayBuffer(8); }, { once: true });
+    viewer.computeSelectionAnchor(range);
+    expect(pages).to.deep.equal([1]);
+    expect(el.annotations).to.deep.equal(sample);
+  });
+
+  it('commits a change whose request listener changes other annotations, also from undo and redo', () => {
+    const el = document.createElement('lr-pdf-viewer');
+    el.annotations = sample;
+    const ids = (): string => el.annotations.map(({ id }) => id).join();
+    const during = (type: 'create' | 'delete', change: () => unknown): void =>
+      el.addEventListener(`lr-annotation-${type}-request`, change, { once: true });
+    during('delete', () => el.deleteAnnotation('n1'));
+    expect([el.deleteAnnotation('h1'), ids()]).to.deep.equal([true, 'r1']);
+    during('create', () => el.deleteAnnotation('r1'));
+    expect([el.undo(), ids()], 'undo adds h1 while its listener deletes r1').to.deep.equal([true, 'h1']);
+    expect([el.undo(), ids()], 'the listener change is the next step').to.deep.equal([true, 'r1,h1']);
+    expect([el.undo(), ids()]).to.deep.equal([true, 'r1,h1,n1']);
+    expect(el.undo(), 'nothing is left').to.equal(false);
+    expect([el.redo(), ids()]).to.deep.equal([true, 'r1,h1']);
+    during('delete', () => el.deleteAnnotation('h1'));
+    expect([el.redo(), ids()], 'redo deletes r1 while its listener deletes h1').to.deep.equal([true, '']);
+    expect([el.undo(), ids()]).to.deep.equal([true, 'r1']);
+    expect(el.undo()).to.equal(true);
+    expect(el.annotations.length).to.equal(2);
+  });
+
   it('highlights a text selection with the highlight tool', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="highlight"></lr-pdf-viewer>`);
     await open(el);
@@ -593,6 +694,42 @@ describe('lr-pdf-viewer annotations', () => {
     pointer(target, 'pointerdown', 100, 150);
     pointer(target, 'pointerup', 100, 150);
     await waitUntil(() => el.shadowRoot!.querySelector('lr-dialog[open]'), 'signature dialog opens');
+  });
+
+  it('changes the fill of the chosen tool under the pointer', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="rect" style="--lr-transition-interactive: none"></lr-pdf-viewer>`);
+    await open(el);
+    const pressed = () => el.shadowRoot!.querySelector<HTMLElement>('[part~="annotation-tool-pressed"]');
+    await waitUntil(() => pressed() !== null, 'the chosen tool');
+    const resting = getComputedStyle(pressed()!).backgroundColor;
+    try {
+      await hoverUntilMatched(pressed()!, 'the pointer is on the tool');
+      await waitUntil(() => getComputedStyle(pressed()!).backgroundColor !== resting, 'the hover fill');
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('shows pointer states and undimmed disabled buttons in forced colors', async function () {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="rect"></lr-pdf-viewer>`);
+    await open(el);
+    const find = (selector: string) => el.shadowRoot!.querySelector<HTMLElement>(selector);
+    await waitUntil(() => find('[part~="annotation-tool"][aria-disabled="true"]') !== null, 'annotation tools');
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      const probe = await fixture<HTMLElement>(html`<span style="forced-color-adjust: none; color: GrayText"></span>`);
+      for (const selector of ['[part="toolbar"] button:disabled', '[part~="annotation-tool"][aria-disabled="true"]']) {
+        const { color, opacity } = getComputedStyle(find(selector)!);
+        expect([color, opacity], selector).to.deep.equal([getComputedStyle(probe).color, '1']);
+      }
+      for (const selector of ['[part="toolbar"] button:not(:disabled)', '[part~="annotation-tool"]:not([part~="annotation-tool-pressed"], [aria-disabled="true"])']) {
+        await hoverUntilMatched(find(selector)!, selector);
+        await waitUntil(() => getComputedStyle(find(selector)!).outlineStyle === 'solid', selector);
+      }
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
   });
 
   it('runs the toolbar highlight, comment and delete actions on the selection and active annotation', async () => {

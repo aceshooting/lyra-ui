@@ -1,5 +1,4 @@
 import { css } from 'lit';
-import { activeFill, hoverFill } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   /* Fully transparent to layout, matching the nested dropdown/menu shell -- the visible/clickable
@@ -19,8 +18,7 @@ export const styles = css`
   }
 
   /* This component's own default paint, set on the HOST for organization only -- nothing here
-     reads an --lr-icon-button-* token to compute it (except -color-active's cross-reference to the
-     PUBLIC hover tier, noted below). The appearance tiers move only the fill/foreground/edge inputs
+     reads an --lr-icon-button-* token to compute it. The appearance tiers move only the fill/foreground/edge inputs
      these read, and the .trigger-button rule further down writes the results onto lr-icon-button's
      own --_lr-icon-button-<token>-default tier (never the public --lr-icon-button-* name), so an
      ancestor theme wrapper's own --lr-icon-button-* still wins: lr-icon-button's own stylesheet
@@ -33,17 +31,7 @@ export const styles = css`
     --_lr-attachment-trigger-on-fill: var(--lr-color-text-quiet);
     --_lr-attachment-trigger-edge: 0;
     --_lr-attachment-trigger-bg: var(--_lr-attachment-trigger-fill);
-    --_lr-attachment-trigger-bg-hover: ${hoverFill('var(--_lr-attachment-trigger-fill)')};
-    --_lr-attachment-trigger-bg-active: ${activeFill('var(--_lr-attachment-trigger-fill)')};
     --_lr-attachment-trigger-color: var(--_lr-attachment-trigger-on-fill);
-    --_lr-attachment-trigger-color-hover: var(--_lr-attachment-trigger-on-fill);
-    /* Reads the PUBLIC hover token (not this component's own -color-hover default) so that an
-       ancestor override of just the hover tier still shapes the press colour -- a cross-reference
-       to a DIFFERENT public token than the one being defined here, so it introduces no loop. */
-    --_lr-attachment-trigger-color-active: var(
-      --lr-icon-button-hover-color,
-      var(--_lr-attachment-trigger-on-fill)
-    );
     --_lr-attachment-trigger-border: var(--_lr-attachment-trigger-edge);
     --_lr-attachment-trigger-radius: calc(var(--lr-radius) * 0.6);
     /* The default tier. Unset, this is byte-identical to the --lr-font-size-lg this control painted
@@ -113,11 +101,13 @@ export const styles = css`
     flex: 0 0 auto;
     line-height: var(--lr-line-height-none);
     --_lr-icon-button-background-default: var(--_lr-attachment-trigger-bg);
-    --_lr-icon-button-background-hover-default: var(--_lr-attachment-trigger-bg-hover);
-    --_lr-icon-button-background-active-default: var(--_lr-attachment-trigger-bg-active);
+    /* Unset, so lr-icon-button mixes hover and press from the effective resting and hover tokens,
+       and an outer composer's defaults do not reach in. */
+    --_lr-icon-button-background-hover-default: initial;
+    --_lr-icon-button-background-active-default: initial;
     --_lr-icon-button-color-default: var(--_lr-attachment-trigger-color);
-    --_lr-icon-button-color-hover-default: var(--_lr-attachment-trigger-color-hover);
-    --_lr-icon-button-color-active-default: var(--_lr-attachment-trigger-color-active);
+    --_lr-icon-button-color-hover-default: initial;
+    --_lr-icon-button-color-active-default: initial;
     --_lr-icon-button-border-default: var(--_lr-attachment-trigger-border);
     --_lr-icon-button-radius-default: var(--_lr-attachment-trigger-radius);
     /* The size tier scales the GLYPH. The tappable box stays on the shared

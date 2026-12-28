@@ -108,7 +108,9 @@ export const styles = css`
     align-items: center;
     justify-content: flex-start;
     ${iconHitTarget}
+    /* On the button, not the disc, so the focus ring encloses the whole disc. */
     margin: 0;
+    margin-inline-start: var(--_lr-ag-overlap);
     padding: 0;
     border: 0;
     background: transparent;
@@ -125,7 +127,6 @@ export const styles = css`
     justify-content: center;
     inline-size: var(--_lr-ag-size);
     block-size: var(--_lr-ag-size);
-    margin-inline-start: var(--_lr-ag-overlap);
     border-radius: var(--lr-avatar-group-radius, var(--lr-radius-pill));
     box-shadow: 0 0 0
       var(--_lr-ag-ring-width)
@@ -139,7 +140,7 @@ export const styles = css`
       background-color var(--lr-transition-fast),
       box-shadow var(--lr-transition-fast);
   }
-  [part='overflow-badge'][data-first-visible] [part='overflow-badge-visual'] {
+  [part='overflow-badge'][data-first-visible] {
     margin-inline-start: 0;
   }
   :host([shape='square']) [part='overflow-badge-visual'] {

@@ -549,6 +549,32 @@ describe('map owned feature integration controller', () => {
 
 
 describe('map shared declarative/provider image ownership', () => {
+  it('reserves the pending catalog backing size while its preparation is still in flight', async () => {
+    const h = await harness();
+    let resolver!: (id: string) => Promise<void>;
+    Object.assign(h.peer, { setMissingStyleImageResolver(value: typeof resolver) { resolver = value; } });
+    const peer = h.peer as unknown as MapLibreMapCapability;
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const features = new MapOwnedFeatures(async (input, context) => {
+      if ((input as LyraMapImage[]).length === 1) return h.prepare.prepare(input, context);
+      await pending;
+      return { ok: false, issue: { code: 'aborted' } };
+    });
+    features.configureImageProvider(peer, (id: string) => descriptor(id), h.owner);
+    const images = Array.from({ length: 4 }, (_, i) => ({ ...descriptor(String(i)), width: 2048, height: 2048 }));
+    const work = features.reconcile(peer, 1, { overlays: {}, images, styleOverrides: [] }, h.context).catch(() => undefined);
+    try {
+      await captureDevWarnings(async () => { await resolver('extra'); }, ['lyra-map-image-provider:']);
+      expect(h.prepare.calls).to.equal(0);
+      expect(h.peer.images.size).to.equal(0);
+      release();
+      await work;
+      await resolver('after');
+      expect(h.peer.images.has('after')).to.equal(true);
+    } finally { release(); await work; features.dispose(); h.features.dispose(); }
+  });
+
   it('charges a legacy prepared image the full budget until its declarative owner releases it', async () => {
     const h = await harness(); let resolver!: ((id: string) => void | Promise<void>) | null;
     Object.assign(h.peer, { setMissingStyleImageResolver(value: typeof resolver) { resolver = value; } });

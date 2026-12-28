@@ -359,6 +359,8 @@ export const styles: CSSResultGroup = [
   }
   [part='value'] {
     flex: 0 0 auto;
+    max-inline-size: 100%;
+    overflow-wrap: break-word;
     font-size: var(--lr-font-size-sm);
     font-family: var(--lr-slider-value-font-family, inherit);
     color: var(--lr-slider-value-color, var(--lr-color-text-quiet));
@@ -385,8 +387,6 @@ export const styles: CSSResultGroup = [
   [part='label-row'] [part='value'] {
     flex: 0 1 auto;
     margin-inline-start: auto;
-    max-inline-size: 100%;
-    overflow-wrap: break-word;
   }
   [part="error"],
   [part~="hint"] {

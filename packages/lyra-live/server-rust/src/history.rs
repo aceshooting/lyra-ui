@@ -297,6 +297,8 @@ struct Conversation {
     owner: Option<String>,
     /// The value of [`MemoryState::uses`] at the last append, load or save.
     used: u64,
+    /// The value of [`MemoryState::uses`] at the last append or save: the order of the list.
+    stored: u64,
     records: Vec<HistoryRecord>,
     transcript: Option<Transcript>,
 }
@@ -334,6 +336,7 @@ impl MemoryState {
             return Err(StoreError::Conflict);
         }
         conversation.used = self.uses;
+        conversation.stored = self.uses;
         Ok(conversation)
     }
 }
@@ -424,7 +427,7 @@ impl ConversationStore for MemoryStore {
             .values()
             .filter(|c| scope.admits(c.owner.as_deref()))
             .collect();
-        visible.sort_by_key(|c| std::cmp::Reverse(c.used));
+        visible.sort_by_key(|c| std::cmp::Reverse(c.stored));
         Ok(visible
             .into_iter()
             .filter_map(|c| summary(&c.records, query.mode))

@@ -38,6 +38,8 @@ class TestListboxHost extends LitElement {
       <span class="probe"></span>
       <div part="option" id="plain">Plain<span part="option-sub">Quiet</span></div>
       <div part="option" id="selected" aria-selected="true">Selected<span part="option-sub">Sub</span></div>
+      <div part="option" id="disabled" aria-selected="true" aria-disabled="true">Disabled<span part="option-sub">Sub</span></div>
+      <span class="gray" style="color: GrayText"></span>
       <div part="option" id="active" data-active>Active<span part="option-sub">Sub</span></div>
       <div part="option" id="hoverable">Hover<span part="option-sub">Sub</span></div>
     `;
@@ -64,6 +66,12 @@ describe('listboxOptionChrome forced-colors contrast', () => {
         expect(style.backgroundColor, `${id} differs from plain`).to.not.equal(plain.backgroundColor);
         expect(subStyle.color, `${id} option-sub inherits HighlightText`).to.equal(probe.color);
       }
+
+      const disabled = el.shadowRoot!.querySelector<HTMLElement>('#disabled')!;
+      const gray = getComputedStyle(el.shadowRoot!.querySelector('.gray')!).color;
+      const off = getComputedStyle(disabled);
+      expect([off.opacity, off.color, getComputedStyle(disabled.firstElementChild!).color], 'disabled').to.deep.equal(['1', gray, gray]);
+      expect(off.backgroundColor, 'disabled selection').to.not.equal(probe.backgroundColor);
 
       const hoverable = el.shadowRoot!.querySelector<HTMLElement>('#hoverable')!;
       await hoverUntilMatched(hoverable, 'hoverable option did not match :hover');

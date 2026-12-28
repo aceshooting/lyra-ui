@@ -2,7 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { accessibleName } from '../../../../test/accessible-name.js';
-import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraBarList, LyraBarListItem } from './bar-list.class.js';
 import '../../lr-bar-list.js';
@@ -139,7 +139,10 @@ it('shows a label hint on hover or keyboard focus in RTL and dismisses it with E
   expect(root.querySelectorAll('details').length).to.equal(0);
   expect(tooltip.textContent).to.equal(rows[0]!.hint);
   try {
-    await hoverUntilMatched(label, 'hovered the label');
+    await hoverUntilMatched(label.closest<HTMLElement>('li')!, 'hovered the label', () => {
+      const box = label.getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    });
     await waitUntil(() => !tooltip.hidden);
     const bounds = tooltip.getBoundingClientRect();
     await sendMouse({ type: 'move', position: [Math.round(bounds.x + bounds.width / 2), Math.round(bounds.y + bounds.height / 2)] });
@@ -296,3 +299,65 @@ it('cancels stale hint loads across mode switch or disconnect and tears down hin
     iframe.remove();
   }
 });
+
+for (const part of ['link', 'toggle'] as const) {
+  it(`lets a click on the label text with a hint reach the row's ${part}`, async () => {
+    const el = await fixture<LyraBarList>(html`<lr-bar-list ?selectable=${part === 'toggle'} hint-mode="tooltip"
+      .items=${[{ label: 'Postal responses', value: 5, key: 'a', hint: 'Collected yesterday', href: '#postal' }]}></lr-bar-list>`);
+    const box = el.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+    const hit = el.shadowRoot!.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    expect(hit?.getAttribute('part')).to.equal(part);
+  });
+}
+
+for (const part of ['link', 'toggle'] as const) {
+  it(`opens the hint of a row with a ${part} on its label only, so the next row stays reachable`, async () => {
+    const scope = await fixture<HTMLDivElement>(html`<div></div>`);
+    const mount = (): LyraBarList => {
+      const list = document.createElement('lr-bar-list');
+      list.style.inlineSize = '400px';
+      list.selectable = part === 'toggle';
+      list.hintMode = 'tooltip';
+      list.items = ['a', 'b'].map((key, index) => ({ label: `Row ${key}`, value: 5 - index, key, hint: 'Collected yesterday from every office', href: '#x' }));
+      scope.replaceChildren(list);
+      return list;
+    };
+    let el = mount();
+    await el.updateComplete;
+    const find = (selector: string) => el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+    const controlAt = (x: number, y: number) => el.shadowRoot!.elementFromPoint(x, y)?.closest('li')?.querySelector('[part="label"]')?.id;
+    const beyond = (): [number, number] => {
+      const box = find('[part="label"]').getBoundingClientRect();
+      return [box.right + 60, box.y + box.height / 2];
+    };
+    const nextRowStaysFree = () => {
+      expect(find('[role="tooltip"]').hidden, 'beyond the label').to.equal(true);
+      const next = find('li:nth-child(2) [part="label"]').getBoundingClientRect();
+      expect(controlAt(next.x + next.width / 2, next.y + next.height / 2)).to.equal('row-1-label');
+    };
+    let clicks = 0;
+    try {
+      await hoverUntilMatched(find('li'), 'the row beyond its label', beyond);
+      await settlePointer();
+      nextRowStaysFree();
+      // A list that is rendered under a resting pointer follows the same rule.
+      el = mount();
+      await el.updateComplete;
+      await settlePointer();
+      nextRowStaysFree();
+
+      el.addEventListener('click', (event) => { clicks += 1; event.preventDefault(); });
+      const label = find('[part="label"]').getBoundingClientRect();
+      const center: [number, number] = [label.x + label.width / 2, label.y + label.height / 2];
+      await sendMouse({ type: 'move', position: center });
+      await waitUntil(() => !find('[role="tooltip"]').hidden, 'the label opens the hint');
+      await sendMouse({ type: 'click', position: center });
+      expect(clicks).to.equal(1);
+      expect(el.selectedKey).to.equal(part === 'toggle' ? 'a' : '');
+      await sendMouse({ type: 'move', position: beyond() });
+      await waitUntil(() => find('[role="tooltip"]').hidden, 'leaving the label closes the hint');
+    } finally {
+      await resetMouse();
+    }
+  });
+}

@@ -441,4 +441,65 @@ describe('lr-barcode-scanner listeners that end the scan', () => {
     expect((await el.scanImage(canvas())).length).to.equal(0);
     expect(codes).to.deep.equal(['decode-failed', 'decode-failed']);
   });
+
+  it('shows a live detection after an image without a barcode', async () => {
+    installCameras();
+    const el = await mount();
+    let found = false;
+    el.decoder = () => (found ? [{ value: '42', format: 'qr_code' }] : []);
+    el.scanIntervalMs = 50;
+    await el.start();
+    await el.scanImage(canvas());
+    await el.updateComplete;
+    const status = (): string => el.shadowRoot!.querySelector('[part="status"]')!.textContent!;
+    expect(status()).to.equal(LYRA_DEFAULT_STRINGS.barcodeScannerNoBarcodeFound);
+    found = true;
+    await waitUntil(() => el.lastDetection !== null, 'live detection');
+    await el.updateComplete;
+    expect(status()).to.contain('42');
+    el.stop();
+  });
+
+  it('turns the torch state off with a failed decode, also for a pending toggle, and reports no active camera', async () => {
+    const cameras = installCameras();
+    const el = await mount();
+    let fail = false;
+    el.decoder = () => {
+      if (fail) throw new Error('broken');
+      return [];
+    };
+    const constraints: (() => void)[] = [];
+    const proto = FakeTrack.prototype as unknown as { getCapabilities: () => unknown; applyConstraints?: () => Promise<void> };
+    const own = proto.getCapabilities;
+    proto.getCapabilities = () => ({ torch: true });
+    proto.applyConstraints = () => new Promise((resolve) => constraints.push(resolve));
+    try {
+      await el.start();
+      const first = el.setTorch(true);
+      constraints[0]!();
+      expect(await first).to.equal(true);
+      expect([el.torchEnabled, el.torchSupported, el.activeDeviceId]).to.deep.equal([true, true, 'back']);
+      const pending = el.setTorch(true);
+      fail = true;
+      await waitUntil(() => el.state === 'error', 'decode failure');
+      constraints[1]!();
+      expect(await pending).to.equal(false);
+      await el.updateComplete;
+      expect([el.torchEnabled, el.torchSupported, el.activeDeviceId]).to.deep.equal([false, false, '']);
+      expect(el.matches(':state(torch)')).to.equal(false);
+      expect(el.shadowRoot!.querySelector('[part="torch-button"]') === null).to.equal(true);
+
+      fail = false;
+      await el.start('front');
+      expect(el.activeDeviceId).to.equal('front');
+      el.stop();
+      expect(el.activeDeviceId).to.equal('');
+      await el.start();
+      expect(cameras.requests.at(-1)!.deviceId, 'the camera is still remembered').to.deep.equal({ exact: 'front' });
+      el.stop();
+    } finally {
+      proto.getCapabilities = own;
+      delete proto.applyConstraints;
+    }
+  });
 });

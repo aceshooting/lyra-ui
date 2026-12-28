@@ -153,7 +153,7 @@ function pathPoints(d) {
         const x2 = ox + take(); const y2 = oy + take();
         arc(rx, ry, rotation, large, sweep, x2, y2); x = x2; y = y2; lastControl = null; break;
       }
-      case 'Z': x = startX; y = startY; points.push([x, y]); lastControl = null; break;
+      case 'Z': command = ''; x = startX; y = startY; points.push([x, y]); lastControl = null; break;
       default: throw new Error(`unsupported path command ${command} in ${d}`);
     }
   }

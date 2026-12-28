@@ -7,6 +7,8 @@ export class GlassScrollLayer implements ReactiveController {
   #surface?: HTMLElement;
   #layer?: HTMLElement;
   #scrollAttached = false;
+  /** The window whose style changes are followed while the surface paints no glass. */
+  #solidView?: Window;
   /** What the last measurement read, in the terms a resize delivery can be compared with. */
   #measured?: readonly number[];
 
@@ -19,6 +21,8 @@ export class GlassScrollLayer implements ReactiveController {
       this.#layer.style.setProperty('--_lr-glass-scroll-offset', offset);
     }
   };
+
+  readonly #handleStyleChange = (): void => { this.#scheduleMeasure(); };
 
   readonly #host: ReactiveControllerHost & HTMLElement;
   readonly #selector: string;
@@ -64,12 +68,31 @@ export class GlassScrollLayer implements ReactiveController {
   }
 
   #detachActiveTracking(): void {
+    this.#releaseSolidView();
     this.#observer?.disconnect();
     this.#observer = undefined;
     if (this.#scrollAttached && this.#surface) {
       this.#surface.removeEventListener('scroll', this.#handleScroll);
       this.#scrollAttached = false;
     }
+  }
+
+  #releaseSolidView(): void {
+    this.#solidView?.removeEventListener('lr-style-change', this.#handleStyleChange);
+    this.#solidView = undefined;
+  }
+
+  #observe(surface: HTMLElement, view: Window & typeof globalThis): void {
+    if (this.#observer || !view.ResizeObserver) return;
+    let first = true;
+    this.#observer = new view.ResizeObserver((entries) => {
+      // A new observer always delivers once, usually for the layout just measured.
+      const initial = first;
+      first = false;
+      if (initial && this.#sameAsMeasured(surface, entries[0])) return;
+      this.#measure()?.();
+    });
+    this.#observer.observe(surface);
   }
 
   #scheduleMeasure(): void {
@@ -96,31 +119,29 @@ export class GlassScrollLayer implements ReactiveController {
     const layer = surface.querySelector<HTMLElement>(':scope > .glass-scroll-layer');
     if (!layer) return undefined;
     const styles = view.getComputedStyle(surface);
-    // Solid surfaces (or hidden panels) paint no glass backdrop layer, so skip layout-box reads
-    // and ResizeObserver allocation altogether.
+    if (styles.display === 'none') {
+      // Nothing to measure yet. The observer reports the surface once it is displayed.
+      this.#observe(surface, view);
+      return undefined;
+    }
+    // Solid surfaces paint no glass backdrop layer, so skip layout-box reads and ResizeObserver
+    // allocation altogether.
     if (
-      styles.display === 'none' ||
       styles.getPropertyValue('--_lr-surface-enabled').trim() === '0' ||
       styles.getPropertyValue('--_lr-surface-content').trim() === 'none'
     ) {
       this.#detachActiveTracking();
+      // Switching to glass neither renders the host nor resizes the surface.
+      this.#solidView = view;
+      view.addEventListener('lr-style-change', this.#handleStyleChange);
       return undefined;
     }
+    this.#releaseSolidView();
     if (!this.#scrollAttached) {
       surface.addEventListener('scroll', this.#handleScroll, { passive: true });
       this.#scrollAttached = true;
     }
-    if (!this.#observer && view.ResizeObserver) {
-      let first = true;
-      this.#observer = new view.ResizeObserver((entries) => {
-        // A new observer always delivers once, usually for the layout just measured.
-        const initial = first;
-        first = false;
-        if (initial && this.#sameAsMeasured(surface, entries[0])) return;
-        this.#measure()?.();
-      });
-      this.#observer.observe(surface);
-    }
+    this.#observe(surface, view);
     this.#layer = layer;
     const scrollOffset = `${surface.scrollLeft}px`;
     const widthUsed = styles.width;

@@ -70,7 +70,11 @@ const full = {
 };
 
 test('keeps discovery data only, flattened, with shipped dist paths and canonical definitions', () => {
+  const before = structuredClone(full);
   const slim = buildSlimManifest(full);
+  assert.deepEqual(full, before);
+  assert.equal(renderSlimManifest(full), renderSlimManifest(before));
+  assert.notStrictEqual(slim.modules[1].declarations[0].members[0].type, full.modules[1].declarations[0].members[0].type);
   assert.deepEqual(slim.modules.map((module) => module.path), ['dist/components/lr-x.js', 'dist/components/x/x.class.js']);
   const [registration, classModule] = slim.modules;
   assert.deepEqual(registration.exports, [

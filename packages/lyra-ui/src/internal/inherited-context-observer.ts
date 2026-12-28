@@ -10,6 +10,7 @@ import {
 } from './composed-tree.js';
 import { nodeContainsSlot, someListedNode } from './dom-guards.js';
 import {
+  containsOf,
   attributeOf,
   getRootNodeOf,
   isConnectedOf,
@@ -230,7 +231,7 @@ function ensureObservationChannel(
                 let affected = isDocElement || mutationTarget === subscription.host;
                 if (!affected) {
                   try {
-                    affected = mutationTarget.contains(subscription.host);
+                    affected = containsOf(mutationTarget, subscription.host);
                   } catch {
                     affected = true;
                   }

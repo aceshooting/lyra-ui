@@ -137,5 +137,26 @@ export const styles = css`
   [part='limit'] {
     ${limitNote}
   }
-  ${forcedColorsInteractiveOutline("[part='claim-trigger']")}
+  [part='evidence-toggle'] {
+    ${iconHitTarget}
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--lr-color-brand);
+    font: inherit;
+    font-size: var(--lr-font-size-sm);
+    cursor: pointer;
+    ${interactiveTransition}
+  }
+  [part='evidence-toggle']:hover {
+    text-decoration: underline;
+  }
+  [part='evidence-toggle']:active {
+    text-decoration: underline;
+    background: ${activeFill('transparent')};
+  }
+  [part='evidence-toggle']:focus-visible {
+    ${focusRingInsetOffset}
+  }
+  ${forcedColorsInteractiveOutline("[part='claim-trigger'], [part='evidence-toggle']")}
 `;

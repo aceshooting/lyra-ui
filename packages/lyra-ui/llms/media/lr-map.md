@@ -354,7 +354,13 @@ mapEl.overlays = {
     },
   } }],
 };
-mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, { color: '#0d6efd' });
+await mapEl.whenIdle();
+const target = { origin: 'overlay', source: 'communes', id: 'LU0101' };
+if (!mapEl.setFeatureState(target, { color: '#0d6efd' })) {
+  // The first call only starts loading the feature-state code.
+  await mapEl.whenIdle();
+  mapEl.setFeatureState(target, { color: '#0d6efd' });
+}
 ```
 
 For an empty vector style constant without eagerly loading `LyraMap` or registering `<lr-map>`, import `LYRA_MAP_EMPTY_STYLE` (and the `LyraMapStyleSpecification` type) from `@aceshooting/lyra-ui/components/media/map/map-empty-style.js`.

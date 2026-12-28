@@ -12,7 +12,7 @@ import { hostAriaLabel } from '../../internal/a11y.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../internal/announcer.js';
 import { collectionSupport } from '../../internal/collection-snapshot.js';
-import { autocorrectConverter, normalizeAutocorrect, spellcheckConverter, declaredDefaultConverter } from '../../internal/converters.js';
+import { autocorrectConverter, normalizeAutocorrect, spellcheckConverter, declaredDefaultConverter, optionalStringConverter } from '../../internal/converters.js';
 import { relayNativeEvent } from '../../internal/native-event-relay.js';
 import { emitValueEvents } from '../../internal/value-events.js';
 import { REQUEST_OWNED_CHANGE, requestThenCommit } from '../../internal/request-commit.js';
@@ -108,7 +108,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   /** Validation guidance; the error slot takes precedence. */
   @property({ attribute: 'error-text', converter: declaredDefaultConverter('') }) errorText = '';
   /** Empty display text; omission localizes Select, while an explicit empty string stays empty. */
-  @property() placeholder?: string;
+  @property({ converter: optionalStringConverter }) placeholder?: string;
   /** Host naming override, taking precedence over labels and external aria-labelledby. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Shared form-control size.

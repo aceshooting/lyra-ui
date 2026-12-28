@@ -43,6 +43,15 @@ describe('generated table roles', () => {
     expect(names(table)).to.deep.equal(['Alpha', 'Gamma', 'Beta']);
   });
 
+  it('takes the reader\'s sort back when a revision removes half of the authored one', async () => {
+    const host = await mounted(view(board({ sortKey: 'c0', sortDir: 'desc' })));
+    const table = host.elementForNode('hosts') as LyraTable;
+    table.sortKey = 'c1';
+    host.document = view(board({ sortKey: 'c0' }), 1);
+    await host.whenSettled();
+    expect([table.sortKey, table.sortDir]).to.deep.equal(['c0', 'asc']);
+  });
+
   it('shows the authored empty and error text, and the built-in text when none is given', async () => {
     const host = await mounted(view(board({ rows: [], emptyHeading: 'No hosts yet', emptyDescription: 'Add a host to see it here.' })));
     const table = host.elementForNode('hosts') as LyraTable;

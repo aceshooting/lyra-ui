@@ -26,6 +26,18 @@ describe('planMapLayerOrder', () => {
     expect(replay(existing, plan)).to.deep.equal(plan.order);
   });
 
+  it('keeps group priority when an anchor blocks a long basemap chain', () => {
+    const existing = Array.from({ length: 4000 }, (_, index) => `base-${index}`);
+    const plan = planMapLayerOrder(existing, [
+      { id: 'late', layerIds: ['late-line'], before: 'base-3900' },
+      { id: 'early', layerIds: ['early-line'], before: 'base-100' },
+      { id: 'last', layerIds: ['last-line'] },
+    ]);
+    expect(plan.order.slice(99, 103)).to.deep.equal(['base-99', 'late-line', 'early-line', 'base-100']);
+    expect(plan.order.at(-1)).to.equal('last-line');
+    expect(replay(existing, plan)).to.deep.equal(plan.order);
+  });
+
   it('resolves forward group references and places a whole group before a basemap layer', () => {
     const existing = ['background', 'roads', 'labels'];
     const plan = planMapLayerOrder(existing, [

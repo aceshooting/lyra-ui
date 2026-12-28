@@ -16,3 +16,10 @@ it('reports annotations only when that optional peer capability was requested', 
   const result = await preloadCharts({ annotations: true });
   expect(result).to.deep.equal({ core: true, annotations: true });
 });
+
+it('reports the capabilities that were requested, not a later change of the options', async () => {
+  const options = { annotations: true, boxPlot: false };
+  const pending = preloadCharts(options);
+  Object.assign(options, { annotations: false, boxPlot: true });
+  expect(await pending).to.deep.equal({ core: true, annotations: true });
+});

@@ -163,6 +163,7 @@ export function resolveNamedEasing(value: string): string {
 
 type Vector = readonly [x: number, y: number];
 
+/** Where a movement with this name starts when it enters: `Up` comes from below. */
 const DIRECTION_VECTORS: Readonly<Record<string, Vector>> = {
   Down: [0, -1],
   Up: [0, 1],
@@ -172,15 +173,22 @@ const DIRECTION_VECTORS: Readonly<Record<string, Vector>> = {
   BottomRight: [1, 1],
   TopLeft: [-1, -1],
   TopRight: [1, -1],
-  // The corner turns move the way `Down` and `Up` do.
-  DownLeft: [-1, -1],
-  DownRight: [1, -1],
-  UpLeft: [-1, 1],
-  UpRight: [1, 1],
 };
 
-function vectorFor(suffix: string): Vector {
-  return DIRECTION_VECTORS[suffix.replace(/Big$/, '')] ?? [0, 0];
+/** `Up` and `Down` name the movement itself, so an exit ends on the side opposite to where the
+ *  entry starts. The other names give the side for both. */
+function vectorFor(suffix: string, entering = true): Vector {
+  const direction = suffix.replace(/Big$/, '');
+  const [x, y] = DIRECTION_VECTORS[direction] ?? [0, 0];
+  return entering || (direction !== 'Up' && direction !== 'Down') ? [x, y] : [x, -y];
+}
+
+/** A corner turn swings around the bottom corner it names, up or down like that name. */
+function cornerTurn(suffix: string, entering: boolean): { transform: string; transformOrigin?: string } {
+  const [, vertical, side] = /^(Up|Down)(Left|Right)$/.exec(suffix) ?? [];
+  if (!side) return { transform: 'rotate(45deg)' };
+  const counterClockwise = (vertical === 'Up') === (side === 'Left') ? !entering : entering;
+  return { transform: `rotate(${counterClockwise ? -45 : 45}deg)`, transformOrigin: `${side.toLowerCase()} bottom` };
 }
 
 function translate([x, y]: Vector, distance = '100%'): string {
@@ -211,7 +219,7 @@ export function resolveCatalogAnimation(name: string): Keyframe[] | undefined {
   if (name.startsWith('fadeOut')) {
     const suffix = directionalName(name, 'fadeOut');
     const distance = suffix.endsWith('Big') ? '200%' : '35%';
-    return enterExit(false, suffix ? { transform: translate(vectorFor(suffix), distance) } : {});
+    return enterExit(false, suffix ? { transform: translate(vectorFor(suffix, false), distance) } : {});
   }
   if (name.startsWith('slideIn')) {
     const suffix = directionalName(name, 'slideIn');
@@ -219,7 +227,7 @@ export function resolveCatalogAnimation(name: string): Keyframe[] | undefined {
   }
   if (name.startsWith('slideOut')) {
     const suffix = directionalName(name, 'slideOut');
-    return enterExit(false, { transform: translate(vectorFor(suffix)) }, { transform: 'none' });
+    return enterExit(false, { transform: translate(vectorFor(suffix, false)) }, { transform: 'none' });
   }
   if (name.startsWith('zoomIn')) {
     const suffix = directionalName(name, 'zoomIn');
@@ -228,7 +236,7 @@ export function resolveCatalogAnimation(name: string): Keyframe[] | undefined {
   }
   if (name.startsWith('zoomOut')) {
     const suffix = directionalName(name, 'zoomOut');
-    const movement = suffix ? `${translate(vectorFor(suffix), '45%')} ` : '';
+    const movement = suffix ? `${translate(vectorFor(suffix, false), '45%')} ` : '';
     return enterExit(false, { transform: `${movement}scale(0.45)` });
   }
   if (name.startsWith('backIn')) {
@@ -244,7 +252,7 @@ export function resolveCatalogAnimation(name: string): Keyframe[] | undefined {
     return [
       { opacity: 1, transform: 'none' },
       { opacity: 0.7, transform: 'translate(0, 0) scale(0.7)', offset: 0.2 },
-      { opacity: 0.3, transform: `${translate(vectorFor(suffix), '100%')} scale(0.7)` },
+      { opacity: 0.3, transform: `${translate(vectorFor(suffix, false), '100%')} scale(0.7)` },
     ];
   }
   if (name.startsWith('bounceIn')) {
@@ -259,7 +267,7 @@ export function resolveCatalogAnimation(name: string): Keyframe[] | undefined {
   }
   if (name.startsWith('bounceOut')) {
     const suffix = directionalName(name, 'bounceOut');
-    const movement = suffix ? translate(vectorFor(suffix), '100%') : 'scale(0.25)';
+    const movement = suffix ? translate(vectorFor(suffix, false), '100%') : 'scale(0.25)';
     return [
       { opacity: 1, transform: 'none' },
       { transform: 'scale(1.08)', offset: 0.25 },
@@ -270,11 +278,9 @@ export function resolveCatalogAnimation(name: string): Keyframe[] | undefined {
     const entering = name.startsWith('rotateIn');
     const prefix = entering ? 'rotateIn' : 'rotateOut';
     const suffix = directionalName(name, prefix);
-    const vector = vectorFor(suffix);
-    const angle = vector[0] < 0 ? '-45deg' : '45deg';
-    return enterExit(entering, {
-      transform: `translate(${vector[0] * 20}%, ${vector[1] * 20}%) rotate(${angle})`,
-    });
+    const turned = cornerTurn(suffix, entering);
+    // The pivot must be the same in both keyframes, or it would move during the turn.
+    return enterExit(entering, turned, { ...turned, opacity: 1, transform: 'none' });
   }
   if (name.startsWith('lightSpeedIn') || name.startsWith('lightSpeedOut')) {
     const entering = name.startsWith('lightSpeedIn');

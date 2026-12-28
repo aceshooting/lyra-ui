@@ -553,3 +553,56 @@ it('recreates an externally closed AudioContext and still closes context when so
     restoreAudioContext();
   }
 });
+
+it('follows audio tracks that a stream gains and loses, until it is replaced or the element leaves', async () => {
+  const sources: { connected: boolean }[] = [];
+  class TrackAudioContext extends EventTarget {
+    state = 'running';
+    createMediaStreamSource() {
+      const source = { connected: false, connect: () => { source.connected = true; }, disconnect: () => { source.connected = false; } };
+      sources.push(source);
+      return source;
+    }
+    createAnalyser() { return { fftSize: 256, frequencyBinCount: 128, getByteTimeDomainData() {}, getByteFrequencyData() {} }; }
+    resume() { return Promise.resolve(); }
+    suspend() { return Promise.resolve(); }
+    close() { return Promise.resolve(); }
+  }
+  class TrackStream extends EventTarget {
+    tracks: { kind: string; readyState: string }[] = [];
+    getAudioTracks() { return this.tracks; }
+    change(type: 'addtrack' | 'removetrack', kind = 'audio') {
+      const track = { kind, readyState: 'live' };
+      if (kind === 'audio') this.tracks = type === 'addtrack' ? [...this.tracks, track] : this.tracks.slice(1);
+      this.dispatchEvent(Object.assign(new Event(type), { track }));
+    }
+  }
+  const restore = replaceOwnProperty(window, 'AudioContext', TrackAudioContext);
+  try {
+    const stream = new TrackStream();
+    const el = (await fixture(html`<lr-audio-visualizer .stream=${stream as unknown as MediaStream}></lr-audio-visualizer>`)) as LyraAudioVisualizer;
+    const state = () => sources.map((source) => source.connected);
+    expect(state()).to.deep.equal([]);
+    stream.change('addtrack', 'video');
+    expect(state()).to.deep.equal([]);
+    stream.change('addtrack');
+    expect(state()).to.deep.equal([true]);
+    stream.change('addtrack');
+    stream.change('removetrack');
+    expect(state()).to.deep.equal([false, false, true]);
+    stream.change('removetrack');
+    expect(state()).to.deep.equal([false, false, false]);
+    const parent = el.parentElement!;
+    el.remove();
+    stream.change('addtrack');
+    expect(sources.length).to.equal(3);
+    parent.append(el);
+    expect(state().at(-1)).to.equal(true);
+    el.stream = null;
+    await el.updateComplete;
+    stream.change('addtrack');
+    expect(state().includes(true)).to.equal(false);
+  } finally {
+    restore();
+  }
+});

@@ -56,7 +56,7 @@ settings snapshot, not just whichever field actually changed. `inCatalog` is rec
 `catalog`/`model` on every emission (mirroring `lr-model-select`'s own `effectiveEntries` logic)
 rather than cached from the last child event, so it's still correct even when `model` was just
 assigned directly instead of via the child's own event. The nested selector's native `focus` and
-`blur` events, its `lr-change-request` and its `lr-show`/`lr-hide`/`lr-after-show`/`lr-after-hide`
+`blur` events, its `lr-change-request`, `lr-filter`, `lr-clear` and `lr-invalid`, and its `lr-show`/`lr-hide`/`lr-after-show`/`lr-after-hide`
 popup lifecycle remain contained at that child boundary; the panel does not declare or relay them.
 
 **Slots:** none — this is a fixed two-control composition, not a generic layout shell.
@@ -101,7 +101,7 @@ to 20 fractional digits, matching `lr-slider`'s own numeric readout. For example
 under `locale="de-DE"` displays `0,7`. When the full decimal expansion would exceed 24 characters —
 reachable only through an extreme `temperatureMin`/`temperatureMax`/`temperatureStep` combination —
 the readout switches to bounded scientific notation at up to 6 significant digits instead, so
-`1e308` renders as `7E+307` rather than a 300-digit string that would overflow the label.
+`1e308` renders as `1E308` in English rather than a 300-digit string that would overflow the label.
 
 The panel's own `temperature` property mirrors the nested slider's _live_ value on every one of its
 `lr-input` events (drag/key-repeat), not just its committed `lr-change` — so `temperature` (and

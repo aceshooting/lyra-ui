@@ -370,11 +370,12 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     }
   }
 
+  /** Swaps the focused item in when the pick would hide it, and returns the selection as it is shown: in pool order. */
   private preserveFocusedSubtree(pool: Element[], selected: Element[]): Element[] {
     const active = activeFocusFromHost(this);
     const focusedItem = pool.find((item) => composedContains(item, active));
-    if (!focusedItem || selected.includes(focusedItem)) return selected;
-    return [...selected.slice(0, -1), focusedItem];
+    const shown = new Set(!focusedItem || selected.includes(focusedItem) ? selected : [...selected.slice(0, -1), focusedItem]);
+    return pool.filter((item) => shown.has(item));
   }
 
   private reconcileManagedPool(pool: Element[]): void {

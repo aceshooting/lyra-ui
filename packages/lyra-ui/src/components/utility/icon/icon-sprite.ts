@@ -11,7 +11,9 @@ import { isFetchableProtocolUrl, passedLocation, safeFetchUrl, type SafeUrlDocum
 
 /** Returns the absolute same-origin `sheet.svg#id` URL for `source`, or `null` when it must not be
  *  rendered. `blob:` and `data:` URLs, other origins, and fragment-less URLs are all rejected.
- *  `documentLocation` vouches for a same-origin custom scheme. It defaults to
+ *  A passed `http(s)` `documentLocation` is the origin to match, so a page whose `<base>` points
+ *  elsewhere keeps its own sheets; otherwise the base URL is.
+ *  `documentLocation` also vouches for a same-origin custom scheme. It defaults to
  *  `globalThis.location` only when omitted; `undefined` or `null` is no location. */
 export function resolveSpriteSheetHref(
   source: unknown,
@@ -30,7 +32,8 @@ export function resolveSpriteSheetHref(
     return null;
   }
   if (!isFetchableProtocolUrl(url, place)) return null;
-  if (url.origin !== base.origin) return null;
+  const own = documentLocation?.protocol === 'http:' || documentLocation?.protocol === 'https:' ? documentLocation : base;
+  if (url.origin !== own.origin) return null;
   if (url.hash.length < 2) return null;
   return url.href;
 }

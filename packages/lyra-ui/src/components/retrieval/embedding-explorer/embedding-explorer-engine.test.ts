@@ -47,6 +47,23 @@ describe('lr-embedding-explorer engine and columns', () => {
   });
   afterEach(() => { embeddingEngineEnvironment.available = available; embeddingPointsLoader.override(undefined); });
 
+  for (const available of [true, false]) {
+    it(`reports a sampled assignment ${available ? 'with' : 'without'} WebGL`, async () => {
+      embeddingEngineEnvironment.available = () => available;
+      const el = await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer engine="webgl"></lr-embedding-explorer>`);
+      el.points = Array.from({ length: 10_001 }, (_, i) => ({ id: `p${i}`, x: i, y: 0 }));
+      await el.updateComplete;
+      const find = (part: string) => el.shadowRoot!.querySelector(`[part="${part}"]`);
+      expect([find('base')!.getAttribute('aria-busy'), find('empty') === null]).to.deep.equal(['true', true]);
+      await waitUntil(() => find('limit') !== null, 'the sampling notice is shown');
+      expect(find('limit')!.textContent).to.equal('Showing 10,000 of 10,001 points.');
+      await waitUntil(() => find('base')!.getAttribute('aria-busy') === 'false');
+      el.points = [{ id: 'only', x: 0, y: 0 }];
+      await el.updateComplete;
+      expect(find('limit') === null).to.equal(true);
+    });
+  }
+
   it('keeps an unset engine builtin and preserves ordinary sampling without a companion load', async () => {
     const el = await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer .points=${Array.from({ length: 1200 }, (_, i) => ({ id: `p${i}`, x: i, y: 0 }))}></lr-embedding-explorer>`);
     expect(el.engine).to.equal('builtin');

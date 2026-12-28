@@ -322,9 +322,9 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
       // immediately re-baseline the displayed elapsed time rather than wait
       // up to ~1s for the next tick.
       if (this.validStartedAt == null) {
-        // Preserve the elapsed duration accumulated against the prior valid clock while switching
-        // to the fallback clock, instead of resetting to zero and leaving no fallback to tick.
-        this.fallbackStartMs = Date.now() - this.elapsedMs;
+        // Keep counting from the prior start. The last reading can be a whole tick old.
+        const now = Date.now();
+        this.fallbackStartMs ??= Math.min(now, normalizeStartedAt(changed.get('startedAt')) ?? now);
       } else {
         this.fallbackStartMs = undefined;
       }

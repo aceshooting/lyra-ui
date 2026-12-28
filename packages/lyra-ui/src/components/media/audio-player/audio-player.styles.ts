@@ -34,6 +34,8 @@ export const styles: CSSResultGroup = [
     :host {
       ${containerHost}
       color: var(--lr-color-text);
+      --_lr-audio-player-padding: var(--lr-space-m);
+      --_lr-audio-player-gap: var(--lr-space-s);
     }
 
     :host([size='2xs']),
@@ -62,23 +64,24 @@ export const styles: CSSResultGroup = [
     [part='base'] {
       display: flex;
       flex-direction: column;
-      gap: var(--_lr-audio-player-gap, var(--lr-space-s));
+      gap: var(--_lr-audio-player-gap);
       min-inline-size: 0;
       max-inline-size: 100%;
-      padding: var(--lr-audio-player-padding, var(--_lr-audio-player-padding, var(--lr-space-m)));
+      padding: var(--lr-audio-player-padding, var(--_lr-audio-player-padding));
       border: var(--lr-border-width-thin) solid var(--lr-audio-player-border-color, var(--lr-color-border));
       border-radius: var(--lr-audio-player-radius, var(--lr-radius-container));
       background: var(--lr-audio-player-bg, var(--lr-color-surface));
       white-space: normal;
     }
 
-    :host([frame='plain']) [part='base'] {
-      ${plainFrameBase}
-    }
-
     :host([compact]) [part='base'] {
       padding: var(--lr-audio-player-padding, var(--lr-space-xs) var(--lr-space-s));
       gap: var(--lr-space-xs);
+    }
+
+    /* After the compact rule, whose padding it drops. */
+    :host([frame='plain']) [part='base'] {
+      ${plainFrameBase}
     }
 
     [part='audio'] {
@@ -257,8 +260,8 @@ export const styles: CSSResultGroup = [
     ${iconActionStyles("[part='play-button']", {
       background: 'var(--lr-audio-player-accent, var(--lr-color-brand))',
       color: 'var(--lr-color-on-brand)',
-      hoverBackground: hoverFillDoubled('var(--lr-audio-player-accent, var(--lr-color-brand))').cssText,
-      activeBackground: activeFillDoubled('var(--lr-audio-player-accent, var(--lr-color-brand))').cssText,
+      hoverBackground: hoverFillDoubled('var(--lr-icon-button-bg, var(--lr-audio-player-accent, var(--lr-color-brand)))').cssText,
+      activeBackground: activeFillDoubled('var(--lr-icon-button-hover-bg, var(--lr-icon-button-bg, var(--lr-audio-player-accent, var(--lr-color-brand))))').cssText,
     })}
 
     [part='play-button'] {
@@ -306,8 +309,6 @@ export const styles: CSSResultGroup = [
       {
         background: 'var(--lr-color-surface)',
         color: 'var(--lr-color-text)',
-        hoverBackground: hoverFill('var(--lr-color-surface)').cssText,
-        activeBackground: activeFill('var(--lr-color-surface)').cssText,
       },
     )}
 
@@ -584,10 +585,6 @@ export const styles: CSSResultGroup = [
         background: Highlight;
         color: HighlightText;
         border-color: Highlight;
-      }
-
-      [part='mute-button'][aria-pressed='true']:focus-visible {
-        outline-color: HighlightText;
       }
 
       [part='rate-select']:where(:not(:disabled)):hover:not(:focus-visible) {

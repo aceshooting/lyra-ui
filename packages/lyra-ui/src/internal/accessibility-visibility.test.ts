@@ -493,6 +493,20 @@ describe('composedAccessibilityText / composedAccessibilityTextResult', () => {
     expect(result.text).to.include('Keep');
   });
 
+  it('leaves out what a shown aria-labelledby target hides, and keeps all of a hidden one', async () => {
+    const container = await fixture<HTMLElement>(html`<div></div>`);
+    for (const [target, expected] of [
+      ['<span id="ref">A<i hidden>B</i><i aria-hidden="true">C</i><i style="visibility: hidden">D</i></span>', 'A'],
+      ['<span id="ref" hidden>A<i hidden>B</i></span>', 'AB'],
+      ['<span hidden><span id="ref">A<i hidden>B</i></span></span>', 'AB'],
+      ['<span style="visibility: hidden"><span id="ref">A<i hidden>B</i></span></span>', 'AB'],
+    ]) {
+      container.innerHTML = `<b aria-labelledby="ref">own</b>${target}`;
+      const text = composedAccessibilityText(container.querySelector('b')!);
+      expect(text.replace(/\s+/g, ''), target).to.equal(expected);
+    }
+  });
+
   it('shouldPruneNode excludes matched nodes from the extracted text', async () => {
     const el = await fixture<HTMLElement>(html`<div>Keep <span>Drop</span></div>`);
     const dropSpan = el.querySelector('span')!;

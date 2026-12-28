@@ -1078,7 +1078,7 @@ const documentHtml = `<!doctype html>
                 (node, index) => host.shadowRoot.childNodes[index] === node,
               ),
             populatedNodeReused:
-              before.populatedNode !== undefined &&
+              before.populatedNode != null && // absent on both sides is no reuse
               before.populatedNode === globalThis.__lyraPopulatedNode(host),
             directShadowNodeSignature: host.shadowRoot
               ? [...host.shadowRoot.childNodes].map((node) => ({

@@ -17,7 +17,7 @@ import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { isDenseSize, requiredSizeConverter, type LyraSize } from '../../../internal/variants.js';
-import { firstByRetrievalIdentity } from '../retrieval-identity.js';
+import { appendIdentity, firstByRetrievalIdentity } from '../retrieval-identity.js';
 import {
   finiteCount,
   finiteRange,
@@ -36,7 +36,7 @@ import {
 import { DEFAULT_SCORE_THRESHOLDS, resolveScoreTiers, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import { bdi } from '../../../internal/bidi.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime-parts.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorEmpty, LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_chunkInspectorOpenOrdinal, LYRA_DEFAULT_chunkScore, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_scoreTierHigh, LYRA_DEFAULT_scoreTierLow, LYRA_DEFAULT_scoreTierMedium, LYRA_DEFAULT_sourcePageSuffix, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
@@ -246,7 +246,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   /** Fallback name for the populated chunk group; omitting it falls back to the localized default
    *  and an explicit empty string clears it. A non-empty host `aria-label` makes the host the sole
    *  overall owner; an explicitly empty host label stays empty on the group. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Optional one-based position supplied by a containing result list. The standalone inspector
    * uses each chunk's position in its own sorted list when this is unset. Setting it marks the
    * inspector as one row of that list, so it renders without its own group, list or listitem
@@ -358,10 +358,10 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   }
 
   private toggleExpand(chunkId: string): void {
-    const current = this.expandedIds.filter((id): id is string => typeof id === 'string');
+    const current = [...new Set(this.expandedIds.filter((id): id is string => typeof id === 'string'))];
     const expanded = !current.includes(chunkId);
     this.expandedChunkIds = expanded
-      ? [...current, chunkId]
+      ? appendIdentity(current, chunkId, this.chunks, (chunk) => chunk?.id)
       : current.filter((id) => id !== chunkId);
     this.emit('lr-toggle', { itemId: chunkId, expanded });
   }

@@ -130,6 +130,7 @@ export async function prepareProfileHost({ fixtureDirectory = new URL('./profile
   try {
     const build = await buildTools.esbuild.build({ absWorkingDir: here, entryPoints: [fileURLToPath(new URL('main.js', fixtureDirectory))], bundle: true,
       splitting: true, format: 'esm', platform: 'browser', target: 'es2022', outdir: join(scratch, 'assets'), minify: true, sourcemap: false,
+      define: { __AI_SDK_VERSION__: JSON.stringify(aiMetadata.version) },
       metafile: true, logLevel: 'silent', ...profileBrowserResolution(),
       plugins: [buildTools.plugin, sdkPlugin], external: buildTools.optionalPeers.flatMap(peer => [peer, `${peer}/*`]) });
     const inputs = {}, assets = new Map();

@@ -76,6 +76,20 @@ it('names a blank-named document "Untitled source" in the row and its actions', 
   expect(el.shadowRoot!.querySelector('[part="cancel-button"]') === null).to.equal(true);
 });
 
+it('applies the maximum height to the plain list only', async () => {
+  const items = Array.from({ length: 20 }, (_, index) => queued(`h${index}`));
+  const heights: number[] = [];
+  for (const virtualizeAt of [100, 3]) {
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue virtualize-at=${virtualizeAt}
+      style="--lr-ingestion-queue-max-height: 100px" .items=${items}></lr-ingestion-queue>`);
+    const list = el.shadowRoot!.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>('[part="list"]')!;
+    await list.updateComplete;
+    heights.push(list.offsetHeight);
+  }
+  expect(heights[0]).to.equal(100);
+  expect(heights[1]).to.be.greaterThan(300);
+});
+
 it('keeps the virtual list scroll and range events inside', async () => {
   const leaked: string[] = [];
   const onLeak = (event: Event): void => {

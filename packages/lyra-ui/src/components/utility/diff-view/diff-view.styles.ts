@@ -38,7 +38,7 @@ export const styles = css`
     max-block-size: var(--lr-diff-view-max-height, inherit);
   }
   [part="base"]:focus-visible,
-  [part="side"]:focus-visible {
+  [part="side"]:focus-visible { /* policy-allow(cross-root-part): row-projection="light" */
     ${focusRingInsetOffset}
   }
   pre {
@@ -75,7 +75,7 @@ export const styles = css`
     min-inline-size: 0;
     inline-size: 100%;
   }
-  [part="side"] {
+  [part="side"] { /* policy-allow(cross-root-part): row-projection="light" */
     overflow-x: auto;
     overflow-y: hidden;
     min-inline-size: 0;
@@ -211,9 +211,24 @@ export const styles = css`
     extra: 'border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)); background: var(--lr-icon-button-bg, var(--lr-color-surface)); color: var(--lr-icon-button-color, var(--lr-color-text)); display: inline-block; margin-inline-start: var(--lr-space-xs); font-size: var(--lr-font-size-xs);',
     hoverBackground: 'var(--lr-diff-view-highlight-action-hover-bg, var(--_lr-diff-view-highlight-background))',
     activeBackground: `var(--lr-diff-view-highlight-action-active-bg, ${activeFill('var(--lr-diff-view-highlight-action-hover-bg, var(--_lr-diff-view-highlight-background))').cssText})`,
-    hoverColor: 'var(--lr-diff-view-highlight-action-hover-color, var(--lr-color-text))',
-    activeColor: 'var(--lr-diff-view-highlight-action-active-color, var(--lr-color-text))',
+    hoverColor: 'var(--lr-diff-view-highlight-action-hover-color, var(--lr-icon-button-color, var(--lr-color-text)))',
+    activeColor: 'var(--lr-diff-view-highlight-action-active-color, var(--lr-diff-view-highlight-action-hover-color, var(--lr-icon-button-color, var(--lr-color-text))))',
   })}
+  /* Same box as the action above, so both sides of a split row have one height. */
+  .line-highlight-space {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    visibility: hidden;
+    min-block-size: var(--lr-icon-button-size);
+    padding-block: var(--lr-size-0-125rem);
+    border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid transparent);
+    border-inline-width: 0;
+    font-size: var(--lr-font-size-xs);
+  }
+  .line-highlight-space::before {
+    content: ' ';
+  }
   [part="line-highlight-action"]:focus-visible { /* policy-allow(cross-root-part): row-projection="light" */
     ${focusRingShorthand}
   }
@@ -223,12 +238,18 @@ export const styles = css`
     extra: 'border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)); background: var(--lr-icon-button-bg, var(--lr-color-surface)); color: var(--lr-icon-button-color, var(--lr-color-text)); position: sticky; inset-block-start: var(--lr-space-xs); z-index: var(--lr-layer-content); display: block; margin: var(--lr-space-xs); margin-inline-start: auto; font-size: var(--lr-font-size-xs);',
     hoverBackground: 'var(--lr-diff-view-copy-hover-bg, var(--lr-color-surface))',
     activeBackground: `var(--lr-diff-view-copy-active-bg, ${activeFill('var(--lr-diff-view-copy-hover-bg, var(--lr-color-surface))').cssText})`,
-    hoverColor: 'var(--lr-diff-view-copy-hover-color, var(--lr-color-text))',
+    hoverColor: 'var(--lr-diff-view-copy-hover-color, var(--lr-icon-button-color, var(--lr-color-text)))',
     hoverBorderColor: 'var(--lr-color-brand)',
-    activeColor: 'var(--lr-diff-view-copy-active-color, var(--lr-color-text))',
+    activeColor: 'var(--lr-diff-view-copy-active-color, var(--lr-diff-view-copy-hover-color, var(--lr-icon-button-color, var(--lr-color-text))))',
     activeBorderColor: 'var(--lr-color-brand)',
   })}
   @media (forced-colors: active) {
+    [part='inline-add'] {
+      text-decoration: underline;
+    }
+    [part='inline-remove'] {
+      text-decoration: line-through;
+    }
     [part='line'][data-highlight] { /* policy-allow(cross-root-part): row-projection="light" */
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));

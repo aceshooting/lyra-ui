@@ -68,6 +68,26 @@ for (const kind of ['select', 'combobox'] as const) {
     }
   });
 
+  for (const multiple of [false, true]) {
+    it(`${kind}${multiple ? ' multiple' : ''} follows an option whose value becomes empty and back`, async () => {
+      const form = await fixture<HTMLFormElement>(kind === 'select'
+        ? html`<form><lr-select name="pick" required ?multiple=${multiple}><lr-option value="a">None</lr-option></lr-select></form>`
+        : html`<form><lr-combobox name="pick" required ?multiple=${multiple}><lr-option value="a">None</lr-option></lr-combobox></form>`);
+      const control = form.firstElementChild as LyraSelect | LyraCombobox;
+      const option = control.querySelector('lr-option')!;
+      control.value = multiple ? [''] : '';
+      for (const value of ['a', '', 'a']) {
+        option.value = value;
+        await option.updateComplete;
+        await aTimeout(0);
+        await control.updateComplete;
+        const offered = value === '';
+        expect(control.validity.valueMissing, `missing with "${value}"`).to.equal(!offered);
+        if (multiple) expect(new FormData(form).getAll('pick'), `submitted with "${value}"`).to.deep.equal(offered ? [''] : []);
+      }
+    });
+  }
+
   it(`refreshes a batch of ${kind} option metadata without repeatedly scanning the catalog`, async () => {
     const control = await fixture<LyraSelect | LyraCombobox>(kind === 'select'
       ? html`<lr-select label="Choice" open></lr-select>`

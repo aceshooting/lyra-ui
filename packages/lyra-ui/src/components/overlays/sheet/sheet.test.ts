@@ -1275,3 +1275,24 @@ describe('lr-sheet requests made by its own listeners', () => {
     expect([el.open, closes]).to.deep.equal([false, 1]);
   });
 });
+
+it('keeps a closing sheet out of the Tab order and operable again after a reopen', async () => {
+  await setReducedMotion('no-preference');
+  const wrapper = await fixture<HTMLElement>(html`
+    <div><button id="opener">Open</button><lr-sheet without-handle without-header style="--lr-sheet-duration:1ms;--lr-sheet-backdrop-duration:1ms"><button id="action">Act</button></lr-sheet><button id="after">After</button></div>
+  `);
+  const el = wrapper.querySelector<LyraSheet>('lr-sheet')!;
+  await focusByKeyboard(wrapper.querySelector<HTMLElement>('#opener')!);
+  await el.show();
+  expect(document.activeElement?.id).to.equal('action');
+  el.style.setProperty('--lr-sheet-duration', '3s');
+  await sendKeys({ press: 'Escape' });
+  await waitUntil(() => document.activeElement?.id === 'opener', 'focus returned to the opener');
+  expect(el.hasAttribute('data-closing')).to.equal(true);
+  await sendKeys({ press: 'Tab' });
+  expect(document.activeElement?.id).to.equal('after');
+  el.style.setProperty('--lr-sheet-duration', '1ms');
+  await el.show();
+  expect(document.activeElement?.id).to.equal('action');
+  await el.hide();
+});

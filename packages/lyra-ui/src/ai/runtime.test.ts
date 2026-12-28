@@ -629,6 +629,34 @@ it('rejects a messages-snapshot event that is malformed, too large, or contains 
   expect(duplicateEntry.error?.code).to.equal('invalid_stream_event');
 });
 
+it('refuses a status or state that is not a string', () => {
+  const tool = (status: unknown) => ({ id: 't', name: 'search', args: {}, status });
+  for (const value of [{}, ['sent'], ['success'], ['complete'], 1, null]) {
+    for (const event of [
+      { type: 'message-start', message: { id: 'm', role: 'assistant', status: value } },
+      { type: 'message-start', message: { id: 'm', role: 'assistant', parts: [{ type: 'text', id: 'p', text: '', state: value }] } },
+      { type: 'tool-upsert', invocation: tool(value) },
+    ]) {
+      const next = reduceAgentStream(createAgentStreamState(), { ...event, generation: 0, sequence: 1 } as unknown as AgentStreamEvent);
+      expect([next.error?.code, next.messages.length, next.tools.length], JSON.stringify(event)).to.deep.equal(['invalid_stream_event', 0, 0]);
+    }
+  }
+});
+
+it('completes an interrupted message with and without a status', () => {
+  for (const status of [undefined, 'streaming'] as const) {
+    const events = [
+      { type: 'run-start', runId: 'r' },
+      { type: 'message-start', message: { id: 'm', role: 'assistant', ...(status ? { status } : {}), parts: [{ type: 'text', id: 't', text: 'Hi', state: 'streaming' }] } },
+      { type: 'stream-interrupt', runId: 'r', interruption: { resumable: true } },
+      { type: 'message-complete', messageId: 'm' },
+    ].map((event, index) => ({ ...event, generation: 1, sequence: index + 1 }) as unknown as AgentStreamEvent);
+    const state = events.reduce(reduceAgentStream, createAgentStreamState());
+    expect(state.error, String(status)).to.equal(undefined);
+    expect([state.messages[0]!.status, state.messages[0]!.parts![0]!.state]).to.deep.equal([status, 'interrupted']);
+  }
+});
+
 it('rejects a message with an unrecognized role', () => {
   const rejected = reduceAgentStream(createAgentStreamState(), {
     type: 'message-start',

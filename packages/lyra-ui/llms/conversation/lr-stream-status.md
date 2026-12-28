@@ -61,7 +61,8 @@ visibility is driven purely by whether anything is slotted into it, not by `phas
 
 **CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
 `base`, `indicator`, `phase` (persistent localized effective-state text), `message`,
-`actions`, `resume` (built-in interrupted resume button)
+`actions`, `resume` (built-in interrupted resume button), `resume-host` (the element around it, for its
+place in the row)
 
 **Themeable custom properties:** `--lr-color-text-quiet` (idle dot color),
 `--lr-color-brand` (connecting/streaming dot color), `--lr-color-warning` (stalled/interrupted dot color,

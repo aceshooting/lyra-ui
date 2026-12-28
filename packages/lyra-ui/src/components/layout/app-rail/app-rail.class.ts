@@ -13,6 +13,7 @@ import {
   nothing,
   type TemplateResult,
   type PropertyValues,
+  type ComplexAttributeConverter,
 } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -23,7 +24,7 @@ import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
-import { lengthOrNumberConverter, literalSetConverter, optionalLiteralSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { lengthOrNumberConverter, literalSetConverter, optionalLiteralSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -532,11 +533,11 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   /** Optional accessible name for the rail's navigation landmark and mobile dialog. A
    *  blank or whitespace-only string is treated as unset and uses the localized fallback. A host-level `aria-label` attribute takes precedence, including an explicit empty
    *  value. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Accessible name overriding `label` (and its localized default) for the nav landmark / dialog
    *  role, mapped to the host `aria-label` attribute like every other navigation component.
-   *  Unset (the default, `null`) uses `label`, then the localized default. An empty string leaves
+   *  Unset (the default) uses `label`, then the localized default. An empty string leaves
    *  the landmark unnamed, but a non-empty host `aria-label` attribute still wins over it. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
@@ -544,9 +545,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  `mobile-breakpoint` continues to be tracked automatically regardless — e.g. a user's manual
    *  collapse toggle that should still yield to a genuinely too-narrow-for-any-inline-rail
    *  viewport. Only consulted while `mode` isn't pinned via `forceMode` — that continues to take
-   *  full priority. Unset (the default, `null`) uses breakpoint-only behavior. Any other value,
+   *  full priority. Unset (the default) uses breakpoint-only behavior. Any other value,
    *  including an empty string or `'mobile'`, is treated as unset. */
-  @property({ attribute: 'preferred-mode', noAccessor: true })
+  @property({ attribute: 'preferred-mode', converter: optionalStringConverter, noAccessor: true })
   preferredMode?: LyraAppRailPreferredMode | null;
 
   /** Pins the rail's non-mobile `mode` to `'full'` or `'icon-only'`, bypassing the live
@@ -746,7 +747,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  `open` means nothing at a wider breakpoint (see its own doc), so a stored one is dropped
    *  there rather than left primed to throw the overlay open the moment the viewport narrows.
    *  Unset (the default) means no persistence. */
-  @property({ attribute: 'storage-key' }) storageKey?: string;
+  @property({ attribute: 'storage-key', converter: optionalStringConverter }) storageKey?: string;
 
   /**
    * Whitespace-separated persistence allowlist. `open width` is the backward-compatible default;
@@ -759,7 +760,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  `em`, `vw`, `vh`; a bare number is pixels) resolved live against the document root (`rem`) or
    *  this element (`em`); a drag or keyboard resize writes a number of pixels. Unset defers to the
    *  `--lr-app-rail-width` CSS token's own resolved width. */
-  @property({ attribute: 'rail-width', converter: lengthOrNumberConverter(null), noAccessor: true })
+  @property({ attribute: 'rail-width', converter: lengthOrNumberConverter(undefined), noAccessor: true })
   railWidth?: number | string;
 
   static {
@@ -772,12 +773,13 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     definePersistedProperty(this.prototype, 'preferredMode', {
       initial: undefined,
       attribute: 'preferred-mode',
+      converter: optionalStringConverter as ComplexAttributeConverter<LyraAppRailPreferredMode | undefined>,
       coerce: (next) => (next === null ? null : normalizeAppRailPreferredMode(next)),
     });
     definePersistedProperty(this.prototype, 'railWidth', {
       initial: undefined,
       attribute: 'rail-width',
-      converter: lengthOrNumberConverter(null),
+      converter: lengthOrNumberConverter(undefined),
     });
   }
 
@@ -1151,6 +1153,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (options?.silent) {
       this.pendingInitialModeAnnouncement = next;
     } else {
+      // This announcement replaces one still waiting for the first render.
+      this.pendingInitialModeAnnouncement = undefined;
       this.emitRailEvent(() => this.emit('lr-mode-change', { mode: next }));
     }
     if (next !== 'mobile' && this.open) this.setOpen(false, { force: true });

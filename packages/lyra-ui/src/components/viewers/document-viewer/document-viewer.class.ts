@@ -39,6 +39,8 @@ import type { LyraDocumentPreview } from '../document-preview/document-preview.c
 import type { LyraSearchChangeDetail, LyraTextViewerTarget } from '../../../internal/text-viewer-target.js';
 import type { LyraAnchorTargetEventMap } from '../../../internal/anchor-target.js';
 import type { LyraEbookViewerEventMap } from '../ebook-viewer/ebook-viewer.class.js';
+import type { LyraModelViewerEventMap } from '../model-viewer/model-viewer.class.js';
+import type { LyraAvPlayerEventMap } from '../../media/av-player/av-player.class.js';
 import type {
   LyraPdfViewerEventMap,
   LyraPdfViewerFit,
@@ -47,7 +49,7 @@ import type {
 import type { LyraPptxViewerEventMap } from '../pptx-viewer/pptx-viewer.class.js';
 import type { LyraNotebookViewerEventMap } from '../notebook-viewer/notebook-viewer.class.js';
 import { styles } from './document-viewer.styles.js';
-import { optionalLiteralSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { optionalLiteralSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -87,6 +89,8 @@ export interface LyraDocumentViewerEventMap {
     | LyraPdfViewerEventMap['lr-load']['detail']
     | LyraPptxViewerEventMap['lr-load']['detail']
     | LyraNotebookViewerEventMap['lr-load']['detail']
+    | LyraModelViewerEventMap['lr-load']['detail']
+    | LyraAvPlayerEventMap['lr-load']['detail']
     | null
   >;
   'lr-text-select': LyraAnchorTargetEventMap['lr-text-select'];
@@ -135,7 +139,8 @@ export interface LyraDocumentViewerEventMap {
  *   parsing, sanitizing, or rendering fails. `detail: { error }` composes through this shell
  *   unchanged. The shell also emits it when a renderer fails to load or throws.
  * @event lr-load - From the open renderer: `{ pageCount }` (PDF), `{ slideCount }` (PPTX),
- *   `{ cellCount, language }` (notebook), or `null` from renderers whose load carries no payload
+ *   `{ cellCount, language }` (notebook), `{ format }` (model), `{ duration, kind }` (audio/video),
+ *   or `null` from renderers whose load carries no payload
  *   (email, calendar, archive).
  * @event lr-text-select - From the open renderer.
  * @event lr-highlight-activate - From the open renderer.
@@ -161,7 +166,7 @@ export interface LyraDocumentViewerEventMap {
  *   reaching through to `--lr-dialog-width` directly, which remains an internal implementation
  *   detail of the nested dialog.
  * @cssprop [--lr-document-viewer-download-link-hover-bg=color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] - Hover background of the download link.
- * @cssprop [--lr-document-viewer-download-link-active-bg=color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background of the download link.
+ * @cssprop [--lr-document-viewer-download-link-active-bg=color-mix(in oklab, var(--lr-document-viewer-download-link-hover-bg, var(--lr-color-brand)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background of the download link.
  * @status stable
  * @since 4.0.0
  */
@@ -333,7 +338,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
 
   /** Media alt text forwarded to the resolved renderer, for image-like renderers. Unset lets the
    *  renderer derive a fallback name; an explicit empty string marks decorative media. */
-  @property() alt?: string;
+  @property({ converter: optionalStringConverter }) alt?: string;
 
   /** Leaves out the viewer's download action. This hides a control and protects nothing: a reader
    *  who sees a document has already received it. */

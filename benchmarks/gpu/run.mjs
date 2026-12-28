@@ -17,7 +17,7 @@ import { cpus, totalmem } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectAcceptanceObservations, measurementFailed } from './acceptance.mjs';
-import { gateOutcome, gateScenario } from './gate.mjs';
+import { gateOutcome, gateScenario, rendererHardware } from './gate.mjs';
 import { graphFixture, graphFixtureDigest } from './graph-fixture.mjs';
 import { completionReason, observeGraphWorkers } from './layout-observation.mjs';
 
@@ -227,10 +227,12 @@ async function measure(page, scenario, options) {
     measured = await profiled(page, options, () => call(page, 'frames', { durationMs: options.durationMs, drag: true }));
   }
   const summary = summarize(measured.intervals);
+  const measuredMs = measured.intervals.reduce((sum, value) => sum + value, 0);
   return {
     mountMs: round(mounted.mountMs), ...summary,
     drawnFrameRatio: summary.frames ? round(measured.drawnFrames / summary.frames) : 0,
     drawCallsPerFrame: summary.frames ? round(measured.drawCalls / summary.frames) : 0,
+    exactDrawnFps: measuredMs > 0 ? (1000 * measured.drawnFrames) / measuredMs : 0,
     fallbacks: measured.fallbacks,
     heap: { beforeMountBytes, mountedBytes, mountedDeltaBytes: mountedBytes - beforeMountBytes },
     ...(measured.hottest ? { hottest: measured.hottest } : {}),
@@ -296,7 +298,7 @@ export async function run(options) {
         report.acceptance = await collectAcceptanceObservations(browser, hosted.origin, PROFILES.quick,
           result.environment.viewport, `${output}.captures/${mode}`);
       }
-      report.hardware = /swiftshader|llvmpipe|software/i.test(report.renderer?.renderer ?? '') ? 'software' : report.renderer?.webgl2 ? 'gpu' : 'none';
+      report.hardware = rendererHardware(report.renderer);
       for (const scenario of report.scenarios) scenario.gate = gateScenario(scenario, report.hardware);
       progress(`${mode}: closing the browser`);
       await browser.close(); browser = undefined;

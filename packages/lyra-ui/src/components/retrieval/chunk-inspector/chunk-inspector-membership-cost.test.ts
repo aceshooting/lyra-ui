@@ -99,3 +99,14 @@ it('releases expansion indexes when an empty catalog no longer renders chunks', 
   await inspector.updateComplete;
   expect(state.expandedMembership === undefined).to.equal(true);
 });
+
+it('expands a chunk although the list of expanded ids is full of ids it does not show', async () => {
+  const inspector = await fixture<LyraChunkInspector>(html`<lr-chunk-inspector .chunks=${chunks.slice(0, 2)}
+    .expandedChunkIds=${['membership-0', ...Array.from({ length: 9_999 }, (_, index) => `earlier-${index}`)]}></lr-chunk-inspector>`);
+  const toggled = oneEvent(inspector, 'lr-toggle');
+  inspector.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="toggle"]')[1]!.click();
+  expect({ ...(await toggled).detail }).to.deep.equal({ itemId: 'membership-1', expanded: true });
+  await inspector.updateComplete;
+  expect(inspector.expandedChunkIds.length).to.equal(10_000);
+  expect(inspector.shadowRoot!.querySelectorAll('[part="toggle"][aria-expanded="true"]').length).to.equal(2);
+});

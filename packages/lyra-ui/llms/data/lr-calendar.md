@@ -32,7 +32,8 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   unparseable, or reversed bounds (`min > max`) leave the lower limit unset. Days before `min`
   carry `aria-disabled="true"` and cannot be selected; previous-month/year and out-of-range
   year-view month buttons disable once no earlier in-range day exists; keyboard navigation clamps
-  to `[min, max]`.
+  to `[min, max]`. While `view-date` shows a month before `min`, the next-month button opens the month
+  of `min`; after `max`, the previous-month button opens the month of `max`.
 - `max: string = ''` (reflected) — latest navigable and selectable ISO `YYYY-MM-DD` date, with the
   symmetric upper-bound behavior on days, navigation buttons, year-view month buttons, and keyboard
   navigation.

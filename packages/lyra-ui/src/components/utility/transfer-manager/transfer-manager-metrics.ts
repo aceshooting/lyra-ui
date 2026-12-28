@@ -277,6 +277,15 @@ function metrics(bytesDone: number, bytesTotal: number | undefined, bytesPerSeco
   return { bytesDone, bytesTotal, bytesPerSecond, progress, etaSeconds, active };
 }
 
+/** The whole percentage of `progress`, rounded down so unfinished work never reads 100 %. Exact for
+ *  byte counts a number holds exactly: 29 of 100 is 29, although `100 * (29 / 100)` is below it. */
+export function wholeProgress({ bytesDone, bytesTotal, progress }: TransferMetrics): number | undefined {
+  if (progress === undefined || !bytesTotal || !Number.isSafeInteger(bytesDone) || !Number.isSafeInteger(bytesTotal)) {
+    return progress === undefined ? undefined : Math.floor(progress);
+  }
+  return Number(BigInt(bytesDone) * 100n / BigInt(bytesTotal));
+}
+
 /** An indeterminate row works without moving bytes, so it has no rate or remaining time. */
 function isMoving(row: LyraTransfer): boolean {
   return row.status === 'active' && !row.indeterminate;

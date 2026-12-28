@@ -29,3 +29,16 @@ it('renders at most 200 type rows and discloses the rest in a localized note', a
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
 });
+
+it('hides a type although the list of hidden types is full of ids it does not show', async () => {
+  const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend .types=${[{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]}
+    .hiddenTypes=${['a', ...Array.from({ length: 9_999 }, (_, index) => `other-${index}`)]}></lr-graph-legend>`);
+  const details: Array<readonly string[] | undefined> = [];
+  for (const name of ['lr-visibility-change-request', 'lr-visibility-change'] as const) {
+    el.addEventListener(name, (event) => details.push(event.detail?.hiddenTypes));
+  }
+  el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="item"]')[1]!.click();
+  await el.updateComplete;
+  expect(details.map((ids) => [ids?.length, ids?.[0], ids?.at(-1)])).to.deep.equal([[10_000, 'a', 'b'], [10_000, 'a', 'b']]);
+  expect(el.hiddenTypes.includes('b')).to.equal(true);
+});

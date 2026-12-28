@@ -39,3 +39,20 @@ it('refuses the next page of an unknown total as soon as the caller withdraws it
   await el.updateComplete;
   expect(next.disabled).to.equal(true);
 });
+
+it('drops a page-size request whose before-listener leaves no such page', async () => {
+  const el = await fixture<LyraPagination>(html`<lr-pagination total="100" page="10" page-size="10" .pageSizeOptions=${[10, 20]}></lr-pagination>`);
+  let accepted = 0;
+  el.addEventListener('lr-page-size-change', () => { accepted++; });
+  el.addEventListener('lr-before-page-size-change', () => { el.total = 5; }, { once: true });
+  const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part~="page-size"]')!;
+  const choose = (): void => {
+    select.value = '20';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  choose();
+  expect([accepted, select.value]).to.deep.equal([0, '10']);
+  await el.updateComplete;
+  choose();
+  expect(accepted).to.equal(1);
+});

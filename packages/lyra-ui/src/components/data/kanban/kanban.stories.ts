@@ -59,7 +59,12 @@ export const HostControlled: StoryObj = {
       const board = event.currentTarget as HTMLElement & { cards: readonly LyraKanbanCard[] };
       const { card, to } = event.detail;
       setTimeout(() => {
-        board.cards = board.cards.map((entry) => (entry.id === card ? { ...entry, column: to.column } : entry));
+        const moved = board.cards.find((entry) => entry.id === card);
+        if (!moved) return;
+        const rest = board.cards.filter((entry) => entry !== moved);
+        const next = rest.filter((entry) => entry.column === to.column)[to.index];
+        rest.splice(next ? rest.indexOf(next) : rest.length, 0, { ...moved, column: to.column });
+        board.cards = rest;
       }, 300);
     };
     return html`<lr-kanban label="Saved board" .columns=${columns} .cards=${cards}

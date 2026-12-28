@@ -1,7 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { tag } from '../../../internal/prefix.js';
-import type { LyraMarkdownEditor } from './markdown-editor.class.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../../../utilities/scoped-registry.js';
+import { LyraMarkdown } from '../../conversation/markdown/markdown.class.js';
+import { LyraMarkdownEditor as MarkdownEditorClass, type LyraMarkdownEditor } from './markdown-editor.class.js';
 import '../../lr-markdown.js';
 import '../../lr-markdown-editor.js';
 
@@ -79,6 +81,75 @@ describe('<lr-markdown-editor> boundaries', () => {
       }
     } finally {
       Document.prototype.execCommand = original;
+    }
+  });
+
+  for (const [when, listen] of [
+    ['before the edit', (el: LyraMarkdownEditor, write: () => void) => el.addEventListener('beforeinput', write, { once: true })],
+    ['when the source takes focus', (el: LyraMarkdownEditor, write: () => void) => el.addEventListener('focus', write, { once: true })],
+  ] as const) {
+    it(`leaves a value that a listener writes ${when} alone`, async () => {
+      const el = await fixture<LyraMarkdownEditor>(html`<lr-markdown-editor value="word"></lr-markdown-editor>`);
+      el.setSelectionRange(0, 4);
+      const original = Document.prototype.execCommand;
+      let commands = 0;
+      Document.prototype.execCommand = () => { commands++; return false; };
+      try {
+        listen(el, () => { el.value = 'NEXT'; });
+        expect(el.applyFormat('bold')).to.equal(false);
+      } finally {
+        Document.prototype.execCommand = original;
+      }
+      expect(el.value).to.equal('NEXT');
+      expect(commands).to.equal(0);
+    });
+  }
+
+  it('edits its own source when a focus listener moves focus to another field', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-markdown-editor value="word"></lr-markdown-editor><input value="other"></div>`);
+    const el = wrapper.querySelector<LyraMarkdownEditor>(tag('markdown-editor'))!;
+    const other = wrapper.querySelector('input')!;
+    el.setSelectionRange(0, 4);
+    el.addEventListener('focus', () => { other.focus(); other.select(); }, { once: true });
+    expect(el.applyFormat('bold')).to.equal(true);
+    expect(other.value).to.equal('other');
+    expect(el.value).to.equal('**word**');
+  });
+
+  it('reports a selection whose text changed at the same offsets', async () => {
+    const el = await fixture<LyraMarkdownEditor>(html`<lr-markdown-editor value="hello world"></lr-markdown-editor>`);
+    const texts: string[] = [];
+    el.addEventListener('lr-selection-change', (event) => { texts.push(event.detail.text); });
+    for (const value of ['hello world', 'other world']) {
+      el.value = value;
+      el.setSelectionRange(0, 5);
+      el.input!.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }));
+    }
+    await waitUntil(() => texts.length > 1);
+    expect(texts).to.deep.equal(['hello', 'other']);
+  });
+
+  it('shows the plain text while its own registry lacks the renderer that the page has', async function () {
+    if (!supportsScopedRegistries()) this.skip();
+    const report = console.error;
+    console.error = () => {};
+    const scope = createScopedRegistry({ [tag('markdown-editor')]: MarkdownEditorClass });
+    const el = scope.createElement(tag('markdown-editor')) as unknown as LyraMarkdownEditor;
+    let errors = 0;
+    el.addEventListener('lr-preview-error', () => { errors++; });
+    el.value = 'plain';
+    el.mode = 'preview';
+    const part = (name: string): Element | null => el.shadowRoot!.querySelector(`[part="${name}"]`);
+    try {
+      document.body.append(el);
+      await waitUntil(() => el.hasUpdated && part('preview-error'));
+      expect(part('preview-fallback')!.textContent).to.equal('plain');
+      expect(errors).to.equal(1);
+      scope.define(tag('markdown'), LyraMarkdown);
+      await waitUntil(() => part('preview-fallback') === null && part('preview-error') === null, 'the renderer took over');
+    } finally {
+      console.error = report;
+      el.remove();
     }
   });
 

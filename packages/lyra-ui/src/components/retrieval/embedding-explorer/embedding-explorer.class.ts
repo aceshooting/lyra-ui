@@ -906,10 +906,10 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const scope = [rows, clusterIndices, this.strings, this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.ownerDocument];
     const textOnly = this.renderer.ready || this.renderer.selection.renderer === 'list';
     const current = this.pointActionGuard();
-    return html`<div part="base" role=${rows?.count ? nothing : 'region'} aria-label=${rows?.count ? nothing : label} aria-busy=${this.renderer.loading ? 'true' : 'false'}>
+    return html`<div part="base" role=${rows?.count ? nothing : 'region'} aria-label=${rows?.count ? nothing : label} aria-busy=${this.renderer.loading || this.pointScan ? 'true' : 'false'}>
       ${this.engineNotice()}
       ${this.columnIssue ? html`<p part="error">${this.columnError()}</p>` : nothing}
-      ${!this.columnIssue && !rows?.count ? html`<p part="empty">${this.localize('embeddingExplorerEmpty')}</p>` : nothing}
+      ${!this.columnIssue && !rows?.count && !this.pointScan ? html`<p part="empty">${this.localize('embeddingExplorerEmpty')}</p>` : nothing}
       ${rows?.count ? html`
         <div class="engine-viewport">
           ${this.engine === 'webgl' ? html`<div part="engine" aria-hidden="true" ?hidden=${this.renderer.notice !== null}></div>` : nothing}
@@ -933,6 +933,12 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
             ><span>${pointLabel(point)}</span> <span>${coordinates}</span> <span>${point.cluster ?? ''}</span></div>`;
           }))}
         </div>` : nothing}
+        ${this.pointColumns == null && rows.count < this.sampledFrom
+          ? html`<p part="limit" role="note">${this.localize('embeddingExplorerPointLimit', undefined, {
+              shown: number.format(rows.count),
+              total: number.format(this.sampledFrom),
+            })}</p>`
+          : nothing}
         ${!textOnly && !this.withoutLegend ? guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices)) : nothing}
         <div part="pagination" role="group" aria-label=${this.localize('paginationLabel')}>
           <button part="page-button" type="button" ?disabled=${page.page === 0} @click=${(event: Event) => { if (current(event)) void this.movePage(-1, event); }}>${this.localize('previous')}</button>

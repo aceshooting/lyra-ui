@@ -154,7 +154,9 @@ export class FlowModelIndex {
   /** Reject duplicates across handles in the same direction. Reverse edges remain valid. */
   isInvalidConnectTarget(state: { sourceId: string }, hoveredId: string): boolean {
     this.ensure();
-    return hoveredId === state.sourceId || this.nodesById.get(hoveredId)?.disabled === true ||
+    const source = this.nodesById.get(state.sourceId);
+    const target = this.nodesById.get(hoveredId);
+    return !source || !target || source.disabled === true || target.disabled === true || hoveredId === state.sourceId ||
       this.#outgoingTargets.get(state.sourceId)?.has(hoveredId) === true;
   }
 

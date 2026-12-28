@@ -93,6 +93,11 @@ function textValue(value: unknown, budget: { used: number }, nonempty = false): 
   if (budget.used > MAX_TEXT_TOTAL) throw new RangeError('Source text budget exceeded');
   return value;
 }
+/** The reason of a failed load. State fields hold a failure as a truthy value, but a provider may reject
+ *  with nothing at all. */
+export function sourceFailure(reason: unknown): unknown {
+  return reason || new TypeError('Source request failed without a reason');
+}
 function initialState<T, S>(): SourcePageState<T, S> {
   return Object.freeze({ pageNumber: 1, pageSize: 100, pending: false, result: undefined, error: undefined,
     selectionPending: false, selectionError: undefined });
@@ -380,7 +385,7 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     }).then(value => {
       job.settle(current() ? value : lane.canceled);
     }).catch((error: unknown) => {
-      if (current()) job.fail(error);
+      if (current()) job.fail(sourceFailure(error));
       job.settle(lane.canceled);
     }).finally(() => {
       if (lane.current === job) lane.current = undefined;

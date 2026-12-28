@@ -464,6 +464,81 @@ test('a concurrent public replacement is never written, removed, or rolled back'
   }
 });
 
+test('rollback keeps what somebody else saved in place and restores the other files', async () => {
+  const targets = ['AGENTS.md', 'CONTRIBUTING.md'];
+  for (const saved of [undefined, ...targets]) {
+    const root = await mkdtemp(join(tmpdir(), 'lyra-package-manager-concurrent-save-'));
+    try {
+      await writeFixtureRoot(root);
+      const expected = new Map();
+      for (const target of targets) expected.set(target, await readFile(join(root, target), 'utf8'));
+      let injected = false;
+      let thrown;
+      await synchronizePackageManagerDocsAtRoot(root, {
+        mode: 'write',
+        fileOperations: {
+          open: async (openedPath, flags, ...args) => {
+            const handle = await open(openedPath, flags, ...args);
+            if (openedPath !== join(root, 'CONTRIBUTING.md') || !isWritablePublicOpen(flags)) return handle;
+            return overrideHandle(handle, {
+              write: async (contents, offset, length, position) => {
+                if (injected) return handle.write(contents, offset, length, position);
+                injected = true;
+                // AGENTS.md is complete by now, and this file holds the new text over the old one.
+                await handle.write(contents, offset, 120, position);
+                if (saved) {
+                  expected.set(saved, `${await readFile(join(root, saved), 'utf8')}A sentence saved meanwhile.\n`);
+                  await writeFile(join(root, saved), expected.get(saved));
+                }
+                throw new Error('injected partial write');
+              },
+            });
+          },
+        },
+      }).catch((error) => { thrown = error; });
+      assert.match(thrown?.message ?? '', /injected partial write/u);
+      for (const target of targets) assert.equal(await readFile(join(root, target), 'utf8'), expected.get(target), `${saved}: ${target}`);
+      if (saved) {
+        assert.ok(thrown.message.includes(`rollback preserved concurrent changes at ${saved}`), thrown.message);
+        assert.match(thrown.message, /Manual recovery paths:/u);
+      }
+      assert.equal((await transactionDebris(root)).length, saved ? 1 : 0, 'the original stays available after a conflict');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+});
+
+test('evidence permissions that drift while the handle closes are repaired and reported', {
+  skip: process.platform === 'win32',
+}, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lyra-package-manager-post-close-drift-'));
+  try {
+    await writeFixtureRoot(root);
+    let evidencePath;
+    let thrown;
+    await synchronizePackageManagerDocsAtRoot(root, {
+      mode: 'write',
+      fileOperations: {
+        open: async (openedPath, flags, ...args) => {
+          const handle = await open(openedPath, flags, ...args);
+          if (evidencePath || typeof flags !== 'number' || !String(openedPath).includes('.package-manager-docs-transaction-')) return handle;
+          evidencePath = String(openedPath);
+          return overrideHandle(handle, { close: async () => { await handle.close(); await chmod(evidencePath, 0o777); } });
+        },
+        rm: async (removedPath, options) => {
+          if (removedPath === evidencePath) throw new Error('injected removal failure');
+          return rm(removedPath, options);
+        },
+      },
+    }).catch((error) => { thrown = error; });
+    assert.match(thrown?.message ?? '', /injected removal failure[\s\S]*lost owner-only mode while its handle closed/u);
+    assert.equal((await lstat(evidencePath)).mode & 0o777, 0o700);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('rollback failures surface both the action and the private recovery path', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lyra-package-manager-rollback-visible-'));
   try {

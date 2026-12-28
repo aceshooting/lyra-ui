@@ -22,7 +22,13 @@ pulls this package in. Add it explicitly if your app uses `<lr-flag>`.
 
 ## Usage
 
-You normally never call this directly; `<lr-flag>` resolves it internally. Direct usage:
+To use the package with `<lr-flag>`, import this entry once. It also registers `<lr-flag>`:
+
+```js
+import '@aceshooting/lyra-ui/components/media/flag/flag-peer.js';
+```
+
+Direct usage:
 
 ```js
 import { flagUrl } from '@aceshooting/lyra-flags';

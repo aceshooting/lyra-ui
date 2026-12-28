@@ -29,6 +29,7 @@ test('vendoredFlagsPath maps published subpaths and wildcards and rejects traver
     '.': { types: './index.d.ts', default: './index.js' },
     './standard/bulk': { types: './standard-bulk.d.ts', default: './standard-bulk.js' },
     './compact/bulk': { types: './compact-bulk.d.ts', default: './compact-bulk.js' },
+    './flags/*.js': null,
     './flags/*': './flags/*',
     './obj/*': { default: './obj/*' },
     './multi/*': './multi/*/file-*.js',
@@ -43,6 +44,7 @@ test('vendoredFlagsPath maps published subpaths and wildcards and rejects traver
   for (const invalid of [
     '@aceshooting/lyra-flags/unknown',
     '@aceshooting/lyra-flags/flags/',
+    '@aceshooting/lyra-flags/flags/generated.js',
     '@aceshooting/lyra-flags/flags/../secret.svg',
     '@aceshooting/lyra-flags/bad',
   ]) {

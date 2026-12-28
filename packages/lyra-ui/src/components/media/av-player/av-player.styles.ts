@@ -221,15 +221,13 @@ export const styles: CSSResultGroup = [nativeSelectChevronStyles, css`
     overflow-wrap: anywhere;
     ${interactiveTransition}
   }
-  /* Before ::part(cue-current) below, so the current cue's own background wins the specificity tie
-     on source order even while hovered. A dedicated hook, not the bare shared token, mirroring
+  /* The current cue steps from its own fill further down. A dedicated hook, not the bare shared token, mirroring
      --lr-av-player-cue-current-bg's own indirection immediately below: a consumer can retint just
      this row's hover/press feedback without hijacking --lr-color-brand-quiet library-wide. */
   lr-virtual-list::part(cue):hover {
     background: var(--lr-av-player-cue-hover-bg, var(--lr-color-brand-quiet));
   }
-  /* Ahead of ::part(cue-current) for the same source-order reason: the current cue's own fill still
-     wins over both transient states. Mixes from the SAME hover hook the rule above reads, so a
+  /* Mixes from the SAME hover hook the rule above reads, so a
      retuned hover fill keeps its pressed step instead of snapping back to the brand default under
      the pointer when the hook is set. */
   lr-virtual-list::part(cue):active {
@@ -246,6 +244,12 @@ export const styles: CSSResultGroup = [nativeSelectChevronStyles, css`
   }
   lr-virtual-list::part(cue-current) {
     background: var(--lr-av-player-cue-current-bg, var(--lr-color-brand-quiet));
+  }
+  lr-virtual-list::part(cue-current):hover {
+    background: ${hoverFill('var(--lr-av-player-cue-current-bg, var(--lr-color-brand-quiet))')};
+  }
+  lr-virtual-list::part(cue-current):active {
+    background: ${activeFill('var(--lr-av-player-cue-current-bg, var(--lr-color-brand-quiet))')};
   }
   lr-virtual-list::part(cue-match) {
     outline: var(--lr-border-width-thin) dashed var(--lr-av-player-cue-match-color, var(--lr-color-warning));

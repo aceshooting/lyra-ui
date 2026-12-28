@@ -195,10 +195,13 @@ export const styles = css`
      ::part() rules keep working. */
   @media (forced-colors: active) {
     lr-virtual-list::part(cell-active),
-    lr-virtual-list::part(cell-highlighted),
-    lr-virtual-list::part(cell-highlight-active) {
+    lr-virtual-list::part(cell-highlighted) {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    lr-virtual-list::part(cell-highlight-active) {
+      outline: var(--lr-border-width-thick) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thick));
     }
     lr-virtual-list::part(cell-active) {
       border-inline-start: var(--lr-border-width-thick) solid Highlight;

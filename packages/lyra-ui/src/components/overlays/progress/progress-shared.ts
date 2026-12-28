@@ -14,7 +14,7 @@ import {
   composedAccessibilityText,
   type ComposedAccessibilityTextOptions,
 } from '../../../internal/accessibility-visibility.js';
-import { attributeOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, childNodesOf, flattenedAssignedNodesOf, nodeTypeOf, ownerDocumentOf } from '../../../internal/safe-dom-read.js';
 
 export { progressSafeMax, progressSafeValue, progressPercent, formatProgressPercent } from '../../../internal/progress-value.js';
 
@@ -30,18 +30,17 @@ function primeVisibilityCascade(nodes: readonly Node[]): void {
   let remaining = 256;
   while (stack.length > 0 && remaining > 0) {
     const node = stack.pop();
-    if (!node || node.nodeType !== 1) continue;
+    if (!node || nodeTypeOf(node) !== 1) continue;
     const element = node as Element;
     remaining--;
     try {
-      void element.ownerDocument.defaultView?.getComputedStyle(element).visibility;
+      void ownerDocumentOf(element)?.defaultView?.getComputedStyle(element).visibility;
     } catch {
       // Detached/server realms can lack a style engine; authored state remains authoritative.
     }
-    const assigned = element.localName === 'slot'
-      ? (element as HTMLSlotElement).assignedNodes({ flatten: true })
-      : [];
-    const children = assigned.length > 0 ? assigned : Array.from(element.childNodes);
+    // `null` for an SVG element that is only named `slot`: its children are walked instead.
+    const assigned = flattenedAssignedNodesOf(element);
+    const children = assigned?.length ? assigned : Array.from(childNodesOf(element));
     for (let index = children.length - 1; index >= 0; index--) {
       const child = children[index];
       if (child) stack.push(child);
@@ -71,7 +70,7 @@ export function progressLabelLightNodes(host: Element): Node[] {
   // Lit's server DOM shim hands an element no child list at all.
   const children = (host as { childNodes?: NodeListOf<ChildNode> }).childNodes;
   return Array.from(children ?? []).filter((node) => {
-    if (node.nodeType !== 1) return true;
+    if (nodeTypeOf(node) !== 1) return true;
     const slotName = attributeOf(node, 'slot') ?? '';
     return slotName === '' || slotName === 'label';
   });

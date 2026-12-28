@@ -21,12 +21,13 @@ import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isModifiedLinkClick } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { checkIcon, chevronIcon, spinnerIcon } from '../../../internal/icons.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeDownloadHref, safeLinkHref } from '../../../internal/safe-url.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraSize, LyraVariant } from '../../../internal/variants.js';
 import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
-import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import {
   menuItemOwner,
   submenuPanelController,
@@ -322,7 +323,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  owning `<lr-menu>` owns directly — a nested submenu's radio items already belong to that
    *  submenu's own `<lr-menu>` instead, so they're never in scope regardless of `group`. Meaningless
    *  (ignored) for `type="normal"`/`"checkbox"`. */
-  @property() group?: string;
+  @property({ converter: optionalStringConverter }) group?: string;
 
   /** Shows progress and makes the row interaction-disabled while an action is pending. */
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -339,22 +340,22 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  submenu parent, keep the anchor without its `href`, so no click navigates from them.
    *  An unsafe/unparseable `href` falls back to the plain `<span>`, matching `lr-button`'s
    *  identical fallback. Mirrors `wa-dropdown-item`'s link-item support. */
-  @property({ reflect: true }) href?: string;
+  @property({ reflect: true, converter: optionalStringConverter }) href?: string;
 
   /** Native anchor `target`, used only while `href` resolves to a link. Setting this to `'_blank'`
    *  (or any other target) always contributes `noopener noreferrer` to the rendered anchor's `rel`
    *  — matching `lr-button`'s identical pattern. */
-  @property() target?: string;
+  @property({ converter: optionalStringConverter }) target?: string;
 
   /** Independently settable author relationship tokens for the rendered link (no default).
    *  `opener` is always stripped, and any `target` force-adds the non-removable
    *  `noopener noreferrer` guard — see `target`. */
-  @property() rel?: string;
+  @property({ converter: optionalStringConverter }) rel?: string;
 
   /** Native anchor `download` attribute, used only while `href` resolves to a link. Narrows the
    *  safe-URL allowlist to `safeDownloadHref`'s, which drops `mailto:` — a mail handoff names no
    *  retrievable bytes, so it cannot be a download target. */
-  @property() download?: string;
+  @property({ converter: optionalStringConverter }) download?: string;
 
   /** Resolved `rel` for the rendered anchor: de-duplicated author tokens minus `opener` (in any
    *  letter case), plus the `noopener noreferrer` guard whenever `target` is set. `undefined` when
@@ -957,7 +958,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       // Connect it once the menu is defined, unless the panel was replaced in the meantime.
       this.submenuExpanded = false;
       const generation = this.submenuPanelGeneration;
-      void this.ownerDocument.defaultView?.customElements.whenDefined(tag('menu')).then(() => {
+      void ownRegistry(panel)?.whenDefined(tag('menu')).then(() => {
         if (this.isCurrentSubmenuPanel(panel, generation) && submenuPanelController in panel) {
           this.connectSubmenuPanel(panel);
         }

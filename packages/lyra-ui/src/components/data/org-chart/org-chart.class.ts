@@ -10,14 +10,14 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { SettledAnnouncements } from '../../../internal/settled-announcement.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { bdi } from '../../../internal/bidi.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { chevronIcon, closeIcon, fitIcon, minusIcon, plusIcon, searchIcon } from '../../../internal/icons.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
-import { isRovingTargetAvailable } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, isRovingTargetFocusable } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nestedInteractiveTarget } from '../../../internal/nested-interactive.js';
 import { finiteCount, finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
@@ -111,7 +111,7 @@ const DEFAULT_VIEWPORT_HEIGHT = 480;
  * @event lr-select - Fired when a node card is selected by click or keyboard Enter/Space. Detail: `{ key, node }`.
  * @event lr-toggle - Fired when a branch is expanded or collapsed. Detail: `{ key, expanded, node }`.
  * @event lr-zoom-change - Fired when zoom changes via controls, wheel, keyboard, or zoom methods. Detail: `{ zoom }`.
- * @event lr-search - Fired when the user edits or clears the built-in search input. Detail: `{ query, matchCount }`.
+ * @event lr-search-change - Fired when the user edits or clears the built-in search input. Detail: `{ query, matchCount }`.
  * @csspart base - Outer wrapper container (`frame="card"` or `frame="plain"`).
  * @csspart toolbar - Top bar holding slots, search field, and built-in controls.
  * @csspart search - Wrapper around the search field and clear button.
@@ -351,6 +351,11 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     },
   );
   private readonly viewportObserver = new OwnedResizeObserver(this, () => this.measureViewport(true));
+  /** Heights of the cards whose content needs more than the standard height. */
+  @state() private cardHeights: ReadonlyMap<string, number> = new Map();
+  private readonly cardObserver = new OwnedResizeObserver(this, (entries) => this.measureCards(entries));
+  private readonly observedCards = new Set<HTMLElement>();
+  private observedLayout?: OrgChartLayout | undefined;
 
   private isMounting = true;
   private lastSearchAnnouncement = '';
@@ -400,8 +405,12 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   );
 
   private readonly layoutMemo = createInputMemo(
-    (model: OrgChartModel, collapsed: ReadonlySet<string>, orientation: LyraOrgChartOrientation): OrgChartLayout =>
-      computeOrgChartLayout(model, collapsed, orientation, DEFAULT_LAYOUT_METRICS),
+    (
+      model: OrgChartModel,
+      collapsed: ReadonlySet<string>,
+      orientation: LyraOrgChartOrientation,
+      heights: ReadonlyMap<string, number>,
+    ): OrgChartLayout => computeOrgChartLayout(model, collapsed, orientation, DEFAULT_LAYOUT_METRICS, heights),
   );
 
   constructor() {
@@ -420,7 +429,13 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   /** Whether input normalization omitted malformed, duplicate, cyclic, over-depth, or over-limit nodes. */
   get dataTruncated(): boolean {
-    return this.model.truncated;
+    return this.model.truncated || this.omittedNodes > 0;
+  }
+
+  /** Nodes that the collection limit left out before the model saw them. */
+  private get omittedNodes(): number {
+    const limit = publicCollectionTruncation(this, 'nodes');
+    return limit ? limit.source - limit.retained : 0;
   }
 
   private get safeMaxNodes(): number {
@@ -467,7 +482,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   }
 
   private get layout(): OrgChartLayout {
-    return this.layoutMemo(this.model, this.searchState.effectiveCollapsed, this.orientation);
+    return this.layoutMemo(this.model, this.searchState.effectiveCollapsed, this.orientation, this.cardHeights);
   }
 
   private get effectiveViewportWidth(): number {
@@ -481,12 +496,14 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.viewportEl) this.viewportObserver.observe(this.viewportEl);
+    this.cardObserver.resume();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.endPointerPan();
     this.viewportObserver.disconnect();
+    this.cardObserver.disconnect();
     this.pendingZoomEmit = undefined;
     this.announcedZoom = undefined;
     this.pendingFocusKey = null;
@@ -527,6 +544,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
           }
           this.setCollapsed(next);
         }
+        // The branches closed just now must not hide a node that `focusNode()` waits to focus.
+        if (this.pendingFocusKey) this.expandTo(this.pendingFocusKey);
       }
       this.knownNodeIds = new Set(model.byId.keys());
       if (this.failedAvatars.size > 0) this.failedAvatars = new Set();
@@ -567,6 +586,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       this.viewportObserver.observe(this.viewportEl);
       this.measureViewport(false);
     }
+
+    if (!isServer) this.observeCards();
 
     if (!this.viewPlaced) this.scheduleAfterUpdate(() => this.placeInitialView(), 'initial-view');
 
@@ -634,13 +655,14 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.requestUpdate('collapsedKeys');
   }
 
-  /** Collapses every parent branch in the chart. */
+  /** Collapses every parent branch in the chart, also those that a search holds open. */
   collapseAll(): void {
     const next = new Set<string>();
     for (const entry of this.model.ordered) {
       if (entry.children.length > 0) next.add(entry.id);
     }
     this.collapsedSet = next;
+    this.searchClosed = next;
     this.ensureValidActiveKey();
     this.requestUpdate('collapsedKeys');
   }
@@ -683,7 +705,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   }
 
   /** Fits the entire visible layout inside the viewport and centers it. */
-  fitToView(): void {
+  fit(): void {
     const layout = this.layout;
     if (layout.width <= 0 || layout.height <= 0) return;
     this.viewPlaced = true;
@@ -731,6 +753,48 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (h > 0) this.viewportHeight = h;
     if (notify && changed && this.withMinimap) this.requestUpdate();
     if (notify) this.placeInitialView();
+  }
+
+  /** Watches the cards of a new layout. */
+  private observeCards(): void {
+    if (this.observedLayout === this.layout) return;
+    this.observedLayout = this.layout;
+    const cards = new Set(this.renderRoot.querySelectorAll<HTMLElement>('[role="treeitem"][data-node-id]'));
+    for (const card of this.observedCards) {
+      if (cards.has(card)) continue;
+      this.cardObserver.unobserve(card);
+      this.observedCards.delete(card);
+    }
+    for (const card of cards) {
+      if (this.observedCards.has(card)) continue;
+      this.observedCards.add(card);
+      this.cardObserver.observe(card);
+    }
+  }
+
+  /** Makes room for cards that are taller than the standard height, such as custom content. */
+  private measureCards(entries: readonly ResizeObserverEntry[]): void {
+    const heights = new Map(this.cardHeights);
+    let changed = false;
+    for (const { target } of entries) {
+      const id = (target as HTMLElement).dataset['nodeId'];
+      const height = (target as HTMLElement).offsetHeight;
+      if (!id || height === 0) continue;
+      const measured = height > DEFAULT_LAYOUT_METRICS.cardHeight ? height : undefined;
+      if (heights.get(id) === measured) continue;
+      changed = true;
+      if (measured === undefined) heights.delete(id);
+      else heights.set(id, measured);
+    }
+    if (!changed) return;
+    for (const id of heights.keys()) if (!this.model.byId.has(id)) heights.delete(id);
+    // The first card in view keeps its place while others make room.
+    const anchor = this.viewPlaced ? this.layout.nodes.find((placed) => this.isInView(placed, false)) : undefined;
+    this.cardHeights = heights;
+    const moved = anchor && this.layout.byId.get(anchor.entry.id);
+    if (!moved) return;
+    const zoom = this.safeZoom;
+    this.setPan(this.panX - (moved.x - anchor.x) * zoom, this.panY - (moved.y - anchor.y) * zoom, zoom);
   }
 
   /** Centers the first root across the chart when the first measured view would leave it cut off. */
@@ -791,8 +855,9 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   private isEntryNavigable(id: string): boolean {
     const entry = this.model.byId.get(id);
     if (!entry || entry.disabled) return false;
+    // The record says whether the person is disabled; before a render the card can still show the old state.
     const el = this.cardElement(id);
-    return el ? isRovingTargetAvailable(el, this) : true;
+    return el ? isRovingTargetFocusable(el, this) : true;
   }
 
   private ensureValidActiveKey(): void {
@@ -919,6 +984,28 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     );
   }
 
+  /** Reports branches that changed together, after all of them did: a listener may write `collapsedKeys`. */
+  private emitToggles(ids: Iterable<string>, expanded: boolean): void {
+    for (const id of ids) {
+      const entry = this.model.byId.get(id);
+      if (entry?.children.length) this.emit('lr-toggle', { key: entry.id, expanded, node: entry.node });
+    }
+  }
+
+  private onExpandAllClick = (): void => {
+    const opened = this.collapsedSet;
+    this.expandAll();
+    this.emitToggles(opened, true);
+  };
+
+  private onCollapseAllClick = (): void => {
+    const { effectiveCollapsed } = this.searchState;
+    this.collapseAll();
+    this.emitToggles([...this.collapsedSet].filter((id) => !effectiveCollapsed.has(id)), false);
+    // A listener that stored the branches one at a time must not reopen the matches of a search.
+    this.searchClosed = this.collapsedSet;
+  };
+
   private selectNode(id: string): void {
     const entry = this.model.byId.get(id);
     if (!entry || entry.disabled) return;
@@ -970,12 +1057,12 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const input = event.currentTarget as HTMLInputElement;
     this.query = input.value;
     const matchCount = this.searchState.matches.size;
-    this.emit('lr-search', { query: this.query, matchCount });
+    this.emit('lr-search-change', { query: this.query, matchCount });
   };
 
   private onSearchClear = (): void => {
     this.query = '';
-    this.emit('lr-search', { query: '', matchCount: 0 });
+    this.emit('lr-search-change', { query: '', matchCount: 0 });
     this.renderRoot.querySelector<HTMLInputElement>('[part="search-input"]')?.focus();
   };
 
@@ -1077,13 +1164,10 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
         break;
       case 'expand-siblings': {
         const next = new Set(this.collapsedSet);
-        for (const id of action.ids) {
-          next.delete(id);
-          const entry = this.model.byId.get(id);
-          if (entry) this.emit('lr-toggle', { key: entry.id, expanded: true, node: entry.node });
-        }
+        for (const id of action.ids) next.delete(id);
         this.setCollapsed(next);
         this.requestUpdate('collapsedKeys');
+        this.emitToggles(action.ids, true);
         break;
       }
     }
@@ -1261,7 +1345,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   }
 
   private renderCard(placed: OrgChartPositionedNode): TemplateResult {
-    const { entry, x, y, width, height } = placed;
+    const { entry, x, y, width } = placed;
     const hasChildren = entry.children.length > 0;
     const expanded = hasChildren && !this.searchState.effectiveCollapsed.has(entry.id);
     const selected = this.selectedKey === entry.id;
@@ -1324,7 +1408,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
           'inset-inline-start': `${x}px`,
           'inset-block-start': `${y}px`,
           'inline-size': `${width}px`,
-          'min-block-size': `${height}px`,
+          'min-block-size': `${DEFAULT_LAYOUT_METRICS.cardHeight}px`,
         })}
         @click=${(event: MouseEvent) => this.onCardClick(entry, event)}
         @focus=${() => this.onCardFocus(entry)}
@@ -1425,19 +1509,19 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
                   type="button"
                   aria-label=${this.localize('zoomToFit')}
                   ?disabled=${!hasNodes}
-                  @click=${() => this.fitToView()}
+                  @click=${() => this.fit()}
                 >${fitIcon()}</button>
                 <button
                   part="expand-all"
                   type="button"
                   ?disabled=${!hasNodes}
-                  @click=${() => this.expandAll()}
+                  @click=${this.onExpandAllClick}
                 >${this.localize('orgChartExpandAll')}</button>
                 <button
                   part="collapse-all"
                   type="button"
                   ?disabled=${!hasNodes}
-                  @click=${() => this.collapseAll()}
+                  @click=${this.onCollapseAllClick}
                 >${this.localize('orgChartCollapseAll')}</button>
               </div>`}
           <slot name="end"></slot>
@@ -1497,11 +1581,11 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     return html`
       <div part="base">
         ${this.renderToolbar(hasNodes)}
-        ${model.limitReached
+        ${model.limitReached || this.omittedNodes > 0
           ? html`<p part="limit">
               ${this.localize('orgChartLimit', undefined, {
                 count: this.formatLocaleNumber(model.ordered.length),
-                total: this.formatLocaleNumber(model.sourceCount),
+                total: this.formatLocaleNumber(model.sourceCount + this.omittedNodes),
               })}
             </p>`
           : nothing}

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { basePlugin } from '../scripts/base-transform.mjs';
 import { changed, completePlugin, src, virtual } from '../scripts/complete-transform.mjs';
+import { createPreparationRuntime } from '../scripts/preparation-runtime.mjs';
 import { relativeSourcePath } from '../scripts/transform-utils.mjs';
 import { COMPLETE_TRANSFORM_SOURCE_FILES, upstreamModules } from './pinned-upstream.mjs';
 
@@ -224,7 +225,7 @@ test('transformed style replacement defers metadata updates until commit and avo
   assert.match(mapCode, /if\(prevMeta\)\{this\._styleUrl=nextUrl;this\._localIdeographFontFamily=nextFont;\}\s*this\._commitStyle\(state,\{\.\.\.options,transformStyle:undefined,modularPrepared:true\}\);/u);
   assert.match(mapCode, /if\(diffMeta&&this\.style===targetStyle\)\{admitted=true;this\._styleUrl=diffMeta\.nextUrl;this\._localIdeographFontFamily=diffMeta\.nextFont;\}/u);
   // Style._load skips redundant cloning when prepareReplacement already produced a fresh snapshot.
-  assert.match(styleCode, /if\(!options\.modularPrepared\)nextState=snapshotStyle\(nextState\);/u);
+  assert.match(styleCode, /if\(!options\.modularPrepared&&nextState!==this\._modularSnapshot\)nextState=snapshotStyle\(nextState\);/u);
   const setStateStart = styleCode.indexOf('async setState(');
   const setStateSnippet = styleCode.slice(setStateStart, setStateStart + 600);
   assert.doesNotMatch(setStateSnippet, /nextState = clone\(nextState\);/u);
@@ -326,6 +327,73 @@ test('a style change that stops halfway keeps the address of the style before it
     for (let turn = 0; turn < 8; turn++) await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual([style.stylesheet.name, map._styleUrl], ['start.json', 'start.json'], how);
   }
+});
+
+test('a style whose transform waits for the first style yields to a newer call and to a removal', async () => {
+  const { code } = (await drive()).get('ui/map.ts');
+  const method = (head) => { const start = code.indexOf(head); assert.ok(start > 0, head); return code.slice(start, code.indexOf('\n    }\n', start) + 6); };
+  const heads = ['    setStyle(style: ', '    async _diffStyle(style: ', '    async _updateDiff(style: ', '    _updateStyle(style: ', '    _commitStyle(style: '];
+  const settle = async () => { for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setImmediate(resolve)); };
+  const transformStyle = (_previous, next) => next;
+  for (const [how, shown, url] of [['alone', 'second.json', 'second.json'], ['object', 'object', null], ['newer call', 'third.json', 'first.json'], ['removal', undefined, undefined]]) {
+    const errors = [], waiting = [];
+    let open, shows = 'first.json';
+    const gate = new Promise((resolve) => { open = resolve; });
+    class Style {
+      _loaded = false;
+      once(_name, handler) { waiting.push(handler); }
+      on() {} off() {} setEventedParent() {}
+      serialize() { return {}; }
+      _remove(released) { this.released = released; }
+      loadURL(next) { shows = next; }
+      loadJSON(next) { shows = next.name; }
+      async setState(next) { shows = next.name; return true; }
+    }
+    const Target = new Function('Style', 'getJSON', 'isAbortError', 'warnOnce', 'ErrorEvent', 'ensureError', 'beginPreparation', 'prepareReplacement', 'snapshotStyle', `return ${strip(`(class {${heads.map(method).join('\n')}})`)}`)(
+      Style, async ({ url: from }) => { if (from === 'third.json') await gate; return { data: { name: from, layers: [] } }; },
+      (error) => error.name === 'AbortError', () => {}, class { constructor(error) { this.error = error; } }, (error) => error,
+      () => new AbortController(), async (_style, next, options) => options.transformStyle({}, next), createPreparationRuntime({}).snapshotStyle);
+    const first = new Style();
+    const map = Object.assign(new Target(), { style: first, _styleUrl: 'first.json', _localIdeographFontFamily: 'serif', _update() {},
+      fire: (event) => errors.push(event.error), _requestManager: { transformRequest: async (from) => ({ url: from }) } });
+    const object = { name: 'object', layers: [] };
+    map.setStyle(how === 'object' ? object : 'second.json', { diff: false, transformStyle });
+    object.name = 'changed later';
+    assert.equal(map._styleUrl, 'first.json', `${how}: the first style is still the one that loads`);
+    if (how === 'newer call') map.setStyle('third.json');
+    if (how === 'removal') {
+      map.setStyle(null, { transformStyle });
+      assert.deepEqual([map.style, first.released], [undefined, true], how);
+      continue;
+    }
+    first._loaded = true;
+    for (const handler of waiting) handler();
+    await settle(); open(); await settle();
+    assert.deepEqual([shows, map._styleUrl, errors], [shown, url, []], how);
+  }
+});
+
+test('a style object is read when it is passed, not in the frame that loads it', async () => {
+  const { code } = (await drive()).get('style/style.ts');
+  const start = code.indexOf('    loadJSON(json: ');
+  assert.ok(start > 0);
+  const Style = new Function('snapshotStyle', 'MapStyleDataEvent', 'browser', 'isAbortError', 'ErrorEvent', 'ensureError', `return ${strip(`(class {${code.slice(start, code.indexOf('\n    }\n', start) + 6)}})`)}`)(
+    createPreparationRuntime({}).snapshotStyle, class {}, { frameAsync: () => new Promise((resolve) => setImmediate(resolve)) },
+    (error) => error.name === 'AbortError', class { constructor(error) { this.error = error; } }, (error) => error);
+  const load = async (json) => {
+    const seen = { errors: [] };
+    const style = Object.assign(new Style(), { map: {}, fire(event) { if (event.error) seen.errors.push(event.error); },
+      _setDefinition(definition) { seen.definition = definition; }, async _load(next) { seen.loaded = next; } });
+    style.loadJSON(json);
+    json.name = 'changed'; json.layers?.push({ id: 'late' });
+    for (let turn = 0; turn < 4; turn++) await new Promise((resolve) => setImmediate(resolve));
+    return seen;
+  };
+  const { loaded, definition, errors } = await load({ name: 'first', layers: [] });
+  assert.deepEqual([loaded, definition, errors], [{ name: 'first', layers: [] }, { name: 'first', layers: [] }, []]);
+  const refused = await load(Object.defineProperty({}, 'sources', { enumerable: true, get() { return {}; } }));
+  assert.equal(refused.loaded, undefined);
+  assert.match(refused.errors[0].message, /only data properties/u);
 });
 
 test('a first style that its own transform supersedes is neither validated nor loaded', async () => {

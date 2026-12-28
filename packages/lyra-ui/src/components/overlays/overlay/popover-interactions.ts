@@ -3,10 +3,11 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import { findDeclarativeAction, isDeclarativeActionInert } from '../../../internal/declarative-overlay-action.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
+import { isKeyboardFocusedElement, isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { isActionableElement, isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { finiteDuration } from '../../../internal/numbers.js';
+import { hasAttributeOf, localNameOf, safeNodeType } from '../../../internal/safe-dom-read.js';
 import { isHovered, OverlayDelayTimer } from '../../../internal/overlay-shared.js';
 
 /**
@@ -172,7 +173,7 @@ export class PopoverInteractionController {
   }
 
   isWithinPopoverSurface(target: EventTarget | null): boolean {
-    if (target === null || (target as Node).nodeType !== 1) return false;
+    if (safeNodeType(target) !== 1) return false;
     const element = target as Element;
     if (composedContains(this.host, element)) return true;
     const popup = this.hooks.popupElement();
@@ -337,14 +338,22 @@ export class PopoverInteractionController {
     return this.isWithinPopoverSurface(active);
   }
 
+  /** Whether keyboard focus is already on `trigger`, whose `focusin` was before it became the trigger.
+   *  Focus that a closing popover returns there does not count. */
+  hasKeyboardFocus(trigger: Element): boolean {
+    if (this.suppressTriggerFocusOpen) return false;
+    const active = activeFocusFromHost(this.host);
+    return active !== null && composedContains(trigger, active) && isKeyboardFocusedElement(active);
+  }
+
   private pressedFocusableOutsideTarget(path: readonly EventTarget[]): boolean {
     const doc = this.host.ownerDocument;
     for (const node of path) {
       if (node === doc || node === doc.body || node === doc.documentElement) break;
       if (!isElementNode(node)) continue;
-      if (node.localName === 'label') return true;
+      if (localNameOf(node) === 'label') return true;
       if (
-        (node.hasAttribute('tabindex') || isActionableElement(node)) &&
+        (hasAttributeOf(node, 'tabindex') || isActionableElement(node)) &&
         isComposedFocusAvailable(node)
       ) {
         return true;

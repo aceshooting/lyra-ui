@@ -104,4 +104,30 @@ describe('lr-segmented activation while new items wait for their render', () => 
     expect(el.value).to.equal('c');
     expect((el.shadowRoot!.activeElement as HTMLElement).dataset['value']).to.equal('c');
   });
+
+  it('requests the item on screen when another value was written in the same task', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented .items=${pair} value="a"></lr-segmented>`);
+    const events: string[] = [];
+    el.addEventListener('lr-change-request', (event) => events.push(`${event.detail.previousValue}>${event.detail.value}`));
+    for (const type of ['lr-change', 'lr-activate'] as const) el.addEventListener(type, () => events.push(type));
+    el.value = 'b';
+    el.click();
+    expect(el.value).to.equal('a');
+    expect(events).to.deep.equal(['b>a', 'lr-change', 'lr-activate']);
+    await el.updateComplete;
+    expect(checkedValues(el)).to.deep.equal(['a']);
+  });
+
+  it('does not scroll to a segment whose item was just removed', async () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({ value: `v${index}`, label: `Segment ${index}` }));
+    const el = await fixture<LyraSegmented>(html`<lr-segmented style="inline-size:200px" .items=${many} value="v0"></lr-segmented>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    let scrolls = 0;
+    base.scrollBy = () => { scrolls += 1; };
+    el.scrollToValue('v11');
+    expect(scrolls, 'the last segment is off screen').to.equal(1);
+    el.items = many.slice(0, -1);
+    el.scrollToValue('v11');
+    expect(scrolls).to.equal(1);
+  });
 });

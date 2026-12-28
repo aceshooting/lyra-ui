@@ -8,7 +8,7 @@ with `text`/`circle`/`rect` geometry and opt-in `pulse`/`sheen` effects.
 - `shape: 'text'|'circle'|'rect' = 'text'` (reflected) — the canonical geometry vocabulary;
   exported as `LyraSkeletonShape`.
 - `effect: 'pulse'|'sheen'|'none' = 'none'` (not reflected; the live value is exposed as
-  `data-effect` on `[part="base"]`) — animation is opt-in.
+  `data-effect` on `[part~="base"]`) — animation is opt-in.
 - `width?: string` and `height?: string` — CSS lengths; any other value is ignored
 - `label?: string` — text announced when `announce` is set. Only absence uses the localized
   loading default; every explicit caller value—including `label="Loading…"`—is preserved

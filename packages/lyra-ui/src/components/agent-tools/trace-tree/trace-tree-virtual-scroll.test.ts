@@ -106,6 +106,28 @@ describe('lr-trace-tree virtual scroll and edge cases', () => {
     expect(tree.shadowRoot!.querySelectorAll('.virtual-spacer').length).to.equal(0);
   });
 
+  it('fills a tall viewport before any scroll, and again when the viewport grows', async () => {
+    const scroller = await fixture<HTMLDivElement>(html`<div style="block-size: 1600px; overflow: auto">
+      <style>lr-trace-tree::part(row) { box-sizing: border-box; block-size: 40px; min-block-size: 0; }</style>
+      <lr-trace-tree max-nodes="1200" .spans=${flatSpans(1100)}></lr-trace-tree></div>`);
+    const tree = scroller.querySelector('lr-trace-tree')!;
+    const rows = () => tree.shadowRoot!.querySelectorAll('[part="row"]').length;
+    await waitUntil(() => rows() === 56, 'the first rows do not fill the viewport');
+    scroller.style.blockSize = '2400px';
+    await waitUntil(() => rows() === 76, 'the rows do not fill the larger viewport');
+    scroller.style.blockSize = '240px';
+    await waitUntil(() => rows() === 22, 'rows outside the smaller viewport stay');
+    tree.activeSpanId = 's900';
+    await twoFrames();
+    scroller.style.blockSize = '400px';
+    await waitUntil(() => rows() >= 26, 'the window did not follow the last resize');
+    expect(tree.shadowRoot!.querySelector('[data-id="s900"]') !== null).to.equal(true);
+    tree.remove();
+    scroller.style.blockSize = '800px';
+    await twoFrames();
+    expect(rows()).to.be.lessThan(30);
+  });
+
   it('stays where the reader scrolled while a row that left the window keeps focus', async () => {
     const scroller = await fixture<HTMLDivElement>(html`<div style="block-size: 240px; overflow: auto">
       <lr-trace-tree max-nodes="1200" .spans=${flatSpans(1100)}></lr-trace-tree></div>`);

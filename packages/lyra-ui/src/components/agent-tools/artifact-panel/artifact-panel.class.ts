@@ -17,8 +17,10 @@ import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { styles } from './artifact-panel.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -146,7 +148,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   /** The artifact's title, shown in the header. Optional. Omitting it localizes the default
    *  `artifactPanelLabel` message for the view-toggle group's accessible name (and shows no
    *  visible title); an explicit empty string also renders no visible/accessible label. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** A short kind label (e.g. `document`, `code`), shown as a badge next to `label`. */
   @property({ useDefault: true }) kind = '';
@@ -205,6 +207,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
 
   @state() private hasCodeSlot = false;
 
+  private readonly announcements = new AnnouncementSinkController(this);
   private readonly copyFeedback = new RecordCopyFeedback(this, () => this.copyText, (outcome) => {
     const liveRegion = this.renderRoot.querySelector(tag('live-region')) as LyraLiveRegion | null;
     reportCopyOutcome(
@@ -213,7 +216,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
           if (name === 'lr-copy') this.emit('lr-copy', detail as LyraClipboardWriteSuccess);
           else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
         },
-        announce: (ok) => liveRegion?.announce(this.localize(ok ? 'copied' : 'copyFailed'), { force: true }),
+        announce: (ok) => announceVia(liveRegion, this.announcements, this.localize(ok ? 'copied' : 'copyFailed')),
       },
       outcome,
       () => !this.disabled && this.isConnected && this.copyText === outcome.text && this.copyFeedback.status !== 'rest',
@@ -311,12 +314,13 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
     if (this.disabled || !this.isConnected) return;
     const liveIndex = this.currentIndex;
     if (liveIndex >= 0) {
-      (this.renderRoot.querySelector(tag('live-region')) as LyraLiveRegion | null)?.announce(
+      announceVia(
+        this.renderRoot.querySelector(tag('live-region')) as LyraLiveRegion | null,
+        this.announcements,
         this.localize('artifactPanelVersionPosition', undefined, {
           index: this.formatLocaleNumber(liveIndex + 1),
           count: this.formatLocaleNumber(this.normalizedVersions.length),
         }),
-        { force: true },
       );
     }
     if (hadFocus) {

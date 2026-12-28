@@ -3,6 +3,7 @@ import type { LyraHierarchyQuery, LyraHierarchyRow, LyraHierarchySource, LyraIns
 import { tag } from '../../../internal/prefix.js';
 import type { LyraJsonViewer } from './json-viewer.class.js';
 import '../../lr-json-viewer.js';
+import { withClipboard } from '../../../../test/clipboard.js';
 
 type Source = LyraHierarchySource<LyraInspectionNode, LyraHierarchyQuery>;
 
@@ -146,4 +147,22 @@ it('lr-json-viewer leaves the forward arrow and F2 alone when the page has taken
     expect(press(forward), `${dir} ${forward}`).to.equal(true);
     expect(press('F2'), `${dir} F2`).to.equal(true);
   }
+});
+
+it('shows copy feedback of a row called toolbar on that row only', async () => {
+  const named = { ...row, key: 'toolbar', value: { ...row.value, name: 'toolbar', path: 'toolbar' } };
+  const source: Source = {
+    revision: 1,
+    project: async () => ({ state: 'one', total: 1, rows: { count: 1, keyAt: () => 'toolbar', indexOfKey: () => 0, itemAt: () => named } }),
+    copy: async () => 'text',
+  };
+  await withClipboard({ writeText: async () => {} }, async () => {
+    const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer copyable .treeSource=${source}></lr-json-viewer>`);
+    const button = (scope: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(`${scope} [part="copy-button"]`)!;
+    await waitUntil(() => Boolean(button('[part~="source-row"]')) && Boolean(button('[part="toolbar"]')), 'both buttons mount');
+    const texts = () => ['[part="toolbar"]', '[part~="source-row"]'].map((scope) => button(scope).textContent!.trim());
+    button('[part~="source-row"]').click();
+    await waitUntil(() => texts()[1] === 'Copied!', 'the row reports its copy');
+    expect(texts()).to.deep.equal(['Copy', 'Copied!']);
+  });
 });

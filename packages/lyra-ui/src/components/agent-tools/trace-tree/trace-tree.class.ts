@@ -18,6 +18,7 @@ import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { announceVia } from '../../../internal/live-region-announcement.js';
 import { styles } from './trace-tree.styles.js';
 import {
   normalizeLyraSpanKind,
@@ -32,7 +33,7 @@ import type { HierarchySourceController } from '../../../internal/hierarchy-sour
 import { HierarchySourceHostController, type HierarchySourceRuntime } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { sourceLoadError } from '../source-load-error.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_cost, LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanProjectionLimit, LYRA_DEFAULT_tokensIn, LYRA_DEFAULT_tokensOut, LYRA_DEFAULT_traceTree, LYRA_DEFAULT_traceTreeMetricLabel, LYRA_DEFAULT_traceTreeSpanStatus } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -502,7 +503,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   /** Controlled selection — the matching row carries `aria-current`/`data-active` and scrolls into view. */
   @property({ attribute: 'active-span-id' }) activeSpanId: string | null = null;
   /** Accessible name of the tree when the host has no aria-label. Omission localizes the default. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
   /** Adds tokens-in/tokens-out columns. Counts of 100,000 or more render in compact notation
    *  (`1.2M`); the row's accessible name keeps the exact count. */
   @property({ type: Boolean, attribute: 'with-tokens', reflect: true }) withTokens = false;
@@ -529,6 +530,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   private virtualViewportHeight = VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
   private virtualScrollTarget: HTMLElement | Window | null = null;
   private virtualScrollFrame = 0;
+  private virtualResizeObserver?: ResizeObserver;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -861,27 +863,33 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     return ownerWindow;
   }
 
+  /** Only the number of rows follows the viewport; the first one follows scrolling and navigation. */
+  private readonly measureVirtualViewport = (): void => {
+    const target = this.virtualScrollTarget;
+    if (!target) return;
+    const visible = this.virtualVisibleCount();
+    this.virtualViewportHeight =
+      (isHtmlElement(target) ? target.clientHeight : target.innerHeight) || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
+    if (this.virtualVisibleCount() !== visible) this.requestUpdate('virtualViewportHeight', null);
+  };
+
   private syncVirtualScrollPosition(rowCount: number): void {
     const target = this.virtualScrollTarget;
     if (!target || rowCount <= VIRTUAL_ROW_THRESHOLD) return;
     const ownerWindow = this.ownerDocument.defaultView;
     if (!ownerWindow) return;
     let scrollTop = 0;
-    let viewportHeight = VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
     if (target === this) {
       scrollTop = this.scrollTop;
-      viewportHeight = this.clientHeight || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
     } else if (isHtmlElement(target)) {
       const hostRect = this.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
       scrollTop = Math.max(0, targetRect.top - hostRect.top);
-      viewportHeight = target.clientHeight || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
     } else {
       const hostRect = this.getBoundingClientRect();
       scrollTop = Math.max(0, -hostRect.top);
-      viewportHeight = ownerWindow.innerHeight || VIRTUAL_DEFAULT_VIEWPORT_HEIGHT;
     }
-    this.virtualViewportHeight = viewportHeight;
+    this.measureVirtualViewport();
     const rowHeight = Math.max(1, this.virtualRowHeight);
     const nextStart = Math.max(0, Math.min(rowCount - 1, Math.floor(scrollTop / rowHeight) - VIRTUAL_OVERSCAN));
     if (nextStart !== this.virtualWindowStart) {
@@ -907,6 +915,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (!target) return;
     this.virtualScrollTarget = target;
     target.addEventListener('scroll', this.onVirtualScroll, { passive: true });
+    if (isHtmlElement(target)) {
+      const ResizeObserverCtor = this.ownerDocument.defaultView?.ResizeObserver;
+      this.virtualResizeObserver = ResizeObserverCtor && new ResizeObserverCtor(this.measureVirtualViewport);
+      this.virtualResizeObserver?.observe(target);
+    } else target.addEventListener('resize', this.measureVirtualViewport);
+    void this.updateComplete.then(this.measureVirtualViewport);
   }
 
   private detachVirtualScroll(): void {
@@ -916,6 +930,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     }
     if (this.virtualScrollTarget) {
       this.virtualScrollTarget.removeEventListener('scroll', this.onVirtualScroll);
+      this.virtualScrollTarget.removeEventListener('resize', this.measureVirtualViewport);
+      this.virtualResizeObserver?.disconnect();
+      this.virtualResizeObserver = undefined;
       this.virtualScrollTarget = null;
     }
   }
@@ -1150,7 +1167,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (this.pendingAnnouncement !== null) {
       const text = this.pendingAnnouncement;
       this.pendingAnnouncement = null;
-      this.liveRegion?.announce(text);
+      announceVia(this.liveRegion, this.announcements, text, 'polite', {});
     }
     if (this.limitAnnouncementInitialized && this.renderedProjectionTruncated && !this.previouslyTruncated) {
       this.announcements.announcePolite(this.localize('spanProjectionLimit', undefined, {

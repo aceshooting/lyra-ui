@@ -88,6 +88,33 @@ describe("pointer-driven annotation", () => {
     expect(released).to.deep.equal([12]);
   });
 
+  for (const key of ["Enter", "Escape"]) {
+    it(`leaves a dragged region to the pointer when ${key} is pressed`, async () => {
+      const el = (await fixture(
+        html`<lr-image-viewer src=${PNG_SRC} annotatable></lr-image-viewer>`
+      )) as LyraImageViewer;
+      await stubImageLoad(el);
+      const wrapper = stubWrapperRect(el);
+      const created: number[] = [];
+      el.addEventListener("lr-annotation-create", (event) =>
+        created.push(event.detail.anchor.rect.width)
+      );
+      const at = (type: string, clientX: number, clientY: number) =>
+        wrapper.dispatchEvent(
+          primaryPointerEvent(type, { pointerId: 15, clientX, clientY, bubbles: true })
+        );
+      at("pointerdown", 20, 10);
+      wrapper.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      at("pointermove", 100, 50);
+      at("pointerup", 100, 50);
+      await el.updateComplete;
+      expect(created).to.deep.equal(key === "Enter" ? [40] : []);
+      expect(
+        el.shadowRoot!.querySelectorAll('[part="annotation-box"]').length
+      ).to.equal(0);
+    });
+  }
+
   it("cancels an active pointer draft when annotation is disabled or the source changes", async () => {
     const el = (await fixture(
       html`<lr-image-viewer src=${PNG_SRC} annotatable></lr-image-viewer>`

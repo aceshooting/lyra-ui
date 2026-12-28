@@ -73,6 +73,7 @@ for (const [state, rows] of Object.entries(slotForms)) {
 test('the renamed slot itself is rewritten in every static form, and reported where it is computed or typed', () => {
   const migrate = (file, form) => outcome(file, `<${OPEN}><b ${form}>A</b></${PANEL}>`);
   for (const [file, form, expected] of [
+    ['a.tsx', "slot={on ? 'title' : 'heading'}", "slot={on ? 'heading' : 'heading'}"],
     ['a.tsx', "slot={('title')}", "slot={('heading')}"], ['a.tsx', "slot={'title' as const}", "slot={'heading' as const}"],
     ['a.tsx', "slot={on ? 'title' : 'other'}", "slot={on ? 'heading' : 'other'}"], ['a.tsx', "slot={slot === 'title' ? `title` : 'other'}", "slot={slot === 'title' ? `heading` : 'other'}"],
     ['a.ts', "slot=${'title'}", "slot=${'heading'}"], ['a.vue', ':slot="\'title\'"', ':slot="\'heading\'"'], ['a.html', '[slot]="\'title\'"', '[slot]="\'heading\'"'],

@@ -21,6 +21,12 @@ describe('rich text sanitizer boundaries', () => {
     expect(counted([null, 'script', {}, { element: document.createElement('script') }])).to.equal(1);
   });
 
+  it('consumes the sanitized paste fragment while serializing its markup', () => {
+    const { content } = sanitizeRichTextHtml(DOMPurify, '<p>A <strong>B</strong></p>', options);
+    expect(richTextFragmentHtml(content)).to.equal('<p>A <strong>B</strong></p>');
+    expect(content.childNodes.length).to.equal(0);
+  });
+
   it('treats input that is not text as empty', () => {
     const result = sanitizeRichTextHtml(DOMPurify, null as unknown as string, options);
     expect([richTextFragmentHtml(result.content), result.removed]).to.deep.equal(['', 0]);

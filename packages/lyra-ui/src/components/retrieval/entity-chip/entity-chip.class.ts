@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -89,7 +89,7 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
   @property({ reflect: true, converter: declaredDefaultConverter('') }) type = '';
   /** Resolved display label for `type`; when set, the accessible name speaks it instead of the raw
    *  type id. */
-  @property({ attribute: 'type-label' }) typeLabel?: string;
+  @property({ attribute: 'type-label', converter: optionalStringConverter }) typeLabel?: string;
 
   @state() private popoverOpen = false;
 

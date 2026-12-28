@@ -3,7 +3,7 @@ import '../../lr-animation.js';
 import type { LyraAnimation } from '../../lr-animation.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { setAnimation } from '../../../utilities/animation-registry.js';
-import { resolveCatalogAnimation } from './animation-catalog.js';
+import { LYRA_ANIMATION_NAMES, resolveCatalogAnimation } from './animation-catalog.js';
 
 for (const reduced of [false, true]) {
   it(`creates one initial playing animation and start lifecycle (reduced motion ${reduced})`, async () => {
@@ -330,11 +330,85 @@ describe('lr-animation remediation', () => {
   });
 });
 
-it('gives every corner rotation its own movement and turn', () => {
-  for (const [prefix, offscreen] of [['rotateIn', 0], ['rotateOut', 1]] as const) {
-    const transforms = ['', 'DownLeft', 'DownRight', 'UpLeft', 'UpRight']
-      .map(corner => String(resolveCatalogAnimation(`${prefix}${corner}`)![offscreen]!['transform']));
-    expect(new Set(transforms).size, prefix).to.equal(5);
-    expect(transforms.map(transform => transform.includes('rotate(-45deg)')), prefix).to.deep.equal([false, true, false, true, false]);
+describe('directional catalog names', () => {
+  /** The sign of a movement on both axes, read from its `translate()`. */
+  const signs = (transform: unknown): number[] =>
+    /^translate\((.*?), (.*?)\)(?= |$)/.exec(String(transform))!.slice(1).map((part) =>
+      part === '0' ? 0 : Math.sign(Number(/-?\d+/.exec(part)![0])));
+  // Where the name points. An entry named up or down starts on the other side of it.
+  const points: Record<string, readonly [number, number]> = {
+    Up: [0, -1], Down: [0, 1], Left: [-1, 0], Right: [1, 0],
+    TopLeft: [-1, -1], TopRight: [1, -1], BottomLeft: [-1, 1], BottomRight: [1, 1],
+  };
+  const pattern = /^(fade|slide|zoom|back|bounce)(In|Out)(Up|Down|Left|Right|(?:Top|Bottom)(?:Left|Right))(?:Big)?$/;
+
+  it('move an exit towards its name and an entry from where it comes', () => {
+    const names = LYRA_ANIMATION_NAMES.filter((name) => pattern.test(name));
+    expect(names.length).to.equal(56);
+    for (const name of names) {
+      const [, , way, direction] = pattern.exec(name)!;
+      const [x, y] = points[direction!]!;
+      const frames = resolveCatalogAnimation(name)!;
+      const vertical = direction === 'Up' || direction === 'Down';
+      expect(signs((way === 'In' ? frames[0] : frames.at(-1))!['transform']), name)
+        .to.deep.equal(way === 'In' && vertical ? [x, -y] : [x, y]);
+    }
+  });
+
+  it('turn a corner around the bottom corner they name', () => {
+    for (const [corner, entry, exit] of [
+      ['DownLeft', -45, 45], ['DownRight', 45, -45], ['UpLeft', 45, -45], ['UpRight', -45, 45],
+    ] as const) {
+      for (const [name, frame, angle] of [[`rotateIn${corner}`, 0, entry], [`rotateOut${corner}`, 1, exit]] as const) {
+        const frames = resolveCatalogAnimation(name)!;
+        expect(frames[frame]!['transform'], name).to.equal(`rotate(${angle}deg)`);
+        expect(frames.map((keyframe) => keyframe['transformOrigin']), name)
+          .to.deep.equal(Array(2).fill(corner.endsWith('Left') ? 'left bottom' : 'right bottom'));
+      }
+    }
+  });
+});
+
+it('animates a form whose fields are named like DOM members, and accepts it as the visibility root', async () => {
+  await setReducedMotion('no-preference');
+  const form = document.createElement('form');
+  form.innerHTML = ['getAttribute', 'animate', 'ownerDocument', 'nodeType', 'localName'].map((name) => `<input name="${name}">`).join('');
+  const el = document.createElement('lr-animation');
+  Object.assign(el, { name: 'fade-in', play: true, duration: 10000, root: form });
+  el.append(form);
+  let starts = 0;
+  el.addEventListener('lr-start', () => { starts += 1; });
+  const original = window.IntersectionObserver;
+  const roots: unknown[] = [];
+  window.IntersectionObserver = class extends original {
+    constructor(callback: IntersectionObserverCallback, init?: IntersectionObserverInit) {
+      super(callback, init);
+      roots.push(init?.root);
+    }
+  };
+  try {
+    (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+    await el.updateComplete;
+    await waitUntil(() => starts === 1, 'lr-start never fired');
+    expect(Element.prototype.getAnimations.call(form).length).to.equal(1);
+    el.playOnVisible = true;
+    await el.updateComplete;
+    await waitUntil(() => roots.length > 0, 'no observer');
+    expect(roots.every((root) => root === form)).to.equal(true);
+  } finally {
+    window.IntersectionObserver = original;
+  }
+});
+
+it('plays once for a negative iterations value and keeps zero and Infinity', async () => {
+  await setReducedMotion('no-preference');
+  const el = await fixture<LyraAnimation>(html`<lr-animation name="fade-in" play duration="10000"><div>x</div></lr-animation>`);
+  for (const [authored, used] of [[-1, 1], [-Infinity, 1], [0, 0], [Infinity, Infinity]] as const) {
+    el.iterations = authored;
+    await el.updateComplete;
+    const target = el.querySelector('div')!;
+    const [animation] = target.getAnimations();
+    // A finished animation of zero iterations is no longer listed.
+    expect(animation?.effect?.getTiming().iterations ?? 0, String(authored)).to.equal(used);
   }
 });

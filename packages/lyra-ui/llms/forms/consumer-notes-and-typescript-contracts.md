@@ -211,6 +211,7 @@ These named interfaces and helper signatures are available to typed integrations
     headerRow?: boolean | undefined;
     operation?: LyraRichTextTableOperation | undefined;
   }`
+  This module exports it as `LyraRichTextFormatOptions`; the package root exports it under its own name.
 
 - **`components-forms-period-picker-period-picker-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/forms/period-picker/period-picker.class.js`.

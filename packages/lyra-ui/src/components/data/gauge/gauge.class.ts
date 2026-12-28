@@ -20,7 +20,7 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 // Through the progress bar's class module, so the gauge's declarations keep its published tag-map entry.
 import type { LyraProgressVariant } from '../../overlays/progress/progress-bar.class.js';
 import { styles } from './gauge.styles.js';
-import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -224,7 +224,7 @@ export class LyraGauge extends LyraElement {
   @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Displayed/announced value text, e.g. `'72°F'` for a raw `value` of `72`.
    * An empty string is treated the same as unset and falls back to the numeric `value`. */
-  @property({ attribute: 'value-text' }) valueText?: string;
+  @property({ attribute: 'value-text', converter: optionalStringConverter }) valueText?: string;
   /** Hatches the filled stroke and announces that the reading is uncertain. */
   @property({ type: Boolean, reflect: true }) uncertain = false;
   /** Omits the decorative `part="value"` caption. The accessible value -- `aria-valuenow`/
@@ -549,8 +549,10 @@ export class LyraGauge extends LyraElement {
       return;
     }
     if (name !== 'role' || oldValue === value || this.#syncingGeneratedRole) return;
-    // A server-rendered meter/img role is this component's own output, not the author's.
-    if (!this.hasUpdated && this.shadowRoot && (value === 'meter' || value === 'img')) return;
+    // Upgrade can deliver the server role before connection. A client root created by
+    // connectedCallback, however, says nothing about who wrote the role.
+    if (!this.hasUpdated && this.hydratingServerShadow !== false && this.shadowRoot &&
+        (value === 'meter' || value === 'img')) return;
     this.#authorRole = value;
     this.requestUpdate();
   }
@@ -765,10 +767,14 @@ export class LyraGauge extends LyraElement {
     return svg`<defs>
       <pattern id="gauge-uncertain-pattern" width=${size} height=${size}
         patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect class="uncertain-background" width=${size} height=${size}></rect>
         <path class="uncertain-stripe" d=${`M 0 ${size / 2} H ${size}`}></path>
       </pattern>
     </defs>`;
+  }
+
+  /** The filled stroke, with the same stroke in stripes over it while the reading is uncertain. */
+  #hatched(stroke: (hatch: boolean) => TemplateResult): readonly TemplateResult[] {
+    return this.uncertain ? [stroke(false), stroke(true)] : [stroke(false)];
   }
 
   /** The label as last measured, or bounded to `limit` characters until it is. */
@@ -787,7 +793,7 @@ export class LyraGauge extends LyraElement {
    *  differ only in their track/fill geometry. */
   private renderRoundGauge(
     track: TemplateResult,
-    fill: (dashLength: number) => TemplateResult,
+    fill: (dashLength: number, hatch: boolean) => TemplateResult,
     dashLength: number,
   ): TemplateResult {
     const fullText = this.#displayText;
@@ -803,7 +809,7 @@ export class LyraGauge extends LyraElement {
       ${tooltip ? nativeSvgTitle(tooltip) : nothing}
       ${this.renderUncertainPattern()}
       ${track}
-      ${fill(dashLength * (1 - this.#ratio))}
+      ${this.#hatched((hatch) => fill(dashLength * (1 - this.#ratio), hatch))}
       ${normalizeLabel(this.label)
         ? svg`<text
             part="label"
@@ -839,8 +845,9 @@ export class LyraGauge extends LyraElement {
     // path" technique, which transitions smoothly via plain CSS.
     return this.renderRoundGauge(
       svg`<path part="track" stroke-width=${STROKE} d=${RADIAL_ARC_D}></path>`,
-      (dashoffset) => svg`<path
-        part="fill"
+      (dashoffset, hatch) => svg`<path
+        part=${hatch ? nothing : 'fill'}
+        class=${hatch ? 'uncertain-hatch' : nothing}
         stroke-width=${STROKE}
         d=${RADIAL_ARC_D}
         stroke-dasharray=${RADIAL_ARC_LENGTH}
@@ -876,8 +883,9 @@ export class LyraGauge extends LyraElement {
         class=${hasMarks ? 'track-with-marks' : nothing}>
         ${this.renderUncertainPattern()}
         <line part="track" x1=${startX} y1=${LINEAR_BAR_Y} x2=${endX} y2=${LINEAR_BAR_Y} stroke-width=${LINEAR_STROKE}></line>
-        <line
-          part="fill"
+        ${this.#hatched((hatch) => svg`<line
+          part=${hatch ? nothing : 'fill'}
+          class=${hatch ? 'uncertain-hatch' : nothing}
           x1=${startX}
           y1=${LINEAR_BAR_Y}
           x2=${endX}
@@ -885,7 +893,7 @@ export class LyraGauge extends LyraElement {
           stroke-width=${LINEAR_STROKE}
           stroke-dasharray=${LINEAR_LENGTH}
           stroke-dashoffset=${dashoffset}
-        ></line>
+        ></line>`)}
         ${hasMarks ? this.renderLinearMarks(startX, endX) : nothing}
       </svg>
       ${normalizeLabel(this.label)
@@ -929,8 +937,9 @@ export class LyraGauge extends LyraElement {
   private renderRing(): TemplateResult {
     return this.renderRoundGauge(
       svg`<circle part="track" cx=${CENTER} cy=${CENTER} r=${RADIUS} stroke-width=${STROKE}></circle>`,
-      (dashoffset) => svg`<circle
-        part="fill"
+      (dashoffset, hatch) => svg`<circle
+        part=${hatch ? nothing : 'fill'}
+        class=${hatch ? 'uncertain-hatch' : nothing}
         cx=${CENTER}
         cy=${CENTER}
         r=${RADIUS}

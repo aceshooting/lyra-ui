@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -34,8 +34,10 @@ export interface LyraTileMapRegion {
   readonly label?: string;
 }
 
-/** @deprecated Use {@link LyraTileMapRegion}. */
-export type TileMapRegion = LyraTileMapRegion;
+export type {
+  /** @deprecated Use {@link LyraTileMapRegion}. */
+  LyraTileMapRegion as TileMapRegion,
+};
 
 const CODE = /^[A-Z0-9][A-Z0-9-]{0,11}$/u;
 const LIMIT = 256;
@@ -182,7 +184,7 @@ export class LyraTileMap extends LyraElement {
   @property({ converter: declaredDefaultConverter('') }) label = '';
   /** Heading for the formatted values in the legend and table. Omitted or whitespace-only, the
    *  localized heading is used; an explicit empty string shows no heading. */
-  @property({ attribute: 'value-label' }) valueLabel?: string;
+  @property({ attribute: 'value-label', converter: optionalStringConverter }) valueLabel?: string;
   /** Display the ranked table visually, or start it expanded when `dataTableToggle` is set. It remains accessible when unset. */
   @property({ type: Boolean, attribute: 'with-data-table', reflect: true }) withDataTable = false;
   /** Renders a disclosure button to show or hide the ranked data table. Forced colors always show the

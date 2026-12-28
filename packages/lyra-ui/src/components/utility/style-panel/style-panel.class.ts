@@ -3,7 +3,7 @@ import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { activeFocusFromHost, captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
@@ -486,7 +486,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   /** Accessible name of the group. Omitted, it is the localized "Appearance". A non-blank host
    *  `aria-label` takes precedence. */
-  @property() label?: string;
+  @property({ converter: optionalStringConverter }) label?: string;
 
   /** Hides the reset button. */
   @property({ type: Boolean, attribute: 'without-reset', reflect: true }) withoutReset = false;
@@ -518,6 +518,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const style = (event as CustomEvent<LyraStyleChangeDetail>).detail?.style;
     if (!style) return;
     if (isForeignStyleDocument(this.ownerDocument)) rememberOwnerDocumentStyle(this.ownerDocument, style);
+    this.countWrites((event as CustomEvent<LyraStyleChangeDetail>).detail.changed);
     this.current = style;
   };
 
@@ -575,6 +576,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    // A pick that is loading or failed belongs to the document it was made in.
+    this.discardFailed();
     if (this.isConnected) {
       this.bindOwnerStyleListeners();
       this.current = this.readCurrentStyle();
@@ -642,13 +645,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
     const target = this.firstControl();
-    const undefinedCustomElement = Boolean(
-      target &&
-      target.localName.includes('-') &&
-      !this.ownerDocument.defaultView?.customElements.get(target.localName),
-    );
-    if (target && !undefinedCustomElement) target.focus(options);
-    else if (this.isUpdatePending || undefinedCustomElement) {
+    const waitsForDefinition = target?.matches(':defined') === false;
+    if (target && !waitsForDefinition) target.focus(options);
+    else if (this.isUpdatePending || waitsForDefinition) {
       // Focus that moves elsewhere, or a disconnect, before the pending render or lazy upgrade
       // settles is a newer intent.
       const mayFocus = captureFocusContinuity(this);
@@ -740,8 +739,16 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   /** Per failure axis, the generation of its newest pick; a rejection from an older one is stale. */
   private readonly pickGenerations = new Map<LyraStylePanelFailureAxis, number>();
 
+  /** Per style field, how often it was written or picked, so a retried reset can spare newer choices. */
+  private readonly fieldWrites = new Map<string, number>();
+
+  private countWrites(fields: Iterable<string>): void {
+    for (const field of fields) this.fieldWrites.set(field, (this.fieldWrites.get(field) ?? 0) + 1);
+  }
+
   /** Starts a pick of `axes` and returns a check that it is still the newest pick of `axis`. */
   private startPick(axes: readonly string[]): (axis: LyraStylePanelFailureAxis) => boolean {
+    this.countWrites(axes);
     const started = new Map<LyraStylePanelFailureAxis, number>();
     for (const axis of axes) {
       if (!isFailureAxis(axis)) continue;
@@ -772,10 +779,14 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
    */
   private select(selection: Parameters<typeof selectLyraStyleChange>[0]): void {
     if (this.disabled) return;
-    const axes = ('choices' in selection ? Object.keys(selection.choices) : selection.fields).filter(isFailureAxis);
-    const newest = this.startPick(axes);
+    const fields = 'choices' in selection ? Object.keys(selection.choices) : selection.fields;
+    const axes = fields.filter(isFailureAxis);
+    const newest = this.startPick(fields);
+    const writes = new Map(this.fieldWrites);
     this.forgetFailures(axes);
+    const startDocument = this.ownerDocument;
     const finish = (detail: LyraStyleChangeDetail | null): void => {
+      if (this.ownerDocument !== startDocument) return;
       if (detail) this.current = detail.style;
       if (detail?.changed.length && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
@@ -789,7 +800,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         const axis = isFailureAxis(named) ? named : axes[0];
         const picked = 'choices' in selection && axis ? (selection.choices as Record<string, unknown>)[axis] : undefined;
         if (axis && newest(axis)) {
-          this.reportFailure(axis, typeof picked === 'string' ? picked : '', error, () => this.select(selection));
+          this.reportFailure(axis, typeof picked === 'string' ? picked : '', error, () => this.select('choices' in selection
+            ? selection
+            // A field chosen since the failed reset keeps its newer value.
+            : { fields: selection.fields.filter(field => field === axis || writes.get(field) === this.fieldWrites.get(field)) }));
         }
         finish(null);
       });
@@ -856,7 +870,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   private selectLook(value: string): void {
     if (this.disabled) return;
+    const startDocument = this.ownerDocument;
     const notify = (detail: LyraStyleChangeDetail | null) => {
+      if (this.ownerDocument !== startDocument) return;
       if (detail && this.isConnected) this.emit('lr-change', detail);
       else this.requestUpdate();
     };

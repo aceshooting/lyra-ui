@@ -266,6 +266,36 @@ export class Graph2dScene {
     });
   }
 
+  /** Seeded and reduced-motion layouts settle at once instead of animating. */
+  #settlesAtOnce(): boolean {
+    return this.core.safeSeed != null || prefersReducedMotion(this.host);
+  }
+
+  #settle(simulation: D3Simulation<SimNode, SimLink>): void {
+    simulation.stop();
+    // A node drag holds the heat up, and then the simulation would never cool.
+    simulation.alphaTarget(0);
+    while (simulation.alpha() > simulation.alphaMin()) simulation.tick();
+  }
+
+  /** Finishes a layout that stopped halfway, so nothing waits for ticks that never come. */
+  settleSimulation(): void {
+    this.stopLargeForceLoop();
+    if (!this.simulation) return;
+    const unsettled = this.simulation.alpha() > this.simulation.alphaMin();
+    this.#settle(this.simulation);
+    if (unsettled) this.options.onTick();
+  }
+
+  /** Lays the graph out again from its current positions after a force changed. */
+  reheatSimulation(alpha: number): void {
+    if (!this.simulation) return;
+    this.simulation.alpha(alpha);
+    if (this.#settlesAtOnce()) this.settleSimulation();
+    else if (this.options.nodes().length >= LARGE_FORCE_NODE_THRESHOLD) this.resumeLargeForceLoop();
+    else this.simulation.restart();
+  }
+
   releaseDetachedState(): void {
     this.stopLargeForceLoop();
     this.#hoverPauseUntil = 0;
@@ -321,7 +351,8 @@ export class Graph2dScene {
     const prevById = new Map(this.options.nodes().map((n) => [n.id, n]));
     const nodes: SimNode[] = visible.map((n) => {
       const prev = prevById.get(n.id);
-      if (prev) return { ...prev, ...n };
+      // Only the layout state carries over; a field the new record leaves out is gone.
+      if (prev) return { x: prev.x, y: prev.y, vx: prev.vx, vy: prev.vy, fx: prev.fx, fy: prev.fy, ...n };
       const remembered = this.core.lastPositionById.get(n.id);
       return remembered ? { ...n, x: remembered.x, y: remembered.y } : { ...n };
     });
@@ -418,7 +449,7 @@ export class Graph2dScene {
     this.simulation = simulation;
     if (!this.viewport.visible || isLargeForce) simulation.stop();
 
-    if (prefersReducedMotion(this.host) || this.core.safeSeed != null) {
+    if (this.#settlesAtOnce()) {
       const pinnedForSettle = new Set<string>();
       for (const n of nodes) {
         const hadKnownPosition =
@@ -435,8 +466,7 @@ export class Graph2dScene {
           pinnedForSettle.add(n.id);
         }
       }
-      simulation.stop();
-      while (simulation.alpha() > simulation.alphaMin()) simulation.tick();
+      this.#settle(simulation);
       for (const n of nodes) {
         if (pinnedForSettle.has(n.id)) {
           n.fx = null;

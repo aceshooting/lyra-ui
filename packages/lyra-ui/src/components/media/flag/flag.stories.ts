@@ -17,8 +17,8 @@ export const Gallery: Story = {
     <div style="display:flex; gap:1rem; align-items:center;">
       <lr-flag country="fr" label="France" style="height: 1.5rem"></lr-flag>
       <lr-flag language="en" label="English" style="height: 1.5rem"></lr-flag>
-      <lr-flag language="de" label="German" shape="circle" style="height: 1.5rem"></lr-flag>
-      <lr-flag country="jp" label="Japan" shape="circle" style="height: 1.5rem"></lr-flag>
+      <lr-flag language="de" label="German" shape="circle" style="--lr-flag-size: 1.5rem"></lr-flag>
+      <lr-flag country="jp" label="Japan" shape="circle" style="--lr-flag-size: 1.5rem"></lr-flag>
     </div>
   `,
 };
@@ -31,7 +31,7 @@ export const ThemeableFraming: Story = {
         aria-label="French flag in a wide frame"
         style="height: 3rem; --lr-flag-aspect-ratio: 2 / 1; --lr-flag-object-fit: contain;"
       ></lr-flag>
-      <lr-flag country="jp" aria-label="Japanese flag in a circular frame" shape="circle" style="height: 3rem;"></lr-flag>
+      <lr-flag country="jp" aria-label="Japanese flag in a circular frame" shape="circle" style="--lr-flag-size: 3rem;"></lr-flag>
     </div>
   `,
 };
