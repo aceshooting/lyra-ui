@@ -13,7 +13,7 @@ async function populated(): Promise<LyraSpreadsheetViewer> {
   const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer style="width:400px" max-height="240px"></lr-spreadsheet-viewer>`);
   const fields = Array.from({ length: 100 }, (_, col) => `Column ${col}`);
   const rows = Array.from({ length: 1000 }, (_, row) => fields.map((_, col) => `CELL ${row} ${col}`));
-  (el as unknown as ViewerSeam).fetchState = { kind: 'loaded', sheets: [{ name: 'Data', rows, body: rows.slice(1), columns: fields.length }] };
+  (el as unknown as ViewerSeam).fetchState = { kind: 'loaded', sheets: [{ name: 'Data', rows, body: rows.slice(1), columns: fields.length, startRow: 0, startCol: 0 }] };
   await el.updateComplete;
   await (el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
   return el;

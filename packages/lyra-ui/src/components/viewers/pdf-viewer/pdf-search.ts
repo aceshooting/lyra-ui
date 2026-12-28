@@ -414,7 +414,20 @@ export class PdfSearch {
     if (!(await this.pages.showPage(match.page)) || !current()) return;
     // Avoid painting an empty layer before its content arrives.
     await this.pages.ready.get(match.page);
-    if (current()) this.#repaintMountedSearchPages(match.page);
+    if (!current()) return;
+    this.#repaintMountedSearchPages(match.page);
+    const active = (): DOMRect | undefined =>
+      this.pages.layers.get(match.page)?.querySelector('mark[part~="search-match-active"]')?.getClientRects()[0];
+    if (!active()) return;
+    await this.pages.heightsSettled();
+    if (!current() || !request.current) return;
+    const viewport = virtualListScrollContainer(this.host);
+    const rect = active();
+    if (!viewport || !rect) return;
+    const box = viewport.getBoundingClientRect();
+    if (rect.top < box.top || rect.bottom > box.bottom) this.#centerAt(rect.top, rect.height / 2, viewport);
+    // Replaces a smooth scroll to an earlier match, which would carry this one out of view.
+    else viewport.scrollTo({ top: viewport.scrollTop, behavior: motionScrollBehavior(this.host) });
   }
 
   /** Repaints every mounted page around the active match: the previous active mark may sit on

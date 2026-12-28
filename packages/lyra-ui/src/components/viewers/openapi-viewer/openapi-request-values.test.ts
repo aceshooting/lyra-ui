@@ -62,4 +62,23 @@ describe('OpenAPI request starting values', () => {
     const sent = [...(data as FormData).entries()].map(([name, value]) => [name, typeof value === 'string' ? value : value.name]);
     expect(sent).to.deep.equal([['note', '  '], ['file', 'empty.bin']]);
   });
+
+  it('sends the chosen option as it is, longer than the body limit or blank', () => {
+    const choices = ['production-eu-01', 'production-eu-01-test', ',', '\t'];
+    const detail: ResolvedOperationDetail = { description: '', security: undefined, parameters: [], requestBodyRequired: false,
+      responses: [], authoredSamples: [], truncations: [], requestBody: {} as ResolvedOperationDetail['requestBody'] };
+    for (const type of ['multipart/form-data', 'application/x-www-form-urlencoded']) {
+      const body = media(type, { properties: { environment: { type: 'string', enum: choices, default: choices[1] }, note: { type: 'string' } } });
+      expect(bodyFields(body, 16)[0]!.initial).to.equal(choices[1]);
+      for (const choice of choices) {
+        const form = new FormData();
+        form.append('b0', choice);
+        form.append('b1', 'x'.repeat(20));
+        const request = buildRequest(form, { method: 'POST', path: '/', operationId: 'x', detail, media: body, maxBodyLength: 16,
+          signal: new AbortController().signal }, window);
+        const sent = request.data instanceof FormData ? request.data : new URLSearchParams(request.body);
+        expect([sent.get('environment'), sent.get('note')], type).to.deep.equal([choice, 'x'.repeat(16)]);
+      }
+    }
+  });
 });

@@ -109,7 +109,8 @@ interface DragState {
   size: number;
   /** Visual pixels per layout pixel along the drag axis when the gesture started. */
   scale: number;
-  acceptedResize: boolean;
+  /** The position of the last accepted move, while it is the one to settle. */
+  accepted?: LyraSplitPanelRepositionDetail | undefined;
 }
 
 interface DividerSourceSnapshot {
@@ -906,7 +907,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     // neither stored nor reported as the settled resize.
     const stands = nearlyEqual(this.position, accepted.position) &&
       nearlyEqual(this.positionInPixels, accepted.positionInPixels);
-    if (!stands && this.drag) this.drag.acceptedResize = false;
+    if (!stands && this.drag) this.drag.accepted = undefined;
     return stands;
   }
 
@@ -1164,7 +1165,6 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       primary: this.primary,
       size: this.availableSize,
       scale: this.axisScale,
-      acceptedResize: false,
     };
     this.dividerElement?.setAttribute('data-dragging', '');
   }
@@ -1190,13 +1190,18 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       drag.rtl,
     ) / drag.scale;
     if (this.primary === 'end') delta *= -1;
-    if (this.requestReposition(drag.startPrimaryPixels + delta, true, drag.bounds)) drag.acceptedResize = true;
+    if (this.requestReposition(drag.startPrimaryPixels + delta, true, drag.bounds)) {
+      drag.accepted = { position: this.position, positionInPixels: this.positionInPixels };
+    }
   };
 
   private readonly onPointerEnd = (event: PointerEvent): void => {
     const drag = this.drag!;
     const bounds = this.constraintBounds();
-    const shouldSettle = event.type === 'pointerup' && drag.acceptedResize && !this.disabled &&
+    const shouldSettle = event.type === 'pointerup' && !this.disabled && drag.accepted !== undefined &&
+      // The application can also move the divider while it refuses a step.
+      nearlyEqual(this.position, drag.accepted.position) &&
+      nearlyEqual(this.positionInPixels, drag.accepted.positionInPixels) &&
       this.effectiveOrientation === drag.orientation && this.primary === drag.primary &&
       isRtl(this) === drag.rtl &&
       nearlyEqual(this.availableSize, drag.size) &&

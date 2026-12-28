@@ -143,7 +143,7 @@ function bodyField(name: string, value: unknown, required: boolean, example: unk
   const text = file ? '' : kind === 'json' && source !== undefined ? jsonText(source) : valueText(source);
   return {
     name, required, kind, choices,
-    initial: text.length <= limit && (kind !== 'choice' || choices.includes(text)) ? text : '',
+    initial: (kind === 'choice' ? choices.includes(text) : text.length <= limit) ? text : '',
     mediaType: stringField(encoding['contentType'])
       || (file ? stringField((kind === 'files' ? items : schema)['contentMediaType']) : ''),
   };
@@ -265,9 +265,10 @@ export function buildRequest(form: FormData, source: RequestSource, view: Realm)
         }
         return;
       }
-      const value = text('b' + index, maxBodyLength);
-      // An empty optional field is left out rather than sent as an empty value.
-      if (value.trim() || (value && field.kind === 'text')) appendField(target, field, value, view);
+      // The limit is for typed text; a choice cut to it could be another choice.
+      const value = text('b' + index, field.kind === 'choice' ? MAX_PARAMETER_LENGTH : maxBodyLength);
+      // An empty optional field is left out rather than sent as an empty value. Blanks are empty only as JSON.
+      if (field.kind === 'json' ? value.trim() : value) appendField(target, field, value, view);
     });
     if (target instanceof view.FormData) data = target;
     else body = target.toString();

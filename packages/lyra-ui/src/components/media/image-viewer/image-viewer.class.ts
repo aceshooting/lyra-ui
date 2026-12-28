@@ -604,11 +604,22 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
 
   private revealGeneration = 0;
 
+  /** Whether a region of `page` lies on the shown page. Only a multi-page file tells pages apart: any
+   *  other image can itself be the page that a citation names. */
+  private isShownPage(page: number | undefined): boolean {
+    return page == null || this.tiffPageCount < 2 || page === this.tiffPageIndex + 1;
+  }
+
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     if (anchor.kind !== 'region' || !this.hasOperableContent) return false;
     const rect = normalizeImageRegionRect(anchor.rect);
     if (!rect) return false;
     const generation = ++this.revealGeneration;
+    if (!this.isShownPage(anchor.page)) {
+      // The anchor is tried again once the image of its page has loaded.
+      await this.selectTiffPage(anchor.page! - 1);
+      return false;
+    }
     const ownerDocument = this.ownerDocument;
     const source = this.src;
     this.revealTarget = rect;
@@ -740,7 +751,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
 
   private async selectTiffPage(nextIndex: number): Promise<void> {
     const doc = this.tiffDocument;
-    if (!doc || nextIndex < 0 || nextIndex >= doc.pages.length || nextIndex === this.tiffPageIndex) return;
+    if (!doc || !Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= doc.pages.length || nextIndex === this.tiffPageIndex) return;
     const generation = ++this.tiffGeneration;
     const view = this.ownerDocument.defaultView;
     const isStale = (): boolean => generation !== this.tiffGeneration || !this.isConnected || this.tiffDocument !== doc;
@@ -788,10 +799,12 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   }
 
   private previousTiffPage = (): void => {
+    this.yieldAnchor();
     void this.selectTiffPage(this.tiffPageIndex - 1);
   };
 
   private nextTiffPage = (): void => {
+    this.yieldAnchor();
     void this.selectTiffPage(this.tiffPageIndex + 1);
   };
 
@@ -1011,7 +1024,9 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   private commitDraft(draft: AnnotationDraft): void {
     const rect: LyraImageRegionRect = { x: draft.x, y: draft.y, width: draft.width, height: draft.height };
     this.draft = null;
-    this.emit('lr-annotation-create', { anchor: { kind: 'region', rect } });
+    this.emit('lr-annotation-create', {
+      anchor: { kind: 'region', rect, ...(this.tiffPageCount > 1 ? { page: this.tiffPageIndex + 1 } : {}) },
+    });
     this.politeAnnouncer.announce(this.localize('imageViewerAnnotationAdded'), { force: true });
   }
 
@@ -1073,11 +1088,12 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     if (draft && draft.width >= MIN_REGION_PERCENT && draft.height >= MIN_REGION_PERCENT) this.commitDraft(draft);
   };
 
-  private regionHighlights?: [readonly LyraHighlight[], NormalizedRegionHighlight[]];
+  private regionHighlights?: { source: readonly LyraHighlight[]; page: number; result: NormalizedRegionHighlight[] };
 
   private canonicalRegionHighlights(): NormalizedRegionHighlight[] {
     const source = this.highlights;
-    if (this.regionHighlights?.[0] === source) return this.regionHighlights[1];
+    const page = this.tiffPageCount > 1 ? this.tiffPageIndex : -1;
+    if (this.regionHighlights?.source === source && this.regionHighlights.page === page) return this.regionHighlights.result;
     const ids = new Set<string>();
     const result: NormalizedRegionHighlight[] = [];
     for (const highlight of this.highlights) {
@@ -1089,10 +1105,11 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
         const rect = normalizeImageRegionRect(anchor.rect);
         if (!rect) continue;
         ids.add(highlight.id);
+        if (!this.isShownPage(anchor.page)) continue;
         result.push({ highlight, rect });
       } catch { /* hostile record */ }
     }
-    this.regionHighlights = [source, result];
+    this.regionHighlights = { source, page, result };
     return result;
   }
 

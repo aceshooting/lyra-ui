@@ -477,14 +477,16 @@ export class TableViewerController<M extends { row: number; col: number }> {
     colorVar: string,
     activeHighlightId: string | null,
     columnCount: number,
+    /** Column the ranges count for the first grid column. */
+    startCol = 0,
   ): TemplateResult {
     // The frame already draws the table's inline-end edge, so the last column drops its divider.
     const place: StyleInfo = colIndex === columnCount - 1 ? { 'grid-column': `${colIndex + 1}`, '--_lr-table-column-divider': '0' } : { 'grid-column': `${colIndex + 1}` };
     if (!rowHighlights.length) return html`<div part=${part} role=${role} aria-colindex=${colIndex + 1} style=${styleMap(place)}>${bdi(text)}</div>`;
     let byColumn = this.columnHighlights.get(rowHighlights);
     if (!byColumn) { byColumn = new Map(); this.columnHighlights.set(rowHighlights, byColumn); }
-    let colHighlights = byColumn.get(colIndex);
-    if (!colHighlights) { colHighlights = tableHighlightsForColumn(rowHighlights, colIndex); byColumn.set(colIndex, colHighlights); }
+    let colHighlights = byColumn.get(colIndex + startCol);
+    if (!colHighlights) { colHighlights = tableHighlightsForColumn(rowHighlights, colIndex + startCol); byColumn.set(colIndex + startCol, colHighlights); }
     if (!colHighlights.length) return html`<div part=${part} role=${role} aria-colindex=${colIndex + 1} style=${styleMap(place)}>${bdi(text)}</div>`;
     const active = colHighlights.find((entry) => entry.highlight.id === activeHighlightId);
     const primary = active ?? colHighlights[0]!;

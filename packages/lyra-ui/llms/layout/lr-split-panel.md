@@ -99,7 +99,8 @@ unchanged. It is not emitted when a consumer assigns `position` or `positionInPi
 position after each keyboard step or on pointer release after a changed drag. `lr-reset` carries
 `{ position, positionInPixels }` after an accepted divider reset. Pointer cancellation
 and rejected steps do not settle, and neither does a step whose `lr-resize` or `lr-reposition`
-listener moves the divider elsewhere: that position is not stored under `storage-key`. `lr-split-panel-stack-change` (`detail: { stacked }`) fires when
+listener moves the divider elsewhere, or a drag in which the application moves the divider while it refuses a
+step: that position is not stored under `storage-key`. `lr-split-panel-stack-change` (`detail: { stacked }`) fires when
 `stackBreakpoint` stacks or unstacks the panes after the first render. All events bubble and are composed; filter nested resize events
 with `event.target === event.currentTarget`. Direct property assignments stay silent.
 

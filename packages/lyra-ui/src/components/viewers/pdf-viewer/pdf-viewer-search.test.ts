@@ -4,6 +4,7 @@ import '../../lr-pdf-viewer.js';
 import '../../lr-virtual-list.js';
 import '../../lr-page-rail.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
+import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import {
   stubFetch,
@@ -11,6 +12,7 @@ import {
   fakePage,
   fakeDocument,
   installFakeLoader,
+  FakeTextLayer,
   waitFor,
   listShadowRoot,
   deferred,
@@ -58,6 +60,64 @@ describe("search", () => {
       } finally { restore(); }
     });
   }
+
+  const openTallPage = async (first: number, step: number, motion: string) => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="300px" data-lr-motion=${motion}></lr-pdf-viewer>`);
+    const items = ['needle', 'hay', 'needle'].map((str) => ({ str, hasEOL: false }));
+    const page = {
+      ...fakePage(1),
+      getViewport: ({ scale = 1 }: { scale?: number } = {}) => ({ width: 200 * scale, height: 842 * scale, scale }),
+      streamTextContent: () => fakeTextContentStream(items),
+    };
+    installFakeLoader(el, { numPages: 1, getPage: () => Promise.resolve(page) } as unknown as ReturnType<typeof fakeDocument>);
+    const load = (el as unknown as { loadLibrary: () => Promise<Record<string, unknown>> }).loadLibrary;
+    class PlacedLayer extends FakeTextLayer {
+      readonly #container: HTMLElement;
+      constructor(options: { container: HTMLElement }) { super(options); this.#container = options.container; }
+      override async render(): Promise<void> {
+        await super.render();
+        this.#container.querySelectorAll('span').forEach((span, index) => {
+          span.style.position = 'absolute';
+          span.style.top = `${first + index * step}px`;
+        });
+      }
+    }
+    (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({ ...await load(), TextLayer: PlacedLayer });
+    const restore = stubFetch();
+    try {
+      el.src = 'https://example.test/tall.pdf';
+      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelectorAll('[part="text-layer"] span').length === 3, 'text layer');
+      const scroller = (el.shadowRoot!.querySelector('lr-virtual-list') as LyraVirtualList).scrollContainer!;
+      const visible = (): boolean => {
+        const mark = listShadowRoot(el).querySelector('[part~="search-match-active"]')!.getBoundingClientRect();
+        const box = scroller.getBoundingClientRect();
+        return mark.height > 0 && mark.top >= box.top && mark.bottom <= box.bottom;
+      };
+      return { el, scroller, visible };
+    } finally { restore(); }
+  };
+
+  it('scrolls to a match outside the viewport and leaves a visible one in place', async () => {
+    const { el, scroller, visible } = await openTallPage(10, 390, 'reduce');
+    expect(await el.search('needle')).to.equal(2);
+    expect([scroller.scrollTop, visible()]).to.deep.equal([0, true]);
+    expect(await el.searchNext()).to.equal(true);
+    await waitUntil(visible, 'the lower match is shown');
+    expect(scroller.scrollTop).to.be.greaterThan(300);
+    expect(await el.searchNext()).to.equal(true);
+    await waitUntil(visible, 'the upper match is shown again');
+    expect(scroller.scrollTop).to.be.lessThan(20);
+  });
+
+  it('ends the scroll to one match when the next request goes back to a visible one', async () => {
+    const { el, scroller, visible } = await openTallPage(210, 290, 'normal');
+    expect(await el.search('needle')).to.equal(2);
+    expect(await el.searchNext()).to.equal(true);
+    expect(await el.searchPrevious()).to.equal(true);
+    let top = -1;
+    await waitUntil(() => { const still = scroller.scrollTop === top; top = scroller.scrollTop; return still; }, 'scrolling ends', { interval: 150 });
+    expect(visible()).to.equal(true);
+  });
 
   it("finds matches across pages, counts them, and navigates with wraparound", async () => {
     const el = (await fixture(

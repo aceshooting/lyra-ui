@@ -756,6 +756,67 @@ describe('lr-image-viewer TIFF and multi-page navigation', () => {
     }
   });
 
+  it('keeps the regions of a multi-page TIFF on their pages', async () => {
+    const pageOf = (value: number): SyntheticTiffPage => ({ width: 40, height: 40, bitsPerSample: [8, 8, 8], compression: 1, photometric: 2, samplesPerPixel: 3, strips: [new Uint8Array(4800).fill(value)] });
+    const original = window.fetch;
+    window.fetch = async () => new Response(buildTiff([pageOf(40), pageOf(120), pageOf(200)]), { headers: { 'content-type': 'image/tiff' } });
+    try {
+      const rect = { x: 10, y: 10, width: 40, height: 40 };
+      const el = await fixture<LyraImageViewer>(html`<lr-image-viewer name="scan.tif" annotatable></lr-image-viewer>`);
+      const seam = el as unknown as { anchorTimeoutMs: number; anchorRetryIntervalMs: number };
+      seam.anchorRetryIntervalMs = 20;
+      el.highlights = [
+        { id: 'one', anchor: { kind: 'region', page: 1, rect } },
+        { id: 'three', anchor: { kind: 'region', page: 3, rect } },
+        { id: 'every', anchor: { kind: 'region', rect } },
+      ];
+      const loaded = oneEvent(el, 'lr-load');
+      el.src = 'https://example.test/regions.tif';
+      await loaded;
+      await el.updateComplete;
+      const shown = () => [
+        el.shadowRoot!.querySelector('[part="page-count"]')!.textContent,
+        ...[...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="highlight"]')].map((button) => button.dataset['highlightId']),
+      ];
+      expect(shown()).to.deep.equal(['Page 1 of 3', 'one', 'every']);
+
+      expect(await el.scrollToAnchor({ kind: 'region', page: 3, rect })).to.equal(true);
+      expect(shown()).to.deep.equal(['Page 3 of 3', 'three', 'every']);
+      expect(await el.scrollToAnchor('one')).to.equal(true);
+      expect(shown()).to.deep.equal(['Page 1 of 3', 'one', 'every']);
+
+      const next = oneEvent(el, 'lr-load');
+      el.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-page"]')!.click();
+      await next;
+      await el.updateComplete;
+      const created = oneEvent(el, 'lr-annotation-create');
+      const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part="image-wrapper"]')!;
+      for (let press = 0; press < 2; press++) {
+        wrapper.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+        await el.updateComplete;
+      }
+      expect((await created).detail.anchor.page).to.equal(2);
+
+      seam.anchorTimeoutMs = 0;
+      for (const page of [0, 1.5, 4]) expect(await el.scrollToAnchor({ kind: 'region', page, rect }), `page ${page}`).to.equal(false);
+      expect(shown()).to.deep.equal(['Page 2 of 3', 'every']);
+
+      // An image without pages of its own can be the page that the citation names.
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 40;
+      const single = oneEvent(el, 'lr-load');
+      el.name = 'scan.png';
+      el.src = canvas.toDataURL();
+      await single;
+      await el.updateComplete;
+      seam.anchorTimeoutMs = 2000;
+      expect(await el.scrollToAnchor({ kind: 'region', page: 3, rect })).to.equal(true);
+      expect(el.shadowRoot!.querySelectorAll('[part="highlight"]').length).to.equal(3);
+    } finally {
+      window.fetch = original;
+    }
+  });
+
   it('sniffs TIFF magic bytes from a nameless blob: URL and fails closed on corrupt TIFF input', async () => {
     const tiffBytes = buildTiff([
       { width: 3, height: 2, bitsPerSample: [8, 8, 8], compression: 1, photometric: 2, samplesPerPixel: 3, strips: [new Uint8Array(18).fill(128)] },

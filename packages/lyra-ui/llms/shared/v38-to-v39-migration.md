@@ -539,6 +539,10 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`getOutline()` of `lr-pdf-viewer`** gives an empty list for an outline that cannot be read, where it rejected before.
   Show your fallback for an empty list too.
 - **`lr-spreadsheet-viewer`** shows its load error for `.xls` files that hold SYLK, DIF, RTF or dBASE data.
+- **Cell references in `lr-spreadsheet-viewer`** now count as in the workbook when a file is loaded from `src`: `B6` is the
+  workbook's B6. Before, they counted from the first used cell. If you moved stored `cell-range` anchors to match a sheet
+  that does not start at A1, store the workbook's own reference: for a table at C5, `A1` becomes `C5`. References into `workbook` and
+  `dataSource` input still count from their first row.
 - **Changing a limit** such as `max-rows` on the CSV, spreadsheet, dataset, contact and calendar viewers no longer
   downloads a file again that was read to its end. To reload it, assign a different `src`.
 - **`lr-animated-image`** loads again on every assignment of `src`, also of the same address. Assign it only when you want that.

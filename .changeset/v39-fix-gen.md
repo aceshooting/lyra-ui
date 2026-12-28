@@ -15,7 +15,7 @@
 - **Breaking:** `createCatalog()` refuses a copy of the `data-grid` role that also declares `query`, because `searchTerm` now sets that property of the element. Migration: remove `query` and move stored values to `searchTerm`, or remove `searchTerm` from the copied `elementProperties`.
 - Exports keep properties that count tokens, such as `maxTokens`. Names that hold a token, such as `githubToken`, are still left out.
 - **Breaking:** the dashboard store refuses a storage page of more than 10,000 records. Migration: return smaller pages with a `cursor`.
-- **Breaking:** the dashboard store refuses a storage page that is a class instance or has getters, and a `records` array with holes. Migration: `return { records: [...page.records], cursor: page.cursor }`.
+- **Breaking:** the dashboard store refuses a storage page that is a class instance or has getters, and a `records` array with holes. Migration: `const records = [...page.records].filter((record) => record !== undefined); return page.cursor === undefined ? { records } : { records, cursor: page.cursor };`.
 - `applyViewPatch()` takes an optional `nodeId` and then refuses, with `patch.scope`, a patch that changes anything outside that node. The refinement guide said this happened already; it needs the option.
 - `exportLyraTemplate()` still accepts a mapping that lists `withoutFocusButton` for `entity-card`; the property is now `withoutFocus`.
 - `lyra-gen init` writes nothing when one of its file names is taken by a broken link. It left some of its files behind.

@@ -260,6 +260,22 @@ describe('lr-tab-group external label references', () => {
     wrap.querySelector('img')!.alt = 'New name';
     await waitUntil(() => tabButton(el, 'a').getAttribute('aria-label') === 'New name', 'the name follows the alt change', { timeout: 1000 });
   });
+
+  it('renames the tab when only the text that its label refers to in turn changes', async () => {
+    for (const inside of ['label', 'tab'] as const) {
+      const image = html`<img alt="Fallback" aria-labelledby="hardening-nested" src="data:,">`;
+      const wrap = await fixture<HTMLElement>(html`<div>
+        <span id="hardening-nested">Sales</span><span id="hardening-outer">${inside === 'label' ? image : null}</span>
+        <lr-tab-group><lr-tab panel="a" aria-labelledby=${inside === 'label' ? 'hardening-outer' : ''}>${inside === 'tab' ? image : null}</lr-tab><lr-tab-panel name="a">Panel</lr-tab-panel></lr-tab-group>
+      </div>`);
+      const el = wrap.querySelector<LyraTabGroup>('lr-tab-group')!;
+      const name = () => tabButton(el, 'a')?.getAttribute('aria-label') ?? tabButton(el, 'a')?.textContent?.trim();
+      await waitUntil(() => name() === 'Sales', `initial name from the ${inside}`);
+      wrap.querySelector('#hardening-nested')!.firstChild!.nodeValue = 'Returns';
+      await waitUntil(() => name() === 'Returns', `the name follows the reference in the ${inside}`, { timeout: 1000 });
+      wrap.remove();
+    }
+  });
 });
 
 describe('lr-tab-group and lr-tab normalization', () => {

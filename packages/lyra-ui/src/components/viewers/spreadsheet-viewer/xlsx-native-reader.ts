@@ -50,6 +50,9 @@ export interface XlsxNativeLimits {
 export interface XlsxNativeSheet {
   name: string;
   rows: unknown[][];
+  /** Workbook position of the first cell in `rows`, 0-based. */
+  startRow: number;
+  startCol: number;
 }
 
 const DEFAULT_MAX_EXPANDED_BYTES = 100 * 1024 * 1024;
@@ -404,6 +407,8 @@ function cellValue(
   }
 }
 
+const EMPTY_GRID: Omit<XlsxNativeSheet, 'name'> = { rows: [], startRow: 0, startCol: 0 };
+
 /**
  * Reads one worksheet part into a rectangular grid over its used range: the range starts at the
  * declared `<dimension>` origin when that precedes every value, and ends at the last value cell.
@@ -414,7 +419,7 @@ function readWorksheet(
   context: SheetContext,
   limits: XlsxNativeLimits,
   cellBudget: { used: number },
-): unknown[][] {
+): Omit<XlsxNativeSheet, 'name'> {
   const cells = new Map<number, Map<number, unknown>>();
   let minRow = Infinity, minCol = Infinity, maxRow = -1, maxCol = -1;
   let dimension: { row: number; col: number } | null = null;
@@ -484,7 +489,7 @@ function readWorksheet(
       else if (capture === 't') inline += text;
     },
   });
-  if (maxRow < 0) return [];
+  if (maxRow < 0) return EMPTY_GRID;
   const origin = dimension as { row: number; col: number } | null;
   const startRow = origin && origin.row <= minRow && origin.col <= minCol ? origin.row : minRow;
   const startCol = origin && origin.row <= minRow && origin.col <= minCol ? origin.col : minCol;
@@ -502,7 +507,7 @@ function readWorksheet(
     if (source) for (const [col, resolved] of source) values[col - startCol] = resolved;
     rows.push(values);
   }
-  return rows;
+  return { rows, startRow, startCol };
 }
 
 /**
@@ -549,7 +554,7 @@ export async function readXlsxWorkbook(
     const relationship = sheet.relationship === undefined ? undefined : relationships.get(sheet.relationship);
     // Chart sheets, dialog sheets and dangling references have no cell grid.
     const bytes = relationship?.type === 'worksheet' ? parts.one(relationship.target) : undefined;
-    result.push({ name: sheet.name, rows: bytes ? readWorksheet(deps, bytes, context, limits, cellBudget) : [] });
+    result.push({ name: sheet.name, ...(bytes ? readWorksheet(deps, bytes, context, limits, cellBudget) : EMPTY_GRID) });
   }
   return result;
 }

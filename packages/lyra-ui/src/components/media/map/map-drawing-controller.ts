@@ -23,6 +23,7 @@ const CLOSE_DISTANCE = 12;
 /** The private element capabilities drawing uses. Generations identify the current engine. */
 export interface MapDrawingHost {
   readonly element: HTMLElement & {
+    readonly isUpdatePending: boolean;
     readonly drawMode: LyraMapDrawingMode;
     readonly pickMode: boolean;
     readonly overlays: unknown;
@@ -423,6 +424,9 @@ export class MapDrawingController {
   }
 
   #syncHandles(): void {
+    // The map takes no input until a waiting update is done, which syncs the handles again. They stay
+    // meanwhile, so a focused one keeps its focus.
+    if (this.#session && this.host.element.isUpdatePending) return;
     const host = this.host, map = host.map(), session = this.#session, state = this.#snapshotState, epoch = host.epoch();
     const current = (): boolean => host.map() === map && this.#session === session && this.#snapshotState === state && host.epoch() === epoch && host.interactionAllowed();
     const next: MapDrawingHandle[] = [];

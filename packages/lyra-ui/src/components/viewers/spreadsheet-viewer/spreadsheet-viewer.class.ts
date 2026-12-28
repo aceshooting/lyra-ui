@@ -83,6 +83,9 @@ interface SpreadsheetSheet {
   bodyLength?: number;
   indexedSource?: TabularIndexedRows;
   columns: number;
+  /** Workbook position of the grid's first cell, 0-based; A1 for in-memory input. */
+  startRow: number;
+  startCol: number;
 }
 type SpreadsheetState =
   | { kind: 'idle' }
@@ -93,7 +96,7 @@ const MAX_SPREADSHEET_SHEETS = 256;
 const MAX_SPREADSHEET_CELLS = 1_000_000;
 const EMPTY_SHEET_BODY: unknown[][] = [];
 
-function buildSpreadsheetSheet(name: string, rows: unknown[][]): SpreadsheetSheet {
+function buildSpreadsheetSheet(name: string, rows: unknown[][], startRow = 0, startCol = 0): SpreadsheetSheet {
   const bodyLength = Math.max(0, rows.length - 1);
   const indexedSource = createLargeTabularIndexedRows(rows, 1);
   return {
@@ -103,6 +106,8 @@ function buildSpreadsheetSheet(name: string, rows: unknown[][]): SpreadsheetShee
     bodyLength,
     indexedSource,
     columns: tabularMaxRowColumns(rows),
+    startRow,
+    startCol,
   };
 }
 
@@ -187,8 +192,10 @@ class LyraSpreadsheetViewerBase extends LyraElement<LyraSpreadsheetViewerEventMa
  * reader on the optional `fflate` and `saxes` peers reads strings, numbers, booleans, error codes
  * and number-format dates, rendering other number formats as plain numbers.
  *
- * Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
- * its (always-present) header row included -- matching how a spreadsheet app itself labels `A1`.
+ * Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's cells, 1-based, with
+ * its (always-present) header row included. For a loaded file the address is the one the workbook
+ * itself uses, also when the used range of the sheet starts below or beside `A1`; for `workbook`
+ * and `dataSource`, `A1` is the first cell of the supplied rows.
  * The target sheet resolves from the anchor's own `sheet` field (falling back to a `Sheet!`-prefixed
  * `range`, then the currently active sheet when neither is set); `scrollToAnchor()` switches
  * `<lr-tab-group>`'s `active` tab first when the resolved sheet isn't already active, then scrolls the
@@ -652,7 +659,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         header: 1,
         UTC: true,
       }) as unknown[][];
-      sheets.push(buildSpreadsheetSheet(name, rows));
+      sheets.push(buildSpreadsheetSheet(name, rows, range.startRow, range.startCol));
     }
     if (!this.transport.isStale(token)) {
       await this.ensureLoadedChildDefinitions(sheets);
@@ -713,7 +720,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     if (this.transport.isStale(token)) return;
     this.fetchState = {
       kind: 'loaded',
-      sheets: parsed.map(({ name, rows }) => buildSpreadsheetSheet(name, rows)),
+      sheets: parsed.map(({ name, rows, startRow, startCol }) => buildSpreadsheetSheet(name, rows, startRow, startCol)),
     };
     await replayTabularSearchAfterLoad({ host: this, jump: this.jump, table: this.table, transport: this.transport, token });
   }
@@ -727,10 +734,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     role: 'cell' | 'columnheader',
     columnCount: number,
     formatters: LocaleCellFormatters,
+    startCol: number,
   ): TemplateResult {
     return this.table.renderCell(
       formatCellWith(value, formatters), colIndex, rowHighlights, role, 'cell',
-      '--_lr-spreadsheet-viewer-highlight-color', this.activeHighlightId, columnCount,
+      '--_lr-spreadsheet-viewer-highlight-color', this.activeHighlightId, columnCount, startCol,
     );
   }
 
@@ -739,11 +747,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     count: number,
     part: 'header-row' | 'data-row',
     rawRow: number,
-    sheetName: string,
+    sheet: SpreadsheetSheet,
     window: { columns: number[]; style: StyleInfo },
     formatters: LocaleCellFormatters,
   ): TemplateResult {
-    const rowHighlights = this.table.highlightsForRow(rawRow, sheetName);
+    const rowHighlights = this.table.highlightsForRow(rawRow + sheet.startRow, sheet.name);
     const header = part === 'header-row';
     return html`<div
       part=${part}
@@ -758,6 +766,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
           header ? 'columnheader' : 'cell',
           count,
           formatters,
+          sheet.startCol,
         )
       ))}</div
     >`;
@@ -786,7 +795,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         count,
         'header-row',
         1,
-        sheet.name,
+        sheet,
         window,
         formatters,
       )}<lr-virtual-list
@@ -802,7 +811,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
             count,
             'data-row',
             bodyIndex + 2,
-            sheet.name,
+            sheet,
             window,
             formatters,
           ))}
@@ -903,8 +912,15 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         const sheetIndex = sheetName
           ? this.fetchState.sheets.findIndex((s) => s.name === sheetName)
           : this.activeSheetIndex;
-        if (sheetIndex < 0) return Promise.resolve(false);
-        return this.jumpToCell(sheetIndex, parsed.startRow + 1, parsed.startCol, wanted);
+        const target = this.fetchState.sheets[sheetIndex];
+        // A range can begin before the first cell of the grid, but it has to reach it.
+        if (!target || parsed.endRow < target.startRow || parsed.endCol < target.startCol) return Promise.resolve(false);
+        return this.jumpToCell(
+          sheetIndex,
+          Math.max(0, parsed.startRow - target.startRow) + 1,
+          Math.max(0, parsed.startCol - target.startCol),
+          wanted,
+        );
       },
     });
   }

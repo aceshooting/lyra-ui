@@ -89,6 +89,42 @@ describe('lr-spreadsheet-viewer built-in .xlsx reader', () => {
     });
   }
 
+  for (const sheetJs of [false, true]) {
+    it(`counts references as the workbook does in a sheet that starts at C5 ${sheetJs ? 'with' : 'without'} SheetJS`, async () => {
+      const sheet = XLSX.utils.sheet_add_aoa({}, [['Name', 'Qty'], ['a', 1], ['b', 2]], { origin: 'C5' });
+      sheet['!ref'] = 'C5:D7';
+      const { el } = await viewer({ sheetJs, native: true });
+      const jump = (range: string, found = true) => {
+        Object.assign(el, { anchorTimeoutMs: found ? 2000 : 0 });
+        return el.scrollToAnchor({ kind: 'cell-range', range });
+      };
+      el.highlights = [
+        { id: 'cell', anchor: { kind: 'cell-range', range: 'D6' } },
+        { id: 'head', anchor: { kind: 'cell-range', range: 'C5' } },
+        { id: 'outside', anchor: { kind: 'cell-range', range: 'A1' } },
+      ];
+      const restore = serve(new Uint8Array(XLSX.write({ SheetNames: ['S'], Sheets: { S: sheet } }, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer));
+      try {
+        el.src = 'https://example.test/offset.xlsx';
+        await waitUntil(() => dataRows(el).length === 2, 'rows');
+        const marked = [el.shadowRoot!.querySelector('[part="header-row"]')!, ...dataRows(el)]
+          .flatMap((row) => [...row.querySelectorAll('[part~="cell-highlight"]')].map((cell) => cell.textContent!.trim()));
+        expect(marked).to.deep.equal(['Name', '1']);
+        for (const [range, found] of [['C5', true], ['D7', true], ['A1:D6', true], ['A1', false], ['B6', false], ['C8', false], ['E5', false]] as const) {
+          expect(await jump(range, found), range).to.equal(found);
+        }
+        expect(await el.search('b')).to.equal(1);
+
+        el.workbook = { sheets: [{ name: 'S', rows: [['Name', 'Qty'], ['a', 1]] }] };
+        await waitUntil(() => dataRows(el).length === 1, 'in-memory rows');
+        expect(await jump('A1')).to.equal(true);
+        expect(await jump('C5', false)).to.equal(false);
+      } finally {
+        restore();
+      }
+    });
+  }
+
   it('re-runs a search issued while the built-in reader is loading', async () => {
     const { el } = await viewer({ sheetJs: false, native: true });
     const seams = el as unknown as ReaderSeams;

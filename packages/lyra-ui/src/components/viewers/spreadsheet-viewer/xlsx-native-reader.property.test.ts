@@ -87,7 +87,7 @@ describe('xlsx native reader properties', () => {
     await fc.assert(fc.asyncProperty(grid, async (rows) => {
       const bytes = buildWorkbook({ sheets: [{ name: 'Generated', data: rows.map((row, index) => inlineRow(index + 1, row)).join('') }] });
       const sheets = await readXlsxWorkbook(bytes, NATIVE_XLSX_DEPS, { maxRows: 100, maxColumns: 100, maxCells: 10_000, maxSheets: 1 });
-      expect(sheets).to.deep.equal([{ name: 'Generated', rows }]);
+      expect(sheets).to.deep.equal([{ name: 'Generated', rows, startRow: 0, startCol: 0 }]);
     }), propertyRuns());
   });
 });

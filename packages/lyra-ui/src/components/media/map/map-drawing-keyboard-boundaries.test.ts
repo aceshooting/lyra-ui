@@ -151,6 +151,29 @@ describe('lr-map drawing keyboard boundaries', () => {
     expect(handles(element).map(handle => handle.tabIndex)).to.deep.equal([-1, 0, -1]);
   });
 
+  it('keeps arrow keys on the focused vertex when a pan hides one before it', async () => {
+    const { element, peer } = await mount();
+    expect(element.editDrawing(completed())).to.equal(true); await settle(element, peer);
+    await waitUntil(() => handles(element).length === 3);
+    const ends: { index: number; vertices: LyraMapDrawingSnapshot['vertices'] }[] = [];
+    let vertices: LyraMapDrawingSnapshot['vertices'] = [];
+    element.addEventListener('lr-map-draw-change', event => { vertices = (event as CustomEvent<LyraMapDrawingSnapshot>).detail.vertices; });
+    element.addEventListener('lr-map-draw-vertex-end', event => { ends.push({ index: (event as CustomEvent<{ index: number }>).detail.index, vertices }); });
+    const focused = () => (element.shadowRoot!.activeElement as HTMLElement | null)?.getAttribute('aria-label');
+    await focusByKeyboard(handles(element)[1]!);
+    peer.offsetX = -125; peer.fire('move'); await settle(element, peer);
+    await waitUntil(() => handles(element).length === 2);
+    expect(focused()).to.equal('Vertex 2');
+    await sendKeys({ press: 'ArrowRight' }); await settle(element, peer);
+    expect(ends.map(({ index }) => index)).to.deep.equal([1]);
+    expect(ends[0]!.vertices[2]).to.deep.equal([10, 0]);
+    // A hidden vertex hands focus to the first one that is still shown.
+    peer.offsetX = -175; peer.fire('move'); await settle(element, peer);
+    await waitUntil(() => handles(element).length === 1);
+    await waitUntil(() => focused() === 'Vertex 3', 'focus stays on a shown vertex');
+    expect(handles(element)[0]!.tabIndex).to.equal(0);
+  });
+
   it('restores pre-existing canvas shortcuts after cancelling an editing session', async () => {
     const { element, peer } = await mount();
     peer.canvas.setAttribute('aria-keyshortcuts', 'Alt+ArrowLeft Alt+ArrowRight');

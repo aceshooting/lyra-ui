@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { adoptMapActionBarStyles } from './map-action-bars.styles.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -88,7 +89,7 @@ export function renderDrawingOverlays(
     part="drawing-measurement" data-kind=${label.kind} style=${styleMap({ left: `${label.x}px`, top: `${label.y}px` })}
     >${drawingLabelText(session, label.kind, label.value)}</span>`)}</div>` : nothing}${
     drawing.handles.length ? html`<span id="drawing-edit-instructions" class="sr-only">${view.localize('mapDrawingEditInstructions')}</span><div
-      part="drawing-handles">${drawing.handles.map(handle => html`<button type="button" part="drawing-vertex"
+      part="drawing-handles">${repeat(drawing.handles, handle => handle.index, handle => html`<button type="button" part="drawing-vertex"
         style=${styleMap({ left: `${handle.x}px`, top: `${handle.y}px` })} tabindex=${handle.index === drawing.selected ? '0' : '-1'}
         aria-label=${view.localize('mapDrawingVertex', undefined, { index: view.formatLocaleNumber(handle.index + 1) })} aria-describedby="drawing-edit-instructions"
         ?disabled=${view.interactionBlocked} @focus=${() => { drawing.select(handle.index); }}

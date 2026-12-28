@@ -80,7 +80,9 @@ even when they were assigned in the same task; `resetZoom()` keeps the pan posit
 Promise<boolean>` resolves a canonical finite, positive, in-bounds `region` anchor (or unique
 highlight id) after the image loads, scrolls its rendered target into the pan/zoom viewport, and
 reports true only when the target visibly intersects that viewport. Malformed/out-of-range regions
-report false. Replacing `src` retires a navigation still retrying against the previous image (it
+report false. In a multi-page TIFF, a region with a `page` (counted from 1) first opens that page, and a
+page that does not exist reports false; a highlight with a `page` shows only on that page, one without on every
+page. Any other image ignores `page`. Replacing `src` retires a navigation still retrying against the previous image (it
 resolves false without `lr-anchor-result`); a request made after the new `src` was assigned, or a
 declarative `anchor` assigned in the same update, targets the new image. Embedded zoom controls
 receive this element's `.strings` overrides. An unfinished annotation draft is discarded when the
@@ -90,7 +92,7 @@ panorama renderer takes over the image.
 zoom }`), `lr-rotation-change` (`detail: { rotation }`) and `lr-fit-change` (`detail: { fit }`),
 which also fire for programmatic changes, `lr-annotatable-change` (`detail: { annotatable }`, the
 annotate toggle only), `lr-highlight-activate` (`detail: { highlightId }`), `lr-annotation-create` (`detail: { anchor }`, kind
-`'region'`), `lr-anchor-result` (`detail: { found }`), and `lr-render-error` (`detail: { error
+`'region'`, with `page` in a multi-page TIFF), `lr-anchor-result` (`detail: { found }`), and `lr-render-error` (`detail: { error
 }`).
 With the optional panorama, `lr-panorama-camera-change` (`detail: { camera }`, after a user gesture or
 keyboard change), `lr-panorama-hotspot-select` (`detail: { hotspot, id, index }`) and

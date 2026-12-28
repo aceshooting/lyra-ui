@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { wav } from '../../../../test/wav-fixture.js';
 import '../../lr-audio-waveform.js';
 import type { LyraAudioWaveform } from '../../lr-audio-waveform.js';
@@ -34,6 +35,44 @@ for (const write of ['currentTime', 'seek'] as const) {
     expect(media(el) === old).to.equal(false);
     await waitUntil(() => el.duration > 2 && near(media(el).currentTime, 3), 'the new clip starts at 3 s', { timeout: 5000 });
     expect(near(el.currentTime, 3)).to.equal(true);
+  });
+}
+
+it('keeps the position in new local data when the ignored src is cleared after it', async () => {
+  const el = await loaded(1);
+  el.data = wav(4);
+  el.currentTime = 3;
+  el.src = '';
+  await waitUntil(() => el.duration > 2 && near(media(el).currentTime, 3), 'the recording starts at 3 s', { timeout: 5000 });
+});
+
+for (const start of ['play', 'toggle'] as const) for (const playing of [false, true]) {
+  it(`${start}() starts the clip set just before it, not the ${playing ? 'playing' : 'paused'} one it replaces`, async () => {
+    const el = await loaded(20);
+    const old = media(el);
+    if (playing) {
+      // Playback needs a user gesture.
+      await sendKeys({ press: 'a' });
+      old.muted = true;
+      await old.play();
+    }
+    expect(el.paused).to.equal(!playing);
+    const src = clip(4);
+    const started: string[] = [];
+    const native = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      started.push(this === old ? 'old' : this.getAttribute('src')!);
+      return Promise.resolve();
+    };
+    try {
+      el.src = src;
+      void el[start]();
+      await el.updateComplete;
+    } finally {
+      HTMLMediaElement.prototype.play = native;
+    }
+    expect(started).to.deep.equal([src]);
+    await waitUntil(() => old.paused, 'the replaced clip is silent');
   });
 }
 

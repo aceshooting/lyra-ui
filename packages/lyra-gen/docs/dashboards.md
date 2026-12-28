@@ -95,8 +95,15 @@ different host UI actions.
 
 `list()` returns authorized metadata for a host gallery. The storage adapter returns a plain object whose `records`
 and optional `cursor` are its own enumerable data fields: no class instance and no getter. `records` is
-a plain array without holes and of at most 10,000 entries; use its `cursor` for more. Convert another page type with
-`return { records: [...page.records], cursor: page.cursor }`. `export()` returns an authorized portable
+a plain array without holes and of at most 10,000 entries; use its `cursor` for more. Convert another page type like
+this, which leaves out missing records and a missing cursor:
+
+```ts
+const records = [...page.records].filter((record) => record !== undefined);
+return page.cursor === undefined ? { records } : { records, cursor: page.cursor };
+```
+
+`export()` returns an authorized portable
 definition without host metadata or instance state. `import()` validates and creates a new draft.
 Export is not permission to disclose the data referenced by that definition. Share links and route
 ids confer no rights beyond the host's current authorization policy.

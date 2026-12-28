@@ -49,3 +49,44 @@ it('asks for the active cue again after a source change', async () => {
   await waitUntil(() => activeIndex() === 0, 'answer for the new source');
   expect(asked).to.equal(2);
 });
+
+it('reports no cue for the old position when the clip and its cues are replaced together', async () => {
+  for (const from of ['cues', 'cueSource'] as const) {
+    const el = await fixture<LyraAvPlayer>(html`<lr-av-player kind="audio" preload="none" src=${MP3_SRC}></lr-av-player>`);
+    if (from === 'cueSource') {
+      el.cueSource = {
+        revision: 1, count: 0, getCue: () => { throw new Error('no cue'); }, findCue: () => null, activeAt: () => ({ index: null, cue: null, validFrom: 0, validUntil: 100 }),
+        search: () => ({ count: 0, getMatch: () => { throw new Error('no match'); } }),
+      };
+      await el.updateComplete;
+    }
+    const media = loadMetadata(el);
+    Object.defineProperty(media, 'currentTime', { configurable: true, value: 20 });
+    media.dispatchEvent(new Event('timeupdate'));
+    await el.updateComplete;
+    const seen: (string | null)[] = [];
+    el.addEventListener('lr-cue-change', (event) => seen.push(event.detail.cueId));
+    el.src = 'https://example.test/other.mp3';
+    el.cueSource = null;
+    el.cues = [{ cueId: 'later', start: 18, end: 22, text: 'Later' }];
+    await el.updateComplete;
+    loadMetadata(el);
+    await el.updateComplete;
+    expect(seen, from).to.deep.equal([]);
+  }
+});
+
+it('ends the active cue of the old clip when the new one has none at its start', async () => {
+  const el = await fixture<LyraAvPlayer>(html`<lr-av-player kind="audio" preload="none" src=${MP3_SRC}
+    .cues=${[{ cueId: 'first', start: 0, end: 5, text: 'First' }]}></lr-av-player>`);
+  const seen: unknown[] = [];
+  el.addEventListener('lr-cue-change', (event) => seen.push(event.detail));
+  loadMetadata(el);
+  await el.updateComplete;
+  el.src = 'https://example.test/other.mp3';
+  el.cues = [{ cueId: 'later', start: 18, end: 22, text: 'Later' }];
+  await el.updateComplete;
+  loadMetadata(el);
+  await el.updateComplete;
+  expect(seen).to.deep.equal([{ cueId: 'first', index: 0 }, { cueId: null, index: -1 }]);
+});

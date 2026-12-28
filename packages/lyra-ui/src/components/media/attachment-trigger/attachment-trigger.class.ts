@@ -572,11 +572,11 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     input.click();
   }
 
-  private onTriggerClick = (): void => {
-    const capability = this.effectiveCapabilities[0];
-    if (capability === undefined) return;
-    this.activateCapability(capability);
-  };
+  /** The list can change after the trigger was rendered; its click then no longer means `capability`. */
+  private onTriggerClick(capability: LyraAttachmentCapability): void {
+    const { effectiveCapabilities } = this;
+    if (effectiveCapabilities.length === 1 && effectiveCapabilities[0] === capability) this.activateCapability(capability);
+  }
 
   private onMenuSelect = (e: CustomEvent<MenuItemSelectDetail>): void => {
     e.stopPropagation();
@@ -760,7 +760,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
         aria-label=${label}
         title=${this.triggerTitle ?? nothing}
         ?disabled=${this.disabled}
-        @click=${this.onTriggerClick}
+        @click=${() => this.onTriggerClick(capability)}
         @focus=${this.onControlFocus}
         @blur=${this.onControlBlur}
       >${meta.icon()}</lr-icon-button>`;

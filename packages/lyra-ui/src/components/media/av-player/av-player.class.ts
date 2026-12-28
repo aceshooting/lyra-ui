@@ -454,7 +454,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.searchLocale = '';
       this._cues = this.legacyCues;
       this.rebuildCueKeys();
-      if (this.metadataLoaded) this.reconcileActiveCue();
+      if (this.metadataLoaded && !this.mediaReplaced) this.reconcileActiveCue();
     }
     this.refreshTranscriptRenderItem();
   }
@@ -740,7 +740,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     if (changed.has('preload') && this.preload !== this.effectivePreload) this.preload = this.effectivePreload;
     if (this._cueSource === null && changed.has('cues')) {
       this.rebuildCueKeys();
-      if (this.metadataLoaded) this.reconcileActiveCue();
+      // The old position says nothing about a new clip; its metadata reconciles the cues.
+      if (this.metadataLoaded && !this.mediaReplaced) this.reconcileActiveCue();
     }
     if (this.transcriptLocale !== locale) {
       this.transcriptLocale = locale;
@@ -751,8 +752,6 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     if (this.mediaReplaced) {
       this.duration = 0;
       this.currentTimeState = 0;
-      this.activeCueId = null;
-      this.activeCueIndex = -1;
       this.metadataLoaded = false;
       this.sourceError = false;
       this.playbackError = false;
@@ -767,6 +766,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
         const error = new TypeError('The media source URL is not allowed.');
         if (mayEmitConnectionTransition) this.refusedSourceError = error;
       }
+      this.setActiveCue(null, -1);
     }
     if (
       this._cueSource === null && this.searchQuery &&

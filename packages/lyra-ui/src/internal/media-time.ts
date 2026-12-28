@@ -25,12 +25,14 @@ export function formatPlaybackRate(rate: number, locale: string): string {
   return formatChartValue(rate, locale, getNumberFormat(locale, { maximumFractionDigits: 2 }), 2);
 }
 
-/** The playback-rate choices with `current` inserted in ascending order when the list lacks it, so
- *  a native rate `<select>` never shows a preset for an off-list rate. Returns `rates` unchanged
- *  when it already holds `current` or `current` is not a finite positive rate. */
+/** The playback-rate choices with `current` inserted before the first faster rate when the list lacks
+ *  it, so a native rate `<select>` never shows a preset for an off-list rate. The other rates keep
+ *  their order. Returns `rates` unchanged when it already holds `current` or `current` is not a finite positive rate. */
 export function withCurrentRate(rates: readonly number[], current: number): readonly number[] {
   if (!Number.isFinite(current) || current <= 0 || rates.includes(current)) return rates;
-  return [...rates, current].sort((a, b) => a - b);
+  const faster = rates.findIndex((rate) => rate > current);
+  const at = faster < 0 ? rates.length : faster;
+  return [...rates.slice(0, at), current, ...rates.slice(at)];
 }
 
 /** The decimal places of seconds a step needs to stay distinguishable, from 0 to 3. */

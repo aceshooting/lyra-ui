@@ -13,7 +13,7 @@ it('loads the built-in reader from the real fflate and saxes peers', async () =>
   expect(reader).to.not.equal(null);
   const sheets = await reader!.read(arrayBufferOf(buildWorkbook({ sheets: [{ name: 'One', data: inlineRow(1, ['a', 1]) }] })),
     { maxRows: 10, maxColumns: 10, maxCells: 100, maxSheets: 1 });
-  expect(sheets).to.deep.equal([{ name: 'One', rows: [['a', 1]] }]);
+  expect(sheets).to.deep.equal([{ name: 'One', rows: [['a', 1]], startRow: 0, startCol: 0 }]);
 });
 
 it('accepts default-export interop shapes and resolves null when either peer is missing or unusable', async () => {

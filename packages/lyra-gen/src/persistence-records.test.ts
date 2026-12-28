@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DashboardError, DashboardStore, diffDashboardDefinitions, validateDashboardDefinition } from './persistence.js';
-import type { DashboardContext, DashboardDefinition, DashboardHostAdapter, DashboardRecord, DashboardSavedInstance, DashboardStoreOptions } from './persistence.js';
+import type { DashboardContext, DashboardDefinition, DashboardHostAdapter, DashboardPage, DashboardRecord, DashboardSavedInstance, DashboardStoreOptions } from './persistence.js';
 import type { LyraGenCatalog } from './types.js';
 
 const catalog: LyraGenCatalog = { id: 'test', version: '1', components: { text: { tag: 'p', properties: {}, text: true } } };
@@ -151,4 +151,24 @@ test('a rollback to a publication that cannot be opened any more changes nothing
   assert.equal((await store.resolve(context, id)).selectedRevision, 4);
   allow = true;
   assert.equal((await store.rollback(context, id, 4, 2)).metadata.publishedRevision, 2);
+});
+
+test('a class page with a removed record and no cursor lists after the documented conversion', async () => {
+  const { store, records } = setup();
+  await store.create(context, definition());
+  const { metadata } = await store.create(context, definition());
+  class Page {
+    readonly records: readonly DashboardRecord[];
+    readonly cursor: string | undefined;
+    constructor(rows: DashboardRecord[]) { this.records = rows; }
+  }
+  const rows = [...records.values()];
+  delete rows[0];
+  const convert = (page: Page): DashboardPage => {
+    const records = [...page.records].filter((record) => record !== undefined);
+    return page.cursor === undefined ? { records } : { records, cursor: page.cursor };
+  };
+  const adapter = { list: async () => convert(new Page(rows)) } as unknown as DashboardHostAdapter;
+  const listed = await new DashboardStore({ adapter, catalog, authorize: () => true }).list(context);
+  assert.deepEqual(listed, { items: [metadata] });
 });

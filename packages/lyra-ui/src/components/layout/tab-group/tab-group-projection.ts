@@ -1,7 +1,7 @@
 import { resolveIdReferencesIn } from '../../../internal/aria-reflection.js';
 import { asciiWhitespaceTokens } from '../../../internal/ascii-whitespace.js';
 import {
-  composedAccessibilityText,
+  composedAccessibilityTextResult,
   isHostLayoutRendered,
   labelReferenceRecordsMatter,
 } from '../../../internal/accessibility-visibility.js';
@@ -514,7 +514,7 @@ export class TabGroupProjectionController {
         this.projectSlot(child, stagingName, projectedSlots);
         if (!assignedHere) this._projectionPending = true;
         // An omitted tab still follows the label it refers to, which can name it later.
-        else this.trackLabelReferences(child);
+        else this.readElementLabel(child as LyraTab);
         continue;
       }
       if (this.waitForDescriptorUpdate(child as LyraTab)) {
@@ -573,17 +573,23 @@ export class TabGroupProjectionController {
     return next;
   }
 
-  private trackLabelReferences(tab: Element): Element[] {
+  /** Reads label text and follows the elements that it refers to in turn. */
+  private readLabelText(
+    input: Iterable<Node>,
+    options: Parameters<typeof composedAccessibilityTextResult>[1],
+  ): string {
+    const { text, labelReferenceIds, referencedElements } = composedAccessibilityTextResult(input, options);
+    for (const id of labelReferenceIds) this.labelIds.add(id);
+    for (const element of referencedElements) this.labelTargets.add(element);
+    return text;
+  }
+
+  private readElementLabel(tab: LyraTab): string {
     const labelledBy = tab.getAttribute('aria-labelledby');
     if (labelledBy) for (const id of asciiWhitespaceTokens(labelledBy)) this.labelIds.add(id);
     const references = resolveIdReferencesIn(tab.getRootNode(), labelledBy);
     for (const reference of references) this.labelTargets.add(reference);
-    return references;
-  }
-
-  private readElementLabel(tab: LyraTab): string {
-    const references = this.trackLabelReferences(tab);
-    const referenced = composedAccessibilityText(references, { referencedRoots: true }).trim();
+    const referenced = this.readLabelText(references, { referencedRoots: true }).trim();
     const explicit = tab.getAttribute('aria-label')?.trim();
     if (referenced) return referenced;
     if (explicit) return explicit;
@@ -593,7 +599,7 @@ export class TabGroupProjectionController {
         attributeOf(node, 'slot') === null ||
         attributeOf(node, 'slot') === '',
     );
-    return composedAccessibilityText(labelNodes, {
+    return this.readLabelText(labelNodes, {
       ancestorBoundary: tab,
       isSubtreeExcluded: (element) => {
         // A hidden descriptor still names its programmatically selected panel.

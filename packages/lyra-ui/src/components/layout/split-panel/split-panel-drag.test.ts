@@ -272,6 +272,35 @@ it('keeps an active drag alive when a resize-request listener writes position an
   pointer(window, 'pointerup', 46, x + 40);
 });
 
+it('settles a drag at the last accepted move, but not at a position the application set while refusing one', async () => {
+  for (const [corrected, settled] of [[undefined, 60], [65, undefined]] as const) {
+    const key = `split-panel-refused-${corrected ?? 'kept'}`;
+    localStorage.removeItem(key);
+    const element = (await fixture(html`
+      <lr-split-panel storage-key=${key} style="inline-size:400px;block-size:100px"></lr-split-panel>
+    `)) as LyraSplitPanel;
+    const handle = divider(element);
+    handle.setPointerCapture = () => {};
+    const rect = handle.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const step = (element.positionInPixels! / element.position) * 10;
+    const settlements: number[] = [];
+    element.addEventListener('lr-resize-change', (event) => settlements.push(Math.round(event.detail.position)));
+    element.addEventListener('lr-resize-request', (event) => {
+      if (event.detail.position < 65) return;
+      event.preventDefault();
+      if (corrected !== undefined) element.position = corrected;
+    });
+    pointer(handle, 'pointerdown', 47, x);
+    pointer(window, 'pointermove', 47, x + step);
+    pointer(window, 'pointermove', 47, x + 2 * step);
+    pointer(window, 'pointerup', 47, x + 2 * step);
+    expect(settlements).to.deep.equal(settled === undefined ? [] : [settled]);
+    expect(Object.keys(localStorage).filter((name) => name.includes(key)).length).to.equal(settled === undefined ? 0 : 1);
+    for (const name of Object.keys(localStorage)) if (name.includes(key)) localStorage.removeItem(name);
+  }
+});
+
 it('ends an in-flight drag when inherited direction changes', async () => {
   const wrapper = await fixture<HTMLElement>(html`
     <div dir="ltr"><lr-split-panel style="inline-size:400px;block-size:100px"></lr-split-panel></div>

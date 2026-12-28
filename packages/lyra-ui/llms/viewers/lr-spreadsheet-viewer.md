@@ -14,8 +14,11 @@ peer, falling back to a built-in `.xlsx`/`.xlsm` reader on the optional `fflate`
 when SheetJS cannot load, or reads a host-owned `dataSource`. Multiple worksheets render through a
 `<lr-tab-group>` switcher, and body rows use `<lr-virtual-list>`.
 
-Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
-its header row included, resolving the target sheet from the anchor's own `sheet` field (falling
+Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's cells, 1-based, with
+its header row included. In a loaded file, references count as in the workbook: `B6` is the cell the
+workbook calls B6, also when the table starts at A2 or C5. A range that does not reach the used
+range of the sheet is not found and marks nothing. In `workbook` and `dataSource` input, `A1` is the first cell of the
+supplied rows. The target sheet comes from the anchor's own `sheet` field (falling
 back to a `Sheet!`-prefixed `range`, then the active sheet); `scrollToAnchor()` switches
 `<lr-tab-group>`'s active tab first when needed, then scrolls the addressed row/column into view.
 `highlights` paint as `part="cell-highlight"` cells, each with a focusable

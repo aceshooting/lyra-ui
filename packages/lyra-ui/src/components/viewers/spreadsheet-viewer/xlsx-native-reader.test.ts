@@ -6,6 +6,7 @@ import { columnIndexFromLetters, excelSerialToDate, readXlsxWorkbook, type XlsxN
 import { MINIMAL_XLSX_BASE64 } from './fixtures/minimal-xlsx-fixture.js';
 import { buildWorkbook, inlineRow, NATIVE_XLSX_DEPS, type WorkbookFixture } from './fixtures/native-xlsx-fixture.js';
 
+const EMPTY = { rows: [], startRow: 0, startCol: 0 };
 const LIMITS: XlsxNativeLimits = { maxRows: 10_000, maxColumns: 1_000, maxCells: 1_000_000, maxSheets: 256 };
 
 async function read(fixture: WorkbookFixture | Uint8Array, limits: Partial<XlsxNativeLimits> = {}): Promise<XlsxNativeSheet[]> {
@@ -115,8 +116,10 @@ describe('readXlsxWorkbook', () => {
     const data = '<row r="3"><c r="C3" t="inlineStr"><is><t>first</t></is></c></row><row r="5"><c r="D5"><v>2</v></c></row>';
     const [declared] = await read({ sheets: [{ name: 'S', head: '<dimension ref="B2:D5"/>', data }] });
     expect(JSON.stringify(declared!.rows)).to.equal(JSON.stringify([[], [null, 'first'], [], [null, null, 2]]));
+    expect([declared!.startRow, declared!.startCol]).to.deep.equal([1, 1]);
     const [computed] = await read({ sheets: [{ name: 'S', data }] });
     expect(JSON.stringify(computed!.rows)).to.equal(JSON.stringify([['first'], [], [null, 2]]));
+    expect([computed!.startRow, computed!.startCol]).to.deep.equal([2, 2]);
   });
 
   it('places cells without references after their predecessors and keeps a merged value at its anchor', async () => {
@@ -142,7 +145,7 @@ describe('readXlsxWorkbook', () => {
           + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet" Target="chartsheets/sheet1.xml"/></Relationships>',
       },
     });
-    expect(sheets).to.deep.equal([{ name: 'Empty', rows: [] }, { name: 'Chart', rows: [] }]);
+    expect(sheets).to.deep.equal([{ name: 'Empty', ...EMPTY }, { name: 'Chart', ...EMPTY }]);
   });
 
   it('never resolves a relationship target outside the package or to an external resource', async () => {
@@ -254,9 +257,9 @@ describe('readXlsxWorkbook', () => {
           + '<Relationship Id="rId8"/><Relationship Id="rId9" Type="unknown"/></Relationships>',
       },
     });
-    expect(sheets).to.deep.equal([{ name: 'One', rows: [['a']] }, { name: 'Two', rows: [] }, { name: 'Three', rows: [] }]);
+    expect(sheets).to.deep.equal([{ name: 'One', ...EMPTY, rows: [['a']] }, { name: 'Two', ...EMPTY }, { name: 'Three', ...EMPTY }]);
     const [withoutRelationships] = await read({ sheets: [{ name: 'Alone', data: inlineRow(1, ['a']) }], omit: ['xl/_rels/workbook.xml.rels'] });
-    expect(withoutRelationships).to.deep.equal({ name: 'Alone', rows: [] });
+    expect(withoutRelationships).to.deep.equal({ name: 'Alone', ...EMPTY });
   });
 
   it('enforces the shared-string ceiling', async () => {

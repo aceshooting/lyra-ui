@@ -10,7 +10,7 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren } from '../../../internal/lazy-children.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
@@ -88,6 +88,10 @@ const ANNOTATION_KIND_KEYS = {
   signature: 'pdfViewerAnnotationSignature',
 } as const;
 
+/** Equal content counts: an app may assign the same annotations again at any time. */
+const sameAnnotation = (a: LyraPdfAnnotation | undefined, b: LyraPdfAnnotation | undefined): boolean =>
+  a === b || JSON.stringify(a) === JSON.stringify(b);
+
 const EMPTY_PAGE_ANNOTATIONS: readonly LyraPdfAnnotation[] = Object.freeze([]);
 
 export interface PdfAnnotationsHost extends HTMLElement {
@@ -163,6 +167,8 @@ export class PdfAnnotationsController implements ReactiveController {
 
   #annotationToolbarStop = 0;
   #focusedAnnotationId: string | null = null;
+  /** What the toolbar button under a pointer or activation key acted on when it went down. */
+  #toolbarPress?: { readonly target: LyraPdfAnnotation | undefined; readonly key: boolean };
   lastTextSelection?: Range;
 
   constructor(
@@ -581,6 +587,12 @@ export class PdfAnnotationsController implements ReactiveController {
     buttons[next]?.focus();
   };
 
+  /** Whether a rendered annotation is still the one that is stored, in the document it was drawn for. */
+  #isShown(annotation: LyraPdfAnnotation): boolean {
+    return this.hooks.currentDocument() !== undefined
+      && sameAnnotation(annotation, this.store.annotations.find(({ id }) => id === annotation.id));
+  }
+
   #selectAnnotationTool(tool: LyraPdfAnnotationTool, index: number): void {
     this.#annotationToolbarStop = index;
     if (this.host.annotationTool !== tool) this.host.annotationTool = tool;
@@ -598,7 +610,7 @@ export class PdfAnnotationsController implements ReactiveController {
       ? undefined
       : this.store.annotations.find((annotation) => annotation.id === this.host.activeAnnotationId);
     const ready = this.runtimeState === 'ready';
-    const items: { label: string; pressed?: boolean; disabled: boolean; run: () => void }[] =
+    const items: { label: string; pressed?: boolean; disabled: boolean; target?: LyraPdfAnnotation | undefined; run: () => void }[] =
       PDF_ANNOTATION_TOOLS.map((candidate, index) => ({
         label: candidate === 'select'
           ? this.hooks.localize('pdfViewerToolSelect')
@@ -609,8 +621,8 @@ export class PdfAnnotationsController implements ReactiveController {
       }));
     items.push(
       { label: this.hooks.localize('pdfViewerHighlightSelection'), disabled: !ready, run: this.#highlightCurrentSelection },
-      { label: this.hooks.localize('pdfViewerEditComment'), disabled: !active, run: () => this.openCommentEditor({ id: active!.id }) },
-      { label: this.hooks.localize('pdfViewerDeleteAnnotation'), disabled: !active, run: () => this.store.deleteAnnotation(active!.id) },
+      { label: this.hooks.localize('pdfViewerEditComment'), disabled: !active, target: active, run: () => this.openCommentEditor({ id: active!.id }) },
+      { label: this.hooks.localize('pdfViewerDeleteAnnotation'), disabled: !active, target: active, run: () => this.store.deleteAnnotation(active!.id) },
       { label: this.hooks.localize('pdfViewerUndo'), disabled: !this.store.canUndo, run: () => { this.store.undo(); } },
       { label: this.hooks.localize('pdfViewerRedo'), disabled: !this.store.canRedo, run: () => { this.store.redo(); } },
     );
@@ -621,10 +633,24 @@ export class PdfAnnotationsController implements ReactiveController {
       tabindex=${index === stop ? 0 : -1}
       aria-pressed=${item.pressed === undefined ? nothing : item.pressed ? 'true' : 'false'}
       aria-disabled=${item.disabled ? 'true' : 'false'}
-      @click=${() => {
+      @pointerdown=${() => { this.#toolbarPress = { target: item.target, key: false }; }}
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        // A held key keeps the target of its first press and does not press again.
+        if (isRepeatedActivationKey(event)) event.preventDefault();
+        else this.#toolbarPress = { target: item.target, key: true };
+      }}
+      @click=${(event: MouseEvent) => {
+        const press = this.#toolbarPress;
+        this.#toolbarPress = undefined;
         this.#annotationToolbarStop = index;
         this.host.requestUpdate();
-        if (!item.disabled) item.run();
+        // Every action but a tool changes the shown document, which a listener may just have replaced.
+        if (item.disabled || (item.pressed === undefined && !this.hooks.currentDocument())) return;
+        if (item.target && !this.#isShown(item.target)) return;
+        // The button stays while an update gives it another annotation; that one was not pressed.
+        if (press && press.key === (event.detail === 0) && !sameAnnotation(press.target, item.target)) return;
+        item.run();
       }}
     >${item.label}</button>`)}</div>${this.#renderCommentEditor()}`;
   }
@@ -694,7 +720,8 @@ export class PdfAnnotationsController implements ReactiveController {
     const target = event.currentTarget as HTMLElement;
     if ((event.key === 'Delete' || event.key === 'Backspace') && this.host.annotate) {
       event.preventDefault();
-      this.#deleteWithFocusRepair(annotation, target);
+      // A held key deletes once: the annotation under it may have been replaced since.
+      if (!event.repeat && this.#isShown(annotation)) this.#deleteWithFocusRepair(annotation, target);
       return;
     }
     if (event.key === 'Escape') {

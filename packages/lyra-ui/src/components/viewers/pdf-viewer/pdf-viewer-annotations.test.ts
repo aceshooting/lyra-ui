@@ -6,6 +6,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { announcementTexts } from '../../../../test/graph-test-support.js';
+import { roundedCenterOf } from '../../../../test/geometry.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 
 const PAGE_TEXT = 'Quarterly revenue grew strongly';
@@ -761,4 +762,106 @@ describe('lr-pdf-viewer annotations', () => {
     expect(el.annotations.length).to.equal(2);
   });
 
+  describe('deletes only the annotation that was shown and pressed', () => {
+    const other: LyraPdfAnnotation = { id: 'n1', kind: 'note', page: 1, point: [40, 60], text: 'Of the next document' };
+    const second: LyraPdfAnnotation = { id: 'n2', kind: 'note', page: 1, point: [90, 60], text: 'Second' };
+
+    async function ready() {
+      const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate .annotations=${[sample[2]!, second]}></lr-pdf-viewer>`);
+      await open(el);
+      el.activeAnnotationId = 'n1';
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="annotation-toolbar"]') && rows(el).querySelector('[data-annotation-id="n1"]'), 'annotation controls');
+      await el.updateComplete;
+      const events: string[] = [];
+      for (const name of ['lr-annotation-delete-request', 'lr-annotation-change'] as const) el.addEventListener(name, () => events.push(name));
+      return { el, events, button: toolbarButton(el, 'Delete annotation'), texts: () => el.annotations.map(({ text }) => text) };
+    }
+
+    for (const way of ['click', 'keydown'] as const) {
+      for (const shown of ['next', 'same'] as const) {
+        it(`${way} whose listener shows other annotations of the ${shown} document`, async () => {
+          const { el, events, button, texts } = await ready();
+          el.addEventListener(way, () => {
+            if (shown === 'next') {
+              el.src = 'https://example.test/next.pdf';
+              el.activeAnnotationId = null;
+            }
+            el.annotations = [other];
+          }, { capture: true, once: true });
+          if (way === 'click') button.click();
+          else {
+            rows(el).querySelector('[data-annotation-id="n1"]')!
+              .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, composed: true, cancelable: true }));
+          }
+          expect([events, texts()]).to.deep.equal([[], ['Of the next document']]);
+        });
+      }
+    }
+
+    const changes: Record<string, (el: LyraPdfViewer) => void> = {
+      'the same id gets another annotation': (el) => { el.annotations = [other, second]; },
+      'another annotation becomes active': (el) => { el.activeAnnotationId = 'n2'; },
+    };
+    for (const [name, change] of Object.entries(changes)) {
+      it(`a pointer or Space press during which ${name}`, async () => {
+        for (const press of ['mouse', 'Space'] as const) {
+          const { el, events, button } = await ready();
+          if (press === 'mouse') {
+            await sendMouse({ type: 'move', position: roundedCenterOf(button) });
+            await sendMouse({ type: 'down' });
+          } else {
+            await focusByKeyboard(button);
+            await sendKeys({ down: 'Space' });
+          }
+          change(el);
+          await el.updateComplete;
+          if (press === 'Space') {
+            // The key is still down, so the browser reports it again as a repeat.
+            const repeated = oneEvent(button, 'keydown');
+            await sendKeys({ down: 'Space' });
+            const event = await repeated as unknown as KeyboardEvent;
+            expect([event.repeat, event.defaultPrevented]).to.deep.equal([true, true]);
+          }
+          const clicked = oneEvent(button, 'click');
+          if (press === 'mouse') await sendMouse({ type: 'up' });
+          else await sendKeys({ up: 'Space' });
+          await clicked;
+          await resetMouse();
+          expect([events, el.annotations.length], press).to.deep.equal([[], 2]);
+          button.click();
+          expect(el.annotations.length, `${press}: the next click deletes`).to.equal(1);
+        }
+      });
+    }
+
+    it('also after the same annotations were assigned again during the press', async () => {
+      const { el, button, texts } = await ready();
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+      el.annotations = [{ ...sample[2]! }, { ...second }];
+      button.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, composed: true }));
+      expect(texts()).to.deep.equal(['Second']);
+    });
+
+    it('a held Enter key asks once', async () => {
+      const { el, events, button } = await ready();
+      el.addEventListener('lr-annotation-delete-request', (event) => event.preventDefault());
+      await focusByKeyboard(button);
+      await sendKeys({ down: 'Enter' });
+      el.activeAnnotationId = 'n2';
+      await el.updateComplete;
+      await sendKeys({ down: 'Enter' });
+      await sendKeys({ up: 'Enter' });
+      expect(events).to.deep.equal(['lr-annotation-delete-request']);
+    });
+
+    it('a held Delete key', async () => {
+      const { el, texts } = await ready();
+      const target = rows(el).querySelector<HTMLElement>('[data-annotation-id="n1"]')!;
+      const press = (repeat: boolean) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', repeat, bubbles: true, composed: true, cancelable: true }));
+      press(true);
+      expect(texts().length).to.equal(2);
+      press(false);
+      expect(texts()).to.deep.equal(['Second']);
+    });
+  });
 });

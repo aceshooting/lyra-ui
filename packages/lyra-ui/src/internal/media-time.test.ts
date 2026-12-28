@@ -35,6 +35,8 @@ it('keeps locale digits and minute padding for hour-bearing media time', () => {
 it('inserts an off-list playback rate in order and keeps the list identity otherwise', () => {
   const rates = [0.5, 1, 2] as const;
   expect(withCurrentRate(rates, 1.25)).to.deep.equal([0.5, 1, 1.25, 2]);
+  expect(withCurrentRate(rates, 3)).to.deep.equal([0.5, 1, 2, 3]);
+  expect(withCurrentRate([2, 1], 1.5), 'an order of the caller is kept').to.deep.equal([1.5, 2, 1]);
   expect(withCurrentRate(rates, 1) === rates).to.equal(true);
   for (const bad of [Number.NaN, 0, -1, Number.POSITIVE_INFINITY]) {
     expect(withCurrentRate(rates, bad) === rates).to.equal(true);

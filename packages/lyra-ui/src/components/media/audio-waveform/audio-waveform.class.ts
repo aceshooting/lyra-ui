@@ -331,6 +331,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   /** The owned source of the last update. */
   private settledSrc: unknown;
   private settledData: unknown;
+  private applyingUpdate = false;
   /** A position set for an owned source whose audio element is still to be rendered. */
   private sourceSeek: { readonly time: number; readonly src: unknown; readonly data: unknown } | null = null;
 
@@ -495,6 +496,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
    *  selection. Resolves with the native promise; immediately when there is nothing to play or the
    *  host is detached. */
   play(): Promise<void> {
+    this.commitPendingSource();
     if (!this.activeMedia || !this.canPlay) return Promise.resolve();
     if (this.selectionEnforced) {
       const { start, end } = this.trimRange;
@@ -512,6 +514,8 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   /** Plays when paused, pauses when playing. A refused play is reported with `lr-render-error`. */
   toggle(): void {
     if (!this.isConnected) return;
+    // A clip that is being replaced says nothing about the new one, which is paused.
+    this.commitPendingSource();
     if (!this.paused) {
       this.pause();
       return;
@@ -660,10 +664,16 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
       (this.data !== this.settledData || (this.data == null && this.src !== this.settledSrc));
   }
 
+  /** Attaches a source set in the caller's task, which keeps the user activation `play()` may need. */
+  private commitPendingSource(): void {
+    if (this.isConnected && this.isUpdatePending && !this.applyingUpdate && this.sourcePending) this.performUpdate();
+  }
+
   /** The waiting position, unless another source has replaced the one it was set for. */
   private get queuedSeek(): number | null {
     const seek = this.sourceSeek;
-    return seek && this.externalMedia === null && seek.src === this.src && seek.data === this.data ? seek.time : null;
+    return seek && this.externalMedia === null && seek.data === this.data && (this.data != null || seek.src === this.src)
+      ? seek.time : null;
   }
 
   private clampTime(seconds: number): number {
@@ -809,6 +819,15 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     if (this.trackEl) this.resizeObserver.observe(this.trackEl);
+  }
+
+  protected override performUpdate(): void {
+    this.applyingUpdate = true;
+    try {
+      super.performUpdate();
+    } finally {
+      this.applyingUpdate = false;
+    }
   }
 
   protected override willUpdate(changed: PropertyValues): void {

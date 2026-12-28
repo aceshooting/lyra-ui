@@ -37,6 +37,22 @@ describe('lr-attachment-trigger caller inputs', () => {
     expect(el.shadowRoot!.querySelector('input[type="file"]') === null).to.equal(true);
   });
 
+  it('ignores a click on a rendered trigger that a listener has replaced by another action', async () => {
+    const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger
+      .capabilities=${['camera'] as const}></lr-attachment-trigger>`);
+    const requests: string[] = [];
+    for (const name of ['lr-camera-request', 'lr-audio-request'] as const) el.addEventListener(name, () => requests.push(name));
+    const click = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!.click();
+    click();
+    expect(requests).to.deep.equal(['lr-camera-request']);
+    el.addEventListener('click', () => { el.capabilities = ['audio']; }, { capture: true, once: true });
+    click();
+    expect(requests).to.deep.equal(['lr-camera-request']);
+    await el.updateComplete;
+    click();
+    expect(requests).to.deep.equal(['lr-camera-request', 'lr-audio-request']);
+  });
+
   it('keeps the MIME snapshot when the same array is assigned again after mutation', async () => {
     const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger multiple></lr-attachment-trigger>`);
     const allowed = ['text/plain'];

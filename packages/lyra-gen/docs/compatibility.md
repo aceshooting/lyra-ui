@@ -183,7 +183,13 @@ release notes when migrating. Lyra UI's own version does not determine the compa
 - The dashboard store refuses a storage page of more than 10,000 records. Return smaller pages with a `cursor`.
 - The page a storage adapter returns from `list()` has to be a plain object with its own `records` and `cursor`
   fields, and `records` a plain array without holes. A class instance or a getter is refused, also for an empty
-  page. Convert it: `return { records: [...page.records], cursor: page.cursor }`.
+  page. Convert it, leaving out missing records and a missing cursor:
+
+  ```ts
+  const records = [...page.records].filter((record) => record !== undefined);
+  return page.cursor === undefined ? { records } : { records, cursor: page.cursor };
+  ```
+
 - `entity-card` sets `withoutFocus`, before `withoutFocusButton`. A `DashboardExportPolicy` whose mapping lists
   the earlier name still works, and its `allowProperty` is still asked with that name. List `withoutFocus` in new
   mappings; a mapping that lists it is asked with `withoutFocus`.
