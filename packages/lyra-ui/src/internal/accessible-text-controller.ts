@@ -47,6 +47,7 @@ export class AccessibleTextController implements ReactiveController {
     private enabled = true,
     trackReferences = false,
     observeAncestors: boolean | (() => boolean) = true,
+    private readonly prune?: (child: Node) => boolean,
   ) {
     this.ancestors = {
       releases: [],
@@ -149,7 +150,7 @@ export class AccessibleTextController implements ReactiveController {
 
   private bindObserver(): MutationRecord[] {
     const pending = this.takeAncestorRecords();
-    bindAccessibleTextObserver(this.observer, this.host, this.extraAttributes, this.upgrades, this.references, this.ancestors);
+    bindAccessibleTextObserver(this.observer, this.host, this.extraAttributes, this.upgrades, this.references, this.ancestors, this.prune);
     this.drainedRecords = false;
     return pending;
   }

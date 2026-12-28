@@ -80,10 +80,14 @@ export const treeItemMotions = new WeakMap<HTMLElement, TreeItemMotion>();
 
 interface TreeItemOwner extends HTMLElement {
   selected: boolean;
+  readonly item?: LyraTreeNodeData;
+  readonly expanded?: boolean;
+  readonly lazy?: boolean;
   requestUpdate?(): unknown;
 }
 
-const DEFAULT_CONTEXT: TreeItemOwnerContext = Object.freeze({
+/** The context of an item no tree has configured, which is also all a server knows. @internal */
+export const DEFAULT_CONTEXT: TreeItemOwnerContext = Object.freeze({
   activeId: null,
   ancestry: Object.freeze([]),
   depth: 0,
@@ -134,7 +138,8 @@ export type TreeItemOwnerContextInput = Omit<
 
 /**
  * Installs a complete owner snapshot. Numeric ARIA inputs are normalized at this private boundary,
- * and the item is only invalidated when a value it consumes actually changes.
+ * and the item is only invalidated when a value it consumes actually changes. A row does not draw its
+ * own exposure: only a lazy row acts on it, and an open data row hands it to the rows it renders.
  * @internal
  */
 export function configureTreeItemOwner(
@@ -146,7 +151,7 @@ export function configureTreeItemOwner(
   const setSize = next.setSize === -1 ? -1 : finiteInteger(next.setSize, 1, 1);
   const posInSet = finiteInteger(next.posInSet, 1, 1);
   const indeterminate = next.indeterminate ?? previous.indeterminate;
-  if (
+  const drawsTheSame =
     previous.pointerReorderable === next.pointerReorderable &&
     previous.activeId === next.activeId &&
     previous.activeNodeId === next.activeNodeId &&
@@ -158,7 +163,6 @@ export function configureTreeItemOwner(
     previous.dataExpansion === next.dataExpansion &&
     previous.dataPath === next.dataPath &&
     previous.declaredChildCount === next.declaredChildCount &&
-    previous.expansionVisible === next.expansionVisible &&
     previous.expandIcon === next.expandIcon &&
     previous.collapseIcon === next.collapseIcon &&
     previous.indeterminate === indeterminate &&
@@ -168,10 +172,8 @@ export function configureTreeItemOwner(
     previous.rowHost === next.rowHost &&
     previous.syncOwner === next.syncOwner &&
     previous.focusOwner === next.focusOwner &&
-    sameAncestry(previous.ancestry, next.ancestry)
-  ) {
-    return;
-  }
+    sameAncestry(previous.ancestry, next.ancestry);
+  if (drawsTheSame && previous.expansionVisible === next.expansionVisible) return;
   const normalized: TreeItemOwnerContext = Object.freeze({
     ...next,
     ancestry: Object.freeze([...next.ancestry]),
@@ -181,6 +183,9 @@ export function configureTreeItemOwner(
     indeterminate,
   });
   contexts.set(owner, normalized);
+  // An icon of the tree can have changed in place, so rows that may show a copy render again.
+  const mayCopyIcon = next.expandIcon !== null || next.collapseIcon !== null;
+  if (drawsTheSame && !mayCopyIcon && !owner.lazy && !(owner.item && owner.expanded)) return;
   // A scoped registry can lack the item's class; the item then reads the context once it is added.
   owner.requestUpdate?.();
 }

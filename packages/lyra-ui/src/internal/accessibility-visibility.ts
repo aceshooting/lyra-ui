@@ -289,6 +289,11 @@ export const labelReferenceRecordsMatter = idReferenceRecordsMatter;
  * slot reassignment is a second, independent trigger alongside the `slotchange` those components
  * also listen for. Components whose accessible text does not depend on slot assignment pass nothing
  * and keep the narrower filter, so widening it here changes nothing for them.
+ *
+ * `prune` leaves out child nodes of the host that are not part of its text, such as the nested items
+ * of a tree item: they are not walked, so their shadow roots, visibility and pending upgrades stay
+ * unwatched. Mutations in their light DOM still arrive, as the host's whole subtree is observed. A
+ * name that `aria-labelledby` takes from elsewhere can come from such a node, so nothing is left out then.
  */
 export function bindAccessibleTextObserver(
   observer: MutationObserver | undefined,
@@ -297,6 +302,7 @@ export function bindAccessibleTextObserver(
   upgrades?: CustomElementUpgradeObserver,
   references?: AccessibleTextReferences,
   ancestors?: AccessibleTextAncestors,
+  prune?: (child: Node) => boolean,
 ): void {
   if (!observer) return;
   observer.disconnect();
@@ -373,13 +379,15 @@ export function bindAccessibleTextObserver(
       if (release) ancestors.releases.push(release);
     }
   }
+  const pruned = prune && !hasAttributeOf(host, 'aria-labelledby') && !host.querySelector('[aria-labelledby]');
+  const content = pruned ? Array.from(host.childNodes).filter(child => !prune(child)) : host.childNodes;
   if (!baseline) {
     // Plain-text light DOM cannot contain nested shadow roots, custom elements, or aria-labelledby
     // references; avoid any computed-style or tree walk on initial mount.
     if (!hasElementChild) return;
     // Before mutation filtering opts into visibility baselines, discover shadow roots, custom
     // elements, and aria-labelledby targets structurally without forcing getComputedStyle().
-    const structural = collectStructuralObservationTargets(host, upgrades, Boolean(references));
+    const structural = collectStructuralObservationTargets(host, content, upgrades, Boolean(references));
     for (const root of structural.traversedShadowRoots) {
       if (root !== host.shadowRoot) observeAccessibleTextNode(observer, root, extraAttributes);
     }
@@ -391,7 +399,7 @@ export function bindAccessibleTextObserver(
   const contentBaseline: ContentVisibilityBaseline = { elements: new Map(), incomplete: false };
   const observationExclusions = new Map<Element, boolean>();
   const walkStates = new Map<Element, AccessibilityElementState>();
-  const result = composedAccessibilityTextResult(host.childNodes, {
+  const result = composedAccessibilityTextResult(content, {
     requireRendered: false,
     isSubtreeExcluded: (element, excluded) => observationExclusions.get(element) ?? excluded,
     renderedElement: hostRendered ? host : undefined,
@@ -441,6 +449,7 @@ export function bindAccessibleTextObserver(
  */
 function collectStructuralObservationTargets(
   host: Element,
+  content: ArrayLike<Node>,
   upgrades: CustomElementUpgradeObserver | undefined,
   trackReferences: boolean,
 ): ComposedAccessibilityTextResult {
@@ -467,7 +476,7 @@ function collectStructuralObservationTargets(
     }
   };
 
-  pushChildren(host.childNodes, 0);
+  pushChildren(content, 0);
   while (stack.length > 0 && workUnits < maxNodes) {
     const { node, depth } = stack.pop()!;
     if (visited.has(node)) continue;

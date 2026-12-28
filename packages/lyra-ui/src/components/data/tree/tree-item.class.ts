@@ -36,6 +36,7 @@ import { styles } from './tree-item.styles.js';
 import {
   applyTreeItemOwnerContext,
   childTreeItemOwnerContext,
+  DEFAULT_CONTEXT,
   fromInteractiveDescendant,
   TREE_ITEM_CANCEL_REQUEST,
   TREE_ITEM_FLUSH,
@@ -416,6 +417,15 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     return treeItemOwnerContext(this);
   }
 
+  /** What `render()` draws. A render that adopts server markup repeats what the server knew: neither
+   *  the owning tree nor nested items. The update after the first-render seeds draws the rest. */
+  private get drawnContext(): TreeItemOwnerContext {
+    return this.hydratingRender ? DEFAULT_CONTEXT : this.ownerContext;
+  }
+  private get drawnHasChildren(): boolean {
+    return this.hydratingRender && !this.item ? this.lazy : this.hasChildren;
+  }
+
   /** The windowed tree that acts for this row while the row is in its data but not in the document. */
   private get unmountedHost(): TreeRowHost | undefined {
     const { rowHost } = this.ownerContext;
@@ -694,6 +704,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       false,
       false,
       () => this.hasDeclarativeContentChild(),
+      // Nested items are no part of this item's name, and each watches its own.
+      (child) => this.isChildItem(child),
     ));
   }
 
@@ -1282,7 +1294,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   };
 
   private get multipleSelection(): boolean {
-    const selection = this.ownerContext.selection;
+    const selection = this.drawnContext.selection;
     return selection === 'multiple' || selection === 'leaf-multiple';
   }
 
@@ -1291,7 +1303,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       'item',
       this.isDisabled ? 'item--disabled' : '',
       this.expanded ? 'item--expanded' : '',
-      this.indeterminate ? 'item--indeterminate' : '',
+      this.drawnContext.indeterminate ? 'item--indeterminate' : '',
       this.selected ? 'item--selected' : '',
     ]
       .filter(Boolean)
@@ -1318,7 +1330,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /** Whether the current disclosure state shows the built-in chevron, which alone is mirrored
    *  under RTL; author icons keep their drawn orientation. */
   private showsBuiltInChevron(): boolean {
-    if (this._loading || !this.hasChildren) return false;
+    if (this._loading || !this.drawnHasChildren) return false;
+    if (this.hydratingRender) return true;
     const slotName = this.expanded ? 'expand-icon' : 'collapse-icon';
     for (const child of this.children) if (attributeOf(child, 'slot') === slotName) return false;
     const context = this.ownerContext;
@@ -1327,7 +1340,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   private renderDisclosureIcon(): TemplateResult {
     const slotName = this.expanded ? 'expand-icon' : 'collapse-icon';
-    const context = this.ownerContext;
+    const context = this.drawnContext;
     const inherited = this.inheritedIcon(this.expanded ? context.expandIcon : context.collapseIcon);
     return html`<slot name=${slotName}>${inherited === nothing ? chevronIcon() : inherited}</slot>`;
   }
@@ -1384,13 +1397,13 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    *  plumbing and click-to-select behavior either way. `icon`/`description`/`badges` only ever
    *  come from the data model; the declarative one passes `nothing` for all three. */
   private renderRow(content: { icon: unknown; label: unknown; description: unknown; badges: unknown }): TemplateResult {
-    const hasChildren = this.hasChildren;
+    const hasChildren = this.drawnHasChildren;
     return html`
-      <div part="row" style=${styleMap(depthStyleMap(this.ownerContext.depth))} @click=${this.onRowClick}>
+      <div part="row" style=${styleMap(depthStyleMap(this.drawnContext.depth))} @click=${this.onRowClick}>
         <span part="indentation" aria-hidden="true"></span>
         ${// hit-area-exempt: the compact toggle below may be 24px; it keeps the shared icon-button minimum
           // when hover is unavailable or the pointer is coarse.
-          this.ownerContext.pointerReorderable && !this.isDisabled
+          this.drawnContext.pointerReorderable && !this.isDisabled
           ? html`<span part="reorder-handle" aria-hidden="true">⠿</span>` : nothing}
         <span part="expand-button">
           <button
@@ -1425,7 +1438,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   override render(): TemplateResult {
     const item = this.item;
-    const context = this.ownerContext;
+    const context = this.drawnContext;
     // No item: the declarative model. The default slot carries the label (the `label` attribute is
     // the fallback when nothing is slotted), and nested `<lr-tree-item>` children — moved onto the
     // `children` slot by `assignChildSlots()` — render themselves inside this node's own
