@@ -40,7 +40,8 @@ export const styles = css`
     pointer-events: none;
     opacity: var(--lr-opacity-disabled);
   }
-  [part='nav-glyph'] { font-size: var(--lr-size-1em); }
+  /* In right-to-left text the browser mirrors ‹ and › by itself, which would undo the flip below. */
+  [part='nav-glyph'] { font-size: var(--lr-size-1em); direction: ltr; unicode-bidi: isolate; }
   button[part~='nav']:hover { background: var(--lr-calendar-nav-hover-bg, var(--lr-color-brand-quiet)); }
   /* Pressed: the hovered fill carried further toward --lr-color-mix-partner, which follows the
      text colour, so the step shows in either theme instead of relying on a fixed lighten. */

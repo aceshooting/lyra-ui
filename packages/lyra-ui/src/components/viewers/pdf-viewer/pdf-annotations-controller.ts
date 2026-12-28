@@ -219,13 +219,14 @@ export class PdfAnnotationsController implements ReactiveController {
     this.#commentDraft = this.#commentOriginal?.text ?? '';
   }
 
-  // A refresh can reuse the id for another note while the user is still typing.
-  #commentConflict() {
+  // A refresh can reuse the id for another note while the user is still typing. The notice can be
+  // translated as an empty text, which still is a conflict.
+  #commentConflict(): string | undefined {
     const editor = this.#commentEditor;
     if (!editor || !('id' in editor)) return undefined;
     const current = this.store.annotations.find(note => note.id === editor.id);
-    if (!current) return 'pdfViewerAnnotationRemoved';
-    return sameAnnotation(current, this.#commentOriginal) ? undefined : 'pdfViewerAnnotationUpdated';
+    if (!current) return this.hooks.localize('pdfViewerAnnotationRemoved');
+    return sameAnnotation(current, this.#commentOriginal) ? undefined : this.hooks.localize('pdfViewerAnnotationUpdated');
   }
 
   get signatureRequest(): PdfSignatureRequestState | undefined {
@@ -456,8 +457,8 @@ export class PdfAnnotationsController implements ReactiveController {
     if (!editor || !this.host.annotate || !this.hooks.currentDocument()) return;
     if ('id' in editor) {
       const conflict = this.#commentConflict();
-      if (conflict) {
-        this.hooks.announcePolite(this.hooks.localize(conflict));
+      if (conflict !== undefined) {
+        this.hooks.announcePolite(conflict);
         return;
       }
       const previous = this.#commentOriginal;
@@ -670,10 +671,11 @@ export class PdfAnnotationsController implements ReactiveController {
   #renderCommentEditor(): TemplateResult | typeof nothing {
     if (!this.#commentEditor) return nothing;
     const conflict = this.#commentConflict();
+    const conflicted = conflict !== undefined;
     return html`<div part="comment-editor">
       <label>${this.hooks.localize('pdfViewerComment')}<textarea maxlength=${PDF_ANNOTATION_LIMITS.text} .value=${live(this.#commentDraft)} @input=${this.#onCommentInput} @keydown=${this.#onCommentKeydown}></textarea></label>
-      ${conflict ? html`<span id="comment-conflict">${this.hooks.localize(conflict)}</span>` : nothing}
-      <button type="button" aria-disabled=${conflict ? 'true' : 'false'} aria-describedby=${conflict ? 'comment-conflict' : nothing}
+      ${conflicted ? html`<span id="comment-conflict">${conflict}</span>` : nothing}
+      <button type="button" aria-disabled=${conflicted ? 'true' : 'false'} aria-describedby=${conflicted ? 'comment-conflict' : nothing}
         @click=${this.#saveComment}>${this.hooks.localize('pdfViewerSaveComment')}</button>
       <button type="button" @click=${() => this.#closeCommentEditor()}>${this.hooks.localize('cancel')}</button>
     </div>`;

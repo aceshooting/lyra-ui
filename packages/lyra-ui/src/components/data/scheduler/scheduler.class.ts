@@ -681,7 +681,9 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const scrollHeight = body.scrollHeight;
     if (scrollHeight <= body.clientHeight) return;
     this.didInitialScroll = true;
-    body.scrollTop = fraction * scrollHeight;
+    // The hour label is centered on its line, so half of it stands above.
+    const label = body.querySelector<HTMLElement>('[part="time-label"]')?.offsetHeight ?? 0;
+    body.scrollTop = fraction * scrollHeight - label / 2;
   }
 
   /** Repaints the current-time line each minute, only while today is a visible day. */

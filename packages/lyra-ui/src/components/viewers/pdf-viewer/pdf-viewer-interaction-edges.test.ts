@@ -119,9 +119,9 @@ describe('lr-pdf-viewer interaction edges', () => {
     expect(el.annotations.map((annotation) => annotation.text)).to.deep.equal(['Added', undefined]);
   });
 
-  it('keeps the draft when the note changes or disappears and accepts an equal copy', async () => {
+  for (const [changed, gone] of [['Changed elsewhere', 'Gone'], ['', '']] as const) it(`keeps the draft when the note changes or disappears and accepts an equal copy, notice "${changed}"`, async () => {
     const el = await annotated();
-    el.strings = { pdfViewerAnnotationUpdated: 'Changed elsewhere', pdfViewerAnnotationRemoved: 'Gone' };
+    el.strings = { pdfViewerAnnotationUpdated: changed, pdfViewerAnnotationRemoved: gone };
     await editComment(el, 'second');
     const editor = comment(el)!;
     editor.value = 'Draft';
@@ -132,7 +132,7 @@ describe('lr-pdf-viewer interaction edges', () => {
     }
     const save = part(el, 'comment-editor')!.querySelector('button')!;
     const replacement: LyraPdfAnnotation = { id: 'second', kind: 'note', page: 1, point: [10, 30], text: 'New' };
-    for (const [items, notice] of [[[replacement], 'Changed elsewhere'], [[], 'Gone']] as const) {
+    for (const [items, notice] of [[[replacement], changed], [[], gone]] as const) {
       el.annotations = items;
       if (items.length) await el.updateComplete;
       save.click();

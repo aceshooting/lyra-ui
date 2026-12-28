@@ -431,6 +431,17 @@ describe('<lr-scheduler> initial scroll', () => {
     const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
     await waitUntil(() => body.scrollTop > 0, 'scrolled to business hours', { timeout: 2000 });
   });
+
+  it('shows the first hour label and the title of a half-hour event whole', async () => {
+    const el = await mount();
+    const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(() => body.scrollTop > 0, 'scrolled to business hours', { timeout: 2000 });
+    const top = body.getBoundingClientRect().top;
+    const nine = [...root(el).querySelectorAll<HTMLElement>('[part="time-label"]')].find((label) => label.textContent!.trim().startsWith('9'))!;
+    expect(nine.getBoundingClientRect().top).to.be.at.least(top - 1);
+    const title = eventButton(el, 'standup').querySelector<HTMLElement>('[part="event-title"]')!;
+    expect(title.clientHeight).to.be.at.least(title.scrollHeight - 1);
+  });
 });
 
 describe('<lr-scheduler> gesture ownership and focus continuity', () => {

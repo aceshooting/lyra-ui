@@ -33,7 +33,8 @@ export const styles = css`
   button[part~='nav']:hover { background: var(--lr-scheduler-nav-hover-bg, var(--lr-color-brand-quiet)); }
   button[part~='nav']:active { background: var(--_lr-sched-nav-active); }
   button[part~='nav']:focus-visible { ${focusRingInwardOffset} }
-  [part='nav-glyph'] { font-size: var(--lr-size-1em); }
+  /* In right-to-left text the browser mirrors ‹ and › by itself, which would undo the flip below. */
+  [part='nav-glyph'] { font-size: var(--lr-size-1em); direction: ltr; unicode-bidi: isolate; }
   :host(:dir(rtl)) [part='nav-glyph'] { transform: scaleX(-1); }
 
   [part='day-headers'], [part='all-day-row'], [part='body'] {
@@ -178,7 +179,8 @@ export const styles = css`
   /* Mouse and pen drags capture the pointer; touch keeps panning so dense days stay scrollable. */
   [part~='event'][data-continues-before='true'] { border-start-start-radius: 0; border-start-end-radius: 0; }
   [part~='event'][data-continues-after='true'] { border-end-start-radius: 0; border-end-end-radius: 0; }
-  [part='event-title'] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--lr-font-weight-semibold); }
+  /* In a short event the title stays whole and the time gives way. */
+  [part='event-title'] { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--lr-font-weight-semibold); }
   [part='event-time'] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--lr-font-size-xs); }
   [part='event-resize-handle'] {
     position: absolute; inset-inline: 0; inset-block-end: 0;
