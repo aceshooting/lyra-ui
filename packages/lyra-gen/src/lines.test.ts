@@ -335,6 +335,11 @@ test('encoding refuses a view that no Lines reader accepts, and keeps one at the
     assert.equal(parseLines(encoded(viewOf(at)), catalog, context).ok, true);
     assert.deepEqual(codes(encodeLines(viewOf(over), catalog)), ['lines.encode.limit']);
   }
+  for (const [length, ok] of [[65536, true], [65537, false]] as const) {
+    const named = { ...catalog, id: 'c'.repeat(length - `${LINES_HEADER}  1`.length), version: '1' };
+    const result = encodeLines({ ...viewOf(text('a')), catalog: { id: named.id, version: '1' } }, named);
+    assert.deepEqual([codes(result), result.ok && parseLines(result.value, named, context).ok], [ok ? [] : ['lines.encode.limit'], ok], `header of ${length}`);
+  }
   const bytes: LyraGenNode = { id: 'root', type: 'stack', children: Array.from({ length: 5 }, (_, index) => ({ ...long(60000), id: `t${index}` })) };
   assert.deepEqual(codes(encodeLines(viewOf(bytes), catalog)), ['lines.encode.limit']);
 });

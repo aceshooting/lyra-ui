@@ -149,6 +149,8 @@ export class HostDescription {
   }
 
   private withdraw(): void {
+    // Nothing waits without a description, and its help elements must not stay in memory.
+    if (!this.missing) this.attempted = undefined;
     this.host.removeEventListener('focus', this.follow, true);
     const { direct } = this;
     this.direct = undefined;

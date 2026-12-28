@@ -707,6 +707,27 @@ describe('overlay-stack base readings', () => {
     }
   });
 
+  it('follows an inherited base that changes between two activations of one task', async () => {
+    const theme = document.createElement('div');
+    const [first, second] = [createPanelHost(), createPanelHost()] as const;
+    document.body.append(theme);
+    theme.append(first.host);
+    const open = ({ host, panel }: typeof first): OverlayStackHandle =>
+      activateOverlayStack({ host, panel: () => panel, onEscape: () => undefined, modal: false, trapFocus: false });
+    theme.style.setProperty('--lr-overlay-stack-base', '1000');
+    const handles = [open(first)];
+    try {
+      theme.style.setProperty('--lr-overlay-stack-base', '5000');
+      handles.push(open(second));
+      await Promise.resolve();
+      expect([first, second].map(({ host }) => host.style.getPropertyValue('--lr-overlay-stack-index'))).to.deep.equal(['5000', '5002']);
+    } finally {
+      for (const handle of handles) handle.deactivate({ restoreFocus: false });
+      theme.remove();
+      second.host.remove();
+    }
+  });
+
   it('keeps the index inherited from an enclosing host while open, and follows a changed explicit base', async () => {
     const [outer, inner, other] = [createPanelHost(), createPanelHost(), createPanelHost()] as const;
     outer.host.append(inner.host);

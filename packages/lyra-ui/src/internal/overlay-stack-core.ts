@@ -90,9 +90,6 @@ export interface OverlayEntry {
   stackOrder: number;
   state: OverlayDocumentState;
   stackStyleLease?: InlineStylePropertyLease;
-  /** Kept for the current task only: a theme can change an inherited base at any time. */
-  cachedStackBase?: number;
-  cachedStackBaseInline?: string;
   /** Kept while registered: an enclosing host that opens later leases an index that already counts
    *  this entry, so reading it again would raise both at every stack change. */
   inheritedStackBase?: number;
@@ -135,6 +132,10 @@ export interface OverlayDocumentState {
   pendingRestores: Set<OverlayEntry>;
   /** Bases read ahead of the current registration change; see {@link readStackBases}. */
   stackBases?: Map<OverlayEntry, number>;
+  /** Bases read in the current task, each with the inline value it was read for. */
+  recentBases?: Map<OverlayEntry, { readonly inline: string; readonly base: number }> | undefined;
+  /** Whether a change of the current task used a base that an earlier one had read. */
+  reusedBases?: boolean;
 }
 
 export const states = /* @__PURE__ */ new WeakMap<Document, OverlayDocumentState>();
@@ -259,16 +260,37 @@ function restoreStackStyle(entry: OverlayEntry): void {
   lease?.release();
 }
 
-function resolveEntryStackBase(entry: OverlayEntry, doc: Document): number {
+/** Reads each base once per task, so that many overlays opened together stay linear in style reads. */
+function resolveEntryStackBase(entry: OverlayEntry, state: OverlayDocumentState): number {
   const inline = entry.options.host.style.getPropertyValue(STACK_BASE_PROPERTY).trim();
-  if (entry.cachedStackBase !== undefined && entry.cachedStackBaseInline === inline) {
-    return entry.cachedStackBase;
+  const recent = state.recentBases?.get(entry);
+  if (recent?.inline === inline) {
+    state.reusedBases = true;
+    return recent.base;
   }
-  const base = resolveStackBase(entry, doc);
-  entry.cachedStackBase = base;
-  entry.cachedStackBaseInline = inline;
-  queueMicrotask(() => { entry.cachedStackBase = undefined; });
+  const base = resolveStackBase(entry, state.document);
+  if (!state.recentBases) {
+    state.recentBases = new Map();
+    queueMicrotask(() => { settleStackBases(state); });
+  }
+  state.recentBases.set(entry, { inline, base });
   return base;
+}
+
+/** A theme can change an inherited base between two changes of one task, which only a new reading
+ *  shows. One for all of them follows before the next paint, and only where a base was reused. */
+function settleStackBases(state: OverlayDocumentState): void {
+  const reused = state.reusedBases;
+  state.recentBases = undefined;
+  state.reusedBases = false;
+  if (!reused) return;
+  state.flushing = true;
+  try {
+    updateStackStyles(state);
+  } finally {
+    state.flushing = false;
+  }
+  flushStackState(state);
 }
 
 /** The index of an overlay around `host`, which counts when no explicit base is set. */
@@ -309,7 +331,7 @@ function resolveStackBase(entry: OverlayEntry, doc: Document): number {
  */
 function readStackBases(state: OverlayDocumentState, entries: readonly OverlayEntry[]): void {
   if (state.flushing || state.flushDepth > 0) return;
-  state.stackBases = new Map(entries.map((entry) => [entry, resolveEntryStackBase(entry, state.document)]));
+  state.stackBases = new Map(entries.map((entry) => [entry, resolveEntryStackBase(entry, state)]));
 }
 
 function updateStackStyles(state: OverlayDocumentState): void {
@@ -317,7 +339,7 @@ function updateStackStyles(state: OverlayDocumentState): void {
   const snapshot = [...state.stack];
   const known = state.stackBases;
   state.stackBases = undefined;
-  const bases = snapshot.map((entry) => known?.get(entry) ?? resolveEntryStackBase(entry, state.document));
+  const bases = snapshot.map((entry) => known?.get(entry) ?? resolveEntryStackBase(entry, state));
   let previous = Number.NEGATIVE_INFINITY;
   for (let index = 0; index < snapshot.length; index += 1) {
     const entry = snapshot[index]!;
@@ -403,8 +425,7 @@ function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boo
   if (index !== -1) state.stack.splice(index, 1);
   entry.registered = false;
   entry.wasTopmostOnSuspend = wasTopmost;
-  entry.cachedStackBase = undefined;
-  entry.cachedStackBaseInline = undefined;
+  state.recentBases?.delete(entry);
   entry.inheritedStackBase = undefined;
   entry.lastStackIndex = undefined;
   readStackBases(state, state.stack);

@@ -44,12 +44,21 @@ it('asks once per description and connection for a bridge that cannot be loaded'
     }
     expect(attempts, 'each new list of describing elements asks again once').to.equal(4);
 
+    field.ariaDescribedByElements = null;
+    for (const [description, asked] of [['hint-b', 5], [null, 5], ['hint-b', 6]] as const) {
+      if (description) field.setAttribute('aria-describedby', description);
+      else field.removeAttribute('aria-describedby');
+      field.requestUpdate();
+      await field.updateComplete;
+      expect(attempts, 'a withdrawn description is forgotten').to.equal(asked);
+    }
+
     online = true;
     field.remove();
     root.append(field);
     field.requestUpdate();
     await field.updateComplete;
-    expect(attempts, 'a reconnected control asks again').to.equal(5);
+    expect(attempts, 'a reconnected control asks again').to.equal(7);
     expect(field.description.missing).to.equal(false);
   } finally {
     root.remove();

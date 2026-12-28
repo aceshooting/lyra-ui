@@ -428,7 +428,7 @@ void main() {
   }
   #endif
   float curvature = dangling ? 0.0 : e1.z;
-  bool segmented = pathLoop || abs(curvature) > 1e-4;
+  bool segmented = pathLoop || curvature != 0.0;
 
   float side = aRib.y;
   vec4 clipA = uViewProj * vec4(a, 1.0);

@@ -56,6 +56,7 @@ test('a preamble replaces the opening identity sentence and is bounded', () => {
 test('the follow-up button rule appears only when the catalog declares the ask action', () => {
   assert.doesNotMatch(buildDashboardAgentPrompt(base), /Follow-up suggestions/u);
   assert.match(buildDashboardAgentPrompt(withAsk), /Follow-up suggestions: .*"action":\{"name":"ask"/u);
+  assert.doesNotMatch(buildDashboardAgentPrompt(withAsk), /A click|message box/u, 'the host decides what a click does');
   // An action of the same name with another payload would refuse the suggested button.
   const other = createCatalog({ ...base, actions: { ...base.actions, ask: { description: 'Ask a person.', payload: { type: 'object', properties: { person: { type: 'string' } }, required: ['person'], additionalProperties: false } } } });
   assert.doesNotMatch(buildDashboardAgentPrompt(other), /Follow-up suggestions/u);

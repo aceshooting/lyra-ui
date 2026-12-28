@@ -339,6 +339,25 @@ describe('FormErrorSummaryController', () => {
     });
   }
 
+  it('waits for the end of a reset whose listener disconnects before another one can cancel it', async () => {
+    for (const canceled of [true, false]) for (const by of ['script', 'click']) {
+      const root = await fixture<HTMLElement>(html`<div><form><input aria-label="Keep" required /><button type="reset">Reset</button></form></div>`);
+      const form = root.querySelector('form')!;
+      const counts: number[] = [];
+      const controller = new FormErrorSummaryController(form, { onChange: (errors) => counts.push(errors.length) });
+      controller.connect();
+      form.checkValidity();
+      counts.length = 0;
+      form.addEventListener('reset', () => controller.disconnect());
+      root.addEventListener('reset', (event) => { if (canceled) event.preventDefault(); });
+      if (by === 'script') form.reset();
+      else root.querySelector('button')!.click();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(counts, `${by}, canceled: ${canceled}`).to.deep.equal(canceled ? [] : [0]);
+      expect(controller.count).to.equal(canceled ? 1 : 0);
+    }
+  });
+
   it('keeps errors when a later listener or an ancestor cancels the reset', async () => {
     for (const later of ['form', 'ancestor', 'none']) {
       const root = await fixture<HTMLElement>(html`<div><form><input aria-label="Keep" required /><button type="reset">Reset</button></form></div>`);

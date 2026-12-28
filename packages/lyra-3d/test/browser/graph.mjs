@@ -121,8 +121,8 @@ async function drawGl2(input, pointSize) {
   return { engine, camera, lit, error: gl.getError(), lost };
 }
 
-/** Draws one wide edge with graph-gl2 and compares it with the projected curve, sampled in the world. */
-async function gl2EdgeBehindCamera(ends, curvature) {
+/** Draws one wide edge with graph-gl2 and compares it with the projected curve, sampled in the world over the middle `span` of the edge. */
+async function gl2EdgeBehindCamera(ends, curvature, span = 1) {
   const { engine, camera, lit, error, lost } = await drawGl2({ nodeCount: 2, positions: new Float32Array(ends.flat()),
     source: new Uint32Array([0]), target: new Uint32Array([1]),
     spatialAppearance: { edgeWidths: new Float32Array([6]), edgeCurvatures: new Float32Array([curvature]) } }, 1);
@@ -133,7 +133,7 @@ async function gl2EdgeBehindCamera(ends, curvature) {
   const control = a.map((value, axis) => (value + b[axis]) / 2 + normal[axis] * length * curvature * 2);
   const viewport = { width: WIDTH, height: HEIGHT }, reference = [];
   for (let step = 0; step <= 4000; step += 1) {
-    const t = step / 4000, u = 1 - t;
+    const t = 0.5 + (step / 4000 - 0.5) * span, u = 1 - t;
     const [x, y, z] = a.map((value, axis) => u * u * value + 2 * u * t * control[axis] + t * t * b[axis]);
     const point = projectOrbitPoint({ x, y, z }, camera, viewport);
     if (point) reference.push({ ...point, slack: 5 + point.scale });
@@ -199,6 +199,9 @@ export const graphCases = {
       const result = await gl2EdgeBehindCamera(ends, curvature);
       cases[name] = { ...result, passed: result.checked > 5 && result.missing === 0 && result.stray === 0 && result.error === 0 && result.hidden.filter(Boolean).length === 1 };
     }
+    // A tiny curvature still moves the middle of a very long edge by 18 units.
+    const slight = await gl2EdgeBehindCamera([[-1e5, 30, 0], [1e5, 30, 0]], 9e-5, 1e-3);
+    cases.slight = { ...slight, passed: slight.checked > 5 && slight.missing === 0 && slight.stray === 0 && slight.error === 0 };
     // Both ends behind the camera and the middle in front of it, then the opposite.
     const wide = [[-200, 10, 120], [200, 10, 120]], arches = [];
     for (const curvature of [0.25, -0.25]) arches.push(await gl2EdgeBehindCamera(wide, curvature));

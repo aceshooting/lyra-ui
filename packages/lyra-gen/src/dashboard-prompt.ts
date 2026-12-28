@@ -142,7 +142,7 @@ Composition, for a striking and varied dashboard:
 - Give each panel a crisp insight title (what the reader should notice), not a bare label.
 - ${docs ? `The catalog below may describe only the common roles in full and list the others in a short index; call ${docs} before using an indexed role, and for a fully described role only when its data shape is unclear or after a validation error on it.` : 'Use the roles exactly as the catalog below describes them.'} For pie and doughnut use series-chart with the requested props.type. Only offer actions and resources supported by the host.
 - For an interactive read-only data table, put search (withoutMode: true, with an accessibleLabel) and data-grid inside a stack. Bind the search node with bindings: {"query":"/filter"} and set reads: {"searchTerm":"/filter"} on the grid. The filter changes local view state. On follow-ups preserve the same node IDs, role types and binding paths so edits survive a dashboard revision.
-- What-if without another answer: when readers would compare scenarios or periods, put a segmented, select or switch in its own panel, bind it to a state path (segmented bindings: {"value":"/period"}) and give each alternative panel visible: {"source":"state","pointer":"/period","op":"equals","value":"week"}; alternatives share one grid slot, so only the shown one counts when filling rows. ${computes ? COMPUTE_EXAMPLE : ''}Never hide the panel that holds the control, and use these only when exploring adds insight.${ask ? '\n- Follow-up suggestions: when a natural next question exists, you may end the board with one panel (label such as "Explore further") holding a stack of 1 to 3 buttons, each {"type":"button","text":"By month","action":' + JSON.stringify(ASK_EXAMPLE) + '}. A click only fills the reader\'s message box. Write short button texts and complete questions in the reader\'s language that the tools can answer; "ask" is the only action.' : ''}
+- What-if without another answer: when readers would compare scenarios or periods, put a segmented, select or switch in its own panel, bind it to a state path (segmented bindings: {"value":"/period"}) and give each alternative panel visible: {"source":"state","pointer":"/period","op":"equals","value":"week"}; alternatives share one grid slot, so only the shown one counts when filling rows. ${computes ? COMPUTE_EXAMPLE : ''}Never hide the panel that holds the control, and use these only when exploring adds insight.${ask ? '\n- Follow-up suggestions: when a natural next question exists, you may end the board with one panel (label such as "Explore further") holding a stack of 1 to 3 buttons, each {"type":"button","text":"By month","action":' + JSON.stringify(ASK_EXAMPLE) + '}. Write short button texts and complete questions in the reader\'s language that the tools can answer; "ask" is the only action.' : ''}
 ${example ? `\n${render} input example:\n${example}\n` : ''}
 The board must follow this catalog:
 `;
@@ -157,9 +157,8 @@ const present = (catalog: LyraGenCatalog, list: readonly string[]): string[] => 
  * to the roles the catalog has (every role in full when none is present); every other
  * `buildCatalogPrompt()` option passes through. The rules target a catalog with `board`, `panel`
  * and `metric-row` roles, such as `dashboardCatalog()`, and add the follow-up button rule only when
- * the catalog declares an `ask` action that accepts the payload `{ question }`, by convention one whose
- * host puts the question in the message box. Deterministic for equal
- * inputs; invalid options throw a `RangeError`.
+ * the catalog declares an `ask` action that accepts the payload `{ question }`; it says nothing about
+ * what the host then does with the question. Deterministic for equal inputs; invalid options throw a `RangeError`.
  */
 export function buildDashboardAgentPrompt(catalog: LyraGenCatalog, options: LyraGenDashboardAgentPromptOptions = {}): string {
   const head = rules(catalog, options);

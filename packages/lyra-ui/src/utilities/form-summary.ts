@@ -539,10 +539,9 @@ export class FormErrorSummaryController {
   /** Detaches all event listeners from the form. Safe to call repeatedly. */
   disconnect(): void {
     if (!this._connected) return;
-    // A listener of the reset can disconnect, for example a dialog that closes then.
-    const reset = this.pendingReset;
-    this.pendingReset = undefined;
-    if (reset && !reset.defaultPrevented) this.clear();
+    // A listener of the reset can disconnect, for example a dialog that closes then. A later listener
+    // can still cancel that reset, so it stays pending until its dispatch is over.
+    this.settleReset();
     this._connected = false;
     this.connectedDocument = null;
     removeListenerOf(this.form, 'invalid', this.handleInvalid, true);

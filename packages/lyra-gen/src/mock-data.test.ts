@@ -157,7 +157,7 @@ test('samples follow unusual but legal schemas: empty text, reversed bounds, nul
   assert.match(String(result({ type: 'string', pattern: 'a' })), /^[a-z ]+$/u);
   assert.equal(result({ type: 'date' }), null);
   assert.deepEqual(result({ type: 'object', additionalProperties: { type: 'null' }, propertyNames: { maxLength: 2 }, minProperties: 2, maxProperties: 4 }), { k0: null, k1: null });
-  for (const [minLength, maxLength, count] of [[1, 1, 12], [6, 8, 12], [2, 2, 20]] as const) {
+  for (const [minLength, maxLength, count] of [[1, 1, 12], [1, 1, 63], [6, 8, 12], [2, 2, 20]] as const) {
     const keys = Object.keys(result({ type: 'object', additionalProperties: { type: 'null' }, propertyNames: { minLength, maxLength }, minProperties: count, maxProperties: count }) as object);
     assert.equal(keys.length, count);
     assert.ok(keys.every(key => key.length >= minLength && key.length <= maxLength), keys.join());
@@ -178,14 +178,15 @@ test('live data is built at the root, in lists and for unknown roles without los
 test('list keys fit the properties that show them and stay distinct', () => {
   const own = createCatalog({ id: 'keys', version: '1', components: {
     stack: { tag: 'div', properties: {}, children: true },
-    row: { tag: 'span', properties: { rank: { type: 'integer', minimum: 5, maximum: 6 }, code: { type: 'string', maxLength: 3 }, tone: { type: 'string', enum: ['up', 'down'] } } },
+    row: { tag: 'span', properties: { rank: { type: 'integer', minimum: 5, maximum: 6 }, code: { type: 'string', maxLength: 3 }, share: { type: 'integer', minimum: 0, maximum: 500 }, band: { type: 'integer', minimum: 100, maximum: 103 }, tone: { type: 'string', enum: ['up', 'down'] } } },
   } });
-  const keys = (property: string): unknown[] => {
-    const root = { id: 'root', type: 'stack', repeat: { items: '/rows', key: '/id', max: 4 }, children: [{ id: 'row', type: 'row', itemReads: { [property]: '/id' } }] } as LyraGenNode;
+  const keys = (...properties: string[]): unknown[] => {
+    const root = { id: 'root', type: 'stack', repeat: { items: '/rows', key: '/id', max: 4 }, children: [{ id: 'row', type: 'row', itemReads: Object.fromEntries(properties.map(property => [property, '/id'])) }] } as LyraGenNode;
     const data = mockLiveData({ version: '1', catalog: { id: 'keys', version: '1' }, surfaceId: 's', revision: 0, root }, own, { itemCount: 4 }) as { rows: { id: JsonValue }[] };
-    for (const { id } of data.rows) assert.ok(valid(own.components['row']!.properties[property], id), `${property} ${JSON.stringify(id)}`);
+    for (const { id } of data.rows) for (const property of properties) assert.ok(valid(own.components['row']!.properties[property], id), `${property} ${JSON.stringify(id)}`);
     return data.rows.map(row => row.id);
   };
   for (const property of ['rank', 'code', 'tone']) { const found = keys(property); assert.equal(new Set(found).size, found.length); assert.ok(found.length >= 2, property); }
   assert.deepEqual(new Set(keys('rank')), new Set([5, 6]));
+  assert.deepEqual(keys('share', 'band'), [100, 101, 102, 103], 'the range that both properties accept');
 });

@@ -907,7 +907,7 @@ assert.deepEqual((await page.locator(`#${id} lr-tab`).allTextContents()).map(nam
   },
   ...contractSuites({ id, mount, editor, part, textOf, field, cell, select, until, value, log, heard, paste }),
 };
-for (const suite of only) assert.ok(suite in suites, `Unknown XLSX_ONLY suite ${suite}`);
+for (const suite of only) assert.ok(Object.hasOwn(suites, suite), `Unknown XLSX_ONLY suite ${suite}`);
 
 async function runBrowser(name, url) {
   const browser = await ({ chromium, firefox, webkit })[name].launch({ headless: true });

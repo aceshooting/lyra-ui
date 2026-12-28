@@ -133,6 +133,7 @@ const headerWord = (value: string): string => headerWordPattern.test(value) ? va
 export function encodeLines(view: LyraGenView, catalog: LyraGenCatalog, options: LyraGenLinesEncodeOptions = {}): LyraGenResult<string> {
   if (view.catalog?.id !== catalog.id || view.catalog?.version !== catalog.version) return failEncode('lines.encode.catalog', '/catalog', 'The view was generated against another catalog.');
   const lines = [`${LINES_HEADER} ${headerWord(catalog.id)} ${headerWord(catalog.version)}`];
+  if (lines[0]!.length > LINES_LIMITS.maxLineLength) return failEncode('lines.encode.limit', '/catalog', `A line holds at most ${LINES_LIMITS.maxLineLength} characters.`);
   const counters = new Map<string, number>();
   const pending: { node: LyraGenNode; depth: number; path: string }[] = [{ node: view.root, depth: 0, path: '/root' }];
   while (pending.length) {
