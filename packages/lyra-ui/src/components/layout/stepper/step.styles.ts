@@ -295,7 +295,7 @@ export const stepStyles = css`
       color: HighlightText;
       border-color: Highlight;
     }
-    button.body:disabled,
+    .step button.body:disabled,
     .step[data-disabled] .body:not(button) {
       color: GrayText;
       opacity: 1;

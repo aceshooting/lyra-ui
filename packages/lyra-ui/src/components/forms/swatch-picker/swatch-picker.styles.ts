@@ -297,6 +297,11 @@ export const styles = css`
     [part~="swatch"]:disabled [part="swatch-fill"] {
       border-color: GrayText;
     }
+    /* An icon without a frame keeps the option's color, so it is dimmed instead. */
+    [part~="swatch"]:disabled [part="swatch-icon"] {
+      color: var(--lr-swatch-color);
+      opacity: var(--lr-opacity-disabled);
+    }
     [part~="swatch"][aria-checked="true"]:disabled:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid GrayText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));

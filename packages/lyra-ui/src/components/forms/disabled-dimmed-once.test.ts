@@ -6,6 +6,7 @@ import '../lr-button.js';
 import '../lr-chat-composer.js';
 import '../lr-color-picker.js';
 import '../lr-combobox.js';
+import '../lr-date-input.js';
 import '../lr-date-picker.js';
 import '../lr-file-input.js';
 import '../lr-input.js';
@@ -13,16 +14,18 @@ import '../lr-media-card.js';
 import '../lr-menu-item.js';
 import '../lr-option.js';
 import '../lr-org-chart.js';
+import '../lr-rating.js';
 import '../lr-select.js';
 import '../lr-step.js';
 import '../lr-stepper.js';
+import '../lr-swatch-picker.js';
 import '../lr-time-input.js';
 import '../lr-token-input.js';
 import '../lr-transfer-list.js';
 import '../lr-tree-select.js';
 
 const ITEMS = [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }];
-const CHART = [{ id: 'root', name: 'Ada', disabled: true, children: [{ id: 'child', name: 'Ben' }] }];
+const CHART = [{ id: 'root', name: 'Ada', title: 'Lead', department: 'Research', disabled: true, children: [{ id: 'child', name: 'Ben' }] }];
 const TREE = [{ id: 'a', label: 'Alpha', disabled: true }, { id: 'b', label: 'Beta' }];
 
 const OPTIONS = html`<lr-option value="a">Alpha</lr-option><lr-option value="b">Beta</lr-option>`;
@@ -53,6 +56,8 @@ const CASES: readonly (readonly [name: string, markup: TemplateResult, parts: st
   ['org chart', html`<lr-org-chart default-expanded-depth="2" .nodes=${CHART}></lr-org-chart>`, '[part~="card-disabled"], [part="toggle"]:disabled'],
   ['token input', html`<lr-token-input disabled label="Tags" .value=${['one', 'two']}></lr-token-input>`, 'button, input, [part~="token"]'],
   ['date picker', html`<lr-date-picker disabled caption-layout="dropdown" value="2026-07-15"></lr-date-picker>`, 'button:disabled, select:disabled'],
+  ['date input', html`<lr-date-input disabled label="Day" value="2026-07-15"><span slot="start">On</span></lr-date-input>`, '[part="input-wrapper"]'],
+  ['combobox with a value', html`<lr-combobox disabled label="Team" value="a">${OPTIONS}</lr-combobox>`, '[part="combobox"]'],
   ['input', html`<lr-input disabled label="Name" value="Ada"></lr-input>`, 'input'],
   ['select', html`<lr-select disabled label="Team"></lr-select>`, '[part="trigger"]'],
   ['color picker', html`<lr-color-picker disabled label="Accent"></lr-color-picker>`, 'button, input'],
@@ -78,6 +83,10 @@ async function partsOf(markup: TemplateResult, parts: string, within?: string): 
   return found();
 }
 
+/** The element and what is inside it that shows text of its own; the list of a closed select is not shown. */
+const withText = (element: Element): Element[] => [element, ...[...element.querySelectorAll(':not(option)')].filter((inner) =>
+  [...inner.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== ''))];
+
 const partName = (element: Element): string => element.getAttribute('part') ?? element.localName;
 
 describe('disabled parts', () => {
@@ -93,7 +102,9 @@ describe('disabled parts', () => {
         const canvas = await fixture<HTMLElement>(html`<span style="forced-color-adjust: none; background: Canvas"></span>`);
         for (const element of await partsOf(markup, parts, within)) {
           expect(painted(element), partName(element)).to.equal(1);
-          expect(getComputedStyle(element).color, partName(element)).to.equal(getComputedStyle(gray).color);
+          for (const shown of withText(element)) {
+            expect(getComputedStyle(shown).color, `${partName(element)}: ${partName(shown)}`).to.equal(getComputedStyle(gray).color);
+          }
           if (name.startsWith('accent')) {
             const background = getComputedStyle(element).backgroundColor;
             if (!/, 0\)$/u.test(background)) expect(background, partName(element)).to.equal(getComputedStyle(canvas).backgroundColor);
@@ -104,4 +115,31 @@ describe('disabled parts', () => {
       }
     });
   }
+
+  it('show the placeholder of an empty field in the gray of the field', async () => {
+    const el = await fixture<HTMLElement>(html`<lr-input disabled label="Name" placeholder="Ada"></lr-input>`);
+    const input = el.shadowRoot!.querySelector('input')!;
+    try {
+      if (await enterForcedColors()) expect(getComputedStyle(input, '::placeholder').color).to.equal(getComputedStyle(input).color);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('keep colors that carry a value, and are dimmed instead', async () => {
+    const icon = html`<svg viewBox="0 0 1 1"><path d="M0 0h1v1z" fill="currentColor"></path></svg>`;
+    const root = await fixture<HTMLElement>(html`<div><lr-rating disabled value="2"></lr-rating>
+      <lr-swatch-picker disabled aria-label="Accent" .items=${[{ value: 'a', label: 'Red', color: 'rgb(200, 0, 0)', icon }]}></lr-swatch-picker></div>`);
+    const part = (tag: string, selector: string): Element => root.querySelector(tag)!.shadowRoot!.querySelector(selector)!;
+    await waitUntil(() => part('lr-rating', '[part="star-fill"]') && part('lr-swatch-picker', '[part="swatch-icon"]'), 'both are shown');
+    try {
+      if (!(await enterForcedColors())) return;
+      expect(getComputedStyle(part('lr-rating', '[part="star-fill"]')).color).to.not.equal(getComputedStyle(part('lr-rating', '[part="star"]')).color);
+      expect(painted(part('lr-rating', '[part="star-fill"]'))).to.equal(0.5);
+      expect(getComputedStyle(part('lr-swatch-picker', '[part="swatch-icon"]')).color).to.equal('rgb(200, 0, 0)');
+      expect(painted(part('lr-swatch-picker', '[part="swatch-icon"]'))).to.equal(0.5);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });

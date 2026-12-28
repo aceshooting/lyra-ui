@@ -390,6 +390,9 @@ export const mapLegendRendererStyles = css`
     margin-block-end: calc(-1 * var(--_lr-map-legend-gap));
   }
   @media (forced-colors: active) {
+    button[part~='legend-toggle-hidden']:where(:disabled) > span:last-child {
+      color: inherit;
+    }
     [part='legend-swatch'] {
       background: Canvas !important;
       border-color: CanvasText;

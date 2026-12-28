@@ -622,6 +622,10 @@ export const styles: CSSResultGroup = [css`
       outline: var(--lr-border-width-medium) double CanvasText;
       outline-offset: 0;
     }
+    /* The check mark stays readable on the color it marks. */
+    :host(:disabled) [part~="swatch-check"] {
+      color: var(--lr-color-picker-selected-check-color, var(--lr-color-surface));
+    }
     :host(:disabled) :is([part~="trigger"], [part~="input"], [part~="format-button"], [part~="eyedropper-button"]) {
       border-color: GrayText;
     }

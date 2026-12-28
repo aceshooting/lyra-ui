@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -169,8 +169,10 @@ export const styles = css`
       var(--symbol-color-active, var(--lr-color-warning))
     );
   }
+  /* Dimmed with forced colors too, where gray already draws the empty stars. */
   :host(:disabled) [part~="base"] {
-    ${disabledControl}
+    opacity: var(--lr-opacity-disabled);
+    cursor: not-allowed;
   }
   /* A disabled rating keeps its not-allowed cursor even when it is also readonly. */
   :host([readonly]:not(:disabled)) [part~="base"] {
@@ -216,10 +218,6 @@ export const styles = css`
     [part="star-fill"] {
       forced-color-adjust: none;
       color: Highlight;
-    }
-    /* Gray already draws the empty stars, so a disabled value stays Highlight and is dimmed. */
-    :host(:disabled) [part~="base"] {
-      opacity: var(--lr-opacity-disabled);
     }
   }
 `;

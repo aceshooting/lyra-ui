@@ -906,3 +906,20 @@ it('updates fill opacity when existing choropleth and data layers are reused', a
     wrapper.remove();
   }
 });
+
+it('shows the label of a hidden entry in the gray of its disabled button under forced colors', async () => {
+  const el = await interactiveLegendMap([{ color: '#f00', label: 'Home', pattern: 'solid', value: 'home' }]);
+  el.hiddenCategories = ['home'];
+  el.setAttribute('disabled', '');
+  await waitUntil(() => el.shadowRoot!.querySelector('[part~="legend-toggle-hidden"]:disabled'), 'the entry is hidden and disabled');
+  const button = el.shadowRoot!.querySelector('[part~="legend-toggle-hidden"]')!;
+  const label = button.querySelector(':scope > span:last-child')!;
+  try {
+    await setForcedColors('active');
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    expect(getComputedStyle(label).color).to.equal(getComputedStyle(button).color);
+    expect(getComputedStyle(button).color).to.not.equal(getComputedStyle(el).color);
+  } finally {
+    await setForcedColors('none');
+  }
+});

@@ -670,6 +670,9 @@ export const styles = css`
       border-color: GrayText;
       opacity: 1;
     }
+    [part~='card-disabled'] :is([part='avatar'], [part='title'], [part='department'], [part='status'], [part='badge']) {
+      color: inherit;
+    }
 
     [part='toggle'] {
       forced-color-adjust: none;
