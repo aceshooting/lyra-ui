@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 export const MODES = ['server', 'browser'];
 // Each entry is [name written, template file read]; `.gitignore` ships as `gitignore` because npm drops dotfiles of that name.
 const TEMPLATES = {
-  server: [['.env.example'], ['.gitignore', 'gitignore'], ['README.md'], ['history-store.mjs'], ['index.html'], ['main.js'], ['package.json'], ['sample-tool.mjs'], ['server.mjs'], ['vite.config.js']],
+  server: [['.env.example'], ['.gitignore', 'gitignore'], ['README.md'], ['address.mjs'], ['check.mjs'], ['history-store.mjs'], ['index.html'], ['main.js'], ['package.json'], ['sample-tool.mjs'], ['server.mjs'], ['vite.config.js']],
   browser: [['.gitignore', 'gitignore'], ['README.md'], ['index.html'], ['main.js'], ['package.json'], ['style.css'], ['vite.config.js']],
 };
 const SMOKE = [['playwright.config.ts'], ['tests/smoke.spec.ts']];
@@ -105,7 +105,9 @@ export async function init(directory, mode, { smoke = false, tarballs, fail }) {
   ];
   const texts = await Promise.all(entries.map(async ([name, source = name]) => {
     const directoryName = smoke && SMOKE.some(([smokeName]) => smokeName === name) ? 'browser-smoke' : mode;
-    const text = replacements.reduce((current, [from, to]) => current.replaceAll(from, to), await readFile(new URL(`./templates/${directoryName}/${source}`, import.meta.url), 'utf8'));
+    // A pin may hold a path with characters that JSON escapes, or `$`, which a replacement string would expand.
+    const fill = to => (name === 'package.json' ? JSON.stringify(to).slice(1, -1) : to);
+    const text = replacements.reduce((current, [from, to]) => current.replaceAll(from, () => fill(to)), await readFile(new URL(`./templates/${directoryName}/${source}`, import.meta.url), 'utf8'));
     return name === 'package.json' && smoke ? withSmokeScripts(text) : text;
   }));
   await mkdir(target, { recursive: true });

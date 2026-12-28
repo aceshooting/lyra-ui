@@ -11,6 +11,7 @@ import {
   rootRegistrationPredecessorTag,
   expandLyraInventoryManifest,
 } from '../../generate-component-inventory.mjs';
+import { sourcePinsComposedMapToMaplibre } from '../source-analysis.mjs';
 import { readJson } from './manifest-fixtures.mjs';
 
 test('chart optional-peer attribution follows only reachable loader capabilities', () => {
@@ -422,4 +423,27 @@ test('root registration derives from reviewed peer policy without reading genera
       ),
     /unsupported root exclusion invented/
   );
+});
+
+test('text that looks like a binding inside an attribute value binds nothing', () => {
+  for (const [markup, forwards] of [
+    ['<lr-icon name="search" title="debug src=${this.src}"></lr-icon>', false],
+    ['<lr-icon title=\'debug library="${this.src}"\'></lr-icon>', false],
+    ['<lr-icon data-src=${this.src}></lr-icon>', false],
+    ['<lr-icon title="debug src=" .src="${this.src}"></lr-icon>', true],
+    ['<LR-ICON SRC = ${this.src}></LR-ICON>', true],
+  ]) {
+    const source = `class Probe { render() { return html\`${markup}\`; } }`;
+    assert.equal(sourceForwardsRemoteIconCapability(source, new Set(['src']), 'probe.ts'), forwards, markup);
+  }
+  for (const [markup, pinned] of [
+    ['<lr-map title=\'Use engine="maplibre" here\'></lr-map>', false],
+    ['<lr-map engine="maplibre" title="scene=${this.scene}"></lr-map>', true],
+    ['<lr-map engine="maplibre" .scene=${this.scene}></lr-map>', false],
+    ['<lr-map engine=${this.engine}></lr-map>', false],
+    ['<lr-map engine="maplibre"></lr-map><lr-map></lr-map>', false],
+    ['<!-- <lr-map></lr-map> --><lr-map engine=maplibre></lr-map>', true],
+  ]) {
+    assert.equal(sourcePinsComposedMapToMaplibre(`const view = html\`${markup}\`;`), pinned, markup);
+  }
 });

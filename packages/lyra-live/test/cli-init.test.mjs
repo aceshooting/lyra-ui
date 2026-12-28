@@ -11,7 +11,7 @@ const scratchRoot = fileURLToPath(new URL('../.test-output/', import.meta.url));
 const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
 
-const SERVER_FILES = ['.env.example', '.gitignore', 'README.md', 'history-store.mjs', 'index.html', 'main.js', 'package.json', 'sample-tool.mjs', 'server.mjs', 'vite.config.js'];
+const SERVER_FILES = ['.env.example', '.gitignore', 'README.md', 'address.mjs', 'check.mjs', 'history-store.mjs', 'index.html', 'main.js', 'package.json', 'sample-tool.mjs', 'server.mjs', 'vite.config.js'];
 const BROWSER_FILES = ['.gitignore', 'README.md', 'index.html', 'main.js', 'package.json', 'style.css', 'vite.config.js'];
 const SMOKE_FILES = ['playwright.config.ts', 'tests/smoke.spec.ts'];
 /** Model-id shapes of the supported providers; templates take model ids from the environment or the provider's list. */
@@ -126,7 +126,7 @@ test('a starter pins the declared range, else the installed version, else latest
 
 test('the server starter imports only public lyra-live and lyra-gen subpaths, node builtins and its own files', () => scratch(async base => {
   assert.equal(run('init', base).status, 0);
-  for (const name of ['server.mjs', 'history-store.mjs', 'sample-tool.mjs']) {
+  for (const name of ['server.mjs', 'address.mjs', 'check.mjs', 'history-store.mjs', 'sample-tool.mjs']) {
     const text = await readFile(join(base, name), 'utf8');
     const specifiers = [...text.matchAll(/^import\s[^'"]*'([^']+)'/gmu)].map(match => match[1]);
     assert.ok(specifiers.length > 0, `${name} imports something`);
@@ -139,7 +139,7 @@ test('the server starter imports only public lyra-live and lyra-gen subpaths, no
   assert.match(server, /from '@aceshooting\/lyra-live\/open-data\.js'/u);
   for (const id of ['anthropic', 'openai', 'mistral', 'gemini', 'ovh', 'ollama', 'vllm']) assert.ok(server.includes(`'${id}'`), `server.mjs configures ${id}`);
   for (const name of ['LYRA_LIVE_OLLAMA_URL', 'LYRA_LIVE_VLLM_URL', 'LYRA_LIVE_DEFAULT_PROVIDER', 'LYRA_LIVE_ANTHROPIC_VERSION']) assert.ok(server.includes(name), name);
-  for (const name of ['server.mjs', 'history-store.mjs', 'sample-tool.mjs', 'main.js', 'vite.config.js']) {
+  for (const name of ['server.mjs', 'address.mjs', 'check.mjs', 'history-store.mjs', 'sample-tool.mjs', 'main.js', 'vite.config.js']) {
     const check = spawnSync(process.execPath, ['--check', join(base, name)], { encoding: 'utf8' });
     assert.equal(check.status, 0, `${name}: ${check.stderr}`);
   }
@@ -252,7 +252,8 @@ test('--smoke without --mode browser is a usage error and writes nothing', () =>
 }));
 
 test('--local-tarballs pins the three packages to file: tarballs, newest version first', () => scratch(async base => {
-  const tarballs = join(base, 'tarballs');
+  // JSON escapes a quote and a backslash; `$&` is special in a replacement string.
+  const tarballs = join(base, process.platform === 'win32' ? 'tar $& balls' : 'tar "$&\\ balls');
   await mkdir(tarballs);
   for (const name of ['aceshooting-lyra-ui-38.0.0.tgz', 'aceshooting-lyra-ui-9.1.0.tgz', 'aceshooting-lyra-gen-2.3.1.tgz', 'aceshooting-lyra-live-0.1.0.tgz', 'other.tgz']) await writeFile(join(tarballs, name), '');
   for (const mode of ['server', 'browser']) {

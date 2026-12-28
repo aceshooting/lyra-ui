@@ -25,7 +25,7 @@ function fixture(options = {}) {
     getTerrain: () => terrain,
     queryTerrainElevation: () => elevation,
     getPixelRatio: () => 2,
-    on(name, listener) { const set = events.get(name) ?? new Set(); set.add(listener); events.set(name, set); },
+    on(name, listener) { if (options.events?.includes(name) === false) throw new Error('Unknown event'); const set = events.get(name) ?? new Set(); set.add(listener); events.set(name, set); },
     off(name, listener) { events.get(name)?.delete(listener); },
     ...(options.prepare === false ? {} : { prepareFeatures() { calls.prepare++; return Promise.resolve(); } })
   };
@@ -566,6 +566,16 @@ test('layers without prerender read layout and reduced motion only once per rend
     if (original === undefined) delete globalThis.matchMedia;
     else globalThis.matchMedia = original;
   }
+});
+
+test('a wrapped map without the context events recovers through the canvas', async () => {
+  const item = fixture({ events: ['move', 'resize', 'terrain', 'projectiontransition', 'sourcedata', 'data', 'dataloading', 'styledata', 'style.load', 'render'] });
+  await flush(); item.render(); await flush();
+  item.loseContext(true); item.canvas('webglcontextlost');
+  assert.equal(item.states.at(-1), 'unavailable/context-lost');
+  item.loseContext(false); item.canvas('webglcontextrestored'); await flush(); item.render(); await flush();
+  assert.equal(item.instances.length, 2); assert.equal(item.states.at(-1), 'ready');
+  item.handle.dispose();
 });
 
 test('synthetic map context loss and restoration on worker restart disposes live GPU resources and remounts', async () => {

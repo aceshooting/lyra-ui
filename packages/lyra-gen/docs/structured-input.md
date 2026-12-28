@@ -132,8 +132,9 @@ const checked = validateView(view, catalog);
 
 `validateDashboardInput(catalog, input, { surfaceId, revision, maxLength?, maxIsolated? })` from
 `@aceshooting/lyra-gen/dashboard-input.js` admits a `{ title, board }` tool argument in one call. It
-runs `parseToolInput()` on the `board` member (default bound 120,000 characters, at most 1,000,000,
-applied to the string and to the serialized object), requires a title of 1 to 120 characters after
+runs `parseToolInput()` on the `board` member (`maxLength`, default 120,000, at most 1,000,000: UTF-16
+code units of a board sent as a string, and UTF-8 bytes of the serialized object, where a letter outside
+ASCII takes two to four), requires a title of 1 to 120 characters after
 trimming and a root of type `board` with at least one child, wraps the root with
 `createViewFromRoot()`, and validates with `recovery: 'isolate'`, `keepDefective` and
 `requireIntactSection`, isolating at most three components by default (`maxIsolated`, at most 32; a

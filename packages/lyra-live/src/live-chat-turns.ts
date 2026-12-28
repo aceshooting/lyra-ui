@@ -60,6 +60,8 @@ const MAX_STEPS = 32;
 const MAX_TABLE_ROWS = 200;
 const MAX_TABLE_COLUMNS = 32;
 const MAX_CELL = 500;
+/** Records without shared fields make a table far larger than they are. */
+const MAX_COMPLETE_CELLS = 5_000_000;
 const MAX_SPOKEN = 1000;
 
 /** True for a non-array object. */
@@ -82,13 +84,14 @@ function cell(value: unknown, maxLength: number): string | number | boolean | nu
 
 /**
  * Read a tool result as a table: `{ columns, rows }` with string column names and array rows, or an
- * array of flat objects (`exportViewData`-like records). Anything else is not tabular. Nested values
- * become empty cells. A table to show is bounded to 32 columns, 200 rows and 500 characters per cell and
- * says so in `limited`; `complete` reads everything.
+ * array of flat objects (`exportViewData`-like records), with a column for each field any of them has.
+ * Anything else is not tabular. Nested values become empty cells. A table to show is bounded to 32 columns, 200 rows and 500 characters per cell and
+ * says so in `limited`; `complete` reads everything, or nothing when that takes over 5 million cells.
  */
 export function tableFromResult(result: JsonValue | undefined, title: string, complete = false): LiveDataTable | undefined {
   const [maxColumns, maxRows, maxCell] = complete ? [Infinity, Infinity, Infinity] : [MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, MAX_CELL];
-  const table = (columns: string[], records: readonly unknown[], read: (record: unknown, column: number) => unknown): LiveDataTable => {
+  const table = (columns: string[], records: readonly unknown[], read: (record: unknown, column: number) => unknown): LiveDataTable | undefined => {
+    if (complete && columns.length * records.length > MAX_COMPLETE_CELLS) return undefined;
     const shown = columns.slice(0, maxColumns);
     let cut = shown.length < columns.length || records.length > maxRows;
     const rows = records.slice(0, maxRows).map(record => shown.map((_, i) => {
@@ -104,9 +107,8 @@ export function tableFromResult(result: JsonValue | undefined, title: string, co
     return table(raw, result['rows'].filter(Array.isArray), (row, i) => (row as unknown[])[i]);
   }
   if (Array.isArray(result) && result.length && result.every(isRecord)) {
-    const first = result[0] as Record<string, unknown>;
-    const columns = Object.keys(first);
-    return columns.length ? table(columns, result, (row, i) => (row as Record<string, unknown>)[columns[i]!]) : undefined;
+    const columns = [...new Set(result.flatMap(record => Object.keys(record as Record<string, unknown>)))];
+    return columns.length ? table(columns, result, (row, i) => (Object.hasOwn(row as object, columns[i]!) ? (row as Record<string, unknown>)[columns[i]!] : undefined)) : undefined;
   }
   return undefined;
 }
@@ -120,11 +122,15 @@ export function applyTurnEvent(turn: LiveTurnView, event: LiveWireEvent): LiveTu
       // `history-failed` is a store notice, not a tool the user waits on.
       return event.tool === 'history-failed' ? turn : { ...turn, tool: event.tool };
     case 'tool': {
-      const steps = turn.steps.some(step => step.id === event.id)
+      const listed = turn.steps.some(step => step.id === event.id);
+      const tool = event.state === 'running' ? event.name : undefined;
+      // The end of a step that is no longer listed, and already counted.
+      if (!listed && turn.omittedSteps && event.state !== 'running') return { ...turn, tool };
+      const steps = listed
         ? turn.steps.map(step => (step.id === event.id ? { ...step, state: event.state } : step))
         : [...turn.steps, { id: event.id, name: event.name, state: event.state }];
       const omitted = Math.max(0, steps.length - MAX_STEPS);
-      return { ...turn, steps: steps.slice(omitted), ...(omitted ? { omittedSteps: (turn.omittedSteps ?? 0) + omitted } : {}), tool: event.state === 'running' ? event.name : undefined };
+      return { ...turn, steps: steps.slice(omitted), ...(omitted ? { omittedSteps: (turn.omittedSteps ?? 0) + omitted } : {}), tool };
     }
     default:
       return turn;

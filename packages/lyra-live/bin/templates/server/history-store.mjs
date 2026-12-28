@@ -187,7 +187,8 @@ export function jsonFileConversationStore({ directory, maxConversations = 500, m
       return recordsOf(conversationId, scope);
     },
     async export(conversationId, scope) {
-      return JSON.stringify(await recordsOf(conversationId, scope), null, 2);
+      // Compact, as clients refuse an export over 32 MiB and indentation can multiply its size.
+      return JSON.stringify(await recordsOf(conversationId, scope));
     },
     delete(conversationId, scope) {
       return serialized(async () => {

@@ -485,6 +485,7 @@ describe('gen-view interaction, admission, edit, render, helpers, devtools, and 
         acceptedPreview: false,
         committedBase: undefined,
         localState: undefined,
+        admittedBindings: undefined,
         snapshotRestore: undefined,
         setPreviewNodes: () => {},
         clearReportedCut: () => {},

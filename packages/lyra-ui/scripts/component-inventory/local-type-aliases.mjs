@@ -91,10 +91,6 @@ export const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       // text and a JSON array, and its `defaultValue` field reads back the parsed frozen token
       // list rather than the raw string.
       ['attribute', ['value'], 'string | null', 'readonly string[]'],
-      // Intentional difference: the live `value` setter accepts every upstream `string[]` write
-      // (and a delimiter-separated string), but reads return a frozen `readonly string[]` so an
-      // in-place mutation can never bypass validation, form data and change events.
-      ['property', ['value'], 'string[]', 'readonly string[]'],
     ],
   ],
   [

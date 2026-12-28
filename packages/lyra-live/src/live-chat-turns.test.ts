@@ -38,10 +38,23 @@ test('a table says what it leaves out of a large result, which can still be read
   assert.equal(tableFromResult(Array.from({ length: 200 }, (_, id) => ({ id })), 'T')?.limited, undefined);
 });
 
+test('records make a column of every field, and a result too large to be read in full is refused', () => {
+  const records = [...Array.from({ length: 200 }, (_, id) => ({ id })), { id: 200, note: 'last' }];
+  assert.deepEqual(tableFromResult(records, 'T')?.columns, ['id', 'note']);
+  const full = tableFromResult(records, 'T', true)!;
+  assert.deepEqual([full.columns, full.rows[0], full.rows[200]], [['id', 'note'], [0, null], [200, 'last']]);
+  const sparse = Array.from({ length: 2300 }, (_, index) => ({ [`f${index}`]: index }));
+  assert.equal(tableFromResult(sparse, 'T')?.limited?.columns, 2300);
+  assert.equal(tableFromResult(sparse, 'T', true), undefined);
+});
+
 test('a turn keeps its last 32 tool steps and counts the earlier ones', () => {
   let turn: Parameters<typeof applyTurnEvent>[0] = { id: 1, prompt: 'Q', reply: '', steps: [], status: 'running' };
-  for (let index = 0; index < 35; index += 1) turn = applyTurnEvent(turn, { type: 'tool', id: `t${index}`, name: 'n', state: 'done' } as unknown as Parameters<typeof applyTurnEvent>[1]);
+  for (let index = 0; index < 35; index += 1) turn = applyTurnEvent(turn, { type: 'tool', id: `t${index}`, name: 'n', state: 'running' });
   assert.deepEqual([turn.steps.length, turn.steps[0]?.id, turn.omittedSteps], [32, 't3', 3]);
+  // The end of a step that is no longer listed changes neither the list nor the count.
+  for (let index = 0; index < 35; index += 1) turn = applyTurnEvent(turn, { type: 'tool', id: `t${index}`, name: 'n', state: 'done' });
+  assert.deepEqual([turn.steps.map(step => `${step.id} ${step.state}`), turn.omittedSteps, turn.tool], [Array.from({ length: 32 }, (_, index) => `t${index + 3} done`), 3, undefined]);
 });
 
 test('a history notice is no tool the reader waits for, and a long word is spoken cut', () => {

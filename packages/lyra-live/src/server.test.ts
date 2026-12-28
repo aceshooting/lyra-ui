@@ -313,7 +313,7 @@ test('POST /tools enforces requiresApproval and approveTool fail-closed under bo
     name: 'mutate',
     description: 'Mutate rows.',
     inputSchema: { type: 'object', properties: { dryRun: { type: 'boolean' } }, additionalProperties: false },
-    requiresApproval: args => args['dryRun'] !== true,
+    requiresApproval: args => (args as { dryRun?: boolean }).dryRun !== true,
     async run(input) {
       runs += 1;
       return input;
@@ -361,7 +361,7 @@ test('POST /tools enforces requiresApproval and approveTool fail-closed under bo
   assert.equal(runs, 0);
 
   // With approveTool returning strictly true -> runs and returns 200.
-  const asked: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const asked: Array<{ name: string; args: unknown }> = [];
   const approved = harness(undefined, {
     tools: [destructive],
     async approveTool(req) {
@@ -406,9 +406,31 @@ test('POST /tools runs an approved call with the arguments that were approved', 
     async run(input) { ran.push(input); return 'ok'; },
   });
   const shown: unknown[] = [];
-  const h = harness(undefined, { tools: [report], toolsAccess: 'public', approveTool: async ({ args }) => { shown.push(structuredClone(args)); args['month'] = 'Feb'; return true; } });
+  const h = harness(undefined, { tools: [report], toolsAccess: 'public', approveTool: async ({ args }) => { shown.push(structuredClone(args)); (args as { month: string }).month = 'Feb'; return true; } });
   const answer = await h.handler(post('/tools', { name: 'report', input: { month: 'Jan' } }));
   assert.equal(answer.status, 200);
   assert.deepEqual(ran, shown);
   assert.equal((ran[0] as { month: string }).month, 'Jan');
+});
+
+test('POST /tools checks the input once: a refused one is 400, a check that throws is a failed call', async () => {
+  let checks = 0;
+  const errors: unknown[] = [];
+  const flaky = defineTool({
+    name: 'flaky', description: 'Flaky.', inputSchema: { type: 'object', properties: {} }, run: async () => 'ran',
+    validate: input => {
+      checks += 1;
+      if (checks === 1) throw new Error('lookup failed');
+      return (input as { bad?: boolean }).bad ? { ok: false, message: 'bad' } : { ok: true, value: {} };
+    },
+  });
+  const h = harness(undefined, { tools: [flaky], toolsAccess: 'public', onToolError: (error, name) => { errors.push([(error as Error).message, name]); } });
+  const call = async (input: unknown): Promise<unknown[]> => {
+    const response = await h.handler(post('/tools', { name: 'flaky', input }));
+    return [response.status, await response.json(), checks];
+  };
+  assert.deepEqual(await call({}), [200, { output: 'tool failed', isError: true }, 1]);
+  assert.deepEqual(errors, [['lookup failed', 'flaky']]);
+  assert.deepEqual(await call({ bad: true }), [400, { error: 'request' }, 2]);
+  assert.deepEqual(await call({}), [200, { output: 'ran' }, 3]);
 });

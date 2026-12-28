@@ -3,7 +3,7 @@ import { isAbortError } from '../core/errors.js';
 import { isThreeInstancedMesh } from '../core/three-brands.js';
 import { Group, Scene, type InstancedMesh, type MeshBasicMaterial, type Object3D, type Texture } from 'three';
 import { LYRA_3D_CONTRACT, type Lyra3dEngine, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle } from '../core/contract.js';
-import { DEFAULT_ORBIT_CAMERA, LYRA_3D_WORLD_LIMIT, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, panBy, type Lyra3dOrbitCamera } from '../core/orbit.js';
+import { DEFAULT_ORBIT_CAMERA, LYRA_3D_WORLD_LIMIT, focusOrbitCamera, normalizeOrbitCamera, panBy, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import { clientLayoutScale, createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
 import { DEFAULT_LYRA_3D_STYLE, resolveLyra3dStyle, snapshotLyra3dStyle } from '../core/style.js';
 import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
@@ -15,7 +15,8 @@ import type { GraphLayoutInput, GraphLayoutPinUpdate } from './types.js';
 import { admitGraphSpatialAppearance, graphSpatialNodeMeshData, validateGraphSpatialSizes, type GraphSpatialAppearance } from './spatial-appearance.js';
 import type { GraphNodeMesh } from './node-mesh.js';
 import { createGraphSpatialNodes } from './spatial-nodes.js';
-import { accumulateSpatialCurveExtrema, spatialPrimitiveCount } from './spatial-paths.js';
+import { spatialPrimitiveCount } from './spatial-paths.js';
+import { fitGraphCamera } from './graph-fit.js';
 import { createGraphSpatialEdges } from './spatial-edges.js';
 import { createGraphSpatialComposite, preflightGraphSpatialMeshes } from './spatial-composite.js';
 import { admitGraphDecorations, createGraphDecorations, type GraphDecorationData } from './decorations.js';
@@ -685,34 +686,10 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     },
     setCamera(next) { if (!disposed) { camera = normalizeOrbitCamera(next); viewport?.setOrbit(camera); } },
     fit(padding) {
-      // One scalar pass over nodes and curve extrema; world-unit glyphs default to the pending
-      // style's point size before mounting, exactly as the mounted viewport resolves it.
-      const extent = new Float64Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
-      let curved = false;
-      if (data) {
-        const world = data.spatialAppearance?.sizeUnits === 'world', sizes = data.sizes;
-        const pointSize = world ? (viewport?.style ?? resolveLyra3dStyle(style)).pointSize : 0;
-        for (let row = 0; row < data.nodeCount; row++) {
-          const x = positions[row * 3]!, y = positions[row * 3 + 1]!, z = positions[row * 3 + 2]!;
-          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-          const diameter = world ? sizes?.[row] ?? pointSize : 0, radius = Number.isFinite(diameter) ? Math.max(0, diameter / 2) : 0;
-          extent[0] = Math.min(extent[0]!, x - radius); extent[1] = Math.min(extent[1]!, y - radius); extent[2] = Math.min(extent[2]!, z - radius);
-          extent[3] = Math.max(extent[3]!, x + radius); extent[4] = Math.max(extent[4]!, y + radius); extent[5] = Math.max(extent[5]!, z + radius);
-        }
-        const appearance = data.spatialAppearance, curvatures = appearance?.edgeCurvatures;
-        if (curvatures && extent[0]! <= extent[3]!) {
-          for (let edge = 0; edge < data.source.length; edge++) {
-            const curvature = curvatures[edge] ?? 0, source = data.source[edge]!, target = data.target[edge]!;
-            if (!curvature || appearance.dangling?.[edge] || source === target || source >= data.nodeCount || target >= data.nodeCount) continue;
-            curved = true;
-            accumulateSpatialCurveExtrema(positions[source * 3]!, positions[source * 3 + 1]!, positions[source * 3 + 2]!,
-              positions[target * 3]!, positions[target * 3 + 1]!, positions[target * 3 + 2]!, curvature, extent);
-          }
-        }
-      }
-      const bounds = extent[0]! <= extent[3]! ? { min: { x: extent[0]!, y: extent[1]!, z: extent[2]! }, max: { x: extent[3]!, y: extent[4]!, z: extent[5]! } } : null;
-      const size = viewport ?? pendingSize ?? { width: 1, height: 1 };
-      camera = curved ? fitOrbitCamera(bounds, size, padding, undefined, { preserveDerivedBounds: true }) : fitOrbitCamera(bounds, size, padding);
+      // World-unit glyphs default to the pending style's point size before mounting, exactly as the
+      // mounted viewport resolves it.
+      const { pointSize } = viewport?.style ?? resolveLyra3dStyle(style);
+      camera = fitGraphCamera(data, positions, pointSize, viewport ?? pendingSize ?? { width: 1, height: 1 }, padding);
       fittedDistance = camera.distance; viewport?.setOrbit(camera); return camera;
     },
     focus(item, zoom) { const point = positionOf(item); if (!point) return null; camera = focusOrbitCamera(viewport?.orbit ?? camera, point, zoom); viewport?.setOrbit(camera); return camera; },

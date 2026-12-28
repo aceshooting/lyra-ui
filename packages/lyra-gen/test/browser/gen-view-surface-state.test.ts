@@ -137,6 +137,52 @@ describe('lr-gen-view surfaceState', () => {
     expect(values(element)).to.deep.equal({ name: 'Ada', city: 'Rome' });
   });
 
+  for (const order of ['together', 'view first', 'state first'] as const) it(`keeps edits of the remaining fields when an AG-UI delta removes one (${order})`, async () => {
+    const root = form(field('name'), field('city'), field('zip'));
+    const { initial, reduce } = createAgUiViewReducer({ catalog: initialCatalog, surfaceId: 'state' });
+    let state = reduce(initial, { type: 'STATE_SNAPSHOT', snapshot: { lyraGen: { view: view(root), bindingState: { name: '1', city: 'stale', zip: '9' } } } });
+    const element = await mounted(root);
+    const apply = async (delta?: readonly unknown[]): Promise<void> => {
+      if (delta) state = reduce(state, { type: 'STATE_DELTA', delta });
+      expect(state.status).to.equal('ready');
+      const steps = [() => { element.document = state.view; }, () => { element.bindingState = state.bindingState!; }];
+      if (order === 'state first') steps.reverse();
+      for (const step of steps) { step(); if (order !== 'together') await element.updateComplete; }
+      await element.updateComplete;
+    };
+    await apply();
+    expect(values(element)).to.deep.equal({ name: '1', city: 'stale', zip: '9' });
+    await edit(element, 'name', '2');
+    await apply([{ op: 'remove', path: '/lyraGen/view/root/children/1' }]);
+    expect(state.bindingState).to.deep.equal({ name: '1', zip: '9' });
+    expect(values(element)).to.deep.equal({ name: '2', zip: '9' });
+    expect(element.surfaceState!.dirty).to.deep.equal(['/name']);
+    expect(control(element, 'name').value).to.equal('2');
+    // Two deltas between two renders, then a delta that does write the state.
+    state = reduce(state, { type: 'STATE_DELTA', delta: [{ op: 'replace', path: '/lyraGen/view/root/props/ariaLabel', value: 'New' }] });
+    await apply([{ op: 'remove', path: '/lyraGen/view/root/children/1' }]);
+    expect(values(element)).to.deep.equal({ name: '2' });
+    await apply([{ op: 'replace', path: '/lyraGen/bindingState/name', value: '1' }]);
+    expect(values(element)).to.deep.equal({ name: '1' });
+    expect(element.surfaceState!.dirty).to.deep.equal([]);
+  });
+
+  it('applies a state that was refused before a delta removed the field at fault', async () => {
+    const root = form(field('name'), field('city'));
+    const { initial, reduce } = createAgUiViewReducer({ catalog: initialCatalog, surfaceId: 'state' });
+    const first = reduce(initial, { type: 'STATE_SNAPSHOT', snapshot: { lyraGen: { view: view(root), bindingState: { name: 'Ada', city: 'Paris' } } } });
+    const second = reduce(first, { type: 'STATE_DELTA', delta: [{ op: 'remove', path: '/lyraGen/view/root/children/1' }] });
+    const element = await mounted(root);
+    element.document = { ...view(root, 1), root: { ...root, type: 'missing' } };
+    element.bindingState = first.bindingState!;
+    await element.updateComplete;
+    expect(element.surfaceState).to.equal(undefined);
+    element.document = second.view;
+    element.bindingState = second.bindingState!;
+    await element.updateComplete;
+    expect(values(element)).to.deep.equal({ name: 'Ada' });
+  });
+
   it('reports the authoritative host values in controlled mode, never an unaccepted proposal', async () => {
     const element = await mounted(form(field('name', 'Default')));
     element.controlled = true;

@@ -2704,7 +2704,7 @@
   },
   "peerDependencies": {
     "@aceshooting/lyra-3d": "workspace:^2.1.0",
-    "@aceshooting/lyra-flags": "workspace:^3.0.0",
+    "@aceshooting/lyra-flags": "workspace:^3.0.0 || ^4.0.0",
     "@aceshooting/lyra-map": "workspace:^1.5.2 || ^2.0.0",
     "@aceshooting/lyra-translations": "workspace:^",
     "@aiden0z/pptx-renderer": "^1.4.0",

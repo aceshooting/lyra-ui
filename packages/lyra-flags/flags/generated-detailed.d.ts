@@ -3,4 +3,4 @@
 // regenerate after adding/removing/renaming a file in flags/.
 
 /** Lazy map of ISO 3166-1 alpha-2 (or territory) code -> detailed flag SVG URL loader. */
-export declare const FLAG_LOADERS_DETAILED: Record<string, () => Promise<string>>;
+export declare const FLAG_LOADERS_DETAILED: Readonly<Partial<Record<string, () => Promise<string>>>>;

@@ -367,6 +367,23 @@ describe('lr-live-chat history reads', () => {
     expect(listed(element)).to.deep.equal(['Question server-key']);
   });
 
+  it('keeps the conversation on screen when the picked one was deleted meanwhile, and lists what is left', async () => {
+    let items = [summary('gone-0001', 'hosted'), summary('kept-0001', 'hosted')];
+    const store: ConversationStore = { ...memoryStore(), list: async () => items, read: async () => [] };
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .transport=${answers('Unsaved answer')} .history=${store}></lr-live-chat>`);
+    await sendAndWait(element, 'Q');
+    const before = transcript(element);
+    expect(before).to.include('Unsaved answer');
+    shadow(element, '[data-action="history"]')?.click();
+    await waitFor(element, '[data-conversation="gone-0001"]');
+    items = [items[1]!];
+    const failed = oneEvent(element, 'lr-live-error');
+    shadow(element, '[data-conversation="gone-0001"]')?.click();
+    expect((await failed).detail).to.deep.equal({ code: 'failed' });
+    await waitUntil(() => listed(element).join() === 'Question kept-0001', 'the list is read again');
+    expect(transcript(element)).to.deep.equal(before);
+  });
+
   it('shows only the new store once the host changes it', async () => {
     const named = (name: string, list: Promise<void> = Promise.resolve(), read: Promise<void> = Promise.resolve()): ConversationStore => ({
       ...memoryStore(),

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW } from '../dist/core/orbit.js';
 import { encodePickId } from '../dist/core/picking.js';
 import { LYRA_3D_MAX_BACKING_PIXELS, Lyra3dUnsupportedError, cappedPixelRatio, createLyra3dViewport, probeSoftwareRendering } from '../dist/core/viewport.js';
-import { FakeCanvas, createFakeGl, installFakeBrowser, pointerEvent, wheelEvent } from './fake-browser.mjs';
+import { FakeCanvas, createFakeGl, installFakeBrowser, pointerEvent, recordBackingSizes, wheelEvent } from './fake-browser.mjs';
 
 /** A viewport on the fake browser, with every host callback recorded. */
 function setup(t, options = {}, hostOverrides = {}, browserOptions = {}) {
@@ -191,6 +191,15 @@ test('the backing ratio stays capped for sizes whose area overflows, and no edge
     assert.deepEqual([viewport.width, viewport.height], [width, height]);
     assert.ok(canvas.width >= 1 && canvas.width <= 8192 && canvas.height >= 1 && canvas.height <= 8192, `${width}x${height}: ${canvas.width}x${canvas.height}`);
   }
+});
+
+test('no step of a resize requests a backing store over the limits', (t) => {
+  const { viewport, canvas } = setup(t);
+  const requests = recordBackingSizes(canvas);
+  for (const [width, height] of [[16384, 8192], [800, 600], [8192, 4096], [4096, 8192], [8192, 4096], [1, 1]]) viewport.resize(width, height);
+  assert.ok(requests.length > 0);
+  for (const [width, height] of requests) assert.ok(width <= 8192 && height <= 8192 && width * height <= LYRA_3D_MAX_BACKING_PIXELS, `${width}x${height}`);
+  assert.deepEqual(requests.at(-1), [1, 1]);
 });
 
 test('a GPU reporting a smaller edge limit lowers the backing store ratio further', (t) => {
@@ -660,7 +669,7 @@ test('a failure while restoring state ends the viewport with a generic report', 
   gl.lose();
   canvas.dispatchEvent(new Event('webglcontextlost'));
   gl.lost = false;
-  viewport.renderer.setSize = () => { throw new Error('driver detail'); };
+  viewport.renderer.setDrawingBufferSize = () => { throw new Error('driver detail'); };
   canvas.dispatchEvent(new Event('webglcontextrestored'));
   assert.deepEqual(calls.lost, [{ reason: 'context-lost', detail: undefined }, { reason: 'error', detail: 'Rendering failed.' }]);
   assert.equal(calls.restored, 0);

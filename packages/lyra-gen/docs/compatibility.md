@@ -188,6 +188,15 @@ release notes when migrating. Lyra UI's own version does not determine the compa
 - A2UI catalogs and prompts no longer offer properties that the host owns or that hold state. Set them in the host,
   because a message that holds one is refused, and regenerate stored A2UI catalogs. In A2UI v1.0, `toView()` fails
   while a binding in an action context has no value: send the data first.
+- `createA2uiCatalog()` offers a literal `slot` member on every role that a parent accepts in a named slot, and
+  throws when such a role declares a property of that name. If the property chose the slot, remove it from the role
+  and move its value to the `slot` member of the node or message. If it means something else, rename it and migrate
+  stored views.
+- The `data-grid` role maps `searchTerm` to the `query` property of its element, and `createCatalog()` refuses a role
+  that also declares `query`. If your copy of the role added `query`, in `properties` or `hostProperties`, remove it
+  and move stored values: `const { query, ...rest } = props; const next = { ...rest, searchTerm: rest.searchTerm ?? query };`
+  (leave `searchTerm` out when both are missing). `searchTerm` wins here, as the authored value. If your element
+  has two separate inputs, remove `searchTerm` from the copied `elementProperties` instead.
 
 ### Stored content
 

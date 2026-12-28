@@ -255,6 +255,17 @@ it('moves a chat surface while focus is in a form with a control named parentNod
   expect(document.activeElement === last).to.equal(true);
 });
 
+it('moves a form as the chat surface when its controls are named after DOM methods', async () => {
+  const host = await fixture<HTMLElement>(html`<div><form id="surface"><input name="contains"><input name="getRootNode"></form><div id="to"></div></div>`);
+  const input = query<HTMLInputElement>(host, 'input');
+  const target = query(host, '#to');
+  Object.defineProperty(target, 'moveBefore', { configurable: true, value: undefined });
+  input.focus();
+  moveChatSurface(query(host, '#surface'), target);
+  expect(target.firstElementChild?.id).to.equal('surface');
+  expect(document.activeElement === input).to.equal(true);
+});
+
 it('moves a chat surface with whatever move the browser offers, and leaves focus elsewhere alone', async () => {
   const host = await fixture<HTMLElement>(html`<div><div id="from"><p id="surface">Answer</p></div><div id="to"><i></i></div><button>Outside</button></div>`);
   const [surface, target, outside] = ['#surface', '#to', 'button'].map(selector => host.querySelector<HTMLElement>(selector)!) as [HTMLElement, HTMLElement, HTMLElement];

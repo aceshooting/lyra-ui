@@ -820,3 +820,50 @@ test('number formatter mirrors accept exact inputs while requiring upstream numb
     assert.ok(compare('bigint | string').some(({ member }) => member === 'value'));
   }
 });
+
+test('narrower values and event details are reported instead of passing as equivalent', () => {
+  const inventory = readJson('scripts', 'fixtures', 'component-inventory.json');
+  for (const [tag, memberKind, member, code, rationale] of [
+    ['wa-tag-input', 'property', 'value', 'type-mismatch', /assign a new array/u],
+    ['sl-mutation-observer', 'event', 'sl-mutation', 'event-type-mismatch', /own copy/u],
+    ['wa-mutation-observer', 'event', 'wa-mutation', 'event-type-mismatch', /own copy/u],
+    ['wa-video-playlist', 'event', 'wa-video-change', 'event-type-mismatch', /video null/u],
+    ['wa-dialog', 'event', 'wa-hide', 'event-type-mismatch', /no source/u],
+    ['wa-drawer', 'event', 'wa-hide', 'event-type-mismatch', /no source/u],
+    ['wa-lightbox', 'event', 'wa-hide', 'event-type-mismatch', /no source/u],
+  ]) {
+    const decision = reviewedMigrationDecision(tag);
+    assert.equal(decision?.classification, 'warning-required', tag);
+    assert.match(decision.rationale, rationale, tag);
+    assert.ok(decision.expectedDrift.some((entry) => entry.code === code && entry.member === member), tag);
+    const { typeEquivalences } = reviewedMappingNormalizations(tag);
+    assert.ok(!typeEquivalences.some((entry) => entry.memberKind === memberKind && entry.member === member), tag);
+    const mapping = inventory.mappings.find(({ upstreamTag }) => upstreamTag === tag);
+    assert.equal(mapping.classification, 'warning-required', tag);
+    assert.deepEqual(mapping.drift, decision.expectedDrift, tag);
+  }
+});
+
+test('a property without a documented attribute still has its type compared', () => {
+  const inventory = readJson('scripts', 'fixtures', 'component-inventory.json');
+  for (const [tag, members] of [
+    ['wa-rating', ['getSymbol']],
+    ['sl-rating', ['getSymbol']],
+    ['sl-select', ['getTag']],
+    ['wa-popup', ['autoSizeBoundary', 'flipBoundary', 'shiftBoundary']],
+    ['sl-popup', ['autoSizeBoundary', 'flipBoundary', 'shiftBoundary']],
+  ]) {
+    const mapping = inventory.mappings.find(({ upstreamTag }) => upstreamTag === tag);
+    const upstream = Object.values(inventory.upstreams)
+      .flatMap(({ components }) => components)
+      .find((component) => component.tag === tag);
+    const target = structuredClone(inventory.components.find((component) => component.tag === mapping.targetTag));
+    for (const member of members) target.surface.properties.find(({ name }) => name === member).type = 'number';
+    const mismatches = compareMappedSurfaces(upstream.surface, target.surface, {
+      upstreamPrefix: `${tag.slice(0, 2)}-`,
+      rewrites: mapping.rewrites,
+      normalizations: reviewedMappingNormalizations(tag),
+    }).filter(({ code, section }) => code === 'type-mismatch' && section === 'properties');
+    assert.deepEqual(mismatches.map(({ member }) => member), members, tag);
+  }
+});

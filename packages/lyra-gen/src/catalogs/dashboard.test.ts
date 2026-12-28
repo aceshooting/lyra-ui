@@ -30,6 +30,17 @@ test('the dashboard overlay adds reviewed roles without changing the base catalo
   assert.throws(() => dashboardCatalog(custom), /already defines gauge/u);
 });
 
+test('a role of the base catalog keeps its name when the overlay gained that name later', () => {
+  const own = { tag: 'x-code', properties: { value: { type: 'string' as const } } };
+  const base = createCatalog({ ...initialCatalog, components: { ...initialCatalog.components, barcode: own, 'log-viewer': own } });
+  for (const extras of [true, false]) {
+    const overlay = dashboardCatalog(base, { extras });
+    for (const role of ['barcode', 'log-viewer']) assert.equal(overlay.components[role], base.components[role], role);
+    assert.equal(overlay.components['flame-graph']!.tag, 'lr-flame-graph');
+    assert.equal(validateView(view(overlay, { id: 'c', type: 'barcode', props: { value: 'A1' } }), overlay).ok, true);
+  }
+});
+
 test('dashboard roles bound generated data and refuse URL or callback members', () => {
   const overlay = dashboardCatalog();
   const rejects = (root: LyraGenNode): void => assert.equal(validateView(view(overlay, root), overlay).ok, false, JSON.stringify(root));

@@ -276,7 +276,9 @@ const board = {
 (built-in: `lyra-reviewed+dashboard`) and the base version, adding reviewed roles for live
 dashboards. Every role renders from plain bounded JSON; formatters, callbacks, colors, server modes
 and row hooks stay host-owned and unreachable from generated content. It throws a `TypeError` when the
-base already defines one of the added roles.
+base already defines one of the added roles. Your own role stays when its name is `waterfall-chart`,
+`flame-graph`, `log-viewer`, `diagram-viewer`, `barcode`, `masonry`, `comment-thread`, `tree-select`,
+`search-query-input`, `key-value-input` or `transfer-list`.
 
 `panel` is the titled dashboard card (`lr-widget`): generated content supplies only a one-line `label`
 and its children. Every panel gets a maximize toggle that opens it fullscreen and

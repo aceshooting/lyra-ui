@@ -55,7 +55,8 @@ test('NodeDataTexture and EdgeDataTexture handle dirty-row uploads, bounds, bulk
   const gl = globalThis.document.createElement('canvas').getContext('webgl2');
 
   assert.equal(packRgb24(Number.NaN, 2, -1), (0 << 16) | (255 << 8) | 0);
-  assert.equal(packEdgeFlags(false, true, Number.NaN, 300), 2 | (0 << 2) | (255 << 10));
+  assert.equal(packEdgeFlags(false, true, 0), 2);
+  assert.equal(packEdgeFlags(true, false, 8), 9);
 
   const nodes = new NodeDataTexture();
   nodes.resize(GL2_ITEMS_PER_ROW * 2 + 5);
@@ -95,7 +96,7 @@ test('NodeDataTexture and EdgeDataTexture handle dirty-row uploads, bounds, bulk
   edges.resize(4);
   edges.resize(3);
   edges.setEdge(-1, 0, 1, 1, 0, 0, 1, 0, 0);
-  edges.setEdge(0, 0, 1, 2, packEdgeFlags(true, false, 4, 2), packRgb24(0, 0, 1), 1, 0.25, GL2_STATE_SELECTED);
+  edges.setEdge(0, 0, 1, 2, packEdgeFlags(true, false, (4 << 3) | (2 << 11)), packRgb24(0, 0, 1), 1, 0.25, GL2_STATE_SELECTED);
   edges.setStateFlags(-1, 0);
   edges.setStateFlags(0, GL2_STATE_SELECTED);
   edges.setStateFlags(0, 0);
@@ -1298,6 +1299,16 @@ test('a pointer that rests while the scene changes is looked up in the new scene
     change(); ready = true; frames();
     assert.equal(hovers.at(-1), 1, `${name}, ${asked ? 'on its way' : 'waiting'}`);
   }
+  // The question has its answer already, and the pointer rests.
+  let answer = 1;
+  changes.appearance = () => engine.setAppearance({ spatialAppearance: { nodeShapes: new Uint8Array([1, 1, 1]) } });
+  for (const [name, change] of Object.entries(changes)) {
+    answer = 1 - answer; item = answer; change(); frames();
+    assert.equal(hovers.at(-1), answer, `${name}, settled`);
+  }
+  item = -1; engine.setData({ nodeCount: 0, source: new Uint32Array(), target: new Uint32Array() }, revision += 1); frames();
+  assert.equal(hovers.at(-1), null, 'an item that is gone is not hovered');
+  engine.setData(data, revision += 1);
   // A new point size can uncover another item under a pointer at rest; a pointer that left asks nothing.
   item = 2; engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, pointSize: 50 }); frames();
   assert.equal(hovers.at(-1), 2);
@@ -1326,9 +1337,9 @@ test('the edge shader keeps exactly the parts of a curve in front of the camera,
   const values = [-3, -1, -0.25, 0, 0.25, 1, 3];
   for (const ga of values) for (const gc of values) for (const gb of values) {
     const at = (u) => ga * (1 - u) ** 2 + 2 * gc * u * (1 - u) + gb * u * u;
-    const columns = Array.from({ length: 9 }, (_, column) => run(column / 8, ga, gc, gb).t);
-    const split = columns.every((u) => u >= 0) && Array.from({ length: 99 }, (_, step) => columns[3] + (columns[4] - columns[3]) * (step + 1) / 100).some((u) => at(u) < -1e-9);
-    const shown = (u) => columns.some((from, column) => column < 8 && !(split && column === 3) && from >= 0 && u >= from - 1e-9 && u <= columns[column + 1] + 1e-9);
+    const columns = Array.from({ length: 17 }, (_, column) => run(column / 16, ga, gc, gb).t);
+    const split = columns.every((u) => u >= 0) && Array.from({ length: 99 }, (_, step) => columns[7] + (columns[8] - columns[7]) * (step + 1) / 100).some((u) => at(u) < -1e-9);
+    const shown = (u) => columns.some((from, column) => column < 16 && !(split && column === 7) && from >= 0 && u >= from - 1e-9 && u <= columns[column + 1] + 1e-9);
     for (let step = 1; step < 200; step++) {
       const u = step / 200;
       if (Math.abs(at(u)) > 1e-9) assert.equal(shown(u), at(u) > 0, `${[ga, gc, gb]} at ${u}`);

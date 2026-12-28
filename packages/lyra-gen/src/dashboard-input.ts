@@ -12,7 +12,7 @@ import { validateView } from './runtime.js';
 import { snapshotJson } from './schema.js';
 import type { JsonObject, LyraGenCatalog, LyraGenDiagnostic, LyraGenNode, LyraGenView } from './types.js';
 
-/** Default bound, in UTF-16 code units, of the serialized board (and of a board sent as a string). */
+/** Default bound of a board: UTF-16 code units of one sent as a string, and UTF-8 bytes of the serialized object. */
 export const DASHBOARD_INPUT_MAX_LENGTH = 120_000;
 /** Default count of broken components shown as isolation markers before the board goes back for repair. */
 export const DASHBOARD_INPUT_MAX_ISOLATED = 3;
@@ -27,7 +27,7 @@ export interface LyraGenDashboardInputOptions {
   readonly surfaceId: string;
   /** Non-negative integer revision, or a function called once, only for an accepted board. */
   readonly revision: number | (() => number);
-  /** Bound of the serialized board in UTF-16 code units; default `DASHBOARD_INPUT_MAX_LENGTH`, at most 1,000,000. */
+  /** Bound of a board sent as a string in UTF-16 code units, and of every board, serialized, in UTF-8 bytes; default `DASHBOARD_INPUT_MAX_LENGTH`, at most 1,000,000. */
   readonly maxLength?: number;
   /** Most components isolated in place before rejection; default `DASHBOARD_INPUT_MAX_ISOLATED`, at most 32 (0 isolates none). */
   readonly maxIsolated?: number;

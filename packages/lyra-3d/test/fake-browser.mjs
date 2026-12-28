@@ -89,6 +89,16 @@ export class FakeCanvas extends EventTarget {
   }
 }
 
+/** Records the size of the backing store after every single change of a canvas edge. */
+export function recordBackingSizes(canvas) {
+  const requests = [], edges = { width: canvas.width, height: canvas.height };
+  for (const name of ['width', 'height']) Object.defineProperty(canvas, name, {
+    get: () => edges[name],
+    set(value) { edges[name] = value; requests.push([edges.width, edges.height]); },
+  });
+  return requests;
+}
+
 /**
  * A WebGL2 context for the real renderer. `options.renderer` names the GPU, `options.pixel` is what
  * `readPixels` reports, `gl.fail` maps a call name to an error it throws, and losing the context

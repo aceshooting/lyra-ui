@@ -654,11 +654,17 @@ export function formAssociatedMixinMembersPlugin() {
           }
           if (metadata.readonly && member.readonly === undefined)
             member.readonly = true;
+          // A control with another value type starts from its own default, which its contract names.
+          const mixinDefault =
+            metadata.default?.startsWith("'") &&
+            !member.type.text.split('|').some((type) => type.trim() === 'string')
+              ? undefined
+              : metadata.default;
           if (
-            metadata.default !== undefined &&
+            mixinDefault !== undefined &&
             member.default === undefined
           ) {
-            member.default = metadata.default;
+            member.default = mixinDefault;
           }
 
           const attributeName = suppressesAttribute
@@ -686,10 +692,10 @@ export function formAssociatedMixinMembersPlugin() {
               attribute.description ??= metadata.description;
             attribute.fieldName ??= name;
             if (
-              metadata.default !== undefined &&
+              mixinDefault !== undefined &&
               attribute.default === undefined
             ) {
-              attribute.default = metadata.default;
+              attribute.default = mixinDefault;
             }
           }
         }

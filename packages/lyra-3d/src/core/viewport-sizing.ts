@@ -38,6 +38,11 @@ export function cappedPixelRatio(width: number, height: number, requested: numbe
   return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
 }
 
+/** Shrinks the height before the width can grow, so that turning a canvas never requests more than both caps allow. */
+export function shrinkBackingHeight(canvas: { height: number }, height: number): void {
+  if (height < canvas.height) canvas.height = height;
+}
+
 /**
  * The factors that turn client (transformed) pixel distances into the viewport's layout pixels.
  * Pickers, projection and panning work in the size the host passed to `resize()`, so a CSS

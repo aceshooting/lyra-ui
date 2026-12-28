@@ -9,13 +9,14 @@
 export const GL2_TEX_WIDTH = 2048;
 /** @internal */
 export const GL2_ITEMS_PER_ROW = GL2_TEX_WIDTH / 2;
-const GL2_FLOATS_PER_ITEM = 8;
+export const GL2_FLOATS_PER_ITEM = 8;
 
 export const GL2_STATE_SELECTED = 1;
 export const GL2_STATE_DIMMED = 2;
 
 const GL2_EDGE_DIRECTED = 1;
 const GL2_EDGE_DANGLING = 2;
+const GL2_EDGE_DASH_TABLE = 4;
 
 const MAX_DISJOINT_DIRTY_RUNS = 8;
 
@@ -29,11 +30,52 @@ export function packRgb24(r: number, g: number, b: number): number {
   return (clampByte(r) << 16) | (clampByte(g) << 8) | clampByte(b);
 }
 
-/** Packs edge flags and dash lengths (`0..255` CSS px) into an exact 18-bit float32 integer. */
-export function packEdgeFlags(directed: boolean, dangling: boolean, dashOn: number, dashOff: number): number {
-  const on = Number.isFinite(dashOn) ? Math.max(0, Math.min(255, Math.round(dashOn))) : 0;
-  const off = Number.isFinite(dashOff) ? Math.max(0, Math.min(255, Math.round(dashOff))) : 0;
-  return (directed ? GL2_EDGE_DIRECTED : 0) | (dangling ? GL2_EDGE_DANGLING : 0) | (on << 2) | (off << 10);
+/** Packs edge flags and the dash bits of `packEdgeDashes()` into an integer that float32 stores exactly. */
+export function packEdgeFlags(directed: boolean, dangling: boolean, dashBits: number): number {
+  return (directed ? GL2_EDGE_DIRECTED : 0) | (dangling ? GL2_EDGE_DANGLING : 0) | dashBits;
+}
+
+export interface Gl2EdgeDashes {
+  /** Per edge: `on` and `off` lengths, 8 bits each, or the table flag and the item of its pattern after the edges. */
+  readonly bits: Uint32Array;
+  /** Whole texture items to store after the edges. Each pattern is `(total, count, 0, 0)` and its running sums. */
+  readonly table: Float32Array;
+}
+
+/**
+ * One or two whole lengths up to 255 fit into the flags. Every other pattern goes once into a table.
+ * At most 65,534 patterns of 32 lengths keep the item below 2^20, and with the flags below 2^23.
+ */
+export function packEdgeDashes(edgeDashes: readonly (readonly number[])[]): Gl2EdgeDashes {
+  const bits = new Uint32Array(edgeDashes.length);
+  const known = new Map<string, number>();
+  const table: number[] = [];
+  edgeDashes.forEach((dash, edge) => {
+    const on = dash[0] ?? 0;
+    const off = dash[1] ?? on;
+    if (dash.length <= 2 && Number.isInteger(on) && Number.isInteger(off) && on <= 255 && off <= 255) {
+      bits[edge] = (on << 3) | (off << 11);
+      return;
+    }
+    const key = dash.join(',');
+    let packed = known.get(key);
+    if (packed === undefined) {
+      // An odd number of lengths swaps strokes and gaps in every second round.
+      const lengths = dash.length % 2 === 0 ? dash : [...dash, ...dash];
+      let total = 0;
+      const sums = lengths.map((length) => (total += length));
+      const item = table.length / GL2_FLOATS_PER_ITEM;
+      packed = total > 0 ? GL2_EDGE_DASH_TABLE | (item << 3) : 0;
+      if (packed !== 0) {
+        table.push(total, sums.length, 0, 0);
+        for (const sum of sums) table.push(sum);
+        while (table.length % GL2_FLOATS_PER_ITEM !== 0) table.push(0);
+      }
+      known.set(key, packed);
+    }
+    bits[edge] = packed;
+  });
+  return { bits, table: Float32Array.from(table) };
 }
 
 class PackedDataTexture {
@@ -266,8 +308,18 @@ export class NodeDataTexture extends PackedDataTexture {
  * Edge `RGBA32F` texture (2 texels per edge):
  * - Texel 0: `(sourceIndex, targetIndex, width, packedFlags)`
  * - Texel 1: `(rgb24, alpha, curvature, stateFlags)`
+ * The dash table of `packEdgeDashes()`, if there is one, follows the last edge.
  */
 export class EdgeDataTexture extends PackedDataTexture {
+  setDashTable(edgeCount: number, table: Float32Array): void {
+    const base = edgeCount * GL2_FLOATS_PER_ITEM;
+    for (let i = 0; i < table.length; i++) {
+      if (this.data[base + i] === table[i]) continue;
+      this.data[base + i] = table[i]!;
+      this.markRowDirty(edgeCount + Math.floor(i / GL2_FLOATS_PER_ITEM));
+    }
+  }
+
   setEdge(
     index: number,
     sourceIndex: number,

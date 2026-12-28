@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { collect, failure, fakeFetch, jsonResponse, request, sentBody, sseResponse, type Captured } from '../test/provider-fetch.js';
 import { createAnthropicConnector } from './anthropic.js';
-import type { LiveConnector, LiveStreamEvent, LiveToolSpec } from './connector.js';
+import { LiveProviderError, type LiveConnector, type LiveModelRequest, type LiveStreamEvent, type LiveToolSpec } from './connector.js';
 import { createGeminiConnector } from './gemini.js';
 import { createOpenAiCompatibleConnector } from './openai-compatible.js';
 import { MAX_ARGUMENT_CHARS } from './provider-http.js';
@@ -215,4 +215,20 @@ test('usage without a completion count is estimated, unknown stream fields are s
   const events = await collect(connectors.openai(fakeFetch(() => sseResponse(body))).stream(request(), signal()));
   assert.deepEqual(events[0], { type: 'text-delta', text: 'Hi' });
   assert.equal(await code(connectors.anthropic, { type: 'message_start', message: { usage: { input_tokens: 1 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'a' } }, { type: 'content_block_stop', index: 0 }), 'provider-stream');
+});
+
+test('a request that cannot be built fails with a code, not with the error of the host', async () => {
+  let sent = 0;
+  const send = fakeFetch(() => { sent += 1; return sseResponse(''); });
+  const throwing = (extraBody: () => never) => createAnthropicConnector({ apiKey: 'k', version: 'v', fetch: send, extraBody });
+  const cases: [LiveConnector, Partial<LiveModelRequest>, string][] = [
+    [throwing(() => { throw new Error('host secret'); }), {}, 'failed'],
+    [throwing(() => { throw new LiveProviderError('provider-auth'); }), {}, 'provider-auth'],
+    [connectors.gemini(send), { model: '\ud800' }, 'failed'],
+  ];
+  for (const [connector, patch, expected] of cases) {
+    const error = await failure(() => collect(connector.stream({ ...request(), ...patch }, signal())));
+    assert.deepEqual([error instanceof LiveProviderError, error.code, error.message.includes('secret')], [true, expected, false]);
+  }
+  assert.equal(sent, 0);
 });

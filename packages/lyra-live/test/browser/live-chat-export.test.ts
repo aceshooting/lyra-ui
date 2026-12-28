@@ -64,6 +64,15 @@ describe('lr-live-chat export', () => {
     expect([exported!.rows.length, exported!.rows[229]![1]!.length]).to.deep.equal([230, 600]);
   });
 
+  it('says so when a result is too large to be written in full, instead of writing a part', async () => {
+    const sparse = tableFromResult(Array.from({ length: 2300 }, (_, index) => ({ [`f${index}`]: index })), 'Sparse')!;
+    const files = await downloads(async () => {
+      const refused = await exportCanvas('json', null, sparse, 'en', document).then(() => false, () => true);
+      expect(refused).to.equal(true);
+    });
+    expect(files.length).to.equal(0);
+  });
+
   it('writes the first chart as PNG, also one inside another element', async () => {
     const host = await fixture<HTMLElement>(html`<div><p></p><section></section></div>`);
     const chart = document.createElement('i');

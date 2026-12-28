@@ -8,6 +8,7 @@ export {
   type GraphGl2Engine,
   type GraphGl2EngineOptions,
   type GraphGl2NodeLabelsMode,
+  type GraphGl2SpatialAppearance,
 } from './graph-gl2-engine.js';
 
 export function createEngine(options?: GraphGl2EngineOptions) {

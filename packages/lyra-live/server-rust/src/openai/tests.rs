@@ -229,6 +229,35 @@ async fn a_reused_index_with_a_new_id_starts_a_call_and_a_keyless_fragment_conti
 }
 
 #[tokio::test]
+async fn fragments_that_name_their_call_by_index_or_by_id_join_it() {
+    let first = json!({ "index": 0, "id": "a", "function": { "name": "one", "arguments": "{" } });
+    let rest = json!({ "id": "a", "function": { "arguments": "}" } });
+    let indexed = json!({ "index": 3, "id": "a", "function": { "arguments": "}" } });
+    let by_id = json!({ "id": "a", "function": { "name": "one", "arguments": "{" } });
+    let whole = json!({ "index": 1, "id": "a", "function": { "name": "two", "arguments": "{}" } });
+    for (fragments, names) in [
+        (vec![first.clone(), rest.clone()], vec!["one"]),
+        (vec![by_id, indexed], vec!["one"]),
+        // Parallel calls stay apart when an endpoint repeats the id.
+        (vec![first, rest, whole], vec!["one", "two"]),
+    ] {
+        let mut body: String = fragments.iter().map(|f| chunk(json!([f]), None)).collect();
+        body.push_str(&chunk(json!([]), Some("tool_calls")));
+        body.push_str("data: [DONE]\n\n");
+        let calls: Vec<_> = ok_events(&body)
+            .await
+            .into_iter()
+            .filter_map(|event| match event {
+                StreamEvent::ToolCall { name, input, .. } => Some((name, input)),
+                _ => None,
+            })
+            .collect();
+        let expected: Vec<_> = names.iter().map(|n| ((*n).to_owned(), json!({}))).collect();
+        assert_eq!(calls, expected);
+    }
+}
+
+#[tokio::test]
 async fn unparseable_arguments_pass_on_as_the_raw_string() {
     let body = fixture("ovh-tool").replace("\\\"Lyon\\\"}", "\\\"Lyon\\\"");
     assert_eq!(

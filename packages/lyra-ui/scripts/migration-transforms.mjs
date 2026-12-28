@@ -337,6 +337,36 @@ function scanDynamicDefaultReviews(text, markupTokens, contract) {
   return reviews;
 }
 
+/** Writes that a renamed element accepts only in part. The tag is renamed; each write is reported. */
+const MEMBER_WRITE_REVIEWS = Object.freeze([
+  {
+    upstreamTag: 'wa-popover',
+    className: 'WaPopover',
+    member: 'anchor',
+    target: 'virtualElement',
+    message:
+      'lr-popover takes only an element or null in anchor. Assign a virtual element, an object with getBoundingClientRect(), to virtualElement; leave a DOM element on anchor.',
+  },
+]);
+
+function scanMemberWriteReviews(text, markupTokens, contract, ignored) {
+  return MEMBER_WRITE_REVIEWS.flatMap((review) => {
+    const { upstreamTag, className, member } = review;
+    if (!AUTO_CLASSIFICATIONS.has(contract.mappings.get(upstreamTag)?.classification)) return [];
+    if (!new RegExp(`(?<![\\w-])${upstreamTag}(?![\\w-])|\\b${className}\\b`).test(text)) return [];
+    const openings = markupTokens.filter((token) => !token.closing);
+    const offsets = openings.filter((token) => token.tag === upstreamTag).flatMap((token) =>
+      boundTagAttributes(text, token)
+        .filter((attribute) => boundMemberName(attribute.rawName) === member && attribute.valueKind !== 'boolean')
+        .map((attribute) => attribute.nameStart));
+    for (const match of text.matchAll(new RegExp(`\\.\\s*${member}\\s*=(?![=>])`, 'g'))) {
+      const inTag = openings.some((token) => match.index > token.start && match.index < token.end);
+      if (!inTag && !ignored(match.index)) offsets.push(match.index);
+    }
+    return offsets.map((offset) => ({ ...review, offset }));
+  });
+}
+
 const RANDOM_CONTENT_BEHAVIOR_MESSAGES = Object.freeze({
   'host-layout':
     'Web Awesome uses display: contents while Lyra uses a block host with a shadow base; review inline placement and host-authored layout CSS.',
@@ -899,6 +929,11 @@ export function migrateText(original, contract, options = {}) {
         `created element before renaming this mapping. No unconditional immediate assignment was ` +
         `proven for ${missing.map((rule) => rule.member).join(', ')}.`,
     );
+  }
+
+  for (const { offset, upstreamTag, member, target, message } of
+    scanMemberWriteReviews(original, markupTokens, contract, (offset) => insideRanges(offset, ignoredRanges))) {
+    warn(offset, upstreamTag, member, 'BEHAVIOR_REVIEW_REQUIRED', target, message);
   }
 
   const openingTokens = [];

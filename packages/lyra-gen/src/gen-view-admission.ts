@@ -5,7 +5,7 @@ import {
   type LyraGenSurfaceState,
 } from './runtime.js';
 import { validateNormalized } from './normalization.js';
-import { setSurfaceStateWithLimits } from './surface-state.js';
+import { isPrunedState, setSurfaceStateWithLimits } from './surface-state.js';
 import { isUsableCatalog, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
 import { snapshotJson, validateSchema } from './schema.js';
@@ -68,6 +68,8 @@ export interface GenViewAdmissionHost {
   acceptedPreview: boolean;
   committedBase: CommittedBaseline | undefined;
   localState: LyraGenSurfaceState | undefined;
+  /** The `bindingState` that the accepted state last started from. */
+  admittedBindings: JsonValue | undefined;
   snapshotRestore: SnapshotRestoreEntry | undefined;
   setPreviewNodes(nodes: ReadonlySet<string>): void;
   clearReportedCut(): void;
@@ -209,7 +211,9 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
     && Boolean(host.viewSource);
   const fullAdmission = changed.has('document') || changed.has('partial') || changed.has('catalog')
     || changed.has('limits') || changed.has('recovery') || changed.has('legacy') || reAdmitState;
-  const stateAdmission = !fullAdmission && (changed.has('bindingState') || changed.has('controlled')) && Boolean(host.accepted);
+  // A state that only lost the values of removed fields is no write: the reader's edits of the others stay.
+  const written = changed.has('bindingState') && (host.controlled || !isPrunedState(host.bindingState, host.admittedBindings));
+  const stateAdmission = !fullAdmission && (written || changed.has('controlled')) && Boolean(host.accepted);
 
   if (fullAdmission || stateAdmission) {
     const document = host.previewing ? undefined : viewIdentity(host.document);
@@ -272,7 +276,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       if (!stateInput.ok) { host.rejectView(stateInput.diagnostics); return true; }
       const baseState = base?.state;
       const sameSurface = previous !== undefined && baseState !== undefined && previous.surfaceId === result.value.surfaceId;
-      const fresh = !sameSurface || changed.has('bindingState') || host.controlled || changed.has('catalog');
+      const fresh = !sameSurface || written || host.controlled || changed.has('catalog');
       let state: LyraGenSurfaceState;
       if (fresh || !previous || !baseState) state = createSurfaceState(result.value, stateInput.value, host.resolvedLimits);
       // A preview only displays the committed values; it is inert, so nothing is reconciled for it.
@@ -306,6 +310,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       host.invalid = false;
       const stateIssues = validateSurfaceState(state, catalog, host.resolvedLimits);
       if (stateIssues) host.rejectView(stateIssues);
+      else host.admittedBindings = host.bindingState;
     } catch {
       host.rejectView([errorDiagnostic('state.invalid', '', 'Initial state could not be admitted.')]);
     }
@@ -326,6 +331,7 @@ export function admitViewTransition(host: GenViewAdmissionHost, changed: Propert
       host.invalid = false;
       const stateIssues = validateSurfaceState(nextState, host.acceptedCatalog, host.resolvedLimits);
       if (stateIssues) host.rejectView(stateIssues);
+      else host.admittedBindings = host.bindingState;
     } catch {
       host.rejectView([errorDiagnostic('state.invalid', '', 'Initial state could not be admitted.')]);
     }

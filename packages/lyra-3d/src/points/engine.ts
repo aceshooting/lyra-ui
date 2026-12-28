@@ -45,6 +45,8 @@ interface PointsPreparation {
   cell: PreparationCell;
   lease: XrPreparationLease;
   viewport: Lyra3dViewport | undefined;
+  /** Owner of the canvas when preparation started. */
+  document: Document | undefined;
   snapshot: ViewportXrPreparation | undefined;
   stamp: ViewportXrLifetimeStamp | undefined;
   mount: number;
@@ -232,6 +234,9 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
   const validatePreparation = (): Lyra3dXrErrorCode | null => {
     const record = preparation;
     if (!record || disposed || record.mount !== mountEpoch || !record.viewport || record.viewport !== viewport || record.viewport.disposed) return 'aborted';
+    // The session is requested from the window found at the start; a canvas that moved needs a new preparation.
+    const { canvas } = record.viewport;
+    if (canvas.ownerDocument !== record.document || xrEnvironmentOf(canvas) !== record.cell.environment) return 'aborted';
     if (record.epoch !== profileEpoch) return 'unsupported-scene';
     if (!record.snapshot || !record.stamp || record.stamp.phase !== 'inline' || getViewportXrLifetimeStamp(record.viewport) !== record.stamp || !isViewportXrPreparationCurrent(record.snapshot)) return 'aborted';
     if (record.viewport.lost) return 'context-lost';
@@ -269,7 +274,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     const stopFrame = unframe, candidate = record.cell.labels;
     record.cell.labels = undefined; record.cell.job = undefined;
     unframe = undefined; viewport = undefined; points = undefined; lines = []; labels = undefined;
-    record.viewport = undefined; record.snapshot = undefined; record.stamp = undefined; record.profile = undefined;
+    record.viewport = undefined; record.document = undefined; record.snapshot = undefined; record.stamp = undefined; record.profile = undefined;
     clearPreparationCell(record.cell);
     disposeAll([
       () => { candidate?.move(); },
@@ -302,7 +307,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
   const finishPreparation = (record: PointsPreparation): void => {
     clearPreparationCell(record.cell);
     if (record.snapshot) releaseViewportXrPreparation(record.snapshot);
-    record.snapshot = undefined; record.viewport = undefined; record.stamp = undefined; record.profile = undefined;
+    record.snapshot = undefined; record.viewport = undefined; record.document = undefined; record.stamp = undefined; record.profile = undefined;
     record.removeRelease = undefined; record.presentation = undefined;
     if (preparation !== record) return;
     preparation = undefined;
@@ -353,7 +358,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
           const cell: PreparationCell = { inspect: inspectPreparation, beginLabels: beginLabelPreparation, complete: completePreparation,
             validate: validatePreparation, failure: 'aborted', job: undefined, labels: undefined, options: capturedOptions, entry: undefined,
             environment: xrEnvironmentOf(viewport.canvas) };
-          const record: PointsPreparation = { cell, lease, viewport, snapshot, stamp: getViewportXrLifetimeStamp(viewport), mount: mountEpoch,
+          const record: PointsPreparation = { cell, lease, viewport, document: viewport.canvas.ownerDocument, snapshot, stamp: getViewportXrLifetimeStamp(viewport), mount: mountEpoch,
             epoch: profileEpoch, identity: Object.freeze({}), hasLabels: false, profile: undefined,
             gate: { allowed: true, transferred: false }, presentation: undefined, removeRelease: undefined };
           preparation = record;
@@ -424,7 +429,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
       const pending = preparation; preparation = undefined;
       if (pending) {
         pending.gate.allowed = false; clearPreparationCell(pending.cell, 'aborted'); pending.removeRelease?.(); pending.removeRelease = undefined;
-        pending.viewport = undefined; pending.stamp = undefined; pending.profile = undefined;
+        pending.viewport = undefined; pending.document = undefined; pending.stamp = undefined; pending.profile = undefined;
         if (pending.snapshot) { releaseViewportXrPreparation(pending.snapshot); pending.snapshot = undefined; }
         if (pending.presentation) pending.presentation.dispose(); else releaseXrPreparation(pending.lease);
         pending.presentation = undefined;

@@ -68,7 +68,7 @@ export function flagUrl(code, options) {
  * never calls this never pays for any of the 249 flags; a caller that does pays for all 249 at
  * once, deliberately (there is no per-code laziness once you're in this function — that's the
  * whole point of wanting "every flag").
- * @returns {Promise<Record<string, string>>} Map of ISO 3166-1 alpha-2 (or territory) code -> flag
+ * @returns {Promise<Readonly<Partial<Record<string, string>>>>} Map of ISO 3166-1 alpha-2 (or territory) code -> flag
  *   SVG URL, one entry per shipped flag.
  */
 export async function flagUrls() {

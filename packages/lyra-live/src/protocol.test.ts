@@ -329,6 +329,15 @@ test('the ordering checker names repeated starts, repeated runs and events outsi
   ]);
 });
 
+test('a dashboard outside every tool call breaks the order', () => {
+  const [start, running, status, dashboard, ...rest] = streams(fixtures.find(f => f.name === 'server-dashboard.json')!).get('chat')!;
+  assert.equal(dashboard!['type'], 'dashboard');
+  assert.deepEqual(protocolStreamErrors([start, running, status, dashboard, ...rest], 'server'), []);
+  assert.deepEqual(protocolStreamErrors([start, dashboard, running, status, ...rest], 'server'), ['dashboard comes while a tool call runs']);
+  const [closed, ...after] = rest;
+  assert.deepEqual(protocolStreamErrors([start, running, status, closed, dashboard, ...after], 'server'), ['dashboard comes while a tool call runs']);
+});
+
 test('the ordering checker validates approval-request and approval-decision sequencing', () => {
   const start = { type: 'start', conversationId: 'conv-0001-fixture', turnId: 'turn-0001-fixture' };
   const run = { type: 'tool', id: 'c1', name: 'wipe', state: 'running' };

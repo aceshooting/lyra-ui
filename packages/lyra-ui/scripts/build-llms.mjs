@@ -943,7 +943,7 @@ export function buildMigration({ compatibilityContext = readCurrentCompatibility
       return `Automatic: tag and supported side-effect registration import.${summarizeNormalizations(mapping)}${noteSuffix(mapping)}`;
     }
     if (mapping.classification === 'rewritten') {
-      return `Automatic: tag/import plus ${summarizeRules(mapping)}.${summarizeNormalizations(mapping)}`;
+      return `Automatic: tag/import plus ${summarizeRules(mapping)}.${summarizeNormalizations(mapping)}${mapping.notes ? ` ${mapping.notes}` : ''}`;
     }
     return `Manual: ${mapping.rationale || 'inspect the target contract before porting.'}`;
   };

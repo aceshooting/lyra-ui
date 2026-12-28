@@ -261,7 +261,7 @@ export function createGeminiConnector(opts: GeminiConnectorOptions): LiveConnect
       const models: LiveModelInfo[] = [];
       let token: string | undefined;
       for (let page = 0; page < MAX_MODEL_PAGES; page++) {
-        const query = `pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`;
+        const query = new URLSearchParams({ pageSize: '1000', ...(token ? { pageToken: token } : {}) }).toString();
         const response = await guardedFetch(send, `${base}/models?${query}`, { method: 'GET', headers: headers() }, signal, refineStatus);
         const body = await readModelsJson(response, signal);
         const list = isObject(body) && Array.isArray(body['models']) ? body['models'] : [];

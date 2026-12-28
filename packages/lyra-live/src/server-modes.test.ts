@@ -249,7 +249,7 @@ test('server abort, direct tool approval validation, keepalive, malformed histor
     name: 'cond_tool',
     description: 'Conditional approval.',
     inputSchema: { type: 'object', properties: { safe: { type: 'boolean' } } },
-    requiresApproval: args => args['safe'] !== true,
+    requiresApproval: args => (args as { safe?: boolean }).safe !== true,
     run: async () => 'ran-safe',
   });
   const hTools = harness([], { tools: [throwingValidator, conditionalApproval], toolsAccess: 'public' });
@@ -321,7 +321,7 @@ test('server abort, direct tool approval validation, keepalive, malformed histor
   const resolvedProv = noListSettings.providers.get('p')!;
   assert.deepEqual(await providerModels({ ...resolvedProv, models: undefined }), []);
 
-  // Direct /tools with requiresApproval where validate returns a non-record passes empty args object.
+  // Direct /tools with requiresApproval where validate returns a non-record asks about that value.
   let seenApprovalArgs: unknown;
   const scalarApprove = defineTool({
     name: 'scalar_approve',
@@ -338,7 +338,7 @@ test('server abort, direct tool approval validation, keepalive, malformed histor
   });
   const scalarRes = await hScalar.handler(post('/tools', { name: 'scalar_approve', input: {} }));
   assert.equal(scalarRes.status, 200);
-  assert.deepEqual(seenApprovalArgs, {});
+  assert.equal(seenApprovalArgs, 'plain');
 
   // candidateTool direct guard checks: unclaimed call, non-string title, and accepted verdict with null view fallback.
   const settingsForCandidate = noListSettings;

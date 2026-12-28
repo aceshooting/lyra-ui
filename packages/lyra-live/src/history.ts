@@ -286,7 +286,7 @@ export interface HttpConversationStoreOptions {
   fetch?: typeof fetch;
   /** Credentials mode for every request; default `'same-origin'` (matching `serverTransport`). */
   credentials?: RequestCredentials;
-  /** Per-request timeout in milliseconds; default 30000 (`PAGE_STORE_TIMEOUT_MS`). */
+  /** Per-request timeout in milliseconds, the transfer of the answer included; default 30000. Raise it for long conversations over slow connections. */
   timeoutMs?: number;
   /** Optional abort signal cancelling in-flight store requests. */
   signal?: AbortSignal;
@@ -295,7 +295,8 @@ export interface HttpConversationStoreOptions {
 /**
  * A `ConversationStore` over the `/history` routes served by `createLiveChatHandler`. Every
  * request (`append`, `list`, `read`, `export`, `delete`) is bounded by `timeoutMs` (default 30 s)
- * and optional `signal`, cancelling stalled requests and discarding unused response bodies.
+ * and optional `signal`, cancelling stalled requests and discarding unused response bodies. A `read` that
+ * answers 404 resolves with `[]`; any other failure rejects.
  */
 export function httpConversationStore(baseUrl: string, opts: HttpConversationStoreOptions = {}): ConversationStore {
   const base = withoutTrailingSlashes(baseUrl);
@@ -337,7 +338,12 @@ export function httpConversationStore(baseUrl: string, opts: HttpConversationSto
     },
     async read(conversationId) {
       return timed(async signal => {
-        const body = await readBoundedHistoryJson(await call(conversation(conversationId), { signal }), MAX_HISTORY_CONVERSATION_BYTES);
+        const response = await call(conversation(conversationId), { signal }).catch((error: unknown) => {
+          if (error instanceof HttpStatusError && error.status === 404) return undefined;
+          throw error;
+        });
+        if (!response) return [];
+        const body = await readBoundedHistoryJson(response, MAX_HISTORY_CONVERSATION_BYTES);
         if (!Array.isArray(body)) throw new Error('history response malformed');
         return body as HistoryRecord[];
       });

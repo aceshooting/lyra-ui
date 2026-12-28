@@ -6,7 +6,7 @@
     "server": "node server.mjs",
     "dev": "vite",
     "build": "vite build",
-    "check": "lyra-live check-server http://127.0.0.1:8787/api/live"
+    "check": "node check.mjs"
   },
   "engines": {
     "node": ">=22"

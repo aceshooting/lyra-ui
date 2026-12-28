@@ -13,6 +13,7 @@ const MAX_CSV = 50_000_000;
 type Table = Pick<DataExportTable, 'title' | 'columns' | 'rows'>;
 type Chart = Element & { snapshotPng(): Promise<string> };
 
+/** The tables to export. Throws for a result too large to be written in full. */
 function tables(view: LiveViewElement | null, table: LiveDataTable | undefined): Table[] {
   const out: Table[] = [];
   if (view?.acceptedView) {
@@ -21,8 +22,9 @@ function tables(view: LiveViewElement | null, table: LiveDataTable | undefined):
   }
   if (table) {
     // The canvas shows the start of a large result; the file holds all of it.
-    const { title, columns, rows } = (table.limited && tableFromResult(table.limited.result, table.title, true)) ?? table;
-    out.push({ title, columns, rows });
+    const full = table.limited ? tableFromResult(table.limited.result, table.title, true) : table;
+    if (!full) throw new Error('tool result too large to export');
+    out.push({ title: full.title, columns: full.columns, rows: full.rows });
   }
   return out;
 }

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createSurfaceState } from '../runtime.js';
 import type { LyraGenCatalog, LyraGenView } from '../types.js';
 import { createAgUiViewReducer } from './ag-ui.js';
+import { applyJsonPatch } from './json-patch.js';
 
 const catalog: LyraGenCatalog = { id: 'agui', version: '1', components: {
   panel: { tag: 'section', properties: { title: { type: 'string', maxLength: 32 } }, children: true },
@@ -307,13 +308,22 @@ test('a delta that removes the whole lyra-gen state clears it, as a snapshot wit
   const removed = reduce(ready, delta({ op: 'remove', path: '/lyraGen' }));
   assert.deepEqual(removed, reduce(ready, { type: 'STATE_SNAPSHOT', snapshot: {} }));
   assert.deepEqual([removed.status, removed.view, removed.liveData, removed.diagnostics], ['idle', undefined, undefined, []]);
-  // The rest of the delta applies to the cleared state, or nothing of it does.
-  const replaced = reduce(ready, delta({ op: 'remove', path: '/lyraGen' }, { op: 'add', path: '/lyraGen', value: { view: view(0, 'Next') } }));
-  assert.deepEqual([replaced.status, replaced.view?.revision, replaced.bindingState], ['ready', 0, undefined]);
+  // Adding it again in the same delta is a replacement, which `lr-gen-view` accepts only with a higher revision.
+  const again = (revision: number) => reduce(ready, delta({ op: 'remove', path: '/lyraGen' }, { op: 'add', path: '/lyraGen', value: { view: view(revision, 'Next') } }, { op: 'replace', path: '/lyraGen/view/root/props/title', value: 'Last' }));
+  const replaced = again(4);
+  assert.deepEqual([replaced.status, replaced.view?.revision, replaced.view?.root.props?.['title'], replaced.liveData, replaced.bindingState], ['ready', 4, 'Last', undefined, undefined]);
+  const behind = again(0);
+  assert.deepEqual([behind.status, behind.view, behind.diagnostics.map(item => item.code)], ['rejected', ready.view, ['revision.conflict']]);
+  assert.equal(reduce(removed, delta({ op: 'add', path: '/lyraGen', value: { view: view(0) } })).view?.revision, 0, 'A cleared state starts anew.');
+  // Every refused delta is one that JSON Patch refuses on the whole state too.
   for (const operations of [
+    [{ op: 'remove', path: '/lyraGen' }, { op: 'add', path: '/lyraGen/liveData', value: 2 }],
+    [{ op: 'remove', path: '/lyraGen' }, { op: 'remove', path: '/lyraGen' }],
+    [{ op: 'remove', path: '/lyraGen' }, { op: 'replace', path: '/lyraGen', value: {} }],
     [{ op: 'remove', path: '/lyraGen' }, { op: 'replace', path: '/lyraGen/liveData/load', value: 2 }],
     [{ op: 'test', path: '/lyraGen/liveData/load', value: 9 }, { op: 'remove', path: '/lyraGen' }],
   ]) {
+    assert.equal(applyJsonPatch({ lyraGen: { view: view(3), liveData: { load: 1 } } } as never, operations).ok, false);
     const refused = reduce(ready, delta(...operations));
     assert.deepEqual([refused.status, refused.view, refused.liveData], ['rejected', ready.view, ready.liveData]);
   }

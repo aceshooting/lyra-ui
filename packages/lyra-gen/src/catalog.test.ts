@@ -164,6 +164,17 @@ test('element property names stay out of prompts, artifacts and schemas and are 
   assert.doesNotThrow(() => create({ elementProperties: { format: 'formatter' }, hostProperties: ['format'], prepareProperties: (props: Record<string, unknown>) => props }));
 });
 
+test('a copied data-grid role cannot declare the element property its search term sets', () => {
+  const { elementProperties, ...grid } = dashboardCatalog(initialCatalog).components['data-grid']!;
+  assert.deepEqual(elementProperties, { searchTerm: 'query' });
+  const query = { type: 'string', maxLength: 256 } as const;
+  const create = (change: object) => createCatalog({ id: 'c', version: '1', components: { 'data-grid': { ...grid, elementProperties, ...change } } });
+  assert.throws(() => create({ properties: { ...grid.properties, query } }), /Invalid element property data-grid\.searchTerm/u);
+  assert.throws(() => create({ hostProperties: ['sort', 'query'] }), /Invalid element property data-grid\.searchTerm/u);
+  assert.doesNotThrow(() => create({}));
+  assert.doesNotThrow(() => create({ elementProperties: undefined, properties: { ...grid.properties, query } }));
+});
+
 test('a host reservation takes a property out of the generated schema of the role it spreads', () => {
   const packaged = { tag: 'lr-stat', properties: { label: { type: 'string' as const, maxLength: 64 }, legendDisplay: { type: 'string' as const, enum: ['auto', 'label'] } } };
   const catalog = createCatalog({ id: 'host', version: '1', components: { metric: {

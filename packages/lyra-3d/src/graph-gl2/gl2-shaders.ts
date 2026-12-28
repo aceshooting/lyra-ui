@@ -7,7 +7,7 @@
  */
 
 /** @internal Segments of a curved edge ribbon; even, because the shader can split the ribbon in the middle. */
-export const EDGE_CURVE_SEGMENTS = 8;
+export const EDGE_CURVE_SEGMENTS = 16;
 
 const COMMON_UNPACK_GLSL = `
 vec4 fetchTexel(sampler2D tex, int index, int sub) {
@@ -257,6 +257,9 @@ precision highp sampler2D;
 
 layout(location = 0) in vec2 aRib;
 layout(location = 1) in float aLocalId;
+#ifdef LISTED
+layout(location = 2) in float aRow;
+#endif
 
 uniform sampler2D uNodeTex;
 uniform sampler2D uEdgeTex;
@@ -273,8 +276,10 @@ uniform int uItemCount;
 uniform vec4 uForeground;
 #endif
 uniform vec4 uAccent;
+uniform vec4 uFocus;
 uniform float uDimmedOpacity;
 uniform int uHoverIndex;
+uniform int uFocusIndex;
 
 // Times w, so that the fragment shader gets lengths that are linear on the screen.
 out float vAlongW;
@@ -291,14 +296,17 @@ flat out vec3 vPickColor;
 
 ${COMMON_UNPACK_GLSL}
 
+// The same world-space bow as in the /graph engine: the midpoint moves by the curvature times the length.
 vec3 curveControl(vec3 a, vec3 b, float curvature) {
   vec3 diff = b - a;
-  float len = length(diff);
-  if (len <= 1e-5) return a;
-  vec3 dir = diff / len;
-  vec3 refAxis = abs(dir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-  vec3 normal = normalize(cross(dir, refAxis));
-  return (a + b) * 0.5 + normal * (len * curvature * 0.5);
+  vec3 size = abs(diff);
+  // The world axis least aligned with the edge; equal ones choose x, then y, then z.
+  vec3 axis = size.x <= size.y && size.x <= size.z
+    ? vec3(1.0, 0.0, 0.0)
+    : size.y <= size.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+  vec3 normal = cross(diff, axis);
+  float len = length(normal);
+  return (a + b) * 0.5 + (len > 0.0 ? normal * (2.0 * curvature * length(diff) / len) : vec3(0.0));
 }
 
 vec4 curvePoint(vec4 a, vec4 c, vec4 b, float t) {
@@ -345,8 +353,38 @@ float frontParameter(float u, float ga, float gc, float gb, out vec2 range) {
   return mix(range.x, range.y, u);
 }
 
+// The path of this edge in clip space. A curve has its two ends and, between them, its control point. A self-loop
+// is a circle: its centre and its sine and cosine axes.
+#ifdef LISTED
+bool pathLoop;
+#else
+const bool pathLoop = false;
+#endif
+bool pathTurned;
+vec4 path0;
+vec4 path1;
+vec4 path2;
+// The first angle and the turn of the part of a loop in front of the camera.
+vec2 pathArc;
+
+float pathParameter(float u, out vec2 range) {
+  range = vec2(0.0, 1.0);
+  if (pathLoop) return pathArc.x + pathArc.y * u;
+  return frontParameter(pathTurned ? 1.0 - u : u, nearSide(path0), nearSide(path1), nearSide(path2), range);
+}
+
+vec4 pathPoint(float t) {
+  return pathLoop ? path0 + path1 * sin(t) + path2 * cos(t) : curvePoint(path0, path1, path2, t);
+}
+
 void main() {
+  // Self-loops need their own path and are drawn from a list, as are single edges; the other passes count
+  // through all edges and leave the loops out.
+  #ifdef LISTED
+  int id = int(aRow + 0.5);
+  #else
   int id = gl_InstanceID * uBatchSize + int(aLocalId + 0.5);
+  #endif
   if (id >= uItemCount) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
@@ -367,8 +405,10 @@ void main() {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
-  float dashOn = float((flags >> 2) & 255);
-  float dashOff = float((flags >> 10) & 255);
+  // A negative first length names the item of a pattern in the table after the edges.
+  vec2 dash = dangling ? vec2(4.0, 3.0)
+    : (flags & 4) != 0 ? vec2(-float(uItemCount + (flags >> 3)), 1.0)
+    : vec2(float((flags >> 3) & 255), float((flags >> 11) & 255));
   #endif
 
   vec4 e1 = fetchTexel(uEdgeTex, id, 1);
@@ -379,58 +419,94 @@ void main() {
 
   vec3 a = nSrc.xyz;
   vec3 b = dangling ? (a + vec3(14.0, 14.0, 0.0)) : nTgt.xyz;
-  float curvature = (dangling || srcIdx == tgtIdx) ? 0.0 : e1.z;
+  #ifdef LISTED
+  pathLoop = srcIdx == tgtIdx && !dangling;
+  #else
+  if (srcIdx == tgtIdx && !dangling) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
+  #endif
+  float curvature = dangling ? 0.0 : e1.z;
+  bool segmented = pathLoop || abs(curvature) > 1e-4;
 
   float side = aRib.y;
-  // A quadratic curve keeps its form in clip space, and so does a straight edge with its midpoint as control.
   vec4 clipA = uViewProj * vec4(a, 1.0);
   vec4 clipB = uViewProj * vec4(b, 1.0);
-  vec4 clipC = abs(curvature) > 1e-4 ? uViewProj * vec4(curveControl(a, b, curvature), 1.0) : (clipA + clipB) * 0.5;
-  if (
-    (clipA.x < -clipA.w * 1.1 && clipB.x < -clipB.w * 1.1 && clipC.x < -clipC.w * 1.1) ||
-    (clipA.x > clipA.w * 1.1 && clipB.x > clipB.w * 1.1 && clipC.x > clipC.w * 1.1) ||
-    (clipA.y < -clipA.w * 1.1 && clipB.y < -clipB.w * 1.1 && clipC.y < -clipC.w * 1.1) ||
-    (clipA.y > clipA.w * 1.1 && clipB.y > clipB.w * 1.1 && clipC.y > clipC.w * 1.1)
-  ) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    return;
+  bool arrow = directed && !dangling;
+  pathTurned = false;
+  if (pathLoop) {
+    // 1.6 node radii wide, above the node in the xy plane of the world, as in the /graph engine.
+    float radius = 1.6 * max(nSrc.w, 0.0) * (uSizeMode == 1 ? 1.0 : clipA.w * 2.0 / (uViewport.y * uFocalLength));
+    path1 = uViewProj[0] * radius;
+    path2 = uViewProj[1] * radius;
+    path0 = clipA - path2;
+    float middle = nearSide(path0);
+    vec2 swing = vec2(nearSide(path1), nearSide(path2));
+    float reach = length(swing);
+    if (radius <= 0.0 || middle <= -reach) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    if (middle >= reach) pathArc = vec2(0.0, 6.28318531);
+    else {
+      // The camera stands inside the loop: one arc is in front of it, and no arrow, since its end can be hidden.
+      float halfTurn = acos(-middle / reach);
+      pathArc = vec2(atan(swing.x, swing.y) - halfTurn, 2.0 * halfTurn);
+      arrow = false;
+    }
+  } else {
+    // A quadratic curve keeps its form in clip space, and so does a straight edge with its midpoint as control.
+    vec4 clipC = segmented ? uViewProj * vec4(curveControl(a, b, curvature), 1.0) : (clipA + clipB) * 0.5;
+    if (
+      (clipA.x < -clipA.w * 1.1 && clipB.x < -clipB.w * 1.1 && clipC.x < -clipC.w * 1.1) ||
+      (clipA.x > clipA.w * 1.1 && clipB.x > clipB.w * 1.1 && clipC.x > clipC.w * 1.1) ||
+      (clipA.y < -clipA.w * 1.1 && clipB.y < -clipB.w * 1.1 && clipC.y < -clipC.w * 1.1) ||
+      (clipA.y > clipA.w * 1.1 && clipB.y > clipB.w * 1.1 && clipC.y > clipC.w * 1.1)
+    ) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    // A cut curve is measured from the end closer to the camera plane: seen from an end far away, the cut
+    // is so close to 1 that 32 bits round it to the other end, and nothing would be left to draw.
+    float sideA = nearSide(clipA);
+    float sideB = nearSide(clipB);
+    pathTurned = min(sideA, min(nearSide(clipC), sideB)) < 0.0 && abs(sideA) > abs(sideB);
+    path0 = pathTurned ? clipB : clipA;
+    path1 = clipC;
+    path2 = pathTurned ? clipA : clipB;
   }
 
-  // A cut curve is measured from the end closer to the camera plane: seen from an end far away, the cut
-  // is so close to 1 that 32 bits round it to the other end, and nothing would be left to draw.
-  float sideA = nearSide(clipA);
-  float sideC = nearSide(clipC);
-  float sideB = nearSide(clipB);
-  bool turned = min(sideA, min(sideC, sideB)) < 0.0 && abs(sideA) > abs(sideB);
-  vec4 from = turned ? clipB : clipA;
-  vec4 to = turned ? clipA : clipB;
-  float sideFrom = turned ? sideB : sideA;
-  float sideTo = turned ? sideA : sideB;
   vec2 range;
-  float t = frontParameter(turned ? 1.0 - aRib.x : aRib.x, sideFrom, sideC, sideTo, range);
-  if (t < 0.0) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    return;
+  float t = pathParameter(aRib.x, range);
+  if (!pathLoop) {
+    if (t < 0.0) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    arrow = arrow && (pathTurned ? range.x == 0.0 : range.y == 1.0);
   }
-  vec4 clipP = curvePoint(from, clipC, to, t);
-  vec4 clipD = mix(clipC - from, to - clipC, t) * (turned ? -1.0 : 1.0);
-  vec4 clipStart = curvePoint(from, clipC, to, turned ? range.y : range.x);
-  vec4 clipEnd = curvePoint(from, clipC, to, turned ? range.x : range.y);
-  vec2 screenA = toScreen(clipStart);
-  vec2 screenB = toScreen(clipEnd);
+  vec4 clipP = pathPoint(t);
+  vec4 clipD = pathLoop
+    ? path1 * cos(t) - path2 * sin(t)
+    : mix(path1 - path0, path2 - path1, t) * (pathTurned ? -1.0 : 1.0);
+  vec2 screenA = toScreen(pathPoint(pathLoop ? pathArc.x : pathTurned ? range.y : range.x));
+  vec2 screenB = toScreen(pathPoint(pathLoop ? pathArc.x + pathArc.y : pathTurned ? range.x : range.y));
   // The derivative of xy / w, times a positive factor.
   vec2 tangent = (clipD.xy * clipP.w - clipP.xy * clipD.w) * uViewport / (clipP.w * clipP.w);
 
+  // A curve seen edge-on turns back on the screen and has no direction there. Hiding this one vertex would
+  // stretch its triangles across the picture, so it takes the direction in which the curve came.
   float tanLen = length(tangent);
   if (tanLen <= 1e-4) {
     tangent = screenB - screenA;
     tanLen = length(tangent);
   }
   if (tanLen <= 1e-4) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    return;
+    tangent = toScreen(clipP) - screenA;
+    tanLen = length(tangent);
   }
-  vec2 dir = tangent / tanLen;
+  vec2 dir = tanLen <= 1e-4 ? vec2(1.0, 0.0) : tangent / tanLen;
   vec2 perp = vec2(-dir.y, dir.x);
 
   #ifdef PICKING_MODE
@@ -443,30 +519,33 @@ void main() {
   bool selected = (state & 1) != 0;
   bool dimmed = (state & 2) != 0;
   bool hovered = (state & 4) != 0 || (uNodeCount + id) == uHoverIndex;
+  bool focused = (uNodeCount + id) == uFocusIndex;
 
   // Distances are measured on the screen, so perspective and the number of segments do not move them.
   float edgeLenPx = length(screenB - screenA);
   float alongPx = length(toScreen(clipP) - screenA);
-  if (abs(curvature) > 1e-4) {
+  if (segmented) {
     edgeLenPx = alongPx = 0.0;
-    vec2 last = screenA;
-    vec2 unused;
-    for (int column = 1; column <= ${EDGE_CURVE_SEGMENTS}; column++) {
-      float u = float(column) / ${EDGE_CURVE_SEGMENTS}.0;
-      vec2 next = toScreen(curvePoint(from, clipC, to, frontParameter(turned ? 1.0 - u : u, sideFrom, sideC, sideTo, unused)));
-      edgeLenPx += length(next - last);
-      if (u <= aRib.x + 1e-3) alongPx = edgeLenPx;
-      last = next;
+    // Only an arrow and dashes need the length along the curve.
+    if (arrow || dash.y > 0.0) {
+      vec2 last = screenA;
+      vec2 unused;
+      for (int column = 1; column <= ${EDGE_CURVE_SEGMENTS}; column++) {
+        float u = float(column) / ${EDGE_CURVE_SEGMENTS}.0;
+        vec2 next = toScreen(pathPoint(pathParameter(u, unused)));
+        edgeLenPx += length(next - last);
+        if (u <= aRib.x + 1e-3) alongPx = edgeLenPx;
+        last = next;
+      }
     }
   }
   edgeLenPx = max(edgeLenPx, 1.0);
   float tgtRadiusPx = uSizeMode == 1
     ? (max(nTgt.w, 0.0) * uViewport.y * 0.5 * uFocalLength) / clipB.w
     : max(nTgt.w, 0.0);
-  bool arrow = directed && !dangling && (turned ? range.x == 0.0 : range.y == 1.0);
   float effectiveLenPx = arrow ? max(edgeLenPx - tgtRadiusPx, 1.0) : edgeLenPx;
 
-  float strokePx = selected ? max(widthPx, 3.0) : widthPx;
+  float strokePx = focused ? widthPx + 2.0 : selected ? max(widthPx, 3.0) : widthPx;
   float arrowLenPx = arrow ? max(7.0, strokePx * 3.0) : 0.0;
   float halfWidthPx = max(strokePx * 0.5, arrow ? arrowLenPx * 0.45 : 0.75);
 
@@ -479,7 +558,7 @@ void main() {
   vHalfWidthPx = max(strokePx * 0.5, 0.5);
   vArrowLenPx = arrowLenPx;
   vDirected = arrow ? 1.0 : 0.0;
-  vDash = dangling ? vec2(4.0, 3.0) : vec2(dashOn, dashOff);
+  vDash = dash;
 
   #ifdef FORCED_COLORS
   vec3 rgb = (selected || hovered) ? uAccent.rgb : uForeground.rgb;
@@ -488,7 +567,8 @@ void main() {
   vec3 rgb = (selected || hovered) ? uAccent.rgb : unpackRgb24(e1.x);
   float alpha = (dimmed && !selected && !hovered) ? e1.y * uDimmedOpacity : e1.y;
   #endif
-  vColor = vec4(rgb, alpha);
+  // Keyboard focus outranks selection and hover, as on the nodes.
+  vColor = focused ? uFocus : vec4(rgb, alpha);
   #endif
 }
 `;
@@ -505,6 +585,12 @@ void main() {
   fragColor = vec4(vPickColor, 1.0);
 }
 #else
+#ifdef DASH_TABLE
+precision highp sampler2D;
+uniform sampler2D uEdgeTex;
+${COMMON_UNPACK_GLSL}
+#endif
+
 in float vAlongW;
 in float vCrossW;
 flat in float vEdgeLenPx;
@@ -525,9 +611,24 @@ void main() {
   if (inArrow) {
     float frac = clamp((vEdgeLenPx - alongPx) / max(vArrowLenPx, 1.0), 0.0, 1.0);
     limit = max(limit, frac * vArrowLenPx * 0.42);
-  } else if (vDash.x > 0.0 && vDash.y > 0.0) {
-    float period = vDash.x + vDash.y;
-    if (mod(alongPx, period) > vDash.x) discard;
+  #ifdef DASH_TABLE
+  } else if (vDash.x < 0.0) {
+    int item = int(0.5 - vDash.x);
+    vec2 head = fetchTexel(uEdgeTex, item, 0).xy;
+    float at = mod(alongPx, head.x);
+    int count = int(head.y);
+    vec4 ends;
+    for (int i = 0; i < count; i++) {
+      int texel = i / 4 + 1;
+      if ((i & 3) == 0) ends = fetchTexel(uEdgeTex, item + texel / 2, texel & 1);
+      if (at < ends[i & 3]) {
+        if ((i & 1) == 1) discard;
+        break;
+      }
+    }
+  #endif
+  } else if (vDash.y > 0.0) {
+    if (mod(alongPx, vDash.x + vDash.y) >= vDash.x) discard;
   }
   float aa = 0.75;
   float alpha = (1.0 - smoothstep(limit - aa, limit + aa, dist)) * vColor.a;
@@ -659,14 +760,8 @@ export interface Gl2EdgeUniforms {
   readonly uBatchSize: WebGLUniformLocation | null;
   readonly uItemCount: WebGLUniformLocation | null;
   readonly uHoverIndex: WebGLUniformLocation | null;
-}
-
-export interface Gl2EdgePickUniforms {
-  readonly uViewProj: WebGLUniformLocation | null;
-  readonly uViewport: WebGLUniformLocation | null;
-  readonly uNodeCount: WebGLUniformLocation | null;
-  readonly uBatchSize: WebGLUniformLocation | null;
-  readonly uItemCount: WebGLUniformLocation | null;
+  readonly uFocus: WebGLUniformLocation | null;
+  readonly uFocusIndex: WebGLUniformLocation | null;
 }
 
 export interface Gl2EdgeLineUniforms {
@@ -824,35 +919,28 @@ export function compileGl2NodePickProgram(
   }));
 }
 
+/** Variants of the ribbon program; each one leaves out what it does not need. */
+export type Gl2EdgeDefine = 'PICKING_MODE' | 'FORCED_COLORS' | 'DASH_TABLE' | 'LISTED';
+
+/** Uniforms that a variant does not have are null, which WebGL ignores. */
 export function compileGl2EdgeProgram(
   gl: WebGL2RenderingContext,
   focalLength: number,
-  forcedColors: boolean,
+  defines: readonly Gl2EdgeDefine[],
 ): BoundGl2Program<Gl2EdgeUniforms> {
-  const defines = forcedColors ? ['FORCED_COLORS'] : [];
   return bindProgramWithUniforms(gl, EDGE_VERTEX_SHADER, EDGE_FRAGMENT_SHADER, defines, true, focalLength, (loc) => ({
     uViewProj: loc('uViewProj'),
     uViewport: loc('uViewport'),
     uSizeMode: loc('uSizeMode'),
     uNodeCount: loc('uNodeCount'),
-    uForeground: forcedColors ? loc('uForeground') : null,
+    uForeground: loc('uForeground'),
     uAccent: loc('uAccent'),
-    uDimmedOpacity: forcedColors ? null : loc('uDimmedOpacity'),
+    uDimmedOpacity: loc('uDimmedOpacity'),
     uBatchSize: loc('uBatchSize'),
     uItemCount: loc('uItemCount'),
     uHoverIndex: loc('uHoverIndex'),
-  }));
-}
-
-export function compileGl2EdgePickProgram(
-  gl: WebGL2RenderingContext,
-): BoundGl2Program<Gl2EdgePickUniforms> {
-  return bindProgramWithUniforms(gl, EDGE_VERTEX_SHADER, EDGE_FRAGMENT_SHADER, ['PICKING_MODE'], true, null, (loc) => ({
-    uViewProj: loc('uViewProj'),
-    uViewport: loc('uViewport'),
-    uNodeCount: loc('uNodeCount'),
-    uBatchSize: loc('uBatchSize'),
-    uItemCount: loc('uItemCount'),
+    uFocus: loc('uFocus'),
+    uFocusIndex: loc('uFocusIndex'),
   }));
 }
 

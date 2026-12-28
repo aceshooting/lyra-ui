@@ -149,6 +149,10 @@ test('fits bounds inside the padding and focuses, orbits, zooms and pans', () =>
   close(zoomBy(fitted, 0.5).distance, fitted.distance / 2);
   const panned = panBy(DEFAULT_ORBIT_CAMERA, 10, 0, viewport);
   assert.ok(panned.target.x < 0, 'dragging right moves the target left');
+  for (const yaw of [0, 0.7, -2]) for (const pitch of [0, Math.PI / 4, Math.PI / 3, -1.2]) {
+    const camera = { ...fitted, yaw, pitch }, old = projectOrbitPoint(fitted.target, panBy(camera, 7, 10, viewport), viewport);
+    close(old.x, viewport.width / 2 + 7); close(old.y, viewport.height / 2 + 10); close(old.depth, fitted.distance);
+  }
   const halfway = interpolateOrbit({ ...DEFAULT_ORBIT_CAMERA, yaw: 3 }, { ...DEFAULT_ORBIT_CAMERA, yaw: -3 }, 0.5);
   assert.ok(Math.abs(halfway.yaw) > 3, 'turns the short way across the seam');
   assert.deepEqual(interpolateOrbit(DEFAULT_ORBIT_CAMERA, focused, 1), focused);

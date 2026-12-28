@@ -3,4 +3,4 @@
 // regenerate after adding/removing/renaming a file in flags/.
 
 /** Eager map of ISO 3166-1 alpha-2 (or territory) code -> flag SVG URL. */
-export declare const FLAG_URLS: Record<string, string>;
+export declare const FLAG_URLS: Readonly<Partial<Record<string, string>>>;

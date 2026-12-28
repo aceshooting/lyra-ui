@@ -420,6 +420,14 @@ test('stable v0.9.1 catalog excludes hostOwned/hostState properties and forwards
   assert.equal(Object.hasOwn(view.root.children?.[0]?.props ?? {}, 'slot'), false);
 });
 
+test('a slotted role cannot declare a slot property, and the slot member replaces it', () => {
+  const make = (properties: LyraGenCatalog['components'][string]['properties'], slots = ['', 'nav']) => createA2uiCatalog({ id: 'c', version: '1', components: {
+    box: { tag: 'x-box', properties: {}, children: ['item'], slots }, item: { tag: 'x-item', properties } } });
+  assert.throws(() => make({ slot: { type: 'string' } }), /collides with the protocol vocabulary/u);
+  assert.deepEqual(make({}).components['item']!.properties['slot'], { schema: { type: 'string', enum: ['nav'] }, dynamic: false });
+  assert.equal(make({ slot: { type: 'string' } }, ['']).components['item']!.properties['slot']!.dynamic, true);
+});
+
 test('a deleted list item is no longer rendered and the other items keep their identity', () => {
   const p = processor(); create(p);
   data(p, { items: [{ name: 'A' }, { name: 'B' }] });

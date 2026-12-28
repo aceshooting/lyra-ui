@@ -8,7 +8,7 @@
  * consumer that genuinely wants every flag up front (e.g. a flag-picker listing every
  * country). Deliberately its own file, not a second export alongside FLAG_LOADERS — see
  * generate-index.mjs.
- * @type {Record<string, string>}
+ * @type {Readonly<Partial<Record<string, string>>>}
  */
 export const FLAG_URLS = Object.freeze({
   __proto__: null,

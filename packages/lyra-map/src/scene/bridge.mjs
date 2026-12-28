@@ -779,8 +779,8 @@ export function createSceneBridge(map, host) {
       } catch { report('engine'); }
       finally { pollingStyleReady = false; }
     });
-    listen('webglcontextlost', lostFromMap);
-    listen('webglcontextrestored', restored);
+    // Optional for a wrapped map. Loss is only heard from the map if its restoration is too.
+    try { listen('webglcontextrestored', restored); listen('webglcontextlost', lostFromMap); } catch { /* The canvas reports both as well. */ }
     if (completionHost) {
       let watched;
       const pendingWatches = [], pendingSubscribers = [];

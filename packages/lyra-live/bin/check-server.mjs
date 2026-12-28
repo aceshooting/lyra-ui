@@ -162,7 +162,8 @@ async function checkChat({ config, provider, model, call, add, set }) {
   if (!entry) return add('chat', 'fail', `provider ${providerId ?? '(none)'} is not listed in /config`);
   const models = Array.isArray(entry.models) ? entry.models.filter(isObject) : [];
   const modelId = model ?? models[0]?.id;
-  if (!models.some(m => m.id === modelId)) return add('chat', 'fail', `model ${modelId ?? '(none)'} is not listed for ${providerId}`);
+  // A shortened list does not tell whether the server has another model; its answer does.
+  if (!models.some(m => m.id === modelId) && !(model && entry.modelsTruncated === true)) return add('chat', 'fail', `model ${modelId ?? '(none)'} is not listed for ${providerId}`);
   const stateful = config.stateful === true;
   // A stateful server would answer 404 for an id it does not know, so it gets none and creates one.
   const conversationId = stateful ? undefined : `check-${randomBytes(8).toString('hex')}`;

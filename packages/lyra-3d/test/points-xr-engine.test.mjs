@@ -315,3 +315,23 @@ test('points presentation queries the canvas window for immersive support, never
   } finally { delete owner.defaultView; }
   assert.equal(count(r, 'lost'), 0);
 });
+
+test('a canvas that moves to another document or window ends the preparation before a session is requested', async t => {
+  const f = await createFixture(t), r = f.record, { canvas } = r.viewport, original = canvas.ownerDocument;
+  let requests = 0;
+  const popup = { isSecureContext: true, navigator: { xr: { requestSession() { requests++; return new Promise(() => {}); }, isSessionSupported: () => Promise.resolve(true) } } };
+  const moves = {
+    document: () => { Object.defineProperty(canvas, 'ownerDocument', { configurable: true, value: { defaultView: popup } }); },
+    window: () => { original.defaultView = popup; },
+  };
+  const back = () => { Object.defineProperty(canvas, 'ownerDocument', { configurable: true, value: original }); delete original.defaultView; };
+  for (const [name, move] of Object.entries(moves)) {
+    const pending = r.engine.prepareXrPresentation(); move();
+    try { await assert.rejects(pending, { code: 'aborted' }, `${name} during preparation`); } finally { back(); }
+    const prepared = await r.engine.prepareXrPresentation(); move();
+    try { await assert.rejects(prepared.enter(), { code: 'aborted' }, `${name} before entry`); } finally { back(); }
+    await f.settle();
+  }
+  assert.equal(f.attempts.length + requests, 0); assert.equal(r.viewport.disposed, false);
+  const next = await r.engine.prepareXrPresentation(); assert.equal(next.state, 'ready'); next.dispose();
+});

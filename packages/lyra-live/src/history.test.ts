@@ -259,3 +259,10 @@ test('httpConversationStore supports custom timeoutMs, signal, credentials, and 
   controller.abort();
   await assert.rejects(abortedList);
 });
+
+test('a conversation the server does not know reads as empty; other failures still reject', async () => {
+  const read = (status: number): Promise<HistoryRecord[]> => httpConversationStore('https://example.test', fakeFetch({ error: 'request' }, status)).read('conversation-1');
+  assert.deepEqual(await read(404), []);
+  for (const status of [401, 500]) await assert.rejects(read(status));
+  await assert.rejects(httpConversationStore('https://example.test', fakeFetch({ error: 'request' }, 404)).delete('conversation-1'));
+});

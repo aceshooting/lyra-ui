@@ -12,6 +12,8 @@ Provider-neutral contracts shared by everything else: `LiveMessage` (role `user`
 transport delivers for one turn (`start`, `text`, `status`, `tool`, `dashboard`,
 `dashboard-candidate`, then exactly one `done` or `error`). `LiveUsage.cacheWrite1h` is the part of
 `cacheWrite` written with a one-hour lifetime. `addUsage()` sums two usage records.
+The `code` of an `error` event is a `LiveErrorCode` or a code of your own backend, so look it up with a
+fallback: `Object.hasOwn(LIVE_ERROR_KEYS, code) ? LIVE_ERROR_KEYS[code as LiveErrorCode] : 'liveErrorFailed'`.
 
 ## providers.js
 
@@ -107,7 +109,9 @@ Unknown tools and unparseable tool input become short error results the model ca
   sends `approval-request`, waits for `approveTool({ turnId?, callId, name, args }, signal)` and sends
   `approval-decision`; anything but `true` denies the call. The tool runs with a copy of the arguments
   that were shown, made after its check, so a later change of the input or of `args` has no effect;
-  arguments that `structuredClone()` cannot copy fail the call. Pass `approveTool` to the handler, the
+  arguments that `structuredClone()` cannot copy fail the call. `args` is any JSON value: a tool whose
+  `validate` returns a string or `null` asks about exactly that, so check for an object before you read
+  a field. Pass `approveTool` to the handler, the
   browser transport or the server transport. Without the handler's hook, the page answers with
   `POST {base}/approval-decision` and `{ turnId, callId, approved }`, before the tool timeout.
 
@@ -156,9 +160,11 @@ The handler and the browser transport add both tools themselves; tool names `ren
 - `validateHistoryRecord(input, catalog)` bounds and normalizes an untrusted record (see
   [Security](security.md#conversations-and-history)); `createHistoryRecord()` adds an id and a
   timestamp.
-- `httpConversationStore(baseUrl, { fetch? })`: a store over the handler's `/history` routes; a 409
-  append rejects with `LiveHistoryConflictError`, and an append without an answer is aborted after 30
-  seconds.
+- `httpConversationStore(baseUrl, { fetch?, credentials?, timeoutMs?, signal? })`: a store over the
+  handler's `/history` routes. A 409 append rejects with `LiveHistoryConflictError`, and `read()` of a
+  conversation the server does not know resolves with `[]`. Every request (`append`, `list`, `read`,
+  `export` and `delete`) is aborted after 30 seconds, the transfer of the answer included. For long
+  conversations over slow connections raise that: `httpConversationStore(url, { timeoutMs: 120_000 })`.
 
 ## server.js
 
@@ -278,7 +284,9 @@ mode or a custom transport.
 `openDataTools({ fetch?, timeoutMs?, now? })` returns keyless example tools: `get_crypto_prices`
 (CoinGecko), `get_fao_agriculture` (Our World in Data), `get_football` (OpenLigaDB),
 `get_weather_forecast` and `get_weather_history` (Open-Meteo) and `get_world_bank_indicator`.
-Outputs are trimmed to at most 70 points per series. They run on the server (the providers' APIs do
+Prices and agriculture have at most 70 points per series, a forecast at most 47 days (31 past and 16
+ahead), and daily weather history at most 93 days (a start and an end up to 92 days apart); weekly and
+monthly history has every period asked for. They run on the server (the providers' APIs do
 not all allow browser calls); browser mode reaches them through `remoteTool`. `safeJsonFetch()`
 is the guarded fetch they use, and `OPEN_DATA_HOSTS` its allowlist.
 
@@ -340,5 +348,8 @@ await page.route('**/v1/chat/completions', route => route.fulfill({
 
 ## sse.js
 
-`parseSse(stream, options)` is the bounded Server-Sent Events parser the connectors use; an event
-over the byte ceiling raises `SseLimitError`.
+`parseSse(stream, { maxEventBytes?, signal? })` is the bounded Server-Sent Events parser the connectors
+use. `maxEventBytes` is 1 MiB by default and at most 16 MiB; a larger value counts as 16 MiB. It bounds
+each event with all its lines, and also everything between two events with data: comments, blank lines
+and events without data count together. More raises `SseLimitError`. A payload over 16 MiB must be sent
+as several events.

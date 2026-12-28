@@ -165,7 +165,7 @@ export async function listProviderModels(
   return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
 }
 
-/** Defer request construction until iteration, then guard both HTTP and stream failures. */
+/** Defer request construction until iteration, and guard it as well as HTTP and stream failures. */
 export function providerStream(
   send: FetchLike,
   request: (req: LiveModelRequest) => { url: string; headers: HeadersInit; body: JsonObject },
@@ -173,8 +173,17 @@ export function providerStream(
   refine?: RefineStatus,
 ): LiveConnector['stream'] {
   return async function* (req, signal) {
-    const { url, headers, body } = request(req);
-    const response = await guardedFetch(send, url, { method: 'POST', headers, body: JSON.stringify(body) }, signal, refine);
+    let url: string;
+    let init: RequestInit;
+    try {
+      const { headers, body, ...target } = request(req);
+      url = target.url;
+      init = { method: 'POST', headers, body: JSON.stringify(body) };
+    } catch (error) {
+      // A host callback such as `extraBody` failed, or a value cannot be sent. Its message stays here.
+      throw error instanceof LiveProviderError ? error : new LiveProviderError(signal.aborted ? 'aborted' : 'failed');
+    }
+    const response = await guardedFetch(send, url, init, signal, refine);
     if (!response.body) throw streamFailure();
     try {
       yield* readEvents(response.body, signal, newCallIds(req.messages));

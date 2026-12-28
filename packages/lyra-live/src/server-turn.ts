@@ -304,7 +304,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
               }
               trace.toolCalls.push({ name: event.name, input: (event.input ?? null) as JsonValue, isError: event.state === 'error' });
             } else if (event.type === 'error') {
-              errorCode = timedOut && event.code === 'aborted' ? 'timeout' : event.code;
+              errorCode = timedOut && event.code === 'aborted' ? 'timeout' : event.code as LiveErrorCode;
               emit({ type: 'error', code: errorCode });
               return;
             } else if (event.type === 'done') {

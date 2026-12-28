@@ -106,6 +106,9 @@ export async function readBoundedResponseText(
   return read.ok ? { ok: true, text: decodeUtf8(read.bytes) } : read;
 }
 
+/** The largest `GET /config` answer in bytes: what the transport reads, and what the handler shortens its lists to. */
+export const MAX_CONFIG_BYTES = 1_048_576;
+
 const STATUS_CODES: Readonly<Record<number, LiveErrorCode>> = {
   400: 'request', 404: 'request', 405: 'request', 415: 'request',
   401: 'unauthorized', 403: 'unauthorized',

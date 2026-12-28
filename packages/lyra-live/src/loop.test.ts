@@ -4,7 +4,7 @@ import { fakeConnector, sleep, textRound, toolRound, type FakeRound } from '../t
 import { LiveProviderError, type LiveStreamEvent } from './connector.js';
 import { clampLimits, runAgentTurn, type AgentTurnOptions } from './loop.js';
 import { defineTool, type LiveTool } from './tools.js';
-import type { LiveMessage, LivePart, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveMessage, LivePart, LiveWireEvent } from './types.js';
 
 const objectSchema = { type: 'object', properties: { q: { type: 'string' } }, additionalProperties: false } as const;
 
@@ -517,8 +517,9 @@ test('requiresApproval pauses for approval, executes when approved, denies clean
     description: 'Transfer funds.',
     inputSchema: { type: 'object', properties: { amount: { type: 'number' } }, required: ['amount'], additionalProperties: false },
     requiresApproval: (args) => {
-      if (args['amount'] === -1) throw new Error('predicate bug');
-      return Number(args['amount']) >= 100;
+      const { amount } = args as { amount: number };
+      if (amount === -1) throw new Error('predicate bug');
+      return amount >= 100;
     },
     run: async () => { predicateRuns += 1; return 'ok'; },
   });
@@ -531,7 +532,7 @@ test('requiresApproval pauses for approval, executes when approved, denies clean
     textRound('Done.'),
   ], {
     tools: [conditional],
-    approveTool: async (req) => { asked.push(Number(req.args['amount'])); return false; },
+    approveTool: async (req) => { asked.push((req.args as { amount: number }).amount); return false; },
   });
   await mixed.run();
   assert.deepEqual(asked, [-1]);
@@ -570,13 +571,12 @@ test('empty text is not streamed and odd server-tool counts are not counted', as
   assert.deepEqual(types(t.events), ['text', 'done']);
 });
 
-test('an approval hook that throws denies the call, and arguments that are no object are not passed to it', async () => {
-  let args: unknown;
+test('an approval hook that throws denies the call', async () => {
   let ran = false;
-  const guarded: LiveTool = { ...tool('wipe', async () => { ran = true; return 'x'; }), requiresApproval: true, validate: () => ({ ok: true, value: 'text' }) };
-  const t = turn([toolRound([{ id: 'c', name: 'wipe', input: {} }]), textRound('ok')], { tools: [guarded], approveTool: async request => { args = request.args; throw new Error('dialog closed'); } });
+  const guarded: LiveTool = { ...tool('wipe', async () => { ran = true; return 'x'; }), requiresApproval: true };
+  const t = turn([toolRound([{ id: 'c', name: 'wipe', input: {} }]), textRound('ok')], { tools: [guarded], approveTool: async () => { throw new Error('dialog closed'); } });
   assert.equal((await t.run()).ok, true);
-  assert.deepEqual([args, ran], [{}, false]);
+  assert.equal(ran, false);
   assert.equal(results(t.connector.requests[1]!.messages.at(-1))[0]!.output, 'tool call denied by user');
 });
 
@@ -661,8 +661,40 @@ test('an approved call runs with the arguments that were approved, checked once'
   let shown: unknown;
   const t = turn([toolRound([{ id: 'c', name: 'report', input: { month: 'Jan' } }]), textRound('ok')], {
     tools: [guarded],
-    approveTool: async ({ args }) => { shown = structuredClone(args); args['month'] = 'Feb'; return true; },
+    approveTool: async ({ args }) => { shown = structuredClone(args); (args as Record<string, unknown>)['month'] = 'Feb'; return true; },
   });
   assert.equal((await t.run()).ok, true);
   assert.deepEqual([shown, ran, checks], [{ month: 'Jan', revision: 1 }, [{ month: 'Jan', revision: 1 }], 1]);
+});
+
+test('the predicate, the event, the approver and the tool all get the value that the check admitted', async () => {
+  for (const value of ['plain', ['one'], null, 0, false, { label: 'one' }] as JsonValue[]) {
+    const seen: unknown[] = [];
+    const see = (args: unknown): true => { seen.push(args); return true; };
+    const guarded: LiveTool = { ...tool('wipe', async input => { see(input); return 'x'; }), requiresApproval: see, validate: () => ({ ok: true, value }) };
+    const t = turn([toolRound([{ id: 'c', name: 'wipe', input: {} }]), textRound('ok')], { tools: [guarded], approveTool: ({ args }) => see(args) });
+    assert.equal((await t.run()).ok, true);
+    const asked = t.events.find(event => event.type === 'approval-request');
+    assert.deepEqual([...seen, asked?.type === 'approval-request' && asked.args], [value, value, value, value]);
+  }
+});
+
+test('an event callback that fails never adds a second last event or rejects the turn', async () => {
+  const types: string[] = [];
+  const failing = (on: string, fail: () => unknown) => (event: LiveWireEvent): void => { types.push(event.type); if (event.type === on) return fail() as void; };
+  const boom = (): never => { throw new Error('observer'); };
+  const cases: [Partial<AgentTurnOptions>, string | undefined, string[]][] = [
+    [{ onEvent: failing('done', boom) }, undefined, ['text', 'done']],
+    [{ onEvent: failing('done', async () => boom()) }, undefined, ['text', 'done']],
+    [{ onEvent: failing('text', async () => boom()) }, undefined, ['text', 'done']],
+    [{ onEvent: failing('text', boom) }, 'failed', ['text', 'error']],
+    [{ onEvent: failing('error', boom), prompt: '' }, 'request', ['error']],
+  ];
+  for (const [extra, error, expected] of cases) {
+    types.length = 0;
+    const result = await turn([textRound('Hi')], extra).run();
+    assert.deepEqual([result.ok, result.error, types], [error === undefined, error, expected]);
+  }
+  // A rejection nobody handles would fail this file.
+  await new Promise(resolve => setImmediate(resolve));
 });

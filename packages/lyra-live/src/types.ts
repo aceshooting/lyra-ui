@@ -73,7 +73,8 @@ export type LiveUsageSource = 'provider' | 'browser';
 export interface LiveToolApprovalRequest {
   callId: string;
   name: string;
-  args: Record<string, unknown>;
+  /** What the tool runs with: usually an object, but a tool's own `validate` may admit any JSON value. */
+  args: JsonValue;
   turnId?: string;
 }
 
@@ -111,7 +112,8 @@ export type LiveWireEvent =
       /** Servers with a conversation store: whether this turn's record was stored. Absent without a store. */
       saved?: boolean;
     }
-  | { type: 'error'; code: LiveErrorCode };
+  /** A server may send codes of its own, so look a code up with a fallback. */
+  | { type: 'error'; code: LiveErrorCode | (string & {}) };
 
 /**
  * Add `b` to `a` without mutating either. Optional counters appear only when one side reports them,

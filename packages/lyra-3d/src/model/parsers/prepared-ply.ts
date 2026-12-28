@@ -1,5 +1,6 @@
 import { modelAdmissionCheck } from '../model-admission-policy.js';
 import { ModelWorkMeter } from '../model-work.js';
+import { plyAttributes } from './ply-attributes.js';
 import type { AdmittedModelInput, ModelAttributeDescriptor, ModelAttributeScalarKind, ModelDecoderServices, ModelDescriptor, ModelNumericArray, ModelPreparedDecoder, ModelScalarPlan } from '../model-prepared-types.js';
 
 class PlyValues {
@@ -58,11 +59,6 @@ class PlyValues {
   dispose(): void { this.bytes = new Uint8Array(); this.view = undefined; this.text = ''; this.token = ''; }
 }
 
-function attributeKind(type: ModelScalarPlan): ModelAttributeScalarKind {
-  if (type.kind === 'float') return type.bytes === 8 ? 'f64' : 'f32';
-  if (type.kind === 'signed') return type.bytes === 1 ? 'i8' : type.bytes === 2 ? 'i16' : 'i32';
-  return type.bytes === 1 ? 'u8' : type.bytes === 2 ? 'u16' : 'u32';
-}
 interface PlyOutput { readonly name: string; readonly fields: readonly string[]; readonly kind: ModelAttributeScalarKind; readonly size: 2 | 3; array?: ModelNumericArray }
 
 export const createPreparedPly: ModelPreparedDecoder = (input: AdmittedModelInput, services: ModelDecoderServices) => {
@@ -102,15 +98,8 @@ export const createPreparedPly: ModelPreparedDecoder = (input: AdmittedModelInpu
             const list = faces.properties[0]; modelAdmissionCheck(list?.kind === 'list');
             countType = list.count; indexType = list.item;
           }
-          const add = (name: string, fields: readonly string[], size: 2 | 3): void => {
-            const first = vertexProperties.find(value => value.name === fields[0]);
-            if (first && fields.every(field => vertexProperties.some(value => value.name === field)) && (name === 'position' || vertexCount > 0)) {
-              outputs.push({ name, fields, kind: name === 'color' ? 'u8' : attributeKind(first.scalar), size });
-            }
-          };
-          add('position', ['x', 'y', 'z'], 3); add('normal', ['nx', 'ny', 'nz'], 3);
-          add('uv', [vertexProperties.some(value => value.name === 's') ? 's' : 'u', vertexProperties.some(value => value.name === 't') ? 't' : 'v'], 2);
-          add('color', ['red', 'green', 'blue'], 3);
+          outputs = plyAttributes(vertexProperties).filter(({ name }) => name === 'position' || vertexCount > 0)
+            .map(attribute => ({ ...attribute, size: attribute.name === 'uv' ? 2 : 3 }));
           reader = new PlyValues(source.input.bytes, plan.dataOffset, plan.variant === 'ascii', plan.variant === 'binary-le');
           phase = 'allocate';
         } else if (phase === 'allocate') {

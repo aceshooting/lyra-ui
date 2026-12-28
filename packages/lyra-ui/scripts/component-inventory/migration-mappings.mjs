@@ -269,7 +269,7 @@ const SHOELACE_MODAL_LIFECYCLE_DRIFT = [
 const SHOELACE_MODAL_LIFECYCLE_RATIONALE =
   'Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events (lr-show and lr-close-request, replacing the retired sl-request-close); automatic migration therefore requires review of listener timing and preventDefault() behavior.';
 
-const WA_MODAL_HIDE_VETO_DRIFT = [
+const waModalHideDrift = (detailType) => [
   {
     code: 'cancelability-mismatch',
     section: 'events',
@@ -277,10 +277,17 @@ const WA_MODAL_HIDE_VETO_DRIFT = [
     expected: 'always',
     actual: 'never',
   },
+  {
+    code: 'event-type-mismatch',
+    section: 'events',
+    member: 'wa-hide',
+    expected: '{ source: Element }',
+    actual: `CustomEvent<${detailType}>`,
+  },
 ];
 
-const WA_MODAL_HIDE_VETO_RATIONALE =
-  'Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request.';
+const WA_MODAL_HIDE_RATIONALE =
+  'Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request. The detail of lr-hide has reason and no source, so a listener that reads event.detail.source gets undefined; use reason to tell what closed it.';
 
 const SHOELACE_LIFECYCLE_CANCELABILITY_RATIONALE =
   'Pinned runtime evidence shows Shoelace emits non-cancelable state-change lifecycle notifications while Lyra provides synchronous pre-state veto events; automatic migration therefore requires review of listener timing and preventDefault() behavior.';
@@ -387,14 +394,71 @@ const DECISION_OVERRIDES = new Map([
       expectedDrift: SHOELACE_MODAL_LIFECYCLE_DRIFT,
     },
   ]),
-  ...['wa-dialog', 'wa-drawer', 'wa-lightbox'].map((tag) => [
+  ...[
+    ['wa-dialog', 'LyraDialogHideDetail'],
+    ['wa-drawer', 'LyraDialogHideDetail'],
+    ['wa-lightbox', 'LyraLightboxHideDetail'],
+  ].map(([tag, detailType]) => [
     tag,
     {
       classification: 'warning-required',
-      rationale: WA_MODAL_HIDE_VETO_RATIONALE,
-      expectedDrift: WA_MODAL_HIDE_VETO_DRIFT,
+      rationale: WA_MODAL_HIDE_RATIONALE,
+      expectedDrift: waModalHideDrift(detailType),
     },
   ]),
+  ...['sl', 'wa'].map((prefix) => [
+    `${prefix}-mutation-observer`,
+    {
+      classification: 'warning-required',
+      rationale:
+        'Lyra freezes the mutationList array into an immutable snapshot at dispatch time; migrated code that mutates the array in place must create its own copy.',
+      expectedDrift: [
+        {
+          code: 'event-type-mismatch',
+          section: 'events',
+          member: `${prefix}-mutation`,
+          expected: '{ mutationList: MutationRecord[] }',
+          actual:
+            'CustomEvent< Readonly<{ records: readonly MutationRecord[]; mutationList: readonly MutationRecord[]; }> >',
+        },
+      ],
+    },
+  ]),
+  [
+    'wa-tag-input',
+    {
+      classification: 'warning-required',
+      rationale:
+        'value reads back a frozen readonly list, so an in-place change such as value.push() throws; migrated code must assign a new array instead. Every upstream write is accepted.',
+      expectedDrift: [
+        {
+          code: 'type-mismatch',
+          section: 'properties',
+          member: 'value',
+          expected: 'string[]',
+          actual: 'readonly string[]',
+        },
+      ],
+    },
+  ],
+  [
+    'wa-video-playlist',
+    {
+      classification: 'warning-required',
+      rationale:
+        'lr-video-change also reports that no video is selected, with currentIndex -1 and video null; migrated handlers must check video before they read its fields. The event detail is a frozen snapshot. Lyra adds without-auto-advance and repeat controls.',
+      expectedDrift: [
+        {
+          code: 'event-type-mismatch',
+          section: 'events',
+          member: 'wa-video-change',
+          expected:
+            'CustomEvent<{ previousIndex: number; currentIndex: number; video: { title: string; poster: string; sources: unknown[]; tracks: unknown[] } }>',
+          actual: 'CustomEvent<LyraEventDetailSnapshot<LyraVideoPlaylistChangeDetail>>',
+        },
+      ],
+    },
+  ],
   [
     'wa-stepper',
     {
@@ -999,8 +1063,8 @@ const DECISION_NOTES = new Map([
     'Lyra adds load(), validates media and thumbnail URLs, preserves consumer source/track nodes, caps thumbnail VTT input, and rejects unsupported fullscreen requests. These fail-closed additions do not change the documented safe-use contract.',
   ],
   [
-    'wa-video-playlist',
-    'Lyra preserves the reviewed direct-child, first-active, navigation, control-forwarding, immutable event-snapshot, and ended auto-advance behavior. It adds without-auto-advance and repeat controls without removing or changing the mapped upstream surface.',
+    'wa-popover',
+    'A virtual element assigned to anchor belongs on virtualElement; the codemod reports each write of anchor.',
   ],
 ]);
 

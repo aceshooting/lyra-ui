@@ -185,6 +185,7 @@ export function compareMappedSurfaces(upstream, target, { upstreamPrefix, rewrit
     (normalizations.inferredAttributeSuppressions ?? []).map((entry) => [entry.attribute, entry]),
   );
   const suppressionRequiredProperties = new Set();
+  const suppressedAttributes = new Set();
   const excludedAttributeProperties = new Set(
     (upstream.attributes ?? [])
       .filter((attribute) => Object.hasOwn(MIGRATION_ATTRIBUTE_EXCLUSIONS, attribute.name))
@@ -232,6 +233,7 @@ export function compareMappedSurfaces(upstream, target, { upstreamPrefix, rewrit
     const requiredProperty = suppression?.property;
     if (requiredProperty && (attribute.inferred === true || suppression.explicit === true)) {
       suppressionRequiredProperties.add(requiredProperty);
+      suppressedAttributes.add(attribute.name);
       if (!(target.properties ?? []).some((property) => property.name === requiredProperty)) {
         pushMissing(drift, 'missing-property', 'properties', requiredProperty);
       }
@@ -337,7 +339,8 @@ export function compareMappedSurfaces(upstream, target, { upstreamPrefix, rewrit
       if (!candidate) pushMissing(drift, 'missing-property', 'properties', property.name);
       continue;
     }
-    if ((upstream.attributes ?? []).some((attribute) => attribute.property === property.name)) {
+    if ((upstream.attributes ?? []).some((attribute) =>
+      attribute.property === property.name && !suppressedAttributes.has(attribute.name))) {
       // Attribute comparison already owns this member's type, reflection, and default. The
       // corresponding JavaScript property remains a separate public contract for existence and
       // writability, so deduplication must not erase a writable-to-readonly loss.

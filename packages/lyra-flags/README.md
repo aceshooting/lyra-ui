@@ -46,6 +46,11 @@ import { flagUrls } from '@aceshooting/lyra-flags';
 const urls = await flagUrls(); // -> { ad: '...', ae: '...', ..., zw: '...' } — all 249 at once
 ```
 
+The table from `flagUrls()` and the exported `FLAG_LOADERS`, `FLAG_LOADERS_DETAILED` and `FLAG_LOADERS_COMPACT` are
+frozen, and their types say so since 4.0.0: a lookup can be `undefined`, and a write does not compile. Copy a table
+before you edit it (`{ ...await flagUrls(), fr: '/local.svg' }`). The detailed and compact loader tables hold only 65
+codes, so use `flagUrl()`, which falls back to the standard flag.
+
 For `<lr-flag>` specifically, `createFlagUrlResolver()` wraps `flagUrls()` into a ready-to-register
 `flagUrl`-shaped resolver, so a page rendering many flags at once (a country table, a full locale
 picker) doesn't have to pre-resolve and thread `src` by hand:

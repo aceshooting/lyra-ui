@@ -7,7 +7,7 @@
 export declare function flagUrl(code: string): Promise<string | undefined>;
 
 /** Resolves every shipped standard-tier flag URL without reaching another fidelity tier. */
-export declare function flagUrls(): Promise<Record<string, string>>;
+export declare function flagUrls(): Promise<Readonly<Partial<Record<string, string>>>>;
 
 /**
  * Builds a `flagUrl`-shaped resolver backed by one shared eager map of every standard-tier flag

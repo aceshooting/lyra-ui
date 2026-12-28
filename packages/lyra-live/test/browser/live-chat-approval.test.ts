@@ -2,6 +2,7 @@ import { elementUpdated, expect, fixture, html, oneEvent, waitUntil } from '@ope
 import { initialCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { createKeyStorage } from '@aceshooting/lyra-live/key-storage.js';
 import { defineTool } from '@aceshooting/lyra-live/tools.js';
+import type { JsonValue } from '@aceshooting/lyra-live/types.js';
 import type { LyraLiveChatElement } from '@aceshooting/lyra-live/live-chat.js';
 import '@aceshooting/lyra-live/live-chat.js';
 import { loadDeferredParts, providerFetch, submit, textStream, toolStream, waitFor } from './fake-transport.js';
@@ -152,6 +153,20 @@ describe('lr-live-chat tool approvals', () => {
     expect(await run).to.deep.equal({ output: 'ok', isError: false });
     expect(ran).to.deep.equal([{ month: 'Jan', currency: 'EUR' }]);
     expect((await reported).detail).to.deep.equal({ name: 'monthly_report', input: { month: 'Jan', currency: 'EUR' }, result: 'ok' });
+  });
+
+  it('shows every value a tool runs with, also one that is no object, and nothing for a tool without arguments', async () => {
+    const cases: [JsonValue, string | undefined][] = [['plain', '"plain"'], [null, 'null'], [0, '0'], [false, 'false'], ['', '""'], [[], '[]'], [{}, undefined]];
+    for (const [value, preview] of cases) {
+      const wipe = defineTool({ name: 'wipe', description: 'Wipe.', inputSchema: { type: 'object', properties: {} }, requiresApproval: true, validate: () => ({ ok: true, value }), run: async () => 'ok' });
+      const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} .providers=${['openai']} .catalog=${initialCatalog} .tools=${[wipe]} .fetch=${providerFetch([])}></lr-live-chat>`);
+      await waitFor(element, '[data-control="model"]');
+      const run = element.runTool('wipe', {});
+      await waitFor(element, '[data-action="deny-tool"]');
+      expect(shadow(element, '.approval-args')?.textContent).to.equal(preview);
+      shadow(element, '[data-action="deny-tool"]')!.click();
+      await run;
+    }
   });
 
   it('omits the argument preview cleanly when approval arguments cannot be serialized as JSON', async () => {

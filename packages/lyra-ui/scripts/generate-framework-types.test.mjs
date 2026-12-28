@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generate, generateFrameworkTypes } from './generate-framework-types.mjs';
+import { rejectedFrameworkWrites, setterWriteTypes } from './lib/setter-write-types.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const packageDir = path.resolve(scriptsDir, '..');
@@ -457,6 +458,56 @@ const currentShared = readFileSync(path.join(packageDir, 'src/framework-types.ts
 const flowBlock = currentShared.match(/'lr-flow-canvas': \{[\s\S]*?(?=\n  'lr-flow-controls')/)?.[0];
 assert.ok(flowBlock, 'shared map must contain lr-flow-canvas');
 assert.doesNotMatch(flowBlock, /'zoomIn'|'zoomOut'|'resetZoom'/, 'methods must not become assignable framework props');
+
+// The write type comes from the setter when the manifest has only the type of the getter.
+const setterFixture = mkdtempSync(path.join(os.tmpdir(), 'lyra-setter-types-'));
+try {
+  const write = (relative, lines) => writeFileSync(path.join(setterFixture, relative), lines.join('\n'));
+  mkdirSync(path.join(setterFixture, 'src'));
+  write('tsconfig.json', [JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'bundler', strict: true, lib: ['ES2022', 'DOM'] } })]);
+  write('src/types.ts', ['export interface Row { readonly id: string; }', 'export interface Own { readonly id: number; }']);
+  write('src/sample.ts', [
+    "import type { Own, Row } from './types.js';",
+    "export type { Own } from './types.js';",
+    'export declare class Sample extends HTMLElement {',
+    '  get same(): string; set same(next: string);',
+    '  get keys(): readonly string[]; set keys(next: Iterable<string> | null | undefined);',
+    '  get schema(): Row | null; set schema(next: Row | boolean | null);',
+    '  get rows(): string; set rows(next: string | readonly Row[]);',
+    '  get own(): string; set own(next: string | Own);',
+    "  get mode(): 'on' | 'off'; set mode(next: string | null);",
+    '  plain?: string;',
+    '}',
+  ]);
+  const manifest = { modules: [{ path: 'src/sample.ts', declarations: [{
+    kind: 'class', customElement: true, name: 'Sample', tagName: 'lr-sample',
+    members: ['same', 'keys', 'schema', 'rows', 'own', 'mode', 'plain'].map((name) => ({ kind: 'field', name })),
+    attributes: [
+      { name: 'row-keys', fieldName: 'keys', type: { text: 'string' } },
+      { name: 'rows', fieldName: 'same', type: { text: 'string' } },
+    ],
+  }] }] };
+  let elements;
+  const typesWith = (writeTypesFor) => generateFrameworkTypes(manifest, { writeTypesFor }).get('src/framework-types.ts');
+  const complete = typesWith((all) => setterWriteTypes(elements = all, setterFixture));
+  assert.match(complete, /keys: Sample\['keys'\] \| Iterable<string> \| null \| undefined;/);
+  assert.match(complete, /schema: Sample\['schema'\] \| boolean;/);
+  assert.match(complete, /rows: Sample\['rows'\] \| readonly Row\[\];/);
+  assert.match(complete, /own: Sample\['own'\] \| Own;/);
+  assert.match(complete, / mode: null \| string;/, '`string` already contains the values of the getter');
+  assert.match(complete, /import type \{ Own, Sample \} from '\.\/sample\.js';/, 'a type that the element module exports comes from there');
+  assert.match(complete, /import type \{ Row \} from '\.\/types\.js';/);
+  assert.match(complete, /'row-keys'\?: Sample\['keys'\] \| Iterable<string> \| null \| undefined;/, 'an attribute alias takes the write type');
+  assert.doesNotMatch(complete, /(?:same|plain): |'rows'\?: /, 'other properties keep their type, and an attribute does not narrow a property');
+  write('src/events.ts', ['export interface LyraGlobalEventMap {}']);
+  write('src/framework-types.ts', [complete]);
+  assert.deepEqual(rejectedFrameworkWrites(elements, setterFixture), []);
+  write('src/framework-types.ts', [typesWith()]);
+  assert.deepEqual(rejectedFrameworkWrites(elements, setterFixture).sort(),
+    ['lr-sample.keys', 'lr-sample.mode', 'lr-sample.own', 'lr-sample.rows', 'lr-sample.schema'], 'the check names each narrower property');
+} finally {
+  rmSync(setterFixture, { recursive: true, force: true });
+}
 
 const literalTypes = structuredClone(fixture);
 const literalValue = literalTypes.modules[1].declarations[0].members.find(({ name }) => name === 'value');

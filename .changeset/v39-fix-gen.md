@@ -8,9 +8,11 @@
 - **Breaking:** common events of the rendered elements, such as `input`, `change`, `lr-change` and `lr-select`, no longer leave `<lr-gen-view>`. Migration: listen to its own `lr-gen-*` events, or declare an action or a binding in the catalog.
 - **Breaking:** A2UI catalogs and prompts no longer offer properties that the host owns or that hold state, and refuse them in a message. Migration: set such properties in the host after the view is admitted, and regenerate stored A2UI catalogs.
 - **Breaking:** `createCatalog()` refuses a role that maps a property it does not declare. Migration: a role of your own that copies `bar-list` or `chat-composer` and removes a property also removes it from `elementProperties`.
-- `dashboardCatalog()` adds eleven roles: `waterfall-chart`, `flame-graph`, `log-viewer`, `diagram-viewer`, `barcode`, `masonry`, `comment-thread`, `tree-select`, `search-query-input`, `key-value-input` and `transfer-list`.
+- `dashboardCatalog()` adds eleven roles: `waterfall-chart`, `flame-graph`, `log-viewer`, `diagram-viewer`, `barcode`, `masonry`, `comment-thread`, `tree-select`, `search-query-input`, `key-value-input` and `transfer-list`. A role of your own with one of these names stays as it is.
 - **Breaking:** exporting a sorted `data-grid` needs `sort` in its mapping. Migration: add `sort` to the mapped properties.
 - **Breaking:** the A2UI v1.0 `toView()` fails while a binding in an action context has no value. Migration: send the data before you show the view.
+- **Breaking:** `createA2uiCatalog()` throws when a role that a parent accepts in a named slot declares a property named `slot`, because `slot` is now a member of the message. Migration: use the `slot` member and remove the property, or rename a property that means something else.
+- **Breaking:** `createCatalog()` refuses a copy of the `data-grid` role that also declares `query`, because `searchTerm` now sets that property of the element. Migration: remove `query` and move stored values to `searchTerm`, or remove `searchTerm` from the copied `elementProperties`.
 - Exports keep properties that count tokens, such as `maxTokens`. Names that hold a token, such as `githubToken`, are still left out.
 - **Breaking:** the dashboard store refuses a storage page of more than 10,000 records. Migration: return smaller pages with a `cursor`.
 - **Breaking:** the dashboard store refuses a storage page that is a class instance or has getters, and a `records` array with holes. Migration: `return { records: [...page.records], cursor: page.cursor }`.
@@ -30,6 +32,7 @@
 - `exportDisplayedView()` keeps `slot` and `a11y`, leaves out empty `props`, and gives repeated nodes ids that `validateView()` accepts (`row:a` instead of `row@a`).
 - `exportLyraTemplate()` accepts a view whose component takes its accessible name from an ancestor, such as a heatmap in a panel.
 - A2UI: deleting an array item no longer leaves an empty component, and a surface id that no view can have is refused with `a2ui-surface-id`. AG-UI: a patch that removes the whole state container clears the state.
+- `DashboardApplication.refresh()` gives way to a navigation that `onChange` or a cleanup hook starts while it takes the old dashboard down. It mounted the old one again.
 - A `tree-select` that becomes `multiple` in an update keeps every selected value.
 - `DashboardStore` saves a draft as it was at the call, also when the host changes the object while the save runs.
 - A line of exactly `maxLineLength` is accepted when its CRLF ending arrives in two pieces.

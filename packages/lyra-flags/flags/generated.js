@@ -10,7 +10,7 @@
  * graph; this is what `flagUrl()` uses. See index.js — and
  * critically, do NOT add an eager (`new URL()`-per-code) export to *this* file; see
  * generate-index.mjs for why that defeats the whole point.
- * @type {Record<string, () => Promise<string>>}
+ * @type {Readonly<Partial<Record<string, () => Promise<string>>>>}
  */
 export const FLAG_LOADERS = Object.freeze({
   __proto__: null,

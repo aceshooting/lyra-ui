@@ -95,7 +95,7 @@ test('runLiveTool enforces requiresApproval and approveTool on local tools and m
     name: 'purge',
     description: 'Purge.',
     inputSchema: { type: 'object', properties: { dryRun: { type: 'boolean' } }, additionalProperties: false },
-    requiresApproval: args => args['dryRun'] !== true,
+    requiresApproval: args => (args as { dryRun?: boolean }).dryRun !== true,
     run: async () => {
       runs += 1;
       return 'purged';
@@ -177,7 +177,7 @@ test('runLiveTool enforces requiresApproval and approveTool on local tools and m
   // Refused input on a requiresApproval tool fails with tool-failed without calling approveTool.
   assert.deepEqual(await runLiveTool('purge', { badKey: 1 }, { ...base, approveTool: async () => true }), { output: 'tool-failed', isError: true });
 
-  // Non-record validated value passes empty object args to requiresApproval and aborts cleanly when signal fires during run.
+  // A validated value that is no record is shown as it is, and the run aborts cleanly when signal fires during run.
   const scalarTool = defineTool({
     name: 'scalar',
     description: 'Scalar.',
@@ -194,7 +194,8 @@ test('runLiveTool enforces requiresApproval and approveTool on local tools and m
     tools: [scalarTool],
     conversation: [],
     signal: abortRun.signal,
-    approveTool: async () => {
+    approveTool: async ({ args }) => {
+      assert.equal(args, 'ok');
       setTimeout(() => abortRun.abort(), 2);
       return true;
     },
@@ -233,9 +234,9 @@ test('what a person approves is what runs and what is reported, whatever happens
       tools: [tool], conversation: [], signal: new AbortController().signal,
       onAdmitted: value => { reported.push(value); },
       approveTool: async ({ args }) => {
-        shown.push(structuredClone(args) as JsonValue);
+        shown.push(structuredClone(args));
         input.month = 'Feb';
-        args['month'] = 'Mar';
+        (args as { month: string }).month = 'Mar';
         return true;
       },
     });

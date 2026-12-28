@@ -2,7 +2,7 @@
 '@aceshooting/lyra-map': minor
 ---
 
-- A map scene and custom 3D layers recover after the browser drops and restores the WebGL context, and a failed frame leaves the map's own WebGL state as it was. For this, `createSceneBridge()` and `createSceneLayer()` listen for `webglcontextlost` and `webglcontextrestored` on the map that you pass. A MapLibre map accepts both. If you pass a wrapper of your own, its `on()` and `off()` must accept these two event names, also in its types.
+- A map scene and custom 3D layers recover after the browser drops and restores the WebGL context, and a failed frame leaves the map's own WebGL state as it was. For this, `createSceneBridge()` and `createSceneLayer()` also listen for `webglcontextlost` and `webglcontextrestored` on the map that you pass. A MapLibre map accepts both. They are optional for a wrapper of your own: if its `on()` throws on these names, the scene follows the events of the canvas, as before.
 - Replacing the style or removing the map stops pending scene work, workers and their blob URLs.
 - A scene repaints when terrain data arrives, and fractional pixel ratios no longer count as a size mismatch.
 - `@aceshooting/lyra-map/pmtiles` checks the archive header and limits TileJSON to 64 levels and 50,000 nodes. A tile address can omit the extension. If present, it must be mvt, pbf, mlt, png, jpg, jpeg, webp or avif. The byte limit `maxTileJsonBytes` applies before the tile addresses are checked.

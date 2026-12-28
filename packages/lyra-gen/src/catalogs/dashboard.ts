@@ -116,9 +116,12 @@ const roles: Readonly<Record<string, LyraGenComponent>> = {
 /** Roles added by the dashboard overlay, in a stable order. */
 export const dashboardRoleNames: readonly string[] = Object.freeze(Object.keys(roles));
 
-/** Overlay role definitions; throws when the base already defines one of them. */
+/** Overlay role definitions; throws when the base already defines one of them, except a role added later, where the base role stays. */
 export function dashboardComponents(base: LyraGenCatalog, options: { readonly panel?: LyraGenDashboardPanelOptions; readonly extras?: boolean } = {}): Readonly<Record<string, LyraGenComponent>> {
-  const omitted = options.extras === false ? new Set(Object.keys(dashboardExtraRoles)) : new Set<string>();
+  const omitted = new Set([
+    ...(options.extras === false ? Object.keys(dashboardExtraRoles) : []),
+    ...Object.keys(dashboardExtendedRoles).filter(role => Object.hasOwn(base.components, role)),
+  ]);
   for (const role of dashboardRoleNames) if (!omitted.has(role) && Object.hasOwn(base.components, role)) throw new TypeError(`The base catalog already defines ${role}.`);
   const kept = omitted.size ? Object.fromEntries(Object.entries(roles).filter(([role]) => !omitted.has(role))) : roles;
   const configured = options.panel ? { ...kept, panel: dashboardPanelRole(options.panel) } : kept;

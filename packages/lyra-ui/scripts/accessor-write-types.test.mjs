@@ -629,6 +629,28 @@ test('the accessor default gate names attribute-backed accessors left without a 
   assert.throws(() => assertAccessorDefaults(manifest, accessors), /without a manifest default.*lr-synthetic\.mode$/u);
   manifest.modules[0].declarations[0].members[0].default = "'auto'";
   assert.doesNotThrow(() => assertAccessorDefaults(manifest, accessors), 'plain fields stay optional');
+  manifest.modules[0].declarations[0].members.push({ kind: 'field', name: 'defaultValue' });
+  assert.throws(() => assertAccessorDefaults(manifest, accessors), /lr-synthetic\.defaultValue$/u);
+});
+
+test('a reset default has the value type of its control', async () => {
+  const { manifest } = await generateManifestFromIsolatedCaller();
+  const declarations = manifest.modules.flatMap((module) => module.declarations ?? []);
+  for (const [tagName, expected, attribute] of [
+    ['lr-input', "''", 'value'],
+    ['lr-select', "''", 'default-value'],
+    ['lr-rubric-form', '{}'],
+    ['lr-token-input', '[]', 'value'],
+    ['lr-transfer-list', '[]', 'value'],
+  ]) {
+    const declaration = declarations.find((candidate) => candidate.tagName === tagName);
+    assert.equal(declaration.members.find(({ name }) => name === 'defaultValue').default, expected, tagName);
+    assert.equal(
+      declaration.attributes.find(({ fieldName }) => fieldName === 'defaultValue')?.default,
+      attribute && expected,
+      `${tagName}[${attribute}]`,
+    );
+  }
 });
 
 test('the terminal sort plugin deterministically orders all manifest collections in one pass', () => {

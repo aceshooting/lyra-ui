@@ -350,7 +350,7 @@ test('every HTTP status has its code, and an error body only counts when it carr
 });
 
 test('events of the wrong shape are skipped, and a malformed history never replaces the conversation', async () => {
-  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end' };
   const odd = [
     { type: 'text', text: 7 }, { type: 'dashboard', view: 'x' }, { type: 'error', code: 'Not A Code' }, { type: 'done', provider: 'fixture', model: '' },
     { type: 'approval-request', callId: 'c' }, { type: 'approval-decision', callId: 'c', approved: 'yes' },
@@ -404,7 +404,7 @@ test('effort and view context reach the server', async () => {
 
 test('an approval is given only by a host that says exactly true, and a stop or a lost answer never blocks the stream', async () => {
   const ask = { type: 'approval-request', turnId: 'turn-1', callId: 'c', name: 'wipe', args: 'none' };
-  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end' };
   const run = async (approveTool: Parameters<typeof serverTransport>[0]['approveTool'], controller = new AbortController(), answer: () => Response = () => new Response('ok')) => {
     const posted: unknown[] = [];
     let finishStream!: () => void;
@@ -441,7 +441,7 @@ test('an approval is given only by a host that says exactly true, and a stop or 
   };
   let args: unknown;
   assert.deepEqual(await run(async r => { args = r.args; return true; }), { posted: [true], last: done });
-  assert.deepEqual(args, {}, 'arguments that are no object are not passed on');
+  assert.equal(args, 'none', 'the arguments are shown as the server sent them');
   assert.deepEqual((await run(async () => { throw new Error('closed'); })).posted, [false]);
   assert.deepEqual(await run(async () => true, undefined, () => { throw new TypeError('offline'); }), { posted: [true], last: done });
   const controller = new AbortController();
@@ -451,7 +451,7 @@ test('an approval is given only by a host that says exactly true, and a stop or 
 test('server-side approval timeout aborts pending approveTool immediately without blocking the stream', async () => {
   const ask = { type: 'approval-request', turnId: 'turn-1', callId: 'c1', name: 'wipe', args: { table: 'orders' } };
   const decided = { type: 'approval-decision', callId: 'c1', approved: false };
-  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end' };
   let approvalSignal: AbortSignal | undefined;
   let posted = 0;
   let emitTimeout!: () => void;
@@ -492,7 +492,7 @@ test('server-side approval timeout aborts pending approveTool immediately withou
 test('parallel approval-request events dispatch concurrently without starving the second tool', async () => {
   const ask1 = { type: 'approval-request', turnId: 'turn-1', callId: 'c1', name: 'first', args: {} };
   const ask2 = { type: 'approval-request', turnId: 'turn-1', callId: 'c2', name: 'second', args: {} };
-  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 } };
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'provider', stopReason: 'end' };
   const resolvers = new Map<string, (approved: boolean) => void>();
   const posted: Array<{ turnId: string; callId: string; approved: boolean }> = [];
   let finishStream!: () => void;
@@ -663,4 +663,11 @@ test('an approval request without a turn is answered for the turn that start nam
   const events = await collect(transport.send(request(), signal()));
   assert.equal(events.some(event => event.type === 'tool'), false);
   assert.equal(bodyOf(captured.find(entry => entry.url.endsWith('/approval-decision')))['turnId'], 'turn-0001-fixture');
+});
+
+test('a done line without what a turn report needs is skipped, so the turn is not a success', async () => {
+  const done = { type: 'done', provider: 'fixture', model: 'model-a', usage: { input: 1, output: 1 }, usageSource: 'browser', stopReason: 'end' };
+  assert.deepEqual(await turnOf(() => chunked(line(done))), [done]);
+  const patches = [{ usageSource: undefined }, { usageSource: 'guess' }, { stopReason: undefined }, { stopReason: '' }, { usage: {} }, { usage: { input: '1', output: 1 } }, { usage: { input: 1, output: -1 } }, { usage: { input: 1, output: 1, cacheRead: 'x' } }];
+  for (const patch of patches) assert.deepEqual(await turnOf(() => chunked(line({ ...done, ...patch }))), [{ type: 'error', code: 'network' }], JSON.stringify(patch));
 });

@@ -71,6 +71,7 @@ const REVIEWED_OPAQUE_TYPE_EQUIVALENCE_GROUPS = new Map([
   [
     'sl-popup',
     [
+      ['property', ['autoSizeBoundary', 'flipBoundary', 'shiftBoundary'], 'Element | Element[]', 'PlaceBoundary | null'],
       [
         'attribute',
         ['anchor'],
@@ -87,7 +88,15 @@ const REVIEWED_OPAQUE_TYPE_EQUIVALENCE_GROUPS = new Map([
   ],
   [
     'sl-select',
-    [['attribute', ['placement'], "'top' | 'bottom'", 'Placement']],
+    [
+      ['attribute', ['placement'], "'top' | 'bottom'", 'Placement'],
+      [
+        'property',
+        ['getTag'],
+        '(option: SlOption, index: number) => TemplateResult | string | HTMLElement',
+        'LyraSelectTagRenderer | undefined',
+      ],
+    ],
   ],
   [
     'sl-tooltip',
@@ -356,8 +365,8 @@ const REVIEWED_OPAQUE_TYPE_EQUIVALENCE_GROUPS = new Map([
   [
     'wa-popover',
     [
-      // Reviewed: anchor keeps its published `Element | null` contract; a virtual element is
-      // accepted through the separate `virtualElement` property instead.
+      // `anchor` takes an element or null. The migration tool reports each write, because a virtual
+      // element belongs on the separate `virtualElement` property.
       ['property', ['anchor'], 'null | Element | VirtualElement', 'Element | null'],
       [
         'attribute',
@@ -370,6 +379,7 @@ const REVIEWED_OPAQUE_TYPE_EQUIVALENCE_GROUPS = new Map([
   [
     'wa-popup',
     [
+      ['property', ['autoSizeBoundary', 'flipBoundary', 'shiftBoundary'], 'Element | Element[]', 'PlaceBoundary | null'],
       [
         'attribute',
         ['anchor'],
@@ -505,19 +515,9 @@ const REVIEWED_EVENT_TYPE_EQUIVALENCE_GROUPS = new Map([
     ],
   ],
   [
-    'sl-mutation-observer',
-    [
-      [
-        'event',
-        ['sl-mutation'],
-        '{ mutationList: MutationRecord[] }',
-        'CustomEvent< Readonly<{ records: readonly MutationRecord[]; mutationList: readonly MutationRecord[]; }> >',
-      ],
-    ],
-  ],
-  [
     'sl-rating',
     [
+      ['property', ['getSymbol'], '(value: number) => string', 'LyraRatingSymbolRenderer | undefined'],
       [
         'event',
         ['sl-hover'],
@@ -626,28 +626,6 @@ const REVIEWED_EVENT_TYPE_EQUIVALENCE_GROUPS = new Map([
     ],
   ],
   [
-    'wa-dialog',
-    [
-      [
-        'event',
-        ['wa-hide'],
-        '{ source: Element }',
-        'CustomEvent<LyraDialogHideDetail>',
-      ],
-    ],
-  ],
-  [
-    'wa-drawer',
-    [
-      [
-        'event',
-        ['wa-hide'],
-        '{ source: Element }',
-        'CustomEvent<LyraDialogHideDetail>',
-      ],
-    ],
-  ],
-  [
     'wa-file-input',
     [['event', ['wa-invalid'], 'Event', 'CustomEvent<null>']],
   ],
@@ -667,12 +645,6 @@ const REVIEWED_EVENT_TYPE_EQUIVALENCE_GROUPS = new Map([
     [
       [
         'event',
-        ['wa-hide'],
-        '{ source: Element }',
-        'CustomEvent<LyraLightboxHideDetail>',
-      ],
-      [
-        'event',
         ['wa-item-change'],
         '{ index: number, previousIndex: number, item: WaLightboxItem, previousItem: WaLightboxItem | null }',
         'CustomEvent<LyraLightboxItemChangeDetail>',
@@ -680,19 +652,9 @@ const REVIEWED_EVENT_TYPE_EQUIVALENCE_GROUPS = new Map([
     ],
   ],
   [
-    'wa-mutation-observer',
-    [
-      [
-        'event',
-        ['wa-mutation'],
-        '{ mutationList: MutationRecord[] }',
-        'CustomEvent< Readonly<{ records: readonly MutationRecord[]; mutationList: readonly MutationRecord[]; }> >',
-      ],
-    ],
-  ],
-  [
     'wa-rating',
     [
+      ['property', ['getSymbol'], '(value: number, isSelected: boolean) => string', 'LyraRatingSymbolRenderer | undefined'],
       [
         'event',
         ['wa-hover'],
@@ -720,17 +682,6 @@ const REVIEWED_EVENT_TYPE_EQUIVALENCE_GROUPS = new Map([
         ['wa-tab-hide', 'wa-tab-show'],
         '{ name: String }',
         'CustomEvent<{ name: string }>',
-      ],
-    ],
-  ],
-  [
-    'wa-video-playlist',
-    [
-      [
-        'event',
-        ['wa-video-change'],
-        'CustomEvent<{ previousIndex: number; currentIndex: number; video: { title: string; poster: string; sources: unknown[]; tracks: unknown[] } }>',
-        'CustomEvent<LyraEventDetailSnapshot<LyraVideoPlaylistChangeDetail>>',
       ],
     ],
   ],

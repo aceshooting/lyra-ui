@@ -107,26 +107,26 @@ function grant(remaining: unknown, release: unknown): RateLimitGrant {
 /**
  * Run `rateLimit` for `kind`. A refusal, throw or timeout is 429 with `retry-after` in whole seconds
  * when the limiter gave a delay. Returns the turns left the limiter reported, if any, and its
- * `release` callback (a no-op when it gave none). A slot granted after the wait already timed out or
- * aborted is released immediately so it never leaks.
+ * `release` callback (a no-op when it gave none). A slot granted to a wait that timed out or
+ * was aborted is released, whichever came first, so it never leaks.
  */
 export async function checkRateLimit(settings: HandlerSettings, request: Request, kind: LiveRateLimitKind): Promise<RateLimitGrant> {
   const limiter = settings.options.rateLimit;
   if (!limiter) return grant(undefined, undefined);
-  let timedOut = false;
+  let pending = undefined as Promise<unknown> | undefined;
   let verdict: unknown;
   try {
     verdict = await askHook(signal => {
-      const pending = Promise.resolve().then(() => limiter.call(settings.options, request, kind, signal));
-      void pending.then(result => {
-        if (!timedOut || typeof result !== 'object' || result === null) return;
-        const { ok, release } = result as { ok?: unknown; release?: unknown };
-        if (ok === true && typeof release === 'function') invokeSafe(() => (release as () => unknown)());
-      }, () => undefined);
+      pending = Promise.resolve().then(() => limiter.call(settings.options, request, kind, signal));
       return pending;
     }, request.signal);
   } catch {
-    timedOut = true;
+    // The limiter may have answered just before the wait ended, or answer later: nobody uses that slot.
+    void pending?.then(result => {
+      if (typeof result !== 'object' || result === null) return;
+      const { ok, release } = result as { ok?: unknown; release?: unknown };
+      if (ok === true) grant(undefined, release).release();
+    }, () => undefined);
     verdict = false;
   }
   if (verdict === true) return grant(undefined, undefined);

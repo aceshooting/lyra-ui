@@ -111,7 +111,9 @@ export function answerBlocksCatalog(base: LyraGenCatalog = initialCatalog): Lyra
  * structure (`board`, `metric-row`, `tabs` with `tab` and `tab-panel`, `details`, `timeline` with `timeline-item`) and
  * charts (`series-chart`, `treemap`, `sankey`, `word-cloud`). The result has id
  * `<base id>+dashboard` and the base version; the base catalog is not modified. Throws a `TypeError`
- * when the base already defines one of the added roles.
+ * when the base already defines one of the added roles. Of `waterfall-chart`, `flame-graph`, `log-viewer`,
+ * `diagram-viewer`, `barcode`, `masonry`, `comment-thread`, `tree-select`, `search-query-input`,
+ * `key-value-input` and `transfer-list`, a role the base defines stays as it is.
  */
 export function dashboardCatalog(base: LyraGenCatalog = initialCatalog, options: LyraGenDashboardOptions = {}): LyraGenCatalog {
   return createCatalog({ ...base, id: `${base.id}+dashboard`, version: base.version, components: { ...base.components, ...withRoleIndex(dashboardComponents(base, options)) } });

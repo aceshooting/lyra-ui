@@ -632,7 +632,9 @@ export function validateTypeNormalizations(mapping, { upstream, target }, findin
     const targetMember = (target?.[section] ?? []).find((entry) => entry.name === targetName);
     if (
       rule.memberKind === 'property' &&
-      (upstream?.attributes ?? []).some((attribute) => attribute.property === rule.member)
+      (upstream?.attributes ?? []).some((attribute) =>
+        attribute.property === rule.member &&
+        !(normalizations.inferredAttributeSuppressions ?? []).some((entry) => entry?.attribute === attribute.name))
     ) {
       findings.push(`${mapping.upstreamTag}: unreachable property type normalization ${key}`);
     }

@@ -31,10 +31,12 @@
   },
   {
     "input": "wa-video-playlist::part(base) { opacity: 0.5; }",
-    "expected": "lr-video-playlist::part(video-playlist) { opacity: 0.5; }",
+    "expected": "wa-video-playlist::part(base) { opacity: 0.5; }",
     "file": "migration.css",
     "tag": "lr-video-playlist",
-    "part": "video-playlist"
+    "part": "video-playlist",
+    "resolved": "lr-video-playlist::part(video-playlist) { opacity: 0.5; }",
+    "warning": "WARNING_REQUIRED"
   },
   {
     "input": "wa-file-input::part(label) { opacity: 0.5; }",

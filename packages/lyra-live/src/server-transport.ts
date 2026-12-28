@@ -13,7 +13,7 @@ import { orAborted } from './time-limit.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transport-types.js';
 import type { JsonValue, LiveEffort, LiveErrorCode, LiveToolApprovalHandler, LiveWireEvent } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
-import { cutText, readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
+import { cutText, MAX_CONFIG_BYTES, readBoundedResponseText, statusErrorCode, utf8Bytes } from './utf8.js';
 
 /** Options for `serverTransport`. */
 export interface ServerTransportOptions {
@@ -47,7 +47,6 @@ const TOOL_STATES: ReadonlySet<unknown> = new Set(['running', 'done', 'error']);
 const MAX_LIST = 16;
 const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
 const DEFAULT_MAX_CONTEXT_BYTES = 4096;
-const MAX_CONFIG_BYTES = 1_048_576;
 const MAX_ERROR_BYTES = 65_536;
 
 type Validator = typeof import('@aceshooting/lyra-gen/dashboard-input.js');
@@ -70,7 +69,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
 /** Codes match the protocol's `errorCode` shape; hosts may add their own, shown as the generic error unless the element's `errorText` knows them. */
-const errorCode = (value: unknown): LiveErrorCode | undefined => (typeof value === 'string' && CODE.test(value) ? (value as LiveErrorCode) : undefined);
+const errorCode = (value: unknown): string | undefined => (typeof value === 'string' && CODE.test(value) ? value : undefined);
+
+const isCount = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** Whether a `done` line has what every turn report needs: who answered, why it stopped, and usable token counts. */
+function isComplete(done: Record<string, unknown>): boolean {
+  const { provider, model, stopReason, usage, usageSource } = done;
+  return isString(provider) && isString(model) && isString(stopReason) && (usageSource === 'provider' || usageSource === 'browser')
+    && isRecord(usage) && isCount(usage['input']) && isCount(usage['output'])
+    && ['cacheRead', 'cacheWrite', 'cacheWrite1h'].every(key => usage[key] === undefined || isCount(usage[key]));
+}
 
 /** The body as a stream an abort ends: cancelling the source settles a pending read even when the server stalls. */
 function abortable(body: ReadableStream<Uint8Array>, signal: AbortSignal): ReadableStream<Uint8Array> {
@@ -162,7 +171,7 @@ function admitEvent(value: unknown): LiveWireEvent | undefined {
     return code ? { type: 'error', code } : undefined;
   }
   if (value['type'] === 'done') {
-    if (!isString(value['provider']) || !isString(value['model']) || !isRecord(value['usage'])) return undefined;
+    if (!isComplete(value)) return undefined;
     // A stateful server omits history; a malformed one is dropped rather than replacing the client's.
     if (value['history'] !== undefined && !Array.isArray(value['history'])) {
       const rest: Record<string, unknown> = { ...value };
@@ -254,8 +263,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
     let approved = false;
     if (o.approveTool) {
       try {
-        const args = isRecord(event.args) ? event.args : {};
-        const decision = await orAborted(Promise.resolve(o.approveTool({ turnId: event.turnId, callId: event.callId, name: event.name, args }, signal)), signal);
+        const decision = await orAborted(Promise.resolve(o.approveTool({ turnId: event.turnId, callId: event.callId, name: event.name, args: event.args }, signal)), signal);
         approved = !signal.aborted && decision === true;
       } catch {
         approved = false;
@@ -314,7 +322,7 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
         return;
       }
       if (!response.ok || !response.body) {
-        let code = statusErrorCode(response.status);
+        let code: string = statusErrorCode(response.status);
         if (code !== 'unauthorized' && (response.headers.get('content-type') ?? '').includes('json')) {
           const read = await readBoundedResponseText(response, MAX_ERROR_BYTES);
           let parsed: unknown;

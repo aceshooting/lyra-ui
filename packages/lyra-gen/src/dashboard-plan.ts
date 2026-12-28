@@ -140,6 +140,18 @@ function exclusiveOrdered(a: BoardCondition, b: BoardCondition): boolean {
 function exclusive(a: BoardCondition, b: BoardCondition): boolean {
   return exclusiveOrdered(a, b) || exclusiveOrdered(b, a);
 }
+/**
+ * Whether one of these mutually exclusive conditions always holds. Named values (`equals`, `in`) are taken as
+ * the choices of a control; comparisons have to meet, so `lte 5` with `gte 6` leaves 5.5 to neither.
+ */
+function exhaustive(group: readonly BoardCondition[]): boolean {
+  if (group.every(({ op }) => op === 'equals' || op === 'in')) return true;
+  if (group.some(({ op }) => op === 'truthy' || op === 'notEquals')) return group.length > 1;
+  const below = group.find(({ op }) => op === 'lt' || op === 'lte');
+  const above = group.find(({ op }) => op === 'gt' || op === 'gte');
+  return below !== undefined && above !== undefined && below.value === above.value
+    && (below.op === 'lte' || above.op === 'gte' || group.some(({ op, value }) => op === 'equals' && value === below.value));
+}
 /** One value of a layout variable: the predicates it makes true, and how to name it. */
 interface LayoutChoice { readonly holds: ReadonlySet<string>; readonly description: string }
 const predicateKey = (condition: BoardCondition): string => `${condition.source}|${condition.pointer}|${condition.op}|${JSON.stringify(condition.value ?? null)}`;
@@ -163,7 +175,8 @@ function flowRows(children: readonly LyraGenNode[]): { used: number; rows: numbe
  * Plan each board's desktop rows once per state its `visible` conditions allow, and warn at the last
  * shown child of the first state whose final row stays partly empty (naming every failing state).
  * `lr-gen-view` hides a conditional child, so it takes no slot: children whose conditions on one
- * state are provably mutually exclusive are alternatives (one shown per state), every other
+ * state are provably mutually exclusive are alternatives (one shown per state, or none where
+ * comparisons leave a gap), every other
  * conditional child is shown or hidden on its own. More than 32 states plan the all-shown board only.
  * One warning per board, keyed by that child's id.
  */
@@ -181,7 +194,10 @@ function lastRowWarnings(root: LyraGenNode): Map<string, LyraDashboardPlanWarnin
     const units: LayoutChoice[][] = [];
     for (const group of byState.values()) {
       const alternatives = group.length > 1 && group.every((one, index) => group.every((other, at) => index === at || exclusive(one, other)));
-      if (alternatives) units.push(group.map(condition => ({ holds: new Set([predicateKey(condition)]), description: `when ${describeCondition(condition)}` })));
+      if (alternatives) units.push([
+        ...group.map(condition => ({ holds: new Set([predicateKey(condition)]), description: `when ${describeCondition(condition)}` })),
+        ...(exhaustive(group) ? [] : [{ holds: new Set<string>(), description: `when no condition on ${group[0]!.pointer} holds` }]),
+      ]);
       else for (const condition of group) units.push([{ holds: new Set([predicateKey(condition)]), description: `when ${describeCondition(condition)}` }, { holds: new Set<string>(), description: `when not (${describeCondition(condition)})` }]);
     }
     const count = units.reduce((product, unit) => product * unit.length, 1);

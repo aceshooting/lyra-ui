@@ -225,9 +225,9 @@ export function panBy(camera: Lyra3dOrbitCamera, dx: number, dy: number, viewpor
   return normalizeOrbitCamera({
     ...camera,
     target: {
-      x: camera.target.x - units * (cy * dx + sy * sp * dy),
+      x: camera.target.x - units * (cy * dx - sy * sp * dy),
       y: camera.target.y - units * cp * dy,
-      z: camera.target.z - units * (-sy * dx + cy * sp * dy),
+      z: camera.target.z - units * (-sy * dx - cy * sp * dy),
     },
   }, camera);
 }

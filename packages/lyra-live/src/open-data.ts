@@ -1,8 +1,8 @@
 /**
  * Keyless open-data example tools: weather (Open-Meteo), World Bank indicators, FAO agriculture
  * (via Our World in Data), cryptocurrency prices (CoinGecko) and German football (OpenLigaDB).
- * Results are trimmed, rounded and downsampled to at most 70 points per series so only the numbers
- * a dashboard needs reach the model. Responses are untrusted data; text from them is length-capped.
+ * Results are trimmed and rounded, and prices and agriculture downsampled to at most 70 points per
+ * series, so only the numbers a dashboard needs reach the model. Responses are untrusted data; text from them is length-capped.
  * Each string input declares its bounded `pattern` in the tool schema, so the tool runner refuses a
  * bad value before `run`; `run` checks the same patterns again for callers that invoke it directly.
  */
@@ -439,7 +439,8 @@ const schema = (properties: Record<string, JsonSchema>, required: string[]): Jso
  * The keyless open-data example tools, sorted by name: `get_crypto_prices`, `get_fao_agriculture`,
  * `get_football`, `get_weather_forecast`, `get_weather_history` and `get_world_bank_indicator`.
  * Each request is https-only, host-allowlisted, redirect-free, byte-capped and retried once;
- * outputs carry numbers and short labels (at most 70 points per series) and failures never expose
+ * outputs carry numbers and short labels (at most 70 points per series of prices and
+ * agriculture, 47 days of a forecast, 93 days of daily weather history) and failures never expose
  * response bodies. Inputs are checked against the schema patterns before `run` and again inside it.
  */
 export function openDataTools(o: OpenDataToolsOptions = {}): LiveTool[] {

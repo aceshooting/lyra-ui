@@ -381,6 +381,16 @@ export const ACCESSOR_RUNTIME_CONTRACTS = new Map([
     },
   ],
   [
+    'lr-rubric-form',
+    {
+      defaultValue: { default: '{}' },
+    },
+  ],
+  ...['lr-token-input', 'lr-transfer-list'].map((tag) => [
+    tag,
+    { defaultValue: { default: '[]', attribute: 'value' } },
+  ]),
+  [
     'lr-tool-result-view',
     {
       status: { default: "'success'", attribute: 'status', reflects: true },

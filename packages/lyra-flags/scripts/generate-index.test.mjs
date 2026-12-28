@@ -62,8 +62,8 @@ test('writes one loader per flag, the lazy and eager maps and their declarations
   assert.deepEqual([...eager.matchAll(/^ {2}(\w+): new URL\('\.\/(\w+)\.svg', import\.meta\.url\)\.href,$/gmu)]
     .map(([, key, asset]) => [key, asset]), [['ae', 'ae'], ['do', 'do'], ['fr', 'fr'], ['in', 'in']]);
   assert.match(readFileSync(join(scratch.flags, 'generated.d.ts'), 'utf8'),
-    /export declare const FLAG_LOADERS: Record<string, \(\) => Promise<string>>;\n$/u);
-  assert.match(readFileSync(join(scratch.flags, 'eager.d.ts'), 'utf8'), /export declare const FLAG_URLS: Record<string, string>;\n$/u);
+    /export declare const FLAG_LOADERS: Readonly<Partial<Record<string, \(\) => Promise<string>>>>;\n$/u);
+  assert.match(readFileSync(join(scratch.flags, 'eager.d.ts'), 'utf8'), /export declare const FLAG_URLS: Readonly<Partial<Record<string, string>>>;\n$/u);
   // With no variants the variant maps exist but are empty and no variant loader directory is created.
   assert.equal(existsSync(join(scratch.flags, 'detailed')), false);
   assert.equal(existsSync(join(scratch.flags, 'compact')), false);
@@ -109,8 +109,8 @@ test('pairs each detailed original and compact raster with its own loader', asyn
     assert.equal(Object.isFrozen(map), true);
     for (const name of PROTOTYPE_NAMES) assert.equal(map[name], undefined, name);
   }
-  assert.match(readFileSync(join(scratch.flags, 'generated-detailed.d.ts'), 'utf8'), /FLAG_LOADERS_DETAILED: Record<string, \(\) => Promise<string>>;\n$/u);
-  assert.match(readFileSync(join(scratch.flags, 'generated-compact.d.ts'), 'utf8'), /FLAG_LOADERS_COMPACT: Record<string, \(\) => Promise<string>>;\n$/u);
+  assert.match(readFileSync(join(scratch.flags, 'generated-detailed.d.ts'), 'utf8'), /FLAG_LOADERS_DETAILED: Readonly<Partial<Record<string, \(\) => Promise<string>>>>;\n$/u);
+  assert.match(readFileSync(join(scratch.flags, 'generated-compact.d.ts'), 'utf8'), /FLAG_LOADERS_COMPACT: Readonly<Partial<Record<string, \(\) => Promise<string>>>>;\n$/u);
 });
 
 test('empty variant directories produce empty maps and no variant loaders', async context => {

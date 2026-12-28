@@ -193,7 +193,7 @@ test('listModels follows pages, keeps generateContent models and reports thinkin
   ];
   const models = await connector(call => jsonResponse(pages[call]), captured).listModels?.(new AbortController().signal);
   assert.equal(captured[0]?.url, `${BASE}/models?pageSize=1000`);
-  assert.equal(captured[1]?.url, `${BASE}/models?pageSize=1000&pageToken=page%20two`);
+  assert.equal(captured[1]?.url, `${BASE}/models?pageSize=1000&pageToken=page+two`);
   assert.equal(captured[0]?.init.method, 'GET');
   assert.deepEqual(headerNames(captured), ['content-type', 'x-goog-api-key']);
   assert.deepEqual(models, [{ id: 'model-a', label: 'Model A', efforts: ['low', 'high'] }, { id: 'model-b', label: 'model-b' }]);

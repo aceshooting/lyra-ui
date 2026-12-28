@@ -583,6 +583,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       acceptedPreview: false,
       committedBase: undefined,
       localState: undefined,
+      admittedBindings: undefined,
       snapshotRestore: undefined,
       get isConnected() { return self.isConnected; },
       get showsAccepted() { return self.#showsAccepted; },

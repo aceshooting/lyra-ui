@@ -151,11 +151,8 @@ const CAPABILITY_GATES = [
   },
 ].map(({ modules, tags, attributes }) => ({
   modules: new Set(modules.map((module) => path.join(packageDir, module))),
-  startTag: new RegExp(`^<\\s*lr-(?:${tags.join('|')})(?=[\\s/>])`, 'i'),
-  binding: new RegExp(
-    `(?:^|[\\t\\n\\f\\r ])\\.?(?:${attributes.join('|')})\\s*=\\s*["']?\\s*$`,
-    'i'
-  ),
+  tags: new Set(tags.map((tag) => `lr-${tag}`)),
+  attributes: new Set(attributes.map((name) => name.toLowerCase())),
 }));
 
 function rootAuthorSettablePropertyNames(component, rootFile) {
@@ -227,22 +224,32 @@ const RAW_TEXT_TAGS = new Set([
   'plaintext',
 ]);
 
-function currentLiveStaticStartTag(prefix) {
+/**
+ * Reads the live start tags of static HTML, outside comments and raw text. `closed` holds each
+ * complete tag as `{ name, attributes }`; `open` is the tag that the text ends in, or null. The last
+ * attribute of `open` has `value: null` until its value starts.
+ */
+function scanLiveStartTags(prefix) {
   let mode = 'data';
   let tagState = null;
   let tagName = '';
-  let start = -1;
+  let attributes = [];
+  const closed = [];
   let quote = null;
   let rawTextTag = null;
 
   const closeStartTag = () => {
+    closed.push({ name: tagName, attributes });
     // A trailing slash does not make a non-void HTML raw-text element self-closing.
     mode = RAW_TEXT_TAGS.has(tagName) ? 'raw-text' : 'data';
     rawTextTag = mode === 'raw-text' ? tagName : null;
     tagState = null;
     tagName = '';
-    start = -1;
     quote = null;
+  };
+  const startAttribute = (character) => {
+    attributes.push({ name: character.toLowerCase(), value: null });
+    tagState = 'attribute-name';
   };
 
   for (let index = 0; index < prefix.length; index += 1) {
@@ -275,7 +282,7 @@ function currentLiveStaticStartTag(prefix) {
           mode = 'start-tag';
           tagState = 'tag-name';
           tagName = '';
-          start = index;
+          attributes = [];
         } else if (['/', '!', '?'].includes(prefix[index + 1])) {
           mode = 'ignored-tag';
         }
@@ -287,7 +294,7 @@ function currentLiveStaticStartTag(prefix) {
       if (character === quote) {
         quote = null;
         tagState = 'before-attribute';
-      }
+      } else attributes.at(-1).value += character;
       continue;
     }
 
@@ -303,7 +310,7 @@ function currentLiveStaticStartTag(prefix) {
       if (/[\t\n\f\r ]/.test(character)) continue;
       if (character === '/') tagState = 'self-closing';
       else if (character === '>') closeStartTag();
-      else tagState = 'attribute-name';
+      else startAttribute(character);
       continue;
     }
 
@@ -312,6 +319,7 @@ function currentLiveStaticStartTag(prefix) {
       else if (character === '=') tagState = 'before-value';
       else if (character === '/') tagState = 'self-closing';
       else if (character === '>') closeStartTag();
+      else attributes.at(-1).name += character.toLowerCase();
       continue;
     }
 
@@ -320,7 +328,7 @@ function currentLiveStaticStartTag(prefix) {
       if (character === '=') tagState = 'before-value';
       else if (character === '/') tagState = 'self-closing';
       else if (character === '>') closeStartTag();
-      else tagState = 'attribute-name';
+      else startAttribute(character);
       continue;
     }
 
@@ -328,24 +336,37 @@ function currentLiveStaticStartTag(prefix) {
       if (/[\t\n\f\r ]/.test(character)) continue;
       if (character === '"' || character === '\'') {
         quote = character;
+        attributes.at(-1).value = '';
         tagState = 'quoted-value';
       } else if (character === '>') closeStartTag();
-      else tagState = 'unquoted-value';
+      else {
+        attributes.at(-1).value = character;
+        tagState = 'unquoted-value';
+      }
       continue;
     }
 
     if (tagState === 'unquoted-value') {
       if (/[\t\n\f\r ]/.test(character)) tagState = 'before-attribute';
       else if (character === '>') closeStartTag();
+      else attributes.at(-1).value += character;
       continue;
     }
 
     if (tagState === 'self-closing') {
       if (character === '>') closeStartTag();
-      else if (!/[\t\n\f\r ]/.test(character)) tagState = 'before-attribute';
+      else if (!/[\t\n\f\r ]/.test(character)) startAttribute(character);
     }
   }
-  return mode === 'start-tag' && start >= 0 ? prefix.slice(start) : '';
+  const awaitsValue = tagState === 'before-value' || tagState === 'quoted-value';
+  return { closed, open: mode === 'start-tag' ? { name: tagName, attributes, awaitsValue } : null };
+}
+
+/** The attribute that an expression right after `prefix` binds as a whole, with its tag. */
+function boundAttribute(prefix) {
+  const { open } = scanLiveStartTags(prefix);
+  const attribute = open?.awaitsValue ? open.attributes.at(-1) : undefined;
+  return attribute && !attribute.value?.trim() ? { tag: open.name, name: attribute.name.replace(/^\./, '') } : null;
 }
 
 function programForwardsCapability(program, propertyNames, gate) {
@@ -362,12 +383,11 @@ function programForwardsCapability(program, propertyNames, gate) {
     let prefix = '';
     for (let index = 0; index < expressions.length; index += 1) {
       prefix += quasis[index]?.value?.cooked ?? quasis[index]?.value?.raw ?? '';
-      const openTag = currentLiveStaticStartTag(prefix);
-      const bindsCapability =
-        gate.startTag.test(openTag) &&
-        gate.binding.test(quasis[index]?.value?.cooked ?? quasis[index]?.value?.raw ?? '');
+      const bound = boundAttribute(prefix);
       if (
-        bindsCapability &&
+        bound &&
+        gate.tags.has(bound.tag) &&
+        gate.attributes.has(bound.name) &&
         expressionReadsAuthorSettableProperty(expressions[index], propertyNames)
       ) {
         forwards = true;
@@ -389,6 +409,11 @@ export function sourceForwardsRemoteIconCapability(
     propertyNames,
     CAPABILITY_GATES[0]
   );
+}
+
+/** `programsPinComposedMapToMaplibre()` for one source text. */
+export function sourcePinsComposedMapToMaplibre(source, file = 'component.ts') {
+  return programsPinComposedMapToMaplibre([parseOptionalPeerProgram(source, file)]);
 }
 
 function programDefinesComponent(program) {
@@ -415,17 +440,7 @@ function mapStartTagsInProgram(program) {
       combined += quasis[index]?.value?.cooked ?? quasis[index]?.value?.raw ?? '';
       if (index < expressions.length) combined += '\uFFFC';
     }
-    let stripped = '';
-    for (let index = 0; index < combined.length; index += 1) {
-      if (combined.startsWith('<!--', index)) {
-        index = htmlCommentEnd(combined, index) - 1;
-        continue;
-      }
-      stripped += combined[index];
-    }
-    for (const match of stripped.matchAll(/<\s*lr-map(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/giu)) {
-      tags.push(match[0]);
-    }
+    tags.push(...scanLiveStartTags(combined).closed.filter(({ name }) => name === 'lr-map'));
   });
   return tags;
 }
@@ -440,12 +455,10 @@ function programsPinComposedMapToMaplibre(programs) {
   for (const program of programs) {
     for (const startTag of mapStartTagsInProgram(program)) {
       seen += 1;
-      if (/(?:^|[\t\n\f\r ])\.?(?:engine|scene)\s*=\s*["']?\uFFFC/iu.test(startTag)) {
-        return false;
-      }
-      if (!/(?:^|[\t\n\f\r ])engine\s*=\s*(?:"maplibre"|'maplibre'|maplibre(?=[\t\n\f\r />]))/iu.test(startTag)) {
-        return false;
-      }
+      const { attributes } = startTag;
+      const binds = ({ name, value }) => /^\.?(?:engine|scene)$/.test(name) && value?.includes('\uFFFC');
+      if (attributes.some(binds)) return false;
+      if (attributes.find(({ name }) => name === 'engine')?.value?.toLowerCase() !== 'maplibre') return false;
     }
   }
   return seen > 0;

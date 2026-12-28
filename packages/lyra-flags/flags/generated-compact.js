@@ -9,7 +9,7 @@
  * falling back to FLAG_LOADERS (the standard vector) for a code with no compact variant. See
  * scripts/build-compact.mjs for how flags/compact/ is populated. Note the entries point at a
  * .webp asset, not a .svg — the compact tier is a raster (see build-compact.mjs for why).
- * @type {Record<string, () => Promise<string>>}
+ * @type {Readonly<Partial<Record<string, () => Promise<string>>>>}
  */
 export const FLAG_LOADERS_COMPACT = Object.freeze({
   __proto__: null,

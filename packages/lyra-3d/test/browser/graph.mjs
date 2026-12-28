@@ -128,9 +128,9 @@ async function gl2EdgeBehindCamera(ends, curvature) {
     spatialAppearance: { edgeWidths: new Float32Array([6]), edgeCurvatures: new Float32Array([curvature]) } }, 1);
   const [a, b] = ends, length = Math.hypot(...b.map((value, axis) => value - a[axis]));
   const direction = b.map((value, axis) => (value - a[axis]) / length);
-  // direction x up, as the shader bends an edge that is not vertical.
+  // direction x up: in every scene here the edge is least aligned with the y axis.
   const across = Math.hypot(direction[2], direction[0]), normal = [-direction[2] / across, 0, direction[0] / across];
-  const control = a.map((value, axis) => (value + b[axis]) / 2 + normal[axis] * length * curvature / 2);
+  const control = a.map((value, axis) => (value + b[axis]) / 2 + normal[axis] * length * curvature * 2);
   const viewport = { width: WIDTH, height: HEIGHT }, reference = [];
   for (let step = 0; step <= 4000; step += 1) {
     const t = step / 4000, u = 1 - t;
@@ -164,7 +164,7 @@ async function gl2DistantEdge(far, bend, width, turned, directed = false) {
     spatialAppearance: { edgeWidths: new Float32Array([width]), edgeCurvatures: new Float32Array([turned ? -bend : bend]) } }, 1);
   const length = Math.hypot(hidden[0], hidden[2] - visible[2]), toEnd = [hidden[0] / length, 0, (hidden[2] - visible[2]) / length];
   // The shader bends to cross(direction, up); from the hidden end the direction is the opposite one.
-  const normal = [toEnd[2], 0, -toEnd[0]], control = visible.map((value, axis) => (value + hidden[axis]) / 2 + normal[axis] * length * bend / 2);
+  const normal = [toEnd[2], 0, -toEnd[0]], control = visible.map((value, axis) => (value + hidden[axis]) / 2 + normal[axis] * length * bend * 2);
   const columns = new Set(), middle = WIDTH / 2;
   for (let step = 0; step <= 12000; step += 1) {
     const t = 10 ** (step / 1000 - 12), u = 1 - t;
@@ -191,36 +191,36 @@ export const graphCases = {
     const front = [-10, -5, -60], behind = [30, 20, 160], swap = [front, behind], back = [behind, front];
     const cases = {};
     // Shows that the case itself draws and finds an edge.
-    for (const curvature of [0, 0.6]) {
+    for (const curvature of [0, 0.15]) {
       const result = await gl2EdgeBehindCamera([[-20, -10, 0], [20, 10, 20]], curvature);
       cases[`in-front-${curvature}`] = { ...result, passed: result.checked > 5 && result.missing === 0 && result.stray === 0 && result.error === 0 && !result.hidden.includes(true) };
     }
-    for (const [name, ends, curvature] of [['straight', swap, 0], ['straight-back', back, 0], ['curved', swap, 0.6], ['curved-other-side', swap, -0.6], ['curved-back', back, 0.6]]) {
+    for (const [name, ends, curvature] of [['straight', swap, 0], ['straight-back', back, 0], ['curved', swap, 0.15], ['curved-other-side', swap, -0.15], ['curved-back', back, 0.15]]) {
       const result = await gl2EdgeBehindCamera(ends, curvature);
       cases[name] = { ...result, passed: result.checked > 5 && result.missing === 0 && result.stray === 0 && result.error === 0 && result.hidden.filter(Boolean).length === 1 };
     }
     // Both ends behind the camera and the middle in front of it, then the opposite.
     const wide = [[-200, 10, 120], [200, 10, 120]], arches = [];
-    for (const curvature of [1, -1]) arches.push(await gl2EdgeBehindCamera(wide, curvature));
+    for (const curvature of [0.25, -0.25]) arches.push(await gl2EdgeBehindCamera(wide, curvature));
     arches.sort((left, right) => right.checked - left.checked);
     cases.arch = { ...arches[0], passed: arches[0].checked > 5 && arches[0].missing === 0 && arches[0].stray === 0 && arches[0].hidden.every(Boolean) };
     cases.away = { ...arches[1], passed: arches[1].drawn === 0 };
     // Each way round, one of the two curvatures bends the middle behind the camera while an end stays in view.
     const hollow = [[0, 0, -20], [600, 0, -20]], results = [];
-    for (const ends of [hollow, [...hollow].reverse()]) for (const curvature of [1, -1]) results.push(await gl2EdgeBehindCamera(ends, curvature));
+    for (const ends of [hollow, [...hollow].reverse()]) for (const curvature of [0.25, -0.25]) results.push(await gl2EdgeBehindCamera(ends, curvature));
     cases.hollow = { results, passed: results.filter((result) => result.behind > 0).length === 2 &&
       results.every((result) => result.checked > 5 && result.drawn > 0 && result.stray === 0 && result.missing === 0 && result.error === 0 && !result.hidden.includes(true)) };
     // An end just in front of the camera and one very far behind it, in every direction, bend and width.
     const distant = [];
-    for (const far of [2e3, 2e6, 4e6, 8e6]) for (const bend of [0, 0.3, -0.3, 1, -1]) for (const width of [1, 6, 16]) for (const turned of [false, true]) {
+    for (const far of [2e3, 2e6, 4e6, 8e6]) for (const bend of [0, 0.075, -0.075, 0.25, -0.25]) for (const width of [1, 6, 16]) for (const turned of [false, true]) {
       distant.push(await gl2DistantEdge(far, bend, width, turned));
     }
     // All but the strongest bends cross most of the right half of the picture, so there is something to compare.
     cases.distant = { distant: distant.filter((result) => !result.passed), passed: distant.every((result) => result.passed) &&
-      distant.filter((result) => Math.abs(result.bend) < 1).every((result) => result.expected > WIDTH / 2 - 60) };
+      distant.filter((result) => Math.abs(result.bend) < 0.25).every((result) => result.expected > WIDTH / 2 - 60) };
     // The arrow stands at the target, so only an edge toward the visible end shows one.
     const arrows = [];
-    for (const far of [2e3, 8e6]) for (const bend of [0, 0.3, -0.3]) for (const turned of [false, true]) arrows.push(await gl2DistantEdge(far, bend, 4, turned, true));
+    for (const far of [2e3, 8e6]) for (const bend of [0, 0.075, -0.075]) for (const turned of [false, true]) arrows.push(await gl2DistantEdge(far, bend, 4, turned, true));
     cases['distant-arrow'] = { arrows, passed: arrows.every((result) => result.error === 0 && (result.turned ? result.thickest <= 6 : result.thickest >= 8)) };
     return { passed: Object.values(cases).every((entry) => entry.passed), cases };
   },
@@ -247,11 +247,11 @@ export const graphCases = {
       return { pixels, gap, dashes: runs.slice(1, -1), error: scene.error, lost: scene.lost };
     };
     const compare = async (dashes) => {
-      const alone = await draw([0, 0], dashes), beside = await draw([0, 0.6], dashes);
+      const alone = await draw([0, 0], dashes), beside = await draw([0, 0.15], dashes);
       const moved = [...alone.pixels].filter((pixel) => !beside.pixels.has(pixel)).length + [...beside.pixels].filter((pixel) => !alone.pixels.has(pixel)).length;
       return { alone, beside, moved, passed: alone.pixels.size > 50 && moved <= 4 && alone.error === 0 && beside.error === 0 };
     };
-    const arrow = await compare(false), dashed = await compare(true), curved = await draw([0.3, 0], false);
+    const arrow = await compare(false), dashed = await compare(true), curved = await draw([0.075, 0], false);
     const atRadius = ({ gap }) => gap > 3 && gap < 8;
     const even = ({ dashes }) => dashes.length > 2 && dashes.every((run) => Math.abs(run - 8) <= 2);
     const summary = ({ pixels, ...rest }) => ({ drawn: pixels.size, ...rest });

@@ -8,7 +8,7 @@
  * a flags/detailed/<code>.svg. `flagUrl(code, { variant: 'detailed' })` checks this map
  * first, falling back to FLAG_LOADERS for a code with no detailed variant. See
  * scripts/optimize-flags.mjs for how flags/detailed/ is populated.
- * @type {Record<string, () => Promise<string>>}
+ * @type {Readonly<Partial<Record<string, () => Promise<string>>>>}
  */
 export const FLAG_LOADERS_DETAILED = Object.freeze({
   __proto__: null,

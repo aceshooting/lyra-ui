@@ -14,6 +14,8 @@ npm run dev              # terminal 2: open the URL Vite prints
 ```
 
 Check the server at any time with `npm run check` (add `-- --chat` to send one short test prompt).
+`LYRA_LIVE_PORT` and `LYRA_LIVE_HOST` in `.env` move the server; `address.mjs` reads them for the
+server, the Vite proxy and the check.
 
 ## Providers
 

@@ -111,6 +111,18 @@ test('--chat sends one prompt and checks the stream; the human table is the defa
   } finally { await server.close(); }
 });
 
+test('--model may name a model that a shortened list leaves out', async () => {
+  const { connector, state } = fakeConnector();
+  const models = Array.from({ length: 201 }, (_, index) => `model-${index}`);
+  const server = await serve(createLiveChatHandler({ providers: { fake: { connector, models } }, catalog: liveDashboardCatalog, authorize: async () => true }));
+  try {
+    for (const [model, status, calls] of [['model-200', 0, 1], ['model-201', 1, 1]]) {
+      const result = await check(server.url, '--chat', '--model', model);
+      assert.deepEqual([result.status, state.calls], [status, calls], result.stdout);
+    }
+  } finally { await server.close(); }
+});
+
 test('a tools-only server passes the probes and --chat is skipped, not failed', async () => {
   const handler = createLiveChatHandler({
     providers: {},

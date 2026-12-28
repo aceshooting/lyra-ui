@@ -18,7 +18,7 @@ export declare function flagUrl(
  * front (e.g. a flag-picker listing every country), not just one or two. Ships all 249 flags the
  * moment this is called; prefer `flagUrl()` for a single/few known codes.
  */
-export declare function flagUrls(): Promise<Record<string, string>>;
+export declare function flagUrls(): Promise<Readonly<Partial<Record<string, string>>>>;
 
 /**
  * Builds a `flagUrl`-shaped resolver backed by one shared `flagUrls()` call, for a page that

@@ -417,3 +417,20 @@ test('bridge guards deferPendingInput races, operationCurrent reentry, cleanupLi
     item.stop();
   }
 });
+
+test('a wrapped map without the context events recovers through the canvas', async () => {
+  for (const missing of [['webglcontextlost', 'webglcontextrestored'], ['webglcontextlost'], ['webglcontextrestored']]) {
+    const item = fixture();
+    for (const method of ['on', 'off']) {
+      const call = item.map[method];
+      item.map[method] = (name, callback) => { if (missing.includes(name)) throw new Error('Unknown event'); return call(name, callback); };
+    }
+    item.start(); await item.ready(); await item.frames();
+    assert.equal(latest(item).state, 'installed');
+    assert.equal(item.nativeEvents.count('webglcontextlost'), 0, 'loss is never heard without its restoration');
+    item.loss(); assert.equal(latest(item).code, 'context-lost');
+    item.restore(); await item.ready(); await item.frames();
+    assert.equal(latest(item).state, 'installed');
+    item.stop(); assert.equal(item.nativeEvents.count(), 0); assert.equal(item.canvasEvents.count(), 0);
+  }
+});

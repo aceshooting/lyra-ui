@@ -278,7 +278,7 @@ test('POST /approval-decision binds pending approvals to owner and serverTranspo
       // Another user cannot resolve ada's pending approval.
       const forged = await h.handler(post('/approval-decision', { turnId: req.turnId, callId: req.callId, approved: false }, { 'x-user': 'bob' }));
       assert.equal(forged.status, 404);
-      return req.name === 'wipe_cache' && req.args['scope'] === 'all';
+      return req.name === 'wipe_cache' && (req.args as { scope?: string }).scope === 'all';
     },
   });
 

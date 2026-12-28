@@ -4,10 +4,10 @@
  *  - `flags/loaders/<code>.js` — one tiny module per flag, each just
  *    `export default new URL('../<code>.svg', import.meta.url).href;`.
  *  - `flags/generated.js` + `flags/generated.d.ts` — exports `FLAG_LOADERS` (lazy,
- *    `Record<string, () => Promise<string>>`, one
+ *    `Readonly<Partial<Record<string, () => Promise<string>>>>`, one
  *    `() => import('./loaders/<code>.js').then((m) => m.default)` per code). This is what
  *    `flagUrl()` uses, and the only flags file `index.js` statically imports.
- *  - `flags/eager.js` + `flags/eager.d.ts` — exports `FLAG_URLS` (eager, `Record<string, string>`,
+ *  - `flags/eager.js` + `flags/eager.d.ts` — exports `FLAG_URLS` (eager, `Readonly<Partial<Record<string, string>>>`,
  *    one `new URL(...)` per code), for the opposite, legitimate case: a consumer that genuinely
  *    wants every flag up front (e.g. a flag-picker listing every country).
  *  - `flags/detailed/loaders/<code>.js` + `flags/generated-detailed.js`/`.d.ts` — same lazy-loader
@@ -80,6 +80,11 @@ const WEBP_RE = /\.webp$/;
 // *identifiers* (e.g. a binding name), not as object property names. So, unlike an `import`
 // binding, no sanitizing/suffixing is needed here.
 const PLAIN_CODE_RE = /^[a-z]+$/;
+
+// The tables are frozen, and none holds every string, so a lookup can miss: a code that is not shipped,
+// or one without an asset of that tier.
+const LOADER_TABLE = 'Readonly<Partial<Record<string, () => Promise<string>>>>';
+const URL_TABLE = 'Readonly<Partial<Record<string, string>>>';
 
 function collectCodes() {
   const codes = readdirSync(flagsDir)
@@ -192,7 +197,7 @@ function renderGeneratedJs(codes) {
     ' * graph; this is what `flagUrl()` uses. See index.js — and\n' +
     ' * critically, do NOT add an eager (`new URL()`-per-code) export to *this* file; see\n' +
     ' * generate-index.mjs for why that defeats the whole point.\n' +
-    ' * @type {Record<string, () => Promise<string>>}\n' +
+    ` * @type {${LOADER_TABLE}}\n` +
     ' */\n' +
     `export const FLAG_LOADERS = Object.freeze({\n  __proto__: null,\n${loaderLines}\n});\n`
   );
@@ -202,7 +207,7 @@ function renderGeneratedDts() {
   return (
     `${banner()}\n` +
     '/** Lazy map of ISO 3166-1 alpha-2 (or territory) code -> flag SVG URL loader. */\n' +
-    'export declare const FLAG_LOADERS: Record<string, () => Promise<string>>;\n'
+    `export declare const FLAG_LOADERS: ${LOADER_TABLE};\n`
   );
 }
 
@@ -217,7 +222,7 @@ function renderEagerJs(codes) {
     ' * consumer that genuinely wants every flag up front (e.g. a flag-picker listing every\n' +
     ' * country). Deliberately its own file, not a second export alongside FLAG_LOADERS — see\n' +
     ' * generate-index.mjs.\n' +
-    ' * @type {Record<string, string>}\n' +
+    ` * @type {${URL_TABLE}}\n` +
     ' */\n' +
     `export const FLAG_URLS = Object.freeze({\n  __proto__: null,\n${urlLines}\n});\n`
   );
@@ -227,7 +232,7 @@ function renderEagerDts() {
   return (
     `${banner()}\n` +
     '/** Eager map of ISO 3166-1 alpha-2 (or territory) code -> flag SVG URL. */\n' +
-    'export declare const FLAG_URLS: Record<string, string>;\n'
+    `export declare const FLAG_URLS: ${URL_TABLE};\n`
   );
 }
 
@@ -248,7 +253,7 @@ function renderGeneratedDetailedJs(codes) {
     ' * a flags/detailed/<code>.svg. `flagUrl(code, { variant: \'detailed\' })` checks this map\n' +
     ' * first, falling back to FLAG_LOADERS for a code with no detailed variant. See\n' +
     ' * scripts/optimize-flags.mjs for how flags/detailed/ is populated.\n' +
-    ' * @type {Record<string, () => Promise<string>>}\n' +
+    ` * @type {${LOADER_TABLE}}\n` +
     ' */\n' +
     `export const FLAG_LOADERS_DETAILED = Object.freeze({\n  __proto__: null,\n${loaderLines}\n});\n`
   );
@@ -258,7 +263,7 @@ function renderGeneratedDetailedDts() {
   return (
     `${banner()}\n` +
     '/** Lazy map of ISO 3166-1 alpha-2 (or territory) code -> detailed flag SVG URL loader. */\n' +
-    'export declare const FLAG_LOADERS_DETAILED: Record<string, () => Promise<string>>;\n'
+    `export declare const FLAG_LOADERS_DETAILED: ${LOADER_TABLE};\n`
   );
 }
 
@@ -280,7 +285,7 @@ function renderGeneratedCompactJs(codes) {
     ' * falling back to FLAG_LOADERS (the standard vector) for a code with no compact variant. See\n' +
     ' * scripts/build-compact.mjs for how flags/compact/ is populated. Note the entries point at a\n' +
     ' * .webp asset, not a .svg — the compact tier is a raster (see build-compact.mjs for why).\n' +
-    ' * @type {Record<string, () => Promise<string>>}\n' +
+    ` * @type {${LOADER_TABLE}}\n` +
     ' */\n' +
     `export const FLAG_LOADERS_COMPACT = Object.freeze({\n  __proto__: null,\n${loaderLines}\n});\n`
   );
@@ -290,7 +295,7 @@ function renderGeneratedCompactDts() {
   return (
     `${banner()}\n` +
     '/** Lazy map of ISO 3166-1 alpha-2 (or territory) code -> compact flag WebP URL loader. */\n' +
-    'export declare const FLAG_LOADERS_COMPACT: Record<string, () => Promise<string>>;\n'
+    `export declare const FLAG_LOADERS_COMPACT: ${LOADER_TABLE};\n`
   );
 }
 
@@ -335,7 +340,7 @@ ${compactUrls.join('\n')}
 });
 `);
   writeFileSync(path.join(flagsDir, 'eager-compact.d.ts'),
-    `${banner()}\nexport declare const FLAG_URLS: Record<string, string>;\n`);
+    `${banner()}\nexport declare const FLAG_URLS: ${URL_TABLE};\n`);
 
   if (compactCodes.length > 0) mkdirSync(compactLoadersDir, { recursive: true });
   for (const code of compactCodes) {

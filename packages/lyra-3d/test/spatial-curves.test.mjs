@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { accumulateSpatialCurveExtrema } from '../dist/graph/graph-fit.js';
 import * as paths from '../dist/graph/spatial-paths.js';
 
 const viewport = { style: { pointSize: 20 }, project: () => ({ scale: 1 }) };
@@ -38,13 +39,12 @@ test('loop and dangling samples ignore curvature', () => {
 });
 
 test('analytic curve extrema include unsampled interior roots and preserve derived world extent', () => {
-  assert.equal(typeof paths.accumulateSpatialCurveExtrema, 'function');
   const extentOf = (a, b, curvature) => {
     const extent = new Float64Array([
       Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z),
       Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z),
     ]);
-    paths.accumulateSpatialCurveExtrema(a.x, a.y, a.z, b.x, b.y, b.z, curvature, extent);
+    accumulateSpatialCurveExtrema(a.x, a.y, a.z, b.x, b.y, b.z, curvature, extent);
     return extent;
   };
   const a = { x: 0, y: 0, z: 1e7 }, b = { x: 100, y: 0, z: 1e7 };

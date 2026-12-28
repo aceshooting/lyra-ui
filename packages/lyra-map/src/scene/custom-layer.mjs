@@ -233,8 +233,8 @@ export function createSceneLayer(map, layer, host) {
     listen('sourcedata', sourceData);
     listen('style.load', styleReady);
     listen('render', rendered);
-    listen('webglcontextlost', mapContextLost);
-    listen('webglcontextrestored', contextRestored);
+    // Optional for a wrapped map. Loss is only heard from the map if its restoration is too.
+    try { listen('webglcontextrestored', contextRestored); listen('webglcontextlost', mapContextLost); } catch { /* The canvas reports both as well. */ }
     canvas.addEventListener('webglcontextlost', contextLost, true);
     canvas.addEventListener('webglcontextrestored', contextRestored);
     signal.addEventListener('abort', dispose, { once: true });

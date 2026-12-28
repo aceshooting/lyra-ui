@@ -48,9 +48,13 @@ const graphLayout: GraphLayoutInput = { nodeCount: 1, source: new Uint32Array(0)
 const graphAppearance: GraphSpatialAppearance | undefined = ({ ...graphLayout } as GraphEngineData).spatialAppearance;
 void [graphModule, graphAppearance];
 
-import { createEngine as createGraphGl2Engine, type GraphGl2Data } from '@aceshooting/lyra-3d/graph-gl2';
+import { createEngine as createGraphGl2Engine, type GraphGl2Data, type GraphGl2SpatialAppearance } from '@aceshooting/lyra-3d/graph-gl2';
 const graphGl2Module: Lyra3dEngineModule<GraphGl2Data, Lyra3dOrbitCamera> = { createEngine: createGraphGl2Engine };
 void graphGl2Module;
+const gl2Appearance: GraphGl2SpatialAppearance = { sizeUnits: 'world' };
+// @ts-expect-error Custom node meshes need the /graph engine.
+const gl2Meshes: GraphGl2Data = { nodeCount: 1, source: new Uint32Array(), target: new Uint32Array(), spatialAppearance: { nodeMeshes: [null] } };
+void [gl2Appearance, gl2Meshes];
 
 import { createEngine as createPointsEngine, type PointsEngineData } from '@aceshooting/lyra-3d/points';
 const pointsModule: Lyra3dEngineModule<PointsEngineData, Lyra3dOrbitCamera> = { createEngine: createPointsEngine };

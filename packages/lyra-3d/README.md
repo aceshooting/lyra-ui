@@ -158,6 +158,11 @@ positioned graphs that do not request custom 3D node meshes or glow:
   `positions` is omitted, deterministic initial coordinates are generated from `options.seed`;
   no force layout runs in `/graph-gl2`. Use `@aceshooting/lyra-3d/graph` when worker-backed
   force layout, edge labels, edge particles, custom `nodeMeshes`, or `setGlow()` are required.
+  `nodeMeshes` with a mesh in it throws a `TypeError` here.
+- **Paths:** curves, self-loops, dash patterns and `fit()` follow the same rules as in `/graph`.
+- **Label limits:** `labels` needs one string per node (`''` for none), at most 4,194,304 UTF-16
+  code units in total, and shows the first 256 of each. Another number of rows or more text throws
+  a `RangeError`.
 - **Updates and interaction:** `setAppearance` updates visual columns and label visibility
   without resetting the camera; `setPins` atomically validates and patches node coordinates in
   place via dirty texture rows. Primary drag orbits, Shift-drag or secondary-button drag pans
@@ -179,7 +184,8 @@ capabilities or load a renderer. Explicitly calling `isLyra3dXrSupported()` quer
 A positive result does not guarantee that a later request will succeed on a particular browser
 or headset. A prepared points presentation queries support and requests its session from the
 window that owns the engine's canvas (an iframe or pop-out window rather than the module's
-global); a canvas whose document has no window reports `unavailable`.
+global); a canvas whose document has no window reports `unavailable`. If the canvas moves to
+another document or window after preparation starts, that preparation ends with `aborted`; prepare again.
 
 Prepare the already-mounted engine before the entry gesture. Then call the prepared
 presentation's `enter()` directly from that gesture, with no intervening `await`:

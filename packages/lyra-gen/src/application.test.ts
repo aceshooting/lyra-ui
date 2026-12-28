@@ -126,3 +126,20 @@ test('a host that disposes the application while its screen is taken down mounts
   assert.equal(await opening, 'superseded');
   assert.equal(mounts, 1);
 });
+
+test('a navigation that the teardown of a refresh starts wins over the refresh', async () => {
+  for (const hook of ['onChange', 'cleanup']) {
+    let refreshing = false;
+    let opened: Promise<string> | undefined;
+    const open = (at: string): void => { if (refreshing && at === hook) { refreshing = false; opened = app.navigate({ documentId: 'b' }); } };
+    const app: DashboardApplication = new DashboardApplication({ store: heldStore(), context: () => viewer,
+      mount: () => () => { open('cleanup'); }, onChange: shown => { if (!shown) open('onChange'); } });
+    assert.equal(await app.navigate({ documentId: 'a' }), 'mounted');
+    refreshing = true;
+    assert.equal(await app.refresh(), 'superseded', hook);
+    assert.equal(await opened, 'mounted', hook);
+    assert.equal(app.current?.metadata.id, 'b', hook);
+    assert.equal(await app.refresh(), 'mounted', hook);
+    app.dispose();
+  }
+});

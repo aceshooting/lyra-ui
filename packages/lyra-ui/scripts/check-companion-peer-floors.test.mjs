@@ -64,6 +64,18 @@ test('a missing release tag fails closed and an unreleased future floor is rejec
   assert.match(evaluate({ peers: { [FLAGS]: 'workspace:^2.4.0' } }).errors[0], /newer than the workspace 2\.3\.2/u);
 });
 
+test('a floor may name the next major only while a major changeset releases it', () => {
+  const next = (range, pendingMajors) => evaluate({
+    imported: new Map([[FLAGS, new Map([['.', ['src/flag-peer.ts']]])]]),
+    peers: { [FLAGS]: range },
+    pendingMajors: new Set(pendingMajors),
+  }).errors;
+  assert.deepEqual(next('workspace:^2.3.1 || ^3.0.0', [FLAGS]), []);
+  for (const [range, majors] of [['^2.3.1 || ^3.0.0', [UI]], ['^2.3.1 || ^3.1.0', [FLAGS]], ['^2.3.1 || ^4.0.0', [FLAGS]]]) {
+    assert.match(next(`workspace:${range}`, majors)[0], /newer than the workspace 2\.3\.2/u, range);
+  }
+});
+
 test('the current workspace version and bare workspace ranges resolve against the working tree', () => {
   assert.deepEqual(evaluate({ peers: { [FLAGS]: 'workspace:^2.3.2' } }).errors, []);
   assert.deepEqual(evaluate({ peers: { [FLAGS]: 'workspace:^' } }).errors, []);
@@ -98,6 +110,7 @@ test('pending changeset packages come from frontmatter only', () => {
     writeFileSync(join(root, '.changeset/README.md'), "---\n'ignored': minor\n---\n");
     writeFileSync(join(root, '.changeset/a.md'), `---\n'${FLAGS}': minor\n"${UI}": patch\n---\n\n'not-a-package': major\n`);
     assert.deepEqual([...pendingChangesetPackages(root)].sort(), [FLAGS, UI]);
+    assert.deepEqual([...pendingChangesetPackages(root, 'patch')], [UI]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

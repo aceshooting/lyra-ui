@@ -20,7 +20,6 @@ import {
   DEFAULT_ORBIT_CAMERA,
   LYRA_3D_FIELD_OF_VIEW,
   LYRA_3D_WORLD_LIMIT,
-  fitOrbitCamera,
   focusOrbitCamera,
   normalizeOrbitCamera,
   orbitBy,
@@ -43,6 +42,7 @@ import {
   backingStoreAxisLimit,
   cappedPixelRatio,
   clientLayoutScale,
+  shrinkBackingHeight,
 } from '../core/viewport-sizing.js';
 import { changedVisualRows, snapshotVisualState } from '../core/visual-state.js';
 import {
@@ -57,25 +57,27 @@ import {
   validateGraphSpatialSizes,
   type GraphSpatialAppearance,
 } from '../graph/spatial-appearance.js';
+import { fitGraphCamera } from '../graph/graph-fit.js';
 import type { GraphLayoutPinUpdate } from '../graph/types.js';
 import {
   EdgeDataTexture,
+  GL2_FLOATS_PER_ITEM,
   GL2_STATE_DIMMED,
   GL2_STATE_SELECTED,
   NodeDataTexture,
+  packEdgeDashes,
   packEdgeFlags,
   packRgb24,
 } from './gl2-data-texture.js';
 import {
   compileGl2EdgeLineProgram,
-  compileGl2EdgePickProgram,
   compileGl2EdgeProgram,
   compileGl2NodePickProgram,
   compileGl2NodeProgram,
   EDGE_CURVE_SEGMENTS,
   type BoundGl2Program,
+  type Gl2EdgeDefine,
   type Gl2EdgeLineUniforms,
-  type Gl2EdgePickUniforms,
   type Gl2EdgeUniforms,
   type Gl2NodePickUniforms,
   type Gl2NodeUniforms,
@@ -91,19 +93,24 @@ export interface GraphGl2DecorationData {
   readonly directed?: Uint8Array;
 }
 
+/** The paint of `/graph` without custom node meshes, which this engine cannot draw. */
+export interface GraphGl2SpatialAppearance extends Omit<GraphSpatialAppearance, 'nodeMeshes'> {
+  readonly nodeMeshes?: never;
+}
+
 export interface GraphGl2Data extends GraphGl2DecorationData {
   readonly nodeCount: number;
   readonly source: Uint32Array;
   readonly target: Uint32Array;
   readonly positions?: Float32Array;
   readonly sizes?: Float32Array;
-  readonly spatialAppearance?: GraphSpatialAppearance;
+  readonly spatialAppearance?: GraphGl2SpatialAppearance;
   readonly categories?: Uint16Array;
   readonly options?: { readonly seed?: number };
 }
 
 export interface GraphGl2Appearance extends GraphGl2DecorationData {
-  readonly spatialAppearance?: GraphSpatialAppearance;
+  readonly spatialAppearance?: GraphGl2SpatialAppearance;
 }
 
 export interface GraphGl2EngineOptions {
@@ -274,6 +281,14 @@ function hasEdgeCurvature(curvatures: Float32Array | undefined): boolean {
   return false;
 }
 
+function admitGl2Appearance(value: GraphSpatialAppearance, nodes: number, edges: number, isCurrent: () => boolean): GraphSpatialAppearance {
+  const appearance = admitGraphSpatialAppearance(value, nodes, edges, isCurrent);
+  if (appearance.nodeMeshes?.some((mesh) => mesh !== null)) {
+    throw new TypeError('graph-gl2 cannot draw nodeMeshes; use @aceshooting/lyra-3d/graph');
+  }
+  return appearance;
+}
+
 interface MeshVaoHandles {
   vao: WebGLVertexArrayObject;
   vbo: WebGLBuffer;
@@ -285,10 +300,11 @@ interface Gl2GpuState {
   edgeLineProgram: BoundGl2Program<Gl2EdgeLineUniforms>;
   nodeForcedProgram: BoundGl2Program<Gl2NodeUniforms> | null;
   nodePickProgram: BoundGl2Program<Gl2NodePickUniforms> | null;
-  edgeRibbonProgram: BoundGl2Program<Gl2EdgeUniforms> | null;
-  edgeRibbonForcedProgram: BoundGl2Program<Gl2EdgeUniforms> | null;
+  /** The self-loops, as a list of edges over the mesh of a curve; made for the first loop. */
+  loops: { readonly vao: WebGLVertexArrayObject; readonly vbo: WebGLBuffer; rows: Float32Array | null } | null;
+  /** The ribbon programs that a scene needed so far, by their defines. */
+  ribbonPrograms: Map<string, BoundGl2Program<Gl2EdgeUniforms>>;
   edgeLineForcedProgram: BoundGl2Program<Gl2EdgeLineUniforms> | null;
-  edgePickProgram: BoundGl2Program<Gl2EdgePickUniforms> | null;
   nodeVao: WebGLVertexArrayObject;
   nodeVbo: WebGLBuffer;
   nodeIbo: WebGLBuffer;
@@ -328,6 +344,8 @@ interface StoredGraph {
   hasCurvature: boolean;
   hasStyledEdges: boolean;
   hasTranslucentEdges: boolean;
+  loopRows: Float32Array;
+  hasDashTable: boolean;
 }
 
 export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): GraphGl2Engine {
@@ -527,10 +545,9 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         edgeLineProgram,
         nodeForcedProgram: null,
         nodePickProgram: null,
-        edgeRibbonProgram: null,
-        edgeRibbonForcedProgram: null,
+        loops: null,
+        ribbonPrograms: new Map(),
         edgeLineForcedProgram: null,
-        edgePickProgram: null,
         nodeVao: nodeMesh.vao,
         nodeVbo: nodeMesh.vbo,
         nodeIbo: nodeMesh.ibo,
@@ -568,12 +585,12 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       () => current.edgeLineProgram.dispose(context),
       () => current.nodeForcedProgram?.dispose(context),
       () => current.nodePickProgram?.dispose(context),
-      () => current.edgeRibbonProgram?.dispose(context),
-      () => current.edgeRibbonForcedProgram?.dispose(context),
+      ...[...current.ribbonPrograms.values()].map((program) => () => program.dispose(context)),
       () => current.edgeLineForcedProgram?.dispose(context),
-      () => current.edgePickProgram?.dispose(context),
     ];
     if (context && !context.isContextLost()) {
+      const { loops } = current;
+      if (loops) ops.push(() => context.deleteVertexArray(loops.vao), () => context.deleteBuffer(loops.vbo));
       for (const vao of [
         current.nodeVao, current.nodeBatchVao,
         current.straightVao, current.straightBatchVao,
@@ -644,11 +661,15 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       );
     }
 
-    if (resized || edgeTex.count !== edgeCount) edgeTex.resize(edgeCount);
+    const dashes = spatialAppearance?.edgeDashes && packEdgeDashes(spatialAppearance.edgeDashes);
+    const edgeItems = edgeCount + (dashes ? dashes.table.length / GL2_FLOATS_PER_ITEM : 0);
+    if (resized || edgeTex.count !== edgeItems) edgeTex.resize(edgeItems);
+    if (dashes) edgeTex.setDashTable(edgeCount, dashes.table);
+    current.hasDashTable = edgeItems > edgeCount;
+    const loopRows: number[] = [];
     const edgeColors = spatialAppearance?.edgeColors;
     const edgeWidths = spatialAppearance?.edgeWidths;
     const edgeCurvatures = spatialAppearance?.edgeCurvatures;
-    const edgeDashes = spatialAppearance?.edgeDashes;
     const dangling = spatialAppearance?.dangling;
     const defaultEdgeColor = style.muted;
     const defaultEdgeRgb = packRgb24(defaultEdgeColor.r, defaultEdgeColor.g, defaultEdgeColor.b);
@@ -657,9 +678,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       const width = edgeWidths ? edgeWidths[i]! : defaultLineWidth;
       const isDirected = directed ? directed[i] === 1 : false;
       const isDangling = dangling ? dangling[i] === 1 : false;
-      const dash = edgeDashes?.[i];
-      const dashOn = dash && dash.length >= 1 ? dash[0]! : 0;
-      const dashOff = dash && dash.length >= 2 ? dash[1]! : dashOn;
+      if (source[i] === target[i] && !isDangling && width > 0) loopRows.push(i);
       let rgb24: number;
       let a: number;
       if (edgeColors) {
@@ -676,7 +695,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         source[i]!,
         target[i]!,
         width,
-        packEdgeFlags(isDirected, isDangling, dashOn, dashOff),
+        packEdgeFlags(isDirected, isDangling, dashes ? dashes.bits[i]! : 0),
         rgb24,
         a,
         edgeCurvatures ? edgeCurvatures[i]! : 0,
@@ -684,6 +703,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       );
     }
     current.hasTranslucentEdges = translucentEdges;
+    current.loopRows = Float32Array.from(loopRows);
   };
 
   const syncCanvasBackingSize = (): boolean => {
@@ -692,12 +712,110 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     const pixelW = Math.max(1, Math.min(maxBackingAxis, Math.floor(Math.max(1, cssWidth) * dpr)));
     const pixelH = Math.max(1, Math.min(maxBackingAxis, Math.floor(Math.max(1, cssHeight) * dpr)));
     if (canvas.width !== pixelW || canvas.height !== pixelH) {
+      shrinkBackingHeight(canvas, pixelH);
       canvas.width = pixelW;
       canvas.height = pixelH;
       picker.markDirty();
       return true;
     }
     return false;
+  };
+
+  /** The segmented mesh, with one edge row per instance instead of one per batch. */
+  const createLoopVao = (context: WebGL2RenderingContext, current: Gl2GpuState): NonNullable<Gl2GpuState['loops']> => {
+    const vao = context.createVertexArray();
+    const vbo = context.createBuffer();
+    if (!vao || !vbo) {
+      if (vao) context.deleteVertexArray(vao);
+      if (vbo) context.deleteBuffer(vbo);
+      throw new Error('Unable to allocate WebGL2 mesh buffers');
+    }
+    context.bindVertexArray(vao);
+    context.bindBuffer(context.ARRAY_BUFFER, current.curvedVbo);
+    context.enableVertexAttribArray(0);
+    context.vertexAttribPointer(0, 2, context.FLOAT, false, 12, 0);
+    context.bindBuffer(context.ARRAY_BUFFER, vbo);
+    context.enableVertexAttribArray(2);
+    context.vertexAttribPointer(2, 1, context.FLOAT, false, 0, 0);
+    context.vertexAttribDivisor(2, 1);
+    context.bindBuffer(context.ELEMENT_ARRAY_BUFFER, current.curvedIbo);
+    return { vao, vbo, rows: null };
+  };
+
+  /**
+   * Draws the edges as ribbons, unless `linesDrawn`, and then the self-loops, which always need the segments.
+   * `viewProj` is up to date and both textures are bound.
+   */
+  const drawRibbons = (context: WebGL2RenderingContext, current: Gl2GpuState, scene: StoredGraph, picking: boolean, linesDrawn = false): void => {
+    const { nodeCount, edgeCount, hasCurvature, loopRows, spatialAppearance } = scene;
+    const segmentIndices = EDGE_CURVE_SEGMENTS * 6;
+    const useProgram = (listed: boolean, batchSize: number): void => {
+      const defines: Gl2EdgeDefine[] = [];
+      if (picking) defines.push('PICKING_MODE');
+      else {
+        if (style.forcedColors) defines.push('FORCED_COLORS');
+        if (scene.hasDashTable) defines.push('DASH_TABLE');
+      }
+      if (listed) defines.push('LISTED');
+      const key = defines.join();
+      let bound = current.ribbonPrograms.get(key);
+      if (!bound) {
+        bound = compileGl2EdgeProgram(context, FOCAL_LENGTH, defines);
+        current.ribbonPrograms.set(key, bound);
+      }
+      const { program, u } = bound;
+      const { foreground: fg, accent: ac, focus: fc } = style;
+      context.useProgram(program);
+      context.uniformMatrix4fv(u.uViewProj, false, viewProj);
+      context.uniform2f(u.uViewport, Math.max(1, cssWidth), Math.max(1, cssHeight));
+      context.uniform1i(u.uSizeMode, spatialAppearance?.sizeUnits === 'world' ? 1 : 0);
+      context.uniform1i(u.uNodeCount, nodeCount);
+      context.uniform1i(u.uItemCount, edgeCount);
+      context.uniform1i(u.uBatchSize, batchSize);
+      if (picking) return;
+      context.uniform4f(u.uForeground, fg.r, fg.g, fg.b, fg.a);
+      context.uniform1f(u.uDimmedOpacity, spatialAppearance?.dimmedOpacity ?? 0.35);
+      context.uniform4f(u.uAccent, ac.r, ac.g, ac.b, ac.a);
+      context.uniform1i(u.uHoverIndex, state.hover);
+      context.uniform4f(u.uFocus, fc.r, fc.g, fc.b, fc.a);
+      context.uniform1i(u.uFocusIndex, state.focus);
+    };
+    if (!linesDrawn) {
+      const edgeBatch = edgeCount > BATCH_THRESHOLD
+        ? (hasCurvature ? CURVED_BATCH_SIZE : EDGE_BATCH_SIZE)
+        : 1;
+      useProgram(false, edgeBatch);
+      context.bindVertexArray(hasCurvature
+        ? (edgeBatch > 1 ? current.curvedBatchVao : current.curvedVao)
+        : (edgeBatch > 1 ? current.straightBatchVao : current.straightVao));
+      context.drawElementsInstanced(
+        context.TRIANGLES,
+        (hasCurvature ? segmentIndices : 6) * edgeBatch,
+        context.UNSIGNED_SHORT,
+        0,
+        Math.ceil(edgeCount / edgeBatch),
+      );
+    }
+    const focusRow = state.focus - nodeCount;
+    const focusedLine = linesDrawn && focusRow >= 0 && focusRow < edgeCount;
+    if (loopRows.length === 0 && !focusedLine) return;
+    useProgram(true, 1);
+    if (loopRows.length > 0) {
+      const loops = (current.loops ??= createLoopVao(context, current));
+      context.bindVertexArray(loops.vao);
+      if (loops.rows !== loopRows) {
+        context.bindBuffer(context.ARRAY_BUFFER, loops.vbo);
+        context.bufferData(context.ARRAY_BUFFER, loopRows, context.DYNAMIC_DRAW);
+        loops.rows = loopRows;
+      }
+      context.drawElementsInstanced(context.TRIANGLES, segmentIndices, context.UNSIGNED_SHORT, 0, loopRows.length);
+    }
+    if (focusedLine) {
+      // Lines are one pixel wide, so the focused edge gets a ribbon on top.
+      context.vertexAttrib1f(2, focusRow);
+      context.bindVertexArray(current.straightVao);
+      context.drawElementsInstanced(context.TRIANGLES, 6, context.UNSIGNED_SHORT, 0, 1);
+    }
   };
 
   const drawVisualPass = (context: WebGL2RenderingContext): void => {
@@ -749,40 +867,10 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
           0,
           Math.ceil(edgeCount / LINE_BATCH_SIZE),
         );
-      } else {
-        const ep = forced
-          ? (gpu.edgeRibbonForcedProgram ??= compileGl2EdgeProgram(context, FOCAL_LENGTH, true))
-          : (gpu.edgeRibbonProgram ??= compileGl2EdgeProgram(context, FOCAL_LENGTH, false));
-        const u = ep.u;
-        const edgeBatch = edgeCount > BATCH_THRESHOLD
-          ? (hasCurvature ? CURVED_BATCH_SIZE : EDGE_BATCH_SIZE)
-          : 1;
-        const edgeVao = hasCurvature
-          ? (edgeBatch > 1 ? gpu.curvedBatchVao : gpu.curvedVao)
-          : (edgeBatch > 1 ? gpu.straightBatchVao : gpu.straightVao);
-        const edgeIndexCount = (hasCurvature ? EDGE_CURVE_SEGMENTS * 6 : 6) * edgeBatch;
-        context.useProgram(ep.program);
-        context.uniformMatrix4fv(u.uViewProj, false, viewProj);
-        context.uniform2f(u.uViewport, viewW, viewH);
-        context.uniform1i(u.uSizeMode, sizeMode);
-        context.uniform1i(u.uNodeCount, nodeCount);
-        if (forced) context.uniform4f(u.uForeground, fg.r, fg.g, fg.b, fg.a);
-        else context.uniform1f(u.uDimmedOpacity, dimmedOpacity);
-        context.uniform4f(u.uAccent, ac.r, ac.g, ac.b, ac.a);
-        context.uniform1i(u.uBatchSize, edgeBatch);
-        context.uniform1i(u.uItemCount, edgeCount);
-        context.uniform1i(u.uHoverIndex, state.hover);
-        context.bindVertexArray(edgeVao);
-        context.drawElementsInstanced(
-          context.TRIANGLES,
-          edgeIndexCount,
-          context.UNSIGNED_SHORT,
-          0,
-          Math.ceil(edgeCount / edgeBatch),
-        );
+        if (opaqueLines) context.enable(context.BLEND);
       }
+      drawRibbons(context, gpu, graph, false, useLines);
 
-      if (opaqueLines) context.enable(context.BLEND);
       context.enable(context.DEPTH_TEST);
       context.depthMask(true);
     }
@@ -823,7 +911,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
 
   const drawPickPass = (context: WebGL2RenderingContext): void => {
     if (!gpu || !graph) return;
-    const { nodeCount, edgeCount, spatialAppearance, hasCurvature } = graph;
+    const { nodeCount, edgeCount, spatialAppearance } = graph;
     if (nodeCount === 0 && edgeCount === 0) return;
 
     const pickEdges = edgeCount > 0 && edgeCount <= EDGE_PICK_THRESHOLD;
@@ -838,29 +926,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     // Dense graphs (> EDGE_PICK_THRESHOLD edges) skip Pass 1 completely in the pick FBO, cutting
     // pick-pass rasterization by ~70%+; small interactive graphs retain full edge picking.
     if (pickEdges) {
-      const ep = (gpu.edgePickProgram ??= compileGl2EdgePickProgram(context));
-      const u = ep.u;
-      const edgeBatch = edgeCount > BATCH_THRESHOLD
-        ? (hasCurvature ? CURVED_BATCH_SIZE : EDGE_BATCH_SIZE)
-        : 1;
-      const edgeVao = hasCurvature
-        ? (edgeBatch > 1 ? gpu.curvedBatchVao : gpu.curvedVao)
-        : (edgeBatch > 1 ? gpu.straightBatchVao : gpu.straightVao);
-      const edgeIndexCount = (hasCurvature ? EDGE_CURVE_SEGMENTS * 6 : 6) * edgeBatch;
-      context.useProgram(ep.program);
-      context.uniformMatrix4fv(u.uViewProj, false, viewProj);
-      context.uniform2f(u.uViewport, viewW, viewH);
-      context.uniform1i(u.uNodeCount, nodeCount);
-      context.uniform1i(u.uBatchSize, edgeBatch);
-      context.uniform1i(u.uItemCount, edgeCount);
-      context.bindVertexArray(edgeVao);
-      context.drawElementsInstanced(
-        context.TRIANGLES,
-        edgeIndexCount,
-        context.UNSIGNED_SHORT,
-        0,
-        Math.ceil(edgeCount / edgeBatch),
-      );
+      drawRibbons(context, gpu, graph, true);
     }
 
     if (nodeCount > 0) {
@@ -917,7 +983,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       gl!.depthFunc(gl!.LEQUAL);
       gl!.depthMask(true);
       gl!.enable(gl!.BLEND);
-      gl!.blendFunc(gl!.SRC_ALPHA, gl!.ONE_MINUS_SRC_ALPHA);
+      // The canvas holds premultiplied colors: alpha adds up by itself, it is not weighted by the source once more.
+      gl!.blendFuncSeparate(gl!.SRC_ALPHA, gl!.ONE_MINUS_SRC_ALPHA, gl!.ONE, gl!.ONE_MINUS_SRC_ALPHA);
       const bg = style.background;
       gl!.clearColor(bg.r * bg.a, bg.g * bg.a, bg.b * bg.a, bg.a);
       gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
@@ -1107,11 +1174,10 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     }
   };
 
-  /** Drops a lookup made for the old scene and asks again for a pointer that waits for an answer. */
-  const restartHover = (always = false): void => {
-    const waiting = always || pendingHoverCoords !== null || picker.hasPendingHover();
+  /** Drops a lookup made for the old scene and asks again what is now under the pointer. */
+  const restartHover = (): void => {
     picker.cancelAsyncHover(gl);
-    pendingHoverCoords = waiting && hoverPointer && !drag ? canvasCoords(hoverPointer.x, hoverPointer.y) : null;
+    pendingHoverCoords = hoverPointer && !drag ? canvasCoords(hoverPointer.x, hoverPointer.y) : null;
   };
 
   const onPointerLeave = (): void => {
@@ -1158,7 +1224,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       contextLost = false;
       syncCanvasBackingSize();
       picker.markDirty();
-      restartHover(true);
+      restartHover();
       requestRedraw(true, true);
       host?.restored?.();
     } catch {
@@ -1166,6 +1232,12 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       disposeGpu(gl);
       host?.lost('error', 'Unable to restore WebGL2 graph shaders');
     }
+  };
+
+  /** Takes a camera from the host, which therefore does not hear of it, nor of a gesture that it replaces. */
+  const showCamera = (next: Lyra3dOrbitCamera): void => {
+    camera = next;
+    pendingCameraNotify = false;
   };
 
   const positionOf = (item: number): Lyra3dWorldPoint | null => {
@@ -1389,7 +1461,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       const labels = admitGraphLabelRows(rawLabels, nodeCount);
       const nodeLabels = graphDecorationMode(rawNodeLabels);
       const spatialAppearance = rawSpatialAppearance !== undefined
-        ? admitGraphSpatialAppearance(rawSpatialAppearance, nodeCount, edgeCount, currentTransaction)
+        ? admitGl2Appearance(rawSpatialAppearance, nodeCount, edgeCount, currentTransaction)
         : undefined;
       if (spatialAppearance) validateGraphSpatialSizes(sizes, nodeCount, spatialAppearance);
       if (!currentTransaction()) return;
@@ -1411,6 +1483,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         hasCurvature: hasEdgeCurvature(spatialAppearance?.edgeCurvatures),
         hasStyledEdges: false,
         hasTranslucentEdges: false,
+        loopRows: new Float32Array(),
+        hasDashTable: false,
       };
       restartHover();
       clearLabelSettle();
@@ -1432,7 +1506,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       const rawDirected = appearance.directed;
 
       const spatialAppearance = rawSpatialAppearance !== undefined
-        ? admitGraphSpatialAppearance(rawSpatialAppearance, currentGraph.nodeCount, currentGraph.edgeCount, currentTransaction)
+        ? admitGl2Appearance(rawSpatialAppearance, currentGraph.nodeCount, currentGraph.edgeCount, currentTransaction)
         : undefined;
       if (spatialAppearance) validateGraphSpatialSizes(currentGraph.sizes, currentGraph.nodeCount, spatialAppearance);
       const labels = admitGraphLabelRows(rawLabels, currentGraph.nodeCount);
@@ -1452,8 +1526,10 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         currentGraph.directed = directed;
         textureDirty = true;
       }
-      restartHover();
-      if (textureDirty) populateTextures(currentGraph, false);
+      if (textureDirty) {
+        restartHover();
+        populateTextures(currentGraph, false);
+      }
       clearLabelSettle();
       cameraInteracting = false;
       requestRedraw(textureDirty, true);
@@ -1521,7 +1597,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       if (graph && styleAffectsTextures(previous, style)) populateTextures(graph, false);
       // Point and line sizes are the pick shapes too.
       const resized = previous.pointSize !== style.pointSize || previous.lineWidth !== style.lineWidth;
-      if (resized) restartHover(true);
+      if (resized) restartHover();
       requestRedraw(resized, true);
     },
 
@@ -1549,7 +1625,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
 
     setCamera(next) {
       if (disposed) return;
-      camera = normalizeOrbitCamera(next, camera);
+      showCamera(normalizeOrbitCamera(next, camera));
       const now = performance.now();
       const rapid = now - lastCameraMoveMs < CAMERA_MOTION_WINDOW_MS;
       lastCameraMoveMs = now;
@@ -1562,27 +1638,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     },
 
     fit(padding) {
-      let minX = Infinity; let minY = Infinity; let minZ = Infinity;
-      let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
-      if (graph && graph.nodeCount > 0) {
-        const worldUnits = graph.spatialAppearance?.sizeUnits === 'world';
-        for (let i = 0; i < graph.nodeCount; i++) {
-          const x = graph.positions[i * 3]!;
-          const y = graph.positions[i * 3 + 1]!;
-          const z = graph.positions[i * 3 + 2]!;
-          const radius = worldUnits ? (graph.sizes?.[i] ?? style.pointSize) * 0.5 : 0;
-          if (x - radius < minX) minX = x - radius;
-          if (y - radius < minY) minY = y - radius;
-          if (z - radius < minZ) minZ = z - radius;
-          if (x + radius > maxX) maxX = x + radius;
-          if (y + radius > maxY) maxY = y + radius;
-          if (z + radius > maxZ) maxZ = z + radius;
-        }
-      }
-      const bounds = minX <= maxX
-        ? { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ } }
-        : null;
-      camera = fitOrbitCamera(bounds, { width: cssWidth, height: cssHeight }, padding);
+      showCamera(fitGraphCamera(graph, graph?.positions ?? [], style.pointSize, { width: cssWidth, height: cssHeight }, padding));
       fittedDistance = camera.distance;
       clearLabelSettle();
       cameraInteracting = false;
@@ -1593,7 +1649,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     focus(item, zoom) {
       const point = positionOf(item);
       if (!point) return null;
-      camera = focusOrbitCamera(camera, point, zoom);
+      showCamera(focusOrbitCamera(camera, point, zoom));
       clearLabelSettle();
       cameraInteracting = false;
       requestRedraw(true, true);

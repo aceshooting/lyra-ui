@@ -163,7 +163,8 @@ interface PendingCall {
 /**
  * Accumulates streamed tool-call fragments. A fragment joins the call with the same `index`, else
  * the same `id`; a keyless fragment with a name starts a new call and one without continues the
- * last. A reused `index` that brings a different `id` starts a new call.
+ * last. A reused `index` that brings a different `id` starts a new call, and so does a named fragment
+ * with a new `index`, even when its `id` repeats.
  */
 class CallAccumulator {
   readonly calls: PendingCall[] = [];
@@ -178,15 +179,19 @@ class CallAccumulator {
     const id = typeof fragment['id'] === 'string' && fragment['id'] ? fragment['id'] : undefined;
     const name = typeof fn['name'] === 'string' ? fn['name'] : '';
     const args = typeof fn['arguments'] === 'string' ? fn['arguments'] : '';
-    const key = typeof fragment['index'] === 'number' ? `i:${fragment['index']}` : id ? `id:${id}` : undefined;
+    const byIndex = typeof fragment['index'] === 'number' ? `i:${fragment['index']}` : undefined;
+    const byId = id ? `id:${id}` : undefined;
+    const key = byIndex ?? byId;
     let call = key === undefined ? (name ? undefined : this.calls.at(-1)) : this.keys.get(key);
     if (call && id && call.id && call.id !== id) call = undefined;
+    if (!call && byId && !name) call = this.keys.get(byId);
     if (!call) {
       if (this.calls.length >= MAX_TOOL_CALLS) throw streamFailure();
       call = { id: id ?? '', name: '', args: '' };
       this.calls.push(call);
     }
-    if (key !== undefined) this.keys.set(key, call);
+    if (byIndex) this.keys.set(byIndex, call);
+    if (byId) this.keys.set(byId, call);
     if (id && !call.id) call.id = id;
     if (name && !call.name) call.name = name;
     call.args += args;

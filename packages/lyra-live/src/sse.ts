@@ -56,7 +56,11 @@ function applyLine(pending: Pending, line: string, rawBytes: number, limit: numb
   else if (field === 'id') pending.id = value;
 }
 
-/** Parses an SSE byte stream into events; cancels the reader without blocking when iteration stops or the signal aborts. */
+/**
+ * Parses an SSE byte stream into events; cancels the reader without blocking when iteration stops or the signal aborts.
+ * `maxEventBytes` (default 1 MiB, at most 16 MiB) bounds each event with all its lines, and also everything between
+ * two events with data: comments, blank lines and events without data. More raises `SseLimitError`.
+ */
 export async function* parseSse(
   body: ReadableStream<Uint8Array>,
   opts: { maxEventBytes?: number; signal?: AbortSignal } = {},

@@ -21,7 +21,7 @@ import { appendRoute, deleteRoute, exportRoute, listRoute, readRoute } from './s
 import { checkAuthorized, checkOrigin, failure, identifyCaller, json, ownerScope, Refusal } from './server-http.js';
 import { isUsableId, LIVE_PROTOCOL, modelEfforts, modelTags, providerModels, resolveSettings, type HandlerSettings, type LiveHandlerOptions, type ResolvedProvider } from './server-options.js';
 import { chatRoute, toolsRoute } from './server-routes.js';
-import { cutText } from './utf8.js';
+import { cutText, MAX_CONFIG_BYTES, utf8Bytes } from './utf8.js';
 
 export { encodeNdjson, readNdjson, LIVE_PROTOCOL };
 export { livePeerAddress, liveRequestHost, toNodeListener } from './server-node.js';
@@ -65,8 +65,15 @@ function boundedConfig<T extends { id: string }>(entries: readonly T[], max: num
   return capped;
 }
 
-/** One `/config` provider entry; none when its models cannot be listed or no chat request could name it or one of them. */
-async function configProvider(provider: ResolvedProvider) {
+/** A provider `/config` can offer, with its usable models. */
+interface OfferedProvider {
+  id: string;
+  provider: ResolvedProvider;
+  models: LiveModelInfo[];
+}
+
+/** The provider with its models; none when they cannot be listed or no chat request could name it or one of them. */
+async function offeredProvider(provider: ResolvedProvider): Promise<OfferedProvider[]> {
   if (!isUsableId(provider.id)) return [];
   let models: LiveModelInfo[];
   try {
@@ -74,9 +81,13 @@ async function configProvider(provider: ResolvedProvider) {
   } catch {
     return [];
   }
-  if (!models.length) return [];
-  const listed = boundedConfig(models, MAX_CONFIG_MODELS, provider.defaultModel);
-  return [{
+  return models.length ? [{ id: provider.id, provider, models }] : [];
+}
+
+/** One `/config` provider entry with at most `maxModels` models. */
+function configProvider({ provider, models }: OfferedProvider, maxModels: number) {
+  const listed = boundedConfig(models, maxModels, provider.defaultModel);
+  return {
     id: provider.id,
     label: cutText(provider.label || provider.id, MAX_LABEL_LENGTH),
     models: listed.map(model => {
@@ -89,33 +100,43 @@ async function configProvider(provider: ResolvedProvider) {
     ...(provider.defaultModel !== undefined && listed.some(model => model.id === provider.defaultModel) ? { defaultModel: provider.defaultModel } : {}),
     ...(provider.defaultEffort === undefined ? {} : { defaultEffort: provider.defaultEffort }),
     dataLeavesHost: provider.dataLeavesHost,
-  }];
+  };
 }
 
 /**
  * `GET {base}/config`: protocol, capabilities, providers (with their default model and effort and
  * model tags) and the non-default limits. Never a key. A tools-only server lists no provider; a
  * configured provider whose models cannot be listed is left out, and 502 answers when none is left.
- * The model lists are fetched side by side, so one slow provider delays the answer only once.
+ * The model lists are fetched side by side, so one slow provider delays the answer only once. An
+ * answer over `MAX_CONFIG_BYTES` gets shorter model lists, then fewer providers, until it fits.
  */
 async function configRoute(settings: HandlerSettings): Promise<Response> {
-  const offered = (await Promise.all([...settings.providers.values()].map(configProvider))).flat();
-  const providers = boundedConfig(offered, MAX_CONFIG_PROVIDERS, settings.defaultProvider);
-  if (!providers.length && settings.providers.size) return failure(502, 'provider-unavailable');
+  const offered = (await Promise.all([...settings.providers.values()].map(offeredProvider))).flat();
+  if (!offered.length && settings.providers.size) return failure(502, 'provider-unavailable');
   const limits = Object.fromEntries(Object.entries(DEFAULT_LIMITS).flatMap(([key, fallback]) => {
     const value = settings.limits[key as keyof typeof DEFAULT_LIMITS];
     return value === fallback ? [] : [[key, value]];
   }));
-  const defaultProvider = providers.some(p => p.id === settings.defaultProvider) ? settings.defaultProvider : providers[0]?.id;
-  return json({
-    protocol: LIVE_PROTOCOL,
-    stateful: settings.options.transcripts !== undefined,
-    dashboardValidation: settings.dashboardValidation,
-    history: settings.options.store !== undefined,
-    ...(defaultProvider === undefined ? {} : { defaultProvider }),
-    providers,
-    ...(Object.keys(limits).length ? { limits } : {}),
-  });
+  let maxProviders = Math.min(offered.length, MAX_CONFIG_PROVIDERS);
+  let maxModels = MAX_CONFIG_MODELS;
+  for (;;) {
+    const providers = boundedConfig(offered, maxProviders, settings.defaultProvider).map(entry => configProvider(entry, maxModels));
+    const defaultProvider = providers.some(p => p.id === settings.defaultProvider) ? settings.defaultProvider : providers[0]?.id;
+    const body = {
+      protocol: LIVE_PROTOCOL,
+      stateful: settings.options.transcripts !== undefined,
+      dashboardValidation: settings.dashboardValidation,
+      history: settings.options.store !== undefined,
+      ...(defaultProvider === undefined ? {} : { defaultProvider }),
+      providers,
+      ...(Object.keys(limits).length ? { limits } : {}),
+    };
+    const bytes = utf8Bytes(JSON.stringify(body));
+    if (bytes <= MAX_CONFIG_BYTES || maxProviders <= 1 && maxModels === 1) return json(body);
+    const share = (count: number): number => Math.max(1, Math.floor(count * MAX_CONFIG_BYTES / bytes));
+    if (maxModels > 1) maxModels = share(maxModels);
+    else maxProviders = share(maxProviders);
+  }
 }
 
 const authorize = () => 'authorize' as const;

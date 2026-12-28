@@ -34,6 +34,7 @@ import {
   backingStoreAxisLimit,
   cappedPixelRatio,
   clientLayoutScale,
+  shrinkBackingHeight,
 } from './viewport-sizing.js';
 export { LYRA_3D_MAX_BACKING_PIXELS, cappedPixelRatio, clientLayoutScale };
 
@@ -369,12 +370,11 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       if (disposed || cell.lost) return;
       const style = cell.style, width = cell.width, height = cell.height;
       const ratio = cappedPixelRatio(width, height, style.devicePixelRatio, maxBackingAxis);
-      renderer.setPixelRatio(ratio);
-      if (disposed || cell.lost || cell.style !== style || cell.width !== width || cell.height !== height) return;
       // The renderer floors each edge, so a very thin viewport is widened to one device pixel
       // instead of getting an empty drawing buffer.
       const edge = (size: number) => size * ratio < 1 ? (1 + 1e-9) / ratio : size;
-      renderer.setSize(edge(width), edge(height), false);
+      shrinkBackingHeight(renderer.domElement, Math.floor(edge(height) * ratio));
+      renderer.setDrawingBufferSize(edge(width), edge(height), ratio);
       if (disposed || cell.lost || cell.style !== style) return;
       renderer.setClearColor(setColor(clear, style.background), style.background.a);
     };

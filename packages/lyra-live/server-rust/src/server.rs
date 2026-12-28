@@ -27,7 +27,8 @@ use crate::history::{
 use crate::host::{Access, Host, RateGrant, RateLimitKind, RateVerdict, RequestInfo};
 use crate::http::{self, Refusal, failure, no_content, refuse};
 use crate::settings::{
-    Limits, LiveServerBuilder, MAX_CONFIG_MODELS, MAX_LABEL_LEN, Provider, Settings, model_tags,
+    Limits, LiveServerBuilder, MAX_CONFIG_BYTES, MAX_CONFIG_MODELS, MAX_LABEL_LEN, Provider,
+    Settings, model_tags,
 };
 use crate::tool::{ToolContext, fit_output, run_validated_tool_outcome, truncate_utf16};
 use crate::types::{ErrorCode, Json};
@@ -49,23 +50,60 @@ where
     }
 }
 
-/// Caps `/config` models to the protocol ceiling (200), keeping `default_model` in the last slot
-/// when present beyond index 199.
-fn bounded_config_models<'a>(
-    models: &'a [ModelInfo],
-    default_model: Option<&str>,
-) -> Vec<&'a ModelInfo> {
-    if models.len() <= MAX_CONFIG_MODELS {
-        return models.iter().collect();
-    }
-    let mut capped: Vec<&ModelInfo> = models.iter().take(MAX_CONFIG_MODELS).collect();
-    if let Some(default_id) = default_model
-        && !capped.iter().any(|model| model.id == default_id)
-        && let Some(matched) = models.iter().find(|model| model.id == default_id)
+/// Caps a `/config` list to `max` entries, keeping the one `is_default` names in the last slot when
+/// it comes later.
+fn bounded<T>(entries: &[T], max: usize, is_default: impl Fn(&T) -> bool) -> Vec<&T> {
+    let mut capped: Vec<&T> = entries.iter().take(max).collect();
+    if !capped.iter().any(|entry| is_default(entry))
+        && let Some(default) = entries.iter().skip(max).find(|entry| is_default(entry))
+        && let Some(last) = capped.last_mut()
     {
-        capped[MAX_CONFIG_MODELS - 1] = matched;
+        *last = default;
     }
     capped
+}
+
+/// One `/config` provider entry with at most `max_models` of its `models`.
+fn config_provider(provider: &Provider, models: &[ModelInfo], max_models: usize) -> Json {
+    let config = &provider.config;
+    let label = |label: &str, id: &str| {
+        let shown = if label.is_empty() { id } else { label };
+        json!(truncate_utf16(shown, MAX_LABEL_LEN))
+    };
+    let is_default = |model: &ModelInfo| config.default_model.as_ref() == Some(&model.id);
+    let listed = bounded(models, max_models, is_default);
+    let mut entry = Map::new();
+    entry.insert("id".into(), json!(config.id));
+    entry.insert("label".into(), label(&config.label, &config.id));
+    let items = listed.iter().map(|model| {
+        let mut item = Map::new();
+        item.insert("id".into(), json!(model.id));
+        item.insert("label".into(), label(&model.label, &model.id));
+        let efforts = provider.efforts(model);
+        if !efforts.is_empty() {
+            item.insert("efforts".into(), json!(efforts));
+        }
+        let tags = model_tags(&model.tags);
+        if !tags.is_empty() {
+            item.insert("tags".into(), json!(tags));
+        }
+        Json::Object(item)
+    });
+    entry.insert("models".into(), items.collect());
+    if listed.len() < models.len() {
+        entry.insert("modelsTruncated".into(), json!(true));
+    }
+    if !config.efforts.is_empty() {
+        entry.insert("efforts".into(), json!(config.efforts));
+    }
+    if let Some(model) = listed.iter().find(|model| is_default(model)) {
+        entry.insert("defaultModel".into(), json!(model.id));
+    }
+    if let Some(effort) = config.default_effort {
+        entry.insert("defaultEffort".into(), json!(effort));
+    }
+    entry.insert("dataLeavesHost".into(), json!(config.data_leaves_host));
+    Json::Object(entry)
 }
 
 pub(crate) struct Inner {
@@ -286,103 +324,68 @@ impl LiveServer {
         run_blocking_store(move || work(store.as_ref())).await
     }
 
-    /// `GET {base}/config`: protocol, capabilities, providers and the non-default limits.
+    /// `GET {base}/config`: protocol, capabilities, providers and the non-default limits. An answer
+    /// over [`MAX_CONFIG_BYTES`] gets shorter model lists, then fewer providers, until it fits.
     async fn config(&self) -> Response {
         let settings = &self.inner.settings;
         let listings = settings.providers.iter().map(Provider::models);
         let listings = futures::future::join_all(listings).await;
-        let mut providers = Vec::new();
-        for (provider, listing) in settings.providers.iter().zip(listings) {
-            let Some(models) = listing.filter(|m| !m.is_empty()) else {
-                continue;
-            };
-            let config = &provider.config;
-            let available = models.len();
-            let models = bounded_config_models(&models, config.default_model.as_deref());
-            let mut entry = Map::new();
-            entry.insert("id".into(), json!(config.id));
-            let provider_label = if config.label.is_empty() {
-                &config.id
-            } else {
-                &config.label
-            };
-            entry.insert(
-                "label".into(),
-                json!(truncate_utf16(provider_label, MAX_LABEL_LEN)),
-            );
-            let listed: Vec<Json> = models
-                .iter()
-                .map(|model| {
-                    let mut item = Map::new();
-                    item.insert("id".into(), json!(model.id));
-                    let model_label = if model.label.is_empty() {
-                        &model.id
-                    } else {
-                        &model.label
-                    };
-                    item.insert(
-                        "label".into(),
-                        json!(truncate_utf16(model_label, MAX_LABEL_LEN)),
-                    );
-                    let efforts = provider.efforts(model);
-                    if !efforts.is_empty() {
-                        item.insert("efforts".into(), json!(efforts));
-                    }
-                    let tags = model_tags(&model.tags);
-                    if !tags.is_empty() {
-                        item.insert("tags".into(), json!(tags));
-                    }
-                    Json::Object(item)
-                })
-                .collect();
-            if listed.len() < available {
-                entry.insert("modelsTruncated".into(), json!(true));
-            }
-            entry.insert("models".into(), Json::Array(listed));
-            if !config.efforts.is_empty() {
-                entry.insert("efforts".into(), json!(config.efforts));
-            }
-            if let Some(model) = config
-                .default_model
-                .as_ref()
-                .filter(|m| models.iter().any(|x| &&x.id == m))
-            {
-                entry.insert("defaultModel".into(), json!(model));
-            }
-            if let Some(effort) = config.default_effort {
-                entry.insert("defaultEffort".into(), json!(effort));
-            }
-            entry.insert("dataLeavesHost".into(), json!(config.data_leaves_host));
-            providers.push(Json::Object(entry));
-        }
-        if providers.is_empty() && !settings.providers.is_empty() {
+        let offered: Vec<(&Provider, Vec<ModelInfo>)> = settings
+            .providers
+            .iter()
+            .zip(listings)
+            .filter_map(|(provider, models)| Some((provider, models.filter(|m| !m.is_empty())?)))
+            .collect();
+        if offered.is_empty() && !settings.providers.is_empty() {
             return failure(StatusCode::BAD_GATEWAY, ErrorCode::ProviderUnavailable);
         }
+        let mut max_providers = offered.len();
+        let mut max_models = MAX_CONFIG_MODELS;
+        loop {
+            let body = self.config_body(&offered, max_providers, max_models);
+            let bytes = serde_json::to_vec(&body).map_or(0, |text| text.len());
+            if bytes <= MAX_CONFIG_BYTES || (max_providers <= 1 && max_models == 1) {
+                return http::json(StatusCode::OK, &body);
+            }
+            let share = |count: usize| (count * MAX_CONFIG_BYTES / bytes).max(1);
+            if max_models > 1 {
+                max_models = share(max_models);
+            } else {
+                max_providers = share(max_providers);
+            }
+        }
+    }
+
+    /// The `/config` body with at most `max_providers` providers of at most `max_models` models.
+    fn config_body(
+        &self,
+        offered: &[(&Provider, Vec<ModelInfo>)],
+        max_providers: usize,
+        max_models: usize,
+    ) -> Map<String, Json> {
+        let settings = &self.inner.settings;
+        let is_default = |(provider, _): &(&Provider, Vec<ModelInfo>)| {
+            settings.default_provider.as_ref() == Some(&provider.config.id)
+        };
+        let listed = bounded(offered, max_providers, is_default);
         let mut body = Map::new();
         body.insert("protocol".into(), json!(crate::PROTOCOL));
         body.insert("stateful".into(), json!(settings.transcripts.is_some()));
         body.insert("dashboardValidation".into(), json!("client"));
         body.insert("history".into(), json!(settings.store.is_some()));
-        let listed = |id: &str| providers.iter().any(|p| p["id"] == id);
-        let default = settings
-            .default_provider
-            .clone()
-            .filter(|id| listed(id))
-            .or_else(|| {
-                providers
-                    .first()
-                    .and_then(|p| p["id"].as_str())
-                    .map(str::to_owned)
-            });
-        if let Some(default) = default {
-            body.insert("defaultProvider".into(), json!(default));
+        let default = listed.iter().find(|entry| is_default(entry));
+        if let Some((provider, _)) = default.or(listed.first()) {
+            body.insert("defaultProvider".into(), json!(provider.config.id));
         }
-        body.insert("providers".into(), Json::Array(providers));
+        let entries = listed.iter();
+        let entries =
+            entries.map(|(provider, models)| config_provider(provider, models, max_models));
+        body.insert("providers".into(), entries.collect());
         let limits = reported_limits(&settings.limits);
         if !limits.is_empty() {
             body.insert("limits".into(), Json::Object(limits));
         }
-        http::json(StatusCode::OK, &body)
+        body
     }
 
     async fn chat(

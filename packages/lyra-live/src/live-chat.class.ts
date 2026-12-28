@@ -1262,9 +1262,11 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     const active = this.approvalQueue[0];
     if (!active) return nothing;
     let preview = '';
-    if (Object.keys(active.request.args).length > 0) {
+    const { args } = active.request;
+    // A tool without arguments has nothing to show; every other value is shown, `null` too.
+    if (!isRecord(args) || Object.keys(args).length > 0) {
       try {
-        const serialized = JSON.stringify(active.request.args);
+        const serialized = JSON.stringify(args);
         preview = serialized.length > 240 ? `${cutText(serialized, 239)}…` : serialized;
       } catch {
         preview = '';

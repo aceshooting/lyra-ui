@@ -201,6 +201,12 @@ test('two views become member patches; another root or too many changes replace 
   assert.deepEqual(diff(before, make({ id: 'root', type: 'row', props: { note: 'B' } })), [{ op: 'remove', path: '/root/props/title' }, { op: 'add', path: '/root/props/note', value: 'B' }]);
   const other = make({ id: 'top', type: 'row' }, 4);
   assert.deepEqual(diff(before, other).map(operation => operation.path), ['/root', '/revision']);
+  // The identity-addressed adapter keeps the root; a view with another root is applied as plain JSON or sent whole.
+  assert.deepEqual(jsonPatchToViewPatch(before, diff(before, other), wide).diagnostics.map(item => item.code), ['patch.root']);
+  assert.deepEqual(applyJsonPatch(before as never, diff(before, other)), { ok: true, value: JSON.parse(JSON.stringify(other)), diagnostics: [] });
+  const renamed = make({ id: 'root', type: 'row', props: { title: 'B' } }, 4);
+  const followed = jsonPatchToViewPatch(before, diff(before, renamed), wide);
+  assert.ok(followed.ok); assert.deepEqual(followed.value, renamed);
   const many = (text: string, revision: number) => make({ id: 'root', type: 'row', children: Array.from({ length: 130 }, (_, index) => ({ id: `t${index}`, type: 'text', text: text + index })) }, revision);
   const from = many('a', 3), to = many('b', 4), patch = diff(from, to);
   assert.deepEqual(patch.map(operation => operation.path), ['/root', '/revision']);

@@ -6,7 +6,7 @@
 import type { Lyra3dState } from '../core/contract.js';
 import { LYRA_3D_FIELD_OF_VIEW, orbitNearPlane, projectOrbitPoint, type Lyra3dOrbitCamera, type Lyra3dViewportSize } from '../core/orbit.js';
 import type { Lyra3dRgba, ResolvedLyra3dStyle } from '../core/style.js';
-import { cappedPixelRatio } from '../core/viewport-sizing.js';
+import { cappedPixelRatio, shrinkBackingHeight } from '../core/viewport-sizing.js';
 
 const TEXT_WIDTH_LRU_MAX = 4096;
 const DEFAULT_CELL_PX = 128;
@@ -159,6 +159,7 @@ export class Gl2LabelOverlay {
     const pixelW = Math.max(1, Math.floor(cssW * ratio));
     const pixelH = Math.max(1, Math.floor(cssH * ratio));
     if (this.canvas.width !== pixelW || this.canvas.height !== pixelH) {
+      shrinkBackingHeight(this.canvas, pixelH);
       this.canvas.width = pixelW;
       this.canvas.height = pixelH;
     } else if (this.hasContent) {

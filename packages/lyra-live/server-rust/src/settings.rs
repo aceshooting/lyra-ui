@@ -30,6 +30,8 @@ const MAX_MESSAGES: usize = 1200;
 pub(crate) const MAX_TURN_TIMEOUT: Duration = Duration::from_secs(600);
 pub(crate) const MAX_PROVIDERS: usize = 200;
 pub(crate) const MAX_CONFIG_MODELS: usize = 200;
+/// The largest `/config` answer in bytes: more is refused by the clients of the npm package.
+pub(crate) const MAX_CONFIG_BYTES: usize = 1_048_576;
 pub(crate) const MAX_LABEL_LEN: usize = 200;
 
 /// The default system prompt: lyra-gen's dashboard agent prompt over its live dashboard catalog.

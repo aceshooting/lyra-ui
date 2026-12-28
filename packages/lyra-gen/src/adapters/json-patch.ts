@@ -321,7 +321,9 @@ function positionalOperations(base: LyraGenNode, next: LyraGenNode, path: string
  * for clients that consume JSON Patch. Untouched nodes produce no operation; member changes are
  * addressed at `/props/<name>`-level paths; reordered children are replaced as one array. A
  * revision change ends the patch with `replace /revision`. Feeding the result to
- * `jsonPatchToViewPatch(previous, ...)` reproduces `next` when it is the following revision.
+ * `jsonPatchToViewPatch(previous, ...)` reproduces `next` when it is the following revision and its root
+ * keeps its id. With another root id the patch replaces `/root`, which only `applyJsonPatch()` can apply;
+ * send such a view whole instead.
  */
 export function viewPatchToJsonPatch(previous: LyraGenView, next: LyraGenView): LyraGenResult<readonly LyraGenJsonPatchOperation[]> {
   if (previous.surfaceId !== next.surfaceId || previous.version !== next.version || !jsonEqual(previous.catalog, next.catalog)) return failure('revision.conflict', 'Both views must address the same surface and catalog.');

@@ -12,6 +12,7 @@ import { chat, get, goodBoard, harness, lines, post } from '../test/server-fixtu
 import { createHistoryRecord, LiveHistoryConflictError, type HistoryRecord } from './history.js';
 import { validateProtocolValue, type ProtocolSchemaKind } from './protocol.js';
 import { createLiveChatHandler, type LiveTurnReport } from './server.js';
+import { serverTransport } from './server-transport.js';
 import { defineTool } from './tools.js';
 import type { JsonValue, LiveMessage } from './types.js';
 
@@ -429,6 +430,37 @@ test('/config lists at most 200 providers and keeps the default one', async () =
   assert.deepEqual([config.defaultProvider, config.providers.length, config.providers.at(-1)!.id], ['p239', 200, 'p239']);
   const events = await lines(await h.handler(post('/chat', chat({ provider: 'p220', model: 'm' }))));
   assert.equal(events.at(-1)!['type'], 'done', 'a provider left out of the list still answers');
+});
+
+test('/config shortens its lists to what the transport reads', async () => {
+  const connector = fakeConnector([]);
+  // Long names cut the model lists; names that JSON writes six times as long cut the providers too.
+  for (const [count, fill, allProviders] of [[30, 'm', true], [200, '\u0001', false]] as const) {
+    const models = Array.from({ length: 200 }, (_, index) => `${String(index).padStart(3, '0')}${fill.repeat(197)}`);
+    const ids = Array.from({ length: count }, (_, index) => `p${String(index).padStart(3, '0')}${fill.repeat(196)}`);
+    const h = harness([], { defaultProvider: ids.at(-1)!, providers: Object.fromEntries(ids.map(id => [id, { connector, models, defaultModel: models[199]! }])) });
+    const response = await h.handler(get('/config'));
+    const text = await response.clone().text();
+    assert.ok(Buffer.byteLength(text) <= 1_048_576);
+    assert.deepEqual(schemaErrors('config', JSON.parse(text)), []);
+    const config = await serverTransport({ url: 'https://app.example', fetch: async () => response }).config!(new AbortController().signal);
+    assert.deepEqual([config.providers.length === count, config.defaultProvider, config.providers.at(-1)!.id], [allProviders, ids.at(-1), ids.at(-1)]);
+    assert.ok(config.providers.every(entry => entry.modelsTruncated && entry.defaultModel === models[199]));
+  }
+});
+
+test('a rate-limit slot granted in the moment the caller leaves is given back once', async () => {
+  const caller = new AbortController();
+  let released = 0;
+  const h = harness([textRound('a')], {
+    rateLimit: () => {
+      queueMicrotask(() => caller.abort());
+      return { ok: true, release: () => { released += 1; } };
+    },
+  });
+  assert.equal((await h.handler(new Request(post('/chat', chat()), { signal: caller.signal }))).status, 429);
+  await settled();
+  assert.equal(released, 1);
 });
 
 test('/config leaves out a provider or model whose id no chat request could name', async () => {

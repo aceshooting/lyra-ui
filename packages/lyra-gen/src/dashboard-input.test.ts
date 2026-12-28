@@ -126,6 +126,18 @@ test('the size bound applies to the string and to the object board', () => {
   assert.equal(validateDashboardInput(catalog, { title: 'T', board: big }, envelope).ok, true);
 });
 
+test('the size bound counts code units of a string and UTF-8 bytes of the serialized board', () => {
+  for (const [label, extra] of [['ab', 0], ['東京', 4]] as const) {
+    const value = board({ ...panel('a'), props: { label } }, panel('b'), panel('c'));
+    const { length } = JSON.stringify(value);
+    const run = (input: unknown, maxLength: number) => { const result = validateDashboardInput(catalog, { title: 'T', board: input }, { ...envelope, maxLength }); return result.ok ? 'ok' : codes(result)[0]; };
+    for (const input of [value, JSON.stringify(value)]) {
+      assert.equal(run(input, length + extra), 'ok', label);
+      assert.equal(run(input, length + extra - 1), extra || typeof input !== 'string' ? 'dashboard-input.too-large' : 'tool-input.too-large', label);
+    }
+  }
+});
+
 test('a component-local defect is isolated with its own repair text while the board renders', () => {
   const result = validateDashboardInput(catalog, { title: 'T', board: board(panel('a'), panel('b', bad('broken')), panel('c')) }, envelope);
   assert.equal(result.ok, true);

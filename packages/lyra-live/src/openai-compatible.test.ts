@@ -302,3 +302,20 @@ test('prototype-chain finish_reason values map to other instead of functions', a
     assert.deepEqual(events.at(-1), { type: 'stop', reason: 'other' });
   }
 });
+
+test('a fragment joins the call that its index or its id names', async () => {
+  const one = { name: 'one', arguments: '{' };
+  const rest = { arguments: '}' };
+  const cases: [JsonValue[], string[]][] = [
+    [[{ index: 0, id: 'a', function: one }, { id: 'a', function: rest }], ['one']],
+    [[{ id: 'a', function: one }, { index: 3, id: 'a', function: rest }], ['one']],
+    // Parallel calls stay apart when an endpoint repeats the id.
+    [[{ index: 0, id: 'a', function: one }, { index: 1, id: 'a', function: { name: 'two', arguments: '{}' } }, { index: 0, function: rest }], ['one', 'two']],
+  ];
+  for (const [fragments, names] of cases) {
+    const chunks = fragments.map(fragment => ({ choices: [{ index: 0, delta: { tool_calls: [fragment] }, finish_reason: null }] }));
+    const body = [...chunks, { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }].map(chunk => `data: ${JSON.stringify(chunk)}\n\n`).join('');
+    const out = await collect(connector(() => sseResponse(`${body}data: [DONE]\n\n`)).stream(request(), new AbortController().signal));
+    assert.deepEqual(out.flatMap(event => (event.type === 'tool-call' ? [[event.name, event.input]] : [])), names.map(name => [name, {}]));
+  }
+});

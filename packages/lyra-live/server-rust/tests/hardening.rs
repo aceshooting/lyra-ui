@@ -240,6 +240,44 @@ impl Connector for ManyModelsConnector {
 }
 
 #[tokio::test]
+async fn config_shortens_its_lists_to_what_clients_read() {
+    // Long names cut the model lists; names that JSON writes six times as long cut the providers too.
+    for (count, fill, all_providers) in [(30, "m", true), (200, "\u{1}", false)] {
+        let models: Vec<ModelInfo> = (0..200)
+            .map(|i| {
+                let id = format!("{i:03}{}", fill.repeat(197));
+                ModelInfo::new(id.clone(), id)
+            })
+            .collect();
+        let last = format!("p{:03}{}", count - 1, fill.repeat(196));
+        let mut builder = LiveServer::builder(OpenHost).default_provider(last.clone());
+        for i in 0..count {
+            let connector = Arc::new(ManyModelsConnector {
+                models: models.clone(),
+            });
+            builder = builder.provider(
+                ProviderConfig::new(format!("p{i:03}{}", fill.repeat(196)), connector)
+                    .default_model(models[199].id.clone()),
+            );
+        }
+        let asked = Request::builder()
+            .uri("/config")
+            .body(Body::empty())
+            .unwrap();
+        let body = json_of(builder.build().unwrap().handle(asked, None).await).await;
+        assert!(serde_json::to_vec(&body).unwrap().len() <= 1_048_576);
+        let providers = body["providers"].as_array().unwrap();
+        assert_eq!(providers.len() == count, all_providers);
+        assert_eq!(body["defaultProvider"], json!(last));
+        assert_eq!(providers.last().unwrap()["id"], json!(last));
+        for provider in providers {
+            assert_eq!(provider["modelsTruncated"], true);
+            assert_eq!(provider["defaultModel"], json!(models[199].id));
+        }
+    }
+}
+
+#[tokio::test]
 async fn config_enforces_schema_ceilings_and_builder_rejects_excess_providers_or_bad_model_ids() {
     use lyra_live_server::Effort::{High, Low, Max, Medium, Xhigh};
 

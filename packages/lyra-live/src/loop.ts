@@ -155,6 +155,9 @@ function errorCode(error: unknown, signal: AbortSignal): LiveErrorCode {
   return 'failed';
 }
 
+/** Send an event before the last one: a callback that throws ends the turn, a promise it returns is not waited for. */
+const emit = (o: AgentTurnOptions, event: LiveWireEvent): void => ignoreRejection(o.onEvent(event));
+
 interface Round {
   parts: LivePart[];
   calls: Extract<LivePart, { type: 'tool-call' }>[];
@@ -193,7 +196,7 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: 
           const last = round.parts.at(-1);
           if (last?.type === 'text') last.text += event.text;
           else round.parts.push({ type: 'text', text: event.text });
-          o.onEvent({ type: 'text', text: event.text });
+          emit(o, { type: 'text', text: event.text });
         } else if (event.type === 'tool-call') {
           const call = { type: 'tool-call' as const, id: event.id, name: event.name, input: event.input };
           round.parts.push(call);
@@ -227,7 +230,6 @@ function serverToolUses(usage: LiveUsage): number {
 }
 
 const rejected = (output: string): LiveToolResult => ({ output, isError: true });
-const isPlainObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Run one round's tool calls in parallel, emitting `status` and `tool` events around each. */
 async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation: readonly LiveMessage[], limits: Required<LiveLimits>): Promise<LiveMessage> {
@@ -235,7 +237,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
   for (const t of o.tools) if (!byName.has(t.name)) byName.set(t.name, t);
   const outcomes = await Promise.all(calls.map(async (call, index): Promise<LiveToolResult> => {
     const started = Date.now();
-    o.onEvent({ type: 'tool', id: call.id, name: call.name, state: 'running', input: call.input });
+    emit(o, { type: 'tool', id: call.id, name: call.name, state: 'running', input: call.input });
     const tool = byName.get(call.name);
     let result: LiveToolResult;
     if (index >= limits.maxToolCallsPerRound) result = rejected('too many tool calls');
@@ -249,14 +251,13 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
         result = checked.refused;
       } else {
         const candidateValue = checked ? checked.shown : call.input;
-        const approvalArgs: Record<string, unknown> = isPlainObject(candidateValue) ? candidateValue : {};
         let allowed = true;
-        if (toolRequiresApproval(tool, approvalArgs)) {
-          o.onEvent({ type: 'approval-request', callId: call.id, name: call.name, args: candidateValue });
+        if (toolRequiresApproval(tool, candidateValue)) {
+          emit(o, { type: 'approval-request', callId: call.id, name: call.name, args: candidateValue });
           let approved = false;
           if (o.approveTool && !o.signal.aborted) {
             try {
-              const decision = await orAborted(Promise.resolve(o.approveTool({ callId: call.id, name: call.name, args: approvalArgs }, o.signal)), o.signal);
+              const decision = await orAborted(Promise.resolve(o.approveTool({ callId: call.id, name: call.name, args: candidateValue }, o.signal)), o.signal);
               approved = !o.signal.aborted && decision === true;
             } catch {
               approved = false;
@@ -266,7 +267,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
             allowed = false;
             result = rejected('tool aborted');
           } else {
-            o.onEvent({ type: 'approval-decision', callId: call.id, approved });
+            emit(o, { type: 'approval-decision', callId: call.id, approved });
             if (!approved) {
               allowed = false;
               result = rejected('tool call denied by user');
@@ -274,7 +275,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
           }
         }
         if (allowed) {
-          o.onEvent({ type: 'status', tool: call.name });
+          emit(o, { type: 'status', tool: call.name });
           const context = { signal: o.signal, conversation, ...(o.owner === undefined ? {} : { owner: o.owner }) };
           const ran = checked
             ? (await runAdmittedTool(tool, checked.value, context, limits.toolTimeoutMs, onError)).result
@@ -287,7 +288,7 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
     }
     if (!result.isError) o.onToolOutput?.(call.id, result.output);
     const summary = result.isError && typeof result.output === 'string' ? { summary: cutText(result.output, MAX_SUMMARY_LENGTH) } : {};
-    o.onEvent({ type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started });
+    emit(o, { type: 'tool', id: call.id, name: call.name, state: result.isError ? 'error' : 'done', input: call.input, ...summary, ms: Date.now() - started });
     return result;
   }));
   return {
@@ -362,7 +363,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
           type: 'done', provider: o.connector.provider, model: o.model, usage, usageSource: o.usageSource ?? 'provider',
           stopReason: result.stop, history, ...(costUsd === undefined ? {} : { costUsd }),
         };
-        o.onEvent(done);
+        invokeSafe(() => o.onEvent(done));
         return { ok: true, history, usage, stopReason: result.stop, ...(costUsd === undefined ? {} : { costUsd }) };
       }
       if (round >= limits.maxRounds) throw new TurnError('too-many-rounds');
@@ -373,7 +374,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
     }
   } catch (error) {
     const code = errorCode(error, o.signal);
-    o.onEvent({ type: 'error', code });
+    invokeSafe(() => o.onEvent({ type: 'error', code }));
     const category = error instanceof TurnError && code === 'refusal' ? error.category : undefined;
     if (running.usage) usage = addUsage(usage, running.usage);
     const costUsd = priceOf(o, usage);

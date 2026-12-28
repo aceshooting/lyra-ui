@@ -176,12 +176,18 @@ export function accessorBackingDefaultsPlugins() {
   return { derive, gate };
 }
 
-/** Each attribute-backed accessor needs a simple backing-field initializer or a JSDoc @default. */
+/** Each attribute-backed accessor needs a simple backing-field initializer or a JSDoc @default, and
+ * each `defaultValue` needs a default. */
 export function assertAccessorDefaults(customElementsManifest, accessorsByClass) {
   const missing = [];
   for (const module of customElementsManifest.modules ?? []) {
     for (const declaration of module.declarations ?? []) {
       if (!declaration.tagName) continue;
+      // The form mixin's string default does not fit every value type: such a control names its own.
+      const reset = (declaration.members ?? []).find(
+        (candidate) => candidate.kind === 'field' && candidate.name === 'defaultValue'
+      );
+      if (reset && reset.default === undefined) missing.push(`${declaration.tagName}.defaultValue`);
       for (const attribute of declaration.attributes ?? []) {
         const member = (declaration.members ?? []).find(
           (candidate) => candidate.kind === 'field' && candidate.name === attribute.fieldName
@@ -196,8 +202,8 @@ export function assertAccessorDefaults(customElementsManifest, accessorsByClass)
   }
   if (missing.length > 0) {
     throw new Error(
-      'attribute-backed accessors without a manifest default (add a backing-field initializer or ' +
-        `a JSDoc @default tag): ${[...new Set(missing)].sort().join(', ')}`
+      'attribute-backed accessors without a manifest default (add a backing-field initializer, ' +
+        `a JSDoc @default tag or an ACCESSOR_RUNTIME_CONTRACTS entry): ${[...new Set(missing)].sort().join(', ')}`
     );
   }
 }

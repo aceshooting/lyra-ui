@@ -69,9 +69,13 @@ export interface SceneBridgeNativeMap {
   getBearing(): number;
   getTerrain(): { readonly source: string } | null;
   getProjection(): unknown;
-  on(type: 'move' | 'resize' | 'terrain' | 'projectiontransition' | 'sourcedata' | 'data' | 'dataloading' | 'styledata' | 'style.load' | 'render' | 'webglcontextlost' | 'webglcontextrestored',
+  /**
+   * The scene also asks for `webglcontextlost` and `webglcontextrestored`. A map that throws on either name still
+   * works: the scene then only hears of context loss from the canvas.
+   */
+  on(type: 'move' | 'resize' | 'terrain' | 'projectiontransition' | 'sourcedata' | 'data' | 'dataloading' | 'styledata' | 'style.load' | 'render',
     listener: (event: { readonly sourceId?: string }) => void): unknown;
-  off(type: 'move' | 'resize' | 'terrain' | 'projectiontransition' | 'sourcedata' | 'data' | 'dataloading' | 'styledata' | 'style.load' | 'render' | 'webglcontextlost' | 'webglcontextrestored',
+  off(type: 'move' | 'resize' | 'terrain' | 'projectiontransition' | 'sourcedata' | 'data' | 'dataloading' | 'styledata' | 'style.load' | 'render',
     listener: (event: { readonly sourceId?: string }) => void): unknown;
   prepareFeatures?(requirements: MapFeatureRequirements, options?: MapFeaturePreparationOptions): Promise<void>;
 }

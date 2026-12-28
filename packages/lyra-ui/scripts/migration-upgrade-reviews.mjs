@@ -41,7 +41,7 @@ const behaviorNotes = [
   [PACKAGE, 'createScopedRegistry', 'A missing inner element is named once with console.error instead of throwing. Tests that wait for the exception must look for that message.', /\bcreateScopedRegistry\b/g],
   ['@aceshooting/lyra-live', 'server', 'GET /history/:id/export answers 404 for an unknown conversation, also without identify. A handler that stores conversations needs identify or sharedHistory.', importOf('lyra-live/server[^\'"`]*')],
   ['@aceshooting/lyra-map', 'styles', 'TileJSON and styles are checked: tile addresses, 64 levels, 50,000 TileJSON nodes and 100,000 style values. A larger or unusual source fails.', importOf('lyra-map[^\'"`]*')],
-  ['@aceshooting/lyra-3d', 'graph-gl2', 'Wheel zoom needs wheelZoom. The entry exports only the engine functions and the GraphGl2* types.', importOf('lyra-3d/graph-gl2')],
+  ['@aceshooting/lyra-3d', 'graph-gl2', 'Wheel zoom needs wheelZoom. The entry exports only the engine functions and the GraphGl2* types. options takes only seed, labels needs one string per node, and nodeMeshes throws: use lyra-3d/graph for force layout and meshes. Curves bend four times as far.', importOf('lyra-3d/graph-gl2')],
   ['@aceshooting/lyra-cdn', 'start', 'start() loads the texts for the language of the page. Set lang="en" on <html> to keep English.', /lyra-ui\.loader\.js/g],
 ].map(([tag, member, message, sign = null]) => ({ tag, member, message, sign }));
 

@@ -30,4 +30,3 @@ Events:
 TypeScript:
 
 - These can be set to `null`: `name` of `lr-checkbox-group`, and `value` of `lr-graph-query-builder`, `lr-locale-picker`, `lr-rating`, `lr-rubric-form` and `lr-token-input`.
-- `appearance` of `lr-callout` has the type of what it returns: `undefined` while it is unset.

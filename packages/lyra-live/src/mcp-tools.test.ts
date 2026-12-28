@@ -156,7 +156,7 @@ test('mcpTools integrates requiresApproval predicates end-to-end with runAgentTu
     signal: new AbortController().signal,
     onEvent: () => undefined,
     approveTool: async (req) => {
-      prompted.push(`${req.name}:${String(req.args['dryRun'])}`);
+      prompted.push(`${req.name}:${String((req.args as { dryRun?: boolean }).dryRun)}`);
       return false;
     },
   });
@@ -514,4 +514,12 @@ test('mcpTools extended validator enforces union types, const, anyOf, oneOf, bou
   const subsetRoot = strictSubset.validate!(new Map());
   assert.equal(subsetRoot.ok, false);
   assert.match(subsetRoot.ok ? '' : subsetRoot.message, /^invalid input: /u);
+});
+
+test('object constants match whatever order their members come in', async () => {
+  const { client } = fakeMcpClient([{ name: 'pick', inputSchema: { type: 'object', properties: { pair: { const: { a: 1, b: [{ c: 2, d: 3 }, 4] } }, one: { enum: [{ x: 1, y: 2 }] } } } }], () => ({ content: [] }));
+  const [pick] = await mcpTools(client);
+  const ok = (input: unknown): boolean => pick!.validate!(input).ok;
+  assert.deepEqual([ok({ pair: { b: [{ d: 3, c: 2 }, 4], a: 1 } }), ok({ one: { y: 2, x: 1 } })], [true, true]);
+  for (const pair of [{ a: 1 }, { a: 1, b: [4, { c: 2, d: 3 }] }, { a: 1, b: [{ c: 2, d: 3 }, 4], e: 5 }, { a: 1, z: 2 }, null, [1]]) assert.equal(ok({ pair }), false, JSON.stringify(pair));
 });

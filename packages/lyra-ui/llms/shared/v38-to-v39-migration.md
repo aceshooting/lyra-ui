@@ -43,7 +43,11 @@ properties and removed types and modules, including ones this guide leaves out. 
   where you query `lr-tree-item` or print. Each such change to a component you use also gets one `note` line.
   Check observers, print styles and test helpers that find rows in other ways.
 - **It only reports `<wa-dialog>`, `<wa-drawer>` and `<wa-lightbox>`** when you come from Web Awesome. Rename them by
-  hand together with their `wa-hide` guards, which belong on `lr-close-request`.
+  hand together with their `wa-hide` guards, which belong on `lr-close-request`. A listener that read
+  `event.detail.source` finds only `reason` in `lr-hide`.
+- **It now also only reports `<wa-tag-input>`, `<wa-video-playlist>`, `<wa-mutation-observer>` and
+  `<sl-mutation-observer>`.** Their arrays are frozen, or their event can report an empty selection. Each report
+  says what to check before you rename the tag.
 - **It does not add `without-images="false"`** to `lr-agent-workspace`, whose built-in messages no longer load
   images. Add it only if you trust the messages.
 
@@ -444,7 +448,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
 - **TypeScript.** A sub-schema of `JsonSchemaNode` can be a boolean, and `min` and `max` of `lr-native-time-input`
   accept only strings. `label` and `hint` of `lr-file-input` accept only strings. An unset `label` now reads `''` instead
-  of `undefined`. Removing either attribute restores `''`.
+  of `undefined`. Removing either attribute restores `''`. `appearance` of `lr-callout` reads `undefined` while it
+  is unset, now also in its type: add a default or a check where you read it.
 - **`lr-style-panel`** in an iframe or popup styles only that document and saves nothing.
 
 ## Companion packages
@@ -454,7 +459,10 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`@aceshooting/lyra-3d`**: install `three` (`>=0.188.0 <1`) yourself unless you use only `graph-gl2`,
   `graph-layout` or `xr`. In `graph-gl2` the wheel zooms only with a `wheelZoom` callback, `setPins()` replaces
   the `pinned` field, the fields for edge labels and particles are gone (they never drew anything), and only the
-  engine functions and `GraphGl2*` types are exported. A panorama camera must be a plain object. If your bundler
+  engine functions and `GraphGl2*` types are exported. Remove every entry of `options` except `seed`. `labels` needs
+  one string per node (`''` for none) and at most 4,194,304 UTF-16 code units in total; each label shows its first 256.
+  `nodeMeshes` is refused. For force layout or custom meshes use `@aceshooting/lyra-3d/graph`. Curved edges now bend
+  as documented, four times as far as before; divide `edgeCurvatures` by 4 to keep a similar bow. A panorama camera must be a plain object. If your bundler
   stops at the missing `three` although you do not use it, mark it as external.
 
   ```ts
@@ -462,6 +470,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   createGraphGl2Engine({ wheelZoom: () => true });      // after
   ```
 
+- **`@aceshooting/lyra-flags`**: `lr-flag` works with version 3 and 4. In 4 the flag tables are typed as readonly, and a
+  lookup can be `undefined`. Copy a table before you edit it, and use `flagUrl()` where a code has no asset of its own.
 - **`@aceshooting/lyra-live`**: update both markup and property assignments on `<lr-live-chat>`. The old names do nothing.
 
   | Before | After |
@@ -483,6 +493,28 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   `authorize` only with `historyAppend: 'public'`. A connector `baseUrl` holds only the origin and path. Use the final
   address because redirects are refused. On Node, `GET /history/:id/export` answers 404 for an unknown conversation
   even without `identify`. Previously the starter store returned 200 with an empty list in that case.
+
+  The `args` of an approval (`requiresApproval`, `approveTool` and the `approval-request` event) can be any JSON
+  value: they are what the tool runs with, where a string, a list or `null` was `{}` before. Check for an object
+  before you read a field, and ask for everything else. The `code` of an `error` event can be one of your own
+  backend, so look it up with a fallback.
+
+  ```ts
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+  requiresApproval: args => Number(args['amount']) > 100                      // before
+  requiresApproval: args => !isRecord(args) || !(Number(args['amount']) <= 100) // after
+
+  LIVE_ERROR_KEYS[event.code]                                                 // before
+  Object.hasOwn(LIVE_ERROR_KEYS, event.code)                                  // after
+    ? LIVE_ERROR_KEYS[event.code as LiveErrorCode] : 'liveErrorFailed'
+  ```
+
+  `parseSse()` accepts at most 16 MiB per event, whatever `maxEventBytes` says, and counts comments, blank lines and
+  events without data between two events against the same limit: send a larger payload as several events. Every
+  request of `httpConversationStore()` ends after 30 seconds, `read` and `export` included. For long conversations
+  over slow connections, pass `{ timeoutMs: 120_000 }`.
 
   `lr-live-save` and the downloaded file now carry the complete dashboard even when the canvas displays only part
   of it. To get the displayed view, use `element.liveView?.exportDisplayedView()`. `liveView` is null while the

@@ -349,21 +349,12 @@ test('lastRowWarnings recognizes complementary equals/notEquals and ordered nume
     panel('pos', 2, when('/delta', 'gt', 0)),
     panel('side', 1),
   ), []);
-  assert.deepEqual(warningsOf(
-    panel('low', 2, when('/n', 'lte', 5)),
-    panel('high', 2, when('/n', 'gte', 6)),
-    panel('side', 1),
-  ), []);
-  assert.deepEqual(warningsOf(
-    panel('low', 2, when('/n', 'lte', 5)),
-    panel('exact', 2, when('/n', 'equals', 10)),
-    panel('side', 1),
-  ), []);
-  assert.deepEqual(warningsOf(
-    panel('exact', 2, when('/n', 'equals', 3)),
-    panel('high', 2, when('/n', 'gte', 5)),
-    panel('side', 1),
-  ), []);
+  // Comparisons that leave a gap have a state in which none of them holds.
+  for (const [low, high] of [[['lt', 0], ['gt', 0]], [['lte', 5], ['gte', 6]], [['lte', 5], ['equals', 10]], [['equals', 3], ['gte', 5]]] as [string, number][][]) {
+    const [warning, ...others] = warningsOf(panel('low', 2, when('/n', ...low!)), panel('high', 2, when('/n', ...high!)), panel('side', 1));
+    assert.match(warning?.message ?? '', /fills 1 of 3 desktop columns when no condition on \/n holds/u, `${low} ${high}`);
+    assert.deepEqual([warning?.nodeId, others], ['side', []]);
+  }
 
   // Disjoint `in` sets and `in` vs `equals`.
   assert.deepEqual(warningsOf(

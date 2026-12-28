@@ -3,15 +3,14 @@
  * events as NDJSON; `POST {base}/tools` runs one host tool directly, without a model. Both run
  * after the router's origin, authorize and identify gates.
  */
-import { validateSchema } from '@aceshooting/lyra-gen/schema.js';
-import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
 import type { LiveOwner } from './history.js';
 import { parseChatRequest, type ChatRequest } from './server-chat-request.js';
 import { checkRateLimit, failure, isRecord, json, ndjsonResponse, ownerScope, readJsonBody, Refusal } from './server-http.js';
 import type { HandlerSettings, LiveChatRequestBody, LiveTurnOptions } from './server-options.js';
 import { turnStream } from './server-turn.js';
 import { askHook, orAborted } from './time-limit.js';
-import { admitForApproval, admitToolInput, fitToolOutput, runAdmittedTool, toolRequiresApproval, type LiveTool } from './tools.js';
+import { admitForApproval, admitToolInput, fitToolOutput, runAdmittedTool, toolRequiresApproval } from './tools.js';
+import type { JsonValue } from './types.js';
 import { utf8Bytes } from './utf8.js';
 
 const MAX_HOST_CONTEXT_BYTES = 2048;
@@ -84,20 +83,10 @@ export async function chatRoute(settings: HandlerSettings, request: Request, own
   }
 }
 
-/** Validate a tool's input the way `runTool` does, so a schema failure is a 400 instead of a tool result. A check that throws is left to `runTool`, which reports it. */
-function admits(tool: LiveTool, input: unknown): boolean {
-  if (!tool.validate) return validateSchema(input, tool.inputSchema as LyraGenSchema).ok;
-  try {
-    return tool.validate(input).ok;
-  } catch {
-    return true;
-  }
-}
-
 /**
  * `POST {base}/tools` with `{ name, input }`: runs one configured host tool (never a dashboard tool,
  * never a model call). Answers `{ output }`, or `{ output, isError: true }` when the tool ran and
- * failed; an unknown tool is 404 and input failing the tool's schema is 400.
+ * failed, a throwing `validate` included; an unknown tool is 404 and input its check refuses is 400.
  */
 export async function toolsRoute(settings: HandlerSettings, request: Request, owner: LiveOwner | undefined): Promise<Response> {
   const limit = await checkRateLimit(settings, request, 'tool');
@@ -114,15 +103,15 @@ async function runDirect(settings: HandlerSettings, request: Request, owner: Liv
   if (!isRecord(body) || typeof body['name'] !== 'string' || !Object.hasOwn(body, 'input')) return failure(400, 'request');
   const tool = settings.tools.get(body['name']);
   if (!tool) return failure(404, 'request');
-  if (!admits(tool, body['input'])) return failure(400, 'request');
   const onError = (error: unknown) => settings.options.onToolError?.(error, tool.name);
   const admitted = (tool.requiresApproval === undefined ? admitToolInput : admitForApproval)(tool, body['input'], onError);
   if ('refused' in admitted) {
+    if (!admitted.failed) return failure(400, 'request');
     const refused = fitToolOutput(admitted.refused, settings.limits.maxToolOutputBytes, onError);
     return json({ output: refused.output, isError: true });
   }
   if ('shown' in admitted) {
-    const args = isRecord(admitted.shown) ? admitted.shown : {};
+    const args = admitted.shown as JsonValue;
     if (toolRequiresApproval(tool, args)) {
       const approveHook = settings.options.approveTool;
       if (!approveHook || request.signal.aborted) return failure(403, 'forbidden');

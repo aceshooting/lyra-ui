@@ -563,7 +563,7 @@ assert.doesNotMatch(
   'phone-input documentation examples must not become runtime peer reachability',
 );
 const flagsSourceRange = packageMetadata.peerDependencies['@aceshooting/lyra-flags'];
-const flagsPublishedRange = flagsSourceRange.replace(/^workspace:/u, '');
+const flagsPublishedRange = flagsSourceRange.replace(/^workspace:/u, '').replaceAll('|', '\\|');
 const flagsPeerRow = focusedPeersReference
   .split('\n')
   .find((line) => line.startsWith('| `@aceshooting/lyra-flags` |'));
@@ -571,7 +571,7 @@ assert.ok(
   flagsPeerRow?.includes(`| \`${flagsPublishedRange}\` |`),
   'generated install guidance must publish the npm-resolvable flags range',
 );
-const flagsNeededBy = flagsPeerRow?.split('|')[3]?.trim() ?? '';
+const flagsNeededBy = flagsPeerRow?.split(/(?<!\\)\|/u)[3]?.trim() ?? '';
 assert.match(
   flagsNeededBy,
   /^opt-in `lr-flag` entries `\.\/components\/media\/flag\/flag-peer-bulk-compact\.js`, `\.\/components\/media\/flag\/flag-peer-bulk-standard\.js`, `\.\/components\/media\/flag\/flag-peer-bulk\.js`, `\.\/components\/media\/flag\/flag-peer\.js`$/u,
@@ -953,6 +953,19 @@ for (const [label, upstream] of [
 assert.match(
   migration,
   /\| `<sl-resize-observer>` \| `<lr-resize-observer>` \| `warning-required` \| Manual: Lyra freezes the entries array into an immutable snapshot at dispatch time; migrated code that mutates the array in place must create its own copy\. \|/,
+);
+for (const [tag, target, effect] of [
+  ['wa-mutation-observer', 'lr-mutation-observer', 'Lyra freezes the mutationList array'],
+  ['sl-mutation-observer', 'lr-mutation-observer', 'Lyra freezes the mutationList array'],
+  ['wa-tag-input', 'lr-token-input', 'value reads back a frozen readonly list'],
+  ['wa-video-playlist', 'lr-video-playlist', 'lr-video-change also reports that no video is selected'],
+]) {
+  assert.ok(migration.includes(`| \`<${tag}>\` | \`<${target}>\` | \`warning-required\` | Manual: ${effect}`), tag);
+}
+assert.match(
+  migration,
+  /\| `<wa-popover>`[^\n]*Automatic:[^\n]*belongs on virtualElement/u,
+  'the notes of an automatic mapping reach the guide',
 );
 assert.match(
   migration,

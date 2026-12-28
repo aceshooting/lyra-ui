@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { sourceEventMapReferences } from './check-event-contracts.mjs';
 import { compareCodeUnits } from './lib/compare-code-units.mjs';
+import { rejectedFrameworkWrites, setterWriteTypes } from './lib/setter-write-types.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const manifestFile = path.join(packageDir, 'custom-elements.json');
@@ -280,10 +281,10 @@ function collectElements(manifest, eventMapReferences) {
       const aliases = [];
       for (const attribute of declaration.attributes ?? []) {
         if (typeof attribute.name !== 'string') continue;
+        // Frameworks set the property of that name, also where the attribute feeds another one:
+        // `value` is the live value, although the attribute feeds `defaultValue`.
+        if (propertySet.has(attribute.name)) continue;
         const fieldName = attribute.fieldName;
-        if (typeof fieldName === 'string' && attribute.name === fieldName && propertySet.has(fieldName)) {
-          continue;
-        }
         aliases.push({
           name: attribute.name,
           fieldName:
@@ -383,7 +384,15 @@ function imports(elements) {
       for (const symbol of referencedTypeSymbols(alias.typeText)) classSymbols.add(symbol);
     }
     for (const override of element.propertyOverrides) {
-      for (const symbol of referencedTypeSymbols(override.writeType)) classSymbols.add(symbol);
+      if (!override.imports) {
+        for (const symbol of referencedTypeSymbols(override.writeType)) classSymbols.add(symbol);
+        continue;
+      }
+      for (const { name, specifier } of override.imports) {
+        const symbols = symbolsBySpecifier.get(specifier) ?? new Set();
+        symbols.add(name);
+        symbolsBySpecifier.set(specifier, symbols);
+      }
     }
   }
   return [
@@ -400,11 +409,12 @@ function imports(elements) {
 function aliasType(element, indent) {
   if (element.aliases.length === 0) return '{}';
   const memberIndent = `${indent}  `;
+  const writeTypes = new Map(element.propertyOverrides.map(({ name, writeType }) => [name, writeType]));
   return [
     '{',
     ...element.aliases.map(({ name, fieldName, typeText }) =>
       fieldName
-        ? `${memberIndent}${quoted(name)}?: ${element.className}[${quoted(fieldName)}];`
+        ? `${memberIndent}${quoted(name)}?: ${writeTypes.get(fieldName) ?? `${element.className}[${quoted(fieldName)}]`};`
         : typeText
           ? `${memberIndent}${quoted(name)}?: LyraAttributeValue<${typeText}>;`
           : `${memberIndent}${quoted(name)}?: LyraUnknownAttributeValue;`,
@@ -700,8 +710,25 @@ declare global {
 `;
 }
 
-export function generateFrameworkTypes(manifest, { eventMapReferences = new Map() } = {}) {
+/** Adds a write type for each accessor whose manifest entry does not carry one. */
+function addSetterWriteTypes(elements, writeTypes) {
+  for (const element of elements) {
+    for (const [name, { types, imports: typeImports, coversRead }] of writeTypes.get(element.tagName) ?? []) {
+      if (element.propertyOverrides.some((override) => override.name === name)) continue;
+      element.propertyOverrides.push({
+        name,
+        writeType: [...(coversRead ? [] : [`${element.className}[${quoted(name)}]`]), ...types].join(' | '),
+        imports: typeImports,
+      });
+    }
+    element.propertyOverrides.sort((a, b) => compareCodeUnits(a.name, b.name));
+  }
+}
+
+/** `writeTypesFor` receives the elements and returns what `setterWriteTypes()` returns. */
+export function generateFrameworkTypes(manifest, { eventMapReferences = new Map(), writeTypesFor } = {}) {
   const elements = collectElements(manifest, eventMapReferences);
+  if (writeTypesFor) addSetterWriteTypes(elements, writeTypesFor(elements));
   if (elements.length === 0) {
     throw new Error('Custom Elements Manifest contains no custom-element declarations');
   }
@@ -713,15 +740,31 @@ export function generateFrameworkTypes(manifest, { eventMapReferences = new Map(
   ]);
 }
 
+const readManifest = () => expandManifestInheritance(JSON.parse(readFileSync(manifestFile, 'utf8')));
+
+/** Properties whose setter accepts a value that the committed framework declarations reject. */
+export function rejectedWrites() {
+  const elements = collectElements({
+    modules: readManifest().modules.map((module) => ({
+      ...module,
+      declarations: (module.declarations ?? []).map((declaration) => ({ ...declaration, events: [] })),
+    })),
+  }, new Map());
+  return rejectedFrameworkWrites(elements, packageDir);
+}
+
 export function generate({ write = true } = {}) {
-  const manifest = expandManifestInheritance(JSON.parse(readFileSync(manifestFile, 'utf8')));
+  const manifest = readManifest();
   const sharedClasses = sharedClassNames(manifest);
   const sharedOwners = { modules: manifest.modules.map((module) => ({
     ...module,
     declarations: (module.declarations ?? []).filter((declaration) => sharedClasses.has(declaration.superclass?.name)),
   })) };
   const eventMapReferences = sourceEventMapReferences(sharedOwners);
-  const output = generateFrameworkTypes(manifest, { eventMapReferences });
+  const output = generateFrameworkTypes(manifest, {
+    eventMapReferences,
+    writeTypesFor: (elements) => setterWriteTypes(elements, packageDir),
+  });
   if (write) {
     for (const [relative, text] of output) {
       writeFileSync(path.join(packageDir, relative), text);

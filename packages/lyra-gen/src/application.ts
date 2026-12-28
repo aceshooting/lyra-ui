@@ -120,13 +120,12 @@ export class DashboardApplication {
     // Leaving is confirmed before anything is revoked, so a "stay" answer keeps the screen and route intact.
     if (this.#options.beforeLeave && !await this.#options.beforeLeave()) return stale() ? 'superseded' : 'cancelled';
     if (stale()) return 'superseded';
-    this.revoke();
-    const next = ++this.#ticket;
-    const restore = (): void => { if (!this.#superseded(next) && !this.#route) this.#route = route; };
+    // One ticket for the whole refresh: a navigation that a cleanup hook or `onChange` starts is newer and wins.
+    this.#route = undefined;
     try {
-      return await this.#navigate(route, next, true);
+      return await this.#navigate(route, ticket, true);
     } catch (error) {
-      restore();
+      if (!this.#superseded(ticket) && !this.#route) this.#route = route;
       throw error;
     }
   }

@@ -410,7 +410,7 @@ template child per keyed item of a live-data, query or state array (`itemReads` 
 Interop and tooling: `@aceshooting/lyra-gen/adapters/json-patch.js` translates RFC 6902 operations to
 and from revision patches; `@aceshooting/lyra-gen/adapters/ag-ui.js` reduces AG-UI state snapshots and
 deltas into validated views, and only a snapshot or a delta that writes `bindingState` replaces the reader's
-edits; `bridge.resolveData(chunk)` reconciles AI SDK data parts by name and id.
+edits (assign the reducer's `bindingState` as it is, not a copy); `bridge.resolveData(chunk)` reconciles AI SDK data parts by name and id.
 `createModelContext(view, state, { catalog, private })` (`model-context.js`) returns a bounded,
 deterministic summary of what the user sees and edited for the next model turn, never emitting private
 or sensitive-field values. `parseModelContext(input, { view, catalog, private, maxBytes })` validates that object on the server when it arrives from an untrusted client (bounded plain JSON, known members, well-formed ids and pointers, the view's surface, revision and nodes, private and sensitive state removed) and returns a rebuilt copy or `model-context.*` diagnostics; `toPromptText()` writes ids, types and edited paths bare only when plain and otherwise as escaped JSON strings, and never emits `<`, `>` or `&` raw inside a value. Both `createModelContext()` and `exportViewData()` also take an `lr-gen-view` element alone

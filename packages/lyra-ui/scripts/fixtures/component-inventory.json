@@ -133783,13 +133783,13 @@
           "upstream": "shoelace",
           "tag": "sl-mutation-observer",
           "tier": "free",
-          "classification": "rewritten"
+          "classification": "warning-required"
         },
         {
           "upstream": "webawesome",
           "tag": "wa-mutation-observer",
           "tier": "free",
-          "classification": "rewritten"
+          "classification": "warning-required"
         }
       ],
       "surface": {
@@ -173963,7 +173963,7 @@
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": "{}"
           },
           {
             "name": "disabled",
@@ -212540,7 +212540,7 @@
           "upstream": "webawesome",
           "tag": "wa-tag-input",
           "tier": "free",
-          "classification": "rewritten"
+          "classification": "warning-required"
         }
       ],
       "surface": {
@@ -212852,7 +212852,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": "[]"
           },
           {
             "name": "with-clear",
@@ -212974,7 +212974,7 @@
             "reflects": true,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": "[]"
           },
           {
             "name": "delimiter",
@@ -220532,7 +220532,7 @@
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": "[]"
           },
           {
             "name": "without-counts",
@@ -220607,7 +220607,7 @@
             "reflects": true,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": "[]"
           },
           {
             "name": "disabled",
@@ -227563,7 +227563,7 @@
           "upstream": "webawesome",
           "tag": "wa-video-playlist",
           "tier": "pro",
-          "classification": "rewritten"
+          "classification": "warning-required"
         }
       ],
       "surface": {
@@ -290139,8 +290139,8 @@
       "upstreamTag": "sl-mutation-observer",
       "upstreamTier": "free",
       "targetTag": "lr-mutation-observer",
-      "classification": "rewritten",
-      "rationale": "All reviewed differences are covered by deterministic member rewrites.",
+      "classification": "warning-required",
+      "rationale": "Lyra freezes the mutationList array into an immutable snapshot at dispatch time; migrated code that mutates the array in place must create its own copy.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -290164,7 +290164,9 @@
           },
           "rationale": "sl-mutation-observer and lr-mutation-observer share the reviewed behavior profile: A transparent wrapper that preserves the semantics and focus behavior of authored descendants."
         },
-        "behaviorReviewFlags": []
+        "behaviorReviewFlags": [
+          "warning-required-mapping"
+        ]
       },
       "rewrites": {
         "attributes": [],
@@ -290182,14 +290184,7 @@
         "defaults": []
       },
       "normalizations": {
-        "typeEquivalences": [
-          {
-            "memberKind": "event",
-            "member": "sl-mutation",
-            "upstream": "{ mutationList: MutationRecord[] }",
-            "target": "CustomEvent< Readonly<{ records: readonly MutationRecord[]; mutationList: readonly MutationRecord[]; }> >"
-          }
-        ],
+        "typeEquivalences": [],
         "structuralTypeAliases": [],
         "methodParameterTypeEquivalences": [],
         "defaultEquivalences": [],
@@ -290203,7 +290198,15 @@
         "cssDefaultEquivalences": [],
         "deprecationEquivalences": []
       },
-      "drift": []
+      "drift": [
+        {
+          "code": "event-type-mismatch",
+          "section": "events",
+          "member": "sl-mutation",
+          "expected": "{ mutationList: MutationRecord[] }",
+          "actual": "CustomEvent< Readonly<{ records: readonly MutationRecord[]; mutationList: readonly MutationRecord[]; }> >"
+        }
+      ]
     },
     {
       "upstream": "shoelace",
@@ -290342,6 +290345,24 @@
             "member": "sync",
             "upstream": "'width' | 'height' | 'both'",
             "target": "PlaceSync | null"
+          },
+          {
+            "memberKind": "property",
+            "member": "autoSizeBoundary",
+            "upstream": "Element | Element[]",
+            "target": "PlaceBoundary | null"
+          },
+          {
+            "memberKind": "property",
+            "member": "flipBoundary",
+            "upstream": "Element | Element[]",
+            "target": "PlaceBoundary | null"
+          },
+          {
+            "memberKind": "property",
+            "member": "shiftBoundary",
+            "upstream": "Element | Element[]",
+            "target": "PlaceBoundary | null"
           },
           {
             "memberKind": "attribute",
@@ -291143,6 +291164,12 @@
       "normalizations": {
         "typeEquivalences": [
           {
+            "memberKind": "property",
+            "member": "getSymbol",
+            "upstream": "(value: number) => string",
+            "target": "LyraRatingSymbolRenderer | undefined"
+          },
+          {
             "memberKind": "event",
             "member": "sl-hover",
             "upstream": "{ phase: 'start' | 'move' | 'end', value: number }",
@@ -291431,6 +291458,12 @@
             "member": "placement",
             "upstream": "'top' | 'bottom'",
             "target": "Placement"
+          },
+          {
+            "memberKind": "property",
+            "member": "getTag",
+            "upstream": "(option: SlOption, index: number) => TemplateResult | string | HTMLElement",
+            "target": "LyraSelectTagRenderer | undefined"
           }
         ],
         "structuralTypeAliases": [],
@@ -296866,7 +296899,7 @@
       "upstreamTier": "free",
       "targetTag": "lr-dialog",
       "classification": "warning-required",
-      "rationale": "Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request.",
+      "rationale": "Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request. The detail of lr-hide has reason and no source, so a listener that reads event.detail.source gets undefined; use reason to tell what closed it.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -296927,14 +296960,7 @@
         "defaults": []
       },
       "normalizations": {
-        "typeEquivalences": [
-          {
-            "memberKind": "event",
-            "member": "wa-hide",
-            "upstream": "{ source: Element }",
-            "target": "CustomEvent<LyraDialogHideDetail>"
-          }
-        ],
+        "typeEquivalences": [],
         "structuralTypeAliases": [],
         "methodParameterTypeEquivalences": [],
         "defaultEquivalences": [],
@@ -297010,6 +297036,13 @@
           "member": "wa-hide",
           "expected": "always",
           "actual": "never"
+        },
+        {
+          "code": "event-type-mismatch",
+          "section": "events",
+          "member": "wa-hide",
+          "expected": "{ source: Element }",
+          "actual": "CustomEvent<LyraDialogHideDetail>"
         }
       ]
     },
@@ -297332,7 +297365,7 @@
       "upstreamTier": "free",
       "targetTag": "lr-drawer",
       "classification": "warning-required",
-      "rationale": "Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request.",
+      "rationale": "Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request. The detail of lr-hide has reason and no source, so a listener that reads event.detail.source gets undefined; use reason to tell what closed it.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -297399,12 +297432,6 @@
             "member": "placement",
             "upstream": "'top' | 'end' | 'bottom' | 'start'",
             "target": "LyraDrawerPlacement"
-          },
-          {
-            "memberKind": "event",
-            "member": "wa-hide",
-            "upstream": "{ source: Element }",
-            "target": "CustomEvent<LyraDialogHideDetail>"
           }
         ],
         "structuralTypeAliases": [],
@@ -297476,6 +297503,13 @@
           "member": "wa-hide",
           "expected": "always",
           "actual": "never"
+        },
+        {
+          "code": "event-type-mismatch",
+          "section": "events",
+          "member": "wa-hide",
+          "expected": "{ source: Element }",
+          "actual": "CustomEvent<LyraDialogHideDetail>"
         }
       ]
     },
@@ -298897,7 +298931,7 @@
       "upstreamTier": "free",
       "targetTag": "lr-lightbox",
       "classification": "warning-required",
-      "rationale": "Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request.",
+      "rationale": "Lyra fires lr-hide as a non-cancelable post-accept notification and routes dismissal vetoes through the single cancelable lr-close-request event instead; migrated wa-hide listeners that call preventDefault() must move their veto to lr-close-request. The detail of lr-hide has reason and no source, so a listener that reads event.detail.source gets undefined; use reason to tell what closed it.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -298962,12 +298996,6 @@
       },
       "normalizations": {
         "typeEquivalences": [
-          {
-            "memberKind": "event",
-            "member": "wa-hide",
-            "upstream": "{ source: Element }",
-            "target": "CustomEvent<LyraLightboxHideDetail>"
-          },
           {
             "memberKind": "event",
             "member": "wa-item-change",
@@ -299073,6 +299101,13 @@
           "member": "wa-hide",
           "expected": "always",
           "actual": "never"
+        },
+        {
+          "code": "event-type-mismatch",
+          "section": "events",
+          "member": "wa-hide",
+          "expected": "{ source: Element }",
+          "actual": "CustomEvent<LyraLightboxHideDetail>"
         }
       ]
     },
@@ -299433,8 +299468,8 @@
       "upstreamTag": "wa-mutation-observer",
       "upstreamTier": "free",
       "targetTag": "lr-mutation-observer",
-      "classification": "rewritten",
-      "rationale": "All reviewed differences are covered by deterministic member rewrites.",
+      "classification": "warning-required",
+      "rationale": "Lyra freezes the mutationList array into an immutable snapshot at dispatch time; migrated code that mutates the array in place must create its own copy.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -299458,7 +299493,9 @@
           },
           "rationale": "wa-mutation-observer and lr-mutation-observer share the reviewed behavior profile: A transparent wrapper that preserves the semantics and focus behavior of authored descendants."
         },
-        "behaviorReviewFlags": []
+        "behaviorReviewFlags": [
+          "warning-required-mapping"
+        ]
       },
       "rewrites": {
         "attributes": [],
@@ -299476,14 +299513,7 @@
         "defaults": []
       },
       "normalizations": {
-        "typeEquivalences": [
-          {
-            "memberKind": "event",
-            "member": "wa-mutation",
-            "upstream": "{ mutationList: MutationRecord[] }",
-            "target": "CustomEvent< Readonly<{ records: readonly MutationRecord[]; mutationList: readonly MutationRecord[]; }> >"
-          }
-        ],
+        "typeEquivalences": [],
         "structuralTypeAliases": [],
         "methodParameterTypeEquivalences": [],
         "defaultEquivalences": [],
@@ -299497,7 +299527,15 @@
         "cssDefaultEquivalences": [],
         "deprecationEquivalences": []
       },
-      "drift": []
+      "drift": [
+        {
+          "code": "event-type-mismatch",
+          "section": "events",
+          "member": "wa-mutation",
+          "expected": "{ mutationList: MutationRecord[] }",
+          "actual": "CustomEvent< Readonly<{ records: readonly MutationRecord[]; mutationList: readonly MutationRecord[]; }> >"
+        }
+      ]
     },
     {
       "upstream": "webawesome",
@@ -300664,6 +300702,7 @@
         },
         "behaviorReviewFlags": []
       },
+      "notes": "A virtual element assigned to anchor belongs on virtualElement; the codemod reports each write of anchor.",
       "rewrites": {
         "attributes": [],
         "properties": [],
@@ -300861,6 +300900,24 @@
             "member": "sync",
             "upstream": "'width' | 'height' | 'both'",
             "target": "PlaceSync | null"
+          },
+          {
+            "memberKind": "property",
+            "member": "autoSizeBoundary",
+            "upstream": "Element | Element[]",
+            "target": "PlaceBoundary | null"
+          },
+          {
+            "memberKind": "property",
+            "member": "flipBoundary",
+            "upstream": "Element | Element[]",
+            "target": "PlaceBoundary | null"
+          },
+          {
+            "memberKind": "property",
+            "member": "shiftBoundary",
+            "upstream": "Element | Element[]",
+            "target": "PlaceBoundary | null"
           },
           {
             "memberKind": "attribute",
@@ -301899,6 +301956,12 @@
             "member": "size",
             "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraRatingSize"
+          },
+          {
+            "memberKind": "property",
+            "member": "getSymbol",
+            "upstream": "(value: number, isSelected: boolean) => string",
+            "target": "LyraRatingSymbolRenderer | undefined"
           },
           {
             "memberKind": "event",
@@ -303979,8 +304042,8 @@
       "upstreamTag": "wa-tag-input",
       "upstreamTier": "free",
       "targetTag": "lr-token-input",
-      "classification": "rewritten",
-      "rationale": "All reviewed differences are covered by deterministic member rewrites.",
+      "classification": "warning-required",
+      "rationale": "value reads back a frozen readonly list, so an in-place change such as value.push() throws; migrated code must assign a new array instead. Every upstream write is accepted.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -304009,7 +304072,9 @@
           },
           "rationale": "lr-token-input retains the reviewed wa-tag-input behavior and adds keyboard:arrow-navigation, keyboard:escape-dismiss, keyboard:home-end-navigation, semantics:group."
         },
-        "behaviorReviewFlags": []
+        "behaviorReviewFlags": [
+          "warning-required-mapping"
+        ]
       },
       "rewrites": {
         "attributes": [],
@@ -304057,12 +304122,6 @@
             "memberKind": "attribute",
             "member": "value",
             "upstream": "string | null",
-            "target": "readonly string[]"
-          },
-          {
-            "memberKind": "property",
-            "member": "value",
-            "upstream": "string[]",
             "target": "readonly string[]"
           },
           {
@@ -304150,7 +304209,15 @@
           }
         ]
       },
-      "drift": []
+      "drift": [
+        {
+          "code": "type-mismatch",
+          "section": "properties",
+          "member": "value",
+          "expected": "string[]",
+          "actual": "readonly string[]"
+        }
+      ]
     },
     {
       "upstream": "webawesome",
@@ -305476,8 +305543,8 @@
       "upstreamTag": "wa-video-playlist",
       "upstreamTier": "pro",
       "targetTag": "lr-video-playlist",
-      "classification": "rewritten",
-      "rationale": "All reviewed differences are covered by deterministic member rewrites.",
+      "classification": "warning-required",
+      "rationale": "lr-video-change also reports that no video is selected, with currentIndex -1 and video null; migrated handlers must check video before they read its fields. The event detail is a frozen snapshot. Lyra adds without-auto-advance and repeat controls.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -305503,9 +305570,10 @@
           },
           "rationale": "wa-video-playlist and lr-video-playlist share the reviewed behavior profile: A named video playlist exposes the active item and keyboard selection."
         },
-        "behaviorReviewFlags": []
+        "behaviorReviewFlags": [
+          "warning-required-mapping"
+        ]
       },
-      "notes": "Lyra preserves the reviewed direct-child, first-active, navigation, control-forwarding, immutable event-snapshot, and ended auto-advance behavior. It adds without-auto-advance and repeat controls without removing or changing the mapped upstream surface.",
       "rewrites": {
         "attributes": [],
         "properties": [],
@@ -305533,12 +305601,6 @@
             "member": "controls",
             "upstream": "'none' | 'standard' | 'full'",
             "target": "LyraVideoControls"
-          },
-          {
-            "memberKind": "event",
-            "member": "wa-video-change",
-            "upstream": "CustomEvent<{ previousIndex: number; currentIndex: number; video: { title: string; poster: string; sources: unknown[]; tracks: unknown[] } }>",
-            "target": "CustomEvent<LyraEventDetailSnapshot<LyraVideoPlaylistChangeDetail>>"
           }
         ],
         "structuralTypeAliases": [],
@@ -305563,7 +305625,15 @@
           }
         ]
       },
-      "drift": []
+      "drift": [
+        {
+          "code": "event-type-mismatch",
+          "section": "events",
+          "member": "wa-video-change",
+          "expected": "CustomEvent<{ previousIndex: number; currentIndex: number; video: { title: string; poster: string; sources: unknown[]; tracks: unknown[] } }>",
+          "actual": "CustomEvent<LyraEventDetailSnapshot<LyraVideoPlaylistChangeDetail>>"
+        }
+      ]
     },
     {
       "upstream": "webawesome",

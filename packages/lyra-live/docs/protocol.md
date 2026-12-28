@@ -2,8 +2,8 @@
 
 `<lr-live-chat mode="server">` talks to its backend over a small HTTP + NDJSON protocol. The protocol,
 not the Node code, is the contract: `createLiveChatHandler` from `@aceshooting/lyra-live/server.js` is
-the reference implementation, and a backend in any language (Rust, Python, GreyCat, Cygnus or
-anything else that speaks HTTP) can serve the element by implementing this page.
+the reference implementation, and any backend that speaks HTTP can serve the element by implementing
+this page.
 
 The package ships the machine-readable parts next to this page:
 
@@ -88,7 +88,9 @@ request never consumes one of the caller's turns (the reference handler does).
   `models` has at most 200 entries: the reference servers send the first 200 of a longer list and keep
   `defaultModel` among them, so name the models to offer when a provider has more. Such a provider
   carries `modelsTruncated: true`; without it the list is complete. A model left out of the list
-  still answers when a request names it. `defaultModel` is one of the
+  still answers when a request names it. The whole answer has at most 1 MiB, which is what the element
+  reads: the reference servers shorten the model lists further when it would be larger, then the list of
+  providers, and keep the default ones. `defaultModel` is one of the
   provider's `models`. `tags` (optional, at most 8 codes matching
   `^[a-z][a-z0-9-]{0,31}$`) are short labels such as `fast`, `recommended` or `vision`; the element
   localizes the tags it knows and hides the others.

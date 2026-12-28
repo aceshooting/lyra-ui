@@ -2,4 +2,4 @@
 // Run `pnpm --filter @aceshooting/lyra-flags run generate` (scripts/generate-index.mjs) to
 // regenerate after adding/removing/renaming a file in flags/.
 
-export declare const FLAG_URLS: Record<string, string>;
+export declare const FLAG_URLS: Readonly<Partial<Record<string, string>>>;

@@ -35,6 +35,25 @@ test('prepared PLY preserves every admitted position scalar kind and partial opt
   }
 });
 
+test('PLY tuples with mixed types keep their values on both paths', async () => {
+  const properties = [['uchar', 'x'], ['float', 'y'], ['float', 'z'], ['char', 'nx'], ['short', 'ny'], ['float', 'nz'], ['uchar', 's'], ['uint', 't']];
+  const vertices = [[1, 2.5, 300, 0, -300, 0.5, 7, 4_000_000_001], [2, -1.25, 70000, 1, 0, 0, 0, 1]];
+  const expected = { position: [Float32Array, [1, 2.5, 300, 2, -1.25, 70000]], normal: [Float32Array, [0, -300, 0.5, 1, 0, 0]], uv: [Float64Array, [7, 4_000_000_001, 0, 1]] };
+  for (const variant of ['ascii', 'binary-le', 'binary-be']) {
+    const fixture = plyFixture({ variant, properties, vertices }), parsed = await parseModel(fixture.admission);
+    try {
+      const { value } = drainBounded(createPreparedPly(fixture.input, allocationServices().services), 7);
+      assert.deepEqual(Object.keys(parsed.object.geometry.attributes).sort(), Object.keys(expected).sort());
+      assert.deepEqual(parsed.bounds.max.toArray(), [2, 2.5, 70000]);
+      for (const [name, [type, values]] of Object.entries(expected)) {
+        for (const array of [parsed.object.geometry.getAttribute(name).array, value.geometries[0].attributes[name].array]) {
+          assert.equal(array.constructor, type, `${variant} ${name}`); assert.deepEqual([...array], values, `${variant} ${name}`);
+        }
+      }
+    } finally { parsed.dispose(); }
+  }
+});
+
 test('prepared PLY UV aliases prefer s/t and colors use the current materialization color configuration', async () => {
   const fixture = plyFixture({ properties: [['float', 'x'], ['float', 'y'], ['float', 'z'], ['short', 'u'], ['double', 'v'], ['double', 's'], ['float', 't'], ['uchar', 'red'], ['uchar', 'green'], ['uchar', 'blue']], vertices: [[0, 0, 0, 3, 4, 0.25, 0.5, 128, 64, 254]], newline: '\r\n' });
   const original = ColorManagement.enabled;

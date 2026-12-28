@@ -294,7 +294,8 @@ struct PendingCall {
 
 /// Accumulates streamed tool-call fragments. A fragment joins the call with the same `index`, else
 /// the same `id`; a keyless fragment with a name starts a new call and one without continues the
-/// last. A reused `index` that brings a different `id` starts a new call.
+/// last. A reused `index` that brings a different `id` starts a new call, and so does a named
+/// fragment with a new `index`, even when its `id` repeats.
 #[derive(Debug, Default)]
 struct CallAccumulator {
     calls: Vec<PendingCall>,
@@ -319,12 +320,12 @@ impl CallAccumulator {
             .get("id")
             .and_then(Json::as_str)
             .filter(|id| !id.is_empty());
-        let key = match (fragment.get("index"), id) {
-            (Some(Json::Number(index)), _) => Some(format!("i:{index}")),
-            (_, Some(id)) => Some(format!("id:{id}")),
+        let by_index = match fragment.get("index") {
+            Some(Json::Number(index)) => Some(format!("i:{index}")),
             _ => None,
         };
-        let mut slot = match &key {
+        let by_id = id.map(|id| format!("id:{id}"));
+        let mut slot = match by_index.as_ref().or(by_id.as_ref()) {
             None if name.is_empty() => self.calls.len().checked_sub(1),
             None => None,
             Some(key) => self.keys.get(key).copied(),
@@ -334,6 +335,9 @@ impl CallAccumulator {
             && self.calls[at].id != id
         {
             slot = None;
+        }
+        if let (None, Some(key), true) = (slot, &by_id, name.is_empty()) {
+            slot = self.keys.get(key).copied();
         }
         let at = match slot {
             Some(at) => at,
@@ -348,7 +352,7 @@ impl CallAccumulator {
                 self.calls.len() - 1
             }
         };
-        if let Some(key) = key {
+        for key in [by_index, by_id].into_iter().flatten() {
             self.keys.insert(key, at);
         }
         let call = &mut self.calls[at];

@@ -1,21 +1,18 @@
 // The lyra-live server: holds the provider keys, runs the agent loop and serves the lyra-live/1
-// protocol on http://127.0.0.1:8787/api/live. The page (npm run dev) reaches it through the Vite
-// proxy in vite.config.js. Configuration comes from .env (see .env.example) or the environment.
+// protocol on http://127.0.0.1:8787/api/live (address.mjs reads another address). The page (npm run
+// dev) reaches it through the Vite proxy in vite.config.js. Configuration comes from .env (see .env.example) or the environment.
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { liveDashboardCatalog } from '@aceshooting/lyra-gen/catalog.js';
 import { openDataTools } from '@aceshooting/lyra-live/open-data.js';
 import { createConnector } from '@aceshooting/lyra-live/providers.js';
 import { createLiveChatHandler, livePeerAddress, liveRequestHost, toNodeListener } from '@aceshooting/lyra-live/server.js';
+import { BASE_PATH, HOST, PORT, urlHost } from './address.mjs';
 import { jsonFileConversationStore } from './history-store.mjs';
 import { sampleTool } from './sample-tool.mjs';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 const env = name => (process.env[name] ?? '').trim();
-
-const BASE_PATH = '/api/live';
-const HOST = env('LYRA_LIVE_HOST') || '127.0.0.1';
-const PORT = Number(env('LYRA_LIVE_PORT') || 8787);
 
 // ---- Providers: one entry per configured key or local model server. ------------------------
 
@@ -94,5 +91,5 @@ const server = createServer(toNodeListener(handler));
 
 server.listen(PORT, HOST, () => {
   const { port } = server.address();
-  console.log(`lyra-live server on http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${port}${BASE_PATH} (providers: ${Object.keys(providers).join(', ')})`);
+  console.log(`lyra-live server on http://${urlHost(HOST)}:${port}${BASE_PATH} (providers: ${Object.keys(providers).join(', ')})`);
 });

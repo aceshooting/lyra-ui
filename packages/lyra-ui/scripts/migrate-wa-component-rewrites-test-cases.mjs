@@ -844,3 +844,22 @@ test('parts, custom properties and validation attributes in CSS template comment
     ['sl-input[data-user-invalid] { color: red; }', 'lr-input:state(user-invalid) { color: red; }'],
   ]) assert.equal(run(`const s = css\`${input}\`;`), `const s = css\`${expected}\`;`);
 });
+
+test('a write of anchor on wa-popover is reported, because a virtual element belongs on virtualElement', () => {
+  const checked = buildMigrationContract(checkedInventory, { compatibilityContext: checkedCompatibilityContext });
+  for (const [file, input, reports] of [
+    ['app.ts', 'html`<wa-popover .anchor=${point}></wa-popover>`;', 1],
+    ['app.vue', '<template><wa-popover :anchor="point"></wa-popover></template>', 1],
+    ['app.jsx', 'const view = <wa-popover anchor={point} />;', 1],
+    ['app.ts', "const popover = document.querySelector('wa-popover');\npopover.anchor = point;", 1],
+    ['app.ts', "const popover = document.querySelector('wa-popover');\nif (popover.anchor === point) open();", 0],
+    ['app.ts', "const popover = document.querySelector('wa-popover');\n// popover.anchor = point;", 0],
+    ['app.ts', 'html`<wa-popup .anchor=${point}></wa-popup><wa-popover for="open"></wa-popover>`;', 0],
+  ]) {
+    const result = migrateText(input, checked, { file });
+    const found = result.warnings.filter(({ target }) => target === 'virtualElement');
+    assert.equal(found.length, reports, input);
+    assert.ok(found.every(({ warningCode }) => warningCode === 'BEHAVIOR_REVIEW_REQUIRED'), input);
+    assert.match(result.content, /lr-popover/, input);
+  }
+});

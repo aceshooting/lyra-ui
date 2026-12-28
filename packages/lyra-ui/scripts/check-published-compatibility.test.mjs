@@ -121,6 +121,25 @@ test('published eligible cohort remains migratable after simulated 23 source rem
   const archive = decodeEvidence(await readFile(join(root, 'evidence.json.gz')));
   const input = role => JSON.parse(Buffer.from(archive.payloads[capture.inputs.find(entry => entry.origin === 'source' && entry.role === role).sha256], 'base64'));
   const metadata = input('metadata'); const original = input('inventory'); const ledger = input('renameLedger');
+  // The comparison of 22.0.0 skipped properties whose inferred attribute is suppressed. Today's comparison
+  // checks their types, so the published mappings get the type rules they lack; nothing else may differ.
+  const { compareMappedSurfaces } = await import('./component-inventory/surface-comparison.mjs');
+  const surfaceOf = (components, tag) => components.find(component => component.tag === tag)?.surface;
+  const typeOf = (surface, member) => surface.properties.find(property => property.name === member).type;
+  const added = [];
+  for (const { upstream, upstreamTag, targetTag, rewrites, normalizations, drift } of original.mappings) {
+    const source = surfaceOf(original.upstreams[upstream].components, upstreamTag); const target = surfaceOf(original.components, targetTag);
+    if (!source || !target) continue;
+    const known = new Set(drift.map(entry => JSON.stringify(entry)));
+    const findings = compareMappedSurfaces(source, target, { upstreamPrefix: upstream === 'webawesome' ? 'wa-' : 'sl-', rewrites, normalizations });
+    for (const { code, section, member } of findings.filter(entry => !known.has(JSON.stringify(entry)))) {
+      added.push([upstreamTag, code, section, member].join(' '));
+      normalizations.typeEquivalences.push({ memberKind: 'property', member, upstream: typeOf(source, member), target: typeOf(target, member) });
+    }
+  }
+  const boundaries = tag => ['autoSizeBoundary', 'flipBoundary', 'shiftBoundary'].map(member => `${tag} type-mismatch properties ${member}`);
+  assert.deepEqual(added.sort(), [...boundaries('sl-popup'), 'sl-rating type-mismatch properties getSymbol', 'sl-select type-mismatch properties getTag',
+    ...boundaries('wa-popup'), 'wa-rating type-mismatch properties getSymbol']);
   ledger.profiles.push(...emptyRenameLedger().profiles.filter(profile => ['lyra-v25', 'lyra-v26', 'lyra-v31', 'lyra-v32', 'lyra-v38'].includes(profile.origin)));
   const facts = (await checkPublishedCompatibility(directory)).captures.find(entry => entry.capture.sourceVersion === '22.0.0').facts;
   const candidate = structuredClone(original);

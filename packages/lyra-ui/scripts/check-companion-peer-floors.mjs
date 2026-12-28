@@ -13,6 +13,7 @@
 // - `--check` (default, part of contract-policy) fails when a floor does not export an imported
 //   subpath, unless the current workspace companion exports it and both the companion and lyra-ui
 //   have pending changesets. That deferred raise is applied by `pnpm release:prepare`.
+//   A floor may name the next major of a companion (`^3.0.0 || ^4.0.0`) while a changeset releases it.
 // - `--write` (run by `scripts/release-prepare.mjs` right after `changeset version`) raises each
 //   such floor to the freshly bumped companion version, then fails if anything still lacks the
 //   subpath. A raise that would change the major line is never guessed; it fails for review.
@@ -92,8 +93,8 @@ export function exportsSubpath(manifest, subpath) {
   });
 }
 
-/** Package names released by the pending changesets (frontmatter keys only). */
-export function pendingChangesetPackages(root) {
+/** Package names released by the pending changesets (frontmatter keys only), or only by those of one `level`. */
+export function pendingChangesetPackages(root, level) {
   const directory = path.join(root, '.changeset');
   const names = new Set();
   if (!existsSync(directory)) return names;
@@ -103,7 +104,7 @@ export function pendingChangesetPackages(root) {
     const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(text)?.[1] ?? '';
     for (const line of frontmatter.split(/\r?\n/u)) {
       const match = /^\s*(["']?)(@?[^"':\s]+)\1\s*:\s*(major|minor|patch)\s*$/u.exec(line);
-      if (match) names.add(match[2]);
+      if (match && (!level || match[3] === level)) names.add(match[2]);
     }
   }
   return names;
@@ -191,9 +192,11 @@ function taggedManifest(root, directory, version) {
  * Pure evaluation. `imported`: Map<package, Map<subpath, files[]>>; `peers`: lyra-ui
  * peerDependencies; `packages`: Map<name, { directory, manifest }>; `readFloor(directory, version)`
  * returns the manifest at that release tag or undefined; `pending`: Set of package names with
- * pending changesets. Returns `{ errors, deferred }`.
+ * pending changesets; `pendingMajors`: those with a pending major. Returns `{ errors, deferred }`.
  */
-export function evaluateCompanionPeerFloors({ imported, peers, packages, readFloor, pending, uiName }) {
+export function evaluateCompanionPeerFloors({
+  imported, peers, packages, readFloor, pending, uiName, pendingMajors = new Set(),
+}) {
   const errors = [];
   const deferred = [];
   for (const [name, subpaths] of imported) {
@@ -205,6 +208,9 @@ export function evaluateCompanionPeerFloors({ imported, peers, packages, readFlo
       let manifest;
       if (floor.implicit || floor.floor === current) {
         manifest = readFloor(companion.directory, floor.floor) ?? companion.manifest;
+      } else if (pendingMajors.has(name) && floor.floor === `${parseVersion(current)[0] + 1}.0.0`) {
+        // The release that the pending major changeset makes of the workspace companion.
+        manifest = companion.manifest;
       } else if (compareVersions(floor.floor, current) > 0) {
         errors.push(`${name} peer range '${range}' names ${floor.floor}, newer than the workspace ${current}. ` +
           'Keep the released floor and add a changeset for both packages; release:prepare raises it after versioning.');
@@ -266,7 +272,7 @@ function readUiManifest(root) {
   return { file, text, manifest: JSON.parse(text) };
 }
 
-async function evaluate(root, pending) {
+async function evaluate(root, pending, pendingMajors) {
   const packages = workspacePackages(root);
   const { manifest: ui } = readUiManifest(root);
   const peers = ui.peerDependencies ?? {};
@@ -282,6 +288,7 @@ async function evaluate(root, pending) {
       packages,
       readFloor: (directory, version) => taggedManifest(root, directory, version),
       pending,
+      pendingMajors,
       uiName: ui.name,
     }),
   };
@@ -341,7 +348,9 @@ async function main(argv) {
     if (!changes.length) console.log('Companion peer floors already export every imported subpath.');
     return;
   }
-  const { errors, deferred } = await evaluate(defaultRepoRoot, pendingChangesetPackages(defaultRepoRoot));
+  const { errors, deferred } = await evaluate(
+    defaultRepoRoot, pendingChangesetPackages(defaultRepoRoot), pendingChangesetPackages(defaultRepoRoot, 'major'),
+  );
   for (const { name, subpath, range } of deferred) {
     console.log(`Pending: ${name}${subpath.slice(1)} needs a higher floor than '${range}'; pnpm release:prepare raises it.`);
   }

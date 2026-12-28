@@ -139,14 +139,15 @@ test('the manual wa-video-playlist review is complete and comparison-driven', as
   rewrites.events.push({ from: 'wa-video-change', to: 'lr-video-change' });
   rewrites.parts.push({ from: 'base', to: 'video-playlist' });
   const normalizations = reviewedMappingNormalizations('wa-video-playlist');
+  const { expectedDrift } = reviewedMigrationDecision('wa-video-playlist');
   assert.deepEqual(
     compareMappedSurfaces(reviewed.surface, target, {
       upstreamPrefix: 'wa-',
       rewrites,
       normalizations,
     }),
-    [],
-    'the deterministic event-prefix rewrite covers the complete reviewed upstream surface'
+    expectedDrift,
+    'only the event that can report an empty selection differs'
   );
 
   const drifted = structuredClone(target);
@@ -159,7 +160,7 @@ test('the manual wa-video-playlist review is complete and comparison-driven', as
       rewrites,
       normalizations,
     }),
-    [{ code: 'missing-part', section: 'parts', member: 'playlist-title' }],
+    [...expectedDrift, { code: 'missing-part', section: 'parts', member: 'playlist-title' }],
     'a later source divergence fails comparison instead of preserving a forced classification'
   );
 });

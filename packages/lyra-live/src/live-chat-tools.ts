@@ -155,7 +155,7 @@ export async function runLiveTool(name: string, input: JsonValue, o: ToolRunOpti
     const admitted = tool.requiresApproval === undefined ? admitToolInput(tool, input) : admitForApproval(tool, input);
     if ('refused' in admitted) return failed('tool-failed');
     if ('shown' in admitted) {
-      const args = isRecord(admitted.shown) ? admitted.shown : {};
+      const args = admitted.shown as JsonValue;
       if (toolRequiresApproval(tool, args)) {
         if (!o.approveTool) return failed('forbidden');
         let approved = false;

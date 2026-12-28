@@ -194,3 +194,36 @@ test('the starter admits direct loopback requests only', () => scaffold(async ba
     await stop();
   }
 }));
+
+test('the Vite proxy and the check follow the address in .env', () => scaffold(async base => {
+  await mkdir(join(base, 'node_modules/vite'));
+  await writeFile(join(base, 'node_modules/vite/package.json'), '{"name":"vite","type":"module","exports":"./index.js"}');
+  await writeFile(join(base, 'node_modules/vite/index.js'), 'export const defineConfig = config => config;');
+  const read = "import('./vite.config.js').then(({ default: config }) => console.log(config.server.proxy['/api/live'], process.env.LYRA_LIVE_OPENAI_API_KEY))";
+  const cases = [
+    ['', {}, 'http://127.0.0.1:8787'], ['LYRA_LIVE_PORT=8788', {}, 'http://127.0.0.1:8788'], ['LYRA_LIVE_PORT=8788', { LYRA_LIVE_PORT: '8789' }, 'http://127.0.0.1:8789'],
+    ['LYRA_LIVE_HOST=0.0.0.0', {}, 'http://127.0.0.1:8787'], ['LYRA_LIVE_HOST=::', {}, 'http://[::1]:8787'], ['LYRA_LIVE_HOST=192.0.2.1', {}, 'http://192.0.2.1:8787'],
+  ];
+  for (const [text, env, origin] of cases) {
+    await writeFile(join(base, '.env'), `LYRA_LIVE_OPENAI_API_KEY=test-key-not-real\n${text}\n`);
+    const { stdout, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', read], { cwd: base, env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
+    assert.equal(stdout.trim(), `${origin} undefined`, stderr);
+  }
+  await writeFile(join(base, '.env'), '');
+  const { port, stop } = await serve(base);
+  try {
+    await writeFile(join(base, '.env'), `LYRA_LIVE_PORT=${port}\n`);
+    const result = spawnSync(process.execPath, ['check.mjs', '--json'], { cwd: base, env: { PATH: process.env.PATH }, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(JSON.parse(result.stdout).url, `http://127.0.0.1:${port}/api/live`);
+  } finally {
+    await stop();
+  }
+}));
+
+test('an export holds the records without indentation', () => scaffold(async base => {
+  const store = await openStore(base);
+  const turn = { ...record('conversation-a'), toolCalls: [{ name: 'n', input: [0, 0, 0], isError: false }] };
+  await store.append(turn);
+  assert.equal(await store.export('conversation-a'), JSON.stringify([turn]));
+}));

@@ -38,30 +38,6 @@ export function spatialCurvePoint(a: Lyra3dWorldPoint, b: Lyra3dWorldPoint, curv
   const c = spatialCurveControl(a, b, curvature), u = 1 - t;
   return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y, z: u * u * a.z + 2 * u * t * c.z + t * t * b.z };
 }
-/**
- * Expands `extent` (min x/y/z then max x/y/z) by the interior axis extrema of one curved edge
- * without allocating; callers bound the endpoints separately.
- */
-export function accumulateSpatialCurveExtrema(ax: number, ay: number, az: number, bx: number, by: number, bz: number, curvature: number, extent: Float64Array): void {
-  if (!curvature || (ax === bx && ay === by && az === bz)) return;
-  const dx = bx - ax, dy = by - ay, dz = bz - az;
-  const length = Math.hypot(dx, dy, dz);
-  let nx: number, ny: number, nz: number;
-  if (Math.abs(dx) <= Math.abs(dy) && Math.abs(dx) <= Math.abs(dz)) { nx = 0; ny = dz; nz = -dy; }
-  else if (Math.abs(dy) <= Math.abs(dz)) { nx = -dz; ny = 0; nz = dx; }
-  else { nx = dy; ny = -dx; nz = 0; }
-  const normal = Math.hypot(nx, ny, nz), scale = normal > 0 ? 2 * curvature * length / normal : 0;
-  const cx = (ax + bx) / 2 + nx * scale, cy = (ay + by) / 2 + ny * scale, cz = (az + bz) / 2 + nz * scale;
-  for (let axis = 0; axis < 3; axis++) {
-    const a = axis === 0 ? ax : axis === 1 ? ay : az, c = axis === 0 ? cx : axis === 1 ? cy : cz, b = axis === 0 ? bx : axis === 1 ? by : bz;
-    const denominator = a - 2 * c + b, t = denominator === 0 ? 0 : (a - c) / denominator;
-    if (!(t > 0 && t < 1)) continue;
-    const u = 1 - t;
-    const x = u * u * ax + 2 * u * t * cx + t * t * bx, y = u * u * ay + 2 * u * t * cy + t * t * by, z = u * u * az + 2 * u * t * cz + t * t * bz;
-    extent[0] = Math.min(extent[0]!, x); extent[1] = Math.min(extent[1]!, y); extent[2] = Math.min(extent[2]!, z);
-    extent[3] = Math.max(extent[3]!, x); extent[4] = Math.max(extent[4]!, y); extent[5] = Math.max(extent[5]!, z);
-  }
-}
 /** Samples the same world path used by edge paint, arrows, labels and directional particles. */
 export function spatialEdgePoint(data: GraphSpatialData, edge: number, t: number, position: GraphPositionLookup, viewport: Lyra3dViewport): Lyra3dWorldPoint | null {
   const source = data.source[edge]!; const a = position(source); if (!a) return null;

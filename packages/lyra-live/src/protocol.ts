@@ -7,6 +7,8 @@
  * so the module has no file-system or network access and runs in a browser too.
  */
 
+import { sameJson } from './same-json.js';
+
 /** The schema files shipped under `protocol/`, by their base name. */
 export const PROTOCOL_SCHEMA_KINDS = [
   'approval-decision',
@@ -77,8 +79,6 @@ function typeMatches(value: unknown, type: string): boolean {
   }
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
 interface Walk { schemas: ProtocolSchemaSet; errors: string[] }
 
 /** Collect every violation of `value` against `schema` (declared in `file`) as `path: keyword`. */
@@ -91,8 +91,8 @@ function check(walk: Walk, value: unknown, schema: Obj, file: string, path: stri
     check(walk, value, next.schema, next.file, path, depth + 1);
   }
   if (typeof schema['type'] === 'string' && !typeMatches(value, schema['type'])) return fail(`type ${schema['type']}`);
-  if ('const' in schema && !same(schema['const'], value)) fail('const');
-  if (Array.isArray(schema['enum']) && !schema['enum'].some(item => same(item, value))) fail('enum');
+  if ('const' in schema && !sameJson(schema['const'], value)) fail('const');
+  if (Array.isArray(schema['enum']) && !schema['enum'].some(item => sameJson(item, value))) fail('enum');
   if (Array.isArray(schema['oneOf'])) {
     const passing = schema['oneOf'].filter(branch => {
       const inner: Walk = { schemas: walk.schemas, errors: [] };
@@ -172,7 +172,7 @@ export function protocolSchemaErrors(schemas: ProtocolSchemaSet): string[] {
  * closed by the same id and name; `approval-request` names a running tool call (and the start's
  * `turnId`, when present) at most once, and `approval-decision` answers a pending `approval-request`
  * while the call is still running, and a denied call does not end with `done`; `status` names a running tool; `dashboard` only under server
- * validation and `dashboard-candidate` only under client validation, naming the start's `turnId`
+ * validation and while a tool call runs, and `dashboard-candidate` only under client validation, naming the start's `turnId`
  * and a running call; no call still running or approval still pending at `done`. Returns the broken
  * rules, empty when none.
  */
@@ -215,7 +215,11 @@ export function protocolStreamErrors(events: readonly unknown[], validation: Pro
       else approvals.set(callId, event['approved'] === true ? 'approved' : 'denied');
     }
     if (event['type'] === 'status' && ![...tools.values()].some(t => t.state === 'running' && t.name === event['tool'])) errors.push('status names a running tool');
-    if (event['type'] === 'dashboard' && validation !== 'server') errors.push('dashboard only under server validation');
+    if (event['type'] === 'dashboard') {
+      if (validation !== 'server') errors.push('dashboard only under server validation');
+      // It names no call, so with several running ones any of them may have made it.
+      else if (![...tools.values()].some(t => t.state === 'running')) errors.push('dashboard comes while a tool call runs');
+    }
     if (event['type'] === 'dashboard-candidate') {
       if (validation !== 'client') errors.push('dashboard-candidate only under client validation');
       if (event['turnId'] !== start?.['turnId']) errors.push('dashboard-candidate turnId is the start turnId');

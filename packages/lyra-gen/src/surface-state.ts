@@ -12,6 +12,22 @@ interface SurfaceStateLike {
   readonly owners: Readonly<Record<string, unknown>>;
 }
 
+/** Binding states that only lost the values of removed fields, each with the state it was made from. */
+const prunedFrom = new WeakMap<object, JsonValue>();
+/** Record that `next` is `previous` without the values of removed fields, so nobody wrote a value. */
+export function markPrunedState(next: JsonValue, previous: JsonValue): void {
+  if (next !== null && typeof next === 'object') prunedFrom.set(next, previous);
+}
+/** Whether `next` was made from `previous` by removing values only, in one step or several. */
+export function isPrunedState(next: JsonValue, previous: JsonValue | undefined): boolean {
+  let source: JsonValue | undefined = next;
+  while (source !== null && typeof source === 'object') {
+    source = prunedFrom.get(source);
+    if (source !== undefined && source === previous) return true;
+  }
+  return false;
+}
+
 /** Apply several pointer writes on one copy-on-write draft, freezing each copied container once; the result preserves write order. */
 export function writePointers(root: JsonValue, writes: readonly (readonly [string, JsonValue])[]): JsonValue {
   const copies = new Set<object>();

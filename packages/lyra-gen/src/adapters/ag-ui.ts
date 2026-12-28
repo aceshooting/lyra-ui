@@ -4,7 +4,7 @@ import { snapshotJson, validateSchema } from '../schema.js';
 import { object } from '../isolation.js';
 import { parsePointer, readPointer } from '../references.js';
 import { createSurfaceState, validateView, type LyraGenValidationOptions } from '../runtime.js';
-import { writePointers } from '../surface-state.js';
+import { markPrunedState, writePointers } from '../surface-state.js';
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenDiagnostic, LyraGenIsolation, LyraGenResult, LyraGenView } from '../types.js';
 import { applyJsonPatch, jsonPatchToViewPatch, parseJsonPatch, type LyraGenJsonPatchOperation } from './json-patch.js';
 
@@ -49,8 +49,9 @@ export interface LyraGenAgUiViewState {
   readonly liveData?: JsonValue;
   /**
    * Values for `lr-gen-view.bindingState`: those supplied for the view's bound paths, each checked against its
-   * property schema. Only a snapshot, or a delta that writes it, makes a new object, because `lr-gen-view`
-   * applies a new one over the reader's edits.
+   * property schema. A delta that does not write it keeps the object, or drops only the values of removed fields.
+   * Assign it to `lr-gen-view` as it is, not a copy: the element then keeps the reader's edits of the other fields,
+   * while a snapshot or a delta that writes it replaces them.
    */
   readonly bindingState?: JsonValue;
   readonly isolated?: readonly LyraGenIsolation[];
@@ -85,13 +86,22 @@ const writesBindingState = (operation: LyraGenJsonPatchOperation): boolean => {
   return written.some(pointer => pointer === '' || pointer === '/bindingState' || pointer.startsWith('/bindingState/'));
 };
 
+/** The admitted binding state; without a write it is `kept`, or `kept` marked as having lost removed fields only. */
+const retained = (kept: JsonValue | undefined, value: JsonValue): JsonValue => {
+  if (kept === undefined) return value;
+  if (jsonEqual(kept, value)) return kept;
+  markPrunedState(value, kept);
+  return value;
+};
+
 /**
  * A synchronous reducer from AG-UI events to validated lyra-gen render inputs. Shared state (or an
  * activity's content) carries `{ view, liveData, bindingState }` at `statePath`; snapshots are
  * admitted in full and deltas go through `jsonPatchToViewPatch`, so every lyra-gen guard applies.
  * A snapshot or wholesale view replacement must not lower the revision (an equal revision must be
  * identical); a delta inside the view advances it by exactly one, so agents either omit
- * `/revision` or replace it with the next value. Unknown events, other state keys and other
+ * `/revision` or replace it with the next value. A delta that removes the container clears the state; one
+ * that adds it again in the same delta replaces the view, so the revision has to advance. Unknown events, other state keys and other
  * activity types are ignored; an invalid event yields `status: 'rejected'` with diagnostics and
  * keeps the previous valid values. Start a new session from `initial`.
  */
@@ -146,10 +156,16 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       status: view ? 'ready' : 'idle', diagnostics: Object.freeze([...diagnostics]),
       ...(view ? { view } : {}), ...(isolated ? { isolated } : {}),
       ...(container.liveData !== undefined ? { liveData: container.liveData } : {}),
-      ...(binding.value !== undefined ? { bindingState: kept !== undefined && jsonEqual(kept, binding.value) ? kept : binding.value } : {}),
+      ...(binding.value !== undefined ? { bindingState: retained(kept, binding.value) } : {}),
       ...(activityMessageId !== undefined ? { activityMessageId } : {}),
     } satisfies LyraGenAgUiViewState);
   };
+
+  const containerOf = (state: LyraGenAgUiViewState): Container => ({
+    ...(state.view ? { view: state.view as unknown as JsonValue } : {}),
+    ...(state.liveData !== undefined ? { liveData: state.liveData } : {}),
+    ...(state.bindingState !== undefined ? { bindingState: state.bindingState } : {}),
+  });
 
   /** Apply container-relative operations; view-internal ones go through the identity-addressed adapter. */
   const applyDelta = (state: LyraGenAgUiViewState, operations: readonly LyraGenJsonPatchOperation[]): LyraGenAgUiViewState => {
@@ -160,11 +176,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       const from = 'from' in operation ? operation.from : undefined;
       return inView(operation.path) ? from === undefined || inView(from) : outsideView(operation.path) && (from === undefined || outsideView(from));
     });
-    const current: Container = {
-      ...(state.view ? { view: state.view as unknown as JsonValue } : {}),
-      ...(state.liveData !== undefined ? { liveData: state.liveData } : {}),
-      ...(state.bindingState !== undefined ? { bindingState: state.bindingState } : {}),
-    };
+    const current = containerOf(state);
     const kept = operations.some(writesBindingState) ? undefined : state.bindingState;
     if (!scoped) {
       const patched = applyJsonPatch(current as JsonObject, operations, options.limits);
@@ -197,7 +209,7 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
       status: view ? 'ready' : 'idle', diagnostics: Object.freeze([...diagnostics]),
       ...(view ? { view } : {}), ...(isolated ? { isolated } : {}),
       ...(data.liveData !== undefined ? { liveData: data.liveData } : {}),
-      ...(binding.value !== undefined ? { bindingState: kept !== undefined && jsonEqual(kept, binding.value) ? kept : binding.value } : {}),
+      ...(binding.value !== undefined ? { bindingState: retained(kept, binding.value) } : {}),
       ...(state.activityMessageId !== undefined ? { activityMessageId: state.activityMessageId } : {}),
     } satisfies LyraGenAgUiViewState);
   };
@@ -224,14 +236,28 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
 
   const cleared = (state: LyraGenAgUiViewState): LyraGenAgUiViewState => Object.freeze({ ...INITIAL, ...(state.activityMessageId !== undefined ? { activityMessageId: state.activityMessageId } : {}) });
 
-  /** Removing the whole container clears the state, as a snapshot without it does; the operations around it still apply as one delta. */
+  const removesContainer = (operation: LyraGenJsonPatchOperation): boolean => operation.op === 'remove' && operation.path === '';
+
+  /** Removing the whole container clears the state, as a snapshot without it does. Until the same delta adds it again, nothing below it exists. */
   const applyStateDelta = (state: LyraGenAgUiViewState, operations: readonly LyraGenJsonPatchOperation[]): LyraGenAgUiViewState => {
-    const removal = statePath === '' ? -1 : operations.map(operation => operation.op === 'remove' && operation.path === '').lastIndexOf(true);
-    if (removal < 0) return applyDelta(state, operations);
-    const before = applyStateDelta(state, operations.slice(0, removal));
-    if (before !== state && before.status === 'rejected') return reject(state, before.diagnostics);
-    const after = applyDelta(cleared(state), operations.slice(removal + 1));
-    return after.status === 'rejected' ? reject(state, after.diagnostics) : after;
+    if (statePath === '' || !operations.some(removesContainer)) return applyDelta(state, operations);
+    let container: JsonValue | undefined = containerOf(state) as JsonObject;
+    let rest = operations;
+    while (rest.length) {
+      const first = rest[0]!;
+      if (container === undefined) {
+        if (first.op !== 'add' || first.path !== '') return reject(state, failure('patch.path', 'The delta removed the lyra-gen state and has to add it before it uses it.').diagnostics);
+        container = first.value;
+        rest = rest.slice(1);
+        continue;
+      }
+      const removal = rest.findIndex(removesContainer);
+      const patched: LyraGenResult<JsonValue> = applyJsonPatch(container, removal < 0 ? rest : rest.slice(0, removal), options.limits);
+      if (!patched.ok) return reject(state, patched.diagnostics);
+      container = removal < 0 ? patched.value : undefined;
+      rest = removal < 0 ? [] : rest.slice(removal + 1);
+    }
+    return container === undefined ? cleared(state) : admit(state, container);
   };
 
   const reduce = (state: LyraGenAgUiViewState, event: unknown): LyraGenAgUiViewState => {

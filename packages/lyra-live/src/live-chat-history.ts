@@ -204,6 +204,12 @@ export class LiveHistoryController implements ReactiveController {
       const records = await store.read(conversationId);
       // Another entry was picked, or the conversation on screen went on: this one comes too late.
       if (request !== this.reads || this.o.store() !== store || before !== this.o.conversation()) return;
+      if (!records.length) {
+        // Deleted meanwhile, for example in another tab: keep the conversation on screen, and list what is left.
+        this.o.onError('failed');
+        void this.load(true);
+        return;
+      }
       this.o.onRestore(records, conversationId);
       this.set({ open: false });
     } catch {

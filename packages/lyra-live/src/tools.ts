@@ -64,9 +64,10 @@ export interface LiveTool<I = JsonValue> {
    * and asks `approveTool` before invoking `run`. Denied calls return an error result without
    * running the tool. The person approves what runs: `run` receives a copy of the arguments made
    * before the question, so later changes do not reach it. Arguments that `structuredClone()`
-   * cannot copy (only a `validate` of your own can admit them) fail the call.
+   * cannot copy (only a `validate` of your own can admit them) fail the call. The arguments are an
+   * object unless `validate` admits another value; a predicate that throws asks.
    */
-  requiresApproval?: boolean | ((args: Record<string, unknown>) => boolean);
+  requiresApproval?: boolean | ((args: JsonValue) => boolean);
   run(input: I, ctx: LiveToolContext): Promise<JsonValue | string>;
 }
 
@@ -113,7 +114,7 @@ function failedResult(error: unknown, onError?: (error: unknown) => void): LiveT
 }
 
 /** Whether `tool` requires explicit approval for `args`; a throwing predicate fails closed as `true`. */
-export function toolRequiresApproval(tool: LiveTool, args: Record<string, unknown>): boolean {
+export function toolRequiresApproval(tool: LiveTool, args: JsonValue): boolean {
   if (tool.requiresApproval === true) return true;
   if (typeof tool.requiresApproval === 'function') {
     try {
@@ -125,12 +126,18 @@ export function toolRequiresApproval(tool: LiveTool, args: Record<string, unknow
   return false;
 }
 
+/** Input that does not reach the tool: `failed` when its check broke, else the check refused it. */
+interface RefusedInput {
+  refused: LiveToolResult;
+  failed?: true;
+}
+
 /** Validate `input` against `tool.validate` or `tool.inputSchema` without running the tool. */
-export function admitToolInput(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue } | { refused: LiveToolResult } {
+export function admitToolInput(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue } | RefusedInput {
   try {
     return admit(tool, input);
   } catch (error) {
-    return { refused: failedResult(error, onError) };
+    return { refused: failedResult(error, onError), failed: true };
   }
 }
 
@@ -139,18 +146,18 @@ export function admitToolInput(tool: LiveTool, input: unknown, onError?: (error:
  * the person sees. Both are copies, so neither the caller nor the approval hook can change `value`
  * while the question is open. Arguments that cannot be copied are refused.
  */
-export function admitForApproval(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue; shown: JsonValue } | { refused: LiveToolResult } {
+export function admitForApproval(tool: LiveTool, input: unknown, onError?: (error: unknown) => void): { value: JsonValue; shown: JsonValue } | RefusedInput {
   const admitted = admitToolInput(tool, input, onError);
   if ('refused' in admitted) return admitted;
   try {
     const value = structuredClone(admitted.value);
     return { value, shown: structuredClone(value) };
   } catch (error) {
-    return { refused: failedResult(error, onError) };
+    return { refused: failedResult(error, onError), failed: true };
   }
 }
 
-function admit(tool: LiveTool, input: unknown): { value: JsonValue } | { refused: LiveToolResult } {
+function admit(tool: LiveTool, input: unknown): { value: JsonValue } | RefusedInput {
   if (tool.validate) {
     const own = tool.validate(input);
     return own.ok ? { value: own.value } : { refused: errorResult(own.message || 'invalid input') };

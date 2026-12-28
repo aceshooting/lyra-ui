@@ -7,6 +7,7 @@ import { compileSchemaPattern, validateSchema } from '@aceshooting/lyra-gen/sche
 import type { LyraGenSchema } from '@aceshooting/lyra-gen/types.js';
 import { defineTool, LiveToolError, type JsonObjectSchema, type LiveTool, type LiveToolValidation } from './tools.js';
 import type { JsonValue } from './types.js';
+import { sameJson } from './same-json.js';
 import { cutText, utf8Bytes } from './utf8.js';
 
 /** Tool metadata returned by an MCP client's `listTools()`. */
@@ -74,7 +75,6 @@ const TRUNCATED_SUFFIX = '\n…[truncated]';
 const TRUNCATED_SUFFIX_BYTES = utf8Bytes(TRUNCATED_SUFFIX);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const sameJson = (a: unknown, b: unknown): boolean => a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b);
 
 function matchesJsonType(value: unknown, expected: string): boolean {
   switch (expected) {
@@ -412,7 +412,8 @@ export async function mcpTools(client: McpClientLike, options: McpToolsOptions =
     const requiresApproval = options.requiresApproval === true
       ? true
       : typeof options.requiresApproval === 'function'
-        ? (args: Record<string, unknown>) => (options.requiresApproval as (name: string, a: Record<string, unknown>) => boolean)(exposedName, args) === true
+        // `validate` admits objects only.
+        ? (args: JsonValue) => (options.requiresApproval as (name: string, a: Record<string, unknown>) => boolean)(exposedName, args as Record<string, unknown>) === true
         : undefined;
 
     adapted.push(defineTool({
