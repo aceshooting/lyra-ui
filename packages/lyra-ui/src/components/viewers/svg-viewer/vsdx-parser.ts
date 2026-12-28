@@ -199,6 +199,12 @@ function arcThrough(
   }, first, toMiddle <= toEnd ? toEnd : toEnd - turn);
 }
 
+/** Turns about the origin, then moves the origin to `pin`. */
+function turnTo(pin: Point, angle: number): Matrix {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return [cos, sin, -sin, cos, pin[0], pin[1]];
+}
+
 const MAX_CURVE_DEGREE = 9;
 const CURVE_STEPS = 16;
 
@@ -302,13 +308,11 @@ class VisioRenderer {
   /** Shape coordinates to those of its parent. */
   private placement(shape: ResolvedShape, width: number, height: number): Matrix {
     const pin: Point = [this.number(shape, 'LocPinX', width / 2), this.number(shape, 'LocPinY', height / 2)];
-    const angle = this.number(shape, 'Angle', 0);
     const flipX = this.cell(shape, 'FlipX') === '1' ? -1 : 1;
     const flipY = this.cell(shape, 'FlipY') === '1' ? -1 : 1;
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     return multiply(
       [flipX, 0, 0, flipY, -pin[0] * flipX, -pin[1] * flipY],
-      [cos, sin, -sin, cos, this.number(shape, 'PinX', 0), this.number(shape, 'PinY', 0)],
+      turnTo([this.number(shape, 'PinX', 0), this.number(shape, 'PinY', 0)], this.number(shape, 'Angle', 0)),
     );
   }
 
@@ -494,9 +498,11 @@ class VisioRenderer {
     const boxWidth = Math.abs(this.number(shape, 'TxtWidth', width));
     const boxHeight = Math.abs(this.number(shape, 'TxtHeight', height));
     const pin: Point = [this.number(shape, 'TxtPinX', width / 2), this.number(shape, 'TxtPinY', height / 2)];
+    // Text can be turned inside its shape; the center is measured from the local pin.
+    const placed = multiply(turnTo(pin, this.number(shape, 'TxtAngle', 0)), matrix);
     const center: Point = [
-      pin[0] + boxWidth / 2 - this.number(shape, 'TxtLocPinX', boxWidth / 2),
-      pin[1] + boxHeight / 2 - this.number(shape, 'TxtLocPinY', boxHeight / 2),
+      boxWidth / 2 - this.number(shape, 'TxtLocPinX', boxWidth / 2),
+      boxHeight / 2 - this.number(shape, 'TxtLocPinY', boxHeight / 2),
     ];
     const align = first('Paragraph', 'HorzAlign');
     const [anchor, offset] = align === '0'
@@ -507,8 +513,8 @@ class VisioRenderer {
     const columns = paperWidth > size ? Math.max(4, Math.floor(paperWidth / (size * 0.5))) : Infinity;
     const wrapped = wrap(lines, columns);
     // Letters stay upright: only the turn of the text axis carries over, never a mirroring.
-    let angle = Math.atan2(matrix[1], matrix[0]) * 180 / Math.PI;
-    if (matrix[0] * matrix[3] - matrix[1] * matrix[2] > 0) angle += 180;
+    let angle = Math.atan2(placed[1], placed[0]) * 180 / Math.PI;
+    if (placed[0] * placed[3] - placed[1] * placed[2] > 0) angle += 180;
     // Text sits in the middle of its box unless it is aligned to the top (0) or the bottom (2).
     const vertical = this.styled(shape, 'VerticalAlign', 'TextStyle');
     const [edge, firstLine] = vertical === '0'
@@ -516,7 +522,7 @@ class VisioRenderer {
       : vertical === '2'
         ? [-boxHeight / 2, -0.25 - (wrapped.length - 1) * 1.2] as const
         : [0, 0.35 - (wrapped.length - 1) * 0.6] as const;
-    const at = mapPoint(matrix, [center[0] + offset, center[1] + edge]);
+    const at = mapPoint(placed, [center[0] + offset, center[1] + edge]);
     wrapped.forEach((line, index) => {
       this.drawing.text(line, at, {
         size: size * PIXELS_PER_INCH,

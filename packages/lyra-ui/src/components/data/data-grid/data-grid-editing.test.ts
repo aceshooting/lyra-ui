@@ -128,6 +128,13 @@ describe('data-grid editing', () => {
     expect(editor(element) === null, 'no editor').to.equal(true);
   });
 
+  it('starts editing from a letter outside the basic plane', async () => {
+    const element = await editableGrid();
+    cell(element, 0, 0).dispatchEvent(new KeyboardEvent('keydown', { key: '\u{1e900}', bubbles: true, composed: true, cancelable: true }));
+    await waitUntil(() => editor(element) !== null);
+    expect(editor(element)!.value).to.equal('\u{1e900}');
+  });
+
   it('starts editing from a typed character and cancels with a prevented Escape', async () => {
     const element = await editableGrid();
     await focusByKeyboard(cell(element, 1, 1));

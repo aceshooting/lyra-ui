@@ -31,6 +31,7 @@ import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import {
+  decodeText,
   DEFAULT_MAX_RESOURCE_BYTES,
   LyraUserFacingError,
   LyraResourceLimitError,
@@ -619,7 +620,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     const papa = await loadPapaParseCached();
     if (this.transport.isStale(token)) return;
     if (!papa) return this.failMissingParser();
-    const source = new TextDecoder().decode(bytes);
+    const source = decodeText(bytes);
     const result = await parseDelimitedRecordsYielding(papa, source, this.parseLimits, () =>
       yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token)));
     if (this.transport.isStale(token)) return;

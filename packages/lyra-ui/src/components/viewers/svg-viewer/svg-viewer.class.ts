@@ -15,7 +15,7 @@ import {
   prioritizedHighlightCandidates,
   type LyraAnchorTargetEventMap,
 } from '../../../internal/anchor-target-base.js';
-import { LyraUserFacingError } from '../../../internal/resource-loader.js';
+import { decodeText, LyraUserFacingError } from '../../../internal/resource-loader.js';
 import { ViewerSourceHostController } from '../../../internal/viewer-source-host.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
@@ -268,7 +268,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     const sanitizer = await loadDompurify();
     if (this.sourceHost.isSuperseded(token)) return;
     if (!sanitizer) return this.failMissingSanitizer();
-    const markup = sanitizeInlineSvg(sanitizer, new TextDecoder().decode(buffer), this.ownerDocument);
+    const markup = sanitizeInlineSvg(sanitizer, decodeText(buffer), this.ownerDocument);
     if (!this.sourceHost.isSuperseded(token)) {
       this.fetchState = { kind: 'loaded', markup };
     }

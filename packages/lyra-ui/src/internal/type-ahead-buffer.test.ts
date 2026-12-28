@@ -18,6 +18,14 @@ describe('type-ahead buffer', () => {
     expect(buffer.match(rows, 0, row => row.label, 'en')).to.equal(null);
   });
 
+  it('accepts one character of any plane, not named keys', () => {
+    const buffer = new TypeAheadBuffer(document.createElement('div'));
+    const accepts = (key: string): boolean => buffer.accepts(new KeyboardEvent('keydown', { key }));
+    expect(['a', '\u{1e900}', 'F2', 'Tab'].map(accepts)).to.deep.equal([true, true, false, false]);
+    buffer.add('\u{1e900}', 'ff');
+    expect(buffer.match(['a', '\u{1e922}b'], -1, (item) => item, 'ff')).to.equal(1);
+  });
+
   it('ignores modified and composing key events', () => {
     const buffer = new TypeAheadBuffer(document.createElement('div'));
     expect(buffer.accepts(new KeyboardEvent('keydown', { key: 'a' }))).to.equal(true);

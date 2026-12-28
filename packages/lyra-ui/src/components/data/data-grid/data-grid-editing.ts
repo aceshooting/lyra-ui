@@ -1137,7 +1137,7 @@ export class DataGridEditingController<Row> {
       event.preventDefault();
       return true;
     }
-    if (event.key.length === 1 && event.key !== ' ' && (type === 'text' || type === 'number') && !this.kit.isRepeatedActivationKey(event)) {
+    if (/^.$/su.test(event.key) && event.key !== ' ' && (type === 'text' || type === 'number') && !this.kit.isRepeatedActivationKey(event)) {
       this.startEditing(item.key, id, event.key);
       event.preventDefault();
       return true;

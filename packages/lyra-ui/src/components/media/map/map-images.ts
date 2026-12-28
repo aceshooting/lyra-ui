@@ -2,7 +2,7 @@ import { finiteRange } from '../../../internal/numbers.js';
 import { isSvgElement } from '../../../internal/dom-guards.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
-import { isResourceLimitError, readResponseArrayBuffer, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
+import { decodeText, isResourceLimitError, readResponseArrayBuffer, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import { isFetchableProtocolUrl } from '../../../internal/safe-url.js';
 import { isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement } from '../../../internal/safe-svg.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
@@ -275,7 +275,7 @@ export async function prepareMapImages(value: unknown, context: MapImagePreparat
         check();
         if (!sanitizer) return fail('missing-sanitizer');
         let markup: string;
-        try { markup = new TextDecoder('utf-8', { fatal: true }).decode(encoded); } catch { return fail('invalid-svg'); }
+        try { markup = decodeText(encoded, true); } catch { return fail('invalid-svg'); }
         const svg = sanitizeSvg(markup, sanitizer, context.owner, descriptor.width, descriptor.height, !!context.thumbnail);
         input = { mime: 'image/svg+xml', svg, width: descriptor.width, height: descriptor.height,
           intrinsicWidth: descriptor.width, intrinsicHeight: descriptor.height, pixelRatio: descriptor.pixelRatio };

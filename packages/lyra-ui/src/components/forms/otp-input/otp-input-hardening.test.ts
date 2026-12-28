@@ -30,6 +30,12 @@ const record = (el: LyraOtpInput, names: string[]): string[] => {
   return events;
 };
 
+it('takes typed digits outside the basic plane, like pasted ones', async () => {
+  const el = await fixture<LyraOtpInput>(html`<lr-otp-input label="Code" length="4"></lr-otp-input>`);
+  expect(keydown(el, '\u{1e953}').defaultPrevented).to.equal(true);
+  expect(el.value).to.equal('3');
+});
+
 describe('lr-otp-input default tracking', () => {
   it('keeps an upgraded pristine value tracking its default after a narrower length applies', async () => {
     const el = await fixture<LyraOtpInput>(html`<lr-otp-input value="123456" label="Code"></lr-otp-input>`);

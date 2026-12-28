@@ -16,6 +16,8 @@ reaches) would clone more than 100,000 elements is refused with the localized
 `documentPreviewResourceTooLarge` message instead of freezing the page. The same element, depth and
 `<use>` ceilings apply to SVG embedded in HTML, email, DOCX and included documents.
 
+SVG text is read as UTF-8, or as UTF-16 when a byte order mark announces it.
+
 The viewer also draws Windows metafiles (`.emf`, `.wmf`) and Visio drawings (`.vsdx`, `.vsdm`) as
 inline SVG. Each reader is built in, loads only when a file of its format opens, and needs no peer
 when the type, `name` or URL announces the format. Otherwise the format is recognized from the bytes

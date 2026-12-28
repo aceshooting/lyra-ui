@@ -35,6 +35,18 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+it('offers a retry when the scene provider rejects without a reason', async () => {
+  const provider = source();
+  const { scene } = provider;
+  provider.scene = () => Promise.reject();
+  const graph = await fixture<LyraGraph>(html`<lr-graph source-page-size="1" .graphSource=${provider}></lr-graph>`);
+  const retry = () => graph.shadowRoot!.querySelector<HTMLButtonElement>('.source-diagram [part="source-status"] button');
+  await waitUntil(() => retry() !== null, 'scene error and retry');
+  provider.scene = scene;
+  graph.graphSource = { ...provider };
+  await waitUntil(() => retry() === null && graphWork(graph).catalog.sourceScene.state.scene !== undefined, 'recovered');
+});
+
 for (const moveOutside of [false, true]) {
   it(`handles focus after a deferred provider page when external focus is ${moveOutside ? 'chosen' : 'untouched'}`, async () => {
     const provider = source();

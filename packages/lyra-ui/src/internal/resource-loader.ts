@@ -209,8 +209,15 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
   return (total === output.byteLength ? output : output.slice(0, total)).buffer;
 }
 
+/** Decodes UTF-8, or UTF-16 when a byte order mark announces it; `fatal` throws for malformed bytes. */
+export function decodeText(bytes: ArrayBuffer | Uint8Array, fatal = false): string {
+  const [first, second] = new Uint8Array(bytes instanceof Uint8Array ? bytes.subarray(0, 2) : bytes.slice(0, 2));
+  const encoding = first === 0xff && second === 0xfe ? 'utf-16le' : first === 0xfe && second === 0xff ? 'utf-16be' : 'utf-8';
+  return new TextDecoder(encoding, { fatal }).decode(bytes);
+}
+
 export async function readResponseText(response: Response, maxBytes = DEFAULT_MAX_RESOURCE_BYTES): Promise<string> {
-  return new TextDecoder().decode(await readResponseArrayBuffer(response, maxBytes));
+  return decodeText(await readResponseArrayBuffer(response, maxBytes));
 }
 
 /** Gives rendering and input a turn between bounded parser passes. */

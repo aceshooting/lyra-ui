@@ -1,4 +1,4 @@
-import { LyraResourceLimitError } from './resource-loader.js';
+import { decodeText, LyraResourceLimitError } from './resource-loader.js';
 import { assertZipArchiveWithinLimits, verifyZipEntries, type VerifiedZipEntry, type ZipEntryInfo, type ZipEntryInspector } from './zip-resource-guard.js';
 import { zipEntryLookupNames } from './zip-resource-guard-parser.js';
 
@@ -74,19 +74,10 @@ export function relationshipsPathOf(part: string): string {
   return `${directory ? `${directory}/` : ''}_rels/${name}.rels`;
 }
 
-const DECODERS: Partial<Record<'utf-8' | 'utf-16le' | 'utf-16be', TextDecoder>> = {};
-
-function decode(bytes: Uint8Array): string {
-  const label = bytes[0] === 0xff && bytes[1] === 0xfe
-    ? 'utf-16le'
-    : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
-  return (DECODERS[label] ??= new TextDecoder(label)).decode(bytes);
-}
-
 /** Parses an XML part without a document type; `null` for malformed input or a missing parser. */
 export function parseXml(bytes: Uint8Array | null | undefined, parser: DOMParser | null): Document | null {
   if (!bytes || !parser) return null;
-  const text = decode(bytes);
+  const text = decodeText(bytes);
   // Entity declarations can expand far beyond the measured bytes; OOXML never needs them.
   if (/<!DOCTYPE/i.test(text)) return null;
   let doc: Document;

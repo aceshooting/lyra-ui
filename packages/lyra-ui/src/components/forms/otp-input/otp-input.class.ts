@@ -1009,7 +1009,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
       else if (event.key === 'Backspace') this.setActiveSegment(nextActive);
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || !/^.$/su.test(event.key)) return;
     event.preventDefault();
     const accepted = this.sanitize(event.key).slice(0, 1);
     if (!accepted) return;

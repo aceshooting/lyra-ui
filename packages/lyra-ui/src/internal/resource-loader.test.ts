@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import {
+  decodeText,
   assertTableDimensions,
   assertTableSize,
   isAbortError,
@@ -23,6 +24,20 @@ function responseWithReader(
     },
   } as unknown as Response;
 }
+
+it('decodes UTF-16 by its byte order mark and everything else as UTF-8', async () => {
+  const units = [0xfeff, 0x61, 0xe9, 0xd83d, 0xde00];
+  const utf16 = (littleEndian: boolean): Uint8Array<ArrayBuffer> => {
+    const view = new DataView(new ArrayBuffer(units.length * 2));
+    units.forEach((unit, index) => view.setUint16(index * 2, unit, littleEndian));
+    return new Uint8Array(view.buffer);
+  };
+  for (const bytes of [utf16(true), utf16(false), new TextEncoder().encode('\ufeffaé😀'), new TextEncoder().encode('aé😀')]) {
+    expect([decodeText(bytes), decodeText(bytes.buffer), await readResponseText(new Response(bytes))]).to.deep.equal(['aé😀', 'aé😀', 'aé😀']);
+  }
+  expect(decodeText(new Uint8Array())).to.equal('');
+  expect(() => decodeText(new Uint8Array([0xc3, 0x28]), true)).to.throw(TypeError);
+});
 
 it('caps streamed response data even without a Content-Length header', async () => {
   const response = new Response('1234567890');

@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type { LyraGraphScene, LyraGraphSceneRequest, LyraGraphSource, LyraSourceBounds, LyraSourceRevision } from '../data-sources.js';
+import { sourceFailure } from './source-page-controller.js';
 import { SourceRequestController, sourceCount, sourceRevision } from './source-request-controller.js';
 
 export type GraphSceneIntent = Pick<LyraGraphSceneRequest, 'mode' | 'centerKey' | 'bounds' | 'includeKeys'>;
@@ -218,7 +219,7 @@ export class GraphSceneController<N extends SceneNodeValue, E extends SceneEdgeV
         this.binding = undefined; this.authority.setSource(undefined, undefined);
         if (transaction !== this.bindVersion) return false;
         this.authority.refresh();
-        if (transaction === this.bindVersion) this.patch({ pending: false, error });
+        if (transaction === this.bindVersion) this.patch({ pending: false, error: sourceFailure(error) });
       }
       return false;
     }
@@ -251,7 +252,7 @@ export class GraphSceneController<N extends SceneNodeValue, E extends SceneEdgeV
       this.schedule();
       return done;
     } catch (error) {
-      if (transaction === this.requestVersion) this.patch({ pending: false, error });
+      if (transaction === this.requestVersion) this.patch({ pending: false, error: sourceFailure(error) });
       return Promise.resolve(false);
     }
   }
@@ -283,7 +284,7 @@ export class GraphSceneController<N extends SceneNodeValue, E extends SceneEdgeV
       this.patch({ pending: false, scene });
       job.settle(true); this.current = undefined;
     } catch (error) {
-      if (current()) { this.patch({ pending: false, error }); job.settle(false); this.current = undefined; }
+      if (current()) { this.patch({ pending: false, error: sourceFailure(error) }); job.settle(false); this.current = undefined; }
     } finally {
       if (this.running === job) this.running = undefined;
       this.schedule();

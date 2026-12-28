@@ -1,6 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { readDocumentObjectUrl } from './document-object-url.js';
 import {
+  decodeText,
   DEFAULT_MAX_RESOURCE_BYTES,
   discardBody,
   LyraResourceLimitError,
@@ -176,7 +177,7 @@ export class ViewerSourceController implements ReactiveController {
   /** Reads the body as text under the byte ceiling. */
   async readText(response: Response, maxBytes = this.options.maxBytes): Promise<string> {
     if (!this.options.keepSource) return readResponseText(response, maxBytes);
-    return new TextDecoder().decode(await this.readArrayBuffer(response, maxBytes));
+    return decodeText(await this.readArrayBuffer(response, maxBytes));
   }
 
   /** Runs `load` again for `src`, from the kept bytes when that source was read completely. */

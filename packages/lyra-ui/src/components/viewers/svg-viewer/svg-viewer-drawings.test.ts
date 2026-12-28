@@ -40,6 +40,13 @@ for (const [name, bytes] of samples) {
   });
 }
 
+it('shows an SVG document saved as UTF-16', async () => {
+  const markup = '\ufeff<?xml version="1.0" encoding="UTF-16"?><svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><text>\u00e9</text></svg>';
+  const units = Uint16Array.from(markup, (character) => character.charCodeAt(0));
+  const el = await load('a.svg', new Uint8Array(units.buffer));
+  expect(el.shadowRoot!.querySelector('[part="svg"] > svg > text')?.textContent).to.equal('\u00e9');
+});
+
 it('recognises a drawing by its bytes when the name does not announce it', async () => {
   const el = await load('download', emf);
   expect(el.shadowRoot!.querySelectorAll('[part="svg"] > svg > path').length).to.equal(1);

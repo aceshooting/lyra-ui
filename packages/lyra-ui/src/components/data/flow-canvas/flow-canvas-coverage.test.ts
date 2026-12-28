@@ -11,7 +11,7 @@ type Canvas = LyraFlowCanvas & { graphSource: Source | undefined; readonly sourc
 
 const TOTAL = 5;
 
-function provider(failScene: boolean): Source {
+function provider(failScene: boolean, reason: unknown = new Error('scene unavailable')): Source {
   const row = (index: number) => ({
     key: `node:${index}`,
     order: index,
@@ -30,7 +30,7 @@ function provider(failScene: boolean): Source {
       locate: async (key) => Number(key.slice(5)),
     },
     scene: async () => {
-      if (failScene) throw new Error('scene unavailable');
+      if (failScene) return Promise.reject(reason);
       return {
         nodes: [0, 1].map((index) => ({ key: `node:${index}`, value: { id: String(index), data: { label: `Node ${index}` } }, position: { x: index * 100, y: 0 } })),
         edges: [],
@@ -49,8 +49,8 @@ const nextSnapshot = (el: LyraFlowCanvas): Promise<FlowStructureSnapshot> =>
 
 const sourceKey = (el: Canvas): string | null | undefined => el.shadowRoot!.activeElement?.getAttribute('data-source-key');
 
-it('drops the scene when the source scene fails but keeps the records page and offers a retry', async () => {
-  const el = await fixture<Canvas>(html`<lr-flow-canvas style="width:640px;height:480px" .graphSource=${provider(true)}></lr-flow-canvas>`);
+for (const reason of [new Error('scene unavailable'), undefined]) it(`drops the scene when the source scene fails (${String(reason)}) but keeps the records page and offers a retry`, async () => {
+  const el = await fixture<Canvas>(html`<lr-flow-canvas style="width:640px;height:480px" .graphSource=${provider(true, reason)}></lr-flow-canvas>`);
   await waitUntil(() => el.sourceTotal === TOTAL, 'records page');
   await waitUntil(() => el.shadowRoot!.querySelector('[part="source-status"]') !== null, 'scene failure surfaced');
   expect(el.shadowRoot!.querySelectorAll('[part~="node"]').length).to.equal(0);

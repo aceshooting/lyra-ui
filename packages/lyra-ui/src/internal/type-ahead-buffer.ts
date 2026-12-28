@@ -43,10 +43,10 @@ export class TypeAheadBuffer {
     return this.text;
   }
 
-  /** Printable, unmodified keys only; composition must finish before a list moves. */
+  /** Printable, unmodified keys only (one code point, so also letters outside the basic plane); composition must finish before a list moves. */
   accepts(event: KeyboardEvent): boolean {
     return !event.defaultPrevented && !event.isComposing && event.keyCode !== 229 &&
-      !event.altKey && !event.ctrlKey && !event.metaKey && event.key.length === 1;
+      !event.altKey && !event.ctrlKey && !event.metaKey && /^.$/su.test(event.key);
   }
 
   /** Finds the next prefix match, starting at `current` while narrowing a multi-key prefix and

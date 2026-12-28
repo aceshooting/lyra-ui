@@ -177,6 +177,18 @@ describe('Visio drawings', () => {
       .to.deep.equal([['48', '11.4'], ['96', '4.2'], ['144', '-3']]);
   });
 
+  it('turns text inside its shape about its own pin, also in a turned shape', async () => {
+    const label = (cells: Record<string, number>): string =>
+      shape(`${BOX}${visioCells({ TxtAngle: Math.PI / 2, TxtWidth: 1, TxtHeight: 2, ...cells })}<Text>a</Text>`);
+    const corner = { TxtLocPinX: 0, TxtLocPinY: 0 };
+    const svg = await parse({ pages: [{ shapes: [label({}), label(corner), label({ ...corner, Angle: Math.PI / 2 })].join('') }] });
+    expect([...svg.querySelectorAll('text')].map((text) => [
+      text.getAttribute('x'), text.getAttribute('y'), Math.abs(Number(/rotate\((\S+)/.exec(text.getAttribute('transform') ?? '')?.[1])),
+    ])).to.deep.equal([['192', '96', 90], ['96', '48', 90], ['144', '192', 180]]);
+    // Counterclockwise on the page, so the letters read upwards.
+    expect(svg.querySelector('text')!.getAttribute('transform')).to.equal('rotate(-90 192 96)');
+  });
+
   it('stacks pages and puts backgrounds behind them, even when they refer to each other', async () => {
     const page = (color: string): string => shape(`${BOX}${visioCells({ FillForegnd: color })}${RECTANGLE}`);
     const svg = await parse({ pages: [
