@@ -15,6 +15,7 @@ import {
   shouldIgnoreNavigationKey,
 } from '../../../internal/key-guards.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { tag } from '../../../internal/prefix.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 import { styles } from './tab-group.styles.js';
@@ -133,6 +134,10 @@ export interface LyraTabGroupEventMap {
  *
  * With `overflow="wrap"`, a horizontal strip wraps overflowing tabs across multiple rows without
  * scroll controls or edge fades.
+ *
+ * **Server rendering.** A server render shows the panel of the `active` key, of an `active` tab, or
+ * of the first enabled tab. The other panels stay hidden until hydration. For a page that must also work
+ * without JavaScript, set `static-fallback`.
  *
  * **Overflow.** The strip scrolls just enough to show the active tab in full, at once, when it first
  * renders and whenever it changes by keyboard, click or a write to `active`, also when tabs are added
@@ -361,6 +366,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
    */
   @property({ attribute: 'no-panels', type: Boolean }) noPanels = false;
 
+  /**
+   * Makes server output usable without JavaScript. Until hydration the strip is a navigation
+   * landmark in which each enabled `<lr-tab href>` is a real link, and a panel whose `id` is the URL
+   * fragment shows in addition to the active one. Where scripting is off, all panels show one under
+   * the other. When the group starts, a panel that the fragment names becomes the active one.
+   */
+  @property({ attribute: 'static-fallback', type: Boolean, reflect: true }) staticFallback = false;
+
   /** Maximum allocated inline size for drawer overflow on horizontal strips. */
   @property({ attribute: 'mobile-breakpoint', converter: declaredDefaultConverter('48rem') }) mobileBreakpoint = '48rem';
 
@@ -405,6 +418,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private nextOpaqueId = 0;
   private readonly idsBySlot = new Map<string, { tab: string; panel: string }>();
   private rehomeTabFocus = false;
+  /** Whether the first complete read of the children took over from the server's links. */
+  @state() private started = false;
+  /** The descriptor whose served link holds the focus until its real tab takes it over. */
+  private focusedLink: Element | null = null;
   /** Focus held inside the shown panel when a selection change is about to hide it. */
   private panelFocusRepair: ComposedFocusRepairSnapshot | null = null;
 
@@ -434,16 +451,33 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     overflow: () => this.overflow,
     idsBySlot: () => this.idsBySlot,
     onMeasureDrawerMode: () => this.overflowController.measureDrawerMode(),
-    onSyncTabs: () => this.syncTabs(),
-    updateBrowserDerivedState: (work) => this.updateBrowserDerivedState(work),
+    // Children read before the hydrating update ends would never get a default selection.
+    onSyncTabs: () => this.updateBrowserDerivedState(this.syncTabs),
     renderSlotPresence: (presence) => this.renderSlotPresence(presence),
     drawerRegistration: () => this.overflowController.drawerRegistration,
   });
 
   /** @internal */
   protected syncTabs = (): void => {
+    const starting = this.staticFallback && !this.started;
+    // Read before the projection: a link that leaves its slot can lose the focus.
+    const link = starting ? this.querySelector(`:scope > ${tag('tab')}:focus-within`) : null;
     this.projection.syncTabs();
+    if (!starting || this.projection.projectionPending) return;
+    this.started = true;
+    this.focusedLink = link;
+    const panel = this.querySelector(`:scope > ${tag('tab-panel')}:is(:target, :has(:target))`);
+    const follows = this.activation === 'auto' && !this.withoutPanels;
+    const tab = (follows && this.tabs.find(({ element }) => element === link)) ||
+      this.tabs.find(({ slotName }) => slotName === panel?.getAttribute('name'));
+    if (tab && this.projection.canSelect(tab)) this.active = tab.slotName;
   };
+
+  /** Whether the server's links and panels are still what the visitor sees. */
+  private get staticStrip(): boolean {
+    return this.staticFallback && !this.started &&
+      (this.renderSlotPresence(false) || !!this.renderRoot.querySelector('slot[name="nav"]'));
+  }
 
   /** @internal */
   protected queueProjectionReconciliation = (): void => {
@@ -642,11 +676,26 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('tabs')) this.projection.queueProjectionReconciliation();
-    if (!this.projection.projectionPending && (changed.has('active') || changed.has('tabs'))) {
+    // The served `active` attributes stay until the group has read its children.
+    if (!this.projection.projectionPending && !this.renderSlotPresence(false) && (changed.has('active') || changed.has('tabs'))) {
       this.projection.syncElementActiveState();
     }
     if ((changed.has('active') || changed.has('tabs')) && this.active) {
       this.overflowController.requestReveal(this.active);
+    }
+    if (this.started && changed.has('started')) {
+      if (this.focusedLink) this.focusTabElement(this.focusedLink);
+      this.focusedLink = null;
+      for (const child of Array.from(this.children) as Partial<LyraTab>[]) {
+        if (child.localName !== tag('tab')) continue;
+        if (child.releaseStaticLink) {
+          child.releaseStaticLink();
+          continue;
+        }
+        // Its definition is still to come: a link may not stay inside the real one meanwhile.
+        const link = child.shadowRoot?.querySelector('a');
+        for (const name of ['href', 'role', 'aria-disabled', 'aria-current']) link?.removeAttribute(name);
+      }
     }
     this.overflowController.onUpdated(changed);
     const panelFocus = this.panelFocusRepair;
@@ -1027,15 +1076,16 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     // Key by slotName to preserve button identity and keyboard focus when tabs are removed.
     const stripTabs = this.tabs.filter((tab) => !tab.hidden);
     const rovingTab = this.rovingTab;
-    const menuMode = this.overflowController.menuMode;
+    const staticStrip = this.staticStrip;
+    const menuMode = this.overflowController.menuMode && !staticStrip;
     const drawerMode = this.overflowController.drawerMode;
     const strip = html`<div
             part="tablist tabs"
             ?hidden=${this.tabs.length > 0 && !stripTabs.length}
             ?data-menu-mode=${menuMode}
-            role=${this.withoutPanels ? 'navigation' : 'tablist'}
+            role=${this.withoutPanels || staticStrip ? 'navigation' : 'tablist'}
             aria-label=${hostAriaLabel(this) === '' || (hostAriaLabel(this) === null && this.accessibleLabel === '') ? '' : (resolveAccessibleName(this, this.label) ?? nothing)}
-            aria-orientation=${this.withoutPanels ? nothing : this.isVertical || drawerMode ? 'vertical' : 'horizontal'}
+            aria-orientation=${this.withoutPanels || staticStrip ? nothing : this.isVertical || drawerMode ? 'vertical' : 'horizontal'}
             ?data-horizontal=${!this.isVertical && !drawerMode}
             @focusin=${menuMode ? this.overflowController.onMenuStripFocus : nothing}
             @focusout=${menuMode ? this.overflowController.onMenuStripFocusOut : nothing}
@@ -1046,10 +1096,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
               (tab) => tab.slotName,
               (tab) => this.renderTab(tab, rovingTab),
             )
-            }${menuMode ? this.overflowController.renderMore(rovingTab) : nothing
+            }${staticStrip ? html`<slot name="nav"></slot>` : nothing}${menuMode ? this.overflowController.renderMore(rovingTab) : nothing
           }</div>`;
-    return html`<slot ?hidden=${this.tabs.length > 0 || this.withoutPanels}></slot
-      ><div part="base tab-group"
+    return html`${staticStrip ? nothing : html`<slot ?hidden=${this.tabs.length > 0 || this.withoutPanels}></slot>`}<div part="base tab-group"
         ><div part="nav"
           ><div data-descriptor-staging inert aria-hidden="true"><slot name=${this.stagingSlotName} @slotchange=${this.queueProjectionReconciliation}></slot></div
           ><div part="nav-start"><slot name="nav-start"></slot></div
@@ -1074,7 +1123,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
               this.tabs,
               (tab) => tab.slotName,
               (tab) => this.renderPanel(tab),
-            )}</div>`}</div>`;
+            )}${staticStrip ? html`<div part="panel" data-static><slot></slot></div>` : nothing}</div>`}</div>`;
   }
 }
 

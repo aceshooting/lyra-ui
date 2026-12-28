@@ -11,8 +11,9 @@ import type {
 } from '@aceshooting/lyra-ui/components/lr-map.js';
 import { getLyraEventTarget } from '@aceshooting/lyra-ui/utilities/event-target.js';
 import { createScopedRegistry } from '@aceshooting/lyra-ui/utilities/scoped-registry.js';
+import { lyraHydrationPlugin } from '@aceshooting/lyra-ui/vite/hydration.js';
 import { lyraThemeBootstrapIntegrity, lyraThemeBootstrapPlugin, type LyraThemeBootstrapPluginOptions } from '@aceshooting/lyra-ui/vite/theme-bootstrap.js';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type Rolldown } from 'vite';
 import type { RegisteredAnimationSpec, LyraStyle } from '@aceshooting/lyra-ui';
 import { createAgentStreamState, createProviderSnapshotBudget, type ProviderSnapshotLimits } from '@aceshooting/lyra-ui/ai';
 import type { LyraExportButton } from '@aceshooting/lyra-ui/components/lr-export-button.js';
@@ -90,7 +91,8 @@ export const plugin: LyraThemeBootstrapPluginOptions = {
 };
 export const scriptHashes: string[] = [lyraThemeBootstrapIntegrity('void 0'), lyraThemeBootstrapPlugin(plugin).api.scriptIntegrity()];
 export const vitePlugin: Plugin = lyraThemeBootstrapPlugin(plugin);
-export const viteConfig = defineConfig({ plugins: [vitePlugin, lyraThemeBootstrapPlugin({ inline: true })] });
+export const rolldownPlugin: Rolldown.Plugin = lyraHydrationPlugin();
+export const viteConfig = defineConfig({ plugins: [vitePlugin, lyraHydrationPlugin(), lyraThemeBootstrapPlugin({ inline: true })] });
 
 export function applyStoredProfile(storage: LyraStyleStorageAdapter): Promise<Readonly<LyraStyle>> {
   setLyraStyle({ mode: 'dark' }, { storage, storageKey: 'appearance' });

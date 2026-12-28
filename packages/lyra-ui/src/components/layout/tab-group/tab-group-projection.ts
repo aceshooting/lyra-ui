@@ -100,7 +100,6 @@ export interface TabGroupProjectionDeps {
   readonly idsBySlot: () => Map<string, { tab: string; panel: string }>;
   readonly onMeasureDrawerMode: () => void;
   readonly onSyncTabs: () => void;
-  readonly updateBrowserDerivedState: (work: () => void) => void;
   readonly renderSlotPresence: (presence: boolean) => boolean;
   readonly drawerRegistration: () => Promise<boolean> | undefined;
 }
@@ -302,7 +301,7 @@ export class TabGroupProjectionController {
     this.beginProjectionSettlement();
     this.projectionTimer.schedule(0, () => {
       if (generation === this.projectionGeneration) {
-        this.deps.updateBrowserDerivedState(() => this.deps.onSyncTabs());
+        this.deps.onSyncTabs();
       }
     });
   };
@@ -508,7 +507,7 @@ export class TabGroupProjectionController {
       const assignedSlot = child.assignedSlot;
       const assignedHere =
         assignedSlot?.getRootNode() === this.host.renderRoot &&
-        (assignedSlot.name === tabSlot || assignedSlot.name === stagingName);
+        (assignedSlot.name === tabSlot || assignedSlot.name === stagingName || assignedSlot.name === 'nav');
       // A real staging assignment lets CSS-hidden branches be assessed before an unnamed tab
       // has earned its semantic button. Omitted descriptors stay assigned for later label edits.
       if (!assignedHere || (!authoredPanel && this.excludedUnnamedDescriptors.has(child))) {
@@ -518,7 +517,8 @@ export class TabGroupProjectionController {
       }
       if (this.waitForDescriptorUpdate(child as LyraTab)) {
         this._projectionPending = true;
-        this.projectSlot(child, stagingName, projectedSlots);
+        // A served link stays in its strip until every tab can replace it at once.
+        if (assignedSlot.name !== 'nav') this.projectSlot(child, stagingName, projectedSlots);
         continue;
       }
       const visibleLabel = this.readElementLabel(child as LyraTab);
@@ -532,9 +532,7 @@ export class TabGroupProjectionController {
       // A named empty descriptor gets its author-provided panel key as a last-resort accessible
       // name; only an unpaneled descriptor is omitted for having no accessibility-exposed label.
       const label = visibleLabel || slotName;
-      const panel = panelsByName.get(slotName);
       const panelSlot = this.panelSlotName(slotName);
-      if (panel) this.projectSlot(panel, panelSlot, projectedSlots);
       next.push({
         slotName,
         panelSlot,
@@ -561,6 +559,9 @@ export class TabGroupProjectionController {
       return this.deps.tabs();
     }
     for (const tab of next) {
+      // Panels move with the complete batch, so a visible one never leaves the page in between.
+      const panel = panelsByName.get(tab.slotName);
+      if (panel) this.projectSlot(panel, tab.panelSlot, projectedSlots);
       this.projectSlot(
         tab.element,
         tab.hidden ? stagingName : this.tabSlotName(tab.slotName),

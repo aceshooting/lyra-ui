@@ -641,7 +641,7 @@ describe("reservations.css", () => {
     expect(alignmentKeyword(getComputedStyle(emCompact).alignItems)).to.equal('flex-start');
   });
 
-  it('hides undefined tab panels under both without-panels and no-panels', async () => {
+  it('hides undefined tab panels under without-panels and no-panels, and none under static-fallback', async () => {
     await loadStylesheet('reservations.css');
     const el = await fixture<HTMLElement>(html`
       <div>
@@ -659,6 +659,11 @@ describe("reservations.css", () => {
           <lr-tab>One</lr-tab>
           <lr-tab-panel id="legacy-active" active>Hidden</lr-tab-panel>
         </lr-tab-group>
+        <lr-tab-group static-fallback>
+          <lr-tab>One</lr-tab>
+          <lr-tab-panel active>First</lr-tab-panel>
+          <lr-tab-panel id="fallback-second">Second</lr-tab-panel>
+        </lr-tab-group>
       </div>
     `);
     expect(getComputedStyle(el.querySelector('#default-first')!).display).to.equal('block');
@@ -666,6 +671,7 @@ describe("reservations.css", () => {
     expect(getComputedStyle(el.querySelector('#without-active')!).display).to.equal('none');
     expect(getComputedStyle(el.querySelector('#without-first')!).display).to.equal('none');
     expect(getComputedStyle(el.querySelector('#legacy-active')!).display).to.equal('none');
+    expect(getComputedStyle(el.querySelector('#fallback-second')!).display).to.equal('block');
   });
 });
 

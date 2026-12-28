@@ -8,22 +8,27 @@ export type { LyraPathElement } from './retrieval/path-strip/path-strip.class.js
 export type { LyraProvenancePanelDisclosureDetail, LyraProvenancePanelEventMap } from './retrieval/provenance-panel/provenance-panel.class.js';
 export type { LyraScoreThresholds } from '../internal/score-tiers.js';
 export * from './retrieval/entity-dossier/entity-dossier.class.js';
-export type {} from './lr-entity-card.js';
-export type {} from './lr-neighbor-list.js';
-export type {} from './lr-tab-group.js';
-export type {} from './lr-tab-panel.js';
-export type {} from './lr-tab.js';
-export type {} from './lr-empty.js';
 import { LyraEntityDossier } from './retrieval/entity-dossier/entity-dossier.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
+// Every view of an entity shows these, so loading them later would only add requests and a second
+// render. `lr-neighbor-list` brings the empty state with it.
+import './lr-empty.js';
+import './lr-entity-card.js';
+import './lr-neighbor-list.js';
+import './lr-tab-group.js';
+import './lr-tab.js';
+import './lr-tab-panel.js';
+// Already here; the names let a scoped registry without one of them report it as missing.
+const registered = (): Promise<void> => Promise.resolve();
+// The confidence stat and the panels of the other tabs register on first use.
 defineLazyChildren('entity-dossier', {
-  empty: () => import('./lr-empty.js'),
-  'entity-card': () => import('./lr-entity-card.js'),
-  'neighbor-list': () => import('./lr-neighbor-list.js'),
-  'tab-group': () => import('./lr-tab-group.js'),
-  tab: () => import('./lr-tab.js'),
-  'tab-panel': () => import('./lr-tab-panel.js'),
+  empty: registered,
+  'entity-card': registered,
+  'neighbor-list': registered,
+  'tab-group': registered,
+  tab: registered,
+  'tab-panel': registered,
   'chunk-inspector': () => import('./lr-chunk-inspector.js'),
   'provenance-panel': () => import('./lr-provenance-panel.js'),
   stat: () => import('./lr-stat.js'),

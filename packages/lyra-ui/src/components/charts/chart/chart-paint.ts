@@ -170,7 +170,7 @@ export class ChartPaint {
     const backgroundColors = projectChartStrings(backgroundColor);
     const backgroundColorValue = typeof backgroundColor === 'string' ? backgroundColor : undefined;
     const resolvedBackgroundColor =
-      datasetType === 'line' &&
+      connectedStroke &&
       fill &&
       (colors || !chartStyle.authoredFillColors[index % chartStyle.authoredFillColors.length])
         ? backgroundColors

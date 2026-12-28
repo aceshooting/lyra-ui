@@ -246,6 +246,36 @@ it('uses a translucent area fill so a lower-valued sibling line remains visible'
   expect(line.backgroundColor).to.deep.equal(['rgb(210, 35, 55)']);
 });
 
+it('fills radar areas with the translucent colors of line areas so overlapping series stay visible', async () => {
+  const el = await fixture<LyraChart>(html`<lr-chart type="radar" area without-animation
+    style="--lr-color-chart-1: rgb(130, 80, 220); --fill-color-3: rgb(1, 2, 3)"
+    .labels=${['Speed', 'Comfort', 'Safety']}
+    .datasets=${[
+      { label: 'Palette', data: [8, 10, 9] },
+      { label: 'Series color', data: [4, 5, 6], color: 'rgb(210, 35, 55)' },
+      { label: 'Fill token', data: [3, 2, 1] },
+      { label: 'Unfilled', data: [1, 2, 3], color: 'rgb(20, 120, 60)', fill: false },
+      { label: 'Band', type: 'band', lower: [1, 1, 1], upper: [2, 2, 2], color: 'rgb(210, 35, 55)' },
+    ]}></lr-chart>`);
+  await waitUntil(() => (el as any).chart != null);
+  await el.updateComplete;
+
+  const fills = () => (el as any).buildConfig().data.datasets.map((dataset: any) => [dataset.backgroundColor].flat()[0]);
+  const radar = fills();
+  const alpha = /(?:,\s*|\/\s*)0\.28\)$/;
+  expect(radar[0]).to.match(alpha);
+  expect(radar[1]).to.match(alpha);
+  expect(radar[2]).to.equal('rgb(1, 2, 3)');
+  expect(radar[3]).to.equal('rgb(20, 120, 60)');
+  expect(radar[4], 'a band on a radar chart is a plain filled series').to.match(alpha);
+  const swatch = el.shadowRoot!.querySelector('[part="legend-swatch"]')!;
+  expect(getComputedStyle(swatch).backgroundColor, 'the key keeps the solid series color').to.equal('rgb(130, 80, 220)');
+
+  el.type = 'line';
+  await el.updateComplete;
+  expect(fills().slice(0, 4)).to.deep.equal(radar.slice(0, 4));
+});
+
 it('rotates the default palette across uncolored series so they stay distinguishable', async () => {
   const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
   el.type = 'line';

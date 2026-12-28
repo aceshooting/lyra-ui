@@ -459,7 +459,14 @@ supports at most 50,000 features, with a work budget of at least 50,000 values o
 feature, whichever is larger, capped at 10,000,000 values. A missing/duplicate ID, a changed `bbox`,
 a geometry that becomes null or absent, a geometry mutated in place (including after an explicit
 `requestUpdate()` refresh), an exceeded bound, or an uncertain comparison falls back to `setData()`
-with no change in rendered behaviour. Caller GeoJSON is never mutated. Peers without `updateData()`
+with no change in rendered behaviour. The same happens when so much changes that the whole source is
+cheaper to send: more than 1,000 changed features that are also about half or more of a source of
+points. Features with detailed shapes stay incremental when only their properties change. Above 10,000
+features, a later collection is compared only when it reuses at least half of the feature objects of
+earlier ones, so keep the objects of unchanged features (`features.map(f => f.id === id ? next : f)`).
+After a collection that was mostly rebuilt, the first update that reuses its objects sends the whole
+source once more.
+Caller GeoJSON is never mutated. Peers without `updateData()`
 always take the old path.
 
 **Feature properties are tiled, and therefore bounded in numeric magnitude.** MapLibre GL tiles

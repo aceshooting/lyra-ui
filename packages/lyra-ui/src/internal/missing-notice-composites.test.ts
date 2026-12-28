@@ -33,7 +33,7 @@ const VIEWS: Record<string, TemplateResult> = {
   'condition-builder': html`<lr-condition-builder .fields=${[{ name: 'size', label: 'Size', type: 'number' }]}
     .value=${{ combinator: 'and', conditions: [{ id: 'c1', field: 'size', operator: 'eq', value: 4 }] }}></lr-condition-builder>`,
   'data-grid': html`<lr-data-grid label="Cities" paginate page-size="10" .columns=${[{ field: 'city', header: 'City' }]} .rows=${ROWS}></lr-data-grid>`,
-  'knowledge-base-admin': html`<lr-knowledge-base-admin></lr-knowledge-base-admin>`,
+  'knowledge-base-admin': html`<lr-knowledge-base-admin active-tab="ingestion"></lr-knowledge-base-admin>`,
   'rag-eval-dashboard': html`<lr-rag-eval-dashboard></lr-rag-eval-dashboard>`,
   'retrieval-search': html`<lr-retrieval-search></lr-retrieval-search>`,
   'source-picker': html`<lr-source-picker .sources=${[{ id: 's1', label: 'Harbor' }]}></lr-source-picker>`,

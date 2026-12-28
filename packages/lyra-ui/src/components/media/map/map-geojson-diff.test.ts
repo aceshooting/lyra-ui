@@ -114,6 +114,54 @@ describe('GeoJSON geometry diffs by stable feature id', () => {
     });
   });
 
+  it('replaces a large source once the changes outweigh it, without comparing the rest', () => {
+    const points = (score: number, changed = 20_000) => collection(...Array.from({ length: 20_000 }, (_, id) =>
+      feature(id, point(id * 0.001), { score: id < changed ? score : 0 })));
+    const previous = projectGeoJson(points(1));
+    const all = projectGeoJson(points(2));
+    let compared = 0;
+    const ordered = all.collection!.ordered.map((entry) => ({ ...entry, get bbox() { compared += 1; return entry.bbox; } }));
+    expect(buildProjectedGeoJsonPropertyDiff(previous, { ...all, collection: { ...all.collection!, ordered } })).to.equal(null);
+    expect(compared, 'features compared before it stops').to.be.within(1_000, 12_000);
+
+    const few = buildProjectedGeoJsonPropertyDiff(projectGeoJson(points(1, 6_000)), projectGeoJson(points(2, 6_000)));
+    expect(few?.update.length, 'a smaller share stays incremental').to.equal(6_000);
+    const added = collection(...Array.from({ length: 20_000 }, (_, id) => feature(`new-${id}`, point(id * 0.001))));
+    expect(buildProjectedGeoJsonPropertyDiff(previous, projectGeoJson(added)), 'every feature replaced').to.equal(null);
+  });
+
+  it('copies a large collection for the comparison only when it reuses most of its features', () => {
+    const cache = createGeoJsonProjectionCache();
+    let reads = 0;
+    const row = (id: number, score = 0) => {
+      const value = feature(id, point(id * 0.001), { score });
+      return new Proxy(value, { getOwnPropertyDescriptor(target, key) { reads += 1; return Reflect.getOwnPropertyDescriptor(target, key); } });
+    };
+    const rows = Array.from({ length: 12_000 }, (_, id) => row(id));
+    const admit = (list: unknown[]) => projectAdmittedGeoJson(collection(...list), false, cache);
+    const loaded = admit(rows);
+    reads = 0;
+    expect(buildProjectedGeoJsonPropertyDiff(loaded, admit(rows.map((_, id) => row(id, 1)))), 'a full rebuild').to.equal(null);
+    expect(reads, 'features read for a full rebuild').to.equal(0);
+
+    const change = (id: number, score: number) => rows.map((entry, index) => (index === id ? row(id, score) : entry));
+    const first = admit(change(1, 1));
+    expect(buildProjectedGeoJsonPropertyDiff(first, admit(change(2, 5)))?.update.map((entry) => entry.id)).to.deep.equal([1, 2]);
+
+    rows[3]!.properties!['score'] = 9;
+    expect(buildProjectedGeoJsonPropertyDiff(first, admit([...rows]))?.update.map((entry) => entry.id), 'edited in place').to.deep.equal([1, 3]);
+  });
+
+  it('keeps full property changes incremental for small sources and detailed shapes', () => {
+    const ring = Array.from({ length: 200 }, (_, index) => [Math.cos(index), Math.sin(index)]);
+    const shapes = (count: number, geometry: unknown, score: number) =>
+      projectGeoJson(collection(...Array.from({ length: count }, (_, id) => feature(id, geometry, { score }))));
+    for (const [count, geometry] of [[1_000, point(1)], [3_000, { type: 'Polygon', coordinates: [ring] }]] as const) {
+      const diff = buildProjectedGeoJsonPropertyDiff(shapes(count, geometry, 1), shapes(count, geometry, 2));
+      expect(diff?.update.length).to.equal(count);
+    }
+  });
+
   it('reuses unchanged geometries, reads edited feature fields again and isolates per-instance cache refresh', () => {
     let reads = 0;
     const stableGeometry = new Proxy(point(1), {

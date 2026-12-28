@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
@@ -6,6 +6,8 @@ import { deferClick } from '../../../internal/deferred-click.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
+import { safeLinkHref } from '../../../internal/safe-url.js';
+import { serverSlotOwner, type ServerTabGroup } from '../../../internal/server-ancestor.js';
 import { styles } from './tab.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -78,15 +80,17 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
    *  empty default. */
   @property({ reflect: true, converter: declaredDefaultConverter('') }) panel = '';
 
-  /** Optional navigation URL for the owning group's native tab link. Removing the attribute
-   *  restores the empty default. */
+  /** Optional navigation URL for the owning group's native tab link. With `static-fallback` on the
+   *  group, the server output already contains this link. Removing the attribute restores the empty
+   *  default. */
   @property({ reflect: true, converter: declaredDefaultConverter('') }) href = '';
 
   /** Removes the tab from keyboard navigation and prevents activation. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Whether this tab is the active tab. The owning group keeps this synchronized for hydrated
-   * markup; setting it explicitly supplies the matching SSR hint. */
+   * markup, and a server render sets it from the group's `active` key. Without that key, setting it
+   * explicitly selects the tab. */
   @property({ type: Boolean, reflect: true }) active = false;
 
   /** Shows a localized close affordance. Clicking it or pressing Delete on the focused owning tab
@@ -100,6 +104,47 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
     // group may replace it with an opaque projection slot after hydration, but pre-hydration and
     // standalone markup still expose the public slot contract.
     if (!this.hasAttribute('slot')) this.slot = 'nav';
+    if (!this.hasUpdated && this.shadowRoot?.querySelector('a')) {
+      this.staticLink = true;
+      this.seedFirstRenderState(() => {
+        // The group already shows its real controls: it loaded before this definition.
+        if (this.assignedSlot?.name !== 'nav') this.releaseStaticLink();
+      });
+    }
+  }
+
+  /** Whether the server's own link still shows this tab, see the group's `static-fallback`. */
+  private staticLink = false;
+
+  /** @internal The group shows its real control now, so the server's link leaves. */
+  releaseStaticLink(): void {
+    if (!this.staticLink) return;
+    this.staticLink = false;
+    this.requestUpdate();
+  }
+
+  /** The group cannot reach its children on the server, so a tab reads the group itself. */
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (typeof Node !== 'undefined') return;
+    const group = serverSlotOwner(this, tag('tab-group'), 'nav') as ServerTabGroup | null;
+    if (!group) return;
+    const { panel } = this;
+    const tabs = (group.serverTabs ??= []);
+    const wanted = group.active ? panel === group.active : this.active;
+    const selectable = !this.disabled && !this.hasAttribute('inert');
+    // As in the browser, the first tab of a panel is the one that counts.
+    const counts = !panel || !tabs.some((tab) => tab.panel === panel);
+    this.active = counts && wanted && selectable && !tabs.some((tab) => tab.wanted);
+    if (counts) {
+      const navigable = selectable && !this.hasAttribute('hidden');
+      tabs.push({ panel, wanted, selectable, navigable, late: !!group.serverPanels });
+    }
+    this.staticLink = group.staticFallback;
+    if (!this.staticLink) return;
+    this.setAttribute('slot', 'nav');
+    // The group styles only a tab with an `href` as a link, so an unsafe one leaves the output.
+    this.href = safeLinkHref(this.href) ?? '';
   }
 
   override disconnectedCallback(): void {
@@ -183,9 +228,20 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
   }
 
   override render(): TemplateResult {
+    if (this.staticLink) {
+      return html`<a part="base tab" href=${(!this.disabled && safeLinkHref(this.href)) || nothing}
+        role=${this.disabled ? 'link' : nothing} aria-disabled=${this.disabled ? 'true' : nothing}
+        aria-current=${this.active ? 'true' : nothing}
+        aria-label=${this.getAttribute('aria-label') ?? nothing}><slot></slot></a>${this.renderClose()}`;
+    }
     return html`
       <slot part="base tab"></slot>
-      ${this.closable
+      ${this.renderClose()}
+    `;
+  }
+
+  private renderClose(): TemplateResult | typeof nothing {
+    return this.closable
         ? html`
             <span
               part="close-button close-button__base"
@@ -195,8 +251,7 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
               @click=${this.onCloseClick}
             >${closeIcon()}</span>
           `
-        : nothing}
-    `;
+        : nothing;
   }
 }
 

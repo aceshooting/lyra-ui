@@ -1,5 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import '../components/lr-entity-dossier.js';
+import '../components/lr-entity-card.js';
 import '../components/lr-prompt-input.js';
 import '../components/lr-rag-answer.js';
 import '../components/lr-table.js';
@@ -34,7 +34,7 @@ const wait = (ms: number): Promise<void> => new Promise((resolve) => { setTimeou
 describe('a missing inner element', () => {
   const asked = new Map<string, number>();
   before(() => {
-    for (const owner of ['entity-dossier', 'prompt-input', 'rag-answer', 'table']) {
+    for (const owner of ['entity-card', 'prompt-input', 'rag-answer', 'table']) {
       const { remaining } = owners.get(owner)!;
       for (const name of [...remaining.keys()]) remaining.set(name, () => {
         asked.set(`${owner} ${name}`, (asked.get(`${owner} ${name}`) ?? 0) + 1);
@@ -77,11 +77,11 @@ describe('a missing inner element', () => {
 
   it('is requested once for one mount, and again with a later update', async () => {
     await captureConsoleWarnings(async () => {
-      const el = await fixture<HTMLElement & { requestUpdate(): void }>(html`<lr-entity-dossier .entity=${{ id: 'e1', label: 'Harbor', type: 'place' }}></lr-entity-dossier>`);
+      const el = await fixture<HTMLElement & { requestUpdate(): void }>(html`<lr-entity-card .entity=${{ id: 'e1', label: 'Harbor', type: 'place' }}></lr-entity-card>`);
       await waitUntil(() => notice(el) === MESSAGE, 'the notice');
       // wait-reason: a second request would come late, with the update that shows the notice.
       await wait(100);
-      const counts = [...asked].filter(([key]) => key.startsWith('entity-dossier'));
+      const counts = [...asked].filter(([key]) => key.startsWith('entity-card'));
       expect(counts.length).to.be.greaterThan(1);
       for (const [key, count] of counts) expect(count, key).to.equal(1);
       el.requestUpdate();

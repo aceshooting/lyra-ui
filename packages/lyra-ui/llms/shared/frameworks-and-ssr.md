@@ -105,29 +105,29 @@ Lit has no hydrate support discards the server markup and renders into the same 
 second copy), and the development build warns once (`lyra-hydration:unpatched`). The page is then
 client-rendered rather than hydrated, so fix the order with one of these recipes:
 
-- Put the hydration entry and Lit in one chunk, where modules keep their import order. With Vite 8
-  (Rolldown):
+- Let the build put the hydration support before Lit. The Node-only plugin at
+  `@aceshooting/lyra-ui/vite/hydration.js` does this:
 
   ```ts
   // vite.config.ts
+  import { defineConfig } from "vite";
+  import { lyraHydrationPlugin } from "@aceshooting/lyra-ui/vite/hydration.js";
+
   export default defineConfig({
-    build: {
-      rolldownOptions: {
-        output: {
-          codeSplitting: {
-            groups: [{
-              name: 'lit',
-              test: /[\\/]node_modules[\\/](lit|lit-html|lit-element|@lit[\\/]reactive-element|@lit-labs[\\/]ssr-client)[\\/]|[\\/]@aceshooting[\\/]lyra-ui[\\/]dist[\\/]hydration\.js$/,
-            }],
-          },
-        },
-      },
-    },
+    plugins: [lyraHydrationPlugin()],
   });
   ```
 
-  Rolldown's deprecated `advancedChunks` takes the same `groups`. With Rollup or Vite 7 and earlier,
-  return `'lit'` from `build.rollupOptions.output.manualChunks(id)` for the same module ids.
+  The plugin makes Lit itself import the support, so the order is right on every page and in every
+  chunk layout. It adds no chunk and leaves your chunk options alone. Every page that loads Lit then
+  also loads the support, even a page that does not hydrate. Server builds stay unchanged. The
+  plugin works in builds only, so keep `hydration.js` as the first import of the browser entry for
+  the development server. It also works in the `plugins` of a plain Rollup or Rolldown configuration.
+
+  The build warns in two cases. Lit is external: bundle it, or use the next recipe. Or a chunk option
+  that names every module separates the support from Lit, so that two chunks import each other: skip
+  modules whose id starts with `\0lyra-hydration/` in that option. Rules on `node_modules` paths need
+  no change.
 - Or load hydration as its own first script, so its module graph finishes evaluating before the
   application's starts: a separate entry containing only
   `import '@aceshooting/lyra-ui/hydration.js';`, referenced by a `<script type="module">` placed

@@ -287,8 +287,9 @@ canvas capability becomes available.
   formatter (e.g. a category's stack total under the items), in the same shape and calling
   convention as `tooltipTitleFormatter`. Unset (the default) leaves Chart.js's own default: no
   footer.
-- `area: boolean = false` — chart-wide default for whether line-type series fill the region under
-  their line; a series's own `fill` overrides it, rendered with a translucent version of its color
+- `area: boolean = false` — chart-wide default for whether line series fill the region under
+  their line and radar series fill their polygon; a series's own `fill` overrides it, rendered
+  with a translucent version of its color
 - `sampling="none"` plots every mark on a category line or bar axis for up to 10,000
   category × series positions. It accepts both simplified data and raw Chart.js configurations.
   Above that ceiling the usual plot budget applies. The generated table and keyboard model

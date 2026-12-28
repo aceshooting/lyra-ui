@@ -64,6 +64,8 @@ const rowOf = (el: LyraLogViewer, text: string): HTMLElement | undefined =>
   [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="entry"]')].find((row) =>
     row.querySelector('[part="message"]')!.textContent!.startsWith(`${text} `));
 
+const numberOf = (entry: string): number => Number(/\d+/.exec(entry)![0]);
+
 const topOf = (el: LyraLogViewer, text: string): number =>
   rowOf(el, text)!.getBoundingClientRect().top - viewportOf(el).getBoundingClientRect().top;
 
@@ -139,6 +141,12 @@ describe('<lr-log-viewer> scroll resilience', () => {
     expect(el.shadowRoot!.querySelector('[part="jump-to-latest"]') !== null, 'jump button returns after Home').to.equal(true);
 
     await startSmoothMidFlight(el, 600, 'before PageUp');
+    // A busy page handles the key later, when the jump has come further.
+    const entryNumber = (): number => numberOf(firstShown(el));
+    let entryAtKey = -1;
+    viewport.addEventListener('keydown', () => {
+      void el.updateComplete.then(() => { entryAtKey = entryNumber(); });
+    }, { once: true });
     await sendKeys({ press: 'PageUp' });
     await waitForScrollIdle(viewport);
     await settled(el);
@@ -147,9 +155,82 @@ describe('<lr-log-viewer> scroll resilience', () => {
     await twoFrames();
 
     expect(el.follow, 'PageUp pauses follow').to.equal(false);
-    expect(tailDistance(el), 'PageUp is not yanked to tail').to.be.greaterThan(50_000);
+    expect(entryNumber(), 'PageUp shows older entries than at the key').to.be.lessThan(entryAtKey);
     expect(viewport.scrollTop, 'PageUp stays settled without drifting toward tail').to.be.closeTo(afterPageUp, 2);
     expect(el.shadowRoot!.querySelector('[part="jump-to-latest"]') !== null, 'jump button returns after PageUp').to.equal(true);
+  });
+
+  const readerInputs: Record<string, () => Event> = {
+    Home: () => new KeyboardEvent('keydown', { key: 'Home', bubbles: true }),
+    PageUp: () => new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }),
+    'the wheel': () => new WheelEvent('wheel', { bubbles: true }),
+    'a click': () => new PointerEvent('pointerdown', { bubbles: true }),
+    'a touch': () => new Event('touchstart', { bubbles: true }),
+  };
+  for (const [name, input] of Object.entries(readerInputs)) {
+    it(`ends a smooth jump and the following at once with ${name}`, async () => {
+      const { el } = await mountViewer(fixedEntries(2_500), { follow: true });
+      const viewport = await startSmoothMidFlight(el, 200, name);
+      viewport.dispatchEvent(input());
+      const top = viewport.scrollTop;
+      expect(el.follow).to.equal(false);
+      el.append(fixedEntries(1, 2_500));
+      await waitForScrollIdle(viewport);
+      await settled(el);
+      expect(viewport.scrollTop).to.be.closeTo(top, 2);
+      expect(el.shadowRoot!.querySelector('[part="jump-to-latest"]') !== null).to.equal(true);
+    });
+  }
+
+  const key = (name: string, init: KeyboardEventInit = {}): KeyboardEvent =>
+    new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init });
+  const wheel = (deltaY: number, init: WheelEventInit = {}): WheelEvent =>
+    new WheelEvent('wheel', { deltaY, bubbles: true, ...init });
+  it('pins a new entry at once after an input that scrolls nothing', async () => {
+    const { el } = await mountViewer(fixedEntries(500), { follow: true });
+    const viewport = viewportOf(el);
+    for (const input of [key('End'), key('ArrowDown'), key(' '), wheel(120)]) {
+      viewport.dispatchEvent(input);
+      await settled(el);
+      viewport.scrollTop -= 10;
+      await nextFrame();
+      el.append(fixedEntries(1, 500));
+      await elementUpdated(el);
+      await elementUpdated(el);
+      expect(tailDistance(el)).to.be.lessThan(2);
+    }
+  });
+
+  it('leaves the jump and the following alone for shortcuts of the browser', async () => {
+    const { el } = await mountViewer(fixedEntries(2_500), { follow: true });
+    const shortcuts = [
+      key('PageUp', { ctrlKey: true }), key('Home', { metaKey: true }), key('Home', { altKey: true }), wheel(0, { ctrlKey: true }),
+    ];
+    const viewport = await startSmoothMidFlight(el, 200, 'shortcuts');
+    for (const shortcut of shortcuts) viewport.dispatchEvent(shortcut);
+    expect(el.follow).to.equal(true);
+    await waitUntil(() => tailDistance(el) < 2, 'the jump arrives', { timeout: 5_000 });
+    for (const shortcut of shortcuts) viewport.dispatchEvent(shortcut);
+    expect(el.follow).to.equal(true);
+  });
+
+  it('lets Home during a jump reach the first entry while entries arrive, however late the browser starts', async () => {
+    const { el } = await mountViewer(fixedEntries(2_500), { follow: true });
+    for (const lateFrames of [0, 8]) {
+      const viewport = await startSmoothMidFlight(el, 20_000, 'before Home');
+      viewport.dispatchEvent(key('Home'));
+      const top = viewport.scrollTop;
+      el.append(fixedEntries(1, 2_500));
+      for (let frame = 0; frame < lateFrames; frame += 1) await nextFrame();
+      expect(viewport.scrollTop).to.be.closeTo(top, 2);
+      viewport.scrollTo({ top: 0, behavior: 'smooth' });
+      await waitUntil(() => viewport.scrollTop < top - 1, 'the scroll started');
+      el.append(fixedEntries(1, 2_501));
+      await waitForScrollIdle(viewport);
+      await settled(el);
+      expect(viewport.scrollTop).to.be.lessThan(2);
+      expect(el.follow).to.equal(false);
+    }
   });
 
   it('cancels a smooth jump-to-latest scroll when programmatic scrollTo reverses or stops short', async () => {

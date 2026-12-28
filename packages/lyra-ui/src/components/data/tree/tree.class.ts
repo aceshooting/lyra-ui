@@ -624,7 +624,13 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     return this.querySelector(`:scope > [slot="${name}"]`);
   }
 
+  /** The live views that the tree's helpers work on. Rows ask for them one by one, so each tree has one. */
+  private selectionHostView?: TreeSelectionHost;
   private selectionHost(): TreeSelectionHost {
+    return (this.selectionHostView ??= this.createSelectionHost());
+  }
+
+  private createSelectionHost(): TreeSelectionHost {
     const host = this;
     return {
       get selection() { return host.selection; },
@@ -725,7 +731,12 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     return this.visibleNodeElements().includes(node) ? node : null;
   }
 
+  private syncHostView?: TreeSyncHost;
   private syncHost(): TreeSyncHost {
+    return (this.syncHostView ??= this.createSyncHost());
+  }
+
+  private createSyncHost(): TreeSyncHost {
     const host = this;
     return {
       element: host,
@@ -1360,7 +1371,12 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     };
   }
 
+  private bulkHostView?: TreeBulkHost;
   private bulkHost(): TreeBulkHost {
+    return (this.bulkHostView ??= this.createBulkHost());
+  }
+
+  private createBulkHost(): TreeBulkHost {
     const host = this;
     return {
       element: host,

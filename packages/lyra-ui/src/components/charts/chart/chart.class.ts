@@ -653,7 +653,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @property({ attribute: false }) tooltipTitleFormatter?: LyraChartTooltipGroupFormatter | undefined;
   /** Tooltip footer formatter receiving every hovered item's context. */
   @property({ attribute: false }) tooltipFooterFormatter?: LyraChartTooltipGroupFormatter;
-  /** Chart-wide default fill-under-line setting for line-type series. */
+  /** Chart-wide default for filling the area of line and radar series. */
   @property({ type: Boolean }) area = false;
   /** Enables wheel, drag, and pinch zoom via `chartjs-plugin-zoom` and shows `reset-zoom-button` while zoomed. */
   @property({ type: Boolean }) zoomable = false;

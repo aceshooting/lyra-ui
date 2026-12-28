@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { clamp } from '../../../internal/numbers.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { RowWindow } from '../../../internal/row-window.js';
@@ -263,27 +263,33 @@ export class LogScrollController implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  /** The reader took over: a running jump must not pull the viewport back. */
+  /** The reader took over: a running jump and the following end here, before the browser scrolls. */
   readonly onUserInterrupt = (): void => {
     const wasSmooth = this.smooth;
     this.stopSmooth();
     this.expectedTop = undefined;
-    if (wasSmooth) {
-      this.pinned = false;
-      const viewport = this.options.viewport();
-      if (viewport && viewport.clientHeight > 0) {
-        this.scrollTop = Math.max(this.scrollTop, this.smoothPeak, viewport.scrollTop);
-      }
+    if (!wasSmooth) return;
+    const viewport = this.options.viewport();
+    if (viewport) {
+      this.stopNativeSmooth(viewport);
+      this.scrollTop = viewport.scrollTop;
     }
+    this.pinned = false;
+    this.atTail = false;
+    if (this.options.following()) this.options.onLeaveTail();
+    this.host.requestUpdate();
   };
 
   readonly onKeyInterrupt = (event: KeyboardEvent): void => {
-    if (!isHandledOrComposingKey(event) && SCROLL_KEYS.has(event.key)) this.onUserInterrupt();
+    if (!shouldIgnoreNavigationKey(event) && SCROLL_KEYS.has(event.key)) this.onUserInterrupt();
   };
 
   /** Passive listener binding so wheel and touch interruption never blocks compositor scrolling. */
   readonly passiveUserInterrupt = {
-    handleEvent: (): void => this.onUserInterrupt(),
+    handleEvent: (event: Event): void => {
+      // With Ctrl the wheel zooms the page.
+      if (event.type !== 'wheel' || !(event as WheelEvent).ctrlKey) this.onUserInterrupt();
+    },
     passive: true,
   } as const;
 

@@ -78,9 +78,11 @@ const declarationPipeline = (async () => {
   const consolidatedDeclarations = consolidateBuildDeclarations(packageDir);
   console.log(`Published declaration entries consolidated: ${consolidatedDeclarations.removed} redundant files removed.`);
 
-  // The Vite plugin's hand-written declaration is a published types root, so it lands before pruning.
+  // The Vite plugins' hand-written declarations are published types roots, so they land before pruning.
   await mkdir(join(packageDir, 'dist', 'vite'), { recursive: true });
-  await cp(join(packageDir, 'src', 'vite', 'theme-bootstrap.d.ts'), join(packageDir, 'dist', 'vite', 'theme-bootstrap.d.ts'));
+  for (const name of ['hydration.d.ts', 'theme-bootstrap.d.ts']) {
+    await cp(join(packageDir, 'src', 'vite', name), join(packageDir, 'dist', 'vite', name));
+  }
 
   const prunedDeclarations = pruneUnreachableBuildDeclarations(packageDir);
   console.log(`Published unreachable declaration modules removed: ${prunedDeclarations.removedPaths.length}.`);
@@ -171,9 +173,10 @@ console.log(`Optional peer imports guarded: ${guardedPeers.imports} across ${gua
 const themeBootstrap = await generateThemeBootstrapAsset(packageDir);
 console.log(`Theme bootstrap asset published: ${themeBootstrap.length.toLocaleString('en')} bytes.`);
 
-// The Node-only Vite plugin for the theme bootstrap asset is authored JavaScript; copied after
-// every JavaScript rewrite so its source ships as written, outside the browser module graph.
+// The Node-only Vite plugins are authored JavaScript; copied after every JavaScript rewrite so
+// their source ships as written, outside the browser module graph.
 await Promise.all([
+  cp(join(packageDir, 'src', 'vite', 'hydration.mjs'), join(packageDir, 'dist', 'vite', 'hydration.js')),
   cp(join(packageDir, 'src', 'vite', 'theme-bootstrap.mjs'), join(packageDir, 'dist', 'vite', 'theme-bootstrap.js')),
   cp(join(packageDir, 'src', 'theme', 'optional-look-bootstrap.mjs'), join(packageDir, 'dist', 'theme', 'optional-look-bootstrap.mjs')),
   // A bare import of the classic script is its only use, so its declaration has no exports.

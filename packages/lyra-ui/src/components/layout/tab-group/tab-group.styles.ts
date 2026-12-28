@@ -9,6 +9,12 @@ import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
+/** A served tab link (static-fallback) takes the box and the states of the group's own tab, so the
+ *  strip looks the same before and after hydration. */
+const servedTab = (state = '') => unsafeCSS(`slot[name="nav"]::slotted(${tag('tab')}${state})`);
+const SERVED_ACTIVE = '[active]';
+const SERVED_IDLE = '[href]:not([active], [disabled], [href=""])';
+
 export const styles = css`
   :host {
     ${blockHost}
@@ -312,7 +318,8 @@ export const styles = css`
   [data-close-tab]:not(:focus) {
     ${visuallyHidden}
   }
-  [part="tab"] {
+  [part="tab"],
+  ${servedTab()} {
     position: relative;
     appearance: none;
     text-decoration: none;
@@ -353,14 +360,17 @@ export const styles = css`
      repaint hovered-unselected tabs. :where() leaves only :hover, so this is (0,1,0), below the
      [part='tab'][aria-selected='true'] rule's (0,2,0) further down -- the selected tab keeps its
      own colour under the pointer. */
-  :where([part="tab"]):hover:where(:not([aria-disabled="true"])) {
+  :where([part="tab"]):hover:where(:not([aria-disabled="true"])),
+  ${servedTab(`${SERVED_IDLE}:hover`)} {
     color: var(--lr-tab-group-hover-color, var(--lr-color-text));
   }
-  :where([part="tab"]:not(:is([aria-selected="true"], [aria-current="page"]), [aria-disabled="true"])):hover {
+  :where([part="tab"]:not(:is([aria-selected="true"], [aria-current="page"]), [aria-disabled="true"])):hover,
+  ${servedTab(`${SERVED_IDLE}:hover`)} {
     background: var(--lr-tab-group-tab-hover-bg, transparent);
   }
   /* Press mixes the tab's resting fill towards the theme's mix partner. */
-  :where([part="tab"]):active:where(:not([aria-disabled="true"])) {
+  :where([part="tab"]):active:where(:not([aria-disabled="true"])),
+  ${servedTab(`${SERVED_IDLE}:active`)} {
     background: var(
       --lr-tab-group-active-bg,
       ${activeFill('var(--_lr-tab-group-tab-resting-bg)')}
@@ -381,7 +391,8 @@ export const styles = css`
   /* Inline var() fallbacks rather than :host-declared properties: a :host declaration would shadow
      a value a consumer set on an ancestor. Unset, each falls back to the token the rule used
      before the hooks existed, so the rendering is unchanged. */
-  [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
+  [part="tab"]:is([aria-selected="true"], [aria-current="page"]),
+  ${servedTab(SERVED_ACTIVE)} {
     --_lr-tab-group-tab-resting-bg: var(--lr-tab-group-tab-selected-bg, transparent);
     color: var(--lr-tab-group-selected-color, var(--lr-color-brand));
     border-block-end-color: var(--_lr-tg-indicator);
@@ -394,7 +405,11 @@ export const styles = css`
     background: var(--_lr-tg-indicator);
     pointer-events: none;
   }
-  [part="tab"][aria-disabled="true"] {
+  ${servedTab(':is(:not([href]), [href=""])')} {
+    cursor: default;
+  }
+  [part="tab"][aria-disabled="true"],
+  ${servedTab('[disabled]')} {
     cursor: not-allowed;
     /* pointer-events: none matches the click handler, which already no-ops on a disabled tab. */
     pointer-events: none;
@@ -436,6 +451,28 @@ export const styles = css`
     block-size: 100%;
     box-sizing: border-box;
   }
+  /* static-fallback, before hydration: the fragment's panel shows next to the active one, and every
+     panel shows on paper and where no script will run. */
+  [data-static] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lr-space-m);
+  }
+  [data-static] ::slotted(${unsafeCSS(tag('tab-panel'))}:target) {
+    display: block;
+  }
+  @media print, (scripting: none) {
+    [data-static] ::slotted(${unsafeCSS(tag('tab-panel'))}) {
+      display: block;
+    }
+    :host([fill-body]) [part="body"]:has(> [data-static]) {
+      overflow: auto;
+    }
+    :host([fill-body]) [part="panel"][data-static] ::slotted(${unsafeCSS(tag('tab-panel'))}) {
+      flex: none;
+      block-size: auto;
+    }
+  }
   /* no-pressed-state: the panel is a container for slotted content, not a target -- :active also
      matches the ancestors of whatever was pressed, so clicking any control inside would flash this
      outline around the whole panel. */
@@ -471,13 +508,15 @@ export const styles = css`
   }
   /* Mirrors the top strip: the tab overhangs the rule on the panel side by the track width, and the
      selected border plus its indicator paint the part of that edge the tablist does not clip. */
-  :host([placement="bottom"]) [part="tab"] {
+  :host([placement="bottom"]) [part="tab"],
+  :host([placement="bottom"]) ${servedTab()} {
     border-block-end: none;
     border-block-start: var(--lr-border-width-medium) solid transparent;
     margin-block-end: 0;
     margin-block-start: calc(-1 * var(--_lr-tg-track-w));
   }
-  :host([placement="bottom"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
+  :host([placement="bottom"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]),
+  :host([placement="bottom"]) ${servedTab(SERVED_ACTIVE)} {
     border-block-start-color: var(--_lr-tg-indicator);
   }
   :host([placement="bottom"]) [part="active-tab-indicator"] {
@@ -535,7 +574,8 @@ export const styles = css`
      label stays the tab's accessible name. Reserve the active inline border edge on unselected
      vertical tabs so selection toggles only paint its colour instead of shifting the box by 3px. */
   :host([placement="start"]) [part="tab"],
-  :host([placement="end"]) [part="tab"] {
+  :host([placement="end"]) [part="tab"],
+  :host(:is([placement="start"], [placement="end"])) ${servedTab()} {
     min-inline-size: var(--lr-size-1-5rem);
     max-inline-size: 100%;
     overflow: hidden;
@@ -543,10 +583,12 @@ export const styles = css`
     border-block-end: none;
     margin-block-end: 0;
   }
-  :host([placement="start"]) [part="tab"] {
+  :host([placement="start"]) [part="tab"],
+  :host([placement="start"]) ${servedTab()} {
     border-inline-end: var(--lr-border-width-thick) solid transparent;
   }
-  :host([placement="end"]) [part="tab"] {
+  :host([placement="end"]) [part="tab"],
+  :host([placement="end"]) ${servedTab()} {
     border-inline-start: var(--lr-border-width-thick) solid transparent;
   }
   :host([placement="start"]) [data-tab-label],
@@ -572,14 +614,17 @@ export const styles = css`
   }
   /* The selected-tab indicator runs along whichever edge the panels are on. */
   :host([placement="start"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]),
-  :host([placement="end"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
+  :host([placement="end"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]),
+  :host(:is([placement="start"], [placement="end"])) ${servedTab(SERVED_ACTIVE)} {
     box-shadow: none;
     border-block-end-color: transparent;
   }
-  :host([placement="start"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
+  :host([placement="start"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]),
+  :host([placement="start"]) ${servedTab(SERVED_ACTIVE)} {
     border-inline-end-color: var(--_lr-tg-indicator);
   }
-  :host([placement="end"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
+  :host([placement="end"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]),
+  :host([placement="end"]) ${servedTab(SERVED_ACTIVE)} {
     border-inline-start-color: var(--_lr-tg-indicator);
   }
   :host([placement="start"]) [part="active-tab-indicator"] {
@@ -602,7 +647,9 @@ export const styles = css`
   @media (hover: none), (pointer: coarse) {
     [part="tab"],
     :host([placement="start"]) [part="tab"],
-    :host([placement="end"]) [part="tab"] {
+    :host([placement="end"]) [part="tab"],
+    ${servedTab()},
+    :host(:is([placement="start"], [placement="end"])) ${servedTab()} {
       min-inline-size: var(--_lr-touch-target-min);
       min-block-size: var(--lr-tab-group-tab-min-block-size, var(--_lr-touch-target-min));
     }
@@ -610,7 +657,21 @@ export const styles = css`
   ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"]):not([aria-disabled="true"]), [part="overflow-trigger"]:is([aria-selected="true"], [data-current-overflow]):not(:disabled), [part="overflow-item"]:is([aria-checked="true"], [aria-current="page"]):not(:disabled)', { insetFocus: true })}
   ${forcedColorsInteractiveOutline('[part="tab"]:not([aria-selected="true"], [aria-current="page"], [aria-disabled="true"]), [part="overflow-trigger"]:not([aria-selected="true"], [data-current-overflow], :disabled), [part="overflow-item"]:not(:disabled, [aria-checked="true"], [aria-current="page"]), [part~="scroll-button"]:not([data-inactive])')}
   @media (forced-colors: active) {
+    ${servedTab(SERVED_ACTIVE)} {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+    ${servedTab(`${SERVED_ACTIVE}:not(:focus-within)`)} {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    ${servedTab(`${SERVED_IDLE}:hover`)} {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
     [part="tab"][aria-disabled="true"],
+    ${servedTab('[disabled]')},
     [part="overflow-item"]:disabled,
     [part~="scroll-button"][data-inactive] {
       background: Canvas;

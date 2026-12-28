@@ -704,3 +704,11 @@ export const RouteNavigation: Story = {
     <lr-tab panel="privacy" href="#privacy">Privacy</lr-tab>
   </lr-tab-group>`,
 };
+
+/** The markup for a server-rendered page that must work without JavaScript; hydrated, it is the usual strip. */
+export const StaticFallback: Story = {
+  render: () => html`<lr-tab-group static-fallback active="prices" aria-label="Offer">
+    <lr-tab panel="prices" href="#prices">Prices</lr-tab><lr-tab panel="terms" href="#terms">Terms</lr-tab>
+    <lr-tab-panel id="prices" name="prices">Prices</lr-tab-panel><lr-tab-panel id="terms" name="terms">Terms</lr-tab-panel>
+  </lr-tab-group>`,
+};

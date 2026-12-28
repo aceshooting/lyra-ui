@@ -12,10 +12,21 @@ import { isRuntimeArray } from './map-descriptor-values.js';
 
 /** Automatic diff ceiling; larger collections can use an explicit caller-authored source diff. */
 const GEOJSON_DIFF_FEATURE_LIMIT = 50_000;
+/** Up to here every collection is copied for the comparison. A larger one that follows another is
+ * copied only when it reuses at least half of its features: otherwise the copy alone costs more than
+ * sending the whole source. */
+const GEOJSON_DIFF_ALWAYS_FEATURES = 10_000;
 /** Maximum values traversed while proving retained GeoJSON geometry unchanged. */
 const GEOJSON_DIFF_VALUE_LIMIT = 50_000;
 const GEOJSON_DIFF_VALUES_PER_FEATURE = 4_096;
 const GEOJSON_DIFF_MAX_VALUES = 10_000_000;
+/** Changes that always stay incremental, however large their share of the source is. */
+const GEOJSON_DIFF_FREE_CHANGES = 1_000;
+/** What a feature costs beside its geometry when the whole source is sent, and what one changed
+ * feature costs in a diff, both in the unit of one geometry value. */
+const GEOJSON_FEATURE_VALUES = 30;
+const GEOJSON_DIFF_CHANGE_VALUES = 72;
+const GEOJSON_GEOMETRY_SAMPLES = 16;
 /** One `update` entry of {@link GeoJsonUpdateDiff}: the public property diff entry plus the
  * caller's next geometry, present only when a retained feature's geometry changed. */
 type GeoJsonUpdateDiffEntry = MapLibreGeoJsonDiff['update'][number] & { readonly newGeometry?: Geometry };
@@ -40,6 +51,8 @@ export interface GeoJsonProjectionCache {
   comparableValues: WeakMap<object, unknown>;
   aliasedSnapshots: WeakSet<object>;
   collections: WeakMap<object, CanonicalGeoJsonProjection>;
+  /** Feature objects of large collections, which tell whether the next one reuses them. */
+  admittedFeatures?: WeakSet<object>;
 }
 
 /** Allocates an isolated projection cache so refreshing one map never evicts sibling maps. */
@@ -364,6 +377,22 @@ function projectGeoJsonFeature(
   };
 }
 
+/** Whether a large collection consists mostly of feature objects that this map has not seen, as when
+ * an application builds all rows again. The first one is never told so: a small change after the load
+ * is then incremental. Remembers the features. */
+function mostlyNewFeatures(features: readonly unknown[], cache: GeoJsonProjectionCache): boolean {
+  const first = !cache.admittedFeatures;
+  const admitted = (cache.admittedFeatures ??= new WeakSet());
+  let fresh = 0;
+  for (let index = 0; index < features.length; index += 1) {
+    const entry = getOwnDataDescriptor(features, index);
+    if (typeof entry === 'symbol' || typeof entry.value !== 'object' || entry.value === null || admitted.has(entry.value)) continue;
+    admitted.add(entry.value);
+    fresh += 1;
+  }
+  return !first && fresh * 2 > features.length;
+}
+
 /**
  * Captures bounded descriptor metadata and comparable geometry snapshots. Raw geometry/bbox
  * identities are retained only for identity checks; caller data is never read through accessors.
@@ -373,6 +402,7 @@ export function projectGeoJson(
   value: unknown,
   comparableValues = new WeakMap<object, unknown>(),
   aliasedSnapshots = new WeakSet<object>(),
+  cache?: GeoJsonProjectionCache,
 ): CanonicalGeoJsonProjection {
   try {
     if (!isSafeNonArrayObject(value)) return emptyCanonicalProjection();
@@ -405,6 +435,7 @@ export function projectGeoJson(
       length > GEOJSON_DIFF_FEATURE_LIMIT
     )
       return emptyCanonicalProjection();
+    if (cache && length > GEOJSON_DIFF_ALWAYS_FEATURES && mostlyNewFeatures(features, cache)) return emptyCanonicalProjection();
     budget.remaining = geometryWorkLimit(length);
     const diagnostics: CanonicalGeoJsonDiagnosticFeature[] = [];
     const ordered: CanonicalGeoJsonFeature[] = [];
@@ -535,6 +566,22 @@ function isGeometrySnapshot(value: unknown): boolean {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function countGeometryValues(value: unknown): number {
+  if (typeof value !== 'object' || value === null) return 1;
+  let count = 1;
+  for (const entry of Array.isArray(value) ? value : Object.values(value)) count += countGeometryValues(entry);
+  return count;
+}
+
+/** Mean number of values in a geometry, from features spread over the collection. */
+function typicalGeometryValues(ordered: readonly CanonicalGeoJsonFeature[]): number {
+  const samples = Math.min(GEOJSON_GEOMETRY_SAMPLES, ordered.length);
+  let count = 0;
+  for (let sample = 0; sample < samples; sample += 1)
+    count += countGeometryValues(ordered[Math.floor((sample * ordered.length) / samples)]!.geometry);
+  return count / samples;
+}
+
 /**
  * Builds a maplibre-gl `updateData()` diff when stable feature ids make the change addressable,
  * and returns `null` otherwise so the caller replaces the whole source instead. Property changes,
@@ -562,6 +609,11 @@ function isGeometrySnapshot(value: unknown): boolean {
  * remaining suffix is removed and re-added in its exact next order. Appends and ordinary removals
  * therefore remain minimal, while a reorder changes only the suffix it invalidated. The work is
  * linear in the feature count plus the compared geometry values.
+ *
+ * A diff of most features costs more than the whole source: the engine merges the change list with
+ * the one that still waits, and copies both. So the comparison stops and returns `null` once the
+ * changes outweigh the source. Many small features reach that at about half; features with a
+ * detailed geometry stay incremental when only their properties change.
  */
 export function buildProjectedGeoJsonPropertyDiff(
   previous: CanonicalGeoJsonProjection,
@@ -580,9 +632,21 @@ export function buildProjectedGeoJsonPropertyDiff(
     previousIndex = before.index;
   }
 
+  const features = nextCollection.ordered.length;
+  let changes = features - retained.size;
+  let movedGeometries = changes;
+  let geometryValues: number | undefined;
+  const outweighsSource = (): boolean => {
+    if (changes <= GEOJSON_DIFF_FREE_CHANGES) return false;
+    geometryValues ??= typicalGeometryValues(nextCollection.ordered);
+    return changes * GEOJSON_DIFF_CHANGE_VALUES + movedGeometries * geometryValues >
+      features * (GEOJSON_FEATURE_VALUES + geometryValues);
+  };
+  if (outweighsSource()) return null;
+
   // One work budget spans every compared feature; alias pairing stays per compared value pair and
   // is allocated only when at least one side actually carries internal object aliasing.
-  const budget = { remaining: geometryWorkLimit(nextCollection.ordered.length), exhausted: false };
+  const budget = { remaining: geometryWorkLimit(features), exhausted: false };
   const same = (before: unknown, after: unknown, aliased: boolean): boolean => {
     // Immutable inputs reuse the same snapshot; explicit mutable refresh creates a new one.
     if (Object.is(before, after)) return true;
@@ -639,6 +703,9 @@ export function buildProjectedGeoJsonPropertyDiff(
       }
     }
     if (!geometryChanged && !addOrUpdateProperties && !removeProperties) continue;
+    changes += 1;
+    if (geometryChanged) movedGeometries += 1;
+    if (outweighsSource()) return null;
     update.push({
       id: after.id,
       ...(geometryChanged ? { newGeometry: after.geometryIdentity as Geometry } : {}),
@@ -690,11 +757,7 @@ export function projectAdmittedGeoJson(
   }
   let projection = targetCache.collections.get(value);
   if (!projection) {
-    projection = projectGeoJson(
-      value,
-      targetCache.comparableValues,
-      targetCache.aliasedSnapshots,
-    );
+    projection = projectGeoJson(value, targetCache.comparableValues, targetCache.aliasedSnapshots, targetCache);
     targetCache.collections.set(value, projection);
   }
   return projection;

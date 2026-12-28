@@ -36,8 +36,11 @@ async function openCustomPeriod(el: Element_): Promise<void> {
   click('[data-granularity="custom"]')(el);
 }
 
-/** Components that import a part in their class module instead of listing it with `defineLazyChildren()`. */
+/** Parts that a component imports in its class module, or at once in its registration module, instead of on demand. */
 const IMPORTED_PARTS: Record<string, readonly string[]> = {
+  'lr-context-inspector': ['lr-context-meter', 'lr-copy-button', 'lr-export-button'],
+  'lr-entity-dossier': ['lr-empty', 'lr-entity-card', 'lr-neighbor-list', 'lr-tab-group', 'lr-tab', 'lr-tab-panel'],
+  'lr-knowledge-base-admin': ['lr-knowledge-base'],
   'lr-phone-input': ['lr-flag'],
   'lr-tool-timeline': ['lr-tool-result-view', 'lr-tool-approval-dialog'],
   'lr-eval-run': ['lr-markdown', 'lr-code-block', 'lr-grounding-summary', 'lr-tool-timeline'],

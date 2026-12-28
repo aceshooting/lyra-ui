@@ -1,33 +1,26 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-entity-dossier.js';
 import type { LyraEntityDossier } from './entity-dossier.class.js';
+import { registrationsDuring } from '../../../../test/registrations-during.js';
 
-describe('lr-entity-dossier lazy sub-tag registration', () => {
-  it('registers only lr-empty while entity is null and upgrades the dossier tree once populated', async () => {
-    const el = await fixture<LyraEntityDossier>(html`<lr-entity-dossier></lr-entity-dossier>`);
-    expect(customElements.get('lr-empty')).to.not.equal(undefined);
-    for (const tagName of [
-      'lr-entity-card',
-      'lr-neighbor-list',
-      'lr-tab-group',
-      'lr-tab',
-      'lr-tab-panel',
-      'lr-chunk-inspector',
-      'lr-provenance-panel',
-      'lr-stat',
-    ]) {
-      expect(customElements.get(tagName), `${tagName} stays undefined without an entity`).to.equal(undefined);
-    }
-
-    el.entity = { id: 'e1', label: 'Ada Lovelace' };
-    await el.updateComplete;
-
+describe('lr-entity-dossier sub-tag registration', () => {
+  it('has what every entity shows, and loads the confidence stat on first use', async () => {
+    let el!: LyraEntityDossier;
+    expect(await registrationsDuring(async () => {
+      el = await fixture<LyraEntityDossier>(html`<lr-entity-dossier without-focus .entity=${{ id: 'e1', label: 'Ada Lovelace' }}
+        .neighbors=${[{ relation: 'knows', direction: 'out', node: { id: 'e2', label: 'Charles Babbage' } }]}></lr-entity-dossier>`);
+      await el.updateComplete;
+    }), 'a populated view').to.deep.equal([]);
     for (const tagName of ['lr-entity-card', 'lr-neighbor-list', 'lr-tab-group', 'lr-tab', 'lr-tab-panel']) {
-      expect(customElements.get(tagName), `${tagName} upgrades once entity is set`).to.not.equal(undefined);
-      expect(el.shadowRoot!.querySelector(tagName)?.matches(':defined')).to.equal(true);
+      expect(el.shadowRoot!.querySelector(tagName)?.matches(':defined'), tagName).to.equal(true);
     }
     for (const tagName of ['lr-chunk-inspector', 'lr-provenance-panel', 'lr-stat']) {
       expect(customElements.get(tagName), `${tagName} stays deferred until visited or set`).to.equal(undefined);
     }
+
+    expect(await registrationsDuring(async () => {
+      el.confidence = { label: 'Confidence', value: '90%' };
+      await el.updateComplete;
+    }), 'a confidence').to.deep.equal(['lr-stat']);
   });
 });

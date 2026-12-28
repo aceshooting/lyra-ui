@@ -431,8 +431,9 @@
   /* Tabs, for the default top placement. Before upgrade the descriptors and panels are plain
      children of the group, so the group lays them out the way it will: the tabs as one row of
      tab-button-sized boxes (tab-group.styles.ts's padding, indicator border and --lr-space-m gap),
-     then only the panel that will be shown -- the one marked active, else the first. */
-  lr-tab-group:not(:defined) {
+     then only the panel that will be shown -- the one marked active, else the first. A group with
+     static-fallback keeps every panel readable instead. */
+  lr-tab-group:not(:defined, [static-fallback]) {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
@@ -440,7 +441,8 @@
     row-gap: var(--lr-space-s, 0.5rem);
     font-family: var(--lr-font);
   }
-  lr-tab-group:not(:defined) > lr-tab:not(:defined) {
+  lr-tab-group:not(:defined, [static-fallback]) > lr-tab:not(:defined),
+  lr-tab-group[static-fallback]:not(:defined) > lr-tab:not(:defined, [slot]) {
     display: inline-flex;
     align-items: center;
     padding: var(--lr-space-s, 0.5rem) var(--lr-space-xs, 0.25rem);
@@ -448,14 +450,24 @@
     font-weight: var(--lr-font-weight-medium, 500);
     white-space: nowrap;
   }
-  lr-tab-group:not(:defined) > lr-tab-panel:not(:defined) {
+  lr-tab-group:not(:defined, [static-fallback]) > lr-tab-panel:not(:defined) {
     display: none;
     flex: 0 0 100%;
   }
-  lr-tab-group:not(:defined):not([no-panels]):not([without-panels]) > lr-tab-panel:not(:defined)[active],
-  lr-tab-group:not(:defined):not([no-panels]):not([without-panels]):not(:has(> lr-tab-panel[active])) > lr-tab-panel:not(:defined):first-of-type {
+  lr-tab-group:not(:defined, [static-fallback]):not([no-panels]):not([without-panels]) > lr-tab-panel:not(:defined)[active],
+  lr-tab-group:not(:defined, [static-fallback]):not([no-panels]):not([without-panels]):not(:has(> lr-tab-panel[active])) > lr-tab-panel:not(:defined):first-of-type {
     display: block;
     padding-block-start: var(--lr-space-xs, 0.25rem);
+  }
+
+  /* Served tabs have a slot and their own shadow root. Without them each panel gets its own line. */
+  lr-tab-group[static-fallback]:not(:defined) > lr-tab-panel:not(:defined, lr-tab[slot] ~ *) {
+    display: block;
+  }
+
+  /* A fragment inside a panel: the group's own styles cannot match it, as ::slotted() takes no :has(). */
+  lr-tab-group[static-fallback]:not(:defined) > lr-tab-panel:has(:target) {
+    display: block;
   }
 
   /* Option descriptors belong inside closed select/combobox popups once upgraded; hiding them

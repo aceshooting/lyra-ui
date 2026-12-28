@@ -26,11 +26,11 @@ const notice = (host: Element): string | undefined =>
 const COLUMNS = [{ key: 'city', label: 'City' }];
 const VIEWS: Record<string, TemplateResult> = {
   'filter-bar': html`<lr-filter-bar .filters=${[{ filterId: 'city', label: 'City', type: 'select', options: [{ value: 'a', label: 'A' }] }]}></lr-filter-bar>`,
-  'entity-dossier': html`<lr-entity-dossier .entity=${{ id: 'e1', label: 'Harbor', type: 'place' }}></lr-entity-dossier>`,
+  'entity-dossier': html`<lr-entity-dossier .entity=${{ id: 'e1', label: 'Harbor', type: 'place' }} .confidence=${{ label: 'Confidence', value: '90%' }}></lr-entity-dossier>`,
   'rag-answer': html`<lr-rag-answer answer="The harbor opened in 1920."></lr-rag-answer>`,
   'widget-renderer': html`<lr-widget-renderer .document=${createWidgetDocument({ type: 'stat', props: { label: 'Users', value: '3' } })}></lr-widget-renderer>`,
   'data-view': html`<lr-data-view .columns=${COLUMNS} .rows=${[{ city: 'Oslo' }]}></lr-data-view>`,
-  table: html`<lr-table aria-label="Cities" .columns=${COLUMNS} .rows=${[]}></lr-table>`,
+  table: html`<lr-table loading aria-label="Cities" .columns=${COLUMNS} .rows=${[]}></lr-table>`,
   'prompt-input': html`<lr-prompt-input .attachments=${[{ attachmentId: 'a1', id: 'a1', name: 'plan.txt' }]}></lr-prompt-input>`,
   'document-library': html`<lr-document-library .documents=${[{ documentId: 'd1', id: 'd1', name: 'Plan', tags: ['harbor'] }]}></lr-document-library>`,
   // Its cards have a second set of loaders, which succeeds: that must not take the notice away.

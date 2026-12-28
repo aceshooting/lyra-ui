@@ -16,6 +16,7 @@ const lazyOnly = (specifier) =>
  * the browser graph neither resolves their `node:` built-ins nor needs to prove their 3D isolation.
  */
 const NODE_TOOLING_EXPORTS = Object.freeze({
+  './vite/hydration.js': 'Vite plugin that reads the hydration support with node:fs; loaded only by a bundler configuration',
   './vite/theme-bootstrap.js': 'Vite plugin that reads the classic bootstrap asset with node:fs; loaded only by a Vite configuration',
 });
 

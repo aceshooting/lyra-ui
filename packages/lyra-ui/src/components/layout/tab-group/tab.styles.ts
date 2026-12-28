@@ -1,4 +1,4 @@
-import { activeFill, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingShorthandInset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -35,6 +35,35 @@ export const styles = css`
     min-inline-size: 0;
     overflow-x: clip;
     text-overflow: ellipsis;
+  }
+
+  /* The server's own link (static-fallback). The group styles this host like its tab button; the
+     link only fills that box, also where a click lands beside the label. */
+  a {
+    min-inline-size: 0;
+    overflow-x: clip;
+    text-overflow: ellipsis;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+  }
+  a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  a:focus-visible::after {
+    ${focusRingShorthandInset}
+  }
+  /* The active tab is filled with Highlight there, the colour of the ring itself. */
+  @media (forced-colors: active) {
+    :host([active]) a:focus-visible::after {
+      outline-color: HighlightText;
+    }
+  }
+  /* Keeps the room of the close action, which does nothing before hydration. */
+  a + [part~='close-button'] {
+    visibility: hidden;
   }
 
   [part~='close-button'] {

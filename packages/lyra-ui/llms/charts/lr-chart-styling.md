@@ -103,7 +103,7 @@ resolved to concrete colors/CSS-pixel numbers on every draw; `rem` uses the live
   to matching `--lr-color-chart-N`
 - `--fill-color-1`, `--fill-color-2`, `--fill-color-3`, `--fill-color-4`, `--fill-color-5`,
   `--fill-color-6` — first six dataset/slice fill colors, with the same Lyra
-  palette fallbacks. A directly authored fill is used as-is; an unoverridden line-area fallback
+  palette fallbacks. A directly authored fill is used as-is; an unoverridden line or radar area
   retains Lyra's translucent area treatment
 - `--border-radius` → `--lr-radius`; `--border-width` → `--lr-border-width-thin`
 - `--grid-border-width` → `--lr-border-width-thin`; `--grid-color` →
