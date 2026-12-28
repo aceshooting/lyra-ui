@@ -90,3 +90,30 @@ it('ends the active cue of the old clip when the new one has none at its start',
   await el.updateComplete;
   expect(seen).to.deep.equal([{ cueId: 'first', index: 0 }, { cueId: null, index: -1 }]);
 });
+
+it('restores playback on the new clip when the old cue ends, before reporting the next cue', async () => {
+  for (const withCue of [false, true]) {
+    const el = await fixture<LyraAvPlayer>(html`<lr-av-player kind="audio" preload="none" src=${MP3_SRC}
+      .cues=${[{ cueId: 'old', start: 18, end: 22, text: 'Old' }]}></lr-av-player>`);
+    const old = mediaEl(el);
+    Object.defineProperty(old, 'currentTime', { configurable: true, writable: true, value: 20 });
+    loadMetadata(el);
+    await el.updateComplete;
+    const seen: (string | null)[] = [];
+    let restored: [string | null, number] | undefined;
+    el.addEventListener('lr-cue-change', (event) => {
+      seen.push(event.detail.cueId);
+      if (event.detail.cueId !== null) return;
+      const target = mediaEl(el);
+      el.seek(5);
+      restored = [target.getAttribute('src'), target.currentTime];
+    });
+    el.src = `${MP3_SRC}?next`;
+    el.cues = withCue ? [{ cueId: 'new', start: 4, end: 6, text: 'New' }] : [];
+    await el.updateComplete;
+    const next = loadMetadata(el);
+    expect(restored).to.deep.equal([el.src, 5]);
+    expect(seen).to.deep.equal(withCue ? [null, 'new'] : [null]);
+    expect([old.currentTime, next.currentTime, el.currentTime]).to.deep.equal([20, 5, 5]);
+  }
+});

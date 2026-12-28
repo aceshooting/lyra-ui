@@ -319,6 +319,32 @@ describe('review fixes', () => {
 });
 
 describe('lr-retrieval-results controlled rows and forwarding', () => {
+  it('prunes a provider-only selection when returning to unchanged local chunks', async () => {
+    const el = await fixture<LyraRetrievalResults>(html`
+      <lr-retrieval-results .chunks=${[chunks[0]!]}></lr-retrieval-results>
+    `);
+    const row = { key: 'c2', order: 0, value: chunks[1]! };
+    el.dataSource = {
+      revision: 1,
+      query: async () => ({ total: 1, rows: [row] }),
+      lookup: async keys => keys.includes(row.key) ? [row] : [],
+      locate: async () => 0,
+    };
+    const box = () => vlist(el)?.shadowRoot?.querySelector<LyraCheckbox>('[part="select"][data-chunk-id="c2"]');
+    await waitUntil(() => box()?.disabled === false);
+    const selections: string[][] = [];
+    el.addEventListener('lr-selection-change', event => selections.push([...event.detail.selectedChunkIds]));
+    box()!.click();
+    await waitUntil(() => selections.length === 1);
+    expect(el.selectedChunkIds).to.deep.equal(['c2']);
+
+    el.dataSource = undefined;
+    await el.updateComplete;
+    expect(flatRows(el).length).to.equal(1);
+    expect(el.selectedChunkIds).to.deep.equal([]);
+    expect(selections).to.deep.equal([['c2'], []]);
+  });
+
   it('renders the results assigned by a selection pruning listener', async () => {
     const el = await fixture<LyraRetrievalResults>(html`
       <lr-retrieval-results .chunks=${chunks} .selectedChunkIds=${['c1', 'c2']}></lr-retrieval-results>
@@ -331,14 +357,17 @@ describe('lr-retrieval-results controlled rows and forwarding', () => {
     expect(isExpanded(first)).to.equal(true);
 
     const selections: string[][] = [];
+    const records: string[][] = [];
+    el.addEventListener('lr-selection-change', () => { el.chunks = []; });
     el.addEventListener('lr-selection-change', event => {
       selections.push([...event.detail.selectedChunkIds]);
-      el.chunks = [];
+      records.push(event.detail.chunks.map(chunk => chunk.id));
     });
     el.chunks = [chunks[1]!];
     await el.updateComplete;
-    expect(selections).to.deep.equal([['c2']]);
+    expect(selections).to.deep.equal([['c2'], []]);
     expect(el.selectedChunkIds).to.deep.equal([]);
+    expect(records).to.deep.equal(selections);
     expect(el.chunks.length).to.equal(0);
     expect(flatRows(el).length).to.equal(0);
     expect(el.shadowRoot!.querySelectorAll('[part="empty"]').length).to.equal(1);
@@ -350,6 +379,23 @@ describe('lr-retrieval-results controlled rows and forwarding', () => {
     expect(isExpanded(restored)).to.equal(false);
     expect(el.selectedChunkIds).to.deep.equal([]);
     expect(el.shadowRoot!.querySelector<LyraCheckbox>('[part="select"]')!.checked).to.equal(false);
+    expect(selections).to.deep.equal([['c2'], []]);
+  });
+
+  it('drops a pending pruning report when a listener takes control of selection', async () => {
+    const el = await fixture<LyraRetrievalResults>(html`
+      <lr-retrieval-results .chunks=${chunks} .selectedChunkIds=${['c1', 'c2']}></lr-retrieval-results>
+    `);
+    const selections: string[][] = [];
+    el.addEventListener('lr-selection-change', () => {
+      el.chunks = [chunks[2]!];
+      queueMicrotask(() => { el.selectedChunkIds = ['c3']; });
+    }, { once: true });
+    el.addEventListener('lr-selection-change', event => selections.push([...event.detail.selectedChunkIds]));
+    el.chunks = [chunks[1]!];
+    await el.updateComplete;
+    await el.updateComplete;
+    expect(el.selectedChunkIds).to.deep.equal(['c3']);
     expect(selections).to.deep.equal([['c2']]);
   });
 

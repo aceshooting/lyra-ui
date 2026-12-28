@@ -254,16 +254,17 @@ export const styles: CSSResultGroup = [
     background: var(--lr-color-surface);
   }
   [part~="annotation-tool"]:hover:not([aria-disabled='true']),
-  [part="comment-editor"] button:hover,
+  [part="comment-editor"] button:hover:not([aria-disabled='true']),
   .signature-actions button:hover:not([aria-disabled='true']) {
     background: var(--_lr-pdf-viewer-button-hover-bg);
   }
   [part~="annotation-tool"]:active:not([aria-disabled='true']),
-  [part="comment-editor"] button:active,
+  [part="comment-editor"] button:active:not([aria-disabled='true']),
   .signature-actions button:active:not([aria-disabled='true']) {
     background: ${activeFill('var(--_lr-pdf-viewer-button-hover-bg)')};
   }
   [part~="annotation-tool"][aria-disabled='true'],
+  [part="comment-editor"] button[aria-disabled='true'],
   .signature-actions button[aria-disabled='true'] {
     ${disabledControl}
   }
@@ -507,13 +508,14 @@ export const styles: CSSResultGroup = [
     }
     [part="toolbar"] button:disabled,
     [part~="annotation-tool"][aria-disabled='true'],
+    [part="comment-editor"] button[aria-disabled='true'],
     .signature-actions button[aria-disabled='true'] {
       opacity: 1;
       color: GrayText;
     }
   }
   ${forcedColorsInteractiveOutline(`lr-virtual-list::part(pdf-link), lr-virtual-list::part(form-field-signature):not(:disabled),
-    [part="toolbar"] button:not(:disabled), [part="comment-editor"] button, .signature-actions button:not([aria-disabled='true']),
+    [part="toolbar"] button:not(:disabled), [part="comment-editor"] button:not([aria-disabled='true']), .signature-actions button:not([aria-disabled='true']),
     [part~="annotation-tool"]:not([part~="annotation-tool-pressed"], [aria-disabled='true'])`)}
   ${forcedColorsPart('[part~="annotation-tool-pressed"]:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:hover:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:active:not([aria-disabled="true"])')}
 `,

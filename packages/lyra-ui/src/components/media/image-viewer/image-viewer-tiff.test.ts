@@ -817,6 +817,35 @@ describe('lr-image-viewer TIFF and multi-page navigation', () => {
     }
   });
 
+  it('keeps the current TIFF page when a newer jump there overtakes a page decode', async () => {
+    const bytes = buildTiff([40, 41, 42].map((width) => ({
+      width, height: 40, bitsPerSample: [8], compression: 1, photometric: 1, samplesPerPixel: 1,
+      strips: [new Uint8Array(width * 40)],
+    })));
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer></lr-image-viewer>`);
+    const loaded = oneEvent(el, 'lr-load');
+    el.src = `data:image/tiff;base64,${arrayBufferToBase64(bytes)}`;
+    await loaded;
+    const rect = { x: 10, y: 10, width: 40, height: 40 };
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    let resume: (() => void) | undefined;
+    try {
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+        if (this.width === 42 && this.height === 40) resume = () => encode.call(this, callback, type, quality);
+        else encode.call(this, callback, type, quality);
+      };
+      const older = el.scrollToAnchor({ kind: 'region', page: 3, rect });
+      await waitUntil(() => !!resume, 'page three reached the encoder');
+      const newer = await el.scrollToAnchor({ kind: 'region', page: 1, rect });
+      resume!();
+      expect([await older, newer]).to.deep.equal([false, true]);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="page-count"]')!.textContent).to.equal('Page 1 of 3');
+    } finally {
+      HTMLCanvasElement.prototype.toBlob = encode;
+    }
+  });
+
   it('sniffs TIFF magic bytes from a nameless blob: URL and fails closed on corrupt TIFF input', async () => {
     const tiffBytes = buildTiff([
       { width: 3, height: 2, bitsPerSample: [8, 8, 8], compression: 1, photometric: 2, samplesPerPixel: 3, strips: [new Uint8Array(18).fill(128)] },

@@ -76,12 +76,46 @@ for (const start of ['play', 'toggle'] as const) for (const playing of [false, t
   });
 }
 
-it('drops a waiting position when yet another clip replaces its source', async () => {
-  const el = await loaded(1);
-  el.src = clip(4);
+it('starts the first recording and resumes owned playback after external media in the same gesture', async () => {
+  const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform></lr-audio-waveform>`);
+  const native = HTMLMediaElement.prototype.play;
+  const started: boolean[] = [];
+  try {
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      started.push(this === media(el) && this.src.startsWith('blob:'));
+      return Promise.resolve();
+    };
+    el.data = wav(4);
+    void el.play();
+    expect(started).to.deep.equal([true]);
+    el.media = document.createElement('audio');
+    await el.updateComplete;
+    el.media = null;
+    el.toggle();
+    expect(started).to.deep.equal([true, true]);
+  } finally {
+    HTMLMediaElement.prototype.play = native;
+  }
+});
+
+for (const initial of ['empty', 'loaded']) {
+  it(`drops a waiting position when another clip replaces its source on a previously ${initial} waveform`, async () => {
+    const el = initial === 'loaded' ? await loaded(1) : await fixture<LyraAudioWaveform>(html`<lr-audio-waveform></lr-audio-waveform>`);
+    el.src = clip(4);
+    el.currentTime = 3;
+    el.src = clip(5);
+    await waitUntil(() => el.duration > 4, 'metadata', { timeout: 5000 });
+    expect([el.currentTime, media(el).currentTime]).to.deep.equal([0, 0]);
+  });
+}
+
+it('uses a position written before any source only for the first recording', async () => {
+  const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform></lr-audio-waveform>`);
   el.currentTime = 3;
+  el.src = clip(4);
+  await waitUntil(() => el.duration > 2 && near(media(el).currentTime, 3), 'first position', { timeout: 5000 });
   el.src = clip(5);
-  await waitUntil(() => el.duration > 4, 'metadata', { timeout: 5000 });
+  await waitUntil(() => el.duration > 4.5, 'replacement metadata', { timeout: 5000 });
   expect([el.currentTime, media(el).currentTime]).to.deep.equal([0, 0]);
 });
 

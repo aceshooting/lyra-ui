@@ -10,6 +10,39 @@ const labels = (el: LyraGraphLegend): string[] =>
   [...el.shadowRoot!.querySelectorAll('[part="label"]')].map((label) => label.textContent ?? '');
 
 describe('graph-legend hardening', () => {
+  it('ignores a type removed from the visible rows during click capture', async () => {
+    const east = { id: 'a', label: 'East' };
+    const rows = Array.from({ length: 200 }, (_, i) => ({ id: String(i), label: String(i) }));
+    for (const replacement of [[{ id: 'b', label: 'West' }], [{ id: 'a', label: ' ' }], [...rows, east]]) {
+      const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend .types=${[east]}></lr-graph-legend>`);
+      const events: string[] = [];
+      el.addEventListener('lr-visibility-change-request', () => events.push('request'));
+      el.addEventListener('lr-visibility-change', () => events.push('change'));
+      el.addEventListener('click', () => {
+        el.types = replacement;
+        el.hiddenTypes = [];
+      }, { capture: true, once: true });
+      el.shadowRoot!.querySelector('button')!.click();
+      await el.updateComplete;
+      expect(events).to.deep.equal([]);
+      expect(el.hiddenTypes).to.deep.equal([]);
+      expect(el.shadowRoot!.querySelector('[part="live-region"]')!.textContent).to.equal('');
+    }
+  });
+
+  it('toggles a surviving id using its current first valid label and visibility', async () => {
+    const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend .types=${[{ id: 'a', label: 'East' }]}></lr-graph-legend>`);
+    el.strings = { legendTypeShown: 'Showing {label}' };
+    el.addEventListener('click', () => {
+      el.types = [{ id: 'b', label: 'West' }, { id: 'a', label: ' ' }, { id: 'a', label: 'North' }, { id: 'a', label: 'South' }];
+      el.hiddenTypes = ['b', 'a'];
+    }, { capture: true, once: true });
+    el.shadowRoot!.querySelector('button')!.click();
+    await el.updateComplete;
+    expect(el.hiddenTypes).to.deep.equal(['b']);
+    expect(el.shadowRoot!.querySelector('[part="live-region"]')!.textContent).to.equal('Showing North');
+  });
+
   it('does not toggle a replacement type when a press ends over the new row', async () => {
     const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend .types=${[{ id: 'a', label: 'East' }]}></lr-graph-legend>`);
     const first = el.shadowRoot!.querySelector('button')!;

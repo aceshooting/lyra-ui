@@ -52,6 +52,8 @@ export interface RequestField {
   readonly required: boolean;
   readonly kind: 'text' | 'choice' | 'json' | 'file' | 'files';
   readonly choices: readonly string[];
+  /** A preset for an array field uses the same repeated parts as an array entered as JSON. */
+  readonly arrayField?: boolean;
   readonly initial: string;
   /** Media type of the part from the document's `encoding`, or accepted by a file control. */
   readonly mediaType: string;
@@ -105,9 +107,9 @@ function valueText(value: unknown): string {
 }
 
 function choicesOf(schema: Fields): readonly string[] {
-  if (schemaType(schema) === 'boolean') return ['true', 'false'];
   const values = schema['enum'];
-  if (!Array.isArray(values) || values.length > MAX_CHOICES) return [];
+  if (!Array.isArray(values)) return schemaType(schema) === 'boolean' ? ['true', 'false'] : [];
+  if (values.length > MAX_CHOICES) return [];
   const texts = values.map(valueText).filter(text => text !== '' && text.length <= MAX_PARAMETER_LENGTH);
   return [...new Set(texts)];
 }
@@ -142,7 +144,7 @@ function bodyField(name: string, value: unknown, required: boolean, example: unk
     : schema['default'] !== undefined ? schema['default'] : schema['example'];
   const text = file ? '' : kind === 'json' && source !== undefined ? jsonText(source) : valueText(source);
   return {
-    name, required, kind, choices,
+    name, required, kind, choices, arrayField: type === 'array',
     initial: (kind === 'choice' ? choices.includes(text) : text.length <= limit) ? text : '',
     mediaType: stringField(encoding['contentType'])
       || (file ? stringField((kind === 'files' ? items : schema)['contentMediaType']) : ''),
@@ -211,19 +213,26 @@ export function isJsonField(text: string): boolean {
 
 type Realm = Window & typeof globalThis;
 
+/** Each array item gets its own part unless the document specifies a content type for the field. */
+export function formFieldValues(field: RequestField, text: string): string[] {
+  if (field.kind !== 'json' && !field.arrayField) return [text];
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    // A document can list a non-JSON string even on an array field.
+    if (field.kind === 'choice') return [text];
+    throw error;
+  }
+  return Array.isArray(value) && !field.mediaType ? value.map(valueText) : [valueText(value)];
+}
+
 function appendField(target: FormData | URLSearchParams, field: RequestField, text: string, view: Realm): void {
-  const add = (value: string): void => {
+  for (const value of formFieldValues(field, text)) {
     // A part of a declared type is a Blob, the only way FormData carries a type for a value.
     if (field.mediaType && target instanceof view.FormData) target.append(field.name, new view.Blob([value], { type: field.mediaType }));
     else target.append(field.name, value);
-  };
-  if (field.kind !== 'json') {
-    add(text);
-    return;
   }
-  const value: unknown = JSON.parse(text);
-  // Array items are repeated under one name, the default for both form media types.
-  for (const entry of Array.isArray(value) && !field.mediaType ? value : [value]) add(valueText(entry));
 }
 
 interface RequestSource {

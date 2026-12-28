@@ -174,6 +174,39 @@ describe('lr-map drawing keyboard boundaries', () => {
     expect(handles(element)[0]!.tabIndex).to.equal(0);
   });
 
+  it('keeps focus on the middle vertex when a pan exchanges both ends of the visible line', async () => {
+    const { element, peer } = await mount();
+    const drawing = new MapDrawing('line');
+    drawing.add([0, 0]); drawing.add([15, 0]); drawing.add([30, 0]);
+    expect(element.editDrawing(drawing.complete().state)).to.equal(true); await settle(element, peer);
+    await waitUntil(() => handles(element).length === 2);
+    await focusByKeyboard(handles(element)[1]!);
+    peer.offsetX = -125; peer.fire('move'); await settle(element, peer);
+    await waitUntil(() => handles(element)[1]?.getAttribute('aria-label') === 'Vertex 3');
+    expect(element.shadowRoot!.activeElement === handles(element)[0]).to.equal(true);
+    const moved: number[] = [];
+    element.addEventListener('lr-map-draw-vertex-end', event => { moved.push(event.detail.index); });
+    await sendKeys({ press: 'ArrowRight' }); await settle(element, peer);
+    expect(moved).to.deep.equal([1]);
+  });
+
+  for (const move of ['pan', 'arrow'] as const) {
+    it(`returns focus to the canvas when the last visible vertex leaves the map by ${move}`, async () => {
+      const { element, peer } = await mount();
+      peer.canvas.tabIndex = 0;
+      peer.offsetX = -175;
+      expect(element.editDrawing(completed())).to.equal(true); await settle(element, peer);
+      await waitUntil(() => handles(element).length === 1);
+      await focusByKeyboard(handles(element)[0]!);
+      if (move === 'pan') { peer.offsetX -= 32; peer.fire('move'); }
+      else await sendKeys({ press: 'Shift+ArrowLeft' });
+      await settle(element, peer);
+      await waitUntil(() => handles(element).length === 0);
+      expect(element.shadowRoot!.activeElement === peer.canvas).to.equal(true);
+      expect(element.cancelDrawing(), 'editing was still active').to.equal(true);
+    });
+  }
+
   it('restores pre-existing canvas shortcuts after cancelling an editing session', async () => {
     const { element, peer } = await mount();
     peer.canvas.setAttribute('aria-keyshortcuts', 'Alt+ArrowLeft Alt+ArrowRight');

@@ -6,6 +6,7 @@ import { SourcePageController, readOwnSourceField, resolveSourceSelection } from
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { collectionSupport, publicCollectionTruncation, writeNormalizedOwnedCollection, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
+import { pruneOwnedSelection } from '../../../internal/selection-pruning.js';
 import { projectRetrievalChunk } from './retrieval-results-model.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
@@ -819,14 +820,13 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.sourceFocusRetains = this.deepActiveElement() ? captureFocusContinuity(this) : undefined;
       this.acceptSourcePage(); this.syncSourceSelection(); this.syncSourceActive(); return;
     }
-    if (changed.has('chunks') || changed.has('selectedChunkIds')) {
-      const pruned = this.pruneSelection();
-      if (pruned && this.hasUpdated && changed.has('chunks')) {
-        // A listener can replace the rows. Normalize its response once, before grouping and rendering.
-        const chunks = this.chunks;
-        this.reportSelection(pruned);
-        if (!this.sourceMode && this.chunks !== chunks) this.pruneSelection();
-      }
+    const rowsChanged = changed.has('chunks') || changed.has('dataSource');
+    if (rowsChanged || changed.has('selectedChunkIds')) {
+      pruneOwnedSelection(this, 'selectedChunkIds', {
+        normalize: () => this.normalizedSelectedChunkIds(),
+        rows: () => this.sourceMode ? undefined : this.canonicalChunks(),
+        report: this.hasUpdated && rowsChanged ? ids => this.reportSelection(ids) : undefined,
+      });
     }
     const refresh = this.explicitRefresh;
     this.explicitRefresh = false;
@@ -837,7 +837,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     if (
       this.processedChunksCache === undefined ||
       refresh ||
-      changed.has('chunks') ||
+      rowsChanged ||
       changed.has('withoutDedupe') ||
       changed.has('sort') ||
       changed.has('grouping') ||
@@ -849,12 +849,12 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.processedGroupingLocaleSignature = groupingLocaleSignature;
       this.processedChunksCache = this.computeProcessedChunks();
     }
-    if (changed.has('chunks')) {
+    if (rowsChanged) {
       const kept = this.expandedChunkIds.filter(id => this.canonicalById.has(id));
       if (kept.length !== this.expandedChunkIds.length) this.expandedChunkIds = kept;
     }
     if (
-      !changed.has('chunks') &&
+      !rowsChanged &&
       !changed.has('withoutDedupe') &&
       !changed.has('sort') &&
       !changed.has('grouping') &&
@@ -1074,20 +1074,6 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.canonicalOrder = new Map(this.canonicalCache.map((chunk, index) => [chunk.id, index]));
     }
     return this.canonicalCache;
-  }
-
-  private pruneSelection(): string[] | undefined {
-    const normalized = this.normalizedSelectedChunkIds();
-    const current = this.selectedIdList;
-    if (
-      current === this.selectedChunkIds &&
-      normalized.length === current.length &&
-      normalized.every((id, index) => id === current[index])
-    ) return undefined;
-    writeNormalizedOwnedCollection(this, 'selectedChunkIds', () => {
-      this.selectedChunkIds = normalized;
-    });
-    return normalized;
   }
 
   private normalizedSelectedChunkIds(): string[] {

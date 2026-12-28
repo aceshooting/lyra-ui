@@ -7,9 +7,11 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { HostDescription } from '../../../internal/host-description.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { mayRestoreHostFocus } from '../../../internal/active-element.js';
+import { preventHeldPress, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { relayFocusEvent } from '../../../internal/focus-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -423,6 +425,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   /** Defers mounting `<lr-dropdown>`, `<lr-menu>`, and `<lr-menu-item>` until first open. */
   @state() private menuBuilt = false;
   private menuOpenGeneration = 0;
+  private restoreTriggerFocus = false;
   private readonly announcements = new AnnouncementSinkController(this);
   private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
 
@@ -512,6 +515,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     if (changed.has('capabilities')) {
       const normalized = normalizeCapabilities(this.capabilities);
       if (!isCanonicalCapabilitySnapshot(this.capabilities, normalized)) this.capabilities = normalized;
+      this.restoreTriggerFocus = normalized.length === 1 && this.shadowRoot?.activeElement?.getAttribute('part') === 'trigger';
       if (normalized.length <= 1 && this.menuBuilt) this.menuBuilt = false;
     }
     if (
@@ -539,6 +543,10 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     this.hostDescription.sync();
+    if (this.restoreTriggerFocus) {
+      this.restoreTriggerFocus = false;
+      if (this.isConnected && mayRestoreHostFocus(this, null)) this.composedTriggerEl?.focus({ preventScroll: true });
+    }
     if (this.menuBuilt && this.effectiveCapabilities.length > 1) {
       ensureLazyChildren(this, 'attachment-trigger');
     }
@@ -760,6 +768,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
         aria-label=${label}
         title=${this.triggerTitle ?? nothing}
         ?disabled=${this.disabled}
+        @keydown=${preventHeldPress}
         @click=${() => this.onTriggerClick(capability)}
         @focus=${this.onControlFocus}
         @blur=${this.onControlBlur}
@@ -822,7 +831,8 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     const capabilities = this.effectiveCapabilities;
     const single = capabilities.length === 1;
     const multi = capabilities.length > 1;
-    return html`${single ? this.renderSingleTrigger(capabilities[0]!) : nothing}${multi
+    // A held press belongs to its original button even when the action changes before release.
+    return html`${single ? keyed(capabilities[0], this.renderSingleTrigger(capabilities[0]!)) : nothing}${multi
       ? this.renderMenu()
       : nothing}${multi ? this.lazyParts.render() : nothing}${this.hasFileCapability ? this.renderHiddenInput() : nothing}`;
   }

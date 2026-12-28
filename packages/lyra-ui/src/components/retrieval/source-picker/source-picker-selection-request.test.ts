@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import '../../lr-source-picker.js';
 import type { LyraSourcePicker, LyraSourceEntry } from '../../lr-source-picker.js';
 
@@ -15,6 +16,83 @@ const selectAll = (el: LyraSourcePicker): HTMLElement & { checked: boolean; upda
   el.shadowRoot!.querySelector('lr-checkbox[part="select-all-control"]')!;
 
 describe('source-picker selection request', () => {
+  for (const controlled of [false, true]) {
+    it(`reconciles a second source refresh with ${controlled ? 'controlled' : 'automatic'} selection`, async () => {
+      const el = await fixture<LyraSourcePicker>(html`
+        <lr-source-picker .sources=${sources} .selectedSourceIds=${['doc1', 'doc2']}></lr-source-picker>
+      `);
+      const reports: string[][] = [];
+      el.addEventListener('lr-selection-change', () => {
+        el.sources = sources.slice(2);
+        if (controlled) el.selectedSourceIds = ['doc3', 'doc2'];
+      }, { once: true });
+      el.addEventListener('lr-selection-change', event => reports.push([...event.detail.selectedSourceIds]));
+
+      el.sources = sources.slice(1, 2);
+      await el.updateComplete;
+      expect(el.selectedSourceIds).to.deep.equal(controlled ? ['doc3'] : []);
+      expect(row(el, 'doc3').getAttribute('aria-checked')).to.equal(String(controlled));
+      el.sources = sources;
+      await el.updateComplete;
+      expect(row(el, 'doc2').getAttribute('aria-checked')).to.equal('false');
+      expect(reports).to.deep.equal(controlled ? [['doc2']] : [['doc2'], []]);
+    });
+  }
+
+  it('respects a pruning listener moving focus from the removed row to an outside search field', async () => {
+    const search = await fixture<HTMLInputElement>(html`<input type="search" />`);
+    const el = await fixture<LyraSourcePicker>(html`
+      <lr-source-picker .sources=${sources} .selectedSourceIds=${['doc1']}></lr-source-picker>
+    `);
+    await focusByKeyboard(row(el, 'doc1'));
+    el.addEventListener('lr-selection-change', () => focusFirstAvailable(search));
+    el.sources = sources.slice(1);
+    await el.updateComplete;
+    expect(document.activeElement === search).to.equal(true);
+    expect(row(el, 'doc2').tabIndex).to.equal(0);
+  });
+
+  it('ignores select-all for replaced leaves until the new selection scope is visible', async () => {
+    const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${sources.slice(0, 1)}></lr-source-picker>`);
+    const events: string[] = [];
+    el.addEventListener('lr-selection-change-request', event => events.push(event.type));
+    el.addEventListener('lr-selection-change', event => events.push(event.type));
+    el.addEventListener('click', () => { el.sources = sources.slice(1, 2); }, { capture: true, once: true });
+    selectAll(el).click();
+    await el.updateComplete;
+    await selectAll(el).updateComplete;
+    expect(events).to.deep.equal([]);
+    expect(el.selectedSourceIds).to.deep.equal([]);
+    expect(selectAll(el).checked).to.equal(false);
+
+    selectAll(el).click();
+    await el.updateComplete;
+    expect(el.selectedSourceIds).to.deep.equal(['doc2']);
+    expect(events).to.deep.equal(['lr-selection-change-request', 'lr-selection-change']);
+  });
+
+  it('checks the leaves of a refreshed folder before applying a keyboard toggle', async () => {
+    const folder = (children: LyraSourceEntry[]) => [{ id: 'group', label: 'Files', children }];
+    const el = await fixture<LyraSourcePicker>(html`
+      <lr-source-picker .sources=${folder(sources.slice(0, 1))}></lr-source-picker>
+    `);
+    const item = el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!;
+    await focusByKeyboard(item);
+    const requests: string[][] = [];
+    el.addEventListener('lr-selection-change-request', event => requests.push([...event.detail.selectedSourceIds]));
+    el.sources = folder(sources.slice(1));
+    item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await el.updateComplete;
+    expect(requests).to.deep.equal([]);
+    expect(el.selectedSourceIds).to.deep.equal([]);
+
+    el.sources = folder(sources.slice(1).reverse());
+    item.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    await el.updateComplete;
+    expect(requests).to.deep.equal([['doc3', 'doc2']]);
+    expect(el.selectedSourceIds).to.deep.equal(['doc3', 'doc2']);
+  });
+
   for (const key of ['Enter', ' ']) {
     it(`ignores ${key === ' ' ? 'Space' : key} from a removed row and restores focus`, async () => {
       const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${sources}></lr-source-picker>`);

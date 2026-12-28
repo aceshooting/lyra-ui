@@ -5,7 +5,8 @@ export type {} from '../../overlays/empty/empty.class.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { collectionSupport, observeOwnedCollectionWrites, publicCollectionTruncation, writeNormalizedOwnedCollection } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, observeOwnedCollectionWrites, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { pruneOwnedSelection } from '../../../internal/selection-pruning.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -87,6 +88,14 @@ const MAX_SOURCE_NODES = 2_000;
 const MAX_SOURCE_DEPTH = 64;
 const EMPTY_SOURCE_ENTRIES: readonly LyraSourceEntry[] = Object.freeze([]);
 const EMPTY_SOURCE_IDS: readonly string[] = Object.freeze([]);
+
+/** Each normalized leaf id occurs once. Reordering leaves preserves the scope of a bulk toggle. */
+function sameLeaves(rendered: readonly string[], current: readonly string[]): boolean {
+  if (rendered === current) return true;
+  if (rendered.length !== current.length) return false;
+  const ids = new Set(current);
+  return rendered.every(id => ids.has(id));
+}
 
 /**
  * `<lr-source-picker>` — a checkbox tree/list scoping which sources ground the next answer:
@@ -475,24 +484,17 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('sources') || changed.has('selectedSourceIds')) {
+      pruneOwnedSelection(this, 'selectedSourceIds', {
+        normalize: () => this.normalizedSelectedSourceIds(),
+        rows: () => this.sourceEntries,
+        report: this.hasUpdated && changed.has('sources') ? ids => this.reportSelection(ids) : undefined,
+      });
+    }
+    // A selection listener may already have moved focus outside the picker.
     const active = shadowFocusTarget(this);
     this.focusedChrome = isHtmlElement(active) &&
       active.matches('[part~="search"], [part~="select-all-control"]') ? active : undefined;
-    if (changed.has('sources') || changed.has('selectedSourceIds')) {
-      const normalized = this.normalizedSelectedSourceIds();
-      const current = this.selectedIds;
-      if (
-        normalized.length !== current.length ||
-        normalized.some((id, index) => id !== current[index])
-      ) {
-        // A source change may prune selection that the host still holds.
-        const shouldAnnounce = this.hasUpdated && changed.has('sources');
-        writeNormalizedOwnedCollection(this, 'selectedSourceIds', () => {
-          this.selectedSourceIds = normalized;
-        });
-        if (shouldAnnounce) this.reportSelection(normalized);
-      }
-    }
     if (
       !changed.has('sources') &&
       !changed.has('query') &&
@@ -655,13 +657,14 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       : this.allLeafIds();
   }
 
-  private toggleSelectAll(): void {
-    if (this.readonly) {
+  private toggleSelectAll(rendered: readonly string[]): void {
+    if (this.readonly || this.withoutSelectAll) {
       this.requestUpdate();
       return;
     }
     const targets = this.selectAllTargets(this.visibleRows());
-    if (!targets.length) {
+    if (!targets.length || !sameLeaves(rendered, targets)) {
+      // The visible scope can change before the checkbox's change event reaches us.
       // The box has already flipped itself; re-render so live() puts it back.
       this.requestUpdate();
       return;
@@ -695,7 +698,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     });
   }
 
-  private onTreeKeyDown = (e: KeyboardEvent): void => {
+  private onTreeKeyDown(e: KeyboardEvent, rendered: NormalizedSourceModel): void {
     if (shouldIgnoreNavigationKey(e)) return;
     const rows = this.visibleRows();
     if (rows.length === 0) return;
@@ -758,12 +761,18 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       case 'Enter':
       case ' ':
         e.preventDefault();
-        if (index >= 0 && !e.repeat && !this.readonly) this.toggleEntry(current.entry);
+        if (index < 0 || e.repeat || this.readonly) return;
+        if (rendered !== this.sourceModel) {
+          // A folder can keep its id while its selection targets change.
+          const previous = rendered.nodes.find(node => node.entry.id === current.entry.id);
+          if (!previous || !sameLeaves(previous.leafIds, this.descendantLeafIds(current.entry))) return;
+        }
+        this.toggleEntry(current.entry);
         break;
       default:
         return;
     }
-  };
+  }
 
   private renderRow(
     row: SourceRow,
@@ -910,7 +919,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
                 @blur=${this.stopOwnedEvent}
                 @lr-change=${(event: Event) => {
                   event.stopPropagation();
-                  this.toggleSelectAll();
+                  this.toggleSelectAll(targets);
                 }}
                 >${this.localize('selectAllSources')}</lr-checkbox
               >
@@ -933,7 +942,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
               aria-multiselectable="true"
               aria-label=${label}
               aria-describedby=${this.readonly ? 'readonly-description' : nothing}
-              @keydown=${this.onTreeKeyDown}
+              @keydown=${(event: KeyboardEvent) => this.onTreeKeyDown(event, sourceModel)}
             >
               ${repeat(rows, (row) => row.entry.id, (row) =>
                 this.renderRow(row, row.entry.id === activeId, selectedIdSet)

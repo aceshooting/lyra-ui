@@ -3,7 +3,7 @@ import { renderLimitNotice, type OpenapiViewContext } from './openapi-context.js
 import { fields, firstEntries, stringField, type Operation } from './openapi-reference.js';
 import { HTTP_TOKEN, type ResolvedOperationDetail } from './openapi-operation.js';
 import {
-  bodyFields, bodyMode, bodyPrefill, flattenSchema, mediaEssence, schemaType, type RequestField,
+  bodyFields, bodyMode, bodyPrefill, flattenSchema, formFieldValues, mediaEssence, schemaType, type RequestField,
 } from './openapi-request.js';
 
 const NO_SERVER = 'https://example.invalid';
@@ -134,7 +134,11 @@ function sampleBody(detail: ResolvedOperationDetail): SampleBody | undefined {
   const mode = bodyMode(media);
   if (mode === 'file') return { kind: 'file' };
   if (mode === 'fields') {
-    const entries = bodyFields(media, MAX_SAMPLE_BODY).map(field => ({ name: field.name, value: fieldValue(field) }));
+    const entries = bodyFields(media, MAX_SAMPLE_BODY).flatMap(field => {
+      const text = fieldValue(field);
+      const values = field.arrayField && text !== undefined ? formFieldValues(field, text) : [text];
+      return values.map(value => ({ name: field.name, value }));
+    });
     return mediaEssence(media.type) === 'multipart/form-data'
       ? { kind: 'form', fields: entries }
       : { kind: 'text', text: new URLSearchParams(entries.map(({ name, value }) => [name, value ?? ''])).toString() };

@@ -90,10 +90,26 @@ describe('lr-spreadsheet-viewer built-in .xlsx reader', () => {
   }
 
   for (const sheetJs of [false, true]) {
+    it(`counts populated rows from the start of the sheet at the row limit ${sheetJs ? 'with' : 'without'} SheetJS`, async () => {
+      const sheet = XLSX.utils.sheet_add_aoa({}, [['Name', 'Qty'], ['a', 1], ['b', 2]], { origin: 'C3' });
+      sheet['!ref'] = 'C3:D5';
+      const { el } = await viewer({ sheetJs, native: true, maxRows: 3 });
+      const book = { SheetNames: ['Sales'], Sheets: { Sales: sheet } };
+      const restore = serve(new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer));
+      try {
+        el.src = 'https://example.test/offset.xlsx';
+        await waitUntil(() => dataRows(el).length > 0, 'rows');
+        expect(grid(el)).to.deep.equal([['Name', 'Qty'], ['a', '1'], ['b', '2']]);
+        expect(await el.scrollToAnchor({ kind: 'cell-range', range: 'Sales!D5' })).to.equal(true);
+      } finally {
+        restore();
+      }
+    });
+
     it(`counts references as the workbook does in a sheet that starts at C5 ${sheetJs ? 'with' : 'without'} SheetJS`, async () => {
       const sheet = XLSX.utils.sheet_add_aoa({}, [['Name', 'Qty'], ['a', 1], ['b', 2]], { origin: 'C5' });
       sheet['!ref'] = 'C5:D7';
-      const { el } = await viewer({ sheetJs, native: true });
+      const { el } = await viewer({ sheetJs, native: true, maxRows: 3 });
       const jump = (range: string, found = true) => {
         Object.assign(el, { anchorTimeoutMs: found ? 2000 : 0 });
         return el.scrollToAnchor({ kind: 'cell-range', range });

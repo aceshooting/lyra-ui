@@ -67,6 +67,19 @@ it('keeps an authored role that matches the generated role at the time of the wr
   expect(el.getAttribute('role')).to.equal('meter');
 });
 
+it('keeps a reasserted accessible name after its matching caption is removed', async () => {
+  const gauge = await fixture<LyraGauge>(html`<lr-gauge label="CPU" value="40"></lr-gauge>`);
+  expect(gauge.getAttribute('aria-label')).to.equal('CPU');
+  gauge.setAttribute('aria-label', 'CPU');
+  gauge.removeAttribute('label');
+  await gauge.updateComplete;
+  expect(gauge.getAttribute('aria-label')).to.equal('CPU');
+
+  gauge.removeAttribute('aria-label');
+  await gauge.updateComplete;
+  expect(gauge.getAttribute('aria-label')).to.equal('Gauge');
+});
+
 it('keeps generating its role and name after hydrating its own server-rendered attributes', async () => {
   const container = (await fixture(html`<div></div>`)) as HTMLDivElement & { setHTMLUnsafe(value: string): void };
   container.setHTMLUnsafe('<lr-gauge value="50" label="CPU" role="meter" aria-label="CPU" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"><template shadowrootmode="open"></template></lr-gauge>');

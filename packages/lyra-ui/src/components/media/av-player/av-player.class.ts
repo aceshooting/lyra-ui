@@ -766,7 +766,10 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
         const error = new TypeError('The media source URL is not allowed.');
         if (mayEmitConnectionTransition) this.refusedSourceError = error;
       }
-      this.setActiveCue(null, -1);
+      // Render without the old selection, but let a clear listener seek the replacement element.
+      this.pendingCueClear = this.activeCueId !== null && mayEmitConnectionTransition;
+      this.activeCueId = null;
+      this.activeCueIndex = -1;
     }
     if (
       this._cueSource === null && this.searchQuery &&
@@ -934,6 +937,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   };
 
   private committingMediaUpdate = false;
+  private pendingCueClear = false;
   /** Reported after the update, so that a listener can set another `src` and play it at once. */
   private refusedSourceError: TypeError | undefined;
 
@@ -945,8 +949,14 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.committingMediaUpdate = false;
     }
     const error = this.refusedSourceError;
-    if (!error) return;
     this.refusedSourceError = undefined;
+    if (this.pendingCueClear) {
+      this.pendingCueClear = false;
+      if (this.isConnected && this.activeCueId === null && this.mediaIdentity === this.resolveMediaIdentity()) {
+        this.emit('lr-cue-change', Object.freeze({ cueId: null, index: -1 }));
+      }
+    }
+    if (!error) return;
     this.announceRenderError();
     this.emit('lr-render-error', { error });
   }

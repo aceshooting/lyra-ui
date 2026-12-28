@@ -486,7 +486,6 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     // assigned (including a declarative anchor applied by the inherited hook below) survives.
     if (changed.has('src') && changed.get('src') && this.anchorRequestSource !== null && this.anchorRequestSource !== this.src) {
       this.anchorRequestSource = null;
-      this.revealGeneration++;
       this.cancelPendingAnchor();
     }
     this.declarativeAnchorUpdate = true;
@@ -602,8 +601,6 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     }
   }
 
-  private revealGeneration = 0;
-
   /** Whether a region of `page` lies on the shown page. Only a multi-page file tells pages apart: any
    *  other image can itself be the page that a citation names. */
   private isShownPage(page: number | undefined): boolean {
@@ -614,10 +611,10 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     if (anchor.kind !== 'region' || !this.hasOperableContent) return false;
     const rect = normalizeImageRegionRect(anchor.rect);
     if (!rect) return false;
-    const generation = ++this.revealGeneration;
+    const generation = this.anchorGeneration;
     if (!this.isShownPage(anchor.page)) {
       // The anchor is tried again once the image of its page has loaded.
-      await this.selectTiffPage(anchor.page! - 1);
+      await this.selectTiffPage(anchor.page! - 1, generation);
       return false;
     }
     const ownerDocument = this.ownerDocument;
@@ -625,7 +622,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     this.revealTarget = rect;
     await this.updateComplete;
     if (
-      generation !== this.revealGeneration ||
+      generation !== this.anchorMark() ||
       !this.isConnected ||
       this.ownerDocument !== ownerDocument ||
       this.src !== source ||
@@ -639,7 +636,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     target.scrollIntoView({ block: 'center', inline: 'center' });
     await afterFrameOrHidden(this.ownerDocument);
     if (
-      generation !== this.revealGeneration ||
+      generation !== this.anchorMark() ||
       !this.isConnected ||
       this.ownerDocument !== ownerDocument ||
       this.src !== source ||
@@ -749,16 +746,15 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     }
   }
 
-  private async selectTiffPage(nextIndex: number): Promise<void> {
+  private async selectTiffPage(nextIndex: number, jump?: number): Promise<void> {
     const doc = this.tiffDocument;
     if (!doc || !Number.isInteger(nextIndex) || nextIndex < 0 || nextIndex >= doc.pages.length || nextIndex === this.tiffPageIndex) return;
     const generation = ++this.tiffGeneration;
     const view = this.ownerDocument.defaultView;
-    const isStale = (): boolean => generation !== this.tiffGeneration || !this.isConnected || this.tiffDocument !== doc;
+    // A newer jump on the displayed page supersedes this one without starting another decode.
+    const isStale = (): boolean => generation !== this.tiffGeneration || !this.isConnected ||
+      this.tiffDocument !== doc || (jump !== undefined && jump !== this.anchorMark());
     this.cancelPointerDraft();
-    this.revealTarget = null;
-    this.mediaLayoutSize = null;
-    this.settledImage = undefined;
     try {
       const { decodeTiffPage, renderTiffPageToObjectUrl } = await import('./tiff-decoder.js');
       if (isStale()) return;
@@ -770,6 +766,9 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
         return;
       }
       this.revokeTiffUrl();
+      this.revealTarget = null;
+      this.mediaLayoutSize = null;
+      this.settledImage = undefined;
       this.tiffPageIndex = nextIndex;
       this.tiffPageUrl = url;
       this.tiffObjectUrlApi = view?.URL;

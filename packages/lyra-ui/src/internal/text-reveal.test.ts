@@ -35,13 +35,17 @@ describe('revealTextRange', () => {
     expect(pre.scrollTop).to.equal(before);
   });
 
-  it('scrolls the element in which the text starts when it goes on after that element', async () => {
-    const el = await fixture<LyraInclude>(html`<lr-include><pre style="height: 100px; overflow: auto">${'line\n'.repeat(100)}Total due</pre>
+  for (const overflow of ['auto', 'hidden']) {
+    it(`reveals a quote that starts in an overflow: ${overflow} pane and ends outside it`, async () => {
+      const el = await fixture<LyraInclude>(html`<lr-include><pre style="height: 100px; overflow: ${overflow}">${'line\n'.repeat(100)}Total <span>due</span></pre>
 <p>today</p></lr-include>`);
-    const pre = el.querySelector('pre')!;
-    expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'due today' })).to.equal(true);
-    expectInside(lastWord(pre), pre.getBoundingClientRect());
-  });
+      const pre = el.querySelector('pre')!;
+      expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'due today' })).to.equal(true);
+      const opening = document.createRange();
+      opening.selectNodeContents(pre.querySelector('span')!);
+      expectInside(opening, pre.getBoundingClientRect());
+    });
+  }
 
   it('scrolls every scroller around the text, across a shadow root', async () => {
     const host = await fixture<HTMLElement>(html`<div><pre style="height: 200px; overflow: auto">${lines(100)}</pre></div>`);
@@ -63,6 +67,21 @@ describe('revealTextRange', () => {
     revealTextRange(range);
     expect(pre.scrollLeft).to.be.below(0);
     expectInside(range, pre.getBoundingClientRect());
+  });
+
+  it('keeps the first word of a wide right-to-left quote in view', async () => {
+    const pre = await fixture<HTMLElement>(html`<pre dir="rtl" style="width: 200px; overflow: auto"></pre>`);
+    const text = document.createTextNode('שלום ' + 'עולם '.repeat(30));
+    pre.append(text);
+    const quote = document.createRange();
+    quote.selectNodeContents(text);
+    const first = quote.cloneRange();
+    first.setEnd(text, 4);
+    for (const left of [0, -pre.scrollWidth]) {
+      pre.scrollLeft = left;
+      revealTextRange(quote);
+      expectInside(first, pre.getBoundingClientRect());
+    }
   });
 
   it('scrolls a form whose controls carry the names of the members it reads', async () => {

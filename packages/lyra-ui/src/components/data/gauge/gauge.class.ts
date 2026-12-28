@@ -265,11 +265,8 @@ export class LyraGauge extends LyraElement {
   })
   targetKind: GaugeTargetKind = 'neutral';
 
-  // `label` supplies the default meter name, but an author-provided host
-  // `aria-label` must win. Track the value last applied by the component so
-  // later label updates remain distinguishable from author attribute edits.
-  #appliedAriaLabel: string | null = null;
   #explicitAriaLabel: string | null = null;
+  #syncingGeneratedLabel = false;
   #authorRole: string | null = null;
   #syncingGeneratedRole = false;
   #authorValueText: string | null = null;
@@ -541,6 +538,12 @@ export class LyraGauge extends LyraElement {
     value: string | null
   ): void {
     super.attributeChangedCallback(name, oldValue, value);
+    if (name === 'aria-label') {
+      if (this.#syncingGeneratedLabel) return;
+      this.#explicitAriaLabel = value;
+      this.requestUpdate();
+      return;
+    }
     if (name === 'aria-valuetext' || name === 'aria-description') {
       if (this.#syncingAriaText) return;
       if (name === 'aria-valuetext') this.#authorValueText = value;
@@ -735,13 +738,13 @@ export class LyraGauge extends LyraElement {
             value: this.#displayText,
           })
         : defaultName;
-    const currentAriaLabel = this.getAttribute('aria-label');
-    // A server-rendered name equal to the generated one is this component's own output.
-    if (!this.hasUpdated && this.#serverRendered && currentAriaLabel === (finiteTrio ? defaultName : fallbackValueLabel)) {
-      this.#appliedAriaLabel = currentAriaLabel;
-    }
-    if (currentAriaLabel !== this.#appliedAriaLabel) {
-      this.#explicitAriaLabel = currentAriaLabel;
+    const generatedName = finiteTrio ? defaultName : fallbackValueLabel;
+    if (!this.hasUpdated && (isServer || this.#serverRendered)) {
+      const currentAriaLabel = this.getAttribute('aria-label');
+      // On hydration a name matching the server default remains component-owned.
+      this.#explicitAriaLabel = this.#serverRendered && currentAriaLabel === generatedName
+        ? null
+        : currentAriaLabel;
     }
     // Truthiness, not the presence test (`hostAriaLabel()`) the rest of the library uses to keep an
     // explicit `aria-label=""` meaning "no accessible name" -- and deliberately so. Everywhere else
@@ -753,11 +756,13 @@ export class LyraGauge extends LyraElement {
     // reader than a generic one, and with no other element left to carry the name. Suppressing the
     // gauge entirely is `aria-hidden="true"` on the host, which this method never touches.
     // A whitespace-only label is no name either, so it falls back like an empty one.
-    const nextAriaLabel =
-      normalizeLabel(this.#explicitAriaLabel) ??
-      (finiteTrio ? defaultName : fallbackValueLabel);
-    this.setAttribute('aria-label', nextAriaLabel);
-    this.#appliedAriaLabel = nextAriaLabel;
+    const nextAriaLabel = normalizeLabel(this.#explicitAriaLabel) ?? generatedName;
+    this.#syncingGeneratedLabel = true;
+    try {
+      this.setAttribute('aria-label', nextAriaLabel);
+    } finally {
+      this.#syncingGeneratedLabel = false;
+    }
     this.#updateAriaText(finiteTrio);
   }
 

@@ -1,7 +1,7 @@
 import { html, nothing, type ReactiveController, type TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
-import { activeFocusFromHost } from '../../../internal/active-element.js';
+import { activeFocusFromHost, focusMovedFrom } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { cancelDeferredFocusReturn, scheduleDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
@@ -157,6 +157,7 @@ export class PdfAnnotationsController implements ReactiveController {
   #annotationRuntime?: PdfAnnotationRuntime;
   drawingController?: PdfDrawingController;
   #commentEditor?: PdfCommentEditorState;
+  #commentOriginal?: LyraPdfAnnotation;
   #commentDraft = '';
   commentOpener: HTMLElement | null = null;
   #commentEditorGeneration = 0;
@@ -189,11 +190,7 @@ export class PdfAnnotationsController implements ReactiveController {
     readonly signatureDrawn: boolean;
   }): void {
     this.lastTextSelection = initial.lastTextSelection;
-    const editor = initial.commentEditor;
-    this.#commentEditor = editor;
-    this.#commentDraft = editor && 'id' in editor
-      ? this.store.annotations.find((annotation) => annotation.id === editor.id)?.text ?? ''
-      : '';
+    this.#resetComment(initial.commentEditor);
     this.commentOpener = initial.commentOpener;
     this.#signatureRequest = initial.signatureRequest;
     this.#signatureDrawn = initial.signatureDrawn;
@@ -210,11 +207,25 @@ export class PdfAnnotationsController implements ReactiveController {
 
   set commentEditor(value: PdfCommentEditorState | undefined) {
     if (this.#commentEditor === value) return;
-    this.#commentEditor = value;
-    this.#commentDraft = value && 'id' in value
-      ? this.store.annotations.find((annotation) => annotation.id === value.id)?.text ?? ''
-      : '';
+    this.#resetComment(value);
     this.host.requestUpdate();
+  }
+
+  #resetComment(target?: PdfCommentEditorState): void {
+    this.#commentEditor = target;
+    this.#commentOriginal = target && 'id' in target
+      ? this.store.annotations.find(note => note.id === target.id)
+      : undefined;
+    this.#commentDraft = this.#commentOriginal?.text ?? '';
+  }
+
+  // A refresh can reuse the id for another note while the user is still typing.
+  #commentConflict() {
+    const editor = this.#commentEditor;
+    if (!editor || !('id' in editor)) return undefined;
+    const current = this.store.annotations.find(note => note.id === editor.id);
+    if (!current) return 'pdfViewerAnnotationRemoved';
+    return sameAnnotation(current, this.#commentOriginal) ? undefined : 'pdfViewerAnnotationUpdated';
   }
 
   get signatureRequest(): PdfSignatureRequestState | undefined {
@@ -323,8 +334,7 @@ export class PdfAnnotationsController implements ReactiveController {
   resetDocumentState(): void {
     this.drawingController?.reset();
     this.lastTextSelection = undefined;
-    this.#commentEditor = undefined;
-    this.#commentDraft = '';
+    this.#resetComment();
     this.#closeSignatureRequest();
   }
 
@@ -406,11 +416,10 @@ export class PdfAnnotationsController implements ReactiveController {
     if (!(editor && isElementNode(active) && composedContains(editor, active))) {
       this.commentOpener = isHtmlElement(active) ? active : null;
     }
-    this.#commentDraft = 'id' in target
-      ? this.store.annotations.find((annotation) => annotation.id === target.id)?.text ?? ''
-      : '';
-    this.#commentEditor = target;
-    this.host.requestUpdate();
+    const current = this.#commentEditor;
+    if (!current || !('id' in current) || !('id' in target) || current.id !== target.id) {
+      this.commentEditor = target;
+    }
     const generation = ++this.#commentEditorGeneration;
     void this.host.updateComplete.then(() => {
       if (!this.host.isConnected || generation !== this.#commentEditorGeneration || !this.#commentEditor) return;
@@ -422,8 +431,7 @@ export class PdfAnnotationsController implements ReactiveController {
     const editor = this.#commentEditorElement();
     const active = activeFocusFromHost(this.host);
     const hadFocus = Boolean(editor && isElementNode(active) && composedContains(editor, active));
-    this.#commentEditor = undefined;
-    this.#commentDraft = '';
+    this.#resetComment();
     this.host.requestUpdate();
     const opener = this.commentOpener;
     this.commentOpener = null;
@@ -431,8 +439,7 @@ export class PdfAnnotationsController implements ReactiveController {
     if (!hadFocus) return;
     void this.host.updateComplete.then(() => {
       if (!this.host.isConnected || generation !== this.#commentEditorGeneration || this.#commentEditor) return;
-      const now = activeFocusFromHost(this.host);
-      if (now && now !== this.host.ownerDocument.body && !composedContains(this.host, now)) return;
+      if (focusMovedFrom(this.host, active)) return;
       if (opener?.isConnected) opener.focus();
       else this.#focusAnnotationToolbar();
     });
@@ -448,7 +455,12 @@ export class PdfAnnotationsController implements ReactiveController {
     const value = textarea ? textarea.value : this.#commentDraft;
     if (!editor || !this.host.annotate || !this.hooks.currentDocument()) return;
     if ('id' in editor) {
-      const previous = this.store.annotations.find((annotation) => annotation.id === editor.id);
+      const conflict = this.#commentConflict();
+      if (conflict) {
+        this.hooks.announcePolite(this.hooks.localize(conflict));
+        return;
+      }
+      const previous = this.#commentOriginal;
       const annotation = previous && snapshotPdfAnnotation({ ...previous, text: value || undefined });
       if (previous && annotation) this.store.requestAnnotation({ action: 'update', annotation, previous }, 'user');
     } else {
@@ -646,7 +658,7 @@ export class PdfAnnotationsController implements ReactiveController {
         this.#annotationToolbarStop = index;
         this.host.requestUpdate();
         // Every action but a tool changes the shown document, which a listener may just have replaced.
-        if (item.disabled || (item.pressed === undefined && !this.hooks.currentDocument())) return;
+        if (!this.host.annotate || item.disabled || (item.pressed === undefined && !this.hooks.currentDocument())) return;
         if (item.target && !this.#isShown(item.target)) return;
         // The button stays while an update gives it another annotation; that one was not pressed.
         if (press && press.key === (event.detail === 0) && !sameAnnotation(press.target, item.target)) return;
@@ -657,9 +669,12 @@ export class PdfAnnotationsController implements ReactiveController {
 
   #renderCommentEditor(): TemplateResult | typeof nothing {
     if (!this.#commentEditor) return nothing;
+    const conflict = this.#commentConflict();
     return html`<div part="comment-editor">
       <label>${this.hooks.localize('pdfViewerComment')}<textarea maxlength=${PDF_ANNOTATION_LIMITS.text} .value=${live(this.#commentDraft)} @input=${this.#onCommentInput} @keydown=${this.#onCommentKeydown}></textarea></label>
-      <button type="button" @click=${this.#saveComment}>${this.hooks.localize('pdfViewerSaveComment')}</button>
+      ${conflict ? html`<span id="comment-conflict">${this.hooks.localize(conflict)}</span>` : nothing}
+      <button type="button" aria-disabled=${conflict ? 'true' : 'false'} aria-describedby=${conflict ? 'comment-conflict' : nothing}
+        @click=${this.#saveComment}>${this.hooks.localize('pdfViewerSaveComment')}</button>
       <button type="button" @click=${() => this.#closeCommentEditor()}>${this.hooks.localize('cancel')}</button>
     </div>`;
   }
@@ -699,13 +714,11 @@ export class PdfAnnotationsController implements ReactiveController {
     const siblings = Array.from(target.parentNode!.querySelectorAll<HTMLElement>('[part~="annotation"]'));
     const index = siblings.indexOf(target);
     const neighbour = (siblings[index + 1] ?? siblings[index - 1])?.dataset['annotationId'] ?? null;
-    if (!this.store.deleteAnnotation(annotation.id)) return;
+    if (!this.store.deleteAnnotation(annotation.id) || focusMovedFrom(this.host, target)) return;
     this.#focusedAnnotationId = neighbour;
     const list = this.host.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
     void Promise.resolve(list?.updateComplete).then(() => {
-      if (!this.host.isConnected) return;
-      const active = activeFocusFromHost(this.host);
-      if (active && active !== this.host.ownerDocument.body && !composedContains(this.host, active)) return;
+      if (!this.host.isConnected || focusMovedFrom(this.host, target)) return;
       const next = neighbour === null
         ? undefined
         : Array.from(list?.shadowRoot?.querySelectorAll<HTMLElement>('[part~="annotation"]') ?? [])

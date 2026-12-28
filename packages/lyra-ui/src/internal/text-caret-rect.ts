@@ -109,24 +109,35 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
 
   let mirrorRect: DOMRect;
   let markerRect: DOMRect;
+  let anchorX: number;
   let mirrorScaleX: number;
   let mirrorScaleY: number;
   try {
     mirrorRect = mirror.getBoundingClientRect();
     markerRect = marker.getClientRects()[0] ?? marker.getBoundingClientRect();
+    // Let the browser resolve the run at the caret. Its direction can differ
+    // from the paragraph's, so the far edge of the suffix can stay put as we type.
+    const caret = owner.createRange();
+    caret.setStart(suffix, 0);
+    caret.collapse(true);
+    const boundary = caret.getClientRects()[0];
+    anchorX = boundary?.height ? boundary.left : computed.direction === 'rtl' ? markerRect.right : markerRect.left;
     mirrorScaleX = scaleOf(mirrorRect.width, mirror.offsetWidth);
     mirrorScaleY = scaleOf(mirrorRect.height, mirror.offsetHeight);
   } finally {
     mirror.remove();
   }
 
-  const anchorX = computed.direction === 'rtl' ? markerRect.right : markerRect.left;
   const lineHeight = parseFloat(computed.lineHeight) || markerRect.height / mirrorScaleY || 16;
+  // Inputs center their only line inside the padding, while textareas flow from the top.
+  const lineTop = el.localName === 'input'
+    ? px('border-top-width') + (el.clientHeight + px('padding-top') - px('padding-bottom') - lineHeight) / 2
+    : (markerRect.top - mirrorRect.top) / mirrorScaleY;
   const scaleX = scaleOf(elRect.width, el.offsetWidth);
   const scaleY = scaleOf(elRect.height, el.offsetHeight);
   return new view.DOMRect(
     elRect.left + ((anchorX - mirrorRect.left) / mirrorScaleX + scrollbarLeft - el.scrollLeft) * scaleX,
-    elRect.top + ((markerRect.top - mirrorRect.top) / mirrorScaleY - el.scrollTop) * scaleY,
+    elRect.top + (lineTop - el.scrollTop) * scaleY,
     1,
     lineHeight * scaleY,
   );

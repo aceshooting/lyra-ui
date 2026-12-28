@@ -72,6 +72,12 @@ describe('OpenAPI generated samples', () => {
     expect(xml.python).to.include(String.raw`data="it's $(id) ${'`id`'} \"\\ ${'${x}'}\n\u2028\u202e\u001b[201~".encode()`);
   });
 
+  it('uses repeated parts for the array chosen in a form sample', async () => {
+    const schema = { properties: { days: { type: 'array', items: { type: 'string' }, enum: [['Sat', 'Sun']] } } };
+    const form = await samples(body('multipart/form-data', { schema }));
+    expect(((await sent(form.javascript)).init.body as FormData).getAll('days')).to.deep.equal(['Sat', 'Sun']);
+  });
+
   it('writes form fields and files, and URL-encoded text', async () => {
     const schema = { type: 'object', properties: {
       side: { type: 'string', enum: ['front', 'back'] }, note: { type: 'string' }, 'a=b': { default: '@x' }, tags: { type: 'array' },

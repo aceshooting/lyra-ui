@@ -119,14 +119,47 @@ describe('lr-pdf-viewer interaction edges', () => {
     expect(el.annotations.map((annotation) => annotation.text)).to.deep.equal(['Added', undefined]);
   });
 
+  it('keeps the draft when the note changes or disappears and accepts an equal copy', async () => {
+    const el = await annotated();
+    el.strings = { pdfViewerAnnotationUpdated: 'Changed elsewhere', pdfViewerAnnotationRemoved: 'Gone' };
+    await editComment(el, 'second');
+    const editor = comment(el)!;
+    editor.value = 'Draft';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    const events: string[] = [];
+    for (const name of ['lr-annotation-update-request', 'lr-annotation-change'] as const) {
+      el.addEventListener(name, () => events.push(name));
+    }
+    const save = part(el, 'comment-editor')!.querySelector('button')!;
+    const replacement: LyraPdfAnnotation = { id: 'second', kind: 'note', page: 1, point: [10, 30], text: 'New' };
+    for (const [items, notice] of [[[replacement], 'Changed elsewhere'], [[], 'Gone']] as const) {
+      el.annotations = items;
+      if (items.length) await el.updateComplete;
+      save.click();
+      await el.updateComplete;
+      expect([events, comment(el)?.value, save.getAttribute('aria-disabled')]).to.deep.equal([[], 'Draft', 'true']);
+      expect(el.annotations.map(item => item.text)).to.deep.equal(items.map(item => item.text));
+      expect(part(el, 'comment-editor')!.textContent).to.contain(notice);
+    }
+    el.annotations = notes.map(note => ({ ...note }));
+    await el.updateComplete;
+    save.click();
+    await el.updateComplete;
+    expect(events).to.deep.equal(['lr-annotation-update-request', 'lr-annotation-change']);
+    expect([el.annotations[1]?.text, comment(el) === null]).to.deep.equal(['Draft', true]);
+  });
+
   it('returns focus to the control that first opened the comment editor, unless focus left or the viewer did', async () => {
     const el = await annotated();
     const outside = document.createElement('button');
     el.after(outside);
     const opener = await editComment(el, 'second');
+    comment(el)!.value = 'Correction';
+    comment(el)!.dispatchEvent(new InputEvent('input', { bubbles: true }));
     // Activating the tool again from inside the open editor must not make the textarea its own opener.
     opener.click();
     await el.updateComplete;
+    expect(comment(el)!.value).to.equal('Correction');
     key(comment(el)!, { key: 'Escape' });
     await waitUntil(() => el.shadowRoot!.activeElement === opener, 'focus back on the opener');
 
@@ -145,6 +178,30 @@ describe('lr-pdf-viewer interaction edges', () => {
     await el.updateComplete;
     expect([comment(el) === null, el.shadowRoot!.activeElement === null]).to.deep.equal([true, true]);
     outside.remove();
+  });
+
+  it('leaves focus on the toolbar if it moved there during deletion', async () => {
+    const el = await annotated();
+    const first = marker(el, 'first');
+    const select = tool(el, 'Select');
+    await focusByKeyboard(first);
+    key(first, { key: 'Delete' });
+    select.focus();
+    await el.updateComplete;
+    await waitUntil(() => !first.isConnected, 'deleted note removed');
+    expect(el.shadowRoot!.activeElement === select).to.equal(true);
+  });
+
+  it('stops a pending toolbar deletion when annotation mode ends', async () => {
+    const el = await annotated();
+    el.activeAnnotationId = 'second';
+    await el.updateComplete;
+    let requests = 0;
+    el.addEventListener('lr-annotation-delete-request', () => { requests++; });
+    el.addEventListener('click', () => { el.annotate = false; }, { capture: true, once: true });
+    tool(el, 'Delete annotation').click();
+    expect([requests, el.annotations.length]).to.deep.equal([0, 2]);
+    expect(el.deleteAnnotation('second')).to.equal(true);
   });
 
   it('keeps a target focused after a vetoed delete and takes no focus once removed', async () => {

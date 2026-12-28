@@ -657,16 +657,15 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     return this.decodeState === 'error' ? 'error' : 'none';
   }
 
-  /** Whether a new owned source waits for an update while the previous clip is still attached. */
+  /** The selected recording may still need its first audio element or a replacement for the old one. */
   private get sourcePending(): boolean {
-    return this.hasUpdated && this.externalMedia === null && this.hasOwnedSource &&
-      this.mediaController.element !== undefined &&
-      (this.data !== this.settledData || (this.data == null && this.src !== this.settledSrc));
+    return this.externalMedia === null && this.hasOwnedSource &&
+      (!this.mediaController.element || this.data !== this.settledData || (this.data == null && this.src !== this.settledSrc));
   }
 
   /** Attaches a source set in the caller's task, which keeps the user activation `play()` may need. */
   private commitPendingSource(): void {
-    if (this.isConnected && this.isUpdatePending && !this.applyingUpdate && this.sourcePending) this.performUpdate();
+    if (this.isConnected && this.hasUpdated && this.isUpdatePending && !this.applyingUpdate && this.sourcePending) this.performUpdate();
   }
 
   /** The waiting position, unless another source has replaced the one it was set for. */
@@ -721,6 +720,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
       this.controlledTime = finiteRange(seconds, 0, 0);
       return;
     }
+    if (this.externalMedia === null) this.controlledTime = 0;
     if (this.sourcePending || this.queuedSeek !== null) {
       this.sourceSeek = { time, src: this.src, data: this.data };
       return;
@@ -735,7 +735,6 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
       }
       return;
     }
-    this.controlledTime = 0;
     this.mediaController.currentTime = time;
   }
 

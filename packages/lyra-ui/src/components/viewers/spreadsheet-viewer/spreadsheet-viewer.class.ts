@@ -94,6 +94,7 @@ type SpreadsheetState =
   | { kind: 'error'; message: () => string };
 const MAX_SPREADSHEET_SHEETS = 256;
 const MAX_SPREADSHEET_CELLS = 1_000_000;
+const MAX_XLSX_ROW = 1_048_576;
 const EMPTY_SHEET_BODY: unknown[][] = [];
 
 function buildSpreadsheetSheet(name: string, rows: unknown[][], startRow = 0, startCol = 0): SpreadsheetSheet {
@@ -589,13 +590,15 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       await this.readNativeWorkbook(nativeReader!, source, token);
       return;
     }
-    const workbook = library.read(source, {
+    const read = (sheetRows: number, sheets?: number[]) => library.read(source, {
       type: 'array',
       cellDates: true,
       cellNF: true,
-      // Past this many rows SheetJS clamps a sheet's declared range to its parsed cells.
-      sheetRows: this.limits.rows + 1,
+      sheetRows,
+      sheets,
     });
+    const { rows: maxRows, columns: maxColumns } = this.limits;
+    const workbook = read(maxRows + 1);
     if (this.transport.isStale(token)) return;
     const sheetNames = workbook.SheetNames;
     if (
@@ -609,13 +612,34 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         'The spreadsheet contains too many sheets.'
       );
     }
+    const sheetOf = (book: typeof workbook, name: string): Record<string, unknown> => {
+      const own = typeof book.Sheets === 'object' && book.Sheets !== null && Object.hasOwn(book.Sheets, name)
+        ? book.Sheets[name] : undefined;
+      return (typeof own === 'object' && own !== null ? own : {}) as Record<string, unknown>;
+    };
+    // SheetJS counts from row 1, even when the table starts lower. Re-read only clipped
+    // tables that fit the limits, in one pass ending at their last worksheet row.
+    const tables = sheetNames.map((name) => sheetOf(workbook, name));
+    const shifted: number[] = [];
+    let lastRow = 0;
+    for (const [index, sheet] of tables.entries()) {
+      if (typeof sheet['!fullref'] !== 'string') continue;
+      const full = parseCellRange(sheet['!fullref']);
+      if (!full || full.startRow === 0 || full.endRow <= maxRows || full.endRow >= MAX_XLSX_ROW) continue;
+      if (full.endRow - full.startRow >= maxRows || full.endCol - full.startCol >= maxColumns) continue;
+      shifted.push(index);
+      lastRow = Math.max(lastRow, full.endRow + 1);
+    }
+    if (shifted.length) {
+      const complete = read(lastRow, shifted);
+      if (this.transport.isStale(token)) return;
+      for (const index of shifted) tables[index] = sheetOf(complete, sheetNames[index]!);
+    }
     const sheets: SpreadsheetSheet[] = [];
     let totalCells = 0;
-    for (const name of sheetNames) {
+    for (const [index, name] of sheetNames.entries()) {
       await yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token));
-      const own = typeof workbook.Sheets === 'object' && workbook.Sheets !== null && Object.hasOwn(workbook.Sheets, name)
-        ? workbook.Sheets[name] : undefined;
-      const sheet = (typeof own === 'object' && own !== null ? own : {}) as Record<string, unknown>;
+      const sheet = tables[index]!;
       // `sheet_to_json` visits every cell of `!ref`; when `sheetRows` actually hits the row ceiling
       // on a sheet starting past row 1, `!ref` can span <= `limits.rows` rows while `!fullref` holds
       // the truncated range (unlike a bloated `<dimension>` with few populated cells, where `endRow`

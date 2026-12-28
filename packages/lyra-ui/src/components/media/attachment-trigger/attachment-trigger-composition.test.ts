@@ -1,5 +1,6 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-attachment-trigger.js';
 import type { LyraAttachmentTrigger } from './attachment-trigger.class.js';
 import type { LyraIconButton } from '../../forms/icon-button/icon-button.class.js';
@@ -126,6 +127,28 @@ describe('lr-attachment-trigger: composed lr-icon-button', () => {
     });
     await sendKeys({ press: 'Enter' });
     expect(clicks).to.deep.equal(['open']);
+  });
+
+  it('keeps focus but cancels a held Space when the single action changes', async () => {
+    const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger
+      .capabilities=${['camera'] as const}></lr-attachment-trigger>`);
+    const requests: string[] = [];
+    for (const name of ['lr-camera-request', 'lr-audio-request'] as const) {
+      el.addEventListener(name, () => requests.push(name));
+    }
+    await focusByKeyboard(el);
+    try {
+      await sendKeys({ down: 'Space' });
+      el.capabilities = ['audio'];
+      await el.updateComplete;
+      await waitUntil(() => el.shadowRoot!.activeElement === part(el, 'trigger'), 'the new action takes focus');
+      await sendKeys({ down: 'Space' });
+    } finally {
+      await sendKeys({ up: 'Space' });
+    }
+    expect(requests).to.deep.equal([]);
+    await sendKeys({ press: 'Space' });
+    expect(requests).to.deep.equal(['lr-audio-request']);
   });
 
   it('disables the composed control when the host is disabled', async () => {

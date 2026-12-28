@@ -54,6 +54,17 @@ export interface LyraGraphLegendEventMap {
 /** Type rows rendered at once; `[part="limit"]` discloses the rest. */
 const MAX_RENDERED_TYPES = 200;
 
+function legendRows(source: readonly LyraNodeTypeStyle[]) {
+  // A row without a nonblank label never claims its id, so a later valid duplicate still renders.
+  const types = firstByRetrievalIdentity(
+    source,
+    (type) => (typeof type?.label === 'string' && type.label.trim().length > 0 ? type.id : undefined)
+  );
+  const total = types.length;
+  if (total > MAX_RENDERED_TYPES) types.length = MAX_RENDERED_TYPES;
+  return { types, total };
+}
+
 /**
  * `<lr-graph-legend>` — a node-type legend for a paired `lr-graph`: one swatch + label + count
  * row per `lr-graph` node type, doubling as visibility filters. Never reads or writes a graph directly —
@@ -187,9 +198,12 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
       focused.focus({ preventScroll: true });
   }
 
-  private toggle(type: LyraNodeTypeStyle): void {
+  private toggle(rendered: LyraNodeTypeStyle, source: readonly LyraNodeTypeStyle[]): void {
     if (this.withoutInteraction) return;
     const { types, hiddenTypes: previous } = this;
+    // A capturing listener can replace the rows before the button handles the click.
+    const type = source === types ? rendered : legendRows(types).types.find((row) => row.id === rendered.id);
+    if (!type) return;
     const epoch = this.connectionEpoch;
     const hiddenTypes = canonicalIdentityList(previous);
     const wasVisible = !hiddenTypes.includes(type.id);
@@ -229,13 +243,8 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
   }
 
   override render(): TemplateResult {
-    // A row without a nonblank label never claims its id, so a later valid duplicate still renders.
-    const types = firstByRetrievalIdentity(
-      this.types,
-      (type) => (typeof type?.label === 'string' && type.label.trim().length > 0 ? type.id : undefined)
-    );
-    const total = types.length;
-    if (total > MAX_RENDERED_TYPES) types.length = MAX_RENDERED_TYPES;
+    const source = this.types;
+    const { types, total } = legendRows(source);
     const list = this.withoutInteraction && this.getAttribute('role') === 'list';
     const groupLabel = list ? null : retrievalSemanticLabel(
       this,
@@ -278,7 +287,7 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
                 type="button"
                 aria-pressed=${visible ? 'true' : 'false'}
                 ?data-hidden=${!visible}
-                @click=${() => this.toggle(type)}
+                @click=${() => this.toggle(type, source)}
               >${content}</button>`
             : html`<div part="item" role=${list ? 'listitem' : nothing} ?data-hidden=${!visible}>${content}</div>`;
         })}</div>${total > types.length

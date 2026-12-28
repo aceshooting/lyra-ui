@@ -61,6 +61,35 @@ describe('OpenAPI request form', () => {
     expect('data' in request || 'contentType' in request).to.equal(false);
   });
 
+  it('offers only declared Boolean choices for parameters and form fields', async () => {
+    const parameters = [{ in: 'query', name: 'accept', required: true, schema: { type: 'boolean', enum: [true] } }];
+    const schema = { required: ['dryRun'], properties: {
+      dryRun: { type: 'boolean', enum: [false], default: false }, notify: { type: 'boolean' },
+    } };
+    const request = await send({ parameters, requestBody: { content: { 'application/x-www-form-urlencoded': { schema } } } }, form => {
+      const selects = [...form.querySelectorAll('select')];
+      expect(selects.map(select => [...select.options].map(option => option.value)))
+        .to.deep.equal([['', 'true'], ['', 'false'], ['', 'true', 'false']]);
+      selects[0]!.value = 'true';
+    });
+    expect([request.parameters[0]!.value, request.body]).to.deep.equal(['true', 'dryRun=false']);
+  });
+
+  it('repeats a chosen array under one name and keeps an identical string intact', async () => {
+    const days = ['Sat', 'Sun'];
+    const schema = { properties: {
+      days: { type: 'array', items: { type: 'string' }, enum: [['Mon', 'Tue'], days] },
+      label: { type: 'string', enum: [JSON.stringify(days)] },
+    } };
+    for (const type of ['multipart/form-data', 'application/x-www-form-urlencoded']) {
+      const request = await send({ requestBody: { content: { [type]: { schema } } } }, form => {
+        for (const select of form.querySelectorAll('select')) select.value = JSON.stringify(days);
+      });
+      const sent = request.data instanceof FormData ? request.data : new URLSearchParams(request.body);
+      expect([sent.getAll('days'), sent.getAll('label')], type).to.deep.equal([days, [JSON.stringify(days)]]);
+    }
+  });
+
   it('sends multipart fields and files from the request schema', async () => {
     const file = new File(['abc'], 'a.txt', { type: 'text/plain' });
     const request = await send({ requestBody: { content: { 'multipart/form-data': {

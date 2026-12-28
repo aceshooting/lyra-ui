@@ -129,8 +129,8 @@ export class MapUpdates {
     this.#focusRepair = null;
     if (!repair) return;
     const { element, kind, parent } = repair;
-    const usable = (node: HTMLElement | null | undefined): node is HTMLElement =>
-      Boolean(node && node.isConnected && !node.matches(':disabled') && !node.closest('[inert], [hidden]'));
+    const usable = (node: HTMLElement): boolean =>
+      node.isConnected && !node.matches(':disabled') && !node.closest('[inert], [hidden]');
     if (usable(element)) return;
     const current = activeFocusFromHost(this.host);
     if (current && current !== this.host.ownerDocument.body && current !== this.host && current !== element) return;
@@ -142,8 +142,13 @@ export class MapUpdates {
           view.containerEl,
         ]
       : [...parent?.children ?? []].filter((child): child is HTMLElement => isHtmlElement(child) && child.localName === 'button');
+    // A pan or an arrow step can take every handle off screen while the canvas still accepts drawing keys.
+    if (element.matches('[part="drawing-vertex"]') && this.session.drawing.controller?.active) {
+      try { candidates.push(this.session.map?.getCanvas?.() as HTMLElement | undefined); }
+      catch { /* The canvas can be unavailable while the map recovers. */ }
+    }
     for (const candidate of candidates) {
-      if (!usable(candidate)) continue;
+      if (!candidate || !usable(candidate)) continue;
       candidate.focus({ preventScroll: true });
       if (activeElementIn(this.host.shadowRoot) === candidate || activeFocusFromHost(this.host) === candidate) return;
     }

@@ -62,6 +62,32 @@ describe('caretClientRect', () => {
     expect(atSpace!.left).to.be.greaterThan(atEnd!.left + 5);
   });
 
+  it('follows the caret through a Latin word in an RTL paragraph', async () => {
+    const panel = await fixture<HTMLElement>(html`<div><textarea dir="rtl"
+      style="inline-size: 300px; font: 16px/20px monospace"></textarea></div>`);
+    const area = panel.querySelector('textarea')!;
+    area.value = 'مرحبا abcdefghij';
+    const advance = () => caretClientRect(area, 14)!.left - caretClientRect(area, 8)!.left;
+    const plain = advance();
+    expect(plain).to.be.greaterThan(30);
+    panel.style.transform = 'scale(1.5, 2)';
+    expect(advance()).to.be.closeTo(plain * 1.5, 1);
+  });
+
+  it('centers a single line in the input content box before scaling', async () => {
+    const panel = await fixture<HTMLElement>(html`<div><input value="@abc"
+      style="box-sizing: border-box; border: 0; padding: 0; font: 16px/20px monospace"></div>`);
+    const input = panel.querySelector('input')!;
+    const top = () => caretClientRect(input, 4)!.top - input.getBoundingClientRect().top;
+    input.style.height = '20px';
+    const short = top();
+    input.style.height = '60px';
+    expect(top() - short).to.be.closeTo(20, 1);
+    input.style.paddingTop = '8px';
+    panel.style.transform = 'scale(1.5, 2)';
+    expect(top()).to.be.closeTo((short + 24) * 2, 1);
+  });
+
   it('follows the scale of an enlarged panel, also while the text is scrolled', async () => {
     const panel = await fixture<HTMLElement>(html`<div style="transform-origin: 0 0; inline-size: 300px"><textarea
       style="inline-size: 240px; block-size: 50px; font: 14px/20px monospace; padding: 4px"></textarea></div>`);

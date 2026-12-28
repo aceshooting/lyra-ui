@@ -194,7 +194,9 @@ function axisOffset(start: number, size: number, view: number, current: number, 
 
 /** Scroll offsets that bring `rect` (viewport coordinates) into `scroller`, which may be the page's
  *  own scroller: its scrollport is the viewport, not its box. */
-export function revealOffsets(scroller: HTMLElement, rect: DOMRect, align: RevealAlignment): { left: number; top: number } {
+export function revealOffsets(
+  scroller: HTMLElement, rect: DOMRect, align: RevealAlignment, startsOnRight = false,
+): { left: number; top: number } {
   const page = scroller === ownerDocumentOf(scroller)!.scrollingElement;
   const box = boundingRectOf(scroller);
   // Only an HTML element has a layout size to compare with; SVG content counts as unscaled.
@@ -203,8 +205,12 @@ export function revealOffsets(scroller: HTMLElement, rect: DOMRect, align: Revea
   const scaleY = scaled ? positiveScale(box.height, offsetHeightOf(scroller)) : 1;
   const startX = page ? rect.left : (rect.left - box.left) / scaleX - clientLeftOf(scroller);
   const startY = page ? rect.top : (rect.top - box.top) / scaleY - clientTopOf(scroller);
+  const width = rect.width / scaleX;
+  const viewWidth = clientWidthOf(scroller);
   return {
-    left: axisOffset(startX, rect.width / scaleX, clientWidthOf(scroller), scrollLeftOf(scroller), align),
+    left: startsOnRight && align === 'nearest' && width > viewWidth
+      ? scrollLeftOf(scroller) + startX + width - viewWidth
+      : axisOffset(startX, width, viewWidth, scrollLeftOf(scroller), align),
     top: axisOffset(startY, rect.height / scaleY, clientHeightOf(scroller), scrollTopOf(scroller), align),
   };
 }
