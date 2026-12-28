@@ -504,6 +504,64 @@ it('keeps every redaction of a long document through save and restore', async ()
   expect(el.annotations === kept).to.equal(true);
 });
 
+it('keeps the last allowed redaction restorable and refuses more drawings before preview or commit', async () => {
+  const notice = 'Limite de dessin atteinte.';
+  const { el, root } = await editor(html`<lr-image-editor tools="redact" style=${blueRedact} .src=${halves()}
+    .strings=${{ signaturePadDrawingLimit: notice }}></lr-image-editor>`);
+  root.querySelector<HTMLButtonElement>('[data-tool="redact"]')!.click();
+  await el.updateComplete;
+  const canvas = root.querySelector('canvas')!;
+  await focusByKeyboard(canvas);
+  const press = (key: string) => canvas.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true, cancelable: true }));
+  const events: number[] = [];
+  el.addEventListener('lr-annotation-change', event => events.push(event.detail.annotations.length));
+  el.annotations = new Array<LyraImageEditorAnnotation>(99_999).fill({ tool: 'pen', points: [[1, 1]] });
+  for (const key of ['Enter', 'ArrowRight', 'ArrowDown', 'Enter']) press(key);
+  const full = el.annotations;
+  expect(full.length).to.equal(100_000);
+
+  // Both attempts happen before a repaint can update the canvas listeners.
+  press('Enter');
+  expect(press('Escape'), 'no keyboard draft to cancel').to.equal(true);
+  pointer(canvas, 'pointerdown', 0.1, 0.1);
+  pointer(canvas, 'pointermove', 0.4, 0.4);
+  await el.updateComplete;
+  await nextFrame();
+  expect(sinkTexts().slice(-2)).to.deep.equal([notice, notice]);
+  expect(root.querySelector<HTMLElement>('[part="controls"]')!.innerText).to.contain(notice);
+  expect(canvas.getAttribute('aria-description')).to.equal(notice);
+  expect(previewPixel(root, 210, 110)).to.deep.equal(blue);
+  expect(previewPixel(root, 100, 50)).to.deep.equal([200, 0, 0, 255]);
+  pointer(canvas, 'pointerup', 0.4, 0.4);
+  expect(el.annotations === full).to.equal(true);
+  expect(events).to.deep.equal([100_000]);
+
+  // Redo can fill the last slot between pointerdown and pointerup.
+  expect(el.undo()).to.equal(true);
+  pointer(canvas, 'pointerdown', 0.1, 0.1);
+  expect(el.redo()).to.equal(true);
+  pointer(canvas, 'pointerup', 0.4, 0.4);
+  expect(el.annotations === full).to.equal(true);
+  expect(sinkTexts().at(-1)).to.equal(notice);
+  el.reset();
+  expect(el.annotations.length).to.equal(0);
+  expect(el.undo()).to.equal(true);
+  el.annotations = JSON.parse(JSON.stringify(el.annotations));
+  expect(el.annotations.length).to.equal(100_000);
+  expect((await blobPixels(await el.exportBlob())).at(210, 110)).to.deep.equal(blue);
+});
+
+it('drops an unfinished redaction when a same-size image replaces the source with the tool still active', async () => {
+  const { el, root } = await openRedaction();
+  const loaded = oneEvent(el, 'lr-load');
+  el.src = `${halves()}#replacement`;
+  await loaded;
+  expect(root.querySelector('[data-tool="redact"]')?.getAttribute('aria-pressed')).to.equal('true');
+  expect(el.annotations.length).to.equal(0);
+  expect(previewPixel(root, 210, 110)).to.deep.equal([0, 200, 0, 255]);
+  expect((await blobPixels(await el.exportBlob())).at(210, 110)).to.deep.equal(previewPixel(root, 210, 110));
+});
+
 const interruptions: [string, (el: LyraImageEditor) => void][] = [
   ['its tool is removed', el => { el.tools = []; }],
   ['the crop box was shown', el => { el.cropBox = true; }],

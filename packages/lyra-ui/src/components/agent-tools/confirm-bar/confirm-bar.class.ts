@@ -291,12 +291,13 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     canRequest: () => !this.disabled && this.decision == null,
     stillOpen: () => this.decision == null,
     unchanged: () => this.proposalUnchanged,
-    onDecide: (action, sync) => {
-      if (sync) {
+    onDecide: (action) => {
+      if (this.isConnected) {
+        const pending = this.pendingAction;
         this.focusHandedOff = true;
         this.handOffDecidedFocus();
-        // Moving focus runs page code, which can replace the proposal too.
-        if (!this.proposalUnchanged) {
+        // Returning focus can replace the proposal or settle it, even after waitUntil.
+        if (!this.proposalUnchanged || this.decision != null || this.pendingAction !== pending) {
           this.focusHandedOff = false;
           return;
         }

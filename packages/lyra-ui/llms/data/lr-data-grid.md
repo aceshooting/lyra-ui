@@ -154,6 +154,8 @@ changing borrowed row content or callback-dependent external state in place.
 `footer`, `aggregation`, `aggregatedFormatter`, and the editing fields `editable`, `editor`,
 `editorOptions`, `parseValue`, `valueSetter`, and `validate`. A column with neither `field` nor `value` is an
 action column: its formatter receives `undefined`, and it is not sorted or searched by default.
+If a formatter reads other fields, declare `row` explicitly as the second parameter of
+`formatter(value, row)` (no default value or rest syntax) so `updateCells()` refreshes the cell when those fields change.
 An omitted or explicitly blank (or whitespace-only) `label` both render the same humanized
 `field`/`id` fallback for the header cell — only a non-blank `label` overrides it.
 `cellAlign(row)` aligns one body cell in a column that mixes texts and numbers; `undefined` keeps

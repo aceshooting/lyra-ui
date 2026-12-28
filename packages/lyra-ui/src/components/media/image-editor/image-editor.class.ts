@@ -27,7 +27,7 @@ import { snapshotEditorState, sameEditorState, type LyraImageEditorEditState } f
 export type { LyraImageEditorAdjustments, LyraImageEditorEditState } from './image-editor-state.js';
 import { EditorCropInteraction, type EditorCropRect } from './image-editor-crop.js';
 import { attachEditorComparisonDrag } from './image-editor-comparison.js';
-import { normalizeEditorTools, sameEditorAnnotations, snapshotEditorAnnotations, type EditorMarkup, type EditorMarkupPaint,
+import { maxAnnotations, normalizeEditorTools, sameEditorAnnotations, snapshotEditorAnnotations, type EditorMarkup, type EditorMarkupPaint,
   type LyraImageEditorAnnotation, type LyraImageEditorAnnotationChangeDetail, type LyraImageEditorTool } from './image-editor-markup.js';
 export type { LyraImageEditorAnnotation, LyraImageEditorAnnotationChangeDetail, LyraImageEditorTool } from './image-editor-markup.js';
 import { EditorMarkupInteraction, editorHistoryShortcut } from './image-editor-markup-interaction.js';
@@ -349,8 +349,8 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private historyIndex = 0;
   private explicitAnnotationsPending = false;
   /** Markup over the image, in source-image pixels. Assignment stores a frozen, validated copy,
-   *  clears undo history and emits nothing. The export flattens it into the pixels. A list of more
-   *  than 100,000 shapes throws a `RangeError` and keeps the current markup. */
+   *  clears undo history and emits nothing. The export flattens it into the pixels. Drawing stops at
+   *  100,000 shapes. Assigning a longer list throws a `RangeError` and keeps the current markup. */
   @property({ attribute: false })
   get annotations(): readonly LyraImageEditorAnnotation[] { return this._annotations; }
   set annotations(value: readonly LyraImageEditorAnnotation[]) {
@@ -546,7 +546,12 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     if (changed.has('tools') && this.activeTool && !this.tools.includes(this.activeTool)) this.activeTool = undefined;
     // The canvas stops listening here, so nothing could finish or cancel an open shape any more.
     // Left in the preview, it would show a redaction that no export contains.
-    if (!this.drawingMarkup() || changed.has('previewCanvas')) this.markupDraft = undefined;
+    if (!this.drawingMarkup() || changed.has('previewCanvas') || changed.has('src')) {
+      this.markupDraft = undefined;
+    } else if (changed.has('annotations') && this.markupInteraction.drawing && !this.canAddAnnotation()) {
+      // A restore or redo can fill the last slot while a shape is still open.
+      this.markupInteraction.discard();
+    }
     if (changed.has('src')) {
       this.readyTargets = new WeakSet();
       // Markup coordinates belong to the replaced image.
@@ -707,15 +712,29 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     }
   }
 
+  private get drawingLimitMessage(): string | undefined {
+    return this._annotations.length >= maxAnnotations ? this.localize('signaturePadDrawingLimit') : undefined;
+  }
+
+  private readonly canAddAnnotation = (): boolean => {
+    const message = this.drawingLimitMessage;
+    if (message === undefined) return true;
+    this.announcements.announcePolite(message);
+    return false;
+  };
+
   private connectMarkup(canvas: HTMLCanvasElement, image: HTMLImageElement, matrix: DOMMatrix): void {
     const tool = this.activeTool!;
     this.markupInteraction.connect(canvas, {
       tool, matrix, sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight,
-      description: this.localize('sentencePair', undefined, {
+      description: this.drawingLimitMessage ?? this.localize('sentencePair', undefined, {
         first: this.localize(toolDescriptionKeys[tool]), second: this.localize('imageEditorMarkupKeyboard'),
       }),
+      canStart: this.canAddAnnotation,
       onDraft: draft => { this.markupDraft = draft; },
-      onCommit: annotation => { this.commitAnnotations(Object.freeze([...this._annotations, annotation])); },
+      onCommit: annotation => {
+        if (this.canAddAnnotation()) this.commitAnnotations(Object.freeze([...this._annotations, annotation]));
+      },
       onHistory: action => { if (action === 'undo') this.undo(); else this.redo(); },
       onRepaint: () => this.queuePreview(),
     });
@@ -935,6 +954,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   private renderMarkupTools(locked: boolean): TemplateResult {
     const items = this.markupItems(locked);
+    const limit = this.drawingLimitMessage;
     // Keep one tab stop: rehome to the nearest available item when the current one is disabled.
     const preferred = items[this.toolbarStop]?.available ? this.toolbarStop : items.findIndex(item => item.available);
     const stop = preferred < 0 ? 0 : preferred;
@@ -950,7 +970,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       <button type="button" data-history="redo" tabindex=${tabIndex(items.length - 1)} ?disabled=${!canRedo}
         @click=${(event: Event) => this.historyFrom(event, 'redo')}>${this.localize('imageEditorRedo')}</button>
       ${this.tools.map(tool => html`<span id=${`markup-${tool}`} hidden>${this.localize(toolDescriptionKeys[tool])}</span>`)}
-    </div>`;
+    </div>${limit ? html`<span>${limit}</span>` : nothing}`;
   }
 
   private selectTool(tool: LyraImageEditorTool): void {

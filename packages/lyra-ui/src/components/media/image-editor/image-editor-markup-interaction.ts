@@ -7,7 +7,7 @@ import { historyShortcut } from '../../../internal/history-shortcut.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { getEditorContext } from './image-editor-pixels.js';
-import { editorMarkupLineWidth, type LyraImageEditorAnnotation, type LyraImageEditorTool } from './image-editor-markup.js';
+import { editorMarkupLineWidth, maxPenPoints, type LyraImageEditorAnnotation, type LyraImageEditorTool } from './image-editor-markup.js';
 
 export interface EditorMarkupOptions {
   readonly tool: LyraImageEditorTool;
@@ -16,6 +16,7 @@ export interface EditorMarkupOptions {
   readonly matrix: DOMMatrix;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
+  readonly canStart?: () => boolean;
   readonly onDraft: (draft: LyraImageEditorAnnotation | undefined) => void;
   readonly onCommit: (annotation: LyraImageEditorAnnotation) => void;
   readonly onHistory: (action: 'undo' | 'redo') => void;
@@ -26,7 +27,6 @@ export interface EditorMarkupOptions {
 export const editorHistoryShortcut = historyShortcut;
 
 type Point = readonly [number, number];
-const maxPenPoints = 4096;
 
 /** Draws markup on the plain preview with a pointer or the keyboard. Owns the canvas listeners,
  * focusability and description only while connected, and restores them on disconnect. */
@@ -130,7 +130,7 @@ export class EditorMarkupInteraction {
     this.options?.onRepaint();
   };
 
-  private discard(options = this.options): void {
+  discard(options = this.options): void {
     const pointer = this.pointer;
     this.pointer = undefined;
     this.keyboardStart = undefined;
@@ -171,6 +171,7 @@ export class EditorMarkupInteraction {
     const start = this.pointerSource(event);
     if (!start) return;
     event.preventDefault();
+    if (this.options.canStart?.() === false) return;
     this.keyboardStart = undefined;
     this.canvas!.focus({ preventScroll: true });
     const draft = this.options.tool === 'pen' ? Object.freeze({ tool: 'pen' as const, points: Object.freeze([start]) }) : this.shape(start, start);
@@ -245,8 +246,9 @@ export class EditorMarkupInteraction {
       event.preventDefault();
       // A held key starts or finishes one shape per press, never a run of dots or toggles.
       if (this.pointer || isRepeatedActivationKey(event)) return;
-      const point = this.markerSource();
       if (!this.keyboardStart) {
+        if (options.canStart?.() === false) return;
+        const point = this.markerSource();
         this.keyboardStart = point;
         options.onDraft(this.shape(point, point));
         return;

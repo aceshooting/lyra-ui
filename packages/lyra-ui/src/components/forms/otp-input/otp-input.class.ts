@@ -466,7 +466,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   }
 
   override set value(next: string | null) {
-    this.autosubmitToken += 1;
+    // Controlled inputs may echo the edit while handling lr-input.
+    if (next !== super.value) this.autosubmitToken += 1;
     this.rawValue = next == null ? '' : String(next);
     const normalized = this.sanitize(this.rawValue);
     this.packSegmentValues(normalized);
@@ -594,15 +595,19 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     if (form) submitFormImplicitly(form);
   }
 
-  /** Completes the user's own edit: `filled` and `committed` were read before its events went out, so
-   *  a listener that replaced the code neither completes nor submits what it wrote. */
-  private completeIfTransition(previousFilled: number, filled: number, committed: string): void {
+  /** Both input paths decide whether the edit filled the code before listeners can change its
+   *  length or retire the edit by resetting or moving the field. */
+  private publishEdit(previousFilled: number, committed: string, inputType: string, data: string | null, event?: Event): void {
     const count = this.renderedSegmentCount;
-    if (previousFilled >= count || filled !== count || this.filledSegmentCount !== count || this.value !== committed) return;
-    const completionValue = this.value;
     const token = this.autosubmitToken;
-    const completeEvent = this.emit('lr-complete', { value: completionValue }, { cancelable: true });
-    if (!this.autosubmit) return;
+    const completes = previousFilled < count && this.filledSegmentCount === count;
+    if (event?.type === 'input') relayNativeEvent(this, event);
+    else dispatchNativeInputEvent(this, { data, inputType });
+    this.emit('lr-input', { value: committed });
+    if (!completes || token !== this.autosubmitToken || count !== this.renderedSegmentCount ||
+        this.filledSegmentCount !== count || this.value !== committed) return;
+    const completeEvent = this.emit('lr-complete', { value: committed }, { cancelable: true });
+    if (!this.autosubmit || token !== this.autosubmitToken) return;
     // One task later, not synchronously: `lr-complete` is a real veto point, and a listener that
     // decides asynchronously (checking the code before letting the form go) has to be able to call
     // `preventDefault()` after its own `await`. The captured generation/value plus connectivity and
@@ -610,7 +615,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.autosubmitTimer.schedule(0, () => {
       if (token !== this.autosubmitToken || completeEvent.defaultPrevented) return;
       if (!this.isConnected || !this.autosubmit || isLiveDisabled(this) || this.readonly) return;
-      if (this.value !== completionValue || this.filledSegmentCount !== this.renderedSegmentCount) return;
+      if (this.value !== committed || count !== this.renderedSegmentCount || this.filledSegmentCount !== count) return;
       this.submitOwningForm();
     });
   }
@@ -628,10 +633,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.setActiveSegment(nextActive);
     this.touched = true;
     this.segmentEditPendingChange = true;
-    const filled = this.filledSegmentCount;
-    dispatchNativeInputEvent(this, { data, inputType });
-    this.emit('lr-input', { value: nextValue });
-    this.completeIfTransition(previousFilled, filled, nextValue);
+    this.publishEdit(previousFilled, nextValue, inputType, data);
     this.requestUpdate();
   }
 
@@ -963,11 +965,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     // edit is committed by Enter or blur like a fixed-cell edit.
     this.segmentEditPendingChange = true;
     this.revealActiveSegment();
-    const filled = this.filledSegmentCount;
-    if (event.type === 'input') relayNativeEvent(this, event);
-    else dispatchNativeInputEvent(this, { inputType: 'insertCompositionText', data: next });
-    this.emit('lr-input', { value: next });
-    this.completeIfTransition(previousFilled, filled, next);
+    this.publishEdit(previousFilled, next, 'insertCompositionText', next, event);
   };
 
   private onKeyDown = (event: KeyboardEvent): void => {

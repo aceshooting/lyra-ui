@@ -44,6 +44,26 @@ describe('lr-data-grid keeps edits on their own rows', () => {
     }
   });
 
+  it('never transfers a draft or undo to a duplicate hidden by the original rowKey', async () => {
+    for (const settle of [false, true]) {
+      const el = await grid(COLUMNS, [{ id: 1, alt: 2, x: 'A' }, { id: 1, alt: 1, x: 'B' }]);
+      await edit(el, 1, 'B');
+      expect(el.stopEditing()).to.equal(true);
+      await el.updateComplete;
+      expect(el.canUndo).to.equal(true);
+      await edit(el, 1, 'draft');
+      el.rowKey = 'alt';
+      if (settle) {
+        await el.updateComplete;
+        expect(el.editingCell).to.equal(null);
+      }
+      el.stopEditing();
+      expect(values(el)).to.deep.equal(['B', 'B']);
+      expect(el.undo()).to.equal(false);
+      expect(values(el)).to.deep.equal(['B', 'B']);
+    }
+  });
+
   it('keeps history and an open editor when an equal rowKey function replaces the last one', async () => {
     const el = await grid();
     el.rowKey = row => row.id;
@@ -87,9 +107,32 @@ describe('lr-data-grid keeps edits on their own rows', () => {
   });
 });
 
+const numeric = { value: 1, label: 'Numeric' };
+const textChoice = { value: '1', label: 'Text' };
+const other = { value: 'other', label: 'Other' };
+const selectColumn: DataGridColumn<Item> = {
+  field: 'x', label: 'X', editor: 'select', editorOptions: [numeric, textChoice, other],
+};
+
+it('never substitutes a same-text option if a listener reorders or removes the chosen option', async () => {
+  for (const [editorOptions, expected] of [[[textChoice, numeric, other], '1'], [[numeric, other], 'other']] as const) {
+    const el = await grid([selectColumn], [{ id: 1, alt: 1, x: 'other' }]);
+    expect(el.startEditing(1, 'x')).to.equal(true);
+    await el.updateComplete;
+    const select = editor<HTMLSelectElement>(el);
+    select.selectedIndex = [...select.options].findIndex(option => option.textContent === 'Text');
+    el.shadowRoot!.addEventListener('input', () => {
+      el.columns = [{ ...selectColumn, editorOptions }];
+    }, { capture: true, once: true });
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    if (expected === '1') expect(editor<HTMLSelectElement>(el).selectedOptions[0]!.textContent).to.equal('Text');
+    expect(el.stopEditing()).to.equal(true);
+    expect(values(el)).to.deep.equal([expected]);
+  }
+});
+
 it('tells select options with the same text apart, and leaves an untouched value alone', async () => {
-  const choice = (parse?: DataGridColumn<Item>['parseValue']): DataGridColumn<Item>[] => [{ field: 'x', label: 'X', editor: 'select', parseValue: parse,
-    editorOptions: [{ value: 1, label: 'Numeric' }, { value: '1', label: 'Text' }, { value: 'other', label: 'Other' }] }];
   const pick = async (el: LyraDataGrid<Item>, label: string | null): Promise<string> => {
     el.startEditing(1, 'x');
     await el.updateComplete;
@@ -105,7 +148,7 @@ it('tells select options with the same text apart, and leaves an untouched value
     await el.updateComplete;
     return shown;
   };
-  const el = await grid(choice(), [{ id: 1, alt: 1, x: '1' }]);
+  const el = await grid([selectColumn], [{ id: 1, alt: 1, x: '1' }]);
   let edits = 0;
   el.addEventListener('lr-cell-edit', () => { edits += 1; });
   expect(await pick(el, null)).to.equal('Text');
@@ -114,7 +157,7 @@ it('tells select options with the same text apart, and leaves an untouched value
     await pick(el, label);
     expect(values(el), label).to.deep.equal([value]);
   }
-  el.columns = choice(text => `parsed ${text}`);
+  el.columns = [{ ...selectColumn, parseValue: text => `parsed ${text}` }];
   await el.updateComplete;
   await pick(el, 'Other');
   expect(values(el), 'a column parser still gets the text').to.deep.equal(['parsed other']);

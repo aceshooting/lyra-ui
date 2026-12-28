@@ -127,7 +127,8 @@ export interface DataGridEditingAccess<Row> {
   /** The caller's whole `data` source, including rows beyond the `maxRows` admission. */
   readonly sourceRows: () => readonly Row[];
   readonly setData: (rows: readonly Row[]) => void;
-  readonly rowIdentity: (row: Row, rowKey?: RowKeySource<Row>) => DataGridKey | undefined;
+  readonly rowIdentity: (row: Row) => DataGridKey | undefined;
+  readonly rowForKey: (key: DataGridKey, rowKey: RowKeySource<Row>) => Row | undefined;
   /** Returns the root row (or `null` if absent) in flat grids, or `undefined` when tree rows need root filtering. */
   readonly flatRootRow?: (key: DataGridKey) => Row | null | undefined;
   readonly transferRowIdentity: (previous: Row, next: Row) => void;
@@ -318,10 +319,9 @@ export class DataGridEditingController<Row> {
     return this.editableRows.get(this.kit.typedKey(key));
   }
 
-  /** Whether `key`, read with `keySource`, still names `row`. After a change of the grid's `rowKey` the
-   *  same key can name another row. */
+  /** Resolve the original key first-wins. A later duplicate can have the same raw key. */
   private keyNamesRow(row: Row, key: DataGridKey, keySource: RowKeySource<Row>): boolean {
-    return keySource === this.host.rowKey || Object.is(this.access.rowIdentity(row, keySource), key);
+    return keySource === this.host.rowKey || this.access.rowForKey(key, keySource) === row;
   }
 
   cellEditable(row: Row, key: DataGridKey, column: DataGridColumn<Row>): boolean {
@@ -698,7 +698,8 @@ export class DataGridEditingController<Row> {
     if (!item || !column) return true;
     // A column's own parser gets the text. Otherwise a chosen option that is still offered is the value itself.
     const chosen = typeof column.parseValue !== 'function' && this.editorType(column) === 'select'
-      ? this.editorChoices(column).options.find((option) => sameChoice(option, editing.choice)) : undefined;
+      ? editing.choice : undefined;
+    if (chosen && !this.editorChoices(column).options.some((option) => sameChoice(option, chosen))) return true;
     const { rejected } = this.commitCellTexts(
       [{ item, id: editing.columnId, column, ...(chosen ? { value: chosen.value } : { text: editing.draft }) }], 'editor');
     if (rejected.length > 0) {
@@ -710,15 +711,12 @@ export class DataGridEditingController<Row> {
     return true;
   }
 
-  private onEditorInput = (event: Event): void => {
+  private onEditorInput = (event: Event, options?: readonly DataGridEditorOption[]): void => {
     event.stopPropagation();
     const control = event.currentTarget as HTMLInputElement | HTMLSelectElement;
     if (!this.editing) return;
-    const column = this.access.column(this.editing.columnId);
     const picked = control.localName === 'select' ? (control as HTMLSelectElement).selectedOptions[0] : undefined;
-    const option = column && picked ? this.editorChoices(column).options[Number(picked.dataset['optionIndex'])] : undefined;
-    // The column may have got other options since the editor rendered; then the text decides.
-    const choice = option && this.kit.safeText(option.value) === control.value ? option : undefined;
+    const choice = picked ? options?.[Number(picked.dataset['optionIndex'])] : undefined;
     this.setEditing({ ...this.editing, draft: control.value, choice, error: '' });
   };
 
@@ -787,8 +785,11 @@ export class DataGridEditingController<Row> {
     let editor: TemplateResult;
     if (type === 'select') {
       const { options, empty } = this.editorChoices(column);
-      const chosenIndex = options.findIndex((option) => sameChoice(option, editing.choice));
-      const selectedIndex = chosenIndex >= 0 ? chosenIndex : options.findIndex((option) => safeText(option.value) === editing.draft);
+      // Capture listeners can replace the column before the select receives its event.
+      const onPick = (event: Event): void => this.onEditorInput(event, options);
+      const selectedIndex = editing.choice
+        ? options.findIndex((option) => sameChoice(option, editing.choice))
+        : options.findIndex((option) => safeText(option.value) === editing.draft);
       const hasUnlisted = editing.draft !== '' && selectedIndex < 0;
       editor = html`<select
           part="cell-editor"
@@ -796,8 +797,8 @@ export class DataGridEditingController<Row> {
           aria-invalid=${invalid}
           aria-describedby=${describedBy}
           data-editor-for=${editorFor}
-          @input=${this.onEditorInput}
-          @change=${this.onEditorInput}
+          @input=${onPick}
+          @change=${onPick}
           @keydown=${this.onEditorKeyDown}
           @blur=${this.onEditorBlur}
         >

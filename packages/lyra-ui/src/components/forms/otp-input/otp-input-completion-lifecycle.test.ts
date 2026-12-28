@@ -86,6 +86,35 @@ it('keeps autosubmission enabled for a control in the first legend of a disabled
 });
 
 for (const path of ['native', 'cell'] as const) {
+  for (const mutation of ['length', 'format', 'move', 'restore'] as const) {
+    it(`does not complete or submit a ${path} edit retired by a ${mutation} change in a listener`, async () => {
+      const root = await fixture<HTMLElement>(html`
+        <div>
+          <form><lr-otp-input name="code" label="Code" length="2" autosubmit></lr-otp-input></form>
+          <form></form>
+        </div>
+      `);
+      const el = root.querySelector<LyraOtpInput>('lr-otp-input')!;
+      const events: string[] = [];
+      const text = mutation === 'length' || mutation === 'format' ? '1' : '12';
+      root.addEventListener('submit', (event) => { event.preventDefault(); events.push('submit'); });
+      el.addEventListener('lr-complete', () => { events.push('lr-complete'); });
+      el.addEventListener('lr-input', (event) => {
+        if (event.detail.value !== text) return;
+        if (mutation === 'length') el.length = 1;
+        if (mutation === 'format') el.format = '#';
+        if (mutation === 'move') root.querySelector('form:last-child')!.append(el);
+        if (mutation === 'restore') el.formStateRestoreCallback(text, 'restore');
+      });
+      if (path === 'native') await type(el, text);
+      else for (const digit of text) key(el, digit);
+      // wait-reason: a submission would follow one task later (negative assertion)
+      await aTimeout(30);
+      expect(el.value).to.equal(text);
+      expect(events).to.deep.equal([]);
+    });
+  }
+
   for (const [what, text] of [['a partial', '1'], ['the completing', '12']] as const) {
     it(`does not complete or submit a code that a listener writes during ${what} ${path} edit`, async () => {
       const form = await fixture<HTMLFormElement>(html`

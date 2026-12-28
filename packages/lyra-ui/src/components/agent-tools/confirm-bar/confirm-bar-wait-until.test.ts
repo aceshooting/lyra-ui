@@ -667,6 +667,29 @@ describe('returnFocusTo', () => {
     expect(document.activeElement === back).to.equal(true);
   });
 
+  it('leaves a replacement proposal undecided when focus returns after a deferred approval', async () => {
+    const { back, el } = await barWithTrigger();
+    let resolveWork!: () => void;
+    const work = new Promise<void>((resolve) => { resolveWork = resolve; });
+    let settlements = 0;
+    el.addEventListener('lr-approve-request', (event) => { event.detail.waitUntil(work); });
+    el.addEventListener('lr-decision-settled', () => { settlements += 1; });
+    el.returnFocusTo = () => {
+      el.toolName = 'replacement';
+      return back;
+    };
+    el.shadowRoot!.querySelector<LyraButton>('[part="approve-button"]')!.click();
+    await el.updateComplete;
+    expect(el.pendingAction).to.equal('approve');
+    resolveWork();
+    await Promise.all([work]);
+    await el.updateComplete;
+    expect(el.toolName).to.equal('replacement');
+    expect(el.pendingAction).to.equal(null);
+    expect(el.decision).to.equal(null);
+    expect(settlements).to.equal(0);
+  });
+
   it('returns focus when a waitUntil() promise resolves', async () => {
     const { back, el } = await barWithTrigger();
     el.returnFocusTo = back;

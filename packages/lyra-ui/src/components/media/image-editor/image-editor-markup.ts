@@ -32,10 +32,9 @@ export interface EditorMarkup {
   readonly scaleY?: number;
 }
 
-/** Far above any drawn document. A longer list is refused as a whole: keeping a part of it could
- *  drop a redaction without a trace. */
-const maxAnnotations = 100_000;
-const maxPenPoints = 4096;
+/** Drawing and restoring share these limits so every committed shape can be restored. */
+export const maxAnnotations = 100_000;
+export const maxPenPoints = 4096;
 const coordinateLimit = 1e7;
 
 function isEditorMarkupTool(value: unknown): value is LyraImageEditorTool {

@@ -275,8 +275,7 @@ export class DataGridProjection<Row> {
   #patchedFlatRows?: Map<number, Row>;
   #patchedFlatVer?: FlatPageSlice<Row>;
 
-  #makeRowKeyReader(): ((row: Row) => DataGridKey | undefined) | undefined {
-    const rowKey = this.host.rowKey;
+  #makeRowKeyReader(rowKey = this.host.rowKey): ((row: Row) => DataGridKey | undefined) | undefined {
     if (!rowKey) return undefined;
     const read = typeof rowKey === 'function' ? rowKey : makePathReader(rowKey);
     return (row: Row) => {
@@ -359,25 +358,26 @@ export class DataGridProjection<Row> {
     return this.host.total === -1 ? -1 : finiteCount(this.host.total);
   }
 
-  sourceProjection(): SourceProjection<Row> {
+  /** Resolve a previous edit's keys separately so it cannot evict the live projection. */
+  sourceProjection(rowKey = this.host.rowKey): SourceProjection<Row> {
     return this.memoize(
-      'source',
-      [this.epoch, this.services.rawData, this.host.childRows, this.host.rowKey, this.services.rowLimit],
-      () => this.#computeSourceProjection()
+      rowKey === this.host.rowKey ? 'source' : 'editSource',
+      [this.epoch, this.services.rawData, this.host.childRows, rowKey, this.services.rowLimit],
+      () => this.#computeSourceProjection(rowKey)
     );
   }
 
-  #computeSourceProjection(): SourceProjection<Row> {
+  #computeSourceProjection(keySource: GridHost<Row>['rowKey']): SourceProjection<Row> {
     const roots = this.services.rawData;
     const limit = this.services.rowLimit;
-    const readKey = this.#makeRowKeyReader();
+    const readKey = this.#makeRowKeyReader(keySource);
 
     // Fast path for flat datasets: avoids per-row stack checks and redundant rowKey path parsing.
     if (!this.host.childRows) {
       const count = Math.min(roots.length, limit);
       const result: Row[] = [];
       // A repeated row repeats its field key. Only a callback may answer differently the second time.
-      const visited = typeof this.host.rowKey === 'function' ? new Set<unknown>() : undefined;
+      const visited = typeof keySource === 'function' ? new Set<unknown>() : undefined;
       const byKey = readKey ? new Map<DataGridKey, Row>() : undefined;
       const byOccurrence = readKey ? undefined : new Map<number, Row>();
       for (let index = 0; index < count; index += 1) {
@@ -724,14 +724,14 @@ export class DataGridProjection<Row> {
     }
   }
 
-  /** The key of `row` under `rowKey`, by default the current one. */
-  rowIdentity(row: Row, rowKey = this.host.rowKey): DataGridKey | undefined {
+  rowIdentity(row: Row): DataGridKey | undefined {
     if (
       (typeof row !== 'object' || row === null) &&
       typeof row !== 'function'
     )
       return undefined;
     try {
+      const { rowKey } = this.host;
       if (rowKey) {
         const candidate = typeof rowKey === 'function' ? rowKey(row) : pathValue(row, rowKey);
         return isKey(candidate) ? candidate : undefined;

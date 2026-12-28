@@ -436,6 +436,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
 ## Documents, links and images
 
+- **`lr-image-editor`** accepts up to 100,000 annotations. Longer lists now throw a `RangeError` and leave
+  the current shapes in place. Check the list length before restoring a document. Keep the original
+  document if it is too large to restore, since trimming the list could discard redactions.
 - **`lr-document-viewer`** now types the model and audio/video payloads it already forwards through
   `lr-load`. In exhaustive TypeScript listeners, check for `null`, then handle `'format' in detail`
   for models and `'kind' in detail` for audio/video before assuming the remaining case is a notebook.
