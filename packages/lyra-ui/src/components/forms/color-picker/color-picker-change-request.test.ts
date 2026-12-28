@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-color-picker.js';
 import type { LyraColorPicker } from '../../lr-color-picker.js';
 
@@ -113,4 +114,51 @@ it('selects the enabled swatch when a disabled one differs from it only in opaci
   el.swatches = [{ color: '#ff0000', label: 'Red', disabled: true }, { color: '#00f' }];
   await el.updateComplete;
   expect(state('aria-checked'), 'the only match, though disabled').to.deep.equal(['true', 'false']);
+});
+
+it('checks the swatch that was picked among several enabled ones of the same color', async () => {
+  const palette = () => [{ color: '#0000ff', label: 'Blue' }, { color: '#ff000080', label: 'Tint' }, { color: '#ff0000', label: 'Red' }];
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Accent" value="#0000ff" .swatches=${palette()}></lr-color-picker>`);
+  const checked = () => swatches(el).findIndex((swatch) => swatch.getAttribute('aria-checked') === 'true' && swatch.tabIndex === 0);
+  const press = async (key: string): Promise<unknown[]> => {
+    el.shadowRoot!.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    // An application that renders again passes a new list of the same colors.
+    el.swatches = palette();
+    await el.updateComplete;
+    return [checked(), swatches(el).indexOf(el.shadowRoot!.activeElement as HTMLButtonElement)];
+  };
+  swatches(el)[0]!.focus();
+  expect(await press('End')).to.deep.equal([2, 2]);
+  expect(await press('ArrowLeft'), 'the same color without a change of value').to.deep.equal([1, 1]);
+  el.value = '#0000ff';
+  await el.updateComplete;
+  expect(checked()).to.equal(0);
+});
+
+it('ignores a press that ends after its swatch got another color', async () => {
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Accent" value="#000000" swatches="#f00;#0f0"></lr-color-picker>`);
+  const down = () => swatches(el)[0]!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+  const click = (detail: number) => swatches(el)[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail }));
+  down();
+  el.swatches = '#00f;#0f0';
+  await el.updateComplete;
+  click(1);
+  expect(el.value).to.equal('#000000');
+  down();
+  click(1);
+  expect(el.value).to.equal('#0000ff');
+  el.value = '#000000';
+  down();
+  el.swatches = '#f00;#0f0';
+  await el.updateComplete;
+  click(0);
+  expect(el.value, 'a click without a pointer').to.equal('#ff0000');
+  swatches(el)[0]!.focus();
+  await sendKeys({ down: 'Space' });
+  el.swatches = '#00f;#0f0';
+  await el.updateComplete;
+  await sendKeys({ up: 'Space' });
+  expect(el.value, 'a held Space').to.equal('#ff0000');
+  await sendKeys({ press: 'Space' });
+  expect(el.value).to.equal('#0000ff');
 });

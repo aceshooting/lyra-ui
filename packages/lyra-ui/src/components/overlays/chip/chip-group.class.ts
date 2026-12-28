@@ -129,6 +129,12 @@ function safeExtractValues(next: unknown): string | string[] | undefined {
   return out;
 }
 
+type ManagedChip = Element & { value?: string; selected: boolean; toggleable: boolean };
+
+/** The group that sets a chip's state, and the state of the chip's own, which it gets back when that
+ *  group lets it go. A chip that moves to another group first keeps the one record. */
+const chipOwners = new WeakMap<Element, { group: LyraChipGroup; readonly selected: boolean; readonly toggleable: boolean }>();
+
 interface TrackedChipFocus {
   child: HTMLElement;
   index: number;
@@ -425,6 +431,8 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
 
   override disconnectedCallback(): void {
     this.observeChipValues();
+    // Chips that stay in the group keep their state for its return; one taken out with it is released.
+    if (this.hasUpdated) this.syncSelectedChips();
     this.resetVisibilityObserver();
     this.observedChildren.clear();
     this.pendingHiddenWrites.clear();
@@ -651,8 +659,11 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   private onSlotChange = (e: Event): void => {
     const slot = e.currentTarget as HTMLSlotElement;
     this.updateBrowserDerivedState(() => {
-      if (!this.isConnected) return;
       const children = slot.assignedElements({ flatten: true });
+      if (!this.isConnected) {
+        this.syncSelectedChips(children);
+        return;
+      }
       // An update that already placed these children read them itself, but not into the count.
       this.childCount = children.length;
       if (sameNodes(children, this.renderedChildren)) return;
@@ -693,10 +704,10 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
    *  `multiple` a blank value cannot be part of `value`, so its chip is not one of them. */
   private managedChips(
     children = this.assignedChildren(),
-  ): (Element & { value?: string; selected: boolean; toggleable: boolean })[] {
+  ): ManagedChip[] {
     if (this.selection === 'none') return [];
     return children.filter(
-      (child): child is Element & { value?: string; selected: boolean; toggleable: boolean } =>
+      (child): child is ManagedChip =>
         'toggleable' in child && 'selected' in child && typeof (child as { value?: unknown }).value === 'string' &&
         (this.selection === 'single' || (child as unknown as { value: string }).value.trim() !== ''),
     );
@@ -711,8 +722,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
    *  change reports: a chip given its value after the group's `value` must still be pressed. */
   private readonly chipValueControllers = new Map<Element, ReactiveController>();
   private chipValueSyncQueued = false;
-  /** The managed chips with their own `toggleable`, which a chip gets back when it loses its value. */
-  private readonly ownToggleable = new Map<Element & { selected: boolean; toggleable: boolean }, boolean>();
+  private readonly ownedChips = new Set<ManagedChip>();
 
   private observeChipValues(assigned?: Element[]): void {
     const children = new Set(this.selection === 'none' || !this.isConnected ? [] : assigned ?? this.assignedChildren());
@@ -748,19 +758,25 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     });
   }
 
-  /** Writes the selection onto the chips. Idempotent; a no-op while `selection` is `none`. */
+  /** Writes the selection onto the chips, and gives every chip the group no longer manages its own
+   *  state back: one that left, one that lost its value, or all of them once `selection` is `none`. */
   private syncSelectedChips(children?: Element[]): void {
     const chosen = new Set(this.selectedValues);
     const managed = new Set(this.managedChips(children));
-    for (const [chip, toggleable] of this.ownToggleable) {
+    for (const chip of this.ownedChips) {
       if (managed.has(chip)) continue;
-      this.ownToggleable.delete(chip);
-      if (this.selection === 'none' || chip.parentNode !== this) continue;
-      chip.selected = false;
-      chip.toggleable = toggleable;
+      this.ownedChips.delete(chip);
+      const own = chipOwners.get(chip);
+      if (own?.group !== this) continue; // Another group has it now.
+      chipOwners.delete(chip);
+      chip.selected = own.selected;
+      chip.toggleable = own.toggleable;
     }
     for (const chip of managed) {
-      if (!this.ownToggleable.has(chip)) this.ownToggleable.set(chip, chip.toggleable);
+      this.ownedChips.add(chip);
+      const own = chipOwners.get(chip);
+      if (own) own.group = this;
+      else chipOwners.set(chip, { group: this, selected: chip.selected, toggleable: chip.toggleable });
       if (!chip.toggleable) chip.toggleable = true;
       const pressed = this.isAllChip(chip) ? chosen.size === 0 : chosen.has(chip.value as string);
       if (chip.selected !== pressed) chip.selected = pressed;

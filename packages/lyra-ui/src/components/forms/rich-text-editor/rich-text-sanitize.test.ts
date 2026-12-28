@@ -65,6 +65,9 @@ describe('sanitizeRichTextHtml', () => {
       ['<pre><div>a</div><div>b</div>c</pre>', '<pre>a\nb\nc</pre>'],
       ['<pre>a\n<div>b\n</div><div><div>c</div></div></pre>', '<pre>a\nb\nc</pre>'],
       ['<pre><code><div>a</div></code><code><div>b</div></code></pre>', '<pre><code>a\n</code><code>b</code></pre>'],
+      ['<pre><div>A<br></div><div>B</div></pre>', '<pre>A\nB</pre>'],
+      ['<pre><div>A</div><div><br></div><div>B</div></pre>', '<pre>A\n\nB</pre>'],
+      ['<pre><div><br></div><div>B</div></pre>', '<pre><br>B</pre>'],
     ] as const) expect(clean(input).html).to.equal(expected);
   });
 

@@ -279,6 +279,33 @@ describe('lr-video boundaries', () => {
   });
 });
 
+it('keeps an explicit start time even when it matches the previous video position', async () => {
+  const el = await fixture<LyraVideo>(html`<lr-video src="https://example.test/a.mp4"></lr-video>`);
+  const video = nativeVideo(el);
+  Object.defineProperties(video, {
+    currentTime: { configurable: true, value: 30, writable: true },
+    load: { configurable: true, value: () => { video.currentTime = 0; } },
+  });
+  video.dispatchEvent(new Event('timeupdate'));
+  await el.updateComplete;
+  expect(el.currentTime).to.equal(30);
+  video.currentTime = 30.25;
+  el.currentTime = 30;
+  await el.updateComplete;
+  expect(video.currentTime, 'an unchanged binding alone does not rewind playback').to.equal(30.25);
+  el.src = 'https://example.test/b.mp4';
+  el.currentTime = 30;
+  await el.updateComplete;
+  expect([el.currentTime, video.currentTime]).to.deep.equal([30, 30]);
+  el.currentTime = 30;
+  el.src = 'https://example.test/c.mp4';
+  await el.updateComplete;
+  expect([el.currentTime, video.currentTime]).to.deep.equal([30, 30]);
+  el.src = 'https://example.test/d.mp4';
+  await el.updateComplete;
+  expect([el.currentTime, video.currentTime]).to.deep.equal([0, 0]);
+});
+
 it('starts a new source at the position given with it, beyond the length of the old one', async () => {
   const el = await fixture<LyraVideo>(html`<lr-video src="https://example.test/one.mp4"></lr-video>`);
   let length = 60;

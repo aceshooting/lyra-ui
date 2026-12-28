@@ -1,10 +1,12 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { captureDeprecationWarnings } from '../../../../test/expected-deprecations.js';
 import { LyraKeyValueInput, type LyraKeyValueEntry } from './key-value-input.class.js';
 import {
   compileKeyPattern,
+  editShownValue,
   parseEnvText,
   parseSerializedValue,
   reorderKeyValueRows,
@@ -941,4 +943,48 @@ it('reports entries cut from a JSON object or .env text given as value', async (
   el.value = '{"A":"1","B":2,"C":true}';
   await el.updateComplete;
   expect([form.checkValidity(), note()]).to.deep.equal([true, undefined]);
+});
+
+it('keeps the line breaks of a value when its one-line field is edited', async () => {
+  for (const [value, typed, expected] of [
+    ['one\ntwo', 'onetwo!', 'one\ntwo!'],
+    ['one\ntwo', 'ontwo', 'on\ntwo'],
+    ['a\r\nb\nc', 'abXc', 'a\r\nb\nXc'],
+    ['one\ntwo\n', 'xyz', 'xyz'],
+    ['one\ntwo\n', '', ''],
+    ['one\ntwo', 'onetwo', 'one\ntwo'],
+    ['plain', 'plan', 'plan'],
+  ] as const) expect(editShownValue(value, typed), typed).to.equal(expected);
+
+  const el = await fixture<LyraKeyValueInput>(html`<lr-key-value-input .entries=${[{ key: 'PEM', value: 'one\ntwo' }]}></lr-key-value-input>`);
+  const field = el.shadowRoot!.querySelector<HTMLInputElement>('[part="value-input"]')!;
+  field.focus();
+  field.setSelectionRange(3, 3);
+  await sendKeys({ type: 'X' });
+  await el.updateComplete;
+  expect([field.value, field.selectionStart, el.entries[0]!.value]).to.deep.equal(['oneXtwo', 4, 'one\nXtwo']);
+  field.blur();
+  expect(JSON.parse(el.value)).to.deep.equal({ PEM: 'one\nXtwo' });
+  // Text that replaces the whole value is taken as typed, also where it begins like the old one.
+  field.focus();
+  field.select();
+  await sendKeys({ type: 'one!' });
+  await el.updateComplete;
+  field.blur();
+  expect(JSON.parse(el.value)).to.deep.equal({ PEM: 'one!' });
+});
+
+it('tells how many entries of a value or a paste were cut', async () => {
+  const el = await fixture<LyraKeyValueInput>(html`<lr-key-value-input value-format="env" max-entries="2"
+    .strings=${{ envListLimit: 'Kept {count}, omitted {omitted}' }}></lr-key-value-input>`);
+  const note = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent;
+  el.value = `A=1\nB="${'x'.repeat(600_000)}"`;
+  await el.updateComplete;
+  expect([note(), el.checkValidity()]).to.deep.equal(['Kept 2, omitted 1', false]);
+  el.entries = [{ key: '', value: '' }];
+  await el.updateComplete;
+  expect(note()).to.equal(undefined);
+  el.shadowRoot!.querySelector('[part="key-input"]')!.dispatchEvent(createPasteEvent('A=1\nB=2\nC=3\nD=4'));
+  await el.updateComplete;
+  expect([note(), el.entries.length]).to.deep.equal(['Kept 2, omitted 2', 2]);
 });

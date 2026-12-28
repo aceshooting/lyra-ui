@@ -597,6 +597,25 @@ describe('sequence source refresh', () => {
     });
   }
 
+  it('returns focus to the strip after a failed summary unless the reader moved elsewhere', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-sequence-strip></lr-sequence-strip><button>Other</button></div>`);
+    const el = wrapper.querySelector('lr-sequence-strip')!;
+    const other = wrapper.querySelector('button')!;
+    for (const leave of [false, true]) {
+      el.source = refreshed(1);
+      await ready(el);
+      await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[data-range-start="2"]')!);
+      let reject!: () => void;
+      el.source = { ...refreshed(2), summarize: () => new Promise<never>((_, fail) => { reject = () => fail(new Error('Unavailable')); }) };
+      await waitUntil(() => !!reject);
+      if (leave) await focusByKeyboard(other);
+      reject();
+      await waitUntil(() => !!el.shadowRoot!.querySelector('[part="source-retry"]'));
+      if (leave) expect(document.activeElement === other).to.equal(true);
+      else expect(focused(el)?.[0]).to.equal('base');
+    }
+  });
+
   it('leaves focus alone after it moved elsewhere during the refresh', async () => {
     const wrapper = await fixture<HTMLElement>(html`<div><lr-sequence-strip .source=${refreshed(1)}></lr-sequence-strip><button>Other</button></div>`);
     const el = wrapper.querySelector('lr-sequence-strip')!;

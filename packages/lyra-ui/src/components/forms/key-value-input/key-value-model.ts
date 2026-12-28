@@ -88,6 +88,35 @@ const EMPTY_PUBLIC_ENTRIES: readonly LyraKeyValueEntry[] = Object.freeze([]);
 
 const compiledPatternCache = new Map<string, SafePattern | null>();
 
+/** The text of a value as its one-line field shows it. */
+export function shownValue(value: string): string {
+  return value.replace(/[\r\n]/g, '');
+}
+
+/** Applies an edit of the shown text to `value`. A one-line field drops line breaks, so the ones
+ *  beside the text that did not change are taken from `value`. */
+export function editShownValue(value: string, typed: string): string {
+  const isBreak = (index: number): boolean => value[index] === '\n' || value[index] === '\r';
+  let head = 0;
+  let from = 0;
+  while (head < value.length) {
+    if (from < typed.length && value[head] === typed[from]) from += 1;
+    else if (!isBreak(head)) break;
+    head += 1;
+  }
+  let tail = value.length;
+  let to = typed.length;
+  while (tail > head) {
+    if (to > from && value[tail - 1] === typed[to - 1]) to -= 1;
+    else if (!isBreak(tail - 1)) break;
+    tail -= 1;
+  }
+  // Line breaks at an end that was replaced went with the text there.
+  const start = from > 0 ? value.slice(0, head) : '';
+  const end = to < typed.length ? value.slice(tail) : '';
+  return start + typed.slice(from, to) + end;
+}
+
 /** Creates a frozen internal row record. */
 export function createKeyValueRow(
   id: string,
@@ -311,7 +340,8 @@ export function parseEnvText(
   };
   const pairs: { readonly key: string; readonly value: string }[] = [];
 
-  let omitted = 0;
+  // The entry that the length limit cuts counts as missing.
+  let omitted = text.slice(MAX_TEXT_LENGTH).trim() ? 1 : 0;
   for (let next = 0; next < source.length;) {
     const end = lineEnd(next);
     const trimmed = source.slice(next, end).trimStart();
@@ -408,7 +438,7 @@ export function parseSerializedValue(
     if (fromJson !== null) return fromJson;
   }
 
-  const pairs = parseEnvText(boundedText, boundedLimit, onTruncate);
+  const pairs = parseEnvText(raw, boundedLimit, onTruncate);
   if (pairs.length === 0) return EMPTY_ROWS;
   return Object.freeze(pairs.map((pair) => createKeyValueRow(nextId(), pair)));
 }

@@ -3,7 +3,7 @@ import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { describesUnexposedRequired, formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { preventHeldPress, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -58,6 +58,7 @@ import {
   projectColorPickerSwatches,
   renderColorPickerSwatches,
   resolveSwatchKeyTarget,
+  sameSwatch,
   type LyraColorPickerSwatch,
   type ProjectedSwatch,
   swatchMatches,
@@ -1085,10 +1086,8 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     const entries = this.normalizedSwatches();
     const rendered = this.renderedSwatches;
     if (entries === rendered) return entries;
-    return entries.length === rendered.length && entries.every((entry, index) => {
-      const shown = rendered[index]!;
-      return entry.hexa === shown.hexa && isSwatchUnavailable(entry) === isSwatchUnavailable(shown);
-    }) ? entries : EMPTY_COLOR_PICKER_SWATCHES;
+    return entries.length === rendered.length && entries.every((entry, index) => sameSwatch(entry, rendered[index]!))
+      ? entries : EMPTY_COLOR_PICKER_SWATCHES;
   }
 
   // -------------------------------------------------------------------------
@@ -1303,10 +1302,15 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.onFieldChange(event);
   };
 
-  private onSwatchClick(swatch: ProjectedSwatch): void {
-    if (isLiveDisabled(this) || this.readonly || isSwatchUnavailable(swatch)) return;
+  /** The palette entry the user picked last. */
+  @state() private pickedSwatch = -1;
+
+  private pickSwatch(entries: readonly ProjectedSwatch[], index: number): void {
+    const swatch = entries[index];
+    if (!swatch || isLiveDisabled(this) || this.readonly || isSwatchUnavailable(swatch)) return;
     const parsed = swatch.parsed;
     if (!parsed) return;
+    this.pickedSwatch = index;
     this.commitColor(this.opacity ? parsed : hsva(parsed.h, parsed.s, parsed.v, 1));
   }
 
@@ -1402,6 +1406,11 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   }
 
   private onSwatchKeyDown = (event: KeyboardEvent): void => {
+    preventHeldPress(event);
+    if (!event.repeat) {
+      this.pressedBySpace = event.key === ' ';
+      this.pressedSwatch = this.pressedBySpace ? this.renderedSwatches[this.swatchIndex(event)] : undefined;
+    }
     if (isLiveDisabled(this) || this.readonly || shouldIgnoreNavigationKey(event)) return;
     const entries = this.pressableSwatches();
     const originIndex = Number((event.target as HTMLElement).dataset['index']);
@@ -1410,7 +1419,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     if (target < 0) return;
     event.preventDefault();
     const origin = event.target as HTMLElement;
-    this.onSwatchClick(entries[target]!);
+    this.pickSwatch(entries, target);
     // Focus follows the actual selection after veto or redirect.
     // Respect listener focus changes, disabled and readonly states.
     if (isLiveDisabled(this) || this.readonly || this.shadowRoot?.activeElement !== origin) return;
@@ -1430,6 +1439,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     return renderColorPickerSwatches({
       entries,
       currentColor: this.color,
+      pickedIndex: this.pickedSwatch,
       opacity: this.opacity,
       disabled: this.effectiveDisabled,
       readonly: this.readonly,
@@ -1437,17 +1447,37 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
       strings: this.strings,
       localize: (key, fallback, values) => this.localize(key, fallback, values),
       onKeyDown: this.onSwatchKeyDown,
+      onPointerDown: this.onSwatchesPointerDown,
       onClick: this.onSwatchesClick,
     });
   }
 
-  private onSwatchesClick = (event: Event): void => {
+  /** The entry a pointer or Space went down on. A new palette reuses its button. */
+  private pressedSwatch?: ProjectedSwatch | undefined;
+  private pressedBySpace = false;
+
+  private onSwatchesPointerDown = (event: PointerEvent): void => {
+    this.pressedBySpace = false;
+    this.pressedSwatch = this.renderedSwatches[this.swatchIndex(event)];
+  };
+
+  private onSwatchesClick = (event: MouseEvent): void => {
+    const entries = this.pressableSwatches();
+    const index = this.swatchIndex(event);
+    const entry = entries[index];
+    const pressed = this.pressedSwatch;
+    this.pressedSwatch = undefined;
+    // A click of assistive technology or a script has `detail` 0 and does not end a pointer press.
+    if (entry && pressed && (event.detail > 0 || this.pressedBySpace) && !sameSwatch(entry, pressed)) return;
+    this.pickSwatch(entries, index);
+  };
+
+  private swatchIndex(event: Event): number {
     const swatch = event
       .composedPath()
       .find((node): node is Element => isElementNode(node) && node.matches('[part~="swatch"]'));
-    const entry = swatch ? this.pressableSwatches()[Number(swatch.getAttribute('data-index'))] : undefined;
-    if (entry) this.onSwatchClick(entry);
-  };
+    return Number(swatch?.getAttribute('data-index') ?? -1);
+  }
 
   private renderPanel(
     name: string,

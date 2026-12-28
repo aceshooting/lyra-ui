@@ -135,6 +135,56 @@ describe('form state restoration', () => {
     }
   });
 
+  it('submits the options that are there after several changes in one task', async () => {
+    for (const removed of [true, false]) {
+      const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="topics">
+        <lr-checkbox value="a">A</lr-checkbox>
+      </lr-checkbox-group></form>`);
+      const group = form.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+      const first = group.querySelector<LyraCheckbox>('lr-checkbox')!;
+      const added = document.createElement('lr-checkbox') as LyraCheckbox;
+      added.value = 'b';
+      added.checked = !removed;
+      first.checked = true;
+      group.append(added);
+      if (removed) {
+        added.checked = true;
+        added.remove();
+      }
+      first.checked = false;
+      const expected = removed ? [] : ['b'];
+      expect([group.value, new FormData(form).getAll('topics')], `removed: ${removed}`).to.deep.equal([expected, expected]);
+    }
+  });
+
+  it('does not submit an option that moved to another slot in the same task', async () => {
+    for (const moved of [false, true]) {
+      const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="topics">
+        <lr-checkbox value="a">A</lr-checkbox><div><lr-checkbox value="b">B</lr-checkbox></div><div slot="hint"></div>
+      </lr-checkbox-group></form>`);
+      const [a, b] = form.querySelectorAll<LyraCheckbox>('lr-checkbox');
+      a!.checked = true;
+      b!.checked = true;
+      if (moved) form.querySelector('[slot="hint"]')!.append(b!);
+      else b!.parentElement!.slot = 'hint';
+      a!.checked = false;
+      expect(new FormData(form).getAll('topics'), `moved: ${moved}`).to.deep.equal([]);
+    }
+  });
+
+  it('lets an option checked after an early restore win', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="topics"></lr-checkbox-group></form>`);
+    const group = form.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+    const state = new FormData();
+    state.append('topics', 'b');
+    group.formStateRestoreCallback(state, 'restore');
+    group.innerHTML = '<lr-checkbox value="a">A</lr-checkbox><lr-checkbox value="b">B</lr-checkbox>';
+    group.querySelector<LyraCheckbox>('lr-checkbox')!.checked = true;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await group.updateComplete;
+    expect(new FormData(form).getAll('topics')).to.deep.equal(['a']);
+  });
+
   it('submits an option that was added and checked earlier in the same task', async () => {
     const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="topics">
       <lr-checkbox value="a">A</lr-checkbox>

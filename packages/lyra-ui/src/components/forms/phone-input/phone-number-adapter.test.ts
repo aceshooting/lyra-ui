@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 import {
+  caretAfterFormat,
   fallbackParse,
   loadLibphonenumberAdapter,
   normalizeCountryCatalog,
@@ -64,4 +65,9 @@ describe('loadLibphonenumberAdapter', () => {
     expect(error).to.be.instanceOf(TypeError);
     expect((error as Error).message).to.contain('getCountries');
   });
+});
+
+it('puts the caret beside the same digit in a number written with the digits of another script', () => {
+  expect(caretAfterFormat('١٢٩٨٣٤', 4, '١٢ ٩٨ ٣٤')).to.equal(5);
+  expect(caretAfterFormat('1234', 2, '𞥑𞥒 𞥓𞥔'), 'digits of two code units').to.equal(4);
 });

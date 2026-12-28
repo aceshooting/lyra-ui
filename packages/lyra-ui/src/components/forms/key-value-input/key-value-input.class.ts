@@ -57,10 +57,12 @@ import {
   EMPTY_ROWS,
   VALUE_FORMAT_CONVERTER,
   createKeyValueRow,
+  editShownValue,
   parseEnvText,
   parseSerializedValue,
   reorderKeyValueRows,
   serializeKeyValueEntries,
+  shownValue,
   snapshotKeyValueEntries,
   toPublicEntries,
   toPublicEntry,
@@ -911,7 +913,19 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     this.emitMutationEvents({ commit: false, nativeEvent: event });
   }
 
+  /** Whether the edit in progress replaces everything the value field shows, line breaks included. */
+  private replacesValue = false;
+
+  private onValueBeforeInput = (event: InputEvent): void => {
+    const input = event.currentTarget as HTMLInputElement;
+    // Undo and a drop from elsewhere do not replace the selected text.
+    this.replacesValue = !/^history|^insertFromDrop$/.test(event.inputType) &&
+      input.selectionStart === 0 && input.selectionEnd === input.value.length;
+  };
+
   private onValueInput(index: number, event: InputEvent): void {
+    const { replacesValue } = this;
+    this.replacesValue = false;
     if (isLiveDisabled(this)) {
       event.stopPropagation();
       return;
@@ -920,7 +934,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     if (!row || this.readonly || row.readonly) return;
     const input = event.currentTarget as HTMLInputElement;
     const nextRows = [...this._rows];
-    nextRows[index] = createKeyValueRow(row.id, { ...row, value: input.value });
+    nextRows[index] = createKeyValueRow(row.id, { ...row, value: replacesValue ? input.value : editShownValue(row.value, input.value) });
     this.applyRows(Object.freeze(nextRows), { markDirty: true });
     this.emitMutationEvents({ commit: false, nativeEvent: event });
   }
@@ -933,9 +947,10 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     const row = this._rows[index];
     if (row && !this.readonly && !row.readonly) {
       const input = event.currentTarget as HTMLInputElement;
-      if (row[field] !== input.value) {
+      const next = field === 'value' ? editShownValue(row.value, input.value) : input.value;
+      if (row[field] !== next) {
         const nextRows = [...this._rows];
-        nextRows[index] = createKeyValueRow(row.id, { ...row, [field]: input.value });
+        nextRows[index] = createKeyValueRow(row.id, { ...row, [field]: next });
         this.applyRows(Object.freeze(nextRows), { markDirty: true });
       }
     }
@@ -955,7 +970,8 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     const capacity = replaceCurrent ? max - this._rows.length + 1 : max - this._rows.length;
     if (capacity <= 0) return;
 
-    const pairs = parseEnvText(pasted, capacity);
+    let omitted = 0;
+    const pairs = parseEnvText(pasted, capacity, (loss) => { omitted = loss.source - loss.retained; });
     if (pairs.length === 0) return;
 
     event.preventDefault();
@@ -966,6 +982,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
     const nextRows = [...this._rows];
     const insertStart = replaceCurrent ? index : index + 1;
     nextRows.splice(insertStart, replaceCurrent ? 1 : 0, ...inserted);
+    if (omitted > 0) this.inputLoss = { kept: 'oldest', retained: nextRows.length, source: nextRows.length + omitted };
     this.applyRows(Object.freeze(nextRows), { markDirty: true });
 
     inserted.forEach((entry, offset) => {
@@ -1206,9 +1223,10 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
             ? this.localize('keyValueInputValueForKey', undefined, { key: trimmedKey })
             : this.localize('keyValueInputValueLabel', undefined, { index: rowNum })}
           aria-describedby=${valueDescribedBy ?? nothing}
-          .value=${live(row.value)}
+          .value=${live(shownValue(row.value))}
           ?disabled=${disabled}
           ?readonly=${rowReadonly}
+          @beforeinput=${this.onValueBeforeInput}
           @input=${(event: InputEvent) => this.onValueInput(index, event)}
           @change=${(event: Event) => this.onFieldChange(index, 'value', event)}
           @focus=${this.onControlFocus}

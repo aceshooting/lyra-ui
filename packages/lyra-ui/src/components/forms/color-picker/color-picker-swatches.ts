@@ -61,6 +61,11 @@ export function swatchMatches(entry: ProjectedSwatch, color: LyraColorHsva, opac
     : entry.hexa.slice(0, 7) === formatColor(color, 'hex');
 }
 
+/** Whether a press means the same in both entries: the same color, and pickable in both or in neither. */
+export function sameSwatch(left: ProjectedSwatch, right: ProjectedSwatch): boolean {
+  return left.hexa === right.hexa && isSwatchUnavailable(left) === isSwatchUnavailable(right);
+}
+
 function projectedSwatch(entry: LyraColorPickerSwatch, ownerDocument?: Document): ProjectedSwatch {
   const parsed = parseColor(entry.color, ownerDocument);
   return Object.freeze({
@@ -161,6 +166,8 @@ export function resolveSwatchKeyTarget(
 export interface RenderSwatchesOptions {
   readonly entries: readonly ProjectedSwatch[];
   readonly currentColor: LyraColorHsva;
+  /** The entry picked last, which stays the selected one among several of the current color. */
+  readonly pickedIndex: number;
   readonly opacity: boolean;
   readonly disabled: boolean;
   readonly readonly: boolean;
@@ -168,13 +175,16 @@ export interface RenderSwatchesOptions {
   readonly strings: unknown;
   readonly localize: (key: string, fallback?: string, values?: Record<string, string>) => string;
   readonly onKeyDown: (event: KeyboardEvent) => void;
-  readonly onClick: (event: Event) => void;
+  readonly onPointerDown: (event: PointerEvent) => void;
+  readonly onClick: (event: MouseEvent) => void;
 }
 
 export function renderColorPickerSwatches(options: RenderSwatchesOptions): TemplateResult {
-  const { entries, currentColor, opacity, disabled, readonly, locale, strings, localize, onKeyDown, onClick } = options;
+  const { entries, currentColor, pickedIndex, opacity, disabled, readonly, locale, strings, localize, onKeyDown, onPointerDown, onClick } = options;
   const matches = (entry: ProjectedSwatch): boolean => swatchMatches(entry, currentColor, opacity);
-  const pickable = entries.findIndex((entry) => matches(entry) && !isSwatchUnavailable(entry));
+  const isPickable = (entry: ProjectedSwatch | undefined): boolean =>
+    entry !== undefined && matches(entry) && !isSwatchUnavailable(entry);
+  const pickable = isPickable(entries[pickedIndex]) ? pickedIndex : entries.findIndex(isPickable);
   const selected = pickable >= 0 ? pickable : entries.findIndex(matches);
   const tabbable = pickable >= 0
     ? pickable
@@ -184,6 +194,7 @@ export function renderColorPickerSwatches(options: RenderSwatchesOptions): Templ
     role="radiogroup"
     aria-label=${localize('colorPickerSwatches')}
     @keydown=${onKeyDown}
+    @pointerdown=${onPointerDown}
     @click=${onClick}
   >
     ${guard([

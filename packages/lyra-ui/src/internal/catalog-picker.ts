@@ -209,6 +209,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   private _activeIndex = -1;
   private revealPending = false;
   private _query = '';
+  private queryIsDraft = false;
   private _open = false;
   private _value = '';
   private _defaultValue = '';
@@ -431,6 +432,11 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   setQuery(next: string): void {
+    this.queryIsDraft = true;
+    this.updateQuery(next);
+  }
+
+  private updateQuery(next: string): void {
     if (next === this._query) return;
     const old = this._query;
     this._query = next;
@@ -468,8 +474,9 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     return this.options.emitPopup?.(name, cancelable) ?? false;
   }
 
-  private defaultQuery(): string {
-    return this.searchableCatalog ? '' : this.labelFor(this._value);
+  private resetQuery(): void {
+    this.queryIsDraft = false;
+    this.updateQuery(this.searchableCatalog ? '' : this.labelFor(this._value));
   }
 
   /** Puts a reflected `open` attribute back in step with the state a veto kept. */
@@ -544,7 +551,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
         );
       }
       if (announced) void this.popupController.settle('lr-after-show');
-      if (!this.openingFromInput) this.setQuery(this.defaultQuery());
+      if (!this.openingFromInput) this.resetQuery();
     } else {
       this.afterHidePending = announced;
       // The shared settle first waits for the host's next render -- the one that drops
@@ -553,7 +560,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       if (this.host.isConnected) {
         void this.popupController.settle('lr-after-hide', { conceal: () => this.setListboxHidden(true) });
       }
-      this.setQuery(this.defaultQuery());
+      this.resetQuery();
     }
     this.options.onStateChange('open', old);
   }
@@ -616,7 +623,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   resetValue(): void {
     this.restoreLiveValueFromDefault();
     noteWrite(this.host, 'value', () => this.restoreLiveValueFromDefault());
-    this.setQuery(this.defaultQuery());
+    this.resetQuery();
   }
 
   restoreState(state: string | File | FormData | null): void {
@@ -699,8 +706,9 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   commitFreeText(): void {
     const active = this.filteredEntries[this._activeIndex];
     const useActive = this._activeIndex >= 0 && Boolean(active) && active?.disabled !== true;
-    // An untouched field shows the label of its value, which is no draft.
-    const draft = this._query === this.labelFor(this._value) ? this._value : this._query.trim();
+    // The label of the value is no draft, also when the catalog renames the entry while it is on screen.
+    const typed = (this.queryIsDraft || this.searchableCatalog) && this._query !== this.labelFor(this._value);
+    const draft = typed ? this._query.trim() : this._value;
     this.commitValue(useActive ? active!.id : draft, useActive);
   }
 
@@ -724,6 +732,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   reconcileRows(activeValue: string | undefined, rebaseQuery: boolean, clampMissing = true): void {
+    if (rebaseQuery || (this._open && this.options.allowCustom() && !this.queryIsDraft)) this.resetQuery();
     const rows = this.visibleEntries;
     const candidate = activeValue ? (this.indexesFor(rows).get(activeValue) ?? -1) : -1;
     const remapped = candidate >= 0 && rows[candidate]?.disabled !== true ? candidate : -1;
@@ -734,7 +743,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
           ? this.nearestEnabledIndex(rows, this._activeIndex)
           : -1,
     );
-    if (rebaseQuery) this.setQuery(this.defaultQuery());
   }
 
   /**

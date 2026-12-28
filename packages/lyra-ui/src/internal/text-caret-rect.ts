@@ -86,11 +86,17 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
   const px = (prop: string): number => parseFloat(computed.getPropertyValue(prop)) || 0;
   const borderLeft = px('border-left-width');
   const borders = borderLeft + px('border-right-width');
+  const outerSize = (size: 'width' | 'height', start: string, end: string): number =>
+    computed.boxSizing === 'border-box' ? px(size) : px(size) +
+      px(`border-${start}-width`) + px(`border-${end}-width`) + px(`padding-${start}`) + px(`padding-${end}`);
+  // `offsetWidth` and `offsetHeight` are rounded, which counts over a long scrolled text.
+  const exact = (size: number, rounded: number): number => (Math.abs(size - rounded) < 1 ? size : rounded);
   // Space taken by a scrollbar (none for an overlay one); less than 2px is only rounding.
   const taken = el.offsetWidth - el.clientWidth - borders;
   const scrollbar = taken > 2 ? taken : 0;
-  let width = px('width');
-  if (computed.boxSizing !== 'border-box') width += borders + px('padding-left') + px('padding-right');
+  let width = outerSize('width', 'left', 'right');
+  const layoutWidth = exact(width, el.offsetWidth);
+  const layoutHeight = exact(outerSize('height', 'top', 'bottom'), el.offsetHeight);
   // A content-box width may leave the scrollbar out already.
   if (width > el.offsetWidth - scrollbar + 2) width -= scrollbar;
   mirror.style.boxSizing = 'border-box';
@@ -115,6 +121,7 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
   try {
     mirrorRect = mirror.getBoundingClientRect();
     markerRect = marker.getClientRects()[0] ?? marker.getBoundingClientRect();
+    mirrorScaleX = scaleOf(mirrorRect.width, width);
     // Let the browser resolve the run at the caret. Its direction can differ
     // from the paragraph's, so the far edge of the suffix can stay put as we type.
     const caret = owner.createRange();
@@ -122,19 +129,18 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
     caret.collapse(true);
     const boundary = caret.getClientRects()[0];
     anchorX = boundary?.height ? boundary.left : computed.direction === 'rtl' ? markerRect.right : markerRect.left;
-    mirrorScaleX = scaleOf(mirrorRect.width, mirror.offsetWidth);
     mirrorScaleY = scaleOf(mirrorRect.height, mirror.offsetHeight);
   } finally {
     mirror.remove();
   }
 
   const lineHeight = parseFloat(computed.lineHeight) || markerRect.height / mirrorScaleY || 16;
+  const scaleX = scaleOf(elRect.width, layoutWidth);
+  const scaleY = scaleOf(elRect.height, layoutHeight);
   // Inputs center their only line inside the padding, while textareas flow from the top.
   const lineTop = el.localName === 'input'
     ? px('border-top-width') + (el.clientHeight + px('padding-top') - px('padding-bottom') - lineHeight) / 2
     : (markerRect.top - mirrorRect.top) / mirrorScaleY;
-  const scaleX = scaleOf(elRect.width, el.offsetWidth);
-  const scaleY = scaleOf(elRect.height, el.offsetHeight);
   return new view.DOMRect(
     elRect.left + ((anchorX - mirrorRect.left) / mirrorScaleX + scrollbarLeft - el.scrollLeft) * scaleX,
     elRect.top + (lineTop - el.scrollTop) * scaleY,

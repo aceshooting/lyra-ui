@@ -664,7 +664,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       if ((this.sourceStatusInitialized || !controller) && status && status !== this.previousSourceStatus) this.sourceAnnouncements?.announcePolite(status);
       this.sourceStatusInitialized = true; this.previousSourceStatus = status;
       const focus = this.sourceFocus;
-      if (focus && controller?.snapshot) {
+      if (focus && (controller?.snapshot || controller?.error)) {
         this.sourceFocus = undefined;
         this.scheduleAfterUpdate(() => this.restoreSourceFocus(focus), 'sequence-strip-source-focus');
       }

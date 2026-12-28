@@ -392,4 +392,20 @@ describe('<lr-tree-select> active row while branches change', () => {
     await waitUntil(() => row(el, 'it') !== null);
     expect(loads).to.equal(2);
   });
+
+  it('closes an unloaded branch that returns with its parent, so that it loads again', async () => {
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select .nodes=${REGIONS}
+      .loadChildren=${async (node: LyraTreeSelectNode) => node.id === 'eu'
+        ? [{ id: 'fr', label: 'France', hasChildren: true }] : [{ id: 'paris', label: 'Paris' }]}></lr-tree-select>`);
+    await el.show();
+    for (const nodes of [REGIONS, [...REGIONS]]) {
+      el.nodes = nodes;
+      await el.updateComplete;
+      toggle(el, 'eu');
+      await waitUntil(() => row(el, 'fr') !== null);
+      expect(row(el, 'fr')!.getAttribute('aria-expanded')).to.equal('false');
+      toggle(el, 'fr');
+      await waitUntil(() => row(el, 'paris') !== null);
+    }
+  });
 });

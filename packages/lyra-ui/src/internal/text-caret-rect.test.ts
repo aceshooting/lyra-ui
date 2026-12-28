@@ -108,6 +108,18 @@ describe('caretClientRect', () => {
     });
   });
 
+  it('stays exact over a long scrolled line when the width is not a whole number', async () => {
+    const panel = await fixture<HTMLElement>(html`<div style="transform-origin: 0 0; inline-size: 300px"><textarea wrap="off"
+      style="box-sizing: border-box; inline-size: 200.375px; block-size: 50px; font: 14px/20px monospace; padding: 4px"></textarea></div>`);
+    const textarea = panel.querySelector('textarea')!;
+    textarea.value = 'x'.repeat(1_200);
+    textarea.scrollLeft = 8_000;
+    const offset = (): number => caretClientRect(textarea, 1_000)!.left - textarea.getBoundingClientRect().left;
+    const plain = offset();
+    panel.style.transform = 'scale(1.5)';
+    expect(offset()).to.be.closeTo(plain * 1.5, 4);
+  });
+
   it('removes the offscreen mirror in finally even if measurement throws', async () => {
     const textarea = await fixture<HTMLTextAreaElement>(html`<textarea></textarea>`);
     textarea.style.width = '200px';

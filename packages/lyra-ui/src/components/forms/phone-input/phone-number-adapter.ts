@@ -165,8 +165,10 @@ export function caretAfterFormat(typed: string, caret: number, formatted: string
   const digits = digitsOf(formatted);
   let left = digits.endsWith(after) ? digits.length - after.length : before;
   if (left === 0) return 0;
-  for (let index = 0; index < formatted.length; index++) {
-    if (/\d/.test(formatted[index]!) && --left === 0) return index + 1;
+  let position = 0;
+  for (const character of formatted) {
+    position += character.length;
+    if (digitsOf(character) && --left === 0) return position;
   }
   return formatted.length;
 }

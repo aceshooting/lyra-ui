@@ -454,7 +454,9 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   }
   override set value(next: string | null) {
     const normalized = next == null ? '' : String(next);
-    const echo = !this.internalValueSync && isEditEcho(this, normalized);
+    // New facets can respell a filter between the edit and the write that hands it back.
+    const echo = !this.internalValueSync && (isEditEcho(this, normalized) ||
+      (this.editingDraft && isEditEcho(this, this.submittedQuery(normalized))));
     super.value = normalized;
     if (!this.internalValueSync && !echo) {
       this.syncFromExternalValue(normalized);

@@ -115,6 +115,20 @@ describe('lr-checkbox-group value assigned before its checkboxes have matching v
     expect([...group.value]).to.deep.equal(['a']);
   });
 
+  it('lets a checked write win over the pending value before the group is in the document', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form></form>`);
+    const group = document.createElement('lr-checkbox-group') as LyraCheckboxGroup;
+    group.name = 'picks';
+    group.value = ['b'];
+    group.innerHTML = '<lr-checkbox value="a">A</lr-checkbox><lr-checkbox value="b">B</lr-checkbox>';
+    customElements.upgrade(group);
+    group.querySelector<LyraCheckbox>('lr-checkbox')!.checked = true;
+    form.append(group);
+    await settle(group);
+    expect(checkedValues(group)).to.deep.equal(['a']);
+    expect(new FormData(form).getAll('picks')).to.deep.equal(['a']);
+  });
+
   it('lets a write of the unchecked state an arriving option already has win as well', async () => {
     const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group></lr-checkbox-group>`);
     group.value = ['b'];

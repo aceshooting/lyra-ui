@@ -60,6 +60,8 @@ export function flattenBlockWrappers(
   const wrappers = [...content.querySelectorAll(blockWrappers(table).join())];
   if (wrappers.length === 0) return { markup: sanitized, removed: 0 };
   let removed = 0;
+  // Line breaks in one form, so that a `<br>` that ends a block is not counted beside the block's end.
+  for (const br of content.querySelectorAll('pre br')) br.replaceWith('\n');
   for (const wrapper of wrappers) {
     if (!UNREPORTED_ELEMENTS.has(wrapper.localName)) removed++;
     const pre = wrapper.closest('pre');
@@ -76,6 +78,12 @@ export function flattenBlockWrappers(
       while (wrapper.firstChild) line.append(wrapper.firstChild);
       wrapper.replaceWith(line);
     }
+  }
+  for (const { firstChild } of content.querySelectorAll('pre')) {
+    // HTML drops a line break that directly follows `<pre>`.
+    if (firstChild?.nodeType !== 3 || !firstChild.nodeValue!.startsWith('\n')) continue;
+    (firstChild as Text).before(content.ownerDocument.createElement('br'));
+    (firstChild as Text).deleteData(0, 1);
   }
   return { markup: richTextFragmentHtml(content), removed };
 }

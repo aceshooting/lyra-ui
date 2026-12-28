@@ -1,5 +1,6 @@
 import { fixture, expect, oneEvent, html } from '@open-wc/testing';
 import { resetMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-model-select.js';
 import type { LyraModelSelect } from '../../lr-model-select.js';
 import { CATALOG, trigger, input, rows, rejectScheduledUpdateWarnings } from '../../../../test/model-select-fixtures.js';
@@ -478,21 +479,45 @@ for (const [title, label, placeholder, name] of [
   });
 }
 
-for (const keys of [['Enter'], ['Escape', 'ArrowDown', 'Enter']]) {
-  it(`keeps the chosen id when ${keys.join(', ')} is pressed in an untouched field`, async () => {
+it('keeps the chosen id when the label is edited and typed back before Enter', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-model-select']>(html`<lr-model-select allow-custom value="a-1"
+    .catalog=${[{ id: 'a-1', label: 'Alpha (Maker)' }]}></lr-model-select>`);
+  const field = el.shadowRoot!.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+  await focusByKeyboard(field);
+  for (const text of ['Alpha', 'Alpha (Maker)']) {
+    field.value = text;
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await el.updateComplete;
+  }
+  field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }));
+  await el.updateComplete;
+  expect(el.value).to.equal('a-1');
+});
+
+for (const { keys, renamed } of [
+  { keys: ['Enter'] },
+  { keys: ['Escape', 'ArrowDown', 'Enter'] },
+  { keys: ['Enter'], renamed: 'Beta' },
+]) {
+  it(`keeps the chosen id on ${keys.join(', ')} in an untouched field${renamed ? ' after a rename' : ''}`, async () => {
     const el = await fixture<HTMLElementTagNameMap['lr-model-select']>(html`<lr-model-select allow-custom value="a-1"
       .catalog=${[{ id: 'a-1', label: 'Alpha (Maker)' }]}></lr-model-select>`);
     const field = el.shadowRoot!.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     const changes: unknown[] = [];
     el.addEventListener('lr-change', (event) => changes.push(event.detail));
-    field.focus();
+    await focusByKeyboard(field);
     await el.updateComplete;
     expect(el.open).to.equal(true);
+    if (renamed) {
+      el.catalog = [{ id: 'a-1', label: renamed }];
+      await el.updateComplete;
+      expect(field.value).to.equal(renamed);
+    }
     for (const key of keys) {
       field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
       await el.updateComplete;
     }
     expect([el.value, el.open, changes.length]).to.deep.equal(['a-1', false, 0]);
-    expect(field.value).to.equal('Alpha (Maker)');
+    expect(field.value).to.equal(renamed ?? 'Alpha (Maker)');
   });
 }

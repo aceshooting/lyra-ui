@@ -183,6 +183,22 @@ it('leaves unfinished text alone when new facets or a new limit arrive with ever
   expect([input.value, chips(), submitted()]).to.deep.equal(['foo bar x', 1, 'Status:open foo bar x']);
 });
 
+it('leaves unfinished text alone when the application adds facets and hands the value back', async () => {
+  const { el, submitted } = await mount(50);
+  el.addEventListener('lr-input', (event) => {
+    el.facets = [{ key: 'STATUS', label: 'Status', options: [{ value: 'open', label: 'Open' }] }];
+    el.value = event.detail.value;
+  });
+  el.focus();
+  await sendKeys({ type: 'status:op' });
+  await el.updateComplete;
+  const shown = () => [el.shadowRoot!.querySelector('input')!.value, el.shadowRoot!.querySelectorAll('[part="token"]').length, submitted()];
+  expect(shown()).to.deep.equal(['status:op', 0, 'STATUS:op']);
+  el.value = 'other';
+  await el.updateComplete;
+  expect(shown()).to.deep.equal(['other', 0, 'other']);
+});
+
 describe('text past max-tokens', () => {
   const facets = [{ key: 'status', label: 'Status', options: [{ value: 'open', label: 'Open' }] }];
   const typed = async (text: string, max = 2) => {

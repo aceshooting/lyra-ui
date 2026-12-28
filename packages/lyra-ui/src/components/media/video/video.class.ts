@@ -322,12 +322,14 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   private get panoramaEnabled(): boolean { return this.panoramaProps.enabled; }
 
   private synchronizingCurrentTime = false;
-  private currentTimeFromMedia = false;
+  private timeAssigned = false;
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
-    // Lit calls requestUpdate even for same-value assignments: an author can override a
-    // pending native snapshot with that exact value and still request a seek.
-    if (name === 'currentTime') this.currentTimeFromMedia = this.synchronizingCurrentTime;
+    // Lit omits equal writes. Remember an explicit start time only through this update.
+    if (name === 'currentTime') {
+      this.timeAssigned = !this.synchronizingCurrentTime;
+      if (this.timeAssigned && Object.is(oldValue, this.currentTime) && !this.isUpdatePending) super.requestUpdate();
+    }
     if (name === 'src' && this.panorama && !Object.is(this.src, oldValue)) { this.panoramaVideoReady = false; this.panoramaRevision++; this.panorama.invalidate(); }
     super.requestUpdate(name, oldValue, options);
   }
@@ -747,8 +749,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (changed.has('muted')) this.mediaController.muted = this.muted;
     if (changed.has('autoplayMuted') && this.autoplayMuted && !this.muted) this.forceAutoplayMuted();
 
-    const authoredTime = changed.has('currentTime') && !this.currentTimeFromMedia;
     const replacesSource = changed.has('src') && this.hasUpdated;
+    const authoredTime = this.timeAssigned && (replacesSource || changed.has('currentTime'));
     if (authoredTime) {
       // A position given with a new source belongs to that source, whose length is not known yet.
       const max = !replacesSource && this.mediaController.duration > 0
@@ -779,6 +781,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         this.scheduleAfterUpdate(() => this.syncSources(), 'video-sources');
       }
     }
+    this.timeAssigned = false;
     if (changed.has('thumbnails') && this.hasUpdated) {
       this.scheduleAfterUpdate(() => void this.loadThumbnails(), 'video-thumbnails');
     }

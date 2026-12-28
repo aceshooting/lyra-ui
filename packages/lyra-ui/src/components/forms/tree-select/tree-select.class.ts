@@ -368,16 +368,20 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     this.changeRows(() => {
       this.lazyLoader.resetAll();
       this._loadErrorNodeId = null;
-      this._index = normalizeTreeSelectNodes(next);
-      // Loaded children went with the old nodes: their branch closes, so that it can load again.
-      const expanded = [...this._expandedIds].filter((id) => {
-        const node = this._index.byId.get(id);
-        return !node?.hasChildren || node.children.length > 0;
-      });
-      if (expanded.length !== this._expandedIds.size) this._expandedIds = new Set(expanded);
-      this._treeRevision += 1;
+      this.replaceIndex(normalizeTreeSelectNodes(next), this._expandedIds);
     });
     this.requestUpdate('nodes', previous);
+  }
+
+  /** Children loaded earlier went with the old nodes: their branch closes, so that it can load again,
+   *  also where it returns only later with the children of its own parent. */
+  private replaceIndex(index: TreeSelectIndex, expandedIds: ReadonlySet<string>): void {
+    this._index = index;
+    this._expandedIds = new Set([...expandedIds].filter((id) => {
+      const node = index.byId.get(id);
+      return !node?.hasChildren || node.children.length > 0;
+    }));
+    this._treeRevision += 1;
   }
 
   /** Selected values array. In `multiple` mode, each entry submits under `name` in `FormData`. */
@@ -1154,11 +1158,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       },
       roots: () => this._index.publicRoots,
       onSuccess: index => {
-        this.changeRows(() => {
-          this._index = index;
-          this._expandedIds = new Set(this._expandedIds).add(node.id);
-          this._treeRevision += 1;
-        });
+        this.changeRows(() => this.replaceIndex(index, new Set(this._expandedIds).add(node.id)));
         const updatedNode = this._index.byId.get(node.id)!;
         this.emit('lr-expand', Object.freeze({ id: updatedNode.id, node: updatedNode.snapshot }));
       },

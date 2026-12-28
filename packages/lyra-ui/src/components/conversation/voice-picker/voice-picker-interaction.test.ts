@@ -1,5 +1,6 @@
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-voice-picker.js';
 
 it('keeps the current catalog selection silent when it is picked again', async () => {
@@ -114,21 +115,30 @@ it('rests the preview button on the trigger border and fill tokens', async () =>
   expect([preview.borderTopColor, preview.backgroundColor]).to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6)']);
 });
 
-for (const keys of [['Enter'], ['Escape', 'ArrowDown', 'Enter']]) {
-  it(`keeps the chosen id when ${keys.join(', ')} is pressed in an untouched field`, async () => {
+for (const { keys, renamed } of [
+  { keys: ['Enter'] },
+  { keys: ['Escape', 'ArrowDown', 'Enter'] },
+  { keys: ['Enter'], renamed: 'Beta' },
+]) {
+  it(`keeps the chosen id on ${keys.join(', ')} in an untouched field${renamed ? ' after a rename' : ''}`, async () => {
     const el = await fixture<HTMLElementTagNameMap['lr-voice-picker']>(html`<lr-voice-picker allow-custom value="a-1"
       .catalog=${[{ id: 'a-1', label: 'Alpha (Maker)' }]}></lr-voice-picker>`);
     const field = el.shadowRoot!.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     const changes: unknown[] = [];
     el.addEventListener('lr-change', (event) => changes.push(event.detail));
-    field.focus();
+    await focusByKeyboard(field);
     await el.updateComplete;
     expect(el.open).to.equal(true);
+    if (renamed) {
+      el.catalog = [{ id: 'a-1', label: renamed }];
+      await el.updateComplete;
+      expect(field.value).to.equal(renamed);
+    }
     for (const key of keys) {
       field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
       await el.updateComplete;
     }
     expect([el.value, el.open, changes.length]).to.deep.equal(['a-1', false, 0]);
-    expect(field.value).to.equal('Alpha (Maker)');
+    expect(field.value).to.equal(renamed ?? 'Alpha (Maker)');
   });
 }

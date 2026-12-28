@@ -443,17 +443,20 @@ export class LyraCheckboxGroup extends FormAssociated(
     return Array.from(querySelectorAll.call(this, tag('checkbox'))).filter((box) => this.ownsCheckbox(box));
   }
 
-  private cachedBoxes?: LyraCheckbox[];
+  private cachedBoxes?: { readonly tree: readonly unknown[]; readonly owned: LyraCheckbox[] };
 
-  /** The owned checkboxes, shared by the child-driven syncs of one task. An option that leaves the
-   *  document drops the list at once, as does a write to an option the list does not have yet; other
-   *  DOM changes drop it with their mutation record. */
-  private syncBoxes(changed: LyraCheckbox): LyraCheckbox[] {
-    if (!this.cachedBoxes?.includes(changed)) {
-      this.cachedBoxes = this.boxes;
-      queueMicrotask(() => { this.cachedBoxes = undefined; });
-    }
-    return this.cachedBoxes;
+  /** The owned checkboxes for a child-driven sync. Which checkbox belongs to the group is looked up
+   *  again only when one was added, removed or moved, or a child of the group got another `slot`. */
+  private syncBoxes(): LyraCheckbox[] {
+    const tree = [
+      ...Array.from(this.getElementsByTagName(tag('checkbox')), (box) => [box, box.parentNode]).flat(),
+      ...Array.from(this.children, (child) => attributeOf(child, 'slot')),
+    ];
+    const cached = this.cachedBoxes;
+    if (cached?.tree.length === tree.length && tree.every((entry, index) => entry === cached.tree[index])) return cached.owned;
+    const owned = this.boxes;
+    this.cachedBoxes = { tree, owned };
+    return owned;
   }
 
   // Propagates this group's effective (explicit-or-inherited) disabled state
@@ -484,8 +487,6 @@ export class LyraCheckboxGroup extends FormAssociated(
   }
 
   private sync(boxes = this.boxes): void {
-    // Freshly read options may include some that the list of this task does not have.
-    if (boxes !== this.cachedBoxes) this.cachedBoxes = undefined;
     const next: string[] = [];
     const data = new FormData();
     // Children sharing a `value` (the default `'on'` makes that the easy mistake) produce
@@ -539,19 +540,21 @@ export class LyraCheckboxGroup extends FormAssociated(
   /** @internal Same-task child-to-owner state transaction; emits no user event. `checkedWrite`:
    *  the application wrote `checked`, also with the value it had. */
   notifyCheckboxStateChange(checkbox: LyraCheckbox, checkedWrite = false): void {
-    if (this.suppressCheckboxSync || this.deferringHydrationSync) return;
-    if (!this.isConnected || !this.ownsCheckbox(checkbox)) return;
+    if (this.suppressCheckboxSync || this.deferringHydrationSync || !this.ownsCheckbox(checkbox)) return;
+    // A direct `checked` write supersedes an assignment or a restore that still waits for options,
+    // like a user toggle does, and also before the group is in the document.
+    if (checkedWrite) this.pendingValues = this.pendingRestoreValues = undefined;
+    if (!this.isConnected) return;
     if (this.pendingValues !== undefined) {
       const applied = this.appliedOptionStates.get(checkbox);
       // A box gaining (or changing) its value may now carry a pending entry.
-      if (!checkedWrite && (!applied || applied.value !== optionValue(checkbox))) {
+      if (applied?.value !== optionValue(checkbox)) {
         this.applyPendingValues();
         return;
       }
-      // A direct `checked` write supersedes the pending assignment, like a user toggle does.
-      if (checkedWrite || applied?.checked !== checkbox.checked) this.pendingValues = undefined;
+      if (applied.checked !== checkbox.checked) this.pendingValues = undefined;
     }
-    this.sync(this.syncBoxes(checkbox));
+    this.sync(this.syncBoxes());
   }
 
   private isOwnedCheckbox(target: EventTarget | null): target is LyraCheckbox {
@@ -652,7 +655,6 @@ export class LyraCheckboxGroup extends FormAssociated(
       // does not render the group, so the group renders once when a newly owned option is ready.
       let rendered = box.hasUpdated;
       const controller: ReactiveController = {
-        hostDisconnected: () => { this.cachedBoxes = undefined; },
         hostUpdated: () => {
           if (!this.isConnected || !this.ownsCheckbox(box)) return;
           this.scheduleSync();
@@ -756,7 +758,6 @@ export class LyraCheckboxGroup extends FormAssociated(
   override connectedCallback(): void {
     super.connectedCallback();
     this.hasConnected = true;
-    this.cachedBoxes = undefined;
     // Initialize light-DOM-derived state before the first render. Doing this in firstUpdated()
     // schedules a redundant follow-up update and triggers Lit's change-in-update warning.
     if (this.hasUpdated) {
