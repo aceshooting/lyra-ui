@@ -24,7 +24,7 @@ import { ViewerSourceHostController } from '../../../internal/viewer-source-host
 import { getDateTimeFormat, getListFormat } from '../../../internal/intl-cache.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { formatFileSize } from '../../../internal/bytes.js';
-import { loadEmailDeps, loadEmailSanitizer, type EmailDeps, type PostalMessageApi } from './email-loader.js';
+import { loadEmailDeps, loadEmailSanitizer, type EmailDeps } from './email-loader.js';
 import { styles } from './email-viewer.styles.js';
 import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -266,7 +266,10 @@ function normalizeParsedEmail(value: unknown): NormalizedParsedEmail | null {
   const subject = typeof subjectValue === 'string' ? subjectValue : undefined;
   const date = typeof dateValue === 'string' ? dateValue : undefined;
   const from = projectAddress(optionalOwnValue(value, 'from'), { positions: 0, omitted: 0, seen: new WeakSet() }, 0);
-  const to = projectAddressList(optionalOwnValue(value, 'to'), budget, 0);
+  const to = [
+    ...projectAddressList(optionalOwnValue(value, 'to'), budget, 0),
+    ...projectAddressList(optionalOwnValue(value, 'cc'), budget, 0),
+  ];
   return Object.freeze({
     ...(html === undefined ? {} : { html }),
     ...(text === undefined ? {} : { text }),
@@ -455,7 +458,7 @@ function isMsgHint(response: Response, src: string, name: string): boolean {
  * @csspart from-label - The localized sender label.
  * @csspart from - The sender address.
  * @csspart to-label - The localized recipient label.
- * @csspart to - The recipient addresses, followed by a localized `+N` count of any recipients past
+ * @csspart to - The To and Cc addresses, followed by a localized `+N` count of any recipients past
  *   the 10,000-position ceiling.
  * @csspart subject-label - The localized subject label.
  * @csspart subject - The message subject.
@@ -727,12 +730,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       if (this.sourceHost.isStale(token)) return;
       const { parseMsgBuffer } = await import('./msg-parser.js');
       if (this.sourceHost.isStale(token)) return;
-      const msg = parseMsgBuffer(buffer);
-      const merged: PostalMessageApi = {
-        ...msg,
-        to: [...msg.to, ...msg.cc],
-      };
-      const result = this.finalizeParsed(merged, token, DOMPurify);
+      const result = this.finalizeParsed(parseMsgBuffer(buffer), token, DOMPurify);
       if (result && !this.sourceHost.isStale(token)) {
         this.fetchState = { kind: 'loaded', ...result };
       }

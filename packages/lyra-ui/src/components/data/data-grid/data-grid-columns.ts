@@ -44,7 +44,31 @@ const RESIZE_SYNC_KEYS = [
 /** The width a cell needs, with the part of a cut header label that its scroll width leaves out. */
 function contentWidth(cell: HTMLElement): number {
   const label = cell.querySelector<HTMLElement>(':scope > .header-label');
-  return cell.scrollWidth + (label ? label.scrollWidth - label.clientWidth : 0);
+  // The scroll width of content that fits leaves out the divider and fractions of a pixel.
+  const fitted = Math.ceil(parseFloat(cell.ownerDocument.defaultView?.getComputedStyle(cell).width ?? '')) || 0;
+  return Math.max(cell.scrollWidth, fitted) + (label ? label.scrollWidth - label.clientWidth : 0);
+}
+
+/** The width each column needs for these cells. A cell that is wider than its content shrinks to it
+ *  while all are measured; none grows, so lines keep their breaks and rows their height. */
+function contentWidths(cells: Iterable<HTMLElement>): Map<string, number> {
+  const released = Array.from(cells, (cell) => {
+    const { inlineSize, contain } = cell.style;
+    cell.style.inlineSize = 'fit-content';
+    // The size containment of fixed-height rows would leave the content out.
+    cell.style.contain = 'content';
+    return { cell, inlineSize, contain };
+  });
+  const widths = new Map<string, number>();
+  for (const { cell } of released) {
+    const id = cell.dataset['columnId']!;
+    widths.set(id, Math.max(widths.get(id) ?? 0, contentWidth(cell)));
+  }
+  for (const { cell, inlineSize, contain } of released) {
+    cell.style.inlineSize = inlineSize;
+    cell.style.contain = contain;
+  }
+  return widths;
 }
 
 /** Resolves the shared column tracks and coordinates lazily loaded drag and resize gestures. */
@@ -692,10 +716,8 @@ export class DataGridColumns<Row> {
 
   /** Sizes one column to its rendered header and cell contents. */
   autoSizeColumn(columnIdValue: string): void {
-    const cells = this.renderedColumnElements(columnIdValue);
-    if (cells.length === 0) return;
-    let width = 0;
-    for (const cell of cells) width = Math.max(width, contentWidth(cell));
+    const width = contentWidths(this.renderedColumnElements(columnIdValue)).get(columnIdValue);
+    if (width === undefined) return;
     const entry = this.model.columnIndex.get(columnIdValue);
     if (!entry) return;
     const { minimum, maximum } = this.boundsFor(entry.column);
@@ -708,12 +730,7 @@ export class DataGridColumns<Row> {
 
   /** Sizes every visible column to its rendered contents. */
   autoSizeColumns(): void {
-    const widths = new Map<string, number>();
-    for (const cell of this.host.renderRoot.querySelectorAll<HTMLElement>('[data-column-id]')) {
-      const id = cell.getAttribute('data-column-id')!;
-      const previous = widths.get(id);
-      widths.set(id, Math.max(previous ?? 0, contentWidth(cell)));
-    }
+    const widths = contentWidths(this.host.renderRoot.querySelectorAll<HTMLElement>('[data-column-id]'));
     if (widths.size === 0) return;
     let next: Map<string, number> | undefined;
     for (const { column, id } of this.model.visibleColumns) {

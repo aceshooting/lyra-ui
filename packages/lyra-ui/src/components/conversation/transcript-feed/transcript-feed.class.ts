@@ -198,6 +198,9 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   /** A corrected scroll position, applied once the spacers that make it reachable have rendered. */
   private pendingScrollTop?: number;
   private expectedScrollTop?: number;
+  /** What keeps its place for a reader who left the tail: a row by its index, or the log while it is
+   *  virtual (-1), where it stood in the scrolled content, and the scroll position that belongs to it. */
+  private readingHold?: { index: number; y: number; scrollTop: number };
   private resizeObserver?: ResizeObserver;
   private observedBase: HTMLElement | null = null;
   private readonly layoutFrame = new OwnedFrame(this);
@@ -526,6 +529,56 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     this.requestUpdate();
   }
 
+  private get mountedRows(): NodeListOf<HTMLElement> {
+    return this.renderRoot.querySelectorAll<HTMLElement>('[part="log"] [part~="entry"]');
+  }
+
+  /** The block position of `element` in the scrolled content of `base`, in untransformed pixels. */
+  private contentTop(base: HTMLElement, element: Element): number {
+    const box = base.getBoundingClientRect();
+    const scale = (box.height / base.offsetHeight) || 1;
+    return (element.getBoundingClientRect().top - box.top) / scale + base.scrollTop;
+  }
+
+  /** The mounted rows from the first visible one on, before an update moves them. */
+  private readingRows(base: HTMLElement): { id: string; y: number }[] {
+    const finals = this.partitionMemo?.finals ?? [];
+    const edge = base.getBoundingClientRect().top;
+    const mounted = [...this.mountedRows];
+    const first = mounted.findIndex((row) => row.getBoundingClientRect().bottom > edge);
+    // Past the last row the reader is in the interim area, which moves with that row.
+    const start = first < 0 ? Math.max(0, mounted.length - 1) : first;
+    return mounted.slice(start).flatMap((row, offset) => {
+      const entry = finals[this.lastWindowStart + start + offset];
+      return entry ? [{ id: entry.id, y: this.contentTop(base, row) }] : [];
+    });
+  }
+
+  /** Rows leave at the front once the window is full. Finds the reader's row among the new ones. */
+  private holdReadingRow(
+    base: HTMLElement,
+    rows: readonly { id: string; y: number }[],
+    finals: readonly LyraTranscriptEntry[],
+  ): void {
+    for (const [position, { id, y }] of rows.entries()) {
+      const index = finals.findIndex((entry) => entry.id === id);
+      if (index < 0) continue;
+      if (finals.length <= TRANSCRIPT_VIRTUAL_THRESHOLD) {
+        this.readingHold = { index, y, scrollTop: base.scrollTop };
+        return;
+      }
+      // An estimate shorter than the part already read would make the next measurement take a later row.
+      const next = rows[position + 1];
+      if (next) this.rowOffsets.set(index, next.y - y);
+      const logTop = this.contentTop(base, this.renderRoot.querySelector('[part="log"]')!);
+      const scrollTop = Math.max(0, base.scrollTop + this.rowOffsets.offsetOf(index) - (y - logTop));
+      this.readingHold = { index: -1, y: logTop, scrollTop };
+      this.virtualScrollTop = scrollTop;
+      this.pendingScrollTop = undefined;
+      return;
+    }
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.observeBase();
@@ -562,6 +615,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       changed.has('follow') ||
       changed.has('withTimestamps')
     ) {
+      const base = this.hasUpdated && !this.follow && this.baseElement?.clientHeight ? this.baseElement : null;
+      const reading = base ? this.readingRows(base) : [];
       const { finals } = this.partitionWindow(this.renderWindow.items);
       this.syncRowOffsets(finals);
       if (finals.length <= TRANSCRIPT_VIRTUAL_THRESHOLD) {
@@ -569,6 +624,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       } else if (this.follow) {
         this.virtualScrollTop = Math.max(0, this.rowOffsets.total - this.virtualViewportHeight);
       }
+      if (base) this.holdReadingRow(base, reading, finals);
     }
   }
 
@@ -595,6 +651,17 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     if (pendingScrollTop !== undefined && !this.follow && this.baseElement) {
       this.baseElement.scrollTop = pendingScrollTop;
       this.expectedScrollTop = this.baseElement.scrollTop;
+    }
+    const hold = this.readingHold;
+    this.readingHold = undefined;
+    if (hold && !this.follow && this.baseElement) {
+      const base = this.baseElement;
+      const held = hold.index < 0 ? this.renderRoot.querySelector('[part="log"]') : this.mountedRows[hold.index];
+      const top = held ? hold.scrollTop + this.contentTop(base, held) - hold.y : base.scrollTop;
+      if (Math.abs(top - base.scrollTop) >= 1) {
+        base.scrollTop = top;
+        this.expectedScrollTop = base.scrollTop;
+      }
     }
     if (
       changed.has('entries') || changed.has('maxRenderedEntries') || changed.has('withTimestamps') ||

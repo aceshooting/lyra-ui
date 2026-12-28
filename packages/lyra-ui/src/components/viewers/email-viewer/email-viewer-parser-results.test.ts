@@ -273,3 +273,15 @@ describe('lr-email-viewer empty bodies', () => {
     }
   });
 });
+
+it('lists the Cc recipients of an internet message after the To recipients', async () => {
+  const { el, restore } = await mountWith(parserReturning({
+    text: 'Body', to: [{ address: 'b@example.test' }], cc: [{ name: 'Cara', address: 'c@example.test' }, 7],
+  }), '[part="to"]');
+  try {
+    expect(el.shadowRoot!.querySelector('[part="to"]')!.textContent).to.equal('b@example.test and Cara, c@example.test');
+  } finally {
+    restore();
+    setEmailDeps(undefined);
+  }
+});

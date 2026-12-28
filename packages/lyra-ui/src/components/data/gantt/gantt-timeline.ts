@@ -81,6 +81,29 @@ export function ganttTimeline(
   return { origin, end, units: Math.max(1, (end - origin) / unitMs(unit)), scale: unit, firstDay: first };
 }
 
+const MINUTE_MS = 60_000;
+
+/** How often the today line moves. A quarter hour meets midnight in every time zone. */
+function todayStep(unit: TimeScaleUnit): number {
+  return unit === 'hour' ? MINUTE_MS : 15 * MINUTE_MS;
+}
+
+/** The current time, as finely as the today line of a scale shows it. */
+export function todayTime(unit: TimeScaleUnit): number {
+  const now = Date.now();
+  return now - (now % todayStep(unit));
+}
+
+/** Milliseconds until the today line moves or enters the timeline, or nothing once it is past the end. */
+export function todayDelay({ origin, end, scale }: GanttTimeline, offset: ZoneOffset): number | undefined {
+  const now = Date.now();
+  const wall = wallOf(now, offset);
+  if (wall >= end) return undefined;
+  const step = todayStep(scale);
+  // A longer delay than a timer can hold would fire at once.
+  return Math.min(Math.max(step - (now % step), origin - wall), 20 * DAY_MS) + 50;
+}
+
 /** Visible wall span of the chart. */
 export function visibleSpan(
   { origin, end, scale }: GanttTimeline, width: number, scrollLeft: number, unitPx: number,

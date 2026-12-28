@@ -183,3 +183,61 @@ it('cancels a held pointer press if the card becomes locked before dragging begi
   expect(requests.map(detail => detail.card)).to.deep.equal(['build']);
   expect(sequence(board, 'hold', 'web')).to.deep.equal(['build']);
 });
+
+describe('lr-kanban long columns that change places', () => {
+  const ids = ['one', 'two', 'three'];
+  const records = (list: readonly string[]) => list.map(id => ({ id, label: id }));
+  const visibleCards = (list: HTMLElement): number => {
+    const box = list.getBoundingClientRect();
+    return [...list.querySelectorAll('[data-card-id]')].filter(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.bottom > box.top && rect.top < box.bottom;
+    }).length;
+  };
+  for (const kind of ['columns', 'lanes'] as const) {
+    it(`shows cards after ${kind} are hidden, moved and inserted`, async () => {
+      const cards = ids.flatMap(id => Array.from({ length: 300 }, (_, i) => ({
+        id: `${id}-${i}`, label: `Card ${i}`, column: kind === 'columns' ? id : 'only', ...(kind === 'lanes' ? { lane: id } : {}),
+      })));
+      const el = await fixture<LyraKanban>(html`<lr-kanban style="inline-size: 60rem"
+        .columns=${records(kind === 'columns' ? ids : ['only'])} .lanes=${kind === 'lanes' ? records(ids) : []} .cards=${cards}></lr-kanban>`);
+      const list = (id: string): HTMLElement => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-card-id]')]
+        .find(node => node.dataset['cardId']!.startsWith(`${id}-`))!.closest<HTMLElement>('[part="cards"]')!;
+      const settle = async (): Promise<void> => {
+        for (let i = 0; i < 4; i += 1) await new Promise(resolve => requestAnimationFrame(resolve));
+        await el.updateComplete;
+      };
+      await settle();
+      list('two').scrollTop = 6000;
+      await settle();
+      const position = list('two').scrollTop;
+      expect(position).to.be.greaterThan(5000);
+      for (const order of [['two', 'three'], ['three', 'two'], ['one', 'three', 'two'], ['one', 'three'], ['two', 'one', 'three']]) {
+        el[kind] = records(order);
+        await settle();
+        for (const id of order) {
+          expect(visibleCards(list(id)), `${id} of ${order.join()}`).to.be.greaterThan(3);
+          expect(list(id).scrollTop, `position of ${id} of ${order.join()}`).to.be.closeTo(id === 'two' ? position : 0, 2);
+        }
+      }
+      // A scrolled cell becomes short, on screen or while its column or lane is hidden, and grows again.
+      const short = cards.filter(card => !card.id.startsWith('two-') || card.id === 'two-0' || card.id === 'two-1');
+      for (const hide of [false, true]) {
+        list('two').scrollTop = 6000;
+        await settle();
+        expect(list('two').scrollTop).to.be.greaterThan(5000);
+        if (hide) {
+          el[kind] = records(['one', 'three']);
+          await settle();
+        }
+        el.cards = short;
+        if (hide) el[kind] = records(ids);
+        await settle();
+        expect(visibleCards(list('two'))).to.equal(2);
+        el.cards = cards;
+        await settle();
+        expect(visibleCards(list('two')), `grown again, hidden before: ${hide}`).to.be.greaterThan(3);
+      }
+    });
+  }
+});

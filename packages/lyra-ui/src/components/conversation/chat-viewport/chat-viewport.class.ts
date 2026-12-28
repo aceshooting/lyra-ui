@@ -1374,6 +1374,16 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (!this.isConnected) return;
     const owner = this.ownerDocument.defaultView;
     const list = this.virtualListEl;
+    const only = this.messageElements.length === 1 ? this.messageElements[0]! : undefined;
+    // An only child that is defined later can turn out to be a list, and its upgrade fires no slotchange.
+    if (owner && only && localNameOf(only).includes('-') && !matchesOf(only, ':defined')) {
+      void owner.customElements.whenDefined(localNameOf(only)).then(() => {
+        this.messageElementsCache = null;
+        if (!this.isConnected || !this.virtualListEl) return;
+        this.armObservers();
+        this.requestUpdate();
+      }, () => {});
+    }
     // Re-observing an unchanged target delivers another size baseline.
     if (this.observerWindow === owner && this.listenedVirtualList === list) return;
     for (const node of this.messageElements) this.knownProjectedNodes.add(node);

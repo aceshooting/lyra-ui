@@ -677,11 +677,17 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const viewDate = this.monthTarget(delta);
     if (viewDate) this.commitMonth(viewDate);
   }
-  private changeYear(delta: number): void {
-    const year = this.year + delta;
-    const bounds = this.dateBounds;
-    if (bounds.min && year < bounds.min.getFullYear()) return;
-    if (bounds.max && year > bounds.max.getFullYear()) return;
+  /** The year a navigation button opens, chosen like the month of `monthTarget()`, or nothing. */
+  private yearTarget(delta: 1 | -1, bounds = this.dateBounds): number | undefined {
+    const min = Math.max(0, bounds.min?.getFullYear() ?? 0);
+    const max = Math.min(9999, bounds.max?.getFullYear() ?? 9999);
+    const next = this.year + delta;
+    const target = delta > 0 ? Math.max(next, min) : Math.min(next, max);
+    return target < min || target > max ? undefined : target;
+  }
+  private changeYear(delta: 1 | -1): void {
+    const year = this.yearTarget(delta);
+    if (year === undefined) return;
     const viewDate = formatISO(localDate(year, this.viewStart.getMonth(), 1));
     if (!viewDate) return;
     this.viewDate = viewDate;
@@ -914,8 +920,8 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
     const monthEvents = this.monthContent ? this.eventsByMonth(year) : undefined;
     const valueMonth = selected.slice(0, 7);
     const todayMonth = today.slice(0, 7);
-    const canGoBack = year > 0 && (!bounds.min || year - 1 >= bounds.min.getFullYear());
-    const canGoForward = year < 9999 && (!bounds.max || year + 1 <= bounds.max.getFullYear());
+    const canGoBack = this.yearTarget(-1, bounds) !== undefined;
+    const canGoForward = this.yearTarget(1, bounds) !== undefined;
 
     return html`<section aria-label=${label} data-clock-month=${formatISO(this.viewStart)} data-clock-day=${today}>${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}${this.renderHeader(title, canGoBack, canGoForward)}<div part="year" @click=${this.onGridClick} @keydown=${this.onGridKeyDown}>${Array.from({ length: 12 }, (_, index) => {
           const month = localDate(year, index, 1);

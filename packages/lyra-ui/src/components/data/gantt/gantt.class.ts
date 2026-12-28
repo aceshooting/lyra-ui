@@ -105,6 +105,8 @@ import {
   progressPercent,
   rebasePlacement,
   renderedSpan,
+  todayDelay,
+  todayTime,
   visibleSpan,
   type GanttTimeline,
 } from './gantt-timeline.js';
@@ -431,6 +433,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private readonly measureFrame = new OwnedFrame(this);
   private readonly rangeTimer = new OwnedTimeout(this);
   private readonly focusCheck = new OwnedTimeout(this);
+  private readonly todayTimer = new OwnedTimeout(this);
   private readonly splitter = new SeparatorDragController(this, event => this.onSplitterMove(event), () => this.onSplitterEnd());
   private splitterStart?: { x: number; width: number; initialInlineSize: string };
   private gesture?: GanttGesture;
@@ -489,6 +492,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.measureFrame.cancel();
     this.rangeTimer.cancel();
     this.focusCheck.cancel();
+    this.todayTimer.cancel();
     this.disarmDragClick?.();
     this.disarmDragClick = undefined;
     this.splitterStart = undefined;
@@ -779,11 +783,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.typeNames.clear();
-    if (this.now === undefined) {
-      this.seedFirstRenderState(() => {
-        if (this.now === undefined) this.now = Date.now();
-      });
-    }
+    const readClock = (): void => { this.now = todayTime(this.scale); };
+    if (this.now === undefined) this.seedFirstRenderState(readClock);
+    else readClock();
     if (!isServer) {
       const active = shadowFocusTarget(this);
       const live = this.classifyShadowFocus(active);
@@ -842,6 +844,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const limit = publicCollectionTruncation(this, 'tasks');
     const notice = limit ? this.limitText(limit.retained, limit.source) : '';
     this.announcements.transition('tasks-limit', notice ? 'limited' : 'ready', notice, 'polite');
+    this.todayTimer.cancel();
+    const delay = this.withoutTodayMarker || !this.viewport.inline || !this.body ? undefined : todayDelay(this.range, this.offset);
+    if (delay !== undefined) this.todayTimer.schedule(delay, () => this.requestUpdate());
     const repair = this.pendingFocusRepair;
     this.pendingFocusRepair = undefined;
     if (repair && this.isConnected) {
@@ -1093,7 +1098,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         break;
       }
       case 'zoom': this.zoom(action.direction, this.keyboardAnchor()); break;
-      case 'today': this.scrollToDate(this.now ?? Date.now(), { align: 'center' }); break;
+      case 'today': this.scrollToDate(Date.now(), { align: 'center' }); break;
       case 'select': this.select(action.node); break;
       case 'pickup': this.pickUp(action.node); break;
       case 'noop-prevent': break;
@@ -1491,7 +1496,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       scale: this.scale,
       localize: this.localizeKey,
       onZoom: direction => this.zoom(direction),
-      onToday: () => this.scrollToDate(this.now ?? Date.now(), { align: 'center' }),
+      onToday: () => this.scrollToDate(Date.now(), { align: 'center' }),
     });
   }
 

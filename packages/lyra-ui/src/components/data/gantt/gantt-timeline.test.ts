@@ -1,4 +1,6 @@
-import { expect } from '@open-wc/testing';
+import { expect, html, waitUntil } from '@open-wc/testing';
+import { TASKS, mountGantt, root } from '../../../../test/gantt-fixtures.js';
+import type { LyraGantt } from './gantt.class.js';
 import { MAX_WALL_MS, type GanttEdge, type GanttModel, type GanttNode } from './gantt-model.js';
 import { formatGanttDependencyText } from './gantt-render.js';
 import { ganttTimeline, rangeText, visibleSpan, wallText } from './gantt-timeline.js';
@@ -147,4 +149,71 @@ it('drops only the oldest formatted dates and ranges when its memory is full', (
     Object.defineProperty(prototype, 'format', format);
     Object.defineProperty(prototype, 'formatRange', range);
   }
+});
+
+describe('<lr-gantt> today line in a chart that stays open', () => {
+  const realNow = Date.now;
+  const at = (el: LyraGantt): number =>
+    Number(root(el).querySelector<HTMLElement>('[part="today-marker"]')?.style.getPropertyValue('--_lr-gantt-at') ?? NaN);
+  const pending = (el: LyraGantt): boolean => (el as unknown as { todayTimer: { pending: boolean } }).todayTimer.pending;
+  const startAt = (iso: string): void => {
+    const [base, started] = [Date.parse(iso), performance.now()];
+    Date.now = () => base + (performance.now() - started);
+  };
+  afterEach(() => { Date.now = realNow; });
+
+  for (const [scale, zone, from, step] of [
+    ['day', 'UTC', '2026-03-10T23:59:58.500Z', 1 / 96],
+    ['day', 'Asia/Kathmandu', '2026-03-10T18:14:58.500Z', 1 / 96],
+    ['hour', 'UTC', '2026-03-10T12:30:58.500Z', 1 / 60],
+  ] as const) {
+    it(`moves by itself (${scale}, ${zone})`, async () => {
+      startAt(from);
+      const el = await mountGantt(html`<lr-gantt time-zone=${zone} scale=${scale} range-start="2026-03-10" range-end="2026-03-15"
+        .tasks=${TASKS}></lr-gantt>`);
+      const before = at(el);
+      await waitUntil(() => at(el) > before, 'the line follows the clock', { timeout: 4000 });
+      expect(at(el)).to.be.closeTo(before + step, 1e-6);
+      if (scale === 'day') expect(at(el)).to.equal(1);
+    });
+  }
+
+  it('reads the clock again for the Today button and after a reconnect', async () => {
+    startAt('2026-03-03T12:00:00Z');
+    const el = await mountGantt(html`<lr-gantt time-zone="UTC" range-start="2026-03-01" range-end="2026-06-01" .tasks=${TASKS}></lr-gantt>`, '30rem');
+    const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+    body.scrollLeft = 0;
+    startAt('2026-05-01T12:00:00Z');
+    root(el).querySelector<HTMLElement>('[part="today-button"]')!.click();
+    await waitUntil(() => body.scrollLeft > 1000, 'the button goes to the new day', { timeout: 3000 });
+    startAt('2026-05-04T12:00:00Z');
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    expect(at(el)).to.equal(64.5);
+  });
+
+  it('runs no timer while no today line can show', async () => {
+    startAt('2026-03-03T12:00:00Z');
+    const el = await mountGantt();
+    await waitUntil(() => pending(el));
+    el.withoutTodayMarker = true;
+    await el.updateComplete;
+    expect(pending(el), 'line turned off').to.equal(false);
+    el.withoutTodayMarker = false;
+    await el.updateComplete;
+    expect(pending(el), 'line turned on').to.equal(true);
+    el.style.display = 'none';
+    await waitUntil(() => !pending(el), 'the hidden chart keeps a timer');
+    el.style.display = '';
+    await waitUntil(() => pending(el), 'the shown chart has no timer');
+    el.rangeEnd = '2026-03-02';
+    await el.updateComplete;
+    expect(pending(el), 'today is past the end').to.equal(false);
+    el.rangeEnd = '2026-03-15';
+    await el.updateComplete;
+    el.remove();
+    expect(pending(el), 'disconnected').to.equal(false);
+  });
 });

@@ -22,6 +22,7 @@ export interface PostalMessageApi {
   text?: string;
   from?: PostalAddressApi;
   to?: PostalAddressApi[];
+  cc?: PostalAddressApi[];
   subject?: string;
   date?: string;
   attachments?: PostalAttachmentApi[];

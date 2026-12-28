@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-transcript-feed.js';
 import type { LyraTranscriptEntry, LyraTranscriptFeed } from '../../lr-transcript-feed.js';
 
@@ -28,3 +28,29 @@ it('mounts only the captions near the viewport of a long feed and still follows 
   expect(mounted(el)).to.equal(4);
   expect(el.shadowRoot!.querySelectorAll('.virtual-spacer').length).to.equal(0);
 });
+
+// Below the virtual threshold, above it, and across it.
+for (const [max, start] of [[100, 150], [500, 600], [500, 199]] as const) {
+  it(`holds the row being read while entries arrive (${start} entries, at most ${max} shown)`, async () => {
+    const all = entries(start + 6).map((entry, i) => ({ ...entry, text: `Line ${i} ${'wide '.repeat(i % 3 ? 1 : 30)}` }));
+    const el = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed style="display: block; inline-size: 320px; block-size: 300px"
+      .follow=${false} .maxRenderedEntries=${max} .entries=${all.slice(0, start)}></lr-transcript-feed>`);
+    const settle = async (): Promise<void> => { for (let i = 0; i < 4; i += 1) await nextFrame(); };
+    await settle();
+    base(el).scrollTop = 1500;
+    await settle();
+    const edge = base(el).getBoundingClientRect().top;
+    const rows = (): HTMLElement[] => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="log"] [part~="entry"]')];
+    const label = (row: HTMLElement): string => /Line \d+ /.exec(row.textContent!)![0];
+    const reading = rows().find(row => row.getBoundingClientRect().bottom > edge + 1)!;
+    const [name, top] = [label(reading), reading.getBoundingClientRect().top];
+    for (let count = start + 1; count <= start + 6; count += 1) {
+      el.entries = all.slice(0, count);
+      await settle();
+      const row = rows().find(candidate => label(candidate) === name);
+      expect(row === undefined, `${name} is mounted`).to.equal(false);
+      expect(row!.getBoundingClientRect().top, `${name} after ${count} entries`).to.be.closeTo(top, 4);
+    }
+    expect(el.follow).to.equal(false);
+  });
+}

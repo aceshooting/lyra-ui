@@ -83,8 +83,8 @@ passive and cannot be activated.
 
 The three shared text-viewer events bubble and compose and are non-cancelable.
 
-**CSS parts:** `base`, `headers`, `from-label`, `from`, `to-label`, `to` (ends with a localized `+N`
-when recipients exceed the 10,000-position ceiling), `subject-label`, `subject`,
+**CSS parts:** `base`, `headers`, `from-label`, `from`, `to-label`, `to` (the To and Cc addresses;
+ends with a localized `+N` when recipients exceed the 10,000-position ceiling), `subject-label`, `subject`,
 `date-label`, `date`, `body`, `body-html`, `body-text`, `attachments`, `attachments-label`,
 `attachment-list`, `attachment-item`, `attachment-button` (an attachment's open button, inside its
 `attachment-item`), `attachment-name` (an attachment's filename, inside `attachment-button`),

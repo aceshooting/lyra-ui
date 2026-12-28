@@ -135,3 +135,22 @@ it('keeps focus on the same event when events with one title change places', asy
     expect(selected, `${view}, id: ${id}`).to.deep.equal([0]);
   }
 });
+
+it('opens the nearest allowed year from a year view outside the range', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view="year" view-date="2026-05-01" min="2029-03-10" max="2031-06-20"></lr-calendar>`);
+  const button = (name: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(`[part~="${name}-button"]`)!;
+  const years: number[] = [];
+  el.addEventListener('lr-year-change', event => years.push(event.detail.year));
+  for (const [viewDate, name, disabled, year] of [
+    ['2026-05-01', 'next', [true, false], 2029],
+    ['2034-05-01', 'previous', [false, true], 2031],
+    ['2028-05-01', 'next', [true, false], 2029],
+  ] as const) {
+    el.viewDate = viewDate;
+    await el.updateComplete;
+    expect([button('previous').disabled, button('next').disabled], viewDate).to.deep.equal(disabled);
+    button(name).click();
+    await el.updateComplete;
+    expect([el.viewDate, years.pop()]).to.deep.equal([`${year}-05-01`, year]);
+  }
+});

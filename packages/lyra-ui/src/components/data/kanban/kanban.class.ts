@@ -259,6 +259,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   private cellScroll = new Map<string, { top: number; height: number }>();
   private cellHeights = new Map<string, number>();
   private observedCells = new Set<HTMLElement>();
+  /** Lists that started to scroll in this update; they can stand elsewhere than their stored position. */
+  private startedCells = new Set<HTMLElement>();
   private observedStrideCard?: HTMLElement;
   private cellResizeObserver?: ResizeObserver;
   private readonly cellResizeFrame = new OwnedFrame(this);
@@ -333,6 +335,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     }
     const model = this.model;
     const dataChanged = changed.has('cards') || changed.has('columns') || changed.has('lanes');
+    if (changed.has('columns') || changed.has('lanes')) {
+      // Scroll events arrive late, and a list that moves in the document loses its position.
+      for (const list of this.observedCells) this.storeScroll(list);
+    }
     this.reconcileGrab();
     const focused = this.focusedCardId();
     if (this.activeId !== null && !model.placements.has(this.activeId)) {
@@ -348,11 +354,16 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const placed = changed.has('columns') || changed.has('lanes');
     for (const list of this.observedCells) {
-      if (list.isConnected && list.classList.contains('windowed')) continue;
+      if (list.isConnected && list.classList.contains('windowed')) {
+        if (placed || this.startedCells.has(list)) this.restoreScroll(list);
+        continue;
+      }
       this.cellResizeObserver?.unobserve(list);
       this.observedCells.delete(list);
     }
+    this.startedCells.clear();
     if (this.stride === 0 && !this.observedStrideCard && this.renderedWindows.size > 0) {
       this.observeFirstStrideCard();
     }
@@ -928,6 +939,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     if (!observer) return;
     if (!this.observedCells.has(list)) {
       this.observedCells.add(list);
+      this.startedCells.add(list);
       observer.observe(list);
     }
     if (this.stride === 0 && !this.observedStrideCard) {
@@ -939,12 +951,26 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     }
   }
 
-  private onCellScroll = (event: Event): void => {
-    const list = event.currentTarget as HTMLElement;
-    // Only a cell's card list, which always carries its cell key, binds this listener.
+  /** Records where a cell's card list, which always carries its cell key, stands. */
+  private storeScroll(list: HTMLElement): string {
     const key = list.dataset['key']!;
-    const height = this.cellHeights.get(key) ?? list.clientHeight;
-    this.cellScroll.set(key, { top: list.scrollTop, height });
+    this.cellScroll.set(key, { top: list.scrollTop, height: this.cellHeights.get(key) ?? list.clientHeight });
+    return key;
+  }
+
+  /** Scrolls a moved, new or regrown list to the position its cards were rendered for. */
+  private restoreScroll(list: HTMLElement): void {
+    const top = this.cellScroll.get(list.dataset['key']!)?.top;
+    if (!top || Math.abs(list.scrollTop - top) < 1) return;
+    list.scrollTop = top;
+    if (Math.abs(list.scrollTop - top) < 1) return;
+    // The list became too short for it.
+    this.storeScroll(list);
+    this.cellResizeFrame.schedule(() => this.requestUpdate());
+  }
+
+  private onCellScroll = (event: Event): void => {
+    const key = this.storeScroll(event.currentTarget as HTMLElement);
     // Re-render only when the scroll moves the rendered slice.
     const cards = this.shownCells.get(key) ?? [];
     const next = this.viewportWindow(key, cards.length);
@@ -1080,7 +1106,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       @pointerdown=${this.onPointerDown}>
       <span id="help" class="sr-only">${this.localize('kanbanKeyboardHelp')}</span>
       <div part="board" style=${styleMap({ '--_lr-kanban-lanes': String(model.lanes.length) })}>
-        ${model.columns.map((column, c) => {
+        ${repeat(model.columns, (column) => column.id, (column, c) => {
           const count = columnCount(model, column.id);
           const over = column.limit !== null && count > column.limit;
           const headerId = `column-${c}`;
@@ -1096,7 +1122,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
                 })}</span>
               ${over ? html`<span part="limit-status">${this.localize('kanbanOverLimit')}</span>` : nothing}
             </div>
-            ${model.lanes.map((lane, l) => this.renderCell(column.id, lane.id, lane.label, {
+            ${repeat(model.lanes, (lane) => lane.id, (lane, l) => this.renderCell(column.id, lane.id, lane.label, {
               column: `${headerId}-label`,
               lane: `lane-${c}-${l}`,
             }, tabStop))}
