@@ -75,7 +75,7 @@ describe('lr-document-preview remediation', () => {
 
   it('shows an error state and emits one render error when the image fails to load', async () => {
     const el = await fixture<LyraDocumentPreview>(html`
-      <lr-document-preview mime-type="image/png" src="https://example.invalid/missing.png"></lr-document-preview>
+      <lr-document-preview mime-type="image/png" src="data:image/png;base64,AAAA"></lr-document-preview>
     `);
     let errors = 0;
     el.addEventListener('lr-render-error', () => (errors += 1));
@@ -87,10 +87,10 @@ describe('lr-document-preview remediation', () => {
 
   it('tries a new image src after a failure', async () => {
     const el = await fixture<LyraDocumentPreview>(html`
-      <lr-document-preview mime-type="image/png" src="https://example.invalid/missing.png"></lr-document-preview>
+      <lr-document-preview mime-type="image/png" src="data:image/png;base64,AAAA"></lr-document-preview>
     `);
     await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null);
-    el.src = 'https://example.invalid/other.png';
+    el.src = 'data:image/png;base64,BBBB';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('img') !== null).to.equal(true);
   });
