@@ -5,12 +5,12 @@ import { checkBudgets, deriveBudgets } from './measure-bundles.mjs';
 const report = (eagerJsBytes, esbuildVersion = '0.28.2') => ({
   nodeVersion: '22.0.0',
   esbuildVersion,
-  profiles: [{ name: 'shell', totals: { eagerJsBytes, eagerJsGzipBytes: 100, lazyCssBytes: 0 }, externalImports: [] }],
+  profiles: [{ name: 'shell', totals: { eagerJsBytes, eagerJsGzipBytes: 10_100, lazyCssBytes: 0 }, externalImports: [] }],
 });
 
-test('ceilings round each measurement up to the next 64 bytes and fail above it', () => {
+test('ceilings round up to the next 64 bytes, keep 32 bytes of reserve for compressed sizes and fail above it', () => {
   const budgets = deriveBudgets(report(1000));
-  assert.deepEqual(budgets.profiles.shell.ceilings, { eagerJsBytes: 1024, eagerJsGzipBytes: 128, lazyCssBytes: 0 });
+  assert.deepEqual(budgets.profiles.shell.ceilings, { eagerJsBytes: 1024, eagerJsGzipBytes: 10_176, lazyCssBytes: 0 });
   checkBudgets(report(1024), budgets);
   assert.throws(() => checkBudgets(report(1025), budgets), /^Error: Bundle budget exceeded: shell\/eagerJsBytes/u);
 });

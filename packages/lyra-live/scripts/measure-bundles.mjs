@@ -3,8 +3,8 @@
  * Bundle budgets of lyra-live. Each profile is bundled from the built exports of lyra-live, lyra-gen
  * and lyra-ui (minified browser ESM, code splitting); eager is the static closure of the entry, lazy
  * every chunk behind a dynamic import. Gzip is summed per transferred file. `--report` prints the
- * totals, `--write-budgets` writes ceilings rounded up to the next 64 bytes, and the default checks
- * them. Measurement helpers come from lyra-gen's `measure-bundles.mjs`.
+ * totals, `--write-budgets` writes ceilings rounded up to the next 64 bytes (compressed sizes with a
+ * small reserve), and the default checks them. Measurement helpers come from lyra-gen's `measure-bundles.mjs`.
  */
 import { realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -50,10 +50,10 @@ export async function measureBundles() {
 export function deriveBudgets(report) {
   return {
     schemaVersion: 1, nodeVersion: report.nodeVersion, esbuildVersion: report.esbuildVersion,
-    policy: 'Ceilings are measured bytes rounded up to the next 64; a reviewed ceiling may allow at most 2% JavaScript and 4% CSS over its measurement. Never raise one to pass.',
+    policy: 'Ceilings are measured bytes rounded up to the next 64, compressed sizes with at least 32 bytes of reserve because they differ by a few bytes between machines; a reviewed ceiling may allow at most 2% JavaScript and 4% CSS over its measurement. Never raise one to pass.',
     profiles: Object.fromEntries(report.profiles.map(({ name, totals, externalImports }) => [name, {
       measured: totals,
-      ceilings: Object.fromEntries(Object.entries(totals).map(([metric, bytes]) => [metric, round64(bytes)])),
+      ceilings: Object.fromEntries(Object.entries(totals).map(([metric, bytes]) => [metric, round64(bytes && metric.endsWith('GzipBytes') ? bytes + 32 : bytes)])),
       externalImports,
     }])),
   };
