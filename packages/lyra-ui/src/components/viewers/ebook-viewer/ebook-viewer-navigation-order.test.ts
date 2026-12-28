@@ -268,6 +268,46 @@ describe('lr-ebook-viewer: the newest request decides the place', () => {
     }
   }
 
+  it('late relocations of a dismissed match and of the way back do not end the search that replaced it', async () => {
+    const held = await prepare('a search step');
+    held.hold(true);
+    void held.el.searchNext();
+    await waitUntil(() => held.waits.length === 1, 'the next match opens');
+    void held.el.search('quoted');
+    await waitUntil(() => held.waits.length === 3, 'the way back and the scan run');
+    const scan = held.waits.findIndex(({ kind }) => kind === 'scan');
+    const [pending] = held.waits.splice(scan, 1);
+    for (const wait of held.waits.splice(0)) wait.resolve();
+    await twoFrames();
+    for (const chapter of [3, 1]) held.fake.relocate({ start: { cfi: cfi(chapter), href: `ch${chapter}.xhtml` } });
+    held.waits.push(pending!);
+    await finish(held, cfi(4), 'the replacement is shown');
+  });
+
+  it('reports a failed way back from a match that an empty search dismissed', async () => {
+    const held = await prepare('a search step');
+    held.hold(true);
+    void held.el.searchNext();
+    await waitUntil(() => held.waits.length === 1, 'the next match opens');
+    void held.el.search('');
+    await waitUntil(() => held.waits.length === 2, 'the way back runs');
+    held.waits.shift()!.resolve();
+    await twoFrames();
+    held.waits.shift()!.reject();
+    await twoFrames();
+    expect(held.errors).to.deep.equal(['render']);
+  });
+
+  it('leaves a match that still opens when a repeat of its search finds nothing', async () => {
+    const held = await prepare('a search step');
+    held.hold(true);
+    void held.el.searchNext();
+    await waitUntil(() => held.waits.length === 1, 'the next match opens');
+    for (const item of held.fake.book.spine.spineItems) item.load = () => Promise.reject(new Error('unreadable chapter'));
+    expect(await held.el.search('needle')).to.equal(0);
+    await finish(held, cfi(1), 'the repeat found nothing');
+  });
+
   it('the newest request still reports its own failure', async () => {
     const held = await prepare();
     held.hold(true);
