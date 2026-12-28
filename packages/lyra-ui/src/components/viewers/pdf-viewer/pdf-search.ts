@@ -141,6 +141,7 @@ export class PdfSearch {
     const workBudget: TextQuoteWorkBudget = {
       remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits,
     };
+    const current = (): boolean => this.#isCurrentAnchor(operation, doc, request);
     for (const pageNumber of order) {
       if (
         inspectedPages++ >= MAX_SEARCH_PAGES
@@ -169,7 +170,16 @@ export class PdfSearch {
         remainingNormalizationWork -= pageIndex.sourceWorkCodeUnits;
       }
       if (!this.#isCurrentAnchor(operation, doc, request)) return false;
-      if (pageIndex.index.resolve(anchor, workBudget)) {
+      let found = pageIndex.index.resolve(anchor, workBudget) !== null;
+      if (!found && this.pages.textPending(pageNumber)) {
+        // The quote can still arrive with the text of this page, which comes before the others. Half of
+        // the time is left for them, because the text of a page may never arrive.
+        await this.#waitWhile(() => this.pages.textPending(pageNumber), current, this.pages.jumpTimeout() / 2);
+        if (!current()) return false;
+        pageIndex = this.text.mountedIndex(pageNumber) ?? pageIndex;
+        found = pageIndex.index.resolve(anchor, workBudget) !== null;
+      }
+      if (found) {
         matchedPage = pageNumber;
         break;
       }
@@ -177,18 +187,31 @@ export class PdfSearch {
     }
     if (matchedPage == null || !request.claim()) return false;
 
-    if (this.host.page !== matchedPage) this.navigate(matchedPage);
+    const target = matchedPage;
+    if (this.host.page !== target) this.navigate(target);
     await this.host.updateComplete;
-    if (!this.#isCurrentAnchor(operation, doc, request) || !this.pages.canvases.has(matchedPage)) return false;
-    await this.pages.ready.get(matchedPage);
+    await this.#waitWhile(
+      () => !this.pages.canvases.has(target) || this.pages.textPending(target), current, this.pages.jumpTimeout(),
+    );
+    if (!current() || !this.pages.canvases.has(target)) return false;
     await this.pages.heightsSettled();
-    if (!this.#isCurrentAnchor(operation, doc, request)) return false;
+    if (!current()) return false;
 
-    const range = this.#resolveQuoteRangeOnPage(matchedPage, anchor);
+    const range = this.#resolveQuoteRangeOnPage(target, anchor);
     if (!range) return false;
     const rect = range.getClientRects()[0];
     if (rect) this.#centerAt(rect.top, rect.height / 2);
     return true;
+  }
+
+  /** Resolves once `pending` is false or the time is up, or when the jump is called off. */
+  async #waitWhile(pending: () => boolean, current: () => boolean, ms: number): Promise<void> {
+    const deadline = Date.now() + ms;
+    while (pending() && current() && Date.now() < deadline) {
+      const view = this.host.ownerDocument.defaultView;
+      if (!view) return;
+      await new Promise<void>((resolve) => { view.setTimeout(resolve, 20); });
+    }
   }
 
   #resolveQuoteRangeOnPage(pageNumber: number, anchor: { quote: string; prefix?: string; suffix?: string }): Range | null {

@@ -1,4 +1,5 @@
 import { assertTableDimensions, LyraResourceLimitError } from '../../../internal/resource-loader.js';
+import { clockTimeDate, isDateFormatCode, isTimeFormatCode } from './number-format-code.js';
 import { isZipWorkbook } from './xlsx-signature.js';
 
 /** @internal The ZIP entry facts the `fflate` filter callback reports before it inflates an entry. */
@@ -68,6 +69,9 @@ const BUILT_IN_DATE_FORMATS = new Set([
   14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51, 52,
   53, 54, 55, 56, 57, 58,
 ]);
+/** Those of them that display a time alone, in every language. */
+const BUILT_IN_TIME_FORMATS = new Set([18, 19, 20, 21, 32, 33, 45, 46, 47]);
+type DateStyle = 'date' | 'time' | false;
 const RELATIONSHIP_TYPE = /\/(officeDocument|worksheet|sharedStrings|styles)$/;
 
 function malformed(): Error {
@@ -100,24 +104,10 @@ export function parseCellReference(reference: string): { row: number; col: numbe
   return col < MAX_SPREADSHEET_COLUMN && row < MAX_SPREADSHEET_ROW ? { row, col } : null;
 }
 
-/**
- * Whether a number format code displays a date or time. Quoted literals, escaped and fill
- * characters, and bracketed colors, conditions and locales never count; elapsed-time brackets
- * (`[h]`, `[mm]`, `[ss]`) do.
- * @internal
- */
-export function isDateFormatCode(code: string): boolean {
-  const stripped = code
-    .replace(/\x22[^\x22]*\x22/g, '')
-    .replace(/[\\_*]./g, '')
-    .replace(/\[(?![hms]+\])[^\]]*\]/gi, '');
-  if (/^general$/i.test(stripped.trim())) return false;
-  return /[dmyhs]/i.test(stripped.replace(/general/gi, ''));
-}
-
-/** Whether the number format `id` (with its custom `code`, when the workbook defines one) shows a date. */
-function isDateNumberFormat(id: number, code: string | undefined): boolean {
-  return code !== undefined ? isDateFormatCode(code) : BUILT_IN_DATE_FORMATS.has(id);
+/** What the number format `id` (with its custom `code`, when the workbook defines one) shows of a date. */
+function dateNumberFormat(id: number, code: string | undefined): DateStyle {
+  if (code === undefined) return BUILT_IN_TIME_FORMATS.has(id) ? 'time' : BUILT_IN_DATE_FORMATS.has(id) && 'date';
+  return isTimeFormatCode(code) ? 'time' : isDateFormatCode(code) && 'date';
 }
 
 /**
@@ -312,8 +302,8 @@ function readSharedStrings(deps: XlsxNativeDeps, bytes: Uint8Array | undefined, 
   return strings;
 }
 
-/** Number format ids applied by each cell style (`cellXfs` index), and whether each shows a date. */
-function readDateStyles(deps: XlsxNativeDeps, bytes: Uint8Array | undefined): boolean[] {
+/** What each cell style (`cellXfs` index) shows of a date. */
+function readDateStyles(deps: XlsxNativeDeps, bytes: Uint8Array | undefined): DateStyle[] {
   if (!bytes) return [];
   const codes = new Map<number, string>();
   const styleFormats: number[] = [];
@@ -331,7 +321,7 @@ function readDateStyles(deps: XlsxNativeDeps, bytes: Uint8Array | undefined): bo
       if (name === 'cellXfs') inCellXfs = false;
     },
   });
-  return styleFormats.map((id) => Number.isInteger(id) && isDateNumberFormat(id, codes.get(id)));
+  return styleFormats.map((id) => Number.isInteger(id) && dateNumberFormat(id, codes.get(id)));
 }
 
 interface WorkbookSheetEntry {
@@ -371,7 +361,7 @@ function decimalIndex(value: string): number {
 
 interface SheetContext {
   sharedStrings: readonly string[];
-  dateStyles: readonly boolean[];
+  dateStyles: readonly DateStyle[];
   date1904: boolean;
 }
 
@@ -407,8 +397,9 @@ function cellValue(
       if (value === undefined || value.trim() === '') return undefined;
       const number = Number(value);
       if (!Number.isFinite(number)) return value;
-      if (context.dateStyles[style]) return excelSerialToDate(number, context.date1904) ?? number;
-      return number;
+      const shows = context.dateStyles[style];
+      const date = shows ? excelSerialToDate(number, context.date1904) : null;
+      return (date && shows === 'time' ? clockTimeDate(date) : date) ?? number;
     }
   }
 }

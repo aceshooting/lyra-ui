@@ -3,7 +3,9 @@ import { nextFrame } from '../../../../test/frames.js';
 import { deferred, fakeModule, stubFetch, zipWithDeclaredSize } from '../../../../test/pptx-viewer-fixtures.js';
 import '../../lr-pptx-viewer.js';
 import type { LyraPptxViewer } from '../../lr-pptx-viewer.js';
-import type { PptxTextSearchResult } from './pptx-loader.js';
+import { NavigationIntent } from '../../../internal/navigation-intent.js';
+import { PptxSlideDriver } from './pptx-slide-driver.js';
+import type { PptxTextSearchResult, PptxViewerAdapter } from './pptx-loader.js';
 
 const START = 5;
 const match = (slideIndex: number, text: string): PptxTextSearchResult =>
@@ -401,6 +403,127 @@ describe('lr-pptx-viewer: the newest request decides the slide', () => {
     held.hold(true);
     await settle(held);
     expectSlide(held, 6, 'the reader scrolls back');
+  });
+
+  const callOffs: Record<string, (held: Held) => unknown> = {
+    'clearing it': ({ el }) => el.clearSearch(),
+    'a search without a match': ({ el }) => el.search('absent'),
+    'an empty search': ({ el }) => el.search(' '),
+  };
+  for (const [name, callOff] of Object.entries(callOffs)) {
+    it(`a search that is still opening its slide leaves the reader there after ${name}`, async () => {
+      for (const end of [done, (call: Call) => call?.reject()]) {
+        const held = await heldDeck();
+        held.deck.viewer.searchText = (query) => query === 'needle' ? [match(4, 'needle')] : [];
+        held.hold(true);
+        void held.el.search('needle');
+        const [call] = held.calls.splice(0);
+        void callOff(held);
+        end(call);
+        await nextFrame();
+        void callOff(held); // once more, while the viewer goes back
+        await settle(held);
+        expectSlide(held, START, name);
+      }
+      const held = await heldDeck();
+      held.deck.viewer.searchText = (query) => query === 'needle' ? [match(4, 'needle')] : [];
+      held.hold(true);
+      void held.el.search('needle');
+      void held.el.scrollToAnchor({ kind: 'page', page: 9 });
+      void callOff(held);
+      await nextFrame();
+      await settle(held);
+      expectSlide(held, 8, 'a jump requested in between');
+    });
+  }
+
+  for (const [name, next] of [
+    ['another search', (el: LyraPptxViewer) => el.search('quote')],
+    ['a search step', (el: LyraPptxViewer) => el.searchNext()],
+  ] as const) {
+    it(`clearing ${name} does not go back to the match of the search before it`, async () => {
+      const held = await heldDeck();
+      held.hold(true);
+      void held.el.search('needle');
+      const [first] = held.calls.splice(0);
+      void next(held.el);
+      const [second] = held.calls.splice(0);
+      done(first);
+      await nextFrame();
+      held.el.clearSearch();
+      done(second);
+      await nextFrame();
+      await settle(held);
+      expectSlide(held, START, name);
+    });
+  }
+
+  it('reports no slide of a presentation that a state listener has replaced', async () => {
+    const { el } = await heldDeck();
+    const slides: number[] = [];
+    el.addEventListener('lr-slide-change', (event) => slides.push(event.detail.index));
+    el.addEventListener('lr-page-viewer-state-change', () => { el.data = zipWithDeclaredSize(1); }, { once: true });
+    void el.goToSlide(2);
+    await el.updateComplete;
+    expect(slides).to.not.include(2);
+  });
+
+  it('names the slide that is shown when a state listener chooses another one', async () => {
+    for (const [choose, expected] of [
+      [(el: LyraPptxViewer) => { el.page = 3; }, ['page 2', 'slide 2', 'page 3', 'slide 3']],
+      [(el: LyraPptxViewer) => { void el.goToSlide(2); }, ['slide 3']],
+    ] as const) {
+      const held = await heldDeck();
+      const { el } = held;
+      const events: string[] = [];
+      el.addEventListener('lr-page-change', (event) => events.push(`page ${event.detail.page}`));
+      el.addEventListener('lr-slide-change', (event) => events.push(`slide ${event.detail.index + 1}`));
+      el.addEventListener('lr-page-viewer-state-change', () => choose(el), { once: true });
+      el.page = 2;
+      await el.updateComplete;
+      await settle(held);
+      expectSlide(held, 2, expected.join());
+      expect(events.filter((name) => expected.length > 1 || name.startsWith('slide'))).to.deep.equal(expected);
+    }
+  });
+
+  it('a late answer of a released renderer changes nothing', async () => {
+    const gates = [deferred<void>(), deferred<void>()];
+    const viewer = { currentSlideIndex: 0, goToSlide: () => gates[0]!.promise } as unknown as PptxViewerAdapter;
+    const navigation = new NavigationIntent<PptxViewerAdapter>(() => viewer);
+    for (const end of ['resolve', 'reject'] as const) {
+      const failures: unknown[] = [];
+      const driver = new PptxSlideDriver(() => true, () => ({}));
+      const moved = driver.drive(viewer, navigation.begin(), 1, (error) => failures.push(error));
+      driver.release();
+      expect(driver.pendingIndex(viewer)).to.equal(undefined);
+      gates.shift()![end](undefined);
+      expect(await moved).to.equal(false);
+      expect(failures).to.deep.equal([]);
+    }
+  });
+
+  it('a late answer of a released renderer does not wait for the next one', async () => {
+    const renderer = () => {
+      const gates: ReturnType<typeof deferred<void>>[] = [];
+      const viewer = { currentSlideIndex: 0, goToSlide: () => { gates.push(deferred<void>()); return gates.at(-1)!.promise; } };
+      return { gates, viewer: viewer as unknown as PptxViewerAdapter };
+    };
+    const [old, next] = [renderer(), renderer()];
+    const navigation = new NavigationIntent<PptxViewerAdapter>(() => next.viewer);
+    const driver = new PptxSlideDriver(() => true, () => ({}));
+    const drive = (viewer: PptxViewerAdapter, index: number) => driver.drive(viewer, navigation.begin(), index, () => {});
+    const moved = drive(old.viewer, 1);
+    driver.release();
+    void drive(next.viewer, 2);
+    void drive(next.viewer, 3);
+    next.gates[1]!.resolve();
+    await nextFrame();
+    next.gates[0]!.resolve();
+    await nextFrame();
+    expect(next.gates.length, 'the next renderer is sent back to its slide').to.equal(3);
+    old.gates[0]!.resolve();
+    expect(await Promise.race([moved, nextFrame().then(() => 'waits')])).to.equal(false);
   });
 
   it('the newest request still reports its own failure', async () => {

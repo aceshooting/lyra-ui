@@ -5,12 +5,12 @@ import {
   columnIndexFromLetters,
   columnLettersFromIndex,
   excelSerialToDate,
-  isDateFormatCode,
   parseCellReference,
   readXlsxWorkbook,
   resolvePartTarget,
   unescapeOoxmlText,
 } from './xlsx-native-reader.js';
+import { isDateFormatCode } from './number-format-code.js';
 import { buildWorkbook, inlineRow, NATIVE_XLSX_DEPS } from './fixtures/native-xlsx-fixture.js';
 
 const column = fc.integer({ min: 0, max: 16_383 });

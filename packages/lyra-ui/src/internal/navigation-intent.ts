@@ -36,13 +36,15 @@ export class NavigationIntent<D extends object> {
     this.takeIn();
     const rank = ++this.#started;
     // A request made before anything is loaded belongs to the first document that arrives.
-    let document = this.document();
+    // Weakly, because a viewer keeps its latest request after the document is replaced.
+    const shownNow = this.document();
+    let document = shownNow && new WeakRef(shownNow);
     let withdrawn = false;
     if (retire) this.#waiting = { rank, retire };
     const owned = (): boolean => {
       const shown = this.document();
-      document ??= shown;
-      return document !== undefined && shown === document;
+      document ??= shown && new WeakRef(shown);
+      return shown !== undefined && document?.deref() === shown;
     };
     const started = (): number => this.#started;
     const current = (): boolean => {

@@ -122,6 +122,8 @@ function createDirectPages(
     canvases: new Map(),
     layers,
     ready: new Map(),
+    textPending: () => false,
+    jumpTimeout: () => 0,
     heightsSettled: async () => {},
     get loadState() { return active ?? { kind: 'idle' }; },
     currentDocument: currentDocumentOverride ?? (() => active),

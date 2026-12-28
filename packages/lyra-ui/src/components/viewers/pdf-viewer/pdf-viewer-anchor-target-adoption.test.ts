@@ -228,6 +228,89 @@ describe("anchor-target adoption", () => {
     } finally { restore(); }
   });
 
+  /** A viewer that shows `texts`, with the text or the whole of page 2 held back until `gate` opens. */
+  async function heldSecondPage(texts: string[], held: 'text' | 'page', times = {}) {
+    const doc = fakeDocumentWithText(texts);
+    const gate = deferred<void>();
+    const { getPage } = doc;
+    let gated = true;
+    doc.getPage = async (pageNumber) => {
+      const page = await getPage(pageNumber);
+      if (pageNumber !== 2 || !gated) return page;
+      if (held === 'page') await gate.promise;
+      return { ...page, streamTextContent: () => new ReadableStream({
+        async start(controller) {
+          await gate.promise;
+          controller.enqueue({ items: [{ str: texts[1], hasEOL: false }], styles: {}, lang: 'en' });
+          controller.close();
+        },
+      }) };
+    };
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
+    installFakeLoader(el, doc);
+    Object.assign(el, times);
+    const restore = stubFetch();
+    try {
+      el.src = 'https://example.test/late-text.pdf';
+      await waitFor(el, '[part="toolbar"]');
+      const layers = () => [...listShadowRoot(el).querySelectorAll('[part="text-layer"]')];
+      await waitUntil(() => layers().length >= 2 && layers()[0]!.textContent!.trim(), 'the first page is ready');
+    } finally { restore(); }
+    return { el, doc, gate, letNewRendersThrough: () => { gated = false; } };
+  }
+  const repeated = { kind: 'text-quote', quote: 'Repeated citation.', page: 2 } as const;
+
+  for (const [held, never] of [['text', false], ['page', false], ['text', true]] as const) {
+    it(`${never ? 'looks further when' : 'waits while'} the ${held} of the hinted page ${never ? 'never arrives' : 'is on its way'}`, async () => {
+      const { el, gate } = await heldSecondPage(['Repeated citation.', 'Repeated citation.'], held,
+        never ? { anchorTimeoutMs: 60, anchorRetryIntervalMs: 5 } : {});
+      const jump = el.scrollToAnchor(repeated);
+      await twoFrames();
+      await twoFrames();
+      if (!never) gate.resolve();
+      expect(await jump).to.equal(true);
+      expect(el.page).to.equal(never ? 1 : 2);
+      gate.resolve();
+    });
+  }
+
+  it('reaches a far page that is slow to render after the hinted page never gave its text', async () => {
+    const texts = Array.from({ length: 30 }, (_, index) => index === 29 ? 'Repeated citation.' : 'Unrelated text.');
+    const { el, doc, gate } = await heldSecondPage(texts, 'text', { anchorTimeoutMs: 1600 });
+    const { getPage } = doc;
+    doc.getPage = async (pageNumber) => {
+      if (pageNumber === 30) await aTimeout(750);
+      return getPage(pageNumber);
+    };
+    Object.assign(el, { getPageText: async (page: number) => texts[page - 1]! });
+    expect(await el.scrollToAnchor(repeated)).to.equal(true);
+    expect(el.page).to.equal(30);
+    gate.resolve();
+  });
+
+  it('stays where it is when the anchor is cleared while the text of its page is on its way', async () => {
+    const { el, gate } = await heldSecondPage(['Unrelated text.', 'Repeated citation.'], 'text');
+    el.anchor = repeated;
+    await el.updateComplete;
+    await twoFrames();
+    el.anchor = null;
+    await el.updateComplete;
+    gate.resolve();
+    await waitUntil(() => listShadowRoot(el).querySelectorAll('[part="text-layer"]')[1]!.textContent!.includes('citation'), 'the text arrives');
+    await aTimeout(100);
+    expect(el.page).to.equal(1);
+  });
+
+  it('goes on as soon as a page rendered again has its text, also when the first render never ends', async () => {
+    const { el, letNewRendersThrough } = await heldSecondPage(['Unrelated text.', 'Repeated citation.'], 'page');
+    const jump = el.scrollToAnchor(repeated);
+    await twoFrames();
+    letNewRendersThrough();
+    el.zoom = 1.25;
+    expect(await Promise.race([jump, aTimeout(1500)])).to.equal(true);
+    expect(el.page).to.equal(2);
+  });
+
   it('resolves a quote spanning search marks and keeps the marks and complete selectable text', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
     installFakeLoader(el, fakeDocument(3));

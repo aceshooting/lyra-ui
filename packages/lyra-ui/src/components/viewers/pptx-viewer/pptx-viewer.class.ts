@@ -349,6 +349,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if (!this.isConnected) return 0;
     const request = this.navigation.begin();
     const generation = ++this.pptxSearchGeneration;
+    this.endSearchMove();
     const viewer = this.currentViewer();
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
     this.pptxSearchQuery = query;
@@ -424,6 +425,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   /** Clears the active search query, matches, and slide highlights, then emits a reset `lr-search-change`. */
   clearSearch(): void {
     this.pptxSearchGeneration++;
+    this.endSearchMove();
     this.pptxSearchQuery = '';
     this.pptxSearchMatches = [];
     this.pptxSearchMatchCountExact = true;
@@ -431,6 +433,13 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     this.disposeSearchHighlight();
     this.clearPeerSearchHighlights(this.viewer);
     this.emitPptxSearchChange();
+  }
+
+  /** Calls off the slide of the latest search if its move still runs. Only once: the way back is no search. */
+  private endSearchMove(): void {
+    const request = this.searchNavigation;
+    this.searchNavigation = undefined;
+    this.slides.stay(request);
   }
 
   /** Clears renderer highlights; a throwing peer is reported, never allowed to abort the search. */
@@ -495,6 +504,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   private pptxSearchMatchCountExact = true;
   private pptxSearchActiveIndex = -1;
   private pptxSearchGeneration = 0;
+  /** The request of the last search or step that asked for a slide. */
+  private searchNavigation?: NavigationRequest;
   private searchHighlight?: PptxSearchHighlightHandle;
   private readonly pageViewerState = new PageViewerSnapshotController();
 
@@ -1168,6 +1179,10 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       }
     }
     this.activeThumbnailRenders++;
+    // The unfinished preview of a superseded call is no content to go back to.
+    for (const child of [...container.childNodes]) {
+      if (this.unfinishedThumbnails.has(child)) child.remove();
+    }
     const previousChildren = [...container.childNodes];
     const previousChildSet = previousChildren.length > 0 ? new Set<ChildNode>(previousChildren) : null;
     const restorePreviousChildren = (): void => {
@@ -1185,6 +1200,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
         restorePreviousChildren();
         return false;
       }
+      const preview = [...container.childNodes].filter((child) => !previousChildSet?.has(child));
+      for (const child of preview) this.unfinishedThumbnails.add(child);
       const release = (): false => {
         try { handle!.dispose(); } catch { /* The retired preview must not block restoring the target. */ }
         restorePreviousChildren();
@@ -1209,6 +1226,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       for (const child of previousChildren) {
         if (child.parentNode === container) child.remove();
       }
+      for (const child of preview) this.unfinishedThumbnails.delete(child);
       return handle;
     } finally {
       this.activeThumbnailRenders--;
@@ -1218,6 +1236,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
 
   private thumbnailRequestGeneration = 0;
   private readonly thumbnailRequests = new WeakMap<HTMLElement, number>();
+  private readonly unfinishedThumbnails = new WeakSet<ChildNode>();
   private activeThumbnailRenders = 0;
   private readonly thumbnailQueue: Array<() => void> = [];
 
@@ -1242,21 +1261,27 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   private commitSlide(index: number): void {
     if (!this.isValidSlideIndex(index)) return;
     this.takeInAssignments(); // a page assigned in this task is still requested below
+    const viewer = this.viewer;
+    const page = index + 1;
+    const pageCount = this.slideCount;
+    // Each event can make a listener choose another slide or replace the presentation.
+    const shown = (): boolean => this.currentViewer() === viewer && this.currentSlideIndex === index;
     const changed = index !== this.currentSlideIndex;
     // A requested `page` already equals the target, so updated() sees no page change to announce.
-    const requested = changed && this.page === index + 1;
+    const requested = changed && this.page === page;
     this.currentSlideIndex = index;
-    this.setOwnPage(index + 1);
-    this.publishPageViewerSnapshot('ready', this.slideCount);
-    if (!changed) return;
-    if (requested && this.phase === 'mounted') this.emit('lr-page-change', { page: this.page, pageCount: this.slideCount });
-    this.emit('lr-slide-change', { index, count: this.slideCount });
-    if (!this.isConnected || !this.currentViewer() || this.page !== index + 1 || this.currentSlideIndex !== index) return;
+    this.setOwnPage(page);
+    this.publishPageViewerSnapshot('ready', pageCount);
+    if (!changed || !shown()) return;
+    if (requested && this.phase === 'mounted') this.emit('lr-page-change', { page, pageCount });
+    if (!shown()) return;
+    this.emit('lr-slide-change', { index, count: pageCount });
+    if (!this.isConnected || !this.currentViewer() || this.page !== page || !shown()) return;
     // The visible "Slide X of Y" text is not live; speak each accepted transition like pdf-viewer's page.
     const numberFormat = getNumberFormat(this.effectiveLocale);
     this.sourceHost.announcements.announce(this.localize('pptxViewerSlideOf', undefined, {
-      current: numberFormat.format(index + 1),
-      total: numberFormat.format(this.slideCount),
+      current: numberFormat.format(page),
+      total: numberFormat.format(pageCount),
     }));
   }
 
@@ -1279,6 +1304,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     const viewer = this.viewer;
     this.viewerUnsubscribe = undefined;
     this.viewer = undefined;
+    this.slides.release();
     this.appliedView = undefined;
     this.viewApplyingTo = undefined;
     this.viewRequested = false;
@@ -1367,6 +1393,8 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
       // The listener of the search event may have chosen another slide, which is newer than this search.
       if (!request.current) return;
       this.scrollInput = false;
+      this.endSearchMove();
+      this.searchNavigation = request;
       const newest = await this.slides.drive(viewer, request, match.slideIndex, report);
       this.commitRendererSlide(viewer);
       // A listener of the slide change may have chosen another slide.

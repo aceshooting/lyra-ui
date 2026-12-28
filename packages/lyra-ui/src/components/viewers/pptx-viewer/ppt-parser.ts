@@ -254,7 +254,7 @@ class PptReader {
       const current = texts[texts.length - 1];
       if (!current) continue;
       if (record.type === TEXT_CHARS || record.type === TEXT_BYTES) {
-        this.characters.spend(length);
+        this.characters.spend(record.type === TEXT_BYTES ? length : length >> 1);
         current.text = record.type === TEXT_BYTES
           ? byteText.decode(this.source.slice(record.start, length))
           : wideText.decode(this.source.slice(record.start, length - (length % 2)));

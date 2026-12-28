@@ -517,6 +517,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       canvases: this.pageCanvases,
       layers: this.textLayerContainers,
       ready: new Map(),
+      textPending: (page) => this.renderer.textPending(page),
+      jumpTimeout: () => this.anchorTimeoutMs,
       heightsSettled: () => this.renderer.heightsSettled(),
       get loadState() { return viewer.loadState; },
       currentDocument: this.#currentDocument.bind(this),
@@ -1134,12 +1136,23 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   override async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    this.finder.cancelAnchor();
+    this.#withdrawAnchor();
     this.#anchorRequest = this.#navigation.begin(() => {
-      this.finder.cancelAnchor();
+      this.#withdrawAnchor();
       this.yieldAnchor();
     });
     return super.scrollToAnchor(target);
+  }
+
+  protected override cancelPendingAnchor(): void {
+    this.#withdrawAnchor();
+    super.cancelPendingAnchor();
+  }
+
+  /** Ends the latest jump wherever it waits, so that it moves nothing any more. */
+  #withdrawAnchor(): void {
+    this.finder.cancelAnchor();
+    this.#anchorRequest?.withdraw();
   }
 
   protected override applyAnchor(anchor: LyraAnchor): Promise<boolean> {

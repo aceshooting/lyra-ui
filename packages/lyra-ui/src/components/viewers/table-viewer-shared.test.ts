@@ -265,9 +265,13 @@ describe('TableViewerController', () => {
     expect(events).to.have.lengthOf(1);
   });
 
-  it('does not reload for a change to a superseded input', async () => {
+  it('does not reload or clear the search for a change to a superseded input', async () => {
     const { table, scheduled, supersede } = await setup();
     supersede(['src']);
+    await table.runSearch('ada', true, scan);
+    table.willUpdate(new Map(), [], null, false);
+    table.willUpdate(new Map([['src', '']]), [], null, false);
+    expect([table.search.query, table.search.matches.length]).to.deep.equal(['ada', 2]);
     table.updated(new Map([['src', '']]), { kind: 'loaded' });
     expect(scheduled.filter(([, key]) => key === undefined).length).to.equal(0);
     table.updated(new Map([['rows', undefined]]), { kind: 'loaded' });

@@ -206,8 +206,8 @@ describe('the newest request decides the place in a viewer', () => {
         void el.scrollToAnchor(other);
       }, places.other));
       it('a search without a match keeps the jump before it', () => run(({ el }) => { void el.scrollToAnchor(jump); void el.search('nothing'); }, places.jump));
-      it('a search without a match ends the search before it', () => run(({ el }) => { void el.search('needle'); void el.search('nothing'); }, tag === 'lr-pptx-viewer' ? places.match : 'start'));
-      it('a cleared search', () => run(({ el }) => { void el.search('needle'); el.clearSearch(); }, tag === 'lr-pptx-viewer' ? places.match : 'start'));
+      it('a search without a match ends the search before it', () => run(({ el }) => { void el.search('needle'); void el.search('nothing'); }, 'start'));
+      it('a cleared search', () => run(({ el }) => { void el.search('needle'); el.clearSearch(); }, 'start'));
       it('a jump from a listener of a search', () => run(({ el }) => {
         el.addEventListener('lr-search-change', () => { void el.scrollToAnchor(jump); }, { once: true });
         void el.search('needle');

@@ -69,6 +69,26 @@ describe('lr-spreadsheet-viewer built-in .xlsx reader', () => {
     }
   });
 
+  for (const sheetJs of [false, true]) {
+    it(`shows midnight and the first day of a 1904 workbook apart ${sheetJs ? 'with' : 'without'} SheetJS`, async () => {
+      const sheet = XLSX.utils.aoa_to_sheet([['Time', 'Date'], [0, 0]]);
+      Object.assign(sheet['A2'], { z: 'h:mm' });
+      Object.assign(sheet['B2'], { z: 'm/d/yy' });
+      const book = { SheetNames: ['Epoch'], Sheets: { Epoch: sheet }, Workbook: { WBProps: { date1904: true } } };
+      const { el } = await viewer({ sheetJs, native: true });
+      const restore = serve(new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer));
+      try {
+        el.src = 'https://example.test/epoch.xlsx';
+        await waitUntil(() => dataRows(el).length === 1, 'rows');
+        const midnight = new Intl.DateTimeFormat('en', { timeZone: 'UTC', timeStyle: 'short' }).format(0);
+        expect(grid(el)).to.deep.equal([['Time', 'Date'], [midnight, 'Jan 1, 1904']]);
+        expect(await el.search('1904')).to.equal(1);
+      } finally {
+        restore();
+      }
+    });
+  }
+
   it('re-runs a search issued while the built-in reader is loading', async () => {
     const { el } = await viewer({ sheetJs: false, native: true });
     const seams = el as unknown as ReaderSeams;

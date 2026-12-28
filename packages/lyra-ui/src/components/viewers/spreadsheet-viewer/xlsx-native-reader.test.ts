@@ -75,6 +75,19 @@ describe('readXlsxWorkbook', () => {
     expect((system1904!.rows[0]![0] as Date).getTime()).to.equal(utc(1904, 0, 1));
   });
 
+  it('tells a clock time from a date on the first day of either date system', async () => {
+    const custom = ['h:mm', '[h]:mm:ss', '[$-409]h:mm\\ AM/PM;@', 'mm:ss', 'yyyy-mm-dd hh:mm', 'd/m', 'mmm h', 'mm', '[mm]'];
+    const styles = `<numFmts>${custom.map((code, index) => `<numFmt numFmtId="${164 + index}" formatCode="${code}"/>`).join('')}</numFmts>`
+      + `<cellXfs>${[20, 47, 14, 22, ...custom.map((_, index) => 164 + index)].map((id) => `<xf numFmtId="${id}"/>`).join('')}</cellXfs>`;
+    const times = [true, true, false, false, true, true, true, true, false, false, false, false, true];
+    const row = times.map((_, index) => `<c r="${String.fromCharCode(65 + index)}1" s="${index}"><v>0.5</v></c>`).join('');
+    for (const date1904 of [false, true]) {
+      const [sheet] = await read({ styles, workbookPr: `<workbookPr date1904="${Number(date1904)}"/>`, sheets: [{ name: 'Times', data: `<row r="1">${row}</row>` }] });
+      expect(sheet!.rows[0]!.map((value) => (value as Date).getTime())).to.deep.equal(times.map((time) =>
+        date1904 && !time ? utc(1904, 0, 1, 12) : utc(1899, 11, 31, 12)));
+    }
+  });
+
   it('matches SheetJS on a SheetJS-written shared-string workbook', async () => {
     const book = XLSX.utils.book_new();
     const rows = [['Region', 'Units', 'Active'], ['North', 12, true], ['South', 7.5, false], ['Ünïcode ✓', -3, true]];

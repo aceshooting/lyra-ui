@@ -171,6 +171,28 @@ describe('lr-pptx-viewer hardening', () => {
     }
   });
 
+  it('goes back to the content before both when overlapping thumbnail renders fail', async () => {
+    for (const lateContent of [false, true]) {
+      const fake = fakeViewer();
+      const settle: ((error: unknown) => void)[] = [];
+      fake.viewer.renderThumbnailToContainer = (_index, container) => {
+        const preview = document.createElement('div');
+        container.append(preview);
+        return { ready: new Promise<void>((_resolve, reject) => { settle.push(reject); }), dispose: () => preview.remove() };
+      };
+      const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+      await open(el, fake);
+      const container = await fixture<HTMLElement>(html`<div><span id="placeholder"></span></div>`);
+      const results = [el.renderPageThumbnailToContainer(1, container)];
+      // The application can change its own content between the calls.
+      if (lateContent) container.append(Object.assign(document.createElement('span'), { id: 'late' }));
+      results.push(el.renderPageThumbnailToContainer(2, container));
+      for (const reject of settle) reject(new Error('failed'));
+      expect(await Promise.all(results)).to.deep.equal([false, false]);
+      expect([...container.children].map(({ id }) => id)).to.deep.equal(lateContent ? ['placeholder', 'late'] : ['placeholder']);
+    }
+  });
+
   it('does not keep the base focusable after re-entering fullscreen from the base', async () => {
     const fake = fakeViewer();
     const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);

@@ -6,6 +6,8 @@ interface SlideTarget {
   readonly request: NavigationRequest;
   readonly fail: (error: unknown) => void;
   readonly index: number;
+  /** The slide to keep when this request is called off: the one that the target before it chose. */
+  readonly back: number;
   /** The slide shown when the renderer was last asked. */
   from: number;
   /** Slides still to pass in the animated scroll that goes on after the renderer has answered. */
@@ -19,7 +21,7 @@ interface SlideTarget {
 
 /** Moves the renderer. Requests can overlap and end in any order; the newest one decides the slide. */
 export class PptxSlideDriver {
-  #target?: SlideTarget;
+  #target?: SlideTarget | undefined;
   readonly #running = new Set<SlideTarget>();
 
   constructor(
@@ -61,12 +63,14 @@ export class PptxSlideDriver {
     fail: (error: unknown) => void,
   ): Promise<boolean> {
     if (!request.claim()) return false;
-    const target: SlideTarget = { viewer, request, index, fail, from: index, travel: 0, settled: false, disturbed: false };
+    const back = this.#target?.viewer === viewer ? this.#target.index : viewer.currentSlideIndex;
+    const target: SlideTarget = { viewer, request, index, back, fail, from: index, travel: 0, settled: false, disturbed: false };
     this.#target = target;
     await this.#go(target);
-    let newest: SlideTarget;
+    let newest: SlideTarget | undefined;
     do {
       newest = this.#target;
+      if (newest?.viewer !== viewer) return false; // another deck does not concern this request
       if (newest.repair || this.#needsRepair(newest)) await (newest.repair ??= this.#repair(newest));
     } while (newest !== this.#target);
     return this.#target === target && target.settled && request.current;
@@ -75,8 +79,21 @@ export class PptxSlideDriver {
   /** Keeps the slide that is shown now, for a jump or the reader's scrolling that needs no request. */
   hold(viewer: PptxViewerAdapter, request: NavigationRequest, index = viewer.currentSlideIndex): boolean {
     if (!request.claim()) return false;
-    this.#target = { viewer, request, index, fail: () => {}, from: index, travel: 0, settled: true, disturbed: false };
+    this.#target = { viewer, request, index, back: index, fail: () => {}, from: index, travel: 0, settled: true, disturbed: false };
     return true;
+  }
+
+  /** Keeps the slide from before `request` when that is called off while the renderer still moves for it. */
+  stay(request: NavigationRequest | undefined): void {
+    const target = this.#target;
+    if (!target || target.request !== request || !this.#running.has(target) || !this.isCurrent(target.viewer)) return;
+    this.hold(target.viewer, target.request, target.back);
+  }
+
+  /** Lets go of a replaced renderer. A request it still answers later finds nothing to do. */
+  release(): void {
+    this.#target = undefined;
+    this.#running.clear();
   }
 
   #needsRepair(target: SlideTarget): boolean {
@@ -108,8 +125,8 @@ export class PptxSlideDriver {
       if (this.#target === target && target.request.current && this.isCurrent(target.viewer)) target.fail(error);
     } finally {
       this.#running.delete(target);
-      const newest = this.#target!;
-      if (newest !== target && newest.viewer === target.viewer) newest.disturbed = true;
+      const newest = this.#target;
+      if (newest && newest !== target && newest.viewer === target.viewer) newest.disturbed = true;
     }
   }
 }

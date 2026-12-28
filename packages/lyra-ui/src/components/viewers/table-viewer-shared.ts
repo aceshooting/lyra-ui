@@ -4,6 +4,7 @@ import { revealInOwnScroller } from '../../internal/reveal-row.js';
 import { bdi } from '../../internal/bidi.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
 import type { LyraTabularSource, LyraWorkbookSource, LyraTabularColumn, LyraSourceCell, LyraTabularHit, LyraWorkbookHit, LyraSourceSearchResult } from '../../data-sources.js';
+import { sourceFailure } from '../../internal/source-page-controller.js';
 import { SourceRequestController, sourceCount, sourceRevision, type SourceRequestLease } from '../../internal/source-request-controller.js';
 import { LyraResourceLimitError, isResourceLimitError } from '../../internal/resource-loader.js';
 import type { LyraVirtualList, LyraVirtualListRange } from '../layout/virtual-list/virtual-list.class.js';
@@ -153,8 +154,8 @@ export interface TableViewerHooks<M> {
   teardown(): void;
   pageScroll?(): boolean;
   /** Input property names a higher-precedence input currently supersedes (for example `src` while
-   *  owned rows are set); a change to one of them still resets search but does not reload, so the
-   *  displayed document is neither re-admitted nor re-announced with another `lr-load`. */
+   *  owned rows are set). A change to one of them changes nothing: search, columns and the
+   *  displayed document stay, without another `lr-load`. */
   supersededInputs?(): readonly string[];
 }
 
@@ -198,6 +199,8 @@ export class TableViewerController<M extends { row: number; col: number }> {
   private geometryAllocation?: number;
   private pageOffset = 0;
   private forcedPageOffset?: number;
+  /** The column window made since the last update, whose scrollport has not been read yet. */
+  private newWindow?: { readonly key: unknown } | undefined;
   private readonly flushPageScroll = (): void => {
     this.pageScrollFrame = undefined;
     if (!this.hooks.pageScroll?.()) return;
@@ -367,7 +370,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     if (changed.has('fetchState')) { this.invalidateGeometry(); this.scroll.cancel(); this.renderers.clear(); this.windows.clear(); this.rowHighlights.clear(); }
     if (state && changed.has('fetchState')) this.retireSearchContent(state);
     // A data source takes search over from the legacy inputs: their query and corpus retire too.
-    if (changed.has('src') || changed.has('rows') || changed.has('table') || changed.has('workbook') || changed.has('dataSource')) {
+    if (this.contentChanged(changed)) {
       this.invalidateGeometry();
       this.searchCorpus = undefined;
       this.renderers.clear();
@@ -404,10 +407,11 @@ export class TableViewerController<M extends { row: number; col: number }> {
       state.kind,
       state.message?.() ?? this.hooks.localize('loadingDocument'),
     );
-    const sourceChanged = ['dataSource', 'src', 'rows', 'table', 'workbook'].some(key => this.reloads(changed, key));
+    const sourceChanged = this.contentChanged(changed);
     if (sourceChanged || ['maxRows', 'maxColumns', 'maxBytes'].some(key => changed.has(key))) {
       this.hooks.schedule(() => { void this.hooks.load(!sourceChanged); });
     }
+    if (this.newWindow) this.hooks.schedule(() => this.placeNewWindow(), 'columns');
     if (this.pendingResetEvent) {
       this.pendingResetEvent = false;
       this.search.emit();
@@ -439,6 +443,11 @@ export class TableViewerController<M extends { row: number; col: number }> {
       // An `lr-load` listener may have searched or cleared the new content already.
       if (revision === this.search.revision) void this.hooks.research(this.search.query);
     }, 'search');
+  }
+
+  /** Whether other content is shown now; an input that another one supersedes changes nothing. */
+  private contentChanged(changed: PropertyValues): boolean {
+    return ['dataSource', 'src', 'rows', 'table', 'workbook'].some(key => this.reloads(changed, key));
   }
 
   private reloads(changed: PropertyValues, key: string): boolean {
@@ -539,6 +548,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     let window = this.windows.get(key);
     const offset = this.hooks.pageScroll?.() ? this.forcedPageOffset ?? this.pageOffset : window?.offset ?? 0;
     const { start, end } = columnRange(count, limit, offset, allocation, width);
+    if (!window) this.newWindow = { key };
     if (!window || window.count !== count || window.width !== width || window.limit !== limit || window.start !== start || window.end !== end) {
       window = { start, end, count, width, limit, offset, columns: Array.from({ length: end - start }, (_, index) => start + index), style: count > 0
         ? { 'grid-template-columns': `repeat(${count},minmax(var(--lr-size-8rem),1fr))`, 'min-inline-size': `calc(${count} * var(--lr-size-8rem))` }
@@ -547,6 +557,19 @@ export class TableViewerController<M extends { row: number; col: number }> {
       this.windows.set(key, window);
     }
     return window;
+  }
+
+  /** For a table that is about to render in another scrollport. */
+  forgetColumns(key: unknown): void { this.windows.delete(key); }
+
+  /** A window starts at the first column, but new content can be shown in a scrollport that stays scrolled. */
+  private placeNewWindow(): void {
+    const key = this.newWindow?.key;
+    this.newWindow = undefined;
+    if (this.hooks.pageScroll?.()) return;
+    const root = this.host.shadowRoot;
+    const scroller = root?.querySelector<HTMLElement>('[part="sheet"]') ?? root?.querySelector<HTMLElement>('[part="body"]');
+    if (scroller) this.scrollColumns(key, scroller);
   }
 
   scrollColumns(key: unknown, target: HTMLElement): void {
@@ -713,7 +736,7 @@ interface TabularSourceHooks {
   pageScroll?(): boolean;
   scrollContainer?(): HTMLElement | null;
 }
-type SourceTableChrome = Pick<TableViewerController<{ row: number; col: number }>, 'announcements' | 'columnWindow' | 'scrollColumns' | 'showColumn' | 'highlightsForRow' | 'renderCell' | 'rowRenderer' | 'revealCell' | 'invalidateGeometry' | 'rowHeight'>;
+type SourceTableChrome = Pick<TableViewerController<{ row: number; col: number }>, 'announcements' | 'columnWindow' | 'forgetColumns' | 'scrollColumns' | 'showColumn' | 'highlightsForRow' | 'renderCell' | 'rowRenderer' | 'revealCell' | 'invalidateGeometry' | 'rowHeight'>;
 
 /** @internal */
 export function formatTabularSourceCell(value: LyraSourceCell, locale: string): string {
@@ -823,7 +846,7 @@ export class TableViewerSourceController implements ReactiveController {
       if (source === this.bound && revision === this.revision && (locale !== this.locale || limit !== this.limit)) this.authority.refresh();
       const epoch = this.epoch;
       this.bound = source; this.revision = revision; this.locale = locale; this.limit = limit;
-      this.dirty = false; this.failure = undefined; this.sheetIndex = 0; this.firstRow = 0; this.revealWindow = undefined; this.activeRow = '';
+      this.dirty = false; this.failure = undefined; this.firstRow = 0; this.revealWindow = undefined; this.activeRow = '';
       if (this.searchState.dirty) this.searchState.clear();
       if (source === undefined) {
         if (this.theme) { this.theme.hostDisconnected(); this.host.removeController(this.theme); this.theme = undefined; }
@@ -849,6 +872,8 @@ export class TableViewerSourceController implements ReactiveController {
         }
       } else sheets = [{ key: '', name: '', data: source as LyraTabularSource }];
       if (!this.current(epoch)) return;
+      // The tabs bring a panel with its own scrollport, and take it away again.
+      if ((sheets.length > 1) !== (this.sheets.length > 1)) this.chrome.forgetColumns(this);
       this.sheets = Object.freeze(sheets);
       this.selectSheet(0);
     } catch (error) {
@@ -863,6 +888,7 @@ export class TableViewerSourceController implements ReactiveController {
   }
   private current(epoch: number): boolean { return epoch === this.epoch && this.hooks.source() === this.bound && this.host.isConnected; }
   private fail(error: unknown): void {
+    error = sourceFailure(error);
     if (this.failure === error) return;
     this.failure = error;
     if (this.host.hasUpdated) {
@@ -880,7 +906,10 @@ export class TableViewerSourceController implements ReactiveController {
     }
     for (const slot of this.slots) slot.settle(false);
     this.slots = []; this.windowColumns = []; this.labels = []; this.labelUnits = 0;
-    this.firstRow = 0; this.visibleRows = 0; this.revealWindow = undefined; this.activeRow = ''; this.sheetIndex = index;
+    this.firstRow = 0; this.visibleRows = 0; this.revealWindow = undefined; this.activeRow = '';
+    // Each sheet has its own panel, and with it a new scrollport.
+    if (index !== this.sheetIndex) this.chrome.forgetColumns(this);
+    this.sheetIndex = index;
     this.sheet = this.sheets[index]; this.paint++;
     if (!this.sheet) { this.rows = this.columns = 0; this.sourceRows = this.makeRows(); return true; }
     const data = this.sheet.data;
@@ -1035,9 +1064,21 @@ export class TableViewerSourceController implements ReactiveController {
         'cell', 'cell', this.hooks.colorVar, this.hooks.activeHighlight(), this.columns))}
     </div>`;
   }
+  /** `content` under the tabs of a workbook with several sheets. */
+  private withSheetTabs(content: TemplateResult): TemplateResult {
+    if (!this.hooks.workbook || this.sheets.length < 2) return content;
+    return this.hooks.renderSheetTabs?.(this.sheets.map(sheet => sheet.name), this.sheetIndex, index => {
+      if (Number.isInteger(index) && index >= 0 && index < this.sheets.length && index !== this.sheetIndex) {
+        this.hooks.yieldAnchor();
+        try { if (this.selectSheet(index)) this.notify(); } catch (error) { this.fail(error); }
+      }
+    }, content) ?? content;
+  }
   render(): TemplateResult {
     if (this.failure) return html`<div part="error">${this.failureMessage(this.failure)}</div>`;
-    if (!this.loaded || !this.sheet || !this.columns) return html`<p class="empty-note">${this.hooks.localize('noData')}</p>`;
+    const empty = html`<p class="empty-note">${this.hooks.localize('noData')}</p>`;
+    if (!this.loaded || !this.sheet) return empty;
+    if (!this.columns) return this.withSheetTabs(empty);
     const epoch = this.epoch, intent = this.sheetIntent;
     const current = () => this.current(epoch) && this.sheetIntent === intent;
     try {
@@ -1062,16 +1103,7 @@ export class TableViewerSourceController implements ReactiveController {
             @lr-visible-range-change=${this.onRange} @lr-virtual-scroll=${(event: Event) => event.stopPropagation()} @lr-load-more=${(event: Event) => event.stopPropagation()}
           ></lr-virtual-list>
         </div>`;
-      const tabs = this.hooks.workbook && this.sheets.length > 1 ? this.hooks.renderSheetTabs?.(
-          this.sheets.map(sheet => sheet.name), this.sheetIndex, index => {
-            if (Number.isInteger(index) && index >= 0 && index < this.sheets.length && index !== this.sheetIndex) {
-              this.hooks.yieldAnchor();
-              try { if (this.selectSheet(index)) this.notify(); } catch (error) { this.fail(error); }
-            }
-          },
-          content,
-        ) : undefined;
-      return tabs ?? content;
+      return this.withSheetTabs(content);
     } catch (error) {
       if (!current()) return html``;
       this.fail(error);

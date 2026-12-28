@@ -54,6 +54,7 @@ import { parseCellRange } from '../../../internal/cell-range.js';
 import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anchors.js';
 import { loadSheetJsCached, type SheetJsApi } from './spreadsheet-loader.js';
 import { isZipWorkbook, loadNativeXlsxReaderCached, warnNoSpreadsheetReader, type NativeXlsxReader } from './xlsx-native-support.js';
+import { clockTimeDate, isTimeFormatCode } from './number-format-code.js';
 import { styles } from './spreadsheet-viewer.styles.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import {
@@ -636,6 +637,10 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         if (formatted.t === 'd' && !(isDateObject(formatted.v) && Number.isFinite(formatted.v.getTime())) && typeof formatted.w === 'string') {
           formatted.t = 's';
           formatted.v = formatted.w;
+          continue;
+        }
+        if (isDateObject(formatted.v) && typeof formatted.z === 'string' && isTimeFormatCode(formatted.z)) {
+          formatted.v = clockTimeDate(formatted.v);
           continue;
         }
         if (formatted.t === 'n' && formatted.z !== undefined && formatted.z !== 'General' && typeof formatted.w === 'string') {

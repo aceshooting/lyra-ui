@@ -60,6 +60,8 @@ async function createSearchHarness() {
     canvases,
     layers,
     ready,
+    textPending: () => false,
+    jumpTimeout: () => 0,
     heightsSettled: async () => {},
     loadState,
     currentDocument: () => loadState,

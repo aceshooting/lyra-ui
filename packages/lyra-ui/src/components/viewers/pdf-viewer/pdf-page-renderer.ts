@@ -82,6 +82,10 @@ export interface PdfPages {
   readonly canvases: Map<number, HTMLCanvasElement>;
   readonly layers: Map<number, HTMLElement>;
   readonly ready: Map<number, Promise<void>>;
+  /** See `PdfPageRenderer.textPending()`. */
+  textPending(page: number): boolean;
+  /** How long a jump may wait for its target. */
+  jumpTimeout(): number;
   /** See `PdfPageRenderer.heightsSettled()`. */
   heightsSettled(): Promise<void>;
 }
@@ -112,6 +116,8 @@ export class PdfPageRenderer {
   readonly #sizing = new Set<Promise<unknown>>();
   /** Counts pages that got their real size. */
   #sized = 0;
+  /** The render whose text each page waits for. */
+  readonly #pendingText = new Map<number, number>();
   readonly #renderedPages = new WeakMap<HTMLCanvasElement, PdfPageApi>();
   readonly #renderedCanvasPages = new Map<number, HTMLCanvasElement>();
   readonly #evictedPages = new Set<number>();
@@ -278,6 +284,7 @@ export class PdfPageRenderer {
     this.#renderedCanvasPages.clear();
     this.#evictedPages.clear();
     this.pages.ready.clear();
+    this.#pendingText.clear();
     this.thumbnailTasks.clear();
     this.thumbnailVersions.clear();
   }
@@ -461,6 +468,13 @@ export class PdfPageRenderer {
     view.clearTimeout(timer);
   }
 
+  /** Whether the text of a mounted page is still on its way: its render has begun, and neither has the text
+   *  arrived or failed nor has the page left. */
+  textPending(page: number): boolean {
+    const version = this.#pendingText.get(page);
+    return version !== undefined && version === this.versions.get(page);
+  }
+
   /** The list can take in a new row height a frame later than the row has it. */
   #listKnowsHeights(): boolean {
     const list = this.host.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
@@ -485,6 +499,11 @@ export class PdfPageRenderer {
     this.#tasks.delete(pageNumber);
     this.#textLayers.get(pageNumber)?.cancel();
     this.#textLayers.delete(pageNumber);
+    let text: Promise<void> | undefined;
+    this.#pendingText.set(pageNumber, version);
+    const textEnded = (): void => {
+      if (this.#pendingText.get(pageNumber) === version) this.#pendingText.delete(pageNumber);
+    };
     try {
       const loading = doc.getPage(pageNumber);
       this.#sizing.add(loading);
@@ -513,9 +532,9 @@ export class PdfPageRenderer {
       const nativeFields = this.hooks.hasNativeFields(pageNumber);
       renderTask = page.render(nativeFields ? { canvasContext, viewport, annotationMode: 2 } : { canvasContext, viewport });
       this.#tasks.set(pageNumber, renderTask);
-      void this.renderTextLayer(pageNumber, page, viewport, version).catch((error: unknown) => {
+      text = this.renderTextLayer(pageNumber, page, viewport, version).catch((error: unknown) => {
         if (this.host.isConnected && this.#ownsCanvas(pageNumber, version, doc, canvas)) this.hooks.onRenderError(error);
-      });
+      }).finally(textEnded);
       await renderTask.promise;
       if (
         !this.host.isConnected
@@ -538,6 +557,7 @@ export class PdfPageRenderer {
         this.hooks.onRenderError(error);
       }
     } finally {
+      if (!text) textEnded();
       if (renderTask && this.#tasks.get(pageNumber) === renderTask) {
         this.#tasks.delete(pageNumber);
       }

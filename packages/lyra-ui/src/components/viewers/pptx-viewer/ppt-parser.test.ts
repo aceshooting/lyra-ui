@@ -273,6 +273,12 @@ describe('PowerPoint binary presentations', () => {
     expect(crowded.slides[0]!.flatMap(textOf)).to.deep.equal(['Kept']);
   });
 
+  it('counts text in characters, however many bytes the file uses for one', () => {
+    const failure = (length: number): string | null =>
+      failureOf(() => parsePpt(buildPpt({ slides: [{ shapes: [pptShape(FULL, { text: { type: 4, text: '\u4e2d'.repeat(length) } })] }] })));
+    expect([failure(1_100_000), failure(2_000_001)]).to.deep.equal([null, 'LyraResourceLimitError']);
+  });
+
   it('ends damaged presentations in a bounded error or a deck', async () => {
     const spec: PptSpec = {
       pictures: [pictureEntry()],

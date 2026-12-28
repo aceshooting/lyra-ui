@@ -233,6 +233,33 @@ for (const kind of ['csv', 'workbook'] as const) {
   });
 }
 
+it('keeps the sheet tabs around a source sheet without columns', async () => {
+  const empty: LyraTabularSource = { ...source(), rowCount: 0, columnCount: 0 };
+  const { viewer, errors } = await workbook({ revision: 1, sheets: [{ key: 'a', name: 'Empty', data: empty }, { key: 'b', name: 'Full', data: source() }] });
+  const tabs = () => [...viewer.shadowRoot!.querySelectorAll('lr-tab')];
+  const tables = () => viewer.shadowRoot!.querySelectorAll('[role="table"]').length;
+  await waitUntil(() => tabs().length === 2, 'tabs beside the empty sheet');
+  expect([tables(), viewer.shadowRoot!.querySelectorAll('lr-tab-panel .empty-note').length]).to.deep.equal([0, 1]);
+  await viewer.updateComplete;
+  tabs()[1]!.click();
+  await waitUntil(() => tables() === 1, 'the sheet with data');
+  tabs()[0]!.click();
+  await waitUntil(() => tables() === 0 && tabs().length === 2, 'the empty sheet again');
+  expect(errors.length).to.equal(0);
+});
+
+it('shows a failed read whatever the provider rejects with', async () => {
+  const reason = new Error('reason');
+  for (const rejection of [undefined, null, '', 0, reason]) {
+    const { cellAt: _cellAt, ...rest } = source();
+    const { viewer, errors } = await csv({ ...rest, rowCount: 1, readCells: () => Promise.reject(rejection) } as LyraTabularSource);
+    await rejected(viewer, errors);
+    expect(viewer.shadowRoot!.querySelectorAll('[part="spinner"], [aria-busy="true"]').length).to.equal(0);
+    expect(errors.length).to.equal(1);
+    expect(rejection === reason ? errors[0] === reason : errors[0] instanceof TypeError).to.equal(true);
+  }
+});
+
 it('preserves CSV source raw-grid coordinates when headers are hidden', async () => {
   const data = source();
   const { viewer, errors } = await csv(data);
