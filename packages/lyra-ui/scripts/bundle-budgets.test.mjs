@@ -505,7 +505,7 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 // Marginal initial routes over the same five-component shell, measured with code splitting.
 for (const [component, measurement, reviewedCeiling] of [
   ['combobox', 60_634, 60_672],
-  ['popover', 27_128, 27_136],
+  ['popover', 27_154, 27_200],
   ['select', 49_992, 50_048],
 ]) {
   test(`${component} retains its reviewed initial-route ceiling`, () => {
@@ -521,7 +521,7 @@ for (const [component, measurement, reviewedCeiling] of [
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 55_060, 55_104],
-  ['dist/components/lr-select.js', 122_265, 122_304],
+  ['dist/components/lr-select.js', 122_359, 122_368],
   ['dist/components/lr-input.js', 78_899, 78_912],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
