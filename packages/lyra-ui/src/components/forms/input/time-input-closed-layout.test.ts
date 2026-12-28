@@ -57,7 +57,7 @@ it('honors --lr-time-input-action-inline-size and --lr-time-input-expand-button-
   const [defEl, sharedEl, expandEl] = Array.from(wrap.querySelectorAll<LyraTimeInput>('lr-time-input'));
   await Promise.all([defEl!.updateComplete, sharedEl!.updateComplete, expandEl!.updateComplete]);
 
-  // Unset regression: both actions keep the shared --lr-icon-button-size floor.
+  // Both actions use the same minimum on both axes by default.
   const defClear = defEl!.shadowRoot!.querySelector<HTMLElement>('[part="clear-button"]')!;
   const defExpand = defEl!.shadowRoot!.querySelector<HTMLElement>('[part="expand-button"]')!;
   expect(getComputedStyle(defClear).minInlineSize).to.equal(getComputedStyle(defClear).minBlockSize);

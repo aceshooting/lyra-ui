@@ -66,11 +66,9 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
     text-anchor: middle;
     dominant-baseline: middle;
-    transition: text-decoration-color var(--lr-transition-fast);
-    text-decoration: underline transparent;
   }
   [part='word'][data-hovered] {
-    text-decoration-color: currentColor;
+    text-decoration-line: underline;
   }
   [part='focus-ring'] {
     fill: none;

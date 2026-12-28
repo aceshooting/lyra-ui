@@ -46,6 +46,32 @@ for (const [name, listener, runs] of [
   });
 }
 
+for (const [name, cancel, runs] of [
+  ['an ordinary click', false, 1],
+  ['a click that a later listener cancels', true, 0],
+] as const) {
+  it(`submits ${runs} times for ${name} on the external label`, async () => {
+    const form = await fixture<HTMLFormElement>(html`<form>
+      <label for="pointer-label-target">Save draft</label>
+      <lr-button id="pointer-label-target" type="submit" name="op" value="save">Save</lr-button>
+    </form>`);
+    await form.querySelector<LyraButton>('lr-button')!.updateComplete;
+    const submissions = submissionsOf(form);
+    form.addEventListener('click', (event) => {
+      if (cancel && (event.target as Element).localName === 'label') event.preventDefault();
+    });
+    try {
+      await hoverUntilMatched(form.querySelector('label')!, 'the pointer never reached the label');
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'up' });
+      await settled();
+    } finally {
+      await resetMouse();
+    }
+    expect(submissions.length).to.equal(runs);
+  });
+}
+
 it('changes the native validity in the same task as loading', async () => {
   const form = await fixture<HTMLFormElement>(html`<form><lr-button type="submit" required loading>Save</lr-button></form>`);
   const button = form.querySelector<LyraButton>('lr-button')!;

@@ -353,6 +353,15 @@ describe('size', () => {
     expect((el.querySelector('lr-checkbox') as LyraCheckbox).size).to.equal('l');
   });
 
+  it('leaves the option sizes alone for an unsupported group size', async () => {
+    const el = await fixture<LyraCheckboxGroup>(html`
+      <lr-checkbox-group label="Pick" size="huge"><lr-checkbox size="l">Alpha</lr-checkbox></lr-checkbox-group>
+    `);
+    const option = el.querySelector('lr-checkbox') as LyraCheckbox;
+    await option.updateComplete;
+    expect([el.size, option.size, option.getAttribute('size')]).to.deep.equal([undefined, 'l', 'l']);
+  });
+
   it('restores group size when an owned option is resized later', async () => {
     const el = (await fixture(html`
       <lr-checkbox-group name="pick" label="Pick" size="l">

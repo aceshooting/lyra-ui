@@ -1,5 +1,6 @@
 // Form reset discards a rejected text draft; the inline `frame` treatment of `[part="panel"]`.
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-color-picker.js';
 import type { LyraColorPicker } from '../../lr-color-picker.js';
 
@@ -77,6 +78,29 @@ describe('lr-color-picker inline frame', () => {
     const host = await fixture<HTMLElement>(html`<div><lr-color-picker inline frame="plain" label="Color"></lr-color-picker></div>`);
     await (host.querySelector('lr-color-picker') as LyraColorPicker).updateComplete;
     await expect(host).to.be.accessible();
+  });
+
+  it('keeps the keyboard focus ring inside the popup along the top of the grid', async () => {
+    const el = await fixture<LyraColorPicker>(html`<lr-color-picker label="Accent" value="#4f8ff7"></lr-color-picker>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part~="trigger"]')!);
+    const shown = oneEvent(el, 'lr-after-show');
+    el.show();
+    await shown;
+    const handle = el.shadowRoot!.querySelector<HTMLElement>('[part~="grid-handle"]')!;
+    const popup = panel(el);
+    for (const color of ['#4f8ff7', '#ffffff', '#ff0000']) {
+      el.value = color;
+      await el.updateComplete;
+      const style = getComputedStyle(handle);
+      expect(handle.matches(':focus-visible'), color).to.equal(true);
+      expect(parseFloat(style.outlineWidth)).to.be.greaterThan(0);
+      const out = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+      const box = handle.getBoundingClientRect();
+      const clip = popup.getBoundingClientRect();
+      expect(box.top - out, color).to.be.at.least(clip.top + popup.clientTop);
+      expect(box.left - out, color).to.be.at.least(clip.left + popup.clientLeft);
+      expect(box.right + out, color).to.be.at.most(clip.left + popup.clientLeft + popup.clientWidth);
+    }
   });
 
   it('fills the panel inner width with the saturation/brightness grid in open and inline modes and outlines handles', async () => {

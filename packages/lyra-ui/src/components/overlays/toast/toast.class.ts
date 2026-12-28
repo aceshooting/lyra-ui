@@ -1,7 +1,7 @@
-import { html, nothing, render, type TemplateResult } from 'lit';
+import { html, nothing, render, type PropertyValues, type TemplateResult } from 'lit';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
-import { HostChildrenObserver } from '../../../internal/owned-observer.js';
+import { HostChildrenObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -151,6 +151,12 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
   private overflowNotificationScheduled = false;
   private readonly overflowFrame = new OwnedFrame(this);
   private readonly overflowTimeout = new OwnedTimeout(this);
+  // A scroll container clips even a single item's shadow. Keep scrolling at the height
+  // limit and compare the two boxes independently of the presence of a scrollbar.
+  private readonly stackSize = new OwnedResizeObserver(this, () => {
+    const stack = this.stack;
+    if (stack) stack.toggleAttribute('data-fits', stack.clientHeight < this.clientHeight);
+  });
   /** Whether the stack holds toast items, so it exposes its labelled region landmark. */
   @state() private holdsToasts = false;
 
@@ -176,13 +182,22 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.stackSize.resume();
     this.connectionGeneration += 1;
     this.reconcileEntries();
     this.syncVisibleState();
   }
 
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    this.stackSize.observe(this, { box: 'border-box' });
+    if (this.stack) this.stackSize.observe(this.stack, { box: 'border-box' });
+  }
+
   override disconnectedCallback(): void {
     const connectionGeneration = ++this.connectionGeneration;
+    this.stackSize.disconnect();
+    this.stack?.removeAttribute('data-fits');
     this.overflowFrame.cancel();
     this.overflowTimeout.cancel();
     this.pendingOverflowCount = 0;

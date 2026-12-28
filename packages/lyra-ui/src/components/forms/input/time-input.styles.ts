@@ -175,8 +175,10 @@ export const styles: CSSResultGroup = [css`
   [part='expand-button'] {
     flex: 0 0 auto;
     display: inline-flex;
-    min-inline-size: var(--lr-time-input-action-inline-size, var(--lr-icon-button-size));
-    min-block-size: var(--lr-icon-button-size);
+    /* Fit both actions between the row borders, as in the adjacent date field. */
+    --_lr-time-input-action-size: max(var(--lr-size-24px), min(var(--lr-icon-button-size), calc(var(--lr-form-control-height) - 2 * var(--lr-border-width-thin))));
+    min-inline-size: var(--lr-time-input-action-inline-size, var(--_lr-time-input-action-size));
+    min-block-size: var(--_lr-time-input-action-size);
     padding: var(--lr-space-2xs);
     border: none;
     border-radius: var(--lr-form-control-radius);
@@ -190,9 +192,9 @@ export const styles: CSSResultGroup = [css`
   [part='expand-button'] {
     min-inline-size: var(
       --lr-time-input-expand-button-size,
-      var(--lr-time-input-action-inline-size, var(--lr-icon-button-size))
+      var(--lr-time-input-action-inline-size, var(--_lr-time-input-action-size))
     );
-    min-block-size: var(--lr-time-input-expand-button-size, var(--lr-icon-button-size));
+    min-block-size: var(--lr-time-input-expand-button-size, var(--_lr-time-input-action-size));
   }
   [part='clear-button']:not(:disabled):hover,
   [part='expand-button']:not(:disabled):hover {

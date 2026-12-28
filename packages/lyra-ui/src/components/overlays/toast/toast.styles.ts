@@ -42,12 +42,16 @@ export const styles: CSSResultGroup = [
     flex-direction: column;
     gap: var(--lr-toast-gap, var(--gap, var(--lr-space-s)));
     inline-size: min(var(--lr-toast-width, var(--width, var(--lr-size-28rem))), 100%);
+    min-inline-size: 0;
     max-inline-size: 100%;
     min-block-size: 0;
     max-block-size: 100%;
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  [part="stack"]:where([data-fits]) {
+    overflow: visible;
   }
   ::slotted(*) {
     pointer-events: auto;

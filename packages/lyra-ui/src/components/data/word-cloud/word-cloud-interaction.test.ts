@@ -363,11 +363,15 @@ it('ignores pointerdown/click when both the screen transform and the fallback bo
   }
 });
 
-it('marks the pointer-hovered word via data-hovered, and clears it on pointerleave', async () => {
+it('marks and underlines only the pointer-hovered word, clearing both on pointerleave', async () => {
   const el = await fixture<LyraWordCloud>(
     html`<lr-word-cloud style="inline-size: 320px; block-size: 192px" .words=${WORDS}></lr-word-cloud>`
   );
   await el.updateComplete;
+  const underlined = () => Array.from(el.shadowRoot!.querySelectorAll('[part="word"]'))
+    .filter(word => getComputedStyle(word).textDecorationLine.includes('underline'))
+    .map(word => word.textContent);
+  expect(underlined()).to.deep.equal([]);
   const point = wordClientPoint(el, 'beta');
   svgEl(el).dispatchEvent(
     new PointerEvent('pointermove', { ...point, pointerId: 1, bubbles: true, composed: true })
@@ -377,10 +381,12 @@ it('marks the pointer-hovered word via data-hovered, and clears it on pointerlea
     (n) => n.textContent === 'beta'
   )!;
   expect(betaNode.hasAttribute('data-hovered')).to.be.true;
+  expect(underlined()).to.deep.equal(['beta']);
 
   svgEl(el).dispatchEvent(new PointerEvent('pointerleave', { pointerId: 1, bubbles: true, composed: true }));
   await el.updateComplete;
   expect(betaNode.hasAttribute('data-hovered')).to.be.false;
+  expect(underlined()).to.deep.equal([]);
 });
 
 it('clears pointer hover when a relayout replaces the words under a stationary pointer', async () => {

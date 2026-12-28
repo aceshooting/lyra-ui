@@ -3,7 +3,7 @@ import { guard } from 'lit/directives/guard.js';
 import { noChange, nothing, type PropertyValues, type ReactiveController, type TemplateResult } from 'lit';
 import { html, unsafeStatic } from 'lit/static-html.js';
 import { property } from 'lit/decorators.js';
-import { registryForRoot } from '../../internal/definition-registry.js';
+import { registerForRoot, registryForRoot } from '../../internal/definition-registry.js';
 import { LyraElement } from '../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, type FormSubmissionValue, isLiveDisabled } from '../../internal/form-associated.js';
 import { resolveValidityAnchor, SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../internal/anchored-validity.js';
@@ -531,7 +531,8 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
           : new Error('Filter control did not register');
         this.emit('lr-load-error', { error });
       };
-      this.comboboxLoad = this.loadCombobox().then(() => settle(), (error: unknown) => settle(error));
+      this.comboboxLoad = registerForRoot(this.renderRoot, [tag('combobox')], () => this.loadCombobox())
+        .then(() => settle(), (error: unknown) => settle(error));
     }
     const child = this.control;
     const combobox = this.searchable && this.comboboxDefined;

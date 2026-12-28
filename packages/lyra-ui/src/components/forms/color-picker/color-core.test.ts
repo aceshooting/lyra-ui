@@ -467,3 +467,22 @@ it('resolves a color that depends on the document again each time', () => {
     root.style.removeProperty('color-scheme');
   }
 });
+
+it('follows the colour scheme for every spelling of a system colour', () => {
+  const root = document.documentElement;
+  const swatch = document.createElement('span');
+  document.body.append(swatch);
+  try {
+    for (const text of ['ButtonShadow', 'oklch(/* theme */ from CanvasText l c h)']) {
+      swatch.style.color = text;
+      for (const scheme of ['light', 'dark']) {
+        root.style.colorScheme = scheme;
+        const painted = getComputedStyle(swatch).color;
+        expect(formatColor(parseColor(text)!, 'hex'), `${text}, ${scheme}`).to.equal(formatColor(parseColor(painted)!, 'hex'));
+      }
+    }
+  } finally {
+    swatch.remove();
+    root.style.removeProperty('color-scheme');
+  }
+});

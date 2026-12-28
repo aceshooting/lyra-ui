@@ -130,6 +130,11 @@ class ButtonExternalLabelController implements ReactiveController {
   }
 
   #activateFromLabel(event: Event, label: HTMLLabelElement): void {
+    // For a user's click a microtask runs between two listeners, where a later one can still cancel.
+    if (event.eventPhase !== Event.NONE) {
+      setTimeout(() => this.#activateFromLabel(event, label));
+      return;
+    }
     if (
       event.defaultPrevented ||
       !this.host.isConnected ||

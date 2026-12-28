@@ -1,5 +1,5 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingShorthandInsetPastFrame, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css, unsafeCSS, type CSSResultGroup } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
@@ -428,7 +428,10 @@ export const styles: CSSResultGroup = [css`
     border-color: ${activeFill(hoverBorderValue)};
     cursor: grabbing;
   }
-  [part~="grid-handle"]:where(:focus-visible),
+  /* At the top corners the handle's border extends past the scrolling panel's padding. */
+  [part~="grid-handle"]:where(:focus-visible) {
+    ${focusRingShorthandInsetPastFrame}
+  }
   [part~="slider-handle"]:where(:focus-visible) {
     ${focusRing}
   }

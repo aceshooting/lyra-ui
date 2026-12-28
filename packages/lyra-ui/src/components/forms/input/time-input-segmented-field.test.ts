@@ -242,12 +242,16 @@ describe('lr-time-input segmented field', () => {
     expect(getComputedStyle(selected).fontWeight).to.equal('350');
   });
 
-  it('keeps picker-bearing rows on the shared hit-floor-aware height ladder', async () => {
-    const expected: Record<string, number> = { '2xs': 38, xs: 38, s: 38, m: 38, l: 40, xl: 56 };
+  it('matches date field heights while keeping both time actions at least 24px wide and tall', async () => {
+    const expected = { '2xs': 26, xs: 26, s: 32, m: 36, l: 40, xl: 56 };
     for (const [size, height] of Object.entries(expected)) {
-      const el = await fixture<LyraTimeInput>(html`<lr-time-input size=${size} value="10:00"></lr-time-input>`);
+      const el = await fixture<LyraTimeInput>(html`<lr-time-input size=${size} value="10:00" with-clear></lr-time-input>`);
       const row = el.shadowRoot!.querySelector<HTMLElement>('[part~="time-input"]')!;
-      expect(row.getBoundingClientRect().height, `size=${size}`).to.equal(height);
+      expect(row.getBoundingClientRect().height, size).to.equal(height);
+      for (const part of ['clear-button', 'expand-button']) {
+        const rect = el.shadowRoot!.querySelector(`[part="${part}"]`)!.getBoundingClientRect();
+        expect(Math.min(rect.width, rect.height), `${size} ${part}`).to.be.at.least(24);
+      }
     }
   });
 

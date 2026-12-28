@@ -1,4 +1,4 @@
-import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
@@ -36,6 +36,7 @@ import {
   type LyraLabelDisplay,
   type LyraLabelPlacement,
   type LyraSize,
+  optionalSizeConverter,
 } from '../../../internal/variants.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './checkbox-group.styles.js';
@@ -237,7 +238,7 @@ export class LyraCheckboxGroup extends FormAssociated(
   static override styles = [LyraElement.styles, sizes, srOnly, styles];
 
   static override properties = {
-    size: { reflect: true, converter: optionalStringConverter },
+    size: { reflect: true, converter: optionalSizeConverter },
     orientation: { reflect: true, converter: declaredDefaultConverter<CheckboxGroupOrientation>('vertical') },
     value: { attribute: false, noAccessor: true },
   };

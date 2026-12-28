@@ -1,4 +1,5 @@
 import { aTimeout, expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { toast } from './toaster.js';
 import '../../lr-toast.js';
@@ -881,6 +882,30 @@ it('does not return a cached region after that node was adopted into another own
   } finally {
     cached.remove();
     frame.remove();
+  }
+});
+
+it('lets a short stack paint its shadow without intercepting clicks beside the toast', async () => {
+  const page = await fixture<HTMLDivElement>(html`
+    <div>
+      <button style="position: fixed; inset: 0; inline-size: 100%; block-size: 100%">Behind</button>
+      <lr-toast placement="top-center" style="--lr-toast-width: 12rem"></lr-toast>
+    </div>
+  `);
+  const region = page.querySelector('lr-toast')!;
+  const item = await region.create('Saved', { duration: 0 });
+  const stack = region.stack!;
+  await waitUntil(() => item.hasAttribute('data-visible') && getComputedStyle(stack).overflowY === 'visible');
+  expect(getComputedStyle(stack).overflowX).to.equal('visible');
+  expect(getComputedStyle(item.toastItemElement!).boxShadow).to.not.equal('none');
+  const { left, top, height } = item.getBoundingClientRect();
+  let clicked = false;
+  page.querySelector('button')!.addEventListener('click', () => { clicked = true; });
+  try {
+    await sendMouse({ type: 'click', position: [left - 2, top + height / 2] });
+    expect(clicked).to.equal(true);
+  } finally {
+    await resetMouse();
   }
 });
 

@@ -162,16 +162,17 @@ ancestor theme wrapper or direct-host value overrides those fallbacks. Also avai
 appearance surface; `--lr-time-input-focus-border-color`;
 `--lr-time-input-segment-hover-bg`, `--lr-time-input-segment-active-bg`, and
 `--lr-time-input-segment-focus-bg`; `--lr-time-input-action-color` (the resting clear/expand
-glyphs), `--lr-time-input-action-inline-size` (minimum inline size of the clear and expand buttons,
-default `var(--lr-icon-button-size)`), `--lr-time-input-expand-button-size` (minimum inline and
-block size of `[part='expand-button']`, defaulting to `--lr-time-input-action-inline-size` /
-`var(--lr-icon-button-size)`), `--lr-time-input-action-hover-color`, `--lr-time-input-action-hover-bg`, and
+glyphs), `--lr-time-input-action-inline-size` (minimum inline size of the clear and expand buttons),
+`--lr-time-input-expand-button-size` (overrides both minimum dimensions of the expand button,
+including an explicit shared inline size), `--lr-time-input-action-hover-color`, `--lr-time-input-action-hover-bg`, and
 `--lr-time-input-action-active-bg`; `--lr-time-input-placeholder-color` (an empty segment's `--`,
 falling back to the action color); and `--lr-time-input-column-hover-bg`,
 `--lr-time-input-column-active-bg`, `--lr-time-input-column-selected-bg`,
 `--lr-time-input-column-selected-color`, `--lr-time-input-column-selected-font-weight`,
 `--lr-time-input-column-selected-hover-bg`, and `--lr-time-input-column-selected-active-bg`.
-Outer row height is a pair, not one knob: `--lr-time-input-control-min-height` (default
+By default both actions use `--lr-icon-button-size` capped by the space between the field borders,
+with a 24px minimum. This keeps time and date fields aligned at the same size.
+The `--lr-time-input-control-min-height` property (default
 `var(--lr-form-control-height)`) is the row's height **floor**, taken from the active `size` tier of
 the shared form-control ladder, so a time field is exactly as tall as an `lr-input` or `lr-select`
 at the same tier; `--lr-time-input-control-height` is **unset by default** and, given a length,

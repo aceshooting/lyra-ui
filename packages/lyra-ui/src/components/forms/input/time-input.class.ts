@@ -266,8 +266,10 @@ class LyraTimeInputBase extends LyraElement<LyraTimeInputEventMap> {}
  * @cssprop [--lr-time-input-segment-focus-bg=var(--lr-time-input-segment-hover-bg,var(--lr-color-brand-quiet))] -
  *   Keyboard-focused segment fill.
  * @cssprop [--lr-time-input-action-color=var(--lr-color-text-quiet)] - Resting clear/expand color.
- * @cssprop [--lr-time-input-action-inline-size=var(--lr-icon-button-size)] - Minimum inline size of the clear and expand action buttons.
- * @cssprop [--lr-time-input-expand-button-size=var(--lr-time-input-action-inline-size,var(--lr-icon-button-size))] - Minimum inline and block size of `[part='expand-button']`.
+ * @cssprop --lr-time-input-action-inline-size - Minimum inline size of the clear and expand buttons.
+ *   Both actions default to `--lr-icon-button-size` capped by the space between the field borders, with a 24px minimum.
+ * @cssprop --lr-time-input-expand-button-size - Overrides both minimum dimensions of the expand button,
+ *   including an explicit `--lr-time-input-action-inline-size`.
  * @cssprop [--lr-time-input-placeholder-color=var(--lr-time-input-action-color,var(--lr-color-text-quiet))] -
  *   Color of an empty segment's placeholder.
  * @cssprop [--lr-time-input-action-hover-color=var(--lr-color-text)] - Hovered clear/expand color.

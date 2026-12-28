@@ -25,9 +25,9 @@ concurrency:
 permissions:
   contents: read
 
-# A checkout whose download stalls stops after a minute, so that the action tries again.
+# A checkout whose download stays below 300 KB/s for a minute stops, so that the action tries again.
 env:
-  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_LIMIT: 300000
   GIT_HTTP_LOW_SPEED_TIME: 60
 
 # Install is repeated per job (seconds); `pnpm build` (45-50 s) runs once and jobs download `lyra-ui-dist`.

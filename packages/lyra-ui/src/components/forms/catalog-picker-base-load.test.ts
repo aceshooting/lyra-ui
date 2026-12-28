@@ -1,6 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../internal/announcer.js';
 import '../lr-country-picker.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../../utilities/scoped-registry.js';
+import { LyraCountryPicker } from './country-picker/country-picker.class.js';
+import { LyraSelect } from './select/select.class.js';
 
 describe('catalog picker filter loading', () => {
   // Runs before any test here loads the real filter module, which would make the load succeed.
@@ -115,5 +118,25 @@ describe('catalog picker filter loading', () => {
     await filter!.updateComplete;
     expect(concurrent.input !== null).to.equal(true);
     expect(concurrentErrors).to.equal(0);
+  });
+
+  it('names the filter control that a scoped registry lacks and loads nothing for the page', async function () {
+    if (!supportsScopedRegistries()) this.skip();
+    const picker = createScopedRegistry({ 'lr-country-picker': LyraCountryPicker, 'lr-select': LyraSelect })
+      .createElement('lr-country-picker');
+    let loads = 0;
+    Object.assign(picker, { searchable: true, loadCombobox: () => { loads += 1; return Promise.resolve(); } });
+    const messages: string[] = [];
+    picker.addEventListener('lr-load-error', (event) => {
+      messages.push(((event as CustomEvent<{ error: Error }>).detail.error).message);
+    });
+    document.body.append(picker);
+    try {
+      await waitUntil(() => messages.length > 0, 'the failed load is reported');
+      expect(loads).to.equal(0);
+      expect(messages.join()).to.contain('lr-combobox');
+    } finally {
+      picker.remove();
+    }
   });
 });
