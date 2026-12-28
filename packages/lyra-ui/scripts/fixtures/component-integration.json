@@ -9,7 +9,7 @@
     "componentCount": 366,
     "measuredGzipCount": 366,
     "missingGzipCount": 0,
-    "averageGzipKib": 91.2
+    "averageGzipKib": 92.1
   },
   "components": [
     {
@@ -26,9 +26,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 41620,
-        "kib": 40.6,
-        "bundleSha256": "7046206e6f02f96858f72da6719205a364de4896463584da2865ae23c0333ca2",
+        "bytes": 41787,
+        "kib": 40.8,
+        "bundleSha256": "9fc5422f3759c17e4ed18b15c20f5febf647565aafed2069d8a6e0231e8b9273",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -46,9 +46,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 46440,
-        "kib": 45.4,
-        "bundleSha256": "4ab779a06f7e5029c3cc83daeb80a60543ebfc90ace86f78ae3387cf06454073",
+        "bytes": 46812,
+        "kib": 45.7,
+        "bundleSha256": "b8ff0c4982910cdf6894bf484449a7c5eb7d72a3615b8b3e44ecba352458bb1f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -66,9 +66,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 67145,
-        "kib": 65.6,
-        "bundleSha256": "c6cddc636c7d142488887f838b862531fa15f6f23d6d649a73a4fec7260b0fdd",
+        "bytes": 67999,
+        "kib": 66.4,
+        "bundleSha256": "8d3fd43a502d53045807918d2a97b1cb37f22c078d11c3880238e11691b12bea",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -89,9 +89,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 85586,
-        "kib": 83.6,
-        "bundleSha256": "fb66eabd6a31f90728e97365d60bafd423097fee4d7a04d2791fe095c43338ec",
+        "bytes": 85860,
+        "kib": 83.8,
+        "bundleSha256": "d7c9b1064ba437aa29e06b0937751f1119ed03f4639ebc42158f9d154d263d5e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -115,9 +115,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 170400,
-        "kib": 166.4,
-        "bundleSha256": "c1ac0a5e98eccc7714112de96d1493b9a0e1c8f035e906dda54ba47f8dc493e7",
+        "bytes": 173565,
+        "kib": 169.5,
+        "bundleSha256": "87d1681f209257bc2d7afbed04e9ec3b66703f9509da5fc6892e43e66de6997f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -141,9 +141,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 171921,
-        "kib": 167.9,
-        "bundleSha256": "c567f6cade6c5043ecfa1c870ef177587ab9436267f5f35423f42ed40266ec83",
+        "bytes": 174282,
+        "kib": 170.2,
+        "bundleSha256": "68d2821301319d2fd15abddc45342c1d8d6d9728f26f32f8ef63fa5a52cb97b2",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -170,9 +170,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 149555,
-        "kib": 146,
-        "bundleSha256": "db8b8e5a5c936d4ce50de6e3d91e46cfdbeb6e8fb7fb9218a593d6c3cdb8748e",
+        "bytes": 151161,
+        "kib": 147.6,
+        "bundleSha256": "24544aa9c1c8f8b1107f347ee0d694f2b08c8ff179a22ff04352acf565da1b52",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -198,9 +198,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 119054,
-        "kib": 116.3,
-        "bundleSha256": "e86b63b76e5294db88a52c82cd73bea6caaa9eb0d09d2086cf64896354c55662",
+        "bytes": 120921,
+        "kib": 118.1,
+        "bundleSha256": "6155133eb23eb8e8173b7d75c80a0d6d0d88bd85215c7bb1eb8ce66b8a38de15",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -270,9 +270,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 451024,
-        "kib": 440.5,
-        "bundleSha256": "8a092e5a00dde86be879c380820f24a2bfff0dde57f6044ef81ec9eac75caf7d",
+        "bytes": 456256,
+        "kib": 445.6,
+        "bundleSha256": "48a165c03328265229ad24623c3386a5fc6358c896c178e6a2ff6734607d83b7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -293,9 +293,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 68989,
-        "kib": 67.4,
-        "bundleSha256": "751b65b2b21008c617b7c6dad5a854b9cdad4d49bd2cb0abbbc89b94a81246df",
+        "bytes": 69647,
+        "kib": 68,
+        "bundleSha256": "434ce89a1b1b1936d9c194bb4e23a244484cd591aa18bcffba4829e84330133a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -313,9 +313,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 39248,
-        "kib": 38.3,
-        "bundleSha256": "2e29665bbbd1901ac2e645881c4b887ba289ca847513ee8e07f250ad71c9d8af",
+        "bytes": 39332,
+        "kib": 38.4,
+        "bundleSha256": "d2a19c1abc2699ba7e37acca7e4f79bebfc6be396676c11aa940cac4d9b0002c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -333,9 +333,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 41355,
-        "kib": 40.4,
-        "bundleSha256": "6190c70659fd0f93cb7cd9cd5098e71779cf91e2b5ec3417d88c97d7a8987f8a",
+        "bytes": 41474,
+        "kib": 40.5,
+        "bundleSha256": "b285fd01b407702fbb18e026ec0e36d939d43b7a8255cba132bf7889911522f6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -355,9 +355,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 114437,
-        "kib": 111.8,
-        "bundleSha256": "d07fc01e8820978b21a6f9cbec3e657300318da1238ffc5088412e3a97f2c445",
+        "bytes": 115417,
+        "kib": 112.7,
+        "bundleSha256": "620b2b271cf12815b360cc25713ae581cee3a656fe8c72d68fb3ffb31ca68eed",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -375,9 +375,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 46714,
-        "kib": 45.6,
-        "bundleSha256": "30c0668ac157dc7ecb41ec78510d499784f2ceab3e991ea77a249bbf8c014212",
+        "bytes": 47282,
+        "kib": 46.2,
+        "bundleSha256": "56b3d00aefe032941c3f1fa78a8bfa9d0c21c68b53ef9956b9efe8cdc1f2784c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -395,9 +395,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 72865,
-        "kib": 71.2,
-        "bundleSha256": "fe9e8a1518d765d57d4c9edbb9bf974659076ec55cc21571a9ac4fb5c10db7b0",
+        "bytes": 73664,
+        "kib": 71.9,
+        "bundleSha256": "d2aed454c56c9822751f3bb66a4577c90127d69deae55d379d4992b0a7a63fea",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -422,9 +422,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 162906,
-        "kib": 159.1,
-        "bundleSha256": "096023a0554f2c45e4cec06f6e2a36b624c2dc32a4d1562de3c7d93e685ef5b5",
+        "bytes": 165769,
+        "kib": 161.9,
+        "bundleSha256": "70252487688a13ba2582ba7971a5a0173ce5734670534718b66a0f869f5fdf3d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -444,9 +444,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 101272,
-        "kib": 98.9,
-        "bundleSha256": "484814495cd599fbc129c37fefd56c4b5da130e2228adde39b7294101c5c6091",
+        "bytes": 102115,
+        "kib": 99.7,
+        "bundleSha256": "221fd54ce1b8994c9f6d4e5405b97af4ee1b872f74401a7ec2b89e1c659a45b7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -466,9 +466,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 55556,
-        "kib": 54.3,
-        "bundleSha256": "6e5f2d696a8d4e1c8232843b7272b31c954ada67134c73e65d11d17abaa67536",
+        "bytes": 55952,
+        "kib": 54.6,
+        "bundleSha256": "66206b6257acdda13e15ec89364e44b97a8e4f41181f3835addfe099f41efda5",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -486,9 +486,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 46485,
-        "kib": 45.4,
-        "bundleSha256": "bf2fead7e430ef3a691c85d604dfb0febd68640e2ed71df8116fe02416407c5f",
+        "bytes": 46657,
+        "kib": 45.6,
+        "bundleSha256": "9fcbf738b0d5f4cb83a1f81030f6923ef344f502efc83852ae82b9cca8a60818",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -511,9 +511,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 131287,
-        "kib": 128.2,
-        "bundleSha256": "def8c9cbe880186722183deb3bdd8f4ed81dd2fbbd2422b23e8ca54a1cd9cd02",
+        "bytes": 132861,
+        "kib": 129.7,
+        "bundleSha256": "4862655597f0d969fbd168100d75171cbbab59ee0e3eafeb50d2431f45f50858",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -531,9 +531,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 62454,
-        "kib": 61,
-        "bundleSha256": "7ef4abf7785a70a234c9f2f761475b7635dfccae8ff5cdd508d3486aeea76144",
+        "bytes": 62771,
+        "kib": 61.3,
+        "bundleSha256": "6f6ae9a77aa3b13c21bb155f97e32925faaabe98a8511d15259a2dca8a486388",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -551,9 +551,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 42979,
-        "kib": 42,
-        "bundleSha256": "7c1f0709087194e5ecd0a1bdaff0e73cc6e6d7069d9ae0d54401f86aad6e12de",
+        "bytes": 43197,
+        "kib": 42.2,
+        "bundleSha256": "6f61cf3858aa948e903bedc16f958d311110ce691f49b2f3a5a487a138022df3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -571,9 +571,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 66368,
-        "kib": 64.8,
-        "bundleSha256": "86584056e127fec2fd275af487a7762fb9958bb944662fc55bfaf4ea36684dcd",
+        "bytes": 66837,
+        "kib": 65.3,
+        "bundleSha256": "90a922dbb7c05e43255f3495a445366fcbfefd5e495a56a5f52c90e231be04b0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -593,9 +593,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 115087,
-        "kib": 112.4,
-        "bundleSha256": "0c477ffcf97cfb842d82194f7cea21002958e96d72317430f696b397145bba50",
+        "bytes": 115728,
+        "kib": 113,
+        "bundleSha256": "1c5f259a38fff6cf9b6daccf4ca962c641b47263a3e6d1b63034433565d9290e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -613,9 +613,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 36369,
-        "kib": 35.5,
-        "bundleSha256": "2d29e6770a387a516fa3702fd3ff40638cf25da70c3fa4f2f040bdbe54486fa9",
+        "bytes": 36448,
+        "kib": 35.6,
+        "bundleSha256": "e326501992ddf5b53e63857e5875d940f54c225187143d47b511481c61d20de5",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -633,9 +633,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 42082,
-        "kib": 41.1,
-        "bundleSha256": "723edcba349646dbd4291a722badd313f08997249b6bfe049383be350f42d160",
+        "bytes": 42168,
+        "kib": 41.2,
+        "bundleSha256": "97eb7929093afbbcec6179317ae8426ff82b4afc9ff78e7eea6ee6cdd41fcbde",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -653,9 +653,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 51216,
-        "kib": 50,
-        "bundleSha256": "604a3068e23455deaf9693229b198d1e5964a2667d6455551cfa4358f751da07",
+        "bytes": 51543,
+        "kib": 50.3,
+        "bundleSha256": "f8bafa73be424f971007216ffe67ef10e9af49708181735b28d65ef0abf1ce7b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -673,9 +673,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 38243,
-        "kib": 37.3,
-        "bundleSha256": "0f7ca14a8bcb1d967f189bc2c1a0cfccd3aad0ede95c1816513e4a3c5b01bb10",
+        "bytes": 38619,
+        "kib": 37.7,
+        "bundleSha256": "9b8440d607309730802df6be1834e200a7162b584198826dd09cd54152bfbcad",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -700,9 +700,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 141870,
-        "kib": 138.5,
-        "bundleSha256": "00be52d455d4d326bcfbbe45b6ca13b77183938ac943b01bff7e0bf2d829840f",
+        "bytes": 142996,
+        "kib": 139.6,
+        "bundleSha256": "83e24f39bd970f207487b2c61c1f6e2e2c7aefa711ad6757c82277f853caaa17",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -720,9 +720,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 56883,
-        "kib": 55.5,
-        "bundleSha256": "d03d8cf367395e85e0d06d7ed4048dd451630c9bc520bd32c4732623dd8f6b4f",
+        "bytes": 60376,
+        "kib": 59,
+        "bundleSha256": "415d53548ad655ed1b270285efefe84dd13b88bded665b9b8a8a2c6684f1e706",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -740,9 +740,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 48118,
-        "kib": 47,
-        "bundleSha256": "dd61edf403974e428d37d5468fc5cef77494d9631d411f3d549d749a97da8958",
+        "bytes": 48343,
+        "kib": 47.2,
+        "bundleSha256": "1ddc9d631794a76fb3850d0cc70345ada8e102bba752b5e067683f80d92ec065",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -760,9 +760,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57170,
-        "kib": 55.8,
-        "bundleSha256": "3c8e681dd7f7054054fdb568ba51bb0d58870ee50549df01bb938955bf0df8d6",
+        "bytes": 57415,
+        "kib": 56.1,
+        "bundleSha256": "af432797363fe1a34a99973c2cd8f12166744eb9c8fa4280d0095a2ca0bb7e10",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -782,9 +782,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 77644,
-        "kib": 75.8,
-        "bundleSha256": "90e1e18018d0bd2876ea1aed24f15ff64cc0780c9b8c5221d7cd2c788e94a1cc",
+        "bytes": 78478,
+        "kib": 76.6,
+        "bundleSha256": "9dfdfc1970b827f99568dd78427f21f70484bfa40240bd21a992935769a16ba7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -807,9 +807,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 78254,
-        "kib": 76.4,
-        "bundleSha256": "c75f360528aeeac31ab86cd79dd221db9ec03033f720371aa7beeffd88701ce7",
+        "bytes": 78663,
+        "kib": 76.8,
+        "bundleSha256": "c58d00598d387755989f3c2ba6d6cc97a3e982becbfa91c7bdd3bdd95a3ecab6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -829,9 +829,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 43030,
-        "kib": 42,
-        "bundleSha256": "29bff35011d96639603c063ac0a16a2734d5cb8e87abf898ce3963569aca3b46",
+        "bytes": 43361,
+        "kib": 42.3,
+        "bundleSha256": "e828d2d99c4e381ce0505a93c0ffd1beaaa14b1cba05ec5edfe28e2767e4bbf5",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -849,9 +849,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 39138,
-        "kib": 38.2,
-        "bundleSha256": "273281bfb96a0b06f686abb4ff4591a612d879bac5c302c6c099d169bc4517a4",
+        "bytes": 39255,
+        "kib": 38.3,
+        "bundleSha256": "7e16110a6bdaa6a520d61ed96ee0ab6f26564c08bb06dcba413926f53873d1a1",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -869,9 +869,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 37307,
-        "kib": 36.4,
-        "bundleSha256": "40e5a687f804ab298fd81e2ded70f806280a4fe1c8732d015c4152647472d611",
+        "bytes": 37714,
+        "kib": 36.8,
+        "bundleSha256": "f2e3795531f08281643679fb8af61f8f7f452fe7cc6ae885f593ff413942cae3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -889,9 +889,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49123,
-        "kib": 48,
-        "bundleSha256": "7093c360fc06b9f2aedaaf8e3b6b3387abb894d9b7d9f173f06d47d36b92dac3",
+        "bytes": 49471,
+        "kib": 48.3,
+        "bundleSha256": "901250990a40584e9a802d6c019ccc274065b7daa291c8ff7f2d4f51254616c4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -916,9 +916,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142585,
-        "kib": 139.2,
-        "bundleSha256": "2b8aef15960a06290221cdd17a07755120b82b239fc71bdc4648156d570484bf",
+        "bytes": 143655,
+        "kib": 140.3,
+        "bundleSha256": "27f9c7a0c387a858026689c01770ee6ec5b4d0d78623389d7d677d2882cad13d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -936,9 +936,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 43503,
-        "kib": 42.5,
-        "bundleSha256": "ad79c59f7321e56ba73a02e5fc36e41a5a5a828c28e8b64d78bdc4b03920f6e4",
+        "bytes": 43634,
+        "kib": 42.6,
+        "bundleSha256": "9a0a8c652cca758474f620928a33e00ed706c49bd26bf5e2f77984baedc95265",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -956,9 +956,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 53723,
-        "kib": 52.5,
-        "bundleSha256": "7daba45dbbe9d1ec24d425d8388c0b370606b3828cbf00f95350932873bb731e",
+        "bytes": 54463,
+        "kib": 53.2,
+        "bundleSha256": "252586bf7679547031e6d60e22a4494f738a5b5eeff0ebd9b33001e63a9255ae",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -976,9 +976,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 37961,
-        "kib": 37.1,
-        "bundleSha256": "b4fcff815bc3758f9e5a661ce365f6025f1b5eddb193042d945ad358ea698a4d",
+        "bytes": 38060,
+        "kib": 37.2,
+        "bundleSha256": "c06b1607c4a704ac5273742f53a7fec027ef995b04939d022e50c112e4405851",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -996,9 +996,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63003,
-        "kib": 61.5,
-        "bundleSha256": "f1c2cde3c69cc36c17131315a0b44445da6f04f9683b3f8a8913e090c8deb1fd",
+        "bytes": 63330,
+        "kib": 61.8,
+        "bundleSha256": "f38ff626681754a2e9e3624e6ac0fef1c83a3f7126e60a16b5798f8a24b79a0a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1018,9 +1018,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 72564,
-        "kib": 70.9,
-        "bundleSha256": "104ab268544372a30fee6923c28a99ca74e99427d042fd1255a5cd10866165df",
+        "bytes": 73527,
+        "kib": 71.8,
+        "bundleSha256": "d4bc55d14cba3c49091da19a2daa5568e1fd3000b79b98b337b3f67579b9262e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1040,9 +1040,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63245,
-        "kib": 61.8,
-        "bundleSha256": "7bd1c1cab4ca6bcf81dbcd6a411af8416a604aa6fe04411624d058316acb4643",
+        "bytes": 64128,
+        "kib": 62.6,
+        "bundleSha256": "ce419bf551eb19a9836a799e21d2dadc6c74f583898d89c6665260048f23e52c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1060,9 +1060,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 51786,
-        "kib": 50.6,
-        "bundleSha256": "e7a7f044226bdc60fc157f6ef428c8cd11765afcbec4bbddd2cbbfc2d95b0bd0",
+        "bytes": 52407,
+        "kib": 51.2,
+        "bundleSha256": "e95ee9bfc9ea13b0d8ca38d6400bba1ac4e6055d790df1c7337aa4e9924d55e0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1080,9 +1080,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 59071,
-        "kib": 57.7,
-        "bundleSha256": "fa71120f9db4635b7cbec3ad8b111a361ca7493cd6a957930d49139fcc2b7cf4",
+        "bytes": 60179,
+        "kib": 58.8,
+        "bundleSha256": "63aa9e735d258411e911c4b1a86b2e359f1486db4cac0e723a7a52c031005f95",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1100,9 +1100,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 33657,
+        "bytes": 33732,
         "kib": 32.9,
-        "bundleSha256": "111e310b4ad78a7b553bb609737508fc928c1ea3f1808d0bd94dae2331f443ca",
+        "bundleSha256": "c241f95720a23ba0831cfb71327e041ac45dcb0df86d7ca2c2ad7a2b981c4bd6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1120,9 +1120,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 42690,
-        "kib": 41.7,
-        "bundleSha256": "96b71dd9321a4a17d8ac79dd11cb47d762d25781b428a75279753469021a04e4",
+        "bytes": 47078,
+        "kib": 46,
+        "bundleSha256": "dd7941388853429d398bf193c4ef987fa99f2435ccdb9d18f983086ac6f16f79",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1146,9 +1146,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 99642,
-        "kib": 97.3,
-        "bundleSha256": "bd758a9baf968dc251a676a461ee0ef86c239b182038db65cd0629cf157471a7",
+        "bytes": 100962,
+        "kib": 98.6,
+        "bundleSha256": "17833ba85bff79bf56dc74d6f999581eb6fdf52cdd1be24f32b563099d9e8840",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1173,9 +1173,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142035,
-        "kib": 138.7,
-        "bundleSha256": "1a9116d12f0d860919b3455a1f4f63f06389e4aefa3b2241d326ddbe0e1f17d4",
+        "bytes": 143123,
+        "kib": 139.8,
+        "bundleSha256": "bafb6fa15215471dfb277b7efb0ec783c120ac86c47e42462abd4380672394db",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1195,9 +1195,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57908,
-        "kib": 56.6,
-        "bundleSha256": "83fc1a7502b0f743c8efc17e93c65176e6905548314472122204f608a05d80d5",
+        "bytes": 58033,
+        "kib": 56.7,
+        "bundleSha256": "fec839b29f04a0866c7ea649903c4868972ea91b970fd4af6699d548238c8286",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1215,9 +1215,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 66662,
-        "kib": 65.1,
-        "bundleSha256": "cbdc121502b94b64a7e8e4df964d397e772bacd89f379b2ad445b9601068a6b2",
+        "bytes": 67191,
+        "kib": 65.6,
+        "bundleSha256": "898a1a49e245f18f6ec00cfa693cd48f53ccb974199a559ba6d9cbe3f094d862",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1235,9 +1235,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 45771,
-        "kib": 44.7,
-        "bundleSha256": "8eb9878987574ab7a5d65a330a60ae0a8a222f77aeb708dd7c2357d4db3a37e7",
+        "bytes": 46304,
+        "kib": 45.2,
+        "bundleSha256": "c9f698baed08711b1b25115f1f5ff01f49cbb599d998cec15c841a2c57e2cc5a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1255,9 +1255,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57743,
-        "kib": 56.4,
-        "bundleSha256": "c3e1dacbe92e169e897daca0f023220878ac1e687d737c5e54a6a3095ce4619f",
+        "bytes": 58130,
+        "kib": 56.8,
+        "bundleSha256": "2d85a0c0ddbbafdb0dbc679486e144135ca8db65f812e5f8dc644b9ff3bc66e1",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1275,9 +1275,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 61507,
-        "kib": 60.1,
-        "bundleSha256": "7448ae9d76f4f99002cf68a7f8997c02827cea4db23c91b69cc7437dcbf6026a",
+        "bytes": 62142,
+        "kib": 60.7,
+        "bundleSha256": "a3f2d3ef25176e204316b47d8c994a9ac175eaa69505402d817d22e2e5ab4854",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1295,9 +1295,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 65214,
-        "kib": 63.7,
-        "bundleSha256": "97fe119ac4e5ea2ef2456bbbe50a6a1e33eae668028a060e7768b136d691be7f",
+        "bytes": 65808,
+        "kib": 64.3,
+        "bundleSha256": "a4be3bf5fcb56c666d141781f84819a6874d0ec5444ece4f9e01f1ad84fd3ebe",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1315,9 +1315,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 37227,
+        "bytes": 37285,
         "kib": 36.4,
-        "bundleSha256": "7017cd6179f319603b0427b63c1d8598a588d9ef8183539e8b3db4c5d18bbe15",
+        "bundleSha256": "f0869b233d2bc0d8d3e4f648ba33936716f99354b004856ae1352e5422edce17",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1335,9 +1335,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 51676,
-        "kib": 50.5,
-        "bundleSha256": "9d3eea31add7a6c8f7bb83b0fef8d00bb0f272a15d99eb9907dd70378320e0c1",
+        "bytes": 52344,
+        "kib": 51.1,
+        "bundleSha256": "4b60d173948c61d39f76a1a5b86ba526c11dfc7080fd34db33c5063dde361a44",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1355,9 +1355,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 45627,
-        "kib": 44.6,
-        "bundleSha256": "62fdea4fa71f063b93087999478fa105b1bc43d942b2471ccde81f52939b03c5",
+        "bytes": 45728,
+        "kib": 44.7,
+        "bundleSha256": "e2662b6a153cd641cf601f84666662e3ee479c00e9b3f73ef93dcd4e7f7b1814",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1375,9 +1375,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63526,
-        "kib": 62,
-        "bundleSha256": "ee7b97d4121058856e385e054c9e932bc759565851bc15ce872d3f8eac99a480",
+        "bytes": 63808,
+        "kib": 62.3,
+        "bundleSha256": "036b1a1e2b0b3819033995b0c08a7664e360d792b67b532eb798879968f327b0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1395,9 +1395,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 62091,
-        "kib": 60.6,
-        "bundleSha256": "084159c44f8c2b5b5d6abd561bd624f5000341bd7dabcd8988ec20c4ca554206",
+        "bytes": 62380,
+        "kib": 60.9,
+        "bundleSha256": "a10df0dcd4919111e9ce781c01b9fc6b18dacf8d9fe3a5546bb6eb77b44c108a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1418,9 +1418,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 89701,
-        "kib": 87.6,
-        "bundleSha256": "2a7c9b1dbff33e4df31afc337cba5d4843d75474b12c24b0c6871e53925c93cf",
+        "bytes": 90543,
+        "kib": 88.4,
+        "bundleSha256": "150a8401b0c326da9da2f9ad7848f3e2ac672a56be8f387c04c514830833a344",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1438,9 +1438,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57359,
-        "kib": 56,
-        "bundleSha256": "5c545302a89e073d27acd64f1b3bdfb1d5171b2d148a64f331aa529a0205355b",
+        "bytes": 58055,
+        "kib": 56.7,
+        "bundleSha256": "ec5a28d9bcd4dad7d8df3c2243ef1fbcbf6805926931f1ac49416238cad12736",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1462,9 +1462,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 86838,
-        "kib": 84.8,
-        "bundleSha256": "1b7df02a5429cd58805f1aabceadc0a0122329e6844321dcc62b2eb5c5fdc33e",
+        "bytes": 88238,
+        "kib": 86.2,
+        "bundleSha256": "5376f2e870c1a099ec143afa6deab60429ff5e10e0e7c5068d5f7f0cd5de3ed3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1487,9 +1487,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 84899,
-        "kib": 82.9,
-        "bundleSha256": "44fdb3dd33d4c0aecf356054d67e8cb1bd821ad774acf5ef16c34a98e8a3661d",
+        "bytes": 85796,
+        "kib": 83.8,
+        "bundleSha256": "07f7f8742c741cd81ba573a71b63543e4eb1c0728d9b58dd05197bff35753eca",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1512,9 +1512,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 82579,
-        "kib": 80.6,
-        "bundleSha256": "82626fd9606a80010526556d0be2b814e3845ff66f12762b7117a341c0760bb5",
+        "bytes": 83547,
+        "kib": 81.6,
+        "bundleSha256": "6b01ca7419a6570db1413ddae244ae540b6873e079ae968a35ff9f9308c51021",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1534,9 +1534,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 79421,
-        "kib": 77.6,
-        "bundleSha256": "8c88d84e949abee47b1f8912658c02d703547c14e0b92bb52d9b9245b63f8fee",
+        "bytes": 80071,
+        "kib": 78.2,
+        "bundleSha256": "db71efe23a37e32ed3c09053b45a1c7b1a7b72c8836e403a1ad7a476f1000463",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1554,9 +1554,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 97395,
-        "kib": 95.1,
-        "bundleSha256": "ea9c3372614bc1f2267416818a3ec90bda5ae3b9cfdf64cb3849193a520fcd17",
+        "bytes": 98898,
+        "kib": 96.6,
+        "bundleSha256": "90948ee98b0ab531647587693cde569e4d40c28ef27fea0bac2ddbc1dfcc67d4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1579,9 +1579,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 140893,
-        "kib": 137.6,
-        "bundleSha256": "99a733c5e04df9393b3dccc632d1fc0c4dc19a4b6c37b0311d38b704ac36b3a9",
+        "bytes": 142667,
+        "kib": 139.3,
+        "bundleSha256": "c10a1c1c83142eb262f310d88d8bbb2524591c33af0501b3ac1d2d7dfe11074d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1599,9 +1599,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 80967,
-        "kib": 79.1,
-        "bundleSha256": "d3cc91c3b80ce74ca2d6374a2123128f2c78f14db5b4f91293648fc89cb0e80a",
+        "bytes": 81488,
+        "kib": 79.6,
+        "bundleSha256": "374985cd28975f6643fdece6c70c760122e9c1f181d8d1496ab56378771f7049",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1619,9 +1619,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 64171,
-        "kib": 62.7,
-        "bundleSha256": "b6cff365f0ed5d931e8cdf812ed643493f3046552f652a0dd18f33bad3a6d9e0",
+        "bytes": 64835,
+        "kib": 63.3,
+        "bundleSha256": "9cbf69c8f1ddccc1c9d36faca6284f4a1e9fb8aa21c9f7a56551d947e63839ea",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1639,9 +1639,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 50710,
-        "kib": 49.5,
-        "bundleSha256": "ea6da146d5a6966c4ef4874fa1e991c2ed8ac9442678c569c520e7f2d13765e3",
+        "bytes": 51021,
+        "kib": 49.8,
+        "bundleSha256": "92d6aa54048e87da53e8ea31bd68f2aa1f51924e745f3379f1db0b170b277ba2",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1663,9 +1663,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 83068,
-        "kib": 81.1,
-        "bundleSha256": "b62e315420455080336124692b08e645841280b7e0558dd38553203bcba6ddfc",
+        "bytes": 84470,
+        "kib": 82.5,
+        "bundleSha256": "a65df63acde146e8c6a05dc50cb540996e9daa5439a04ca9144aea06eebe1f03",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1685,9 +1685,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49868,
-        "kib": 48.7,
-        "bundleSha256": "546ef7bdcd4188270607ea260f917b1c2e1890355a6f40cd5ef8951ff0f0547e",
+        "bytes": 51030,
+        "kib": 49.8,
+        "bundleSha256": "d4782fe060d59e6b13588c83ed5b56308afc678aee6ef6a9395309e2ee4e9118",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1718,9 +1718,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 264514,
-        "kib": 258.3,
-        "bundleSha256": "799d785eda423e4ce7fafcc101dd9055eca9fbd0aca6999d24edddb5d14c0eeb",
+        "bytes": 267030,
+        "kib": 260.8,
+        "bundleSha256": "7b1541e4fe3261e79e00b0d7950b9089f1edf17fff8c2528f402020d6906f4ef",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1745,9 +1745,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142179,
-        "kib": 138.8,
-        "bundleSha256": "a5dfc7df1687beef6c6406f1391327b6540340dbf06c9c9116bab9fff55c6878",
+        "bytes": 144562,
+        "kib": 141.2,
+        "bundleSha256": "50e28e59474c41dabc00e8ad834bc15e0602feaf6160e76f69d5975bd15fca9d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1767,9 +1767,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 66350,
-        "kib": 64.8,
-        "bundleSha256": "67fa7a6d4750576d2f4849d702f65fa9f5881339a9d148d6e10e74d3ed1f4806",
+        "bytes": 67205,
+        "kib": 65.6,
+        "bundleSha256": "cf0414f372e3d247d17825be71163eb8dc41dbad7a30319e9f5300cc442a4e06",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1787,9 +1787,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 73943,
-        "kib": 72.2,
-        "bundleSha256": "71f7efbabeaebbda2ee27cee3ae7a49053a712f00cfcf282d1c85545f8e06a8d",
+        "bytes": 74932,
+        "kib": 73.2,
+        "bundleSha256": "f9cf83e072386a493ecf3bf2ac4bb3ddc6849bdc836fa5bbe4db6d6569cad16e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1816,9 +1816,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 137502,
-        "kib": 134.3,
-        "bundleSha256": "7e2187ddde8f1de45b61f0b673d6190cff760fee30ec15d9ffab3ce2cd7371f3",
+        "bytes": 139517,
+        "kib": 136.2,
+        "bundleSha256": "52a54a3edaf466182c30dfaeeb42c3275657906f4fac907d0d734b05e401d945",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1841,9 +1841,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 113291,
-        "kib": 110.6,
-        "bundleSha256": "a711f6139fc0da545f032912ed66873fc1feb5e85c3456c60cae2f098ba60326",
+        "bytes": 114921,
+        "kib": 112.2,
+        "bundleSha256": "ac3121b17f198c8c77585efff520bf39d90824c3f67e849c1002872726fc533e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1861,9 +1861,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 52123,
-        "kib": 50.9,
-        "bundleSha256": "8d4dea0d0a6057ef4a2f2bfcbcb56936306af417683b2651a7d7626b6ae7b28f",
+        "bytes": 52490,
+        "kib": 51.3,
+        "bundleSha256": "a1c20da1f6eb97ecf5377486dc3fbfcfc04c1e90f6e708670a1808fd0b69f191",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1881,9 +1881,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 37766,
-        "kib": 36.9,
-        "bundleSha256": "03e3f96f41fe2a60ead46a1f20ed5144ff2743b3ff31e19e9f6217be01704119",
+        "bytes": 37859,
+        "kib": 37,
+        "bundleSha256": "1d48ce56a4892028fbf07731a9ef939aaee811754f674af504b3843d8be97779",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1901,9 +1901,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 47290,
-        "kib": 46.2,
-        "bundleSha256": "d694834eafc4adebb1e90338738506d8edd6b04e34f37a0494cab5cb33ae99d3",
+        "bytes": 47726,
+        "kib": 46.6,
+        "bundleSha256": "480ce715c3931583b17d09743f02505e0fff3d40fe192b545981161a2456320e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1924,9 +1924,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 99969,
-        "kib": 97.6,
-        "bundleSha256": "5dfbe67f9445237332e12594c1257764949e6a5c5b2934eb4803e8698fac33d9",
+        "bytes": 101107,
+        "kib": 98.7,
+        "bundleSha256": "d1971f7912f49dde94d99a299953df1c3c624d09bd04195d080a7fc61e8bb8b9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1944,9 +1944,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 40282,
-        "kib": 39.3,
-        "bundleSha256": "97df553a2c505089076858e0e69f6b15a896c401dd21e9f459d2affdd8d8e485",
+        "bytes": 40556,
+        "kib": 39.6,
+        "bundleSha256": "c1c330d5b0797c8394dfd8baa40c6fdfe01f9e2293a6d93bd68ba98a49e5b2b1",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1970,9 +1970,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 171763,
-        "kib": 167.7,
-        "bundleSha256": "a496157ae9cd6a965ecfdf44bfd34af90814e4844f9f7582bddb48f46919cf58",
+        "bytes": 173604,
+        "kib": 169.5,
+        "bundleSha256": "706c1d6bbd55607a4aeef7b6f16c5ae86cb12c2b568ab321509674250ad137b0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -1994,9 +1994,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 99724,
-        "kib": 97.4,
-        "bundleSha256": "677a3c2ebe9c66643b0e6eecd38a51d3ec0f7b11ac398e61cfd108d6fa52678f",
+        "bytes": 100515,
+        "kib": 98.2,
+        "bundleSha256": "6dcb66c85d519f96432cb1839bc0cb3bebb4eccc68993f38cfc32b53c63ef028",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2020,9 +2020,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 171971,
-        "kib": 167.9,
-        "bundleSha256": "440fb228728967e7eeac64fa521b622cb08a724a3d7957949a2dbeada61f23ef",
+        "bytes": 173765,
+        "kib": 169.7,
+        "bundleSha256": "23099a55c15db1bd1280f9c643d3e8b7c79901a61a060cb3b9b19b72192726d8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2058,9 +2058,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 208849,
-        "kib": 204,
-        "bundleSha256": "e82e5c7baf213e1881e0950354964f73f5e5c953485f7f3c21afb20a96f99b1e",
+        "bytes": 212157,
+        "kib": 207.2,
+        "bundleSha256": "6a291b3bd5e407d642868b45fd88bf8bf4c1f4eb609ad4bd20cccd208b06a44d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2088,9 +2088,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 249408,
-        "kib": 243.6,
-        "bundleSha256": "4a0232ff89c6f6a94cc305d684f90eca5d9b7e3a05bad90b6f4d21dab5c2774a",
+        "bytes": 253107,
+        "kib": 247.2,
+        "bundleSha256": "e1d2b5363251764590a905a6e52deb913efc12e8aade2d37a98ce4129c8a18e9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2124,9 +2124,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 331176,
-        "kib": 323.4,
-        "bundleSha256": "555044f2e145ae8047e242f4ce22ed2279caad5b0fe61a1bb019024b64518dcd",
+        "bytes": 335448,
+        "kib": 327.6,
+        "bundleSha256": "441525a0c65ca6cbc871b80bd980468a8ac6e06611af259a30aa2b8b6285d307",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2148,9 +2148,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 109496,
-        "kib": 106.9,
-        "bundleSha256": "7d3b3cb6c4478631a5cd2d43a53b28b9d72ff969123fd44d04b2dd0ca48a0500",
+        "bytes": 110339,
+        "kib": 107.8,
+        "bundleSha256": "8f88a69f3a3329fe6845ac20a9c39d317b3fab39df782c355ffd8d85920e4063",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2172,9 +2172,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 155839,
-        "kib": 152.2,
-        "bundleSha256": "3767ad3a2c3b38bf822bc215e51d767c68b3d58655c66b92d7c42df348b14a62",
+        "bytes": 157286,
+        "kib": 153.6,
+        "bundleSha256": "176e7d9f5ab569dddced5b218e98c322b78cbbc38e445f1c3069b29c8b351ec8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2194,9 +2194,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 136712,
-        "kib": 133.5,
-        "bundleSha256": "9db7640dcb32cedfc58a3a7c0567cdafd6b2fe5c72342ddf888e4e7218331018",
+        "bytes": 138230,
+        "kib": 135,
+        "bundleSha256": "2e02ed6e35cc3ebfc1877e2d5fad85177de29e637be8601cd1e28a152c395c3f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2219,9 +2219,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 158923,
-        "kib": 155.2,
-        "bundleSha256": "9af90031d978b0289d95dac1274329b3b05937bf7dcb2834bad8d99f2b15e809",
+        "bytes": 160343,
+        "kib": 156.6,
+        "bundleSha256": "541af0e7b2d7d6d3c9cdf419ff283b3f29786df671012d518581e009cd9c6283",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2243,9 +2243,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 62733,
-        "kib": 61.3,
-        "bundleSha256": "5cc93cbca4d80aa7ae7ca45365837301942896f77cff69bde0f52ba72b6acbff",
+        "bytes": 63307,
+        "kib": 61.8,
+        "bundleSha256": "447b94bd9a7304085c170e31425293ca283e49f1695cf5d93c44942036055086",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2263,9 +2263,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49242,
-        "kib": 48.1,
-        "bundleSha256": "36a4f01fe180bf0eb7895f291b0512fddfb2b372210979e367fc85f277d0e657",
+        "bytes": 49696,
+        "kib": 48.5,
+        "bundleSha256": "3610c2f1cd59ad606f4fbbdecc47de5f206146c967f70999d6e7be50863647b1",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2285,9 +2285,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 66032,
-        "kib": 64.5,
-        "bundleSha256": "2389cfa0edf94a3101d9a159b31507355489bb5c6c7b21f73d580a6f31e42fdf",
+        "bytes": 66888,
+        "kib": 65.3,
+        "bundleSha256": "8ce49aa324126ad8c79751991166caa290a4a8a28d0ab9cf58fbd94a1711342e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2305,9 +2305,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 74661,
-        "kib": 72.9,
-        "bundleSha256": "bfa58760dd91f27a917187548d30da067ea90642bbd60c29defa6b834a58883c",
+        "bytes": 75497,
+        "kib": 73.7,
+        "bundleSha256": "787c4ca11138cf305a90963449fba1eaa84999d85430b6711a892d0a56b6a428",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2329,9 +2329,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 95809,
-        "kib": 93.6,
-        "bundleSha256": "5d2d3ecf363f30147a503842f45b7f59ff39ca08825e89e9ca8ddf37a6670595",
+        "bytes": 97052,
+        "kib": 94.8,
+        "bundleSha256": "6eb6ed8e326d3c39c0f04813f5ab643c25192b2748a96629ad368cd34e4b9d6b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2349,9 +2349,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 44506,
-        "kib": 43.5,
-        "bundleSha256": "b0767a3d96c86672afed05ccb7f15f85166197a0eb6eff5a44483e1f1bb7daa0",
+        "bytes": 45024,
+        "kib": 44,
+        "bundleSha256": "064446fab53e1e8c06b62bd467c443187e8910e50778d07ef2a6ad5b09657611",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2369,9 +2369,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 48899,
-        "kib": 47.8,
-        "bundleSha256": "e9d528d3107e9de7d52ce7c86aaf5c9a4ced5aba34ac708ab292869c96ca4623",
+        "bytes": 49306,
+        "kib": 48.2,
+        "bundleSha256": "8a9cfe6d197cf3752256ed482b93a26b993735bf77ca28e3e2b495ce6a768d87",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2397,9 +2397,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 125963,
-        "kib": 123,
-        "bundleSha256": "156997e827fe97dae5ae1cfb2f824efc8f2ee91f5cb092bd10d9cfb5a6a2f270",
+        "bytes": 127174,
+        "kib": 124.2,
+        "bundleSha256": "e8becf6088d171b2ddf7061b3abc006af72cacc5b59b7a77360579c5382d0d80",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2432,9 +2432,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 256926,
-        "kib": 250.9,
-        "bundleSha256": "e2c29e8d508fb2294c2b3d5c8080f6b92ecb4aabd3d2ee970b0fc84c2f08d085",
+        "bytes": 259431,
+        "kib": 253.4,
+        "bundleSha256": "45610a484b5a082a76dd5ea7a170c036861bc82edaa88b57f07456fae13a364f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2454,9 +2454,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 69704,
-        "kib": 68.1,
-        "bundleSha256": "72cacd84e3fbaf290eea58634a10f6e5be64553951dfc51f87ca02434286d762",
+        "bytes": 70522,
+        "kib": 68.9,
+        "bundleSha256": "68b6fa9cff07fcad1b26e90aa2683293fd522c241d4b4398aa1fa2f76fb04a55",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2479,9 +2479,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 118499,
-        "kib": 115.7,
-        "bundleSha256": "fbdc34479e3a1b2badcaf0a5edf00aefd30452e287d8e4066d1f0847e915efe8",
+        "bytes": 120057,
+        "kib": 117.2,
+        "bundleSha256": "33a3072ceb4b7591bbfeec47588e118595b7dec2e83f7d08befd5a2119dd865c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2502,9 +2502,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 116213,
-        "kib": 113.5,
-        "bundleSha256": "2ed0077a5c752d411d006f4c3e36a4f9d74e1e88aeb0f6c60bacaeb4bbd3edc8",
+        "bytes": 117198,
+        "kib": 114.5,
+        "bundleSha256": "296d6607ca4ce690443d1e89d85733654e4d73f7fc7aef5fbb19dd175790678e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2529,9 +2529,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142583,
-        "kib": 139.2,
-        "bundleSha256": "4836e87c44b83c9f7b6ab1a06f2634fa950bb1991203dc3b80619dee5b5c9055",
+        "bytes": 143657,
+        "kib": 140.3,
+        "bundleSha256": "ac421f0922c844f9a78558f105cbaeba5ce38338abd9a8e9ca85927b9aeeccd0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2549,9 +2549,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 75550,
-        "kib": 73.8,
-        "bundleSha256": "8ba5b0de3d4326fdb8108ea74fe286749e41c321e7d5173af65f8c4dfcebe359",
+        "bytes": 76374,
+        "kib": 74.6,
+        "bundleSha256": "ed56675393c236183452caecadf91af62215f3a6e38fd55bc9c0c452465d6912",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2586,9 +2586,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 190944,
-        "kib": 186.5,
-        "bundleSha256": "9d9b2ae95e20ea9d0a55477c30a97e809b8470b645e8ffb09c8bf52fafc23917",
+        "bytes": 193877,
+        "kib": 189.3,
+        "bundleSha256": "33d1f6c762d26fc95688429b24bbd8bfd1c3bc6c27d6ad8922c2e28b4f6e2aa7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2606,9 +2606,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 48411,
-        "kib": 47.3,
-        "bundleSha256": "560b6575f80482c662067796ae5a4e98c70d746c40dc6d58ca1cc43f12a35e04",
+        "bytes": 48897,
+        "kib": 47.8,
+        "bundleSha256": "ec985488eed035860b36d630cd4758dfb66dc21c05d3a23423425728cac744d2",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2630,9 +2630,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 109890,
-        "kib": 107.3,
-        "bundleSha256": "040325f0573325c3ba0477580d2cff43bb1ea2ab18a9fc6d75d360b59af74d75",
+        "bytes": 111393,
+        "kib": 108.8,
+        "bundleSha256": "ad3e5b97d49b217ae309035b2a46dbf8b19842cd29d3636db7cb8b37d95a728e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2654,9 +2654,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 91671,
-        "kib": 89.5,
-        "bundleSha256": "af73829d325916d428d141537cefcd149139a45273dd79e4af9260d30ae9857d",
+        "bytes": 92838,
+        "kib": 90.7,
+        "bundleSha256": "d056e9673417a39c8e82656bc2bab8376c19b653c670777f931f5ff8421ca1ca",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2674,9 +2674,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63153,
-        "kib": 61.7,
-        "bundleSha256": "a4b45e3d2d30e5dc0aa389184a2e191c8d867e681afd4e7fe29c1da0566e4d96",
+        "bytes": 63801,
+        "kib": 62.3,
+        "bundleSha256": "9fec36d03195c895adef18f27b335cf2e5d5ed4e84e0a11ac4372bd2102bf71e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2696,9 +2696,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 82259,
-        "kib": 80.3,
-        "bundleSha256": "87bd9b445194b20c0f2e09471c448e63aabae70b878974d78e5c147beed1a648",
+        "bytes": 83036,
+        "kib": 81.1,
+        "bundleSha256": "853881a6206c56a4417f59735dc4c24331f4a89133d8ba8e5982fbb53c6f2e50",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2716,9 +2716,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 69341,
-        "kib": 67.7,
-        "bundleSha256": "ca60e3b61af80ddae03bb35911c1b7c6f5bc59c0d938df56a6ebf7db68bcaa4a",
+        "bytes": 69996,
+        "kib": 68.4,
+        "bundleSha256": "443276308a03824e93a1bd161ecec58322ba1a5af82ffea081b7ef483d22b215",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2736,9 +2736,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 54274,
-        "kib": 53,
-        "bundleSha256": "e07a7402df2b06e8afeab54ed872a91718593588527ce4aa086c8239401fb7c7",
+        "bytes": 54889,
+        "kib": 53.6,
+        "bundleSha256": "be24338e63f128175a0454d558cf38ce72bf578c587054978f1d055f943b68ad",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2759,9 +2759,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 88583,
-        "kib": 86.5,
-        "bundleSha256": "916950f9fea20ae6af740600497eabe42a04d6a1cdf35b38a947ef4508023f0f",
+        "bytes": 89557,
+        "kib": 87.5,
+        "bundleSha256": "f468861776fe844bf0f53ad79e6182b7dd386be2d5b168804cf3fa844051a0a6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2783,9 +2783,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 71890,
-        "kib": 70.2,
-        "bundleSha256": "e4ec4a8b29b95ab550f4a5381010ba2fe61a4ab3f4db875239e762f40911563c",
+        "bytes": 72267,
+        "kib": 70.6,
+        "bundleSha256": "00616dd0f36b2d7e146ec89bfc9bc9a09fcaf44103b103ce5438933222da18e2",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2805,9 +2805,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 74698,
-        "kib": 72.9,
-        "bundleSha256": "9e40a08bde93711f72617a6c0b14316c43f8d1dfe65aff0a836c85d3e247101a",
+        "bytes": 75486,
+        "kib": 73.7,
+        "bundleSha256": "bc5ec5325ab79012302585d29e358238c66affa355cbf41d5a66bb845eae2fb4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2825,9 +2825,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49029,
-        "kib": 47.9,
-        "bundleSha256": "d45a427f7ec8f269b134e1d6fc761e4a6b1a3970a2d3aa77e84911d41636a043",
+        "bytes": 49781,
+        "kib": 48.6,
+        "bundleSha256": "55e3a4834bd2fdaf7b07a89783a4af17889d8955e54a2d6c9e724913f1029246",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2851,9 +2851,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 93308,
-        "kib": 91.1,
-        "bundleSha256": "e68bc37bf8815171cd4ca6b8c347e616c4b69e78c5b07203ab2573c6430319ee",
+        "bytes": 95047,
+        "kib": 92.8,
+        "bundleSha256": "e3fb563ea7c6ad325cc2a88744dd7b08b8f937856cc6a04095c3ce56a13ab9be",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2871,9 +2871,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 56907,
-        "kib": 55.6,
-        "bundleSha256": "e2359119e85cb1e5646fa99cc00711526ad5655d41501cae33cbd218fce1c7f2",
+        "bytes": 57663,
+        "kib": 56.3,
+        "bundleSha256": "08e2ef2c2b26279796382f5991e4804917d118b1b26eab8ac8b421e9633bb46b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2914,9 +2914,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 250616,
-        "kib": 244.7,
-        "bundleSha256": "14d9c5bc8671a5fb9d60cf1c804a1069480eac110f8135d6440f5f4072aa6947",
+        "bytes": 253179,
+        "kib": 247.2,
+        "bundleSha256": "d45b81971f0411145dd0a76d82fea057b6826ac457834c05e0c85d8a838d6b3b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2936,9 +2936,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57919,
-        "kib": 56.6,
-        "bundleSha256": "3d5370edcc1402e9d42f5d161923da08174193a2c75bc987c262c5dadfa0b5a8",
+        "bytes": 58622,
+        "kib": 57.2,
+        "bundleSha256": "34478e8c4788c695a16e22dbdb05027e36a8675e4121cefccf22e0349d862020",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -2969,9 +2969,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 219540,
-        "kib": 214.4,
-        "bundleSha256": "5b2bec1fac439e53da34c2b05dd94da96d37a3492eb4eb1423399c41dce1af6f",
+        "bytes": 222497,
+        "kib": 217.3,
+        "bundleSha256": "dc48132427bf87070bf5164493fa14750788e6492b2fe0c51dd6fd09d0ca833f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3009,9 +3009,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 297923,
-        "kib": 290.9,
-        "bundleSha256": "b2ac8ea6035d4a5a77cc39d07b6a5e223b12ff3bb1042556923397ecf3f7acbd",
+        "bytes": 301074,
+        "kib": 294,
+        "bundleSha256": "a19486d1e38275b4301e6eda3011b144aac130983e22fc3226a541c7366ebeba",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3058,9 +3058,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 324737,
-        "kib": 317.1,
-        "bundleSha256": "928a792050c37f844621b6be77cd7f10c3413cef0595f7d8db47dd91df14ef0e",
+        "bytes": 329124,
+        "kib": 321.4,
+        "bundleSha256": "e8d87f322361bca6f7987f16d92b9864f4854cbdc34300d78ef129a31e939bc6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3078,9 +3078,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 79293,
-        "kib": 77.4,
-        "bundleSha256": "5ceef8e506e41f148efdc53ece1279f889bdf9c17ed00b8dbff1b896a57e77d2",
+        "bytes": 80058,
+        "kib": 78.2,
+        "bundleSha256": "8f2052b5246ce349a5d9d6dc62ddc3a8f825899ff1b7eecf89fc47956dbfe0c7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3098,9 +3098,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 40256,
+        "bytes": 40285,
         "kib": 39.3,
-        "bundleSha256": "84ed5dede10216307ef2968e1c9cf0189c7d10f694c99414597d9290621d3886",
+        "bundleSha256": "41d3feb4d14c51391cd0044022a4504bffb1885469e1d6942512dd706cc509ee",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3118,9 +3118,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 77768,
-        "kib": 75.9,
-        "bundleSha256": "183c08ce6d0a10a9000120e7c22245b0af8ed7495926840044135300f6d4e861",
+        "bytes": 78712,
+        "kib": 76.9,
+        "bundleSha256": "0c81f57d0d2c6ea381b241ed7f2d0017fdefe88a569eea98d73a07214e76c041",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3146,9 +3146,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 147731,
-        "kib": 144.3,
-        "bundleSha256": "7a62525bcd2e312e8bc779ea28792cddafda108c39e71b39f8025eca71d6feb4",
+        "bytes": 148840,
+        "kib": 145.4,
+        "bundleSha256": "0854c5f3e5de3a27bf9c071efb82e015dd4a66f85b15f5c90a87be0ddfc75d08",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3184,9 +3184,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 294420,
-        "kib": 287.5,
-        "bundleSha256": "998f72952a4d34e180ac602ca630e0105b735ef286ab997f182a229c81cba779",
+        "bytes": 297383,
+        "kib": 290.4,
+        "bundleSha256": "e559d4f55214f577dfe2a8cc77b586694d088f01927889edbfab666e9253f69f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3204,9 +3204,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 46206,
-        "kib": 45.1,
-        "bundleSha256": "acbe9a37e6721ab22d4d553dcb5c793edee487a289d661dcf5dbeff6185e01d4",
+        "bytes": 46327,
+        "kib": 45.2,
+        "bundleSha256": "bbdac1a96fa459b629d877f881953115b0ea9accf62349c1734d374743898e0d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3224,9 +3224,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63874,
-        "kib": 62.4,
-        "bundleSha256": "c69cc6cf124c9a53cc90f2dd3b0a35d9e23d7e8b89741190abc41d0523f510e6",
+        "bytes": 64322,
+        "kib": 62.8,
+        "bundleSha256": "dff93385dd5f19ec2331d2ee89341367dfc681bcb4d175a4bc2a7ce4c6650edb",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3247,9 +3247,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 115174,
-        "kib": 112.5,
-        "bundleSha256": "6d673fbda346ec09adaf7dea12b18b8c2dbdb1cb99328af723871731d4a9cd9d",
+        "bytes": 116498,
+        "kib": 113.8,
+        "bundleSha256": "9ac7a4de2b2913ab060112ebe80d5d9aa4efc7df6f977c4fb71ac9c470aa5acc",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3267,9 +3267,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 41739,
-        "kib": 40.8,
-        "bundleSha256": "9ef6d6bbb86400f1bea3ece4756949e75d52a4eddbed501b5ec9a9dfb33ef21b",
+        "bytes": 42240,
+        "kib": 41.3,
+        "bundleSha256": "b17894758cc3f8c7e7a27669635c68190613f6d824a7163f65dbfbcfa70e4d62",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3287,9 +3287,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 50370,
-        "kib": 49.2,
-        "bundleSha256": "d5c301dbe1b78b5809d0cc9b23ef6c64b4fb34c3c27cd80f7e01265625b2fb5b",
+        "bytes": 50942,
+        "kib": 49.7,
+        "bundleSha256": "db561660d0b3e5e4a28247d2670f8e00b04602e96e858b51a9f2ec5da4b2cbd7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3307,9 +3307,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 42833,
-        "kib": 41.8,
-        "bundleSha256": "2f6b434a58655070e435882948f7e33c6374f10f5a2ed6387a431e6f5dc10ea3",
+        "bytes": 43162,
+        "kib": 42.2,
+        "bundleSha256": "3b685a051bd57ea893ffa996c565653d3f5eafb360bee61cfd076295a4384ff0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3327,9 +3327,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 47051,
-        "kib": 45.9,
-        "bundleSha256": "28527854c5882d8aa20af885cbd469b744f9392190ace79caa9b6235a096015f",
+        "bytes": 47900,
+        "kib": 46.8,
+        "bundleSha256": "587f619a9ca63ffb56cc98ed28945df7ef2270e33a9aa4f9fdcd655340b76400",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3347,9 +3347,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 36130,
+        "bytes": 36126,
         "kib": 35.3,
-        "bundleSha256": "fe8eccda714758986dbbfd9f304ee867abea3418891a2c3e056b823a1bd51d5e",
+        "bundleSha256": "750bab2bce98f0082624fbe3464bb33aeec992ed34ea5bead505af90595d4af3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3367,9 +3367,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 35563,
-        "kib": 34.7,
-        "bundleSha256": "59e42f13e44b053b2cf937d48011380cbc67e0cc26573f831aeedfc310152412",
+        "bytes": 35609,
+        "kib": 34.8,
+        "bundleSha256": "9ef9606138756c5c924cb0134d11b1c1f796e485a6888fc770e730d4e910a23b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3387,9 +3387,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 35563,
+        "bytes": 35578,
         "kib": 34.7,
-        "bundleSha256": "77e783ad7ab8aed679126762d763f85925a3ef5a12ad4a4bd91de790757653d4",
+        "bundleSha256": "f5033341bbee04afe831c13a9d1539eeb0d448551fadbc06823ec42f335abbaf",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3407,9 +3407,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 36986,
+        "bytes": 36961,
         "kib": 36.1,
-        "bundleSha256": "aabfd30ced9a37837f29fcd471ea54c6adf432e6ed5d1befafaabdeca4bb9f42",
+        "bundleSha256": "55d98ef5bf9fd7b0cfa4d622e045b72287f1a13cb7626d0f21755cc92f151963",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3427,9 +3427,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 43924,
+        "bytes": 43923,
         "kib": 42.9,
-        "bundleSha256": "480d0a42542205513e6fecfcf4c87c928431bd665465c8e6a477354cc492bc4d",
+        "bundleSha256": "952839b4217b82d88a78628311da1a607c4a1f9b3390295eaddbdca6da9ff62a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3447,9 +3447,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 81647,
-        "kib": 79.7,
-        "bundleSha256": "ac6e66e3a78c86f77fdba122efb288429215b5cb3fc25a3a9a32e44509e32b13",
+        "bytes": 81864,
+        "kib": 79.9,
+        "bundleSha256": "43aa56aa8f3a1b518a9072e8dbddb2985e2be09e9a667b7fec5c04d91fb89d3b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3467,9 +3467,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 42824,
-        "kib": 41.8,
-        "bundleSha256": "e733bc138ff44637adaca6d464b55ddec1e1c4ab6f58d32eeab2cb26b1c272b3",
+        "bytes": 42862,
+        "kib": 41.9,
+        "bundleSha256": "0ea4d1c2c8a99d792c0b32c3bd893f1f8457fd1b861d70eff58464ef0e14e103",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3487,9 +3487,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 38056,
+        "bytes": 38106,
         "kib": 37.2,
-        "bundleSha256": "7842ae48f43d681760fff94bd4211f86f1ac3cf221431d8f81c70ccd1bc7029a",
+        "bundleSha256": "ba88e24a9da0a7eab374a92183e8668ad0d39e21928bd4e26138fc7670bf4794",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3519,9 +3519,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 415199,
-        "kib": 405.5,
-        "bundleSha256": "8532fdfe3100f8c0f759148128af0984e1cf7369f97a164ff6acae64364dc29e",
+        "bytes": 419970,
+        "kib": 410.1,
+        "bundleSha256": "6d38c084e21c0b656120ded2b62bacdae946813b2743673ba3bcec9338d35e56",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3550,9 +3550,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 194501,
-        "kib": 189.9,
-        "bundleSha256": "6568e2e00037322212e89e11ee101dea5f9e18657e5d26661d07978ab9a7249f",
+        "bytes": 196957,
+        "kib": 192.3,
+        "bundleSha256": "1b20dc78fca731d28be4cd59b0b47d9eb440b0577a8da67207deaeadb62ec560",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3570,9 +3570,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 46912,
-        "kib": 45.8,
-        "bundleSha256": "579a06278957af711825de631ef81ed1a665ccb5aa87c8f97242ce467a9e4c1d",
+        "bytes": 47224,
+        "kib": 46.1,
+        "bundleSha256": "07d93b0867fbe9a238863ab402f976ae315d6fb49c24f11f9bc0c8cf65c47cf9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3596,9 +3596,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 162089,
-        "kib": 158.3,
-        "bundleSha256": "0ae21cf1b7db52ece877bed6a4c8f802031b6a44e573dbb0cab9b41a030c8a50",
+        "bytes": 164036,
+        "kib": 160.2,
+        "bundleSha256": "823e0ccde6b34315d98e69bd96e97b18d25ee93ce7653354a4e7e4749c7a938a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3623,9 +3623,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 100433,
-        "kib": 98.1,
-        "bundleSha256": "e028ec3bfefc2553d702628a96ece7e6cd5812a6dff1e9aae11d57b77bd657ef",
+        "bytes": 101762,
+        "kib": 99.4,
+        "bundleSha256": "f9cc42cc16b2ec2a8ad400030a9d4f80fdf271bfeb30803701f717862e5f518c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3643,9 +3643,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 36005,
-        "kib": 35.2,
-        "bundleSha256": "943a5afed4b1c36ce5fec3373c70a6648aed82a2c7a9f45fd23333ea653e1869",
+        "bytes": 36369,
+        "kib": 35.5,
+        "bundleSha256": "dda03c639b77801941c6e43d6f4457b30b1452d1b519b77efcd8167a623b952d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3663,9 +3663,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 107735,
-        "kib": 105.2,
-        "bundleSha256": "dc0a9ce876b1afd099fc7fa43b5ce8fc760243e92ed9b15a21c4c51c59d2ca8f",
+        "bytes": 108258,
+        "kib": 105.7,
+        "bundleSha256": "b86aceb7798539632126bfd25e5daf207c21422ab32a9972ed146ff20bd09547",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3690,9 +3690,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 110485,
-        "kib": 107.9,
-        "bundleSha256": "0d9863116bff02671fd0a1e713b7b021f79cf9c621b44cce492f1dcefeddc524",
+        "bytes": 112036,
+        "kib": 109.4,
+        "bundleSha256": "cd21cad76b385daa099a3edad11fdede6aa6474d116203cd1401ab390c43c7d4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3710,9 +3710,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 45421,
-        "kib": 44.4,
-        "bundleSha256": "f16b1451d7bd4c4935712ea1e962982e95d3b558f1dff33f40e411b73c297bc4",
+        "bytes": 45555,
+        "kib": 44.5,
+        "bundleSha256": "9c1ff9d59ddaf2616c24545399a13114dba46564d80f609b3cc2780bb346ab6e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3740,9 +3740,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 225044,
-        "kib": 219.8,
-        "bundleSha256": "5cc87c348224f682bda8198bf4d52b1024780706afc87f5d5749172ada2fbb3a",
+        "bytes": 227552,
+        "kib": 222.2,
+        "bundleSha256": "839dc5e7995d44c24132d3a9840eb77a1273394893c8ade1c4938c89e708e64e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3764,9 +3764,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 163017,
-        "kib": 159.2,
-        "bundleSha256": "b3470ea08070ab19b9ec2194d9970bc3f628f64e8c3b5ad826221e7dc5262c44",
+        "bytes": 165025,
+        "kib": 161.2,
+        "bundleSha256": "ff03c39d2d5019a3b596f2d305284923f15868423e66b3efbcb253ba7e909c8b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3786,9 +3786,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 77655,
-        "kib": 75.8,
-        "bundleSha256": "58109e0a581cdf7d988d30607215c4e8b01f66fa2c6e19933254bf89eac6c675",
+        "bytes": 78669,
+        "kib": 76.8,
+        "bundleSha256": "066fa75993b6856d6e8b4518bbe08127dcaad649d85ed784e249987e7bd0fd9e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3808,9 +3808,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 54062,
-        "kib": 52.8,
-        "bundleSha256": "26d239612ab9d7522f2fec1fbca1712db52b050e2a03e0af8a4547a55998910c",
+        "bytes": 54325,
+        "kib": 53.1,
+        "bundleSha256": "723100b8bdf49319a493de6bac685006a5b2ec9ba887f553be74ed85551c6d60",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3832,9 +3832,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63194,
-        "kib": 61.7,
-        "bundleSha256": "7a1234ba78f154084789aa38c0878ac83143ca4b7059eb8de4f716f248f2815b",
+        "bytes": 63620,
+        "kib": 62.1,
+        "bundleSha256": "7338ae68ce12f2eee06d5930ae4d813eb4323ce242a522a2d557179aed5dcb8b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3852,9 +3852,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 45694,
-        "kib": 44.6,
-        "bundleSha256": "bd7c09054bee5a51c2fe043991c46e2928892877c9ee03ac85272e42e1d03c64",
+        "bytes": 45823,
+        "kib": 44.7,
+        "bundleSha256": "a5629cd30d5c479a0d336cc50fcbdf3779fa4142d373a5c5d37027e992dac30f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3874,9 +3874,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 108239,
-        "kib": 105.7,
-        "bundleSha256": "d7dbfc52004157f1f5cc88ad3d8586de3f90ee4e171d8a900fe2b3e438aa7764",
+        "bytes": 109464,
+        "kib": 106.9,
+        "bundleSha256": "b3ccd20e3e415d89bb22246f03b8f12e9762bab9f6e680dd0c34386b34482e35",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3898,9 +3898,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 88046,
-        "kib": 86,
-        "bundleSha256": "e2e2043acde28204f5137042091059d75c99c3e329870392d86f1a1b96a90b4c",
+        "bytes": 88510,
+        "kib": 86.4,
+        "bundleSha256": "632173eb6daf958d69866454337e42acbc2bf16d3b246366874f23e310200e80",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3920,9 +3920,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 68489,
-        "kib": 66.9,
-        "bundleSha256": "e0e047f0db2ca5ac5eab9570b88f24155bdca17a329fa2a7c7db6ab698c94509",
+        "bytes": 69529,
+        "kib": 67.9,
+        "bundleSha256": "49be51fc2a275b0f16093a3ac4461857e8bda39f0f0e11e5abd86f826ccfcba7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3948,9 +3948,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 147023,
-        "kib": 143.6,
-        "bundleSha256": "5686b0fd6387a168806b3532aed78dc8a071429c6fad9e2419f35b21bc306e54",
+        "bytes": 148412,
+        "kib": 144.9,
+        "bundleSha256": "055221ff3bd8546777f4597439d0a029f63ec95f810353ae902ea837c5929012",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3968,9 +3968,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 78906,
-        "kib": 77.1,
-        "bundleSha256": "1086c5712ea4fc81c6b9b77a7cfc3ae0442e7a52af7a402ae2637bed7a11b358",
+        "bytes": 79978,
+        "kib": 78.1,
+        "bundleSha256": "e7b537173e51785096549bb11728959a9b6ac6bbb7fc8b468ea43d2867973214",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -3988,9 +3988,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 40862,
-        "kib": 39.9,
-        "bundleSha256": "86c148a0a51c04f745e2a8005568cd962de510de0e9f9aa70e4d82ca20be3ea2",
+        "bytes": 40977,
+        "kib": 40,
+        "bundleSha256": "fd4d2d2b1ddbb1c5f84f4d6fe5b6277aad75998d820655823d8e9b6e533ee7e2",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4011,9 +4011,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 70826,
-        "kib": 69.2,
-        "bundleSha256": "c8d887a6d6747775ef59cf1eee64830d8374a2ddde573027ebb8438e2aa89061",
+        "bytes": 71723,
+        "kib": 70,
+        "bundleSha256": "9e87c6a6f089f28e9f1489a15c392791753c29676da3aa6a44e740d043ad0ef3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4033,9 +4033,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 103611,
-        "kib": 101.2,
-        "bundleSha256": "896b25d20a64e1763eff767d47517a539a36af9a9137f21cbeaf22aabd43ef03",
+        "bytes": 104422,
+        "kib": 102,
+        "bundleSha256": "44f5850f4d860b1655f6d7cc00a107a3fd2b692e702c2ff6f4c4c104c3cd1f7f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4053,9 +4053,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 55238,
-        "kib": 53.9,
-        "bundleSha256": "398a71487d5e5b3796bbfe82b969df98df9c7f887b3d991743b85dee7cec3a14",
+        "bytes": 55730,
+        "kib": 54.4,
+        "bundleSha256": "9166354649fe14e41dff3956465ff6bf4a4d23c8e6b50d3b3b4399c93f190a53",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4073,9 +4073,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 37363,
-        "kib": 36.5,
-        "bundleSha256": "6a2ef8c205f5392f1a9f291afabf696ac278049c0be7906094d57d5934a60f54",
+        "bytes": 37703,
+        "kib": 36.8,
+        "bundleSha256": "c12ec8d2f0d38d4d4e04af53fe0c79b1e3a04230a32b3698698e595b69c004b7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4093,9 +4093,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 83392,
-        "kib": 81.4,
-        "bundleSha256": "60ae1fdb32ea866d69102b717d293f96b8bd3afe7e65e0696c3356f6fe066bd7",
+        "bytes": 84412,
+        "kib": 82.4,
+        "bundleSha256": "6ed0b00dbee8042cf2b83a60760bdd64b371cc61f165fe74465766257b7911c9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4127,9 +4127,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 232370,
-        "kib": 226.9,
-        "bundleSha256": "5a1a7e8c56ae802a5513b0052e2651e9403e0e551b83884052747f1b761db5b4",
+        "bytes": 234940,
+        "kib": 229.4,
+        "bundleSha256": "9b0fe0c3c6e22c2e75f0f2defc5444111826d8887598d108b8cb020c9c749578",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4165,9 +4165,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 266847,
-        "kib": 260.6,
-        "bundleSha256": "15dd67fdc9fe197ebd0023112dedbafd15416ff47fd08179212daefa28d46431",
+        "bytes": 269384,
+        "kib": 263.1,
+        "bundleSha256": "990765cf378c074fd7d2e3d29d8d59d83b659a6102f9a1316a484b9e9bd09098",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4210,9 +4210,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 318680,
-        "kib": 311.2,
-        "bundleSha256": "4d2d27a8978a2d0c67dc406fdd35f282e85731b68f20735ef3b8d8204ac06b31",
+        "bytes": 321954,
+        "kib": 314.4,
+        "bundleSha256": "9dab2adaee3b53cf3ce78824f888020cabead42c6023851c64a507f1f667226e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4230,9 +4230,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 76206,
-        "kib": 74.4,
-        "bundleSha256": "cacd8bcbc108fd517214a18f825b3a4763284212cc7aab472ace344f8e6d6a37",
+        "bytes": 77018,
+        "kib": 75.2,
+        "bundleSha256": "26f689cabcb95c23bb47a6dacfc7ae59a3a500d3036ddec4f99394314aeb455c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4253,9 +4253,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 96341,
-        "kib": 94.1,
-        "bundleSha256": "545eaf576b0d2388ff874612858a88974d6a470c86eaf410c46abbbf973c5b39",
+        "bytes": 97383,
+        "kib": 95.1,
+        "bundleSha256": "5066f0dffa6e7817aae2beda38700d05dded1a036b36a28590214fe8bb202f0a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4273,9 +4273,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 37965,
-        "kib": 37.1,
-        "bundleSha256": "e5941da11d1f6124ba925212555d5cb906534a01c9c251220a6f1d40dd784644",
+        "bytes": 38115,
+        "kib": 37.2,
+        "bundleSha256": "131e73f718ac6ae25d50bd65293ed480833fce3eb8edef5363473284dc8b730e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4300,9 +4300,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142581,
-        "kib": 139.2,
-        "bundleSha256": "3369fc3939de56f3683f0a7141e0c671164780a349d4ef7667967146ce701686",
+        "bytes": 143654,
+        "kib": 140.3,
+        "bundleSha256": "6abb90da74be35b5d5e911115cc0d255df1011baf5e43d5143dd60fb7e58a796",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4322,9 +4322,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 151190,
-        "kib": 147.6,
-        "bundleSha256": "d829371781d029c18458bc3789ccdba2612fc0e08f0409ddcea7b32fdbe7aeb4",
+        "bytes": 153173,
+        "kib": 149.6,
+        "bundleSha256": "8a21a8eaec09cba0724bce8498cc4fff4f03d4611107b425631bea9e131427bb",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4342,9 +4342,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 38399,
-        "kib": 37.5,
-        "bundleSha256": "88dd599915225f59988d088fffa1c0fd7c3ca8e7cbae9f6df782dbece3f53f81",
+        "bytes": 38598,
+        "kib": 37.7,
+        "bundleSha256": "2b6ef3fe28c4e75e812db6ec08093e760873b7b2bc23dfe108a074d33938bdce",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4364,9 +4364,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 108864,
-        "kib": 106.3,
-        "bundleSha256": "a7f27a79d313665ea6f83ded4df0d2caa693b8d18b1718de007bcadb94b30e9c",
+        "bytes": 110062,
+        "kib": 107.5,
+        "bundleSha256": "01ca43d0bbe7577d5b4672a20f2d1b7fe06b46b0a554bd2635f728d2016b9693",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4384,9 +4384,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 77877,
-        "kib": 76.1,
-        "bundleSha256": "f5e4656dbbbcf168ee900b3e72e79c135fb0f52de00e0ef1d0ab7a9ed2f5bd2a",
+        "bytes": 78061,
+        "kib": 76.2,
+        "bundleSha256": "1f6d82415d902581a5268d211a9e7ea38f5b901367f19bc9231279697200aaf7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4415,9 +4415,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 333109,
-        "kib": 325.3,
-        "bundleSha256": "365e3c79af83c9f6d7666e829c7401142843bf647587bcca6b0892734a045e47",
+        "bytes": 337019,
+        "kib": 329.1,
+        "bundleSha256": "10d0f0bd0ac0dcb633c300968fae25c290ef5e10601c964258fd2369187ba10f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4435,9 +4435,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 39615,
-        "kib": 38.7,
-        "bundleSha256": "c3bb152117c8a383095a0368360069d03d4106182ae66e1f4e8c38012a0addca",
+        "bytes": 39815,
+        "kib": 38.9,
+        "bundleSha256": "ea83af98f91ba09366b4cbf12e7489910afbaa30a6daada0dc1b0c9e2a6e50a8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4460,9 +4460,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 108989,
-        "kib": 106.4,
-        "bundleSha256": "dba175f0beeb917eef2472a58a085e34ec2671d5d9daabd28dc8c310ffe1be94",
+        "bytes": 109607,
+        "kib": 107,
+        "bundleSha256": "b382f96ccac6806608f55bd984e30a566c8c0cd0f544f5ced57fcc413ff53d73",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4485,9 +4485,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 107143,
-        "kib": 104.6,
-        "bundleSha256": "4e3944674142e0d38030b3d17b2de99912f9e083093d96cd7e39a89aa1fa1aa0",
+        "bytes": 107739,
+        "kib": 105.2,
+        "bundleSha256": "5a7b16dd9042711413e3695e7db4976174cf0c8a140e0d42b644a3461551dc71",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4512,9 +4512,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 145486,
-        "kib": 142.1,
-        "bundleSha256": "7a467452faa513433b8c3f7c90ca78572ad41835638b4d4b4ce04fea4b1eeffe",
+        "bytes": 147066,
+        "kib": 143.6,
+        "bundleSha256": "36b43c305b73497baa023c20c4a9541e8531fe751db0139da1f83b631cffd837",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4532,9 +4532,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 45184,
-        "kib": 44.1,
-        "bundleSha256": "872b00070f0a13f350bc01dd0ad210187210b0b3fe463068ee5f4e6a22a95bf6",
+        "bytes": 45306,
+        "kib": 44.2,
+        "bundleSha256": "d8ec787e660af65b247a75a6b404e8eda0fbb79713f357055fa823bda4775e9d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4552,9 +4552,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 52430,
-        "kib": 51.2,
-        "bundleSha256": "5fc083b85f7c2ccbbd50fd3f1cca893cab1c16dc28e7c61693edfebdfe524992",
+        "bytes": 52622,
+        "kib": 51.4,
+        "bundleSha256": "e76579241c3900d014e49f3a2e20a777ded371d57a7eee8555f9d43aa9ee1695",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4572,9 +4572,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 44376,
-        "kib": 43.3,
-        "bundleSha256": "6c06344aebe7733f3fca7ac25045cc7380f43decc256661ddf26be148d25496f",
+        "bytes": 44586,
+        "kib": 43.5,
+        "bundleSha256": "49e253b6a3527fb7e97eff0d24a1b29712bc17d232d33f963821aad580bb5880",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4608,9 +4608,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 197190,
-        "kib": 192.6,
-        "bundleSha256": "302eb271904c8875feafd66ea31589706d274ccb7ee72bb38010eacc85da8703",
+        "bytes": 200398,
+        "kib": 195.7,
+        "bundleSha256": "4426ad3fbf4237f2d5af367ec1f50ac7ff202e166ed2df639e017b8d9592af01",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4628,9 +4628,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 74927,
-        "kib": 73.2,
-        "bundleSha256": "83d2c5e5ef16693e79f335ebda0e35f5b94c69c6d3ae64a6a9f05645ee4425da",
+        "bytes": 75802,
+        "kib": 74,
+        "bundleSha256": "ab28559b13876897dac6f5ad085f441a23f7100057d99332052aba757bebbe9f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4650,9 +4650,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 90430,
-        "kib": 88.3,
-        "bundleSha256": "6af5f758d7072f799d60f68c57ce47c1aec485e05367197da98ab38ffa52bc14",
+        "bytes": 91513,
+        "kib": 89.4,
+        "bundleSha256": "85c9894b3712cd5ea448deab6907ea05056187b618a5e630e9f0da717aa25bfd",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4672,9 +4672,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 51797,
-        "kib": 50.6,
-        "bundleSha256": "f19b84f27311bba0595d0c89810c419ccd8959fb62adcb7f7f4a7fc95e4cfad8",
+        "bytes": 52175,
+        "kib": 51,
+        "bundleSha256": "2ddcdea6c258f2d843f41140dcdb525d1e8241e4246ffcf43b8d57af70186e23",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4692,9 +4692,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 33882,
+        "bytes": 33936,
         "kib": 33.1,
-        "bundleSha256": "69a5dd8d319c08de5e3b73b78e5d2395a6a323ebb03fc6d8b9547d11851dc113",
+        "bundleSha256": "4391ea524eaed77cbc3e0c4e4f7345b2d4d9a36607762aca44c165756d216028",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4717,9 +4717,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 95353,
-        "kib": 93.1,
-        "bundleSha256": "479383103aec53f2a2971fb92d868a13e7df6b5151843aa32f1929a6fa1c9326",
+        "bytes": 96620,
+        "kib": 94.4,
+        "bundleSha256": "450f98511ce07ab68e817b3bb2eafa6d3c597d502078fb0829662f0c29564811",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4741,9 +4741,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 92747,
-        "kib": 90.6,
-        "bundleSha256": "62b4d04ecb2aa0a9d308520c3eb4def3efcd07daf5e04f0916a9d94eb0c88cf8",
+        "bytes": 93937,
+        "kib": 91.7,
+        "bundleSha256": "b36e95f70d9d6369a46dcf6935c063a4966d03b9ca6114b8476d6a2bc7798151",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4768,9 +4768,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 135381,
-        "kib": 132.2,
-        "bundleSha256": "1d972d9515af7259115992687666372098261a9c77455a043a4f283ba5ed2f6f",
+        "bytes": 136865,
+        "kib": 133.7,
+        "bundleSha256": "5ce4642ae74ccce82aea71a8f6cbd5258e702d80fd92591e1497d737bbc68b5a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4790,9 +4790,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 77051,
-        "kib": 75.2,
-        "bundleSha256": "848539a76c6c357af4974ea1fe64f1c27a2c0eb414720e23199d42708ab0e21f",
+        "bytes": 77901,
+        "kib": 76.1,
+        "bundleSha256": "f7f2cc6ae4dfc21aeecb215ed5024615879d33f03d98ed5221edd91cbc26076d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4838,9 +4838,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 297556,
-        "kib": 290.6,
-        "bundleSha256": "9bf9f0035467c78edcfa03d0fedd4b9e1831c4e7b15c2803c65cffcc09ab0cee",
+        "bytes": 300894,
+        "kib": 293.8,
+        "bundleSha256": "33d11c1620d72134b63c10ee0f7cca99aa8e6088571ff3e78fe66a5338766a8c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4860,9 +4860,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 94095,
-        "kib": 91.9,
-        "bundleSha256": "a95e4fe01bfeb054e3a9b94d40e87ef5a2121d18947a0e080f5049ac2aaa9c3a",
+        "bytes": 94619,
+        "kib": 92.4,
+        "bundleSha256": "eb118be3bf5206b18505ba67faf8c58776422825fc9b6681a107fb140519d9d2",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4880,9 +4880,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 103605,
-        "kib": 101.2,
-        "bundleSha256": "dab6fc4494320340f58ee940631c504ab1f6d0390ca4ef096156530e745d95c4",
+        "bytes": 105100,
+        "kib": 102.6,
+        "bundleSha256": "dcaa083ad6d2f76dbbbd85315d429cc37e54fa48183d2d84916f77d2eb7db651",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4903,9 +4903,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 122925,
-        "kib": 120,
-        "bundleSha256": "e266584ecf6ff0c352eef01042eea7b5913fe8ec7815f42cd9bff0ae98448ec4",
+        "bytes": 124432,
+        "kib": 121.5,
+        "bundleSha256": "01f1fba85074a24149400ae9790ac6a15e6b385643558c842fc07dca616bcb36",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4925,9 +4925,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 59728,
-        "kib": 58.3,
-        "bundleSha256": "7d715339246cfadef040a5817eeeb1992da7f9c7cc03349432169785746c66b0",
+        "bytes": 59941,
+        "kib": 58.5,
+        "bundleSha256": "6eaeab4a649822cb4c87f8b14b36f98483e1e75a2c1e4fbc825945084fe86fad",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4945,9 +4945,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 85017,
-        "kib": 83,
-        "bundleSha256": "a5c216749ea2066e0615ef866b3ae0ea61b670f45a23b3cc23ad080201191621",
+        "bytes": 85617,
+        "kib": 83.6,
+        "bundleSha256": "15a757d4f9abec82be2bfc2d6013ece3d3f79241472463e2a0cfba7db9487d01",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4965,9 +4965,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 38447,
-        "kib": 37.5,
-        "bundleSha256": "78c5c924a64e3788add66074d8e7b19b738b3d536a26bcb77098f3ca339a76dc",
+        "bytes": 38526,
+        "kib": 37.6,
+        "bundleSha256": "0a4c734ecd77bd3b4b345b48b75e4bcd4ddb70e4eb237f606e6ea25de54983ec",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4985,9 +4985,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 69405,
-        "kib": 67.8,
-        "bundleSha256": "f8ee7ea0182926df260eb4c8dbc32ba4f035fa2029b43474465300517c2665ee",
+        "bytes": 70099,
+        "kib": 68.5,
+        "bundleSha256": "5a69026347717b8dfb518d1d4af45456594d34e0de0eef217608fbeef8772577",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5007,9 +5007,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 88770,
-        "kib": 86.7,
-        "bundleSha256": "d964eb4761e7a6580999751d0ce32270e28ca171981f727c2621b252063d6777",
+        "bytes": 89822,
+        "kib": 87.7,
+        "bundleSha256": "b96f80bc168dcd69633b5f305ec3d4922668459d604ed0ae605720db9a884d43",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5027,9 +5027,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 73815,
-        "kib": 72.1,
-        "bundleSha256": "5dabe1952aa75d9cbc32aa891b30f631d3ebbb927f7c83e1cf46e8979a38f8f1",
+        "bytes": 74669,
+        "kib": 72.9,
+        "bundleSha256": "2d7b380d0b7df28b7239c9093f33d241212b436890b50c08c285b814d33675f3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5053,9 +5053,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142864,
-        "kib": 139.5,
-        "bundleSha256": "a7180cb10e741ad456e2ae9b39257b51bee9b4875310a02460abd39dfe08508c",
+        "bytes": 144188,
+        "kib": 140.8,
+        "bundleSha256": "ae85ded6cf342a5f179afbf0681b8442c354454a83807914045b6bf5a1339df1",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5073,9 +5073,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 50204,
-        "kib": 49,
-        "bundleSha256": "3e0e12fe2120233ebb0ece6cae147c4d36c671ff40af3edfad5fc17b1c0a535d",
+        "bytes": 50505,
+        "kib": 49.3,
+        "bundleSha256": "998f1418b51b515be3ac6da428c9f7e6d7bfaac8dcecca123225a8b1fca6ebdc",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5106,9 +5106,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 216316,
-        "kib": 211.2,
-        "bundleSha256": "876c6e922f59aea3c73d19c003304820ff993a14e8cbe5bc67b4ff5cd500f0ec",
+        "bytes": 218256,
+        "kib": 213.1,
+        "bundleSha256": "3f39d112f562ab06a089e065fa3b341f20ae8add406f11e1205e865a379eab0c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5132,9 +5132,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 97041,
-        "kib": 94.8,
-        "bundleSha256": "1443b2e37c256de4012289a7141720ac15189e0f19d45f900032872153507247",
+        "bytes": 98206,
+        "kib": 95.9,
+        "bundleSha256": "e771929b83973c9f987497945f03ec2e71732da30a6224296c973f21070f2252",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5152,9 +5152,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 78518,
-        "kib": 76.7,
-        "bundleSha256": "587fc9f0f2131e7c13bdc5f2aa05ddc2eb667d18a5872dfee446ba68d04f4716",
+        "bytes": 79346,
+        "kib": 77.5,
+        "bundleSha256": "e498b67becda200d7c625cac0656a7a222cb2d0b5d784ef329d35e33af347c69",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5172,9 +5172,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 42980,
-        "kib": 42,
-        "bundleSha256": "ae751b70e1360429742f7ac28f38e1ac642fe28f3ac1bac7919afe0a0a52986e",
+        "bytes": 43167,
+        "kib": 42.2,
+        "bundleSha256": "404e4b6104e358eb390d2cf814e72a5c25cb0b551e974799de85e5748deffcb8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5206,9 +5206,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 191084,
-        "kib": 186.6,
-        "bundleSha256": "b74c29d11cdb3acd3a2df6dad3315cf1d8966f5f56be2628e083b217802ce0f4",
+        "bytes": 192969,
+        "kib": 188.4,
+        "bundleSha256": "fc82827d6785efd592b9efa063d97153e2070ef4bcd4aaccde6fff40eb9d41fc",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5226,9 +5226,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 48022,
-        "kib": 46.9,
-        "bundleSha256": "80f3d84ad53b5458d43342cdc7b651c0d34b58d63abcc861655b7eb88edb9206",
+        "bytes": 48447,
+        "kib": 47.3,
+        "bundleSha256": "7f34c8585c59ff0c7533bbe9775edb7f46a39b01a5ededa3fece0b1f0cf14e35",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5246,9 +5246,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 70516,
-        "kib": 68.9,
-        "bundleSha256": "864ce0d0328561d01be8e57028638ad998eaaa04e9cf713fecf4707dcac340f9",
+        "bytes": 71994,
+        "kib": 70.3,
+        "bundleSha256": "c2476c88a28a1ca1f2e0a294ced25e3a788d4e2101858f9192022c8e1f2606b7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5266,9 +5266,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 65889,
-        "kib": 64.3,
-        "bundleSha256": "9080c6c995e15338fcb2d823d2f6fb71866c996e6994375b771dc9b51d6b7423",
+        "bytes": 66584,
+        "kib": 65,
+        "bundleSha256": "0098aedcbbf75490892576bbee77b32654e8a7e001abd0519ddb285525107ff9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5286,9 +5286,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 72084,
-        "kib": 70.4,
-        "bundleSha256": "145ba2ad9d81054a5da3be958654abcb2ce52ea3a81aa156da758cb898bafcc2",
+        "bytes": 72875,
+        "kib": 71.2,
+        "bundleSha256": "f8ccf9aa1dbb2da6b0baa510fab1a98452af9a8efc0d7d065f9ae586bf2e85d8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5310,9 +5310,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 82285,
-        "kib": 80.4,
-        "bundleSha256": "3f634507b0bf43a5a1a3e86ec939099d61f993ff689531724a99249f2336f075",
+        "bytes": 82748,
+        "kib": 80.8,
+        "bundleSha256": "1bc490bc454cb6422558410d1c240904d8a19d41492ecbea9784644cec349ad9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5332,9 +5332,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 92412,
-        "kib": 90.2,
-        "bundleSha256": "168f41780aa1d87e9241f6921549a2435c4497dc69fda04688ce393418bc2864",
+        "bytes": 93360,
+        "kib": 91.2,
+        "bundleSha256": "3defe5e87700f5d1778508759985d548aaa203c32394cfadf003c0b4ef9e0dff",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5352,9 +5352,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49507,
-        "kib": 48.3,
-        "bundleSha256": "ca55e89bcb301271385206668705230b2f30020c268cd3b6e6c409345c34efa5",
+        "bytes": 49823,
+        "kib": 48.7,
+        "bundleSha256": "b3730bf8782415efc7878d898d71cafb03bac9490c7532eab54d7777175c285b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5374,9 +5374,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 50936,
-        "kib": 49.7,
-        "bundleSha256": "58042c79f6006ac6b1d0c3dfcd847eea0d33d2eaf72e980556e76d4d877d9c3c",
+        "bytes": 51116,
+        "kib": 49.9,
+        "bundleSha256": "c40618406abc2861385e58895e06a652a32840fdeed484a457445f410e661735",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5401,9 +5401,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 195843,
-        "kib": 191.3,
-        "bundleSha256": "854f99df3120f825d52de7990db214dae297e11d706ff2da0405cac8b7ee11b6",
+        "bytes": 197799,
+        "kib": 193.2,
+        "bundleSha256": "76d707a2279e807baa26306361e98f1df7a52b374884794d8677d2bba5153581",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5426,9 +5426,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 156098,
-        "kib": 152.4,
-        "bundleSha256": "9d5bbdc9b5229fbe2ad34281a2c88cd82866c3d7bb60bad769ab8a59b72651b9",
+        "bytes": 157722,
+        "kib": 154,
+        "bundleSha256": "11fc49093a1d542cb7837a387c3e2c126c4a330abe40cb6f54697e0fa63a1051",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5448,9 +5448,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 56849,
-        "kib": 55.5,
-        "bundleSha256": "144e81f51f5f402fbf0870826a35f9a3233d5f777b942102643cf699e989c447",
+        "bytes": 57636,
+        "kib": 56.3,
+        "bundleSha256": "6996f6dd6b5a0c63584c3a917f03a1d425e5aac84bd501ff8fa53ffe726448c2",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5468,9 +5468,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49083,
-        "kib": 47.9,
-        "bundleSha256": "87abfc97ae0b971091b34bafa4465aac37c512894693a3c967bb7d352efdbc48",
+        "bytes": 49351,
+        "kib": 48.2,
+        "bundleSha256": "05c2c0f932032b113ea3a1b84a49a9569e2aae6c2e27621da4b661b56d326e8f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5490,9 +5490,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 78686,
-        "kib": 76.8,
-        "bundleSha256": "0c93a147ccb0167efecdd18fb2cdf17a625397cba0eb05b8e81e537363ce2f44",
+        "bytes": 79490,
+        "kib": 77.6,
+        "bundleSha256": "bb6f8ac0abe38c29fb685ffdcd419afc3150f5a5cedc3032e172dd04f2a81dcf",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5517,9 +5517,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142582,
-        "kib": 139.2,
-        "bundleSha256": "ad07f82fd9ceec7faad9a852c8c92f03a6b9503d0e1e81155e58ad9118ab32e0",
+        "bytes": 143655,
+        "kib": 140.3,
+        "bundleSha256": "e8ea91083d992a61a89c8ec666550a6895e013b4557da1e555e2ce87d8a9ca8f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5537,9 +5537,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 68887,
-        "kib": 67.3,
-        "bundleSha256": "4fb2fa34f9c41c82c94231e4d91eb9f5f9232ddc8b960736a3796feb9329b1d9",
+        "bytes": 69207,
+        "kib": 67.6,
+        "bundleSha256": "1f7c355f4ba5a98c6353d42e7fafa593ce598d2d2ec52c991950babe8b9fa050",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5564,9 +5564,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142594,
-        "kib": 139.3,
-        "bundleSha256": "1d4b5bc86313722687f14ccdaeb19e1130ed91e224e738be6d035a1824786869",
+        "bytes": 143664,
+        "kib": 140.3,
+        "bundleSha256": "ccbbc38ae14fa1342bd83ede3065eaa0232adc95024cdd246231e17a8691e999",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5588,9 +5588,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 75765,
-        "kib": 74,
-        "bundleSha256": "c796a81410351d052e55cbf0479e80b65455f4aa69a294a96d35bb42e1b342e2",
+        "bytes": 76724,
+        "kib": 74.9,
+        "bundleSha256": "0ebb19a9ebfffe323a4651050e320ed4eeb0e8133de1063c9d2168093858deb9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5610,9 +5610,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 43192,
-        "kib": 42.2,
-        "bundleSha256": "9223b59a15e79ad9c4af7c409633bb3d2aa5463f0cd6e275f1ec7ddc6be9b362",
+        "bytes": 43396,
+        "kib": 42.4,
+        "bundleSha256": "cfb23f725b7ea362b46506da7d9c2c6c0212f45d291881a7a28ef2edb80ecec6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5630,9 +5630,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 82170,
-        "kib": 80.2,
-        "bundleSha256": "7c7bfe3c2df0489b2a1590524dff5cb033c6ab866a629a6c5f694f5528fef8c4",
+        "bytes": 83199,
+        "kib": 81.2,
+        "bundleSha256": "37819e41c76f673a1bcd6c997a8b7892d74e5b40f03f4e2e8d4a4db73d1d702e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5650,9 +5650,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 53360,
-        "kib": 52.1,
-        "bundleSha256": "5d6d2e8092bc94ada76ef3fefa1729e9a584a63500f5b40c8af117e22fed287d",
+        "bytes": 53613,
+        "kib": 52.4,
+        "bundleSha256": "1317742f07c588e30d2e58c4b0c30c4fd59d3d34e377c3123f329849bdd1fe5d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5672,9 +5672,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 121465,
-        "kib": 118.6,
-        "bundleSha256": "4d3398e91051f79f0ab1a5d4f3e8d54248d816e06b1913286243540f51862006",
+        "bytes": 123080,
+        "kib": 120.2,
+        "bundleSha256": "6eaba6660cd59ef87472b3c2590b77fec50059f63b89955f9e3030b1e04d7dd4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5692,9 +5692,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 45283,
-        "kib": 44.2,
-        "bundleSha256": "c7d32cf016deccfaf869b9549ca7148165eac6ddec1c484ecce171a274e1838e",
+        "bytes": 45505,
+        "kib": 44.4,
+        "bundleSha256": "923f161e214e58e4f98024aafed651937af8888cfe90d9daeefc8d4454de6744",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5712,9 +5712,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 44839,
-        "kib": 43.8,
-        "bundleSha256": "f79322a0133ccf53569327cd325d25f548a458f77fae60e76c0d8aaab3bbfd02",
+        "bytes": 45071,
+        "kib": 44,
+        "bundleSha256": "34abe8a8768fc91115f5ea7a04f11c101a75d8822c4b652c956063550d6cefbd",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5752,9 +5752,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 243055,
-        "kib": 237.4,
-        "bundleSha256": "6f3ce75545e6fa6dbe348e1ae974baf854fc7b8f2ad71a68177aaf2c97f290fe",
+        "bytes": 246385,
+        "kib": 240.6,
+        "bundleSha256": "515a5974d688f204b21a3d340f297c92ed11e9f2369e25bb8efa9c0c01a223be",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5775,9 +5775,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 92187,
-        "kib": 90,
-        "bundleSha256": "064beef577afdc98560f62e92a96ea8f951640d5022a312de5dfb6f997efcc9d",
+        "bytes": 93326,
+        "kib": 91.1,
+        "bundleSha256": "213e6359314ae3ab5070ae8eee7550fe3ff669ad4f89b5725b81fe2091f07f9c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5795,9 +5795,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57795,
-        "kib": 56.4,
-        "bundleSha256": "306b5a1df9ee0f9258baf5636ac54f8ed018cd2e213cbceef335b84d6dd0e76b",
+        "bytes": 58868,
+        "kib": 57.5,
+        "bundleSha256": "b8b9b05223d588878fdac0416708f73dc7197a0772f5416781e318fa74cad1f5",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5826,9 +5826,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 147476,
-        "kib": 144,
-        "bundleSha256": "62acec1e598bcec203fae6728c55f822017ea42bdbe82a8af6f9079dff7d726e",
+        "bytes": 149576,
+        "kib": 146.1,
+        "bundleSha256": "675973e13382f09347af0c361e482d4e78e13fd3242b63acb71641c503e9334a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5848,9 +5848,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49964,
-        "kib": 48.8,
-        "bundleSha256": "cb9445c4c91c0f2b45a987669ce2f0de7596d71ccde513b13735e58cbc3e892e",
+        "bytes": 50315,
+        "kib": 49.1,
+        "bundleSha256": "a85f33e8ff9c44627728c7a93efc6c8a9324eccdd843f046364b9a8f6170e648",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5870,9 +5870,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 47797,
-        "kib": 46.7,
-        "bundleSha256": "da74ead19366a018809e1090739cf86eedee660117230cad66442f631b90550e",
+        "bytes": 48017,
+        "kib": 46.9,
+        "bundleSha256": "bb6dc83f514efd715bc88d5ed2921b42e1e6681e3ee946200bac65c90353a562",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5897,9 +5897,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 142590,
-        "kib": 139.2,
-        "bundleSha256": "48c9b0c5cd50c921fd3aa239dff5ea5f1c7c60b6be1c7b375b120ea60cb44af8",
+        "bytes": 143660,
+        "kib": 140.3,
+        "bundleSha256": "5856189236fcfa9190a4a611a1145573fb7736f4dd62bcecfc51e839e8dd3d23",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5917,9 +5917,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 43498,
+        "bytes": 43474,
         "kib": 42.5,
-        "bundleSha256": "a7f12a613e8ad9920f9fabb2c777434526a9c60339a6f3b3afb3748f8d0ca979",
+        "bundleSha256": "c86ba0c1d4671d953c8dcd905c743125d40387da585c1ab92e1dbbe5f85484c6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5937,9 +5937,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 60821,
-        "kib": 59.4,
-        "bundleSha256": "0dddf30c219b7deca292f914d561c950bd48ff8f58554b1b893af3c7dcab867b",
+        "bytes": 61174,
+        "kib": 59.7,
+        "bundleSha256": "97dd9e189b34ad3bb742d33cc9c47dc55f489c4ba7e436da3594ee3e2203a7f6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5957,9 +5957,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 60679,
-        "kib": 59.3,
-        "bundleSha256": "d49699f90c9bfc62f649213299c827e2ce929a40f5089cd58a1f0e858acc1b72",
+        "bytes": 61025,
+        "kib": 59.6,
+        "bundleSha256": "f0c7da8ae8561b4ecd2d6f0137128e01589a23a0b2186bd576f1065b5efbebcd",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5977,9 +5977,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 67584,
-        "kib": 66,
-        "bundleSha256": "2b88721865b8d2f8a9a5d1abcde426e68e4ceae5e8e0f9923d0714379c99008d",
+        "bytes": 68097,
+        "kib": 66.5,
+        "bundleSha256": "3ada4041e71b2075f6239ff8e5f71549c411eb6e59087c6a5f6213b2df4016a9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6015,9 +6015,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 190522,
-        "kib": 186.1,
-        "bundleSha256": "af9addba5b70c54c11fab88c79211c27ce2905e2362b840ccef98bde73a05fb0",
+        "bytes": 192981,
+        "kib": 188.5,
+        "bundleSha256": "289f2cce8a61ed191bb1c3324cbf6765ae831cbd1525e3a0d4f4ce385f542723",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6041,9 +6041,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 177727,
-        "kib": 173.6,
-        "bundleSha256": "907ab9955859e7181961252064792f8dbabddadb029152a3fef4e5cc6c6a1d0d",
+        "bytes": 180331,
+        "kib": 176.1,
+        "bundleSha256": "de7dd97ac0d53cb27b11bd9b874226e32c09c25bbe3e25e677e8c3a6253e6fc4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6061,9 +6061,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 54018,
-        "kib": 52.8,
-        "bundleSha256": "37c8562cca00a81659cb2fef5cde29660e47837cef02183f6274fbf0299c2d12",
+        "bytes": 54430,
+        "kib": 53.2,
+        "bundleSha256": "0f5efb2ce03652292200ce92b70dcd283f828934abfda2499a942eddc220c6ed",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6081,9 +6081,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 55362,
-        "kib": 54.1,
-        "bundleSha256": "c19c38cdff6606dc15988926e7e3f8cbcea89053e1f5a510a1d58dbb1726870c",
+        "bytes": 55600,
+        "kib": 54.3,
+        "bundleSha256": "091dda3c1a6b81a2eae942ead456dc84ecc235789fc2c92c1894b13b8745f534",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6108,9 +6108,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 80875,
-        "kib": 79,
-        "bundleSha256": "75cd3f6ac95c3193575825cf0408377122faf77d5eaa394951869c9d01b8ef64",
+        "bytes": 81756,
+        "kib": 79.8,
+        "bundleSha256": "1f80a5b94f3cddf1672e681560fe2b6b75c079047d767ac566b2416e09537f88",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6128,9 +6128,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 73995,
-        "kib": 72.3,
-        "bundleSha256": "8dd75d55622386cc5177f788b68f6ace89499ba577cef197c8d2e29f1d456cd0",
+        "bytes": 74638,
+        "kib": 72.9,
+        "bundleSha256": "f4a06b1ec1900f43f44df12158114c2fc269ee92e7123c913a27c9c874f290a4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6148,9 +6148,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 35895,
+        "bytes": 35901,
         "kib": 35.1,
-        "bundleSha256": "c916da71575d0c0e50b62147798ee388857e4b03bf2b673aee016d472600e392",
+        "bundleSha256": "0a750108f607a8d211d3e5accc90118babfbebff63c553c741c6d1cea989853e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6170,9 +6170,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 52290,
-        "kib": 51.1,
-        "bundleSha256": "15d6921301e8b8c077127ae4bd42edd15415c30dcf41099c0d86ae70b956d879",
+        "bytes": 52661,
+        "kib": 51.4,
+        "bundleSha256": "2438a352dddf54d2304ccb40874aaf430a0672a1426e775bbf9f24b5aec8e3a0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6195,9 +6195,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63795,
-        "kib": 62.3,
-        "bundleSha256": "e2d7c37d16f9c7cc5f9349d70100b85e111e292c0c65243aefa13fa0f4d86963",
+        "bytes": 64382,
+        "kib": 62.9,
+        "bundleSha256": "fead77be963f96ccabecaf7e37c8b7854a7cee79db7944ceb72062a611644d05",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6217,9 +6217,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57362,
-        "kib": 56,
-        "bundleSha256": "41df58225d38a03d7f0791843aa535e65b363e9e87cc23cebbe7899f7f466ce3",
+        "bytes": 58098,
+        "kib": 56.7,
+        "bundleSha256": "3d58ab821e3191b5b8283062e0631b20d97063809d03a131266d5cd9072f3a52",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6237,9 +6237,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 38035,
-        "kib": 37.1,
-        "bundleSha256": "dda25f62c0bbc2b753d421ee03caf0e3e9a39a5e2eec22513e8a7a7f7ffdfd4e",
+        "bytes": 38123,
+        "kib": 37.2,
+        "bundleSha256": "c9b5a333bed9d66f3c4ed0034295ab1297c74acb834df40b47696e70f3d42f8f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6257,9 +6257,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 72213,
-        "kib": 70.5,
-        "bundleSha256": "3935cc5df8b349e2a09651b560975270c187d59bd96a074c0606f679c4217fe2",
+        "bytes": 72970,
+        "kib": 71.3,
+        "bundleSha256": "929cedf1e550107ec4d9094ca7fc36e1ca099c906754cd8c93afd8af223d3324",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6277,9 +6277,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 35039,
-        "kib": 34.2,
-        "bundleSha256": "9515a1a1d1697889821cf99509a0918d4980afa261bd6b3beeef4c5a8bdcea5f",
+        "bytes": 35826,
+        "kib": 35,
+        "bundleSha256": "f174e5bce108e18e6b42473e61e9a346c3fd16ba560a9086f1d321c24afa0d04",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6297,9 +6297,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 34316,
-        "kib": 33.5,
-        "bundleSha256": "718668958d69d53d9419cf7fbe389c1403ba1a9ab159a6f27f000d11957f18e6",
+        "bytes": 35083,
+        "kib": 34.3,
+        "bundleSha256": "8529e89e258f6529d8a9c6956f9779d57f970c9bcf82b9ff460093cbfe3812ed",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6319,9 +6319,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63479,
-        "kib": 62,
-        "bundleSha256": "362820d603cbe9bcd0a9efb1fa5eca41db65fb75b15a9be437f54f76df2e1b63",
+        "bytes": 64157,
+        "kib": 62.7,
+        "bundleSha256": "f68f6eb9e6d96f9b12bf406be54aac0bf6662975b8cb5f274adb325680730ad6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6348,9 +6348,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 159354,
-        "kib": 155.6,
-        "bundleSha256": "073e10e4eed4fdb887553014afde8ba77a0700684bd0f28d16417db5ae5ae129",
+        "bytes": 160768,
+        "kib": 157,
+        "bundleSha256": "e860019d2e2e2b8b99a8b1b58bf88f60be42ae70f140be55b2f12d96d8d3b745",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6375,9 +6375,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 120230,
-        "kib": 117.4,
-        "bundleSha256": "d7d4edfe64286634de50d50bfa956036718839ac5987a8e11c41dc0b81af04a0",
+        "bytes": 121857,
+        "kib": 119,
+        "bundleSha256": "ddfc73f06d4cec0851777302e82ef10ee2821a3e52fa7073a5509a56f2a24f78",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6401,9 +6401,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 123401,
-        "kib": 120.5,
-        "bundleSha256": "e3285775a083b2202a75dcce562133977d7a7def95574c028bddd8cd6dde726a",
+        "bytes": 124544,
+        "kib": 121.6,
+        "bundleSha256": "d19bd35fa0b145df51fc495b43168068eeb4dfb0d09429288fc2312bda65dd5e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6431,9 +6431,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 106355,
-        "kib": 103.9,
-        "bundleSha256": "e75b62269ce8b1b40596c9b197ab6ce57946f124d69b340f11191e9fd6d894b9",
+        "bytes": 107138,
+        "kib": 104.6,
+        "bundleSha256": "99881dca936cacaef1ee66d4556eb8fb0c45295931d11343aa9dc3db25b1ec87",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6459,9 +6459,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 174448,
-        "kib": 170.4,
-        "bundleSha256": "6f2f8a00def35e00ba40977cacace8c0f80c995aac4b343dd9f58921f119bc09",
+        "bytes": 176033,
+        "kib": 171.9,
+        "bundleSha256": "ceb89c0caac9f976311c1f18e5f1cf0f2676714cf4c04bb3b22f27851a0b531a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6479,9 +6479,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 64800,
-        "kib": 63.3,
-        "bundleSha256": "e057f9d0bd6b6ec2759810ae2e866f86722ffd49feb4514caa7151421a4edd92",
+        "bytes": 65100,
+        "kib": 63.6,
+        "bundleSha256": "fe15f25054a89000ad34c4001bee537da7d73ab0bb8c30aeb8bfd9b4a7c71a46",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6506,9 +6506,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 145826,
-        "kib": 142.4,
-        "bundleSha256": "9f9c57e0c3db34e1b82fb8262d3ee2da27a4e7ba7332748cb4e05a58096d04c3",
+        "bytes": 146911,
+        "kib": 143.5,
+        "bundleSha256": "0356c333519eb21c8eaee87eaa1ff56955b473aa95bf91114c8dbda917d0f7db",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6526,9 +6526,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 71675,
-        "kib": 70,
-        "bundleSha256": "816bb807af024431ecdb6ab5e6e82dc305adb73e54391367f554612eb0d5ff9e",
+        "bytes": 71927,
+        "kib": 70.2,
+        "bundleSha256": "a6cda93ce325d4102b5c4de1335b82976778a4d5c9ae7ee59e0e337b60592e81",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6546,9 +6546,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 43470,
-        "kib": 42.5,
-        "bundleSha256": "5688fca40fab02c997c30591e5ba3583638f7f04c8918f5d242bf4924893dabf",
+        "bytes": 43603,
+        "kib": 42.6,
+        "bundleSha256": "697e419e23d37f37efb23a86c6a9cb4a77fe6104a211fa4646eafdba3a152cd1",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6566,9 +6566,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 111785,
-        "kib": 109.2,
-        "bundleSha256": "de1cc3e517b4a5b538d3aad5a2a6f5a1b1699ea7743ef428c0b2c5d3b48926fe",
+        "bytes": 113298,
+        "kib": 110.6,
+        "bundleSha256": "d94cffac38dfb1fee90a3e04a46af78e7864aeed4c0644c8f03ad060b48b73a6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6586,9 +6586,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 39264,
-        "kib": 38.3,
-        "bundleSha256": "bbd3b77cf1458dc848ad2c6b11f147afbcb5745d97d949c577bef106e60e15cd",
+        "bytes": 39609,
+        "kib": 38.7,
+        "bundleSha256": "fb8659532a92207309a3c0ad57252551cbf69b62f6c49b3ff29713b63348427e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6606,9 +6606,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49511,
-        "kib": 48.4,
-        "bundleSha256": "b5c4f1a07c80a690788c58beebac9c8be26ab4634060330fb1ae27422ebbf3a0",
+        "bytes": 49896,
+        "kib": 48.7,
+        "bundleSha256": "74f0a6f8a546933d4b83975ed25189b683e6f5ebc6d703e5c4a7fd5a4319cfc4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6628,9 +6628,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 122359,
-        "kib": 119.5,
-        "bundleSha256": "a1e9b97f280652da190987f5e57b2c8740dbebff1e8368edbdd2da288b73f3cc",
+        "bytes": 123669,
+        "kib": 120.8,
+        "bundleSha256": "1b1d8a8ee3dfb871f717749f3e25976e91a5351468d47527307f6c2bcff1d4c0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6650,9 +6650,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 86344,
-        "kib": 84.3,
-        "bundleSha256": "8de872d55fb1ea0373e1f3f9829d93bade190cf0727fbf021e42971ce885d9c1",
+        "bytes": 87439,
+        "kib": 85.4,
+        "bundleSha256": "231ce47f77f608122aba2a91c90a9095c7021841cf2563e284c28c3c6805be5d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6670,9 +6670,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 46493,
-        "kib": 45.4,
-        "bundleSha256": "d1964470e631d41a36cc9b45e3cb00eaf52c699869fa5d1b052c8615acb015da",
+        "bytes": 46640,
+        "kib": 45.5,
+        "bundleSha256": "9a71d6b622fd0619490389c9bc191250bcf0068c5eeb560d36ac6075bc1db86f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6690,9 +6690,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 60677,
-        "kib": 59.3,
-        "bundleSha256": "bbd5c1625cdd302155877c0941dd04ff3415c683a0a6e80f61ae5cf45901d416",
+        "bytes": 60993,
+        "kib": 59.6,
+        "bundleSha256": "2f0ecebc329e154bace370d166738d871a0d689366a6d98906ed2af20ec1c3db",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6710,9 +6710,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 71237,
-        "kib": 69.6,
-        "bundleSha256": "c0b8266e7bc124fc271086027fec24c0adc9b87004b1a9d0b794b65ffdfd8f04",
+        "bytes": 71971,
+        "kib": 70.3,
+        "bundleSha256": "1c09e72e5774ff45cec3b1fcfa97d49ffd74639405fcb6a0536a211d205303a9",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6730,9 +6730,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 66481,
-        "kib": 64.9,
-        "bundleSha256": "6ede38bb92ed8219916efde8aa39ee8eeda72f2855bac31cbd940646e72ef5cc",
+        "bytes": 67150,
+        "kib": 65.6,
+        "bundleSha256": "16ade8c2654e2c65d3732e90419bc49b9d1771fff8fd97a12cf9c845402c7ebc",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6750,9 +6750,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 40245,
-        "kib": 39.3,
-        "bundleSha256": "c69c0ee64704b33d4373df5ad3f7411da8dabd7fc5e0fc21c99b97586317f387",
+        "bytes": 40436,
+        "kib": 39.5,
+        "bundleSha256": "013275f518aa4434ac294919b81d6b5e6c955a84a26c0d8edefcd663c23b598c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6770,9 +6770,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 69825,
-        "kib": 68.2,
-        "bundleSha256": "1aa792d88625f14c1efa34df7c4a565f2067bff9f0bdfc2425c5d23bd9ad35f2",
+        "bytes": 70383,
+        "kib": 68.7,
+        "bundleSha256": "fccb8a056fefeca3547c961c83562f9b2ec4af451b87c4a303db60158779547f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6790,9 +6790,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 37463,
-        "kib": 36.6,
-        "bundleSha256": "ad0e61305411aba616919ba79043d14aefc465b218b4043d75b5519912c0df57",
+        "bytes": 37566,
+        "kib": 36.7,
+        "bundleSha256": "42a3682f8f0a7244f7e92d1961483c12dccc53b4d065ac9261fa61f5de0918df",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6810,9 +6810,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 37536,
-        "kib": 36.7,
-        "bundleSha256": "0d11de23f5dfb78173467a4645b5ee7cf9a9dd31c0e161ebf006bc64ed4511cf",
+        "bytes": 37708,
+        "kib": 36.8,
+        "bundleSha256": "443416a28f2c0ab4ec3c7c50120c00e74e152caf81ca12f342e1fbc0ab49f5dc",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6835,9 +6835,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 115971,
-        "kib": 113.3,
-        "bundleSha256": "fb5921afba7937cdd0926ec140fb5386f24b026e66cc86b7fa98de3582b5b2f5",
+        "bytes": 117462,
+        "kib": 114.7,
+        "bundleSha256": "e6ae21f244bfb85210f294c0a051516b470fe0884eeef43e718b784180c5d4cc",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6858,9 +6858,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 110982,
-        "kib": 108.4,
-        "bundleSha256": "13ad68a513e7f3f7b02039fea837411f719ff5594929dbd8680d9b8d55fd5cc0",
+        "bytes": 111962,
+        "kib": 109.3,
+        "bundleSha256": "658bfaa77d1cb4715c92e136a28a0618786333321848627cf871003cfa309a6d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6878,9 +6878,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 47792,
-        "kib": 46.7,
-        "bundleSha256": "b25d8973024509b003c57d0ce4615740f2e968a435f75a0ee49320d663235789",
+        "bytes": 46839,
+        "kib": 45.7,
+        "bundleSha256": "264d720726a0eabeddec9cab0408dc8514c36d9691c119c4b57c0fb92c1043ec",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6898,9 +6898,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 42808,
-        "kib": 41.8,
-        "bundleSha256": "c946433264b4e99c628833e59663d499a2dff13f8a71303054b9090d997da2db",
+        "bytes": 43038,
+        "kib": 42,
+        "bundleSha256": "679184ba0b7f99435b2bb598ac92a48f5e5d6415707adb174e6db8cf6d22774b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6918,9 +6918,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49278,
-        "kib": 48.1,
-        "bundleSha256": "b73ede73b68e4afdce897aeb7351e0cccac20cc530cf1f961d6bfb04c390aee5",
+        "bytes": 49493,
+        "kib": 48.3,
+        "bundleSha256": "f652bab557e852a6e6de57cdab8612ca33ef64f25e0ef6b4a74fac25a036f61e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6949,9 +6949,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 196319,
-        "kib": 191.7,
-        "bundleSha256": "5b9c3efa31b9cd6df7329834730c9c8745e79af87cb6776dae3832845fe11ed5",
+        "bytes": 198394,
+        "kib": 193.7,
+        "bundleSha256": "7c968a2aa226709a82eb46261303ee81b9942f8c964db19f9ae11ab8a25d2e88",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6969,9 +6969,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 47909,
-        "kib": 46.8,
-        "bundleSha256": "23db92e456ae8f3d4d0a90164ba7bf003a8ddfb24c91c7d26c413d6eeaaaccd6",
+        "bytes": 48188,
+        "kib": 47.1,
+        "bundleSha256": "728c03144358efb75eb2c77054ad02eb073182ed0f016b274bccbe23aea38c8a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -6989,9 +6989,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 52126,
-        "kib": 50.9,
-        "bundleSha256": "c7f72a778ee26aa5261f676e936006564e642a4e94f85f6208cd1ddb8643a213",
+        "bytes": 52541,
+        "kib": 51.3,
+        "bundleSha256": "594822f3c820437c9b8175dbfb2809f21e25ee0af2bacd04eea98f644298d585",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7009,9 +7009,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 40495,
-        "kib": 39.5,
-        "bundleSha256": "4e8db8e273fd9cf93655389f9313e38408c47436ac846592e19e04dbfac720fe",
+        "bytes": 40955,
+        "kib": 40,
+        "bundleSha256": "df5b7326e3a63904fd75e587debe994257f46b884767aec9c18ee8b69919ea08",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7029,9 +7029,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 62168,
-        "kib": 60.7,
-        "bundleSha256": "03b2c3fcb4fc90a5523f4796ade59a8bc8e86547fbdc707ff14729543adff10b",
+        "bytes": 62661,
+        "kib": 61.2,
+        "bundleSha256": "ee7c01893e9729106d4d63861cf2508335305173b6f64cbe17f30f9001be6431",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7052,9 +7052,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 66032,
-        "kib": 64.5,
-        "bundleSha256": "45c9586b806ff7dde847f73fdcf29278fd67771db6d47147a96a3e5f218ad75a",
+        "bytes": 67357,
+        "kib": 65.8,
+        "bundleSha256": "0af3f5f95ff41af60b2137e94ca1e221002d78c30424c56979cc491cea551e58",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7079,9 +7079,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 113562,
-        "kib": 110.9,
-        "bundleSha256": "a326f81193ab97716339ed85ef284c38704c06c640a8caecc74d860a7e73355e",
+        "bytes": 114227,
+        "kib": 111.5,
+        "bundleSha256": "620eb1021ee64f7b3bcd80fde871d09f9352404b73b329c291192fd1d2cfa236",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7106,9 +7106,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 112110,
-        "kib": 109.5,
-        "bundleSha256": "650681b9f269622c8f73f4fd0af5d38e9e7d53f86510c8d0c6effa5d4db73471",
+        "bytes": 112723,
+        "kib": 110.1,
+        "bundleSha256": "aec7e48675842a6e18e291f93ef3b1b904714ca19d118ef3d104d55dfd484ef8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7140,9 +7140,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 249413,
-        "kib": 243.6,
-        "bundleSha256": "d56986f3e2a9e7402065e7a884181d95b6b61f38f5a801e31c5ee7658143a25a",
+        "bytes": 252776,
+        "kib": 246.9,
+        "bundleSha256": "188f713344e5083df1918ade646368ceeeebab500e045c3a1000a8bf4d5b1138",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7163,9 +7163,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 68623,
-        "kib": 67,
-        "bundleSha256": "06b0110f2e490191f7fd44abda7da7da1672ad1ad1c06d09c63fec968809060f",
+        "bytes": 69644,
+        "kib": 68,
+        "bundleSha256": "c698842e3656c537cc8f51e9845bc749545caed7383b252ec111b5c0bebc5ea6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7186,9 +7186,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 77300,
-        "kib": 75.5,
-        "bundleSha256": "e35acd142adf0d8b13703afbcc1bb5aa02305aa4e81f6893975840feeed166c4",
+        "bytes": 77945,
+        "kib": 76.1,
+        "bundleSha256": "510e4e85d378ba5c7862d3bfd0816fd79d180ab8b4efd18e2b034eb36c3bdb3f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7210,9 +7210,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 107436,
-        "kib": 104.9,
-        "bundleSha256": "4479a4e452a15d32b91570c5df69a093527a1e39b047f1073ca053c4b90026ff",
+        "bytes": 108440,
+        "kib": 105.9,
+        "bundleSha256": "50f02430fc8c93f4c663bba090872f2b8730747b65f9ff8327410a6cd1575d3a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7230,9 +7230,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 43123,
-        "kib": 42.1,
-        "bundleSha256": "7bf3ead4ef2ea73c89eb700aabe3ec34bbb3ed8c930ec974a7036c6057d2a0bd",
+        "bytes": 43357,
+        "kib": 42.3,
+        "bundleSha256": "26193f32be0745c0e940afdafdaae6f48e1160a0ecccc86bc054ae316f7710e8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7250,9 +7250,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 59898,
-        "kib": 58.5,
-        "bundleSha256": "29c8bada628ee9ff7f667cf13a84b0d08c4f53894013a21fd215cbd8e17c5ffe",
+        "bytes": 60444,
+        "kib": 59,
+        "bundleSha256": "f05bcb0cf76e25b1cacee870aaf46a4ef2a5f3c85548f8735d157d9bc8356da4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7270,9 +7270,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 35796,
+        "bytes": 35867,
         "kib": 35,
-        "bundleSha256": "a5c7166afb1e6a4e16e945b0e8044015773906a50786396a89c4112f8fbf3033",
+        "bundleSha256": "620f464a8e0a559fcffd0169c927d9a05d330e8b51e4e6eb070e6f8554af7308",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7292,9 +7292,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 115419,
-        "kib": 112.7,
-        "bundleSha256": "2a47f5e580bb8fa93d3c83d577660a87717c56974a8c7f540a77aeca27698915",
+        "bytes": 116722,
+        "kib": 114,
+        "bundleSha256": "cbf4357eb1b3a4753ae1dbbf9f07a58df96d53add89b12b5a08de1f7153941fc",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7312,9 +7312,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 34091,
-        "kib": 33.3,
-        "bundleSha256": "0ea9ef944d5383e15e4a7f754bcb0136e19e6d8267f74c2cfe2ef9c22ab1d509",
+        "bytes": 34169,
+        "kib": 33.4,
+        "bundleSha256": "630a79abf8e840a998d4ba7e535abf2948cc99aff3345c565ae988289ae54730",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7338,9 +7338,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 144123,
-        "kib": 140.7,
-        "bundleSha256": "c467810a3ac4b5751ae5722a4f50eb601ce3b09f965634e19243da4166c55243",
+        "bytes": 145334,
+        "kib": 141.9,
+        "bundleSha256": "1dae387a4b185ddc07abfada13003f595ba55771e53ea743eb313e4be6394209",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7358,9 +7358,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 52339,
-        "kib": 51.1,
-        "bundleSha256": "5b815202f1c00b131b5a8a42c9364deab776a80d494bdfcb8709dd881450d040",
+        "bytes": 53044,
+        "kib": 51.8,
+        "bundleSha256": "3202b05e833a1dfd4bb7e61bd31235417788963aed888a8737d860d24cc23579",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7381,9 +7381,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 96796,
-        "kib": 94.5,
-        "bundleSha256": "eef3197239681e0c618c8ad29e238f54f473d898f11afed2cb4a67704351ee20",
+        "bytes": 97223,
+        "kib": 94.9,
+        "bundleSha256": "2e51f3c7582bffc0f8db53974ede5fd77f9a051baa9ee50484b7486b0a32d865",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7403,9 +7403,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 82378,
-        "kib": 80.4,
-        "bundleSha256": "ef60b3ab26b51ee56a651ca9e35a4d84d320c61edc070a47b63a97cd8bc452cf",
+        "bytes": 83127,
+        "kib": 81.2,
+        "bundleSha256": "d5df8e88e77881fe049d4131e2e6eb920911e858509a0eecceb22001ea79b5fd",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7430,9 +7430,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 123977,
-        "kib": 121.1,
-        "bundleSha256": "9ae6ae653f8f5908112b44167b95fae8ba3bcb02cdfc76061141a70ed823a009",
+        "bytes": 125241,
+        "kib": 122.3,
+        "bundleSha256": "cacfe909fe9490c8b9780795d00d2c9d3a88bb8b1d97fab7bd2074f99710ad5e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7450,9 +7450,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 69047,
-        "kib": 67.4,
-        "bundleSha256": "aaaac446d47991596bc1475912ac4f80859c68b8c094c91e57e22e2bbaba97e0",
+        "bytes": 69660,
+        "kib": 68,
+        "bundleSha256": "4983192b34a7c8530936e3b87e99664f221304a7d5030e9c3643a6b381cb2ac8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7470,9 +7470,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 42759,
+        "bytes": 42793,
         "kib": 41.8,
-        "bundleSha256": "aacc3ace111a7076ee81f996a3de20bd4c7b4b2aec97d7eee2dd82aad796b17a",
+        "bundleSha256": "3e481fd8b794d5719744321f5bfbd965b60a44995f6d1c4727556e65a8340df7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7498,9 +7498,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 155936,
-        "kib": 152.3,
-        "bundleSha256": "a778105c19f8f1c9071722b8dacd6818bebc9c250ceab6e3252bb32b265b24c3",
+        "bytes": 157548,
+        "kib": 153.9,
+        "bundleSha256": "2054b915fb9f04db2494163764280be6af410758a2f28dc7d1c6563bbda93d00",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7518,9 +7518,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 41699,
+        "bytes": 41682,
         "kib": 40.7,
-        "bundleSha256": "ea17a8d062a9f065c68e339d5f32f51f79f52a597d06191d2c988eb10534060b",
+        "bundleSha256": "2f596a9d3139d6b36f18fe82eeeae59a0787f5f0a70d60244658e4bdd0e583ca",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7538,9 +7538,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 100299,
-        "kib": 97.9,
-        "bundleSha256": "24e43001ca45d1decba0565990222ae6063792b7890d404044f7048286f87f78",
+        "bytes": 101644,
+        "kib": 99.3,
+        "bundleSha256": "215b483d8d6ababe150b7bf004840f81dc7f744de5cac7b08720d0d405b4c81b",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7558,9 +7558,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 55771,
-        "kib": 54.5,
-        "bundleSha256": "5fc40a43a5433936150e2fff21cad58640c1bb23b0347244fa985793dfc57015",
+        "bytes": 56054,
+        "kib": 54.7,
+        "bundleSha256": "c2363deed824aa3d6a21a9ab300e3b19e1e5be09822915eab57d7e1853b30799",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7578,9 +7578,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 60146,
-        "kib": 58.7,
-        "bundleSha256": "7d60f234efdb7ca6c9aee1ba95c6fe41d8c1752b728b8ba4c06ac8a157849cfb",
+        "bytes": 60425,
+        "kib": 59,
+        "bundleSha256": "24b74909eceec63274b844107c6232d8c6da6ba5a460ea8fa457de4fc7cdbdb4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7604,9 +7604,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 172008,
-        "kib": 168,
-        "bundleSha256": "60d2dd208b55e9610d5fc9b0f6fb7bdc768a4169736df498575e435110d75555",
+        "bytes": 173868,
+        "kib": 169.8,
+        "bundleSha256": "a72985302977f4d28850f716c6995a1a5ac42dbd5cda56203e5c60503fb245b8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7628,9 +7628,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 59681,
-        "kib": 58.3,
-        "bundleSha256": "ef75f9e44966b2833469ac6e94b99fc9f7c14931f23c0e2c91e92b08f6630378",
+        "bytes": 59576,
+        "kib": 58.2,
+        "bundleSha256": "ae8cf0112fbbf172eb0fbad88ace55d493784b2ce3ae8c2ea8c6228e9da07182",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7650,9 +7650,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 41910,
-        "kib": 40.9,
-        "bundleSha256": "2da283ed677fdd9a3696d664d7a9dd59d77b831a5f3d5602d988c94edfee2a96",
+        "bytes": 42193,
+        "kib": 41.2,
+        "bundleSha256": "80dc6299eb4a74ea332eb01067c0cae9e1083c0801acd1004d82ef249ef766e5",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7672,9 +7672,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 60043,
-        "kib": 58.6,
-        "bundleSha256": "9dc5911db84cfde2a03ead6d6f91172bee1f3d05a884a91ff5b886feb996ab37",
+        "bytes": 60391,
+        "kib": 59,
+        "bundleSha256": "e31623a5724a52a19ab5d8de476ccf277ed0fd35a872c8202adcc0e893265698",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7692,9 +7692,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 56329,
-        "kib": 55,
-        "bundleSha256": "c01f785ebc183d145f8facd464fd4a7969e5d49dcc959eab512ea8b022c7f094",
+        "bytes": 56673,
+        "kib": 55.3,
+        "bundleSha256": "d27690b46665df5daec8567c046af9e8d3fe7208dab3b519ac1fd3001d820955",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7714,9 +7714,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 64988,
-        "kib": 63.5,
-        "bundleSha256": "dccd5f62983f504f825e350c9bcae15f406e4b7b8f3c52fd5f3d0ccad4bb4229",
+        "bytes": 65316,
+        "kib": 63.8,
+        "bundleSha256": "3a2243a336fe3ddc70e05155199da091ba431e16411f74928b086828f88ec9fb",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7734,9 +7734,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 45889,
-        "kib": 44.8,
-        "bundleSha256": "3b8ac304ae361ae88b87cc40a09172d2b117a434f829cc5154fd61fb749a7740",
+        "bytes": 46316,
+        "kib": 45.2,
+        "bundleSha256": "3cbf0909686a33016acb600b3fe2c1c302363531e5445878c7eb2d4f403affd3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7754,9 +7754,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 52705,
-        "kib": 51.5,
-        "bundleSha256": "4c711140cff02931f646598f54e8ad5a0ccfd17b61ca3b2d3a050cdf271255e8",
+        "bytes": 53193,
+        "kib": 51.9,
+        "bundleSha256": "7ee675e1190d89ea86afde3744274045b2771e4a78f42d4872ea92ff8393e8a3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7774,9 +7774,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 70548,
-        "kib": 68.9,
-        "bundleSha256": "35db03458fa2160b140d7c1f0abb14b75c55859312a37fd049e17ceb5ab5485c",
+        "bytes": 71207,
+        "kib": 69.5,
+        "bundleSha256": "0bc16b6528573a3c1b3fa5f6d6c4e7031cf9c4ffb1d184d371d20436b35e0e50",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7799,9 +7799,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 152790,
-        "kib": 149.2,
-        "bundleSha256": "06b684c23e28e1e555b0c419a9ad8b1e9ca7d49ec1bc63fcb74d74ec607095f6",
+        "bytes": 155035,
+        "kib": 151.4,
+        "bundleSha256": "81eb2f9fe22a18ad6cc04a5eaae3e6999a70dada132a9f8682f9af134052f255",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7828,9 +7828,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 176226,
-        "kib": 172.1,
-        "bundleSha256": "72faeea621ae523ae2103e99c6abba7c25fac2a363713d491038a5eb210e3cf7",
+        "bytes": 177880,
+        "kib": 173.7,
+        "bundleSha256": "d7cbae69d956c9d49b8f17ef73e108bb87d94bba219cd3f289563d1045f40629",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7848,9 +7848,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 61225,
-        "kib": 59.8,
-        "bundleSha256": "b23f6a42ce23553f32dd96ad3b6846a5b8ba1e67dd164b8990469a5457f55a7c",
+        "bytes": 62238,
+        "kib": 60.8,
+        "bundleSha256": "8bb14c4bc48ed3254384c8557d108483f782a0134f559def595cedc74a44822d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7872,9 +7872,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 168094,
-        "kib": 164.2,
-        "bundleSha256": "c455876ab2d6340d43e797734d330292029f6c5dfb99e989ffccddc3392c95e2",
+        "bytes": 170308,
+        "kib": 166.3,
+        "bundleSha256": "88a6d37f4d8f0b73986cb2f14a0f98721ac11d44ab0312949e7e336fe4178d70",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7892,9 +7892,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63795,
-        "kib": 62.3,
-        "bundleSha256": "d72646a97ad6bd31bb00a88ed7be6b30a7da00d00539a2ec9e0092c58219047b",
+        "bytes": 64148,
+        "kib": 62.6,
+        "bundleSha256": "3f347373686f6421bdaf3203eaed424ab7c1405c6be773aee929fbed871c91b3",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7920,9 +7920,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 168544,
-        "kib": 164.6,
-        "bundleSha256": "848ad6a3241bc5fa4f02b7f8e91f2c8244e8633cf913912db04c5f6d7d9884b1",
+        "bytes": 170301,
+        "kib": 166.3,
+        "bundleSha256": "b936f10ce031a42c60b12a21c7cf5926654b25be67d33600af4607a249b8bb16",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7943,9 +7943,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 102081,
-        "kib": 99.7,
-        "bundleSha256": "93453a9f0246d52cd6d7ad2a0a5aa37c85b8153467a2ae0c90d042dd61212788",
+        "bytes": 103097,
+        "kib": 100.7,
+        "bundleSha256": "4fa49560e996c984ef54c3e8bab80058bc390d2cf2dbc49337c43274ff8e5af8",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7977,9 +7977,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 225099,
-        "kib": 219.8,
-        "bundleSha256": "8fd4d9e6334c8ffc72acd422367fa31b8f6b292aefb6a10d1b63bb94ec976f69",
+        "bytes": 228419,
+        "kib": 223.1,
+        "bundleSha256": "c3445d7306953557bf093346c938c2afc9420184b24b75a6d313f5f81e0755d1",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7997,9 +7997,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 82535,
-        "kib": 80.6,
-        "bundleSha256": "ad190f9051785fddd278e0e0cd7614589f232578b5811430809429baaf6d3414",
+        "bytes": 83317,
+        "kib": 81.4,
+        "bundleSha256": "80d0411783c2767bf225527e3f344680ad599b0013e725e191ff1b740752e36c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8017,9 +8017,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 79338,
-        "kib": 77.5,
-        "bundleSha256": "26edcf185a7fa880b7a46aa25d1da6950973e94adabf40a8b09d3647000ace6a",
+        "bytes": 79925,
+        "kib": 78.1,
+        "bundleSha256": "acd9054bc860762b1d6e76623382c496f163a2d0e4f85aaa331300d6b6655148",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8041,9 +8041,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 113045,
-        "kib": 110.4,
-        "bundleSha256": "576519bd6f3f37e85c415cf5798c0561ffdea8349d535e88dc58d0c510fe5353",
+        "bytes": 114183,
+        "kib": 111.5,
+        "bundleSha256": "31e48f790f93e297a95f2ef4f56c70dbb7dd6851740fa17625c72010eab6cd47",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8061,9 +8061,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57107,
-        "kib": 55.8,
-        "bundleSha256": "9afc3e59475082c23467d896583b99af453184e7979e7af05245cd40365043b3",
+        "bytes": 57297,
+        "kib": 56,
+        "bundleSha256": "371c6d578d38d93dc1a06d1ba440d53d9bf1bda51f832506620e9529bebde308",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8081,9 +8081,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 79790,
-        "kib": 77.9,
-        "bundleSha256": "30237dcf8c85c15e48d6ea86e4c315992a0bd886e048d14e7083a3e7980c577d",
+        "bytes": 80670,
+        "kib": 78.8,
+        "bundleSha256": "861b7305bb28d1f104cef26eaf84cfe09fe0cd04025f073c4319cd9829547fdb",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8106,9 +8106,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 124374,
-        "kib": 121.5,
-        "bundleSha256": "e7166020b8a7907983d522191b3fb4b7c54800e19d90678ce2e0932bfebae8cf",
+        "bytes": 125390,
+        "kib": 122.5,
+        "bundleSha256": "05583b645f724120ccdca904a085a118142381f1db713cd1ea51ff0afeb4f557",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8131,9 +8131,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 136881,
-        "kib": 133.7,
-        "bundleSha256": "be5b2c0f9b3502b81a03f06f2b8d65aec558dc6f6670051c526c1ba70c2cf5c1",
+        "bytes": 138145,
+        "kib": 134.9,
+        "bundleSha256": "2a4974ca980b09644b49f60d8efc2f698fbf6c90c2a7296c77d1479aac5c7dfc",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8151,9 +8151,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 59332,
-        "kib": 57.9,
-        "bundleSha256": "5cf08f2d9178bab19bfd9e8fed650c77d8169f6d7dee6fb6a5057ebfceff65ee",
+        "bytes": 59527,
+        "kib": 58.1,
+        "bundleSha256": "a6cddce1540de4455e1f1b72c8a1e0fa19f53542660415ceb8dd75b8002e89f5",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8171,9 +8171,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 112015,
-        "kib": 109.4,
-        "bundleSha256": "65793cc01c937b5f31857c7f202cd44855a00982bc865871ee58cd068e9e072b",
+        "bytes": 113336,
+        "kib": 110.7,
+        "bundleSha256": "7c74855a854b31a6915a273a5a26d87c3ac8aa59d9bfe246ac446e07f59ac91f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8191,9 +8191,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 64807,
-        "kib": 63.3,
-        "bundleSha256": "1b84b59dc2e210da8d567bfd81f9d85130079ca704179f1a5b76226c48b83918",
+        "bytes": 65085,
+        "kib": 63.6,
+        "bundleSha256": "cb92f78bdd3f4482611f3a02211e16ec859bc3cf7b297e0fec8c57216db41345",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8211,9 +8211,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 39346,
-        "kib": 38.4,
-        "bundleSha256": "7d44eab359b47018ab0815ced473f5407d8befaafd3420d359f5320f637334a1",
+        "bytes": 39543,
+        "kib": 38.6,
+        "bundleSha256": "c4ff19e97c6f0cabbe1f0633c129ba39102390bb4a9ee3c83b13149b0ee8b0d4",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8237,9 +8237,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 171409,
-        "kib": 167.4,
-        "bundleSha256": "1ee5766d55daf0480354fa23cd9bdc8d51a59c046155c888b7ba8e7d1b021cb6",
+        "bytes": 173250,
+        "kib": 169.2,
+        "bundleSha256": "8b654f27a51e20b254931b12fbebd49e6e4bcced9783b1ff014aeb37c13bca56",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8257,9 +8257,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 70262,
-        "kib": 68.6,
-        "bundleSha256": "dabe5de1ec89eed3bbe85a90260e91e4f7f0d748fe4d2fac682288c1c5113537",
+        "bytes": 70726,
+        "kib": 69.1,
+        "bundleSha256": "b440deae7ee07ed5c861680e07ab2f8f1eeab2a8cb450b7860af1e9ac3411b16",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8282,9 +8282,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 96367,
-        "kib": 94.1,
-        "bundleSha256": "a7ad0f2a652ff8cf24afe6d08aea4eb963829c6a84166e0608df4baabd3b6ca5",
+        "bytes": 96570,
+        "kib": 94.3,
+        "bundleSha256": "32045acd124b68238ecc2e5ed9e4136768efb467fa7a9b1d81ea6c73adc8d6d7",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8307,9 +8307,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 103716,
-        "kib": 101.3,
-        "bundleSha256": "a0edff94e29106391dd0ff33f53f81fc230e3ae2fda6181ffca087c0d07ebd35",
+        "bytes": 104040,
+        "kib": 101.6,
+        "bundleSha256": "99fda25ba91bf598c18a2cee8ad939661df9896e4da165f3c3d5dcb13899b20d",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8327,9 +8327,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 63078,
-        "kib": 61.6,
-        "bundleSha256": "942671b64f9b718a9193dc2f2e7f7207e51a127c284825b8180a947fe56f4d00",
+        "bytes": 63223,
+        "kib": 61.7,
+        "bundleSha256": "8228b587f84b298d4df66214902dd163928196eecf92b26f6a11303f09197077",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8347,9 +8347,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 33716,
-        "kib": 32.9,
-        "bundleSha256": "6257e34b91c46219ff1ce5996c77254e7c65ae54e71b80b84c707dd15409193c",
+        "bytes": 33789,
+        "kib": 33,
+        "bundleSha256": "a265e47e39ef04ebc8656636a228a45785cb4075673a47b16a72e44216a2db4a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8367,9 +8367,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 106498,
-        "kib": 104,
-        "bundleSha256": "dfea2da807a9408a8628326ecb3894b19b85c024db6350ab0059c14a1ca74d31",
+        "bytes": 108321,
+        "kib": 105.8,
+        "bundleSha256": "02432c3a25c13813eddbe40e976241b2d46f8bdaa68b6ec2bfaa74d150361fc0",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8387,9 +8387,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 57759,
-        "kib": 56.4,
-        "bundleSha256": "090eec00c27b793674315042df751c500bc935e8577f04cdf9ad2b41b7259072",
+        "bytes": 57913,
+        "kib": 56.6,
+        "bundleSha256": "ecf6b2bc9c577c304f1a0dc321567b46e888621d756f06892278438885a70207",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8407,9 +8407,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 80778,
-        "kib": 78.9,
-        "bundleSha256": "a8ca54f22f7c14e62d5552752f49e8bf8260854e3515104ae906abfeee149420",
+        "bytes": 82156,
+        "kib": 80.2,
+        "bundleSha256": "b8653629756e5c867a178a21dadde5d553562cc1dde87613993ce26cfec15ee6",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8441,9 +8441,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 168433,
-        "kib": 164.5,
-        "bundleSha256": "a663d79da687209b71be0bdc83ffe534631066f5e1aacc048e78337b7457440e",
+        "bytes": 170414,
+        "kib": 166.4,
+        "bundleSha256": "f37f31be4787a65ca5554622af89148837ff63a230c3368cb137a15289786dd5",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8461,9 +8461,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 56322,
-        "kib": 55,
-        "bundleSha256": "af70422c36c800e74e1fbfd41b19a53db6165078b74b52640eec83e0f0f324cf",
+        "bytes": 56724,
+        "kib": 55.4,
+        "bundleSha256": "b64634a4c7147fc9f751e475145311cadd4741a58782b5980be7cd66bdc1e34c",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8483,9 +8483,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 113701,
-        "kib": 111,
-        "bundleSha256": "d077579fb459c9817d3ebe82c650a2a68cf755a6213a6737105921a6ead21cef",
+        "bytes": 114776,
+        "kib": 112.1,
+        "bundleSha256": "ecb0c704c2ed16af3efa7ef3c74b45fb9d9d94141980813a9c0919d4b839661a",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -8503,9 +8503,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 49613,
-        "kib": 48.5,
-        "bundleSha256": "c52a6940d061abb80a299907895315a74a5e2b0d70863bcf5e507d077ec9e7f1",
+        "bytes": 49801,
+        "kib": 48.6,
+        "bundleSha256": "7203c927041d8610cf57a24bb08f137aa8a9d953419679a07637babc08cd9eb2",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     }

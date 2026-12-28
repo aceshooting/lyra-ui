@@ -204,6 +204,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Bugharịa elu',
   moveDown: 'Bugharịa ala',
   reorderItemMoved: 'Ebugara ya n’ọnọdụ {index} n’ime {total}',
+  signaturePadDrawingLimit: 'E ruru oke ise ihe.',
   treeLimit: 'Naanị ihe {count} mbụ ka egosiri.',
   treeSourceError: 'Enweghị ike ibunye data usoro osisi.',
   treeSourceSummary: {

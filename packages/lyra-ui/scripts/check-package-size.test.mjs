@@ -616,7 +616,7 @@ test('retains room for new components above the reviewed required-artifact inven
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    4_111,
+    4_136,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -626,20 +626,20 @@ test('retains room for new components above the reviewed required-artifact inven
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    4_116,
+    4_141,
     'the complete inventory plus the reserve',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 34_209_792],
+    [9_999_999, 34_406_400],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
   assert.deepEqual(actualBudgets.unpackedBudgetPolicy, {
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
-    reviewedMeasurementBytes: 34_149_018,
-    headroomBytes: 60_774,
+    reviewedMeasurementBytes: 34_405_166,
+    headroomBytes: 1_234,
     targetAt25PercentBytes: 28_882_563,
   });
 
@@ -736,7 +736,7 @@ test('retains room for new components above the reviewed required-artifact inven
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [4_111, 4_116, 4_117]) {
+  for (const fileCount of [4_136, 4_141, 4_142]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -749,7 +749,7 @@ test('retains room for new components above the reviewed required-artifact inven
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 4_117 ? ['fileCount 4,117 exceeds hard budget 4,116'] : [],
+      fileCount === 4_142 ? ['fileCount 4,142 exceeds hard budget 4,141'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }

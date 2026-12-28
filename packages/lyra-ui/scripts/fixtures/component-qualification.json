@@ -44,9 +44,10 @@
       "os": "linux",
       "arch": "x64"
     },
-    "humanVisualReview": true
+    "humanVisualReview": false
   },
   "knownLimitations": [
+    "This manifest recorded an overall review as complete by the maintainer on 2026-12-08. Only the 12 captures listed in approvedCaptures have an approval that is bound to their current file, so the review of the retained baselines as a whole is pending.",
     "Human review on 2026-09-30 (UTC) by User (explicit approval in this conversation) covered ONLY the three theming-shadcn--shadcn captures across light, dark and RTL. The user approved the exact canonical Playwright Linux candidate files with the response \"Approve these three captures\". The approved medium select is 36px high. Promoted SHA-256: light 2f869b383a9fd10c7479c5e975dd438ac8b8ed2c655ecc70fed1636e2aeaaa5f; dark 87ce5ad8b86a1878becab5c3db9abe8690a019cd5d74ffd47c94058e1d84610b; RTL e328e66a3390ccdf0cb97406aa5913193eb5bc41c0983ef55c9140071905bff7. No other historical baseline or evidence capture received approval from this review.",
     "The current custom-accent contrast correction changes the light/RTL gemstone-accent pixels. Historical review does not approve these new captures; human review remains pending and no baseline was promoted.",
     "Historical human review on 2026-09-27 covered ONLY the 6 new captures of theming-shadcn--shadcn and theming-shadcn--gemstone-accent across the light, dark and RTL axes: the maintainer reviewed both stories in the deployed 21.0.0 Storybook and approved them, and the promoted files are the harness captures of those same stories, inspected before promotion. The RTL captures intentionally show English text reordered by a forced right-to-left container.",
@@ -114,18 +115,6 @@
               "file": "src/components/layout/details/accordion-behavior.test.ts",
               "test": "is accessible with populated and expanded content",
               "target": "accordion",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/details/accordion-events-keys-availability.test.ts",
-              "test": "keeps a slotted label decorative while its text names the sole trigger",
-              "target": "item",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/details/accordion-events-keys-availability.test.ts",
-              "test": "localizes the fallback label and is accessible in its own populated expanded state",
-              "target": "item",
               "state": "populated"
             }
           ],
@@ -328,12 +317,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/layout/details/accordion-behavior.test.ts",
-              "test": "is accessible with populated and expanded content",
-              "target": "accordion",
-              "state": "populated"
-            },
             {
               "file": "src/components/layout/details/accordion-events-keys-availability.test.ts",
               "test": "keeps a slotted label decorative while its text names the sole trigger",
@@ -663,7 +646,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/action-bar/action-bar.class.ts",
-              "line": 365,
+              "line": 371,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -886,7 +869,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 650,
+              "line": 649,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -2223,7 +2206,7 @@
           "evidence": [
             {
               "file": "src/components/media/animated-image/animated-image.class.ts",
-              "line": 310,
+              "line": 311,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -2323,15 +2306,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/media/animation/animation.test.ts",
-              "test": "rebinds animation, motion, styles, and visibility to the adopted realm and ignores stale observers",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -2416,6 +2394,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -2477,12 +2456,6 @@
               "state": "open"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail-mobile-shadow.test.ts",
-              "test": "keeps closed content outside native focus traversal and is accessible",
-              "target": "el",
-              "state": "open"
-            },
-            {
               "file": "src/components/layout/app-rail/app-rail-without-close-button.test.ts",
               "test": "passes axe while open without the close control",
               "target": "rail",
@@ -2501,8 +2474,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/layout/app-rail/app-rail-item.test.ts",
-              "test": "is accessible",
+              "file": "src/components/layout/app-rail/app-rail-mobile-shadow.test.ts",
+              "test": "keeps closed content outside native focus traversal and is accessible",
               "target": "el",
               "state": "populated"
             },
@@ -2955,12 +2928,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/app-rail/app-rail-collapse-aria.test.ts",
-              "test": "keeps the collapse toggle reachable and accessible in a populated rail",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/layout/app-rail/app-rail-item-nested-children.test.ts",
               "test": "is accessible expanded and collapsed",
               "target": "el",
@@ -3017,24 +2984,6 @@
             {
               "file": "src/components/layout/app-rail/app-rail-item.test.ts",
               "test": "keeps flattened interactive icon content visible but inert and outside the focus order",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
-              "test": "hides nested disclosure in icon-only, preserves expanded and recovers nested focus",
-              "target": "rail",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
-              "test": "is accessible with populated ${frame} sidebar content",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/app-rail/app-rail-sidebar.test.ts",
-              "test": "is accessible with populated ${frame} sidebar content",
               "target": "el",
               "state": "populated"
             }
@@ -3959,6 +3908,7 @@
           "src/components/media/attachment-chip/attachment-chip-damaged-files.test.ts",
           "src/components/media/attachment-chip/attachment-chip-density.test.ts",
           "src/components/media/attachment-chip/attachment-chip-file-sources.test.ts",
+          "src/components/media/attachment-chip/attachment-chip-file-swap.test.ts",
           "src/components/media/attachment-chip/attachment-chip-labels.test.ts",
           "src/components/media/attachment-chip/attachment-chip-remediation.test.ts",
           "src/components/media/attachment-chip/attachment-chip-status-progress.test.ts",
@@ -4326,7 +4276,7 @@
           "evidence": [
             {
               "file": "src/components/media/audio-player/audio-player.class.ts",
-              "line": 1021,
+              "line": 1043,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4362,6 +4312,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/media/audio-player/audio-player-batched-writes.test.ts",
           "src/components/media/audio-player/audio-player-media-session.test.ts",
           "src/components/media/audio-player/audio-player-playlist.test.ts",
           "src/components/media/audio-player/audio-player-source-change.test.ts",
@@ -4766,6 +4717,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/media/audio-waveform/audio-waveform-batched-writes.test.ts",
           "src/components/media/audio-waveform/audio-waveform-decode-limits.test.ts",
           "src/components/media/audio-waveform/audio-waveform-decode.property.test.ts",
           "src/components/media/audio-waveform/audio-waveform-decode.test.ts",
@@ -4997,6 +4949,7 @@
           "src/components/media/av-player/av-player-cue-source-controller.test.ts",
           "src/components/media/av-player/av-player-cue-source-scale.test.ts",
           "src/components/media/av-player/av-player-input-boundaries.test.ts",
+          "src/components/media/av-player/av-player-media-identity.test.ts",
           "src/components/media/av-player/av-player-media-session.test.ts",
           "src/components/media/av-player/av-player-playback-controls.test.ts",
           "src/components/media/av-player/av-player-remediation.test.ts",
@@ -5629,6 +5582,12 @@
               "test": "renders a decorative leading dot in the variant text colour only while dot is set",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/overlays/badge/badge.test.ts",
+              "test": "renders a themed badge and tag alias",
+              "target": "inline fixture",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -6027,6 +5986,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -6034,6 +5994,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -6114,6 +6075,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -6137,6 +6099,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -6350,7 +6313,7 @@
           "evidence": [
             {
               "file": "src/components/data/bar-list/bar-list.class.ts",
-              "line": 322,
+              "line": 336,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -6620,6 +6583,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/media/barcode-scanner/barcode-scanner-session.test.ts",
+              "test": "groups its controls and numbers unnamed cameras in the reader\\'s digits",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/barcode-scanner/barcode-scanner.test.ts",
               "test": "resolves accessible naming, supports keyboard activation, slots, and passes axe across idle, scanning, paused, and error states",
               "target": "el",
@@ -6743,7 +6712,7 @@
           "evidence": [
             {
               "file": "src/components/media/barcode-scanner/barcode-scanner.class.ts",
-              "line": 590,
+              "line": 584,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -7243,6 +7212,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -7250,6 +7220,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -7330,6 +7301,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -7353,6 +7325,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -7605,6 +7578,12 @@
             },
             {
               "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
+              "test": "is accessible with the current-state prop themed",
+              "target": "inline fixture",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
               "test": "renders a native button when a non-current item has no href",
               "target": "breadcrumb",
               "state": "populated"
@@ -7803,42 +7782,6 @@
             {
               "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
               "test": "axe-checks the current-page branch on its own tag",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
-              "test": "is accessible",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
-              "test": "is accessible with the current-state prop themed",
-              "target": "inline fixture",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb-item.test.ts",
-              "test": "renders a native button when a non-current item has no href",
-              "target": "breadcrumb",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb.test.ts",
-              "test": "keeps custom shared separator controls decorative",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb.test.ts",
-              "test": "keeps local native separator controls decorative",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/breadcrumb/breadcrumb.test.ts",
-              "test": "renders navigable breadcrumb items and marks the current page",
               "target": "el",
               "state": "populated"
             }
@@ -8403,6 +8346,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -8410,6 +8354,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -8490,6 +8435,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -8513,6 +8459,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -8828,12 +8775,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/button/button-remediation.test.ts",
-              "test": "exposes accessible toggle buttons and current links including disabled navigation",
-              "target": "wrapper",
-              "state": "populated"
-            },
-            {
               "file": "src/components/forms/button/button-start-end-slots.test.ts",
               "test": "is accessible as a link button",
               "target": "el",
@@ -9039,6 +8980,7 @@
           "src/components/forms/button/button-barred-validity.test.ts",
           "src/components/forms/button/button-first-enter.test.ts",
           "src/components/forms/button/button-forced-colors.test.ts",
+          "src/components/forms/button/button-form-default-action.test.ts",
           "src/components/forms/button/button-icon-only-changes.test.ts",
           "src/components/forms/button/button-icon-only-live-resize.test.ts",
           "src/components/forms/button/button-label-activation.test.ts",
@@ -10270,10 +10212,15 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/carousel/carousel-slide-semantics.test.ts",
+              "test": "rebinds carousel globals, timers, slides, and announcements to an adopted iframe document",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -10362,7 +10309,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -10384,6 +10330,7 @@
           "src/components/layout/carousel/carousel-slide-semantics.test.ts",
           "src/components/layout/carousel/carousel-touch-scrolling-scroll.test.ts",
           "src/components/layout/carousel/carousel-web-awesome.test.ts",
+          "src/components/layout/carousel/carousel-wrapped-page.test.ts",
           "src/components/layout/carousel/carousel.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -10424,12 +10371,6 @@
               "test": "is accessible",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/layout/carousel/carousel-web-awesome.test.ts",
-              "test": "moves by pages, exposes the correct final page, and keeps every visible slide operable",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -10457,10 +10398,15 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/carousel/carousel-slide-semantics.test.ts",
+              "test": "rebinds carousel globals, timers, slides, and announcements to an adopted iframe document",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -10549,7 +10495,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -10571,6 +10516,7 @@
           "src/components/layout/carousel/carousel-slide-semantics.test.ts",
           "src/components/layout/carousel/carousel-touch-scrolling-scroll.test.ts",
           "src/components/layout/carousel/carousel-web-awesome.test.ts",
+          "src/components/layout/carousel/carousel-wrapped-page.test.ts",
           "src/components/layout/carousel/carousel.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -10755,6 +10701,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/category-bar/category-bar-coverage-non-array-input.test.ts",
+          "src/components/data/category-bar/category-bar-input-limit.test.ts",
           "src/components/data/category-bar/category-bar-qualification.test.ts",
           "src/components/data/category-bar/category-bar.test.ts"
         ],
@@ -11286,6 +11233,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -11293,6 +11241,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -11373,6 +11322,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -11396,6 +11346,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -11639,7 +11590,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart-3d/chart-3d-engine.test.ts",
-              "line": 82,
+              "line": 83,
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -11731,14 +11682,14 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
-              "test": "is accessible under frame=\"plain\" with the textarea focused",
+              "file": "src/components/conversation/chat-composer/chat-composer-chips-tray.test.ts",
+              "test": "scrolls inside the limit as a named region, and stops when the chips fit again",
               "target": "el",
               "state": "populated"
             },
             {
               "file": "src/components/conversation/chat-composer/chat-composer-native-textarea.test.ts",
-              "test": "puts the textarea on its own full-width line with start and end on one row below it under 'below'",
+              "test": "is accessible under frame=\"plain\" with the textarea focused",
               "target": "el",
               "state": "populated"
             },
@@ -12259,7 +12210,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1247,
+              "line": 1254,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12928,24 +12879,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/overlays/chip/chip-group-coverage-nested-chip.test.ts",
-              "test": "leaves a chip nested inside other slotted content out of the group selection",
-              "target": "group",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/overlays/chip/chip-group.test.ts",
-              "test": "is accessible in an overflowing, collapsed state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/overlays/chip/chip-group.test.ts",
-              "test": "is accessible with no overflow",
-              "target": "el",
-              "state": "populated"
-            },
             {
               "file": "src/components/overlays/chip/chip-remove.test.ts",
               "test": "never leaves a start-adornment-only toggleable chip\\'s real control unnamed",
@@ -14431,8 +14364,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/code-block/code-block-core-activatable-lines.test.ts",
-              "test": "keeps a populated header inside a 320px allocation while code scrolls in its own body",
+              "file": "src/components/conversation/code-block/code-block-chrome.test.ts",
+              "test": "keeps the copy button in a 320px header beside a very long language name in ${dir}",
               "kind": "320px allocation test signal"
             }
           ]
@@ -14669,8 +14602,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/conversation/code-block/code-block-core-activatable-lines.test.ts",
-              "test": "keeps a populated header inside a 320px allocation while code scrolls in its own body",
+              "file": "src/components/conversation/code-block/code-block-chrome.test.ts",
+              "test": "keeps the copy button in a 320px header beside a very long language name in ${dir}",
               "kind": "320px allocation test signal"
             }
           ]
@@ -15064,12 +14997,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/color-picker/color-picker-frame-reset.test.ts",
-              "test": "a plain inline picker passes axe",
-              "target": "host",
-              "state": "populated"
-            },
-            {
               "file": "src/components/forms/color-picker/color-picker-open-eyedropper.test.ts",
               "test": "is accessible in its populated, open state",
               "target": "el",
@@ -15107,8 +15034,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/color-picker/color-picker-frame-reset.test.ts",
-              "test": "clears a rejected draft committed by ${commit} when its form resets",
+              "file": "src/components/forms/color-picker/color-picker-change-request.test.ts",
+              "test": "reports no change for a held key whose color a listener replaced",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -15207,7 +15134,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1224,
+              "line": 1245,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15318,6 +15245,12 @@
               "state": "open"
             },
             {
+              "file": "src/components/forms/combobox/combobox-min-query-length.test.ts",
+              "test": "preserves empty-query opening and selected-label warmup with ${explicitZero ? 'explicit zero' : 'the property unset'}",
+              "target": "el",
+              "state": "open"
+            },
+            {
               "file": "src/components/forms/combobox/combobox-rendering-a11y-clear-affordance-filter.test.ts",
               "test": "is accessible with adornments slotted and the listbox open",
               "target": "el",
@@ -15332,6 +15265,12 @@
             {
               "file": "src/components/forms/combobox/combobox-rendering-a11y.test.ts",
               "test": "is accessible while showing the loading state (async source pending)",
+              "target": "el",
+              "state": "open"
+            },
+            {
+              "file": "src/components/forms/combobox/combobox-rendering-a11y.test.ts",
+              "test": "renders structured async-row adornments and preserves selected opaque data",
               "target": "el",
               "state": "open"
             },
@@ -15366,12 +15305,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/forms/combobox/combobox-min-query-length.test.ts",
-              "test": "preserves empty-query opening and selected-label warmup with ${explicitZero ? 'explicit zero' : 'the property unset'}",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/forms/combobox/combobox-option-html.test.ts",
               "test": "is accessible with rich rows, a keyboard-active row, and the fallback note",
               "target": "el",
@@ -15380,12 +15313,6 @@
             {
               "file": "src/components/forms/combobox/combobox-option-html.test.ts",
               "test": "is accessible with rich rows, a keyboard-active row, and the fallback note",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/combobox/combobox-rendering-a11y.test.ts",
-              "test": "renders structured async-row adornments and preserves selected opaque data",
               "target": "el",
               "state": "populated"
             }
@@ -15506,7 +15433,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox-listbox.ts",
-              "line": 164,
+              "line": 161,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15768,7 +15695,7 @@
           "evidence": [
             {
               "file": "src/components/layout/command-palette/command-palette.class.ts",
-              "line": 801,
+              "line": 802,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15885,6 +15812,12 @@
               "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
               "test": "handles inline Edit with live(), Escape cancel focus restoration, Mod+Enter save, and outside-focus preservation",
               "target": "thread",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/comment-thread/comment-thread-interactions.test.ts",
+              "test": "says so when a comment has more reactions than are shown",
+              "target": "el",
               "state": "populated"
             },
             {
@@ -16755,6 +16688,7 @@
           "src/components/data/condition-builder/condition-builder-register.test.ts",
           "src/components/data/condition-builder/condition-builder-registration.test.ts",
           "src/components/data/condition-builder/condition-builder-remediation.test.ts",
+          "src/components/data/condition-builder/condition-builder-retained-data.test.ts",
           "src/components/data/condition-builder/condition-builder.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -18172,12 +18106,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/conversation/conversation-item/conversation-item.test.ts",
-              "test": "is accessible in a populated, active state with an excerpt, timestamp, and actions slot",
-              "target": "el",
-              "state": "open"
-            },
-            {
               "file": "src/components/conversation/conversation-item/conversation-item-inline-rename.test.ts",
               "test": "is accessible with the active-state props themed",
               "target": "el",
@@ -18203,13 +18131,13 @@
             },
             {
               "file": "src/components/conversation/conversation-item/conversation-item.test.ts",
-              "test": "falls back to \"Untitled conversation\" when label is empty",
+              "test": "forwards a host aria-label onto the inner role=\"button\" element instead of the derived label",
               "target": "el",
               "state": "populated"
             },
             {
               "file": "src/components/conversation/conversation-item/conversation-item.test.ts",
-              "test": "forwards a host aria-label onto the inner role=\"button\" element instead of the derived label",
+              "test": "is accessible in a populated, active state with an excerpt, timestamp, and actions slot",
               "target": "el",
               "state": "populated"
             },
@@ -18326,7 +18254,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 483,
+              "line": 488,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18538,7 +18466,7 @@
           "evidence": [
             {
               "file": "src/components/utility/copy-button/copy-button.class.ts",
-              "line": 342,
+              "line": 352,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18718,7 +18646,7 @@
           "evidence": [
             {
               "file": "src/components/utility/counter/counter.class.ts",
-              "line": 238,
+              "line": 244,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18799,12 +18727,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/country-picker/country-picker.test.ts",
-              "test": "uses localized naming and is accessible with populated options in a narrow RTL allocation",
-              "target": "el",
-              "state": "open"
-            },
-            {
               "file": "src/components/forms/country-picker/country-picker.integration.test.ts",
               "test": "forwards naming, descriptions and editing assistance through the composed field",
               "target": "el",
@@ -18813,6 +18735,12 @@
             {
               "file": "src/components/forms/country-picker/country-picker.test.ts",
               "test": "fits a 320px allocation with long localized names, flags and doubled text in both modes",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/country-picker/country-picker.test.ts",
+              "test": "uses localized naming and is accessible with populated options in a narrow RTL allocation",
               "target": "el",
               "state": "populated"
             }
@@ -19150,6 +19078,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/viewers/csv-viewer/csv-viewer-catalog-refresh.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-input.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-jump-search.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-load-lifecycle.test.ts",
@@ -19506,7 +19435,7 @@
           "evidence": [
             {
               "file": "src/components/layout/dashboard-grid/dashboard-grid.class.ts",
-              "line": 809,
+              "line": 818,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19548,6 +19477,7 @@
           "src/components/layout/dashboard-grid/dashboard-grid-hardening.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-input-edges.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-interaction.test.ts",
+          "src/components/layout/dashboard-grid/dashboard-grid-live-layout.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-pointer-drag.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-register.test.ts",
           "src/components/layout/dashboard-grid/dashboard-grid-registration.test.ts",
@@ -19794,7 +19724,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid-cells.ts",
-              "line": 254,
+              "line": 270,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19844,6 +19774,7 @@
           "src/components/data/data-grid/data-grid-coverage-gaps.test.ts",
           "src/components/data/data-grid/data-grid-coverage-untyped-pin.test.ts",
           "src/components/data/data-grid/data-grid-coverage.test.ts",
+          "src/components/data/data-grid/data-grid-data-integrity.test.ts",
           "src/components/data/data-grid/data-grid-data-lifecycle.test.ts",
           "src/components/data/data-grid/data-grid-editing-boundaries.test.ts",
           "src/components/data/data-grid/data-grid-editing-lazy.test.ts",
@@ -20279,7 +20210,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/dataset-viewer/dataset-viewer.class.ts",
-              "line": 36,
+              "line": 37,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20619,12 +20550,6 @@
             {
               "file": "src/components/forms/date-picker/date-picker-caption.test.ts",
               "test": "uses locale month names and year numerals, also under RTL",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/date-picker/date-picker-frame.test.ts",
-              "test": "a plain picker passes axe",
               "target": "el",
               "state": "populated"
             },
@@ -21298,6 +21223,12 @@
               "state": "open"
             },
             {
+              "file": "src/components/layout/details/details-web-awesome-disclosure.test.ts",
+              "test": "lets a nested disclosure reach an outer listener, separated only by event.target",
+              "target": "outer",
+              "state": "open"
+            },
+            {
               "file": "src/components/layout/details/details.test.ts",
               "test": "renders a disclosure panel and reports its state",
               "target": "el",
@@ -21313,12 +21244,6 @@
               "file": "src/components/layout/details/details-lazy.test.ts",
               "test": "leaves the body unassigned and unrendered until the first open, then keeps it",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/details/details-web-awesome-disclosure.test.ts",
-              "test": "lets a nested disclosure reach an outer listener, separated only by event.target",
-              "target": "outer",
               "state": "populated"
             },
             {
@@ -21744,14 +21669,14 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/overlays/dialog/confirm.test.ts",
-              "test": "is accessible while open",
-              "target": "dialog",
+              "file": "src/components/overlays/dialog/dialog-close-composition.test.ts",
+              "test": "is accessible while open with the close control",
+              "target": "el",
               "state": "open"
             },
             {
-              "file": "src/components/overlays/dialog/dialog-close-composition.test.ts",
-              "test": "is accessible while open with the close control",
+              "file": "src/components/overlays/dialog/dialog-content-boundaries.test.ts",
+              "test": "makes horizontal-only prose overflow keyboard reachable and removes the stop after content shrinks",
               "target": "el",
               "state": "open"
             },
@@ -21814,18 +21739,6 @@
               "test": "is accessible while open with a slotted heading",
               "target": "el",
               "state": "open"
-            },
-            {
-              "file": "src/components/overlays/dialog/prompt.test.ts",
-              "test": "is accessible while open and returns focus to the opener",
-              "target": "dialog",
-              "state": "open"
-            },
-            {
-              "file": "src/components/overlays/dialog/dialog-content-boundaries.test.ts",
-              "test": "makes horizontal-only prose overflow keyboard reachable and removes the stop after content shrinks",
-              "target": "el",
-              "state": "populated"
             },
             {
               "file": "src/components/overlays/dialog/dialog.test.ts",
@@ -21944,7 +21857,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/dialog/dialog.class.ts",
-              "line": 836,
+              "line": 838,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22719,7 +22632,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 525,
+              "line": 502,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23180,6 +23093,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/viewers/document-preview/computed-highlight-ids.test.ts",
           "src/components/viewers/document-preview/document-preview-anchor-identity.test.ts",
           "src/components/viewers/document-preview/document-preview-b25.test.ts",
           "src/components/viewers/document-preview/document-preview-coverage-local-input.test.ts",
@@ -23333,7 +23247,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-viewer/document-viewer.class.ts",
-              "line": 651,
+              "line": 656,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23851,6 +23765,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -23858,6 +23773,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -23938,6 +23854,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -23961,6 +23878,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -24243,6 +24161,12 @@
           "evidence": [
             {
               "file": "src/components/layout/drilldown-panel/drilldown-panel.test.ts",
+              "test": "is accessible in the fully populated, multi-category tabbed state",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/drilldown-panel/drilldown-panel.test.ts",
               "test": "renders correctly under dir=\"rtl\"",
               "target": "el",
               "state": "populated"
@@ -24353,7 +24277,7 @@
           "evidence": [
             {
               "file": "src/components/layout/drilldown-panel/drilldown-panel.class.ts",
-              "line": 751,
+              "line": 759,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24620,7 +24544,13 @@
               "file": "src/components/overlays/overlay/dropdown.test.ts",
               "test": "defers detached slot changes and collects the latest consumer menu on reconnect",
               "target": "el",
-              "state": "populated"
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/overlay/dropdown.test.ts",
+              "test": "preserves a consumer menu header/list/footer, live regions, focus order, and supplied name",
+              "target": "el",
+              "state": "open"
             },
             {
               "file": "src/components/overlays/overlay/dropdown.test.ts",
@@ -24647,12 +24577,6 @@
               "state": "populated"
             },
             {
-              "file": "src/components/overlays/overlay/dropdown.test.ts",
-              "test": "preserves a consumer menu header/list/footer, live regions, focus order, and supplied name",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/overlays/overlay/overlay.test.ts",
               "test": "is accessible, both closed and with its menu open",
               "target": "el",
@@ -24661,12 +24585,6 @@
             {
               "file": "src/components/overlays/overlay/overlay.test.ts",
               "test": "is accessible, both closed and with its menu open",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/overlays/overlay/popover-sizing-tokens.test.ts",
-              "test": "offers an opt-in localized close action with cancellable dismissal and focus return",
               "target": "el",
               "state": "populated"
             }
@@ -24783,7 +24701,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1043,
+              "line": 1067,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24828,10 +24746,12 @@
           "src/components/overlays/overlay/open-while-focus-moves.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
+          "src/components/overlays/overlay/overlay-field-names-and-late-writes.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
           "src/components/overlays/overlay/overlay-popover-strategy-transient.test.ts",
           "src/components/overlays/overlay/overlay-public-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-remediation.test.ts",
+          "src/components/overlays/overlay/overlay-same-task-reopen.test.ts",
           "src/components/overlays/overlay/overlay-semantic-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-shared.test.ts",
           "src/components/overlays/overlay/overlay-show-at.test.ts",
@@ -24905,50 +24825,8 @@
           "evidence": [
             {
               "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "gives the anchor the visible row label as its accessible name",
-              "target": "menu",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "keeps the anchor name live when the visible label changes",
-              "target": "menu",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "lets a host aria-label win, and restores the visible label once it is removed",
-              "target": "menu",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "passes axe link-name with link items beside plain actions",
-              "target": "menu",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "inherits decorative display-slot isolation without losing its host label or action",
-              "target": "wrapper",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "is accessible",
-              "target": "menu",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
               "test": "is accessible",
               "target": "row",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "names an anchor that appears when href is set after the first render",
-              "target": "menu",
               "state": "populated"
             }
           ],
@@ -25106,8 +24984,10 @@
           "src/components/layout/menu/menu-key-ownership.test.ts",
           "src/components/layout/menu/menu-label-typography.test.ts",
           "src/components/layout/menu/menu-label.test.ts",
+          "src/components/layout/menu/menu-late-definition-registry.test.ts",
           "src/components/layout/menu/menu-max-block-size.test.ts",
           "src/components/layout/menu/menu-popup-tab-stops.test.ts",
+          "src/components/layout/menu/menu-radio-membership.test.ts",
           "src/components/layout/menu/menu-reconcile-cost.test.ts",
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
@@ -25262,7 +25142,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1249,
+              "line": 1255,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25505,7 +25385,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 460,
+              "line": 464,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25599,18 +25479,6 @@
             {
               "file": "src/components/forms/editable/editable-a11y.test.ts",
               "test": "forwards host aria-label, aria-describedby, external <label>, and custom preview/icon slots",
-              "target": "wrapper",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/editable/editable-a11y.test.ts",
-              "test": "forwards host aria-label, aria-describedby, external <label>, and custom preview/icon slots",
-              "target": "wrapper",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/editable/editable-a11y.test.ts",
-              "test": "forwards host aria-label, aria-describedby, external <label>, and custom preview/icon slots",
               "target": "explicit",
               "state": "populated"
             },
@@ -25648,12 +25516,6 @@
               "file": "src/components/forms/editable/editable-a11y.test.ts",
               "test": "keeps forced-colors cues legible when forced-colors: active is emulated",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/editable/editable-a11y.test.ts",
-              "test": "supports RTL layout and avoids horizontal overflow at 320px width",
-              "target": "container",
               "state": "populated"
             }
           ],
@@ -26445,6 +26307,12 @@
               "test": "is accessible with the label/hint/error chrome populated",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/forms/emoji-picker/emoji-picker-virtualized-scroll-handling.test.ts",
+              "test": "is accessible with the active prop themed",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -27188,13 +27056,13 @@
           "evidence": [
             {
               "file": "src/components/retrieval/entity-dossier/entity-dossier.test.ts",
-              "test": "names the overall dossier independently of the compatibility tab-strip name",
+              "test": "is accessible in the fully populated state",
               "target": "el",
               "state": "populated"
             },
             {
               "file": "src/components/retrieval/entity-dossier/entity-dossier.test.ts",
-              "test": "renders correctly under dir=\"rtl\"",
+              "test": "names the overall dossier independently of the compatibility tab-strip name",
               "target": "el",
               "state": "populated"
             }
@@ -27460,7 +27328,7 @@
           "evidence": [
             {
               "file": "src/components/data/env-list/env-list.class.ts",
-              "line": 302,
+              "line": 304,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28205,7 +28073,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 1069,
+              "line": 1063,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28827,7 +28695,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 822,
+              "line": 823,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30690,12 +30558,6 @@
               "test": "lr-format-date is accessible",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/utility/format/format.test.ts",
-              "test": "lr-relative-time is accessible",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -31451,12 +31313,6 @@
             {
               "file": "src/components/data/gantt/gantt.test.ts",
               "test": "marks the selected task and leaves optional chrome on by default",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/gantt/gantt.test.ts",
-              "test": "renders right to left in Arabic with mirrored connectors",
               "target": "el",
               "state": "populated"
             },
@@ -32322,8 +32178,26 @@
               "state": "populated"
             },
             {
+              "file": "src/components/retrieval/graph/graph-layout-node-typing.test.ts",
+              "test": "is accessible with edge labels drawn",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/retrieval/graph/graph-layout-node-typing.test.ts",
+              "test": "is accessible with typed, mixed-shape nodes",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/retrieval/graph/graph-layout.test.ts",
               "test": "is accessible in layered mode",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/retrieval/graph/graph-layout.test.ts",
+              "test": "is accessible with hulls rendered",
               "target": "el",
               "state": "populated"
             },
@@ -32507,7 +32381,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/graph/graph-2d-actions.ts",
-              "line": 99,
+              "line": 116,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32590,6 +32464,7 @@
           "src/components/retrieval/graph/graph-node-renderer.test.ts",
           "src/components/retrieval/graph/graph-preset-and-lifecycle.test.ts",
           "src/components/retrieval/graph/graph-rebinding.test.ts",
+          "src/components/retrieval/graph/graph-records-and-gestures.test.ts",
           "src/components/retrieval/graph/graph-refresh.test.ts",
           "src/components/retrieval/graph/graph-remediation.test.ts",
           "src/components/retrieval/graph/graph-review-regressions.test.ts",
@@ -32613,6 +32488,7 @@
           "src/components/retrieval/graph/graph-spatial-scale.test.ts",
           "src/components/retrieval/graph/graph-spatial-wheel-ownership.test.ts",
           "src/components/retrieval/graph/graph-spatial.test.ts",
+          "src/components/retrieval/graph/graph-svg-pointer.test.ts",
           "src/components/retrieval/graph/graph-unset-inputs.test.ts",
           "src/components/retrieval/graph/graph-virtual-cursor.test.ts",
           "src/components/retrieval/graph/graph-webgl-component.test.ts",
@@ -32942,7 +32818,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 972,
+              "line": 975,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33968,7 +33844,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/highlight-layer/highlight-layer-hardening.test.ts",
-              "test": "ignores keys while an ancestor across a shadow boundary is inert",
+              "test": "activates the pressed highlight or none when a listener replaces the items first (action list: ${actionList})",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -34386,6 +34262,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -34393,6 +34270,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -34473,6 +34351,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -34496,6 +34375,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -34775,6 +34655,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -34782,6 +34663,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -34862,6 +34744,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -34885,6 +34768,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -36622,12 +36506,6 @@
               "test": "is accessible as type=\"password\" with the toggle rendered",
               "target": "el",
               "state": "populated"
-            },
-            {
-              "file": "src/components/forms/input/number-input-localized.test.ts",
-              "test": "keeps spinbutton semantics on the text field and passes axe",
-              "target": "el",
-              "state": "populated"
             }
           ],
           "exemption": null
@@ -36748,7 +36626,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1249,
+              "line": 1255,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37404,7 +37282,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 809,
+              "line": 827,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37629,7 +37507,7 @@
           "evidence": [
             {
               "file": "src/components/data/kanban/kanban.class.ts",
-              "line": 564,
+              "line": 567,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38269,12 +38147,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/retrieval/knowledge-base-admin/knowledge-base-admin.test.ts",
-              "test": "is accessible in both tabs",
-              "target": "el",
-              "state": "populated"
-            },
             {
               "file": "src/components/retrieval/knowledge-base-admin/knowledge-base-admin.test.ts",
               "test": "is accessible in both tabs",
@@ -39080,12 +38952,6 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox-item.test.ts",
-              "test": "clears its closing state after the exit animation and passes axe while open",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/media/lightbox/lightbox-item.test.ts",
               "test": "names standalone URL-only link and source-less button triggers and passes axe",
               "target": "linkItem",
               "state": "populated"
@@ -39505,6 +39371,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -39512,6 +39379,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -39592,6 +39460,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -39615,6 +39484,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -40042,6 +39912,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -40049,6 +39920,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -40129,6 +40001,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -40152,6 +40025,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -40418,12 +40292,6 @@
               "state": "open"
             },
             {
-              "file": "src/components/forms/locale-picker/locale-picker.test.ts",
-              "test": "renders a 36px flag-only trigger with an accessible current language in ${direction}",
-              "target": "el",
-              "state": "open"
-            },
-            {
               "file": "src/components/forms/locale-picker/locale-picker-appearance.test.ts",
               "test": "passes axe with a plain flag-only trigger",
               "target": "picker",
@@ -40480,6 +40348,12 @@
             {
               "file": "src/components/forms/locale-picker/locale-picker.test.ts",
               "test": "is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/locale-picker/locale-picker.test.ts",
+              "test": "renders a 36px flag-only trigger with an accessible current language in ${direction}",
               "target": "el",
               "state": "populated"
             }
@@ -40596,7 +40470,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 808,
+              "line": 809,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40853,7 +40727,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1233,
+              "line": 1232,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40945,20 +40819,20 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/media/map/map-legend-sections.test.ts",
-              "test": "keeps the collapsible legend accessible open and collapsed",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/media/map/map-legend-sections.test.ts",
-              "test": "keeps the collapsible legend accessible open and collapsed",
-              "target": "el",
-              "state": "open"
+              "file": "src/components/media/map/map-anchor-close-appearance.test.ts",
+              "test": "keeps the icon button at the inline end under RTL",
+              "target": "element",
+              "state": "populated"
             },
             {
               "file": "src/components/media/map/map-anchor-close-appearance.test.ts",
               "test": "renders the icon appearance as a named icon button with the default glyph and a replaceable icon slot",
+              "target": "element",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-app-parity.test.ts",
+              "test": "waits for host input behind a localized, accessible activation button and hands focus to the map",
               "target": "element",
               "state": "populated"
             },
@@ -41002,6 +40876,18 @@
               "file": "src/components/media/map/map-legend-sections.test.ts",
               "test": "keeps a grouped legend and a grouped interactive legend accessible",
               "target": "interactive",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-legend-sections.test.ts",
+              "test": "keeps the collapsible legend accessible open and collapsed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/media/map/map-legend-sections.test.ts",
+              "test": "keeps the collapsible legend accessible open and collapsed",
+              "target": "el",
               "state": "populated"
             },
             {
@@ -42482,7 +42368,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor-boundaries.test.ts",
-              "test": "applies an uncancelled edit once, with native undo, while a host listener watches it",
+              "test": "reports a selection whose text changed at the same offsets",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -42593,7 +42479,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 695,
+              "line": 705,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43460,7 +43346,7 @@
               "file": "src/components/utility/mention-popover/mention-popover-option-state.test.ts",
               "test": "is accessible (populated, open state)",
               "target": "el",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/utility/mention-popover/mention-trigger-completion.test.ts",
@@ -43669,25 +43555,7 @@
               "file": "src/components/layout/menu/dropdown-item.test.ts",
               "test": "gives the anchor the visible row label as its accessible name",
               "target": "menu",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "keeps the anchor name live when the visible label changes",
-              "target": "menu",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "lets a host aria-label win, and restores the visible label once it is removed",
-              "target": "menu",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/menu/dropdown-item.test.ts",
-              "test": "passes axe link-name with link items beside plain actions",
-              "target": "menu",
-              "state": "open"
+              "state": "populated"
             },
             {
               "file": "src/components/layout/menu/dropdown-item.test.ts",
@@ -43703,7 +43571,25 @@
             },
             {
               "file": "src/components/layout/menu/dropdown-item.test.ts",
+              "test": "keeps the anchor name live when the visible label changes",
+              "target": "menu",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/menu/dropdown-item.test.ts",
+              "test": "lets a host aria-label win, and restores the visible label once it is removed",
+              "target": "menu",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/menu/dropdown-item.test.ts",
               "test": "names an anchor that appears when href is set after the first render",
+              "target": "menu",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/menu/dropdown-item.test.ts",
+              "test": "passes axe link-name with link items beside plain actions",
               "target": "menu",
               "state": "populated"
             },
@@ -43717,12 +43603,6 @@
               "file": "src/components/layout/menu/menu-item.test.ts",
               "test": "keeps every display slot decorative while the host retains the sole menuitem action",
               "target": "wrapper",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-label.test.ts",
-              "test": "renders a presentational heading that is not a focus stop",
-              "target": "el",
               "state": "populated"
             },
             {
@@ -43915,8 +43795,10 @@
           "src/components/layout/menu/menu-key-ownership.test.ts",
           "src/components/layout/menu/menu-label-typography.test.ts",
           "src/components/layout/menu/menu-label.test.ts",
+          "src/components/layout/menu/menu-late-definition-registry.test.ts",
           "src/components/layout/menu/menu-max-block-size.test.ts",
           "src/components/layout/menu/menu-popup-tab-stops.test.ts",
+          "src/components/layout/menu/menu-radio-membership.test.ts",
           "src/components/layout/menu/menu-reconcile-cost.test.ts",
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
@@ -43974,62 +43856,8 @@
             },
             {
               "file": "src/components/layout/menu/menu-item.test.ts",
-              "test": "is accessible in an open menu with type=\"radio\" items, both unchecked and checked",
-              "target": "menu",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-item.test.ts",
               "test": "is accessible in the default state",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-item.test.ts",
-              "test": "is accessible with an icon, disabled and variant=\"danger\" states",
-              "target": "wrapper",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-item.test.ts",
-              "test": "is accessible with type=\"checkbox\", both unchecked and checked",
-              "target": "wrapper",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-item.test.ts",
-              "test": "keeps every display slot decorative while the host retains the sole menuitem action",
-              "target": "wrapper",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu-label.test.ts",
-              "test": "renders a presentational heading that is not a focus stop",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu.test.ts",
-              "test": "is accessible in populated and nested-open states",
-              "target": "menu",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu.test.ts",
-              "test": "is accessible in populated and nested-open states",
-              "target": "menu",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu.test.ts",
-              "test": "keeps the contained dropdown semantic owner and every composition region",
-              "target": "menu",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menu/menu.test.ts",
-              "test": "retains header/list/footer composition without a popup wrapper",
-              "target": "menu",
               "state": "populated"
             }
           ],
@@ -44187,8 +44015,10 @@
           "src/components/layout/menu/menu-key-ownership.test.ts",
           "src/components/layout/menu/menu-label-typography.test.ts",
           "src/components/layout/menu/menu-label.test.ts",
+          "src/components/layout/menu/menu-late-definition-registry.test.ts",
           "src/components/layout/menu/menu-max-block-size.test.ts",
           "src/components/layout/menu/menu-popup-tab-stops.test.ts",
+          "src/components/layout/menu/menu-radio-membership.test.ts",
           "src/components/layout/menu/menu-reconcile-cost.test.ts",
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
@@ -44403,8 +44233,10 @@
           "src/components/layout/menu/menu-key-ownership.test.ts",
           "src/components/layout/menu/menu-label-typography.test.ts",
           "src/components/layout/menu/menu-label.test.ts",
+          "src/components/layout/menu/menu-late-definition-registry.test.ts",
           "src/components/layout/menu/menu-max-block-size.test.ts",
           "src/components/layout/menu/menu-popup-tab-stops.test.ts",
+          "src/components/layout/menu/menu-radio-membership.test.ts",
           "src/components/layout/menu/menu-reconcile-cost.test.ts",
           "src/components/layout/menu/menu-remediation.test.ts",
           "src/components/layout/menu/menu-scale.test.ts",
@@ -44584,7 +44416,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menubar/menubar-item.class.ts",
-              "line": 115,
+              "line": 116,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44680,24 +44512,6 @@
               "file": "src/components/layout/menubar/menubar-item.test.ts",
               "test": "is accessible as an open menu title and a plain action in the owning menubar",
               "target": "help",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menubar/menubar.test.ts",
-              "test": "is accessible collapsed and populated with an open nested submenu and shortcut",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menubar/menubar.test.ts",
-              "test": "is accessible collapsed and populated with an open nested submenu and shortcut",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/menubar/menubar.test.ts",
-              "test": "is accessible with the menu open",
-              "target": "bar",
               "state": "populated"
             }
           ],
@@ -44812,7 +44626,7 @@
           "evidence": [
             {
               "file": "src/components/layout/menubar/menubar-item.class.ts",
-              "line": 115,
+              "line": 116,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45015,7 +44829,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 984,
+              "line": 974,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45765,18 +45579,6 @@
             },
             {
               "file": "src/components/conversation/model-select/model-select.test.ts",
-              "test": "is accessible (closed dropdown, default and open)",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/conversation/model-select/model-select.test.ts",
-              "test": "is accessible (free-text mode, default and open)",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/conversation/model-select/model-select.test.ts",
               "test": "is accessible (free-text mode, default and open)",
               "target": "el",
               "state": "open"
@@ -45792,6 +45594,18 @@
               "test": "renders optional catalog icons decoratively in both listbox modes",
               "target": "el",
               "state": "open"
+            },
+            {
+              "file": "src/components/conversation/model-select/model-select.test.ts",
+              "test": "is accessible (closed dropdown, default and open)",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/model-select/model-select.test.ts",
+              "test": "is accessible (free-text mode, default and open)",
+              "target": "el",
+              "state": "populated"
             },
             {
               "file": "src/components/conversation/model-select/model-select.test.ts",
@@ -46173,6 +45987,18 @@
           "evidence": [
             {
               "file": "src/components/viewers/model-viewer/model-viewer-native.test.ts",
+              "test": "parses an OBJ model into a decorative WebGL canvas and adopts the engine fit",
+              "target": "viewer",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/viewers/model-viewer/model-viewer-native.test.ts",
+              "test": "renders a point cloud through the shared engine without a separate element",
+              "target": "viewer",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/viewers/model-viewer/model-viewer-native.test.ts",
               "test": "renders an embedded glTF but rejects the same model with an external buffer, without requesting it",
               "target": "viewer",
               "state": "populated"
@@ -46432,13 +46258,13 @@
             },
             {
               "file": "src/components/layout/multi-split/multi-split-collapse-api.test.ts",
-              "test": "stays accessible while floating, closed and open",
+              "test": "picks the floating drawer as the expand mechanism inside the floating band",
               "target": "split",
-              "state": "open"
+              "state": "populated"
             },
             {
               "file": "src/components/layout/multi-split/multi-split-collapse-api.test.ts",
-              "test": "picks the floating drawer as the expand mechanism inside the floating band",
+              "test": "stays accessible while floating, closed and open",
               "target": "split",
               "state": "populated"
             },
@@ -46458,6 +46284,12 @@
               "file": "src/components/layout/multi-split/multi-split-panel-collapse.test.ts",
               "test": "is accessible with a collapsed panel",
               "target": "split",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/multi-split/multi-split.test.ts",
+              "test": "is accessible",
+              "target": "el",
               "state": "populated"
             }
           ],
@@ -46944,7 +46776,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1249,
+              "line": 1255,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47076,12 +46908,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/navigation-menu/navigation-menu-dismissal.test.ts",
-              "test": "passes axe collapsed and expanded with an item open in flow",
-              "target": "menu",
-              "state": "open"
-            },
-            {
               "file": "src/components/layout/navigation-menu/navigation-menu-actions.test.ts",
               "test": "keeps slotted actions expanded without an action order and respects native disabling",
               "target": "menu",
@@ -47097,12 +46923,6 @@
               "file": "src/components/layout/navigation-menu/navigation-menu-dismissal.test.ts",
               "test": "passes axe with a panel open",
               "target": "menu",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/navigation-menu/navigation-menu-dismissal.test.ts",
-              "test": "passes landmark-unique with two distinctly labelled menus",
-              "target": "container",
               "state": "populated"
             },
             {
@@ -47320,12 +47140,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/layout/navigation-menu-item/navigation-menu-item-transitions.test.ts",
-              "test": "settles a disabled hide animation, then allows the same disclosure to open again",
-              "target": "menu",
-              "state": "populated"
-            },
             {
               "file": "src/components/layout/navigation-menu-item/navigation-menu-item.test.ts",
               "test": "opens in flow when unowned, without positioning or hover, and passes axe while open",
@@ -47869,7 +47683,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/node-palette/node-palette.class.ts",
-              "line": 594,
+              "line": 596,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48474,7 +48288,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1249,
+              "line": 1255,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49038,21 +48852,9 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/forms/combobox/combobox-rendering-a11y-clear-affordance-filter.test.ts",
-              "test": "is accessible with adornments slotted and the listbox open",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/forms/combobox/combobox-min-query-length.test.ts",
-              "test": "keeps the native draft, caret, focus and committed row when shrinking forces a noncancelable close",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/forms/combobox/option.test.ts",
               "test": "is accessible",
-              "target": "listbox",
+              "target": "inline fixture",
               "state": "populated"
             }
           ],
@@ -49155,7 +48957,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox-listbox.ts",
-              "line": 164,
+              "line": 161,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49600,7 +49402,7 @@
           "evidence": [
             {
               "file": "src/components/forms/otp-input/otp-input.class.ts",
-              "line": 471,
+              "line": 472,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49926,7 +49728,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/page-rail/page-rail-behavior.test.ts",
-              "test": "accepts the page digits of the effective locale in type-ahead",
+              "test": "accepts the page digits of ${locale} in type-ahead",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -50879,7 +50681,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-annotations-controller.ts",
-              "line": 573,
+              "line": 410,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51969,6 +51771,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -51976,6 +51779,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -52056,6 +51860,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -52079,6 +51884,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -52297,7 +52103,7 @@
           "evidence": [
             {
               "file": "src/components/data/pivot-table/pivot-table.class.ts",
-              "line": 672,
+              "line": 673,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52607,6 +52413,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -52614,6 +52421,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -52694,6 +52502,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -52717,6 +52526,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -53169,8 +52979,20 @@
               "state": "open"
             },
             {
-              "file": "src/components/overlays/overlay/overlay.test.ts",
-              "test": "promotes actionable tooltip content to a focus-persistent dialog surface",
+              "file": "src/components/overlays/overlay/popover-dom-boundary.test.ts",
+              "test": "reanchors inside a DOM collection without a hide/show lifecycle or generated trigger ownership",
+              "target": "popover",
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/overlay/popover.test.ts",
+              "test": "keeps a populated Lyra button popover accessible with one semantic trigger owner",
+              "target": "el",
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/overlay/popover.test.ts",
+              "test": "owns the native control and restores focus for a roving Lyra trigger at tabindex ${tabIndex}",
               "target": "el",
               "state": "open"
             },
@@ -53184,12 +53006,6 @@
               "file": "src/components/overlays/overlay/overlay.test.ts",
               "test": "opens a popover from its slotted trigger and wires dialog semantics",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/overlays/overlay/popover-dom-boundary.test.ts",
-              "test": "reanchors inside a DOM collection without a hide/show lifecycle or generated trigger ownership",
-              "target": "popover",
               "state": "populated"
             },
             {
@@ -53224,12 +53040,6 @@
             },
             {
               "file": "src/components/overlays/overlay/popover.test.ts",
-              "test": "keeps a populated Lyra button popover accessible with one semantic trigger owner",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/overlays/overlay/popover.test.ts",
               "test": "keeps authored semantic hosts as owners while generic unresolved triggers receive no state",
               "target": "el",
               "state": "populated"
@@ -53243,12 +53053,6 @@
             {
               "file": "src/components/overlays/overlay/popover.test.ts",
               "test": "moves semantic ownership when a Lyra button changes its native control",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/overlays/overlay/popover.test.ts",
-              "test": "owns the native control and restores focus for a roving Lyra trigger at tabindex ${tabIndex}",
               "target": "el",
               "state": "populated"
             },
@@ -53375,7 +53179,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1043,
+              "line": 1067,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53420,10 +53224,12 @@
           "src/components/overlays/overlay/open-while-focus-moves.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
+          "src/components/overlays/overlay/overlay-field-names-and-late-writes.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
           "src/components/overlays/overlay/overlay-popover-strategy-transient.test.ts",
           "src/components/overlays/overlay/overlay-public-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-remediation.test.ts",
+          "src/components/overlays/overlay/overlay-same-task-reopen.test.ts",
           "src/components/overlays/overlay/overlay-semantic-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-shared.test.ts",
           "src/components/overlays/overlay/overlay-show-at.test.ts",
@@ -53818,7 +53624,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 374,
+              "line": 375,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -54258,12 +54064,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/conversation/prompt-input/prompt-input-status-submit.test.ts",
-              "test": "keeps the composed source picker inspectable and accessible while readonly",
-              "target": "el",
-              "state": "open"
-            },
-            {
               "file": "src/components/conversation/prompt-input/prompt-input-label-attachment.test.ts",
               "test": "is accessible with a populated queue, voice catalog and attachments",
               "target": "el",
@@ -54272,6 +54072,12 @@
             {
               "file": "src/components/conversation/prompt-input/prompt-input-label-attachment.test.ts",
               "test": "is accessible with its composed controls populated",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/prompt-input/prompt-input-status-submit.test.ts",
+              "test": "keeps the composed source picker inspectable and accessible while readonly",
               "target": "el",
               "state": "populated"
             }
@@ -54370,7 +54176,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 831,
+              "line": 833,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55041,6 +54847,12 @@
               "test": "is accessible in toggle mode while recording",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/conversation/push-to-talk/push-to-talk.test.ts",
+              "test": "makes interactive icon-slot content decorative and unfocusable inside the trigger",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -55332,7 +55144,7 @@
           "evidence": [
             {
               "file": "src/components/media/qr-code/qr-code.class.ts",
-              "line": 485,
+              "line": 489,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55631,6 +55443,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -55638,6 +55451,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -55718,6 +55532,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -55741,6 +55556,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -56024,20 +55840,8 @@
             },
             {
               "file": "src/components/forms/radio/radio-rendering-a11y.test.ts",
-              "test": "is accessible at a non-default tier",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/radio/radio-rendering-a11y.test.ts",
               "test": "renders radio semantics and explicit false states",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/radio/radio.test.ts",
-              "test": "moves selection and DOM focus when arrow navigation is used",
-              "target": "group",
               "state": "populated"
             }
           ],
@@ -57209,7 +57013,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/rating/rating-change-request.test.ts",
-              "test": "lets a listener veto or resolve a rating before anything commits",
+              "test": "checks the proposal again after a listener set ${name}",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -57679,7 +57483,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1249,
+              "line": 1255,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57993,12 +57797,6 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-item-composition.test.ts",
-              "test": "is accessible as a populated row inside its list",
-              "target": "list",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/reorder-list/reorder-item-composition.test.ts",
               "test": "names the row and both move actions from the host aria-label",
               "target": "inline fixture",
               "state": "populated"
@@ -58024,30 +57822,6 @@
             {
               "file": "src/components/layout/reorder-list/reorder-item.test.ts",
               "test": "renders correctly under dir=\"rtl\"",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/reorder-list/reorder-list-locked.test.ts",
-              "test": "passes axe with locked rows",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/reorder-list/reorder-list-window.test.ts",
-              "test": "is accessible with neighbours on both sides, idle and pending",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/reorder-list/reorder-list-window.test.ts",
-              "test": "is accessible with neighbours on both sides, idle and pending",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/reorder-list/reorder-list.test.ts",
-              "test": "is accessible in a populated state",
               "target": "el",
               "state": "populated"
             }
@@ -58151,7 +57925,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 366,
+              "line": 370,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58378,7 +58152,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 366,
+              "line": 370,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59589,6 +59363,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/retrieval/retrieval-results/retrieval-results-grouping.test.ts",
+              "test": "is accessible with the selected-row prop themed",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/retrieval/retrieval-results/retrieval-results-source-scale.test.ts",
               "test": "supports real keyboard checkbox and chunk-open activation in RTL without leaking child events",
               "target": "el",
@@ -60535,16 +60315,10 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/forms/rubric-form/rubric-form.class.ts",
-              "line": 1090,
-              "kind": "remote-content or trust-boundary source signal"
-            }
-          ],
-          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -60569,7 +60343,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -61038,6 +60812,7 @@
           "src/components/charts/chart/chart-forced-colors.test.ts",
           "src/components/charts/chart/chart-formatter-metadata.test.ts",
           "src/components/charts/chart/chart-guarded-formatters.test.ts",
+          "src/components/charts/chart/chart-hidden-marks.test.ts",
           "src/components/charts/chart/chart-idle-refresh-regression.test.ts",
           "src/components/charts/chart/chart-input-cap.test.ts",
           "src/components/charts/chart/chart-input-projection.test.ts",
@@ -61045,6 +60820,7 @@
           "src/components/charts/chart/chart-keyboard-cue.test.ts",
           "src/components/charts/chart/chart-keyed-legend.test.ts",
           "src/components/charts/chart/chart-keyed-visibility.property.test.ts",
+          "src/components/charts/chart/chart-labels-only-config.test.ts",
           "src/components/charts/chart/chart-late-feature-request.test.ts",
           "src/components/charts/chart/chart-legend-lifecycle.test.ts",
           "src/components/charts/chart/chart-legend-tokens.test.ts",
@@ -61125,6 +60901,7 @@
           "src/components/charts/chart/lite-chart-calendar-ticks.property.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast-edges.test.ts",
           "src/components/charts/chart/lite-chart-canvas-fast.test.ts",
+          "src/components/charts/chart/lite-chart-canvas-geometry.test.ts",
           "src/components/charts/chart/lite-chart-category-alignment.test.ts",
           "src/components/charts/chart/lite-chart-category-band-input.test.ts",
           "src/components/charts/chart/lite-chart-category-bands.property.test.ts",
@@ -61148,6 +60925,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-model-locale.test.ts",
           "src/components/charts/chart/lite-chart-multi-series-screen.test.ts",
+          "src/components/charts/chart/lite-chart-newer-data.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-part-failure.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
@@ -61672,8 +61450,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/search-query-input/search-query-input.test.ts",
-              "test": "maintains zero horizontal overflow at 320px, respects reduced motion, RTL, forced-colors, and clean reconnect",
+              "file": "src/components/forms/search-query-input/search-query-input-boundaries.test.ts",
+              "test": "keeps value and remove button of a token visible beside a long key, and the key beside a long value",
               "kind": "320px allocation test signal"
             }
           ]
@@ -61769,6 +61547,7 @@
           "src/components/forms/search-query-input/search-query-input-interactions.test.ts",
           "src/components/forms/search-query-input/search-query-input-limit.test.ts",
           "src/components/forms/search-query-input/search-query-input-qualification.test.ts",
+          "src/components/forms/search-query-input/search-query-input-row.test.ts",
           "src/components/forms/search-query-input/search-query-input.test.ts",
           "src/components/forms/search-query-input/search-query-parser.property.test.ts"
         ],
@@ -61977,12 +61756,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/layout/segmented/segmented-checked-contrast.test.ts",
-              "test": "passes axe with a checked segment in ${look}/${mode}/${direction}",
-              "target": "scope",
-              "state": "populated"
-            },
             {
               "file": "src/components/layout/segmented/segmented-field-label.test.ts",
               "test": "keeps present host aria-label authoritative, including empty, while a caption stays visible",
@@ -62281,16 +62054,22 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/forms/select/select-initial-and-unknown-boundaries.test.ts",
+              "test": "reconciles multiple unavailable values as their public synthetic rows are removed and replaced",
+              "target": "el",
+              "state": "open"
+            },
+            {
               "file": "src/components/forms/select/select-rendering-a11y.test.ts",
               "test": "is accessible while open",
               "target": "el",
               "state": "open"
             },
             {
-              "file": "src/components/forms/select/select-initial-and-unknown-boundaries.test.ts",
-              "test": "reconciles multiple unavailable values as their public synthetic rows are removed and replaced",
+              "file": "src/components/forms/select/unknown-option.test.ts",
+              "test": "passes an accessibility audit with the synthetic row showing",
               "target": "el",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/forms/select/select-interaction.test.ts",
@@ -62332,12 +62111,6 @@
               "file": "src/components/forms/select/select.test.ts",
               "test": "keeps the trigger name as the field name, with a host aria-label still winning",
               "target": "hosted",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/select/unknown-option.test.ts",
-              "test": "passes an accessibility audit with the synthetic row showing",
-              "target": "el",
               "state": "populated"
             }
           ],
@@ -62650,7 +62423,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/selection-toolbar/selection-toolbar.class.ts",
-              "line": 411,
+              "line": 412,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63106,7 +62879,7 @@
           "evidence": [
             {
               "file": "src/components/data/sequence-strip/sequence-strip.class.ts",
-              "line": 655,
+              "line": 656,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64202,12 +63975,6 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-list/source-list.test.ts",
-              "test": "preserves native semantic and ElementInternals-owned slotted children",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/retrieval/source-list/source-list.test.ts",
               "test": "is accessible with cards and expanded",
               "target": "el",
               "state": "populated"
@@ -64221,6 +63988,12 @@
             {
               "file": "src/components/retrieval/source-list/source-list.test.ts",
               "test": "preserves native and author-defined interactive roles in the default slot",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/retrieval/source-list/source-list.test.ts",
+              "test": "preserves native semantic and ElementInternals-owned slotted children",
               "target": "el",
               "state": "populated"
             }
@@ -64403,6 +64176,12 @@
               "test": "is accessible with a mixed-selection tree",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/retrieval/source-picker/source-picker.test.ts",
+              "test": "is accessible with the checked-state props themed",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -64504,7 +64283,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 679,
+              "line": 684,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65305,7 +65084,7 @@
           "evidence": [
             {
               "file": "src/components/layout/split-panel/split-panel.class.ts",
-              "line": 646,
+              "line": 648,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66011,24 +65790,6 @@
               "file": "src/components/layout/stepper/step-standalone.test.ts",
               "test": "exposes an accessible standalone step in a list",
               "target": "step",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/stepper/step-standalone.test.ts",
-              "test": "exposes an accessible standalone step in a list",
-              "target": "list",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
-              "test": "is accessible as a clickable navigation with a completed, a loading and a locked step",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/stepper/stepper-child-mode.test.ts",
-              "test": "is accessible as a labelled group",
-              "target": "el",
               "state": "populated"
             }
           ],
@@ -67602,7 +67363,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/suggestion-chips/suggestion-chips.class.ts",
-              "line": 263,
+              "line": 265,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67915,8 +67676,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/swatch-picker/swatch-picker-remediation.test.ts",
-              "test": "moves through a wrapped row with Up and Down as well as Left and Right",
+              "file": "src/components/forms/swatch-picker/swatch-picker-live-items.test.ts",
+              "test": "ignores a removed swatch when a capture listener replaces the palette during ${type}",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -68011,7 +67772,7 @@
           "evidence": [
             {
               "file": "src/components/forms/swatch-picker/swatch-picker.class.ts",
-              "line": 212,
+              "line": 214,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68305,86 +68066,8 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "omits closed <details> text from a rich tab name and restores it when opened",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-focus.test.ts",
-              "test": "focusTab after show() lands focus on the newly selected tab",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
-              "test": "omits the hidden tab and close action while show() exposes its named panel",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
-              "test": "skips a leading hidden default and supports controlled selection when all descriptors are hidden",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps a populated disabled active closable <lr-tab> accessible on its own tag",
               "target": "tab",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "keeps active and hidden <lr-tab-panel> instances accessible on their own tags",
-              "target": "active",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "keeps active and hidden <lr-tab-panel> instances accessible on their own tags",
-              "target": "hidden",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "omits a rich label branch skipped by content-visibility:auto",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "partitions the measured row in source order and restores every tab after expansion",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "uses the localized More label and drops hidden descriptors from an open menu",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
-              "test": "caps horizontal tabs with --lr-tab-group-tab-max-inline-size and shortens the label, in both directions",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "does not select a different tab when its close control is clicked",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "remains accessible with SSR hints and all public wrapper parts",
-              "target": "el",
               "state": "populated"
             }
           ],
@@ -68593,22 +68276,16 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "omits closed <details> text from a rich tab name and restores it when opened",
-              "target": "el",
-              "state": "open"
-            },
-            {
               "file": "src/components/layout/tab-group/tab-group-focus.test.ts",
               "test": "focusTab after show() lands focus on the newly selected tab",
               "target": "el",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
               "test": "omits the hidden tab and close action while show() exposes its named panel",
               "target": "el",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
@@ -68631,6 +68308,12 @@
             {
               "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "omits a rich label branch skipped by content-visibility:auto",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
+              "test": "omits closed <details> text from a rich tab name and restores it when opened",
               "target": "el",
               "state": "populated"
             },
@@ -68890,42 +68573,6 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "omits closed <details> text from a rich tab name and restores it when opened",
-              "target": "el",
-              "state": "open"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-focus.test.ts",
-              "test": "focusTab after show() lands focus on the newly selected tab",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
-              "test": "omits the hidden tab and close action while show() exposes its named panel",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-hidden-descriptor.test.ts",
-              "test": "skips a leading hidden default and supports controlled selection when all descriptors are hidden",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "derives a rich tab name from accessible default-slot content and observes visibility changes",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "keeps a populated disabled active closable <lr-tab> accessible on its own tag",
-              "target": "tab",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps active and hidden <lr-tab-panel> instances accessible on their own tags",
               "target": "active",
               "state": "populated"
@@ -68934,42 +68581,6 @@
               "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
               "test": "keeps active and hidden <lr-tab-panel> instances accessible on their own tags",
               "target": "hidden",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-names-panels.test.ts",
-              "test": "omits a rich label branch skipped by content-visibility:auto",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "partitions the measured row in source order and restores every tab after expansion",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-overflow-menu.test.ts",
-              "test": "uses the localized More label and drops hidden descriptors from an open menu",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
-              "test": "caps horizontal tabs with --lr-tab-group-tab-max-inline-size and shortens the label, in both directions",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "does not select a different tab when its close control is clicked",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/layout/tab-group/tab-group-theming.test.ts",
-              "test": "remains accessible with SSR hints and all public wrapper parts",
-              "target": "el",
               "state": "populated"
             }
           ],
@@ -69647,12 +69258,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/overlays/badge/badge.test.ts",
-              "test": "renders a themed badge and tag alias",
-              "target": "inline fixture",
-              "state": "populated"
-            },
-            {
               "file": "src/components/overlays/badge/tag-remediation.test.ts",
               "test": "keeps a named dot-only removable tag a group in both directions of the remove toggle",
               "target": "el",
@@ -70190,7 +69795,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/terminal/terminal.class.ts",
-              "line": 980,
+              "line": 991,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -70601,7 +70206,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 812,
+              "line": 814,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71373,13 +70978,13 @@
               "file": "src/components/forms/input/time-input-picker-boundaries.test.ts",
               "test": "renders the complete ${format}-hour unrestricted grid and commits its last minute",
               "target": "el",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/forms/input/time-input-picker-boundaries.test.ts",
               "test": "uses a valid minute grid for step=${step} and updates it when the step recovers",
               "target": "el",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/forms/input/time-input-segmented-field.test.ts",
@@ -71498,7 +71103,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1249,
+              "line": 1255,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71686,8 +71291,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/time-range/time-range.test.ts",
-              "test": "keeps endpoint hit geometry inside a 320px allocation",
+              "file": "src/components/forms/time-range/time-range-remediation.test.ts",
+              "test": "time-range moves each handle with its value and keeps the hit area inside (${dir})",
               "kind": "320px allocation test signal"
             }
           ]
@@ -71750,7 +71355,7 @@
           "evidence": [
             {
               "file": "src/components/forms/time-range/time-range.class.ts",
-              "line": 780,
+              "line": 782,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72414,7 +72019,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1458,
+              "line": 1389,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72504,39 +72109,9 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/data/timeline/timeline-clusters.test.ts",
-              "test": "has no axe violations in a populated clustered state",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/timeline/timeline-horizontal-overflow.test.ts",
-              "test": "gives an overflowing horizontal strip a real tab stop, because nothing inside it is tabbable",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/timeline/timeline-horizontal-overflow.test.ts",
-              "test": "leaves a horizontal strip that fits out of the tab order",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/data/timeline/timeline-item.test.ts",
               "test": "is accessible standalone with an icon, timestamp, title, and a description containing a nested focusable link",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/timeline/timeline-ordered.test.ts",
-              "test": "renders an ordered list with numbered, readable markers",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/timeline/timeline.test.ts",
-              "test": "is accessible with a realistic set of timeline items",
-              "target": "el",
+              "target": "inline fixture",
               "state": "populated"
             }
           ],
@@ -72639,7 +72214,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1458,
+              "line": 1389,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -72848,7 +72423,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 596,
+              "line": 597,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73046,7 +72621,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 596,
+              "line": 597,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73659,7 +73234,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 579,
+              "line": 580,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -74664,7 +74239,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
-              "line": 672,
+              "line": 669,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75034,7 +74609,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-result-view/tool-result-view.class.ts",
-              "line": 281,
+              "line": 284,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75253,7 +74828,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-select-dialog/tool-select-dialog.class.ts",
-              "line": 883,
+              "line": 896,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75519,6 +75094,18 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/overlays/overlay/tooltip-delay-reconfiguration.test.ts",
+              "test": "replaces a pending hide delay without letting its obsolete timer close a still-visible tooltip",
+              "target": "el",
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/overlay/tooltip-description.test.ts",
+              "test": "paints and describes with content when the default slot holds only template whitespace",
+              "target": "el",
+              "state": "open"
+            },
+            {
               "file": "src/components/overlays/overlay/overlay-show-at.test.ts",
               "test": "opens a tooltip anchored to an arbitrary rect via showAt(), with no slotted trigger",
               "target": "el",
@@ -75537,20 +75124,8 @@
               "state": "populated"
             },
             {
-              "file": "src/components/overlays/overlay/tooltip-delay-reconfiguration.test.ts",
-              "test": "replaces a pending hide delay without letting its obsolete timer close a still-visible tooltip",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/overlays/overlay/tooltip-description.test.ts",
               "test": "keeps an icon trigger named while closed and releases only its own relationships on mode changes",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/overlays/overlay/tooltip-description.test.ts",
-              "test": "paints and describes with content when the default slot holds only template whitespace",
               "target": "el",
               "state": "populated"
             },
@@ -75558,12 +75133,6 @@
               "file": "src/components/overlays/overlay/tooltip.test.ts",
               "test": "T1 opens on Tab onto the slotted trigger with the default trigger, described and accessible",
               "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/overlays/overlay/tooltip.test.ts",
-              "test": "T13 describes the trigger on any focus without opening it",
-              "target": "wrapper",
               "state": "populated"
             }
           ],
@@ -75677,7 +75246,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1043,
+              "line": 1067,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -75722,10 +75291,12 @@
           "src/components/overlays/overlay/open-while-focus-moves.test.ts",
           "src/components/overlays/overlay/overlay-anchor-ownership.test.ts",
           "src/components/overlays/overlay/overlay-closed-layout.test.ts",
+          "src/components/overlays/overlay/overlay-field-names-and-late-writes.test.ts",
           "src/components/overlays/overlay/overlay-mapped-popover-tooltip.test.ts",
           "src/components/overlays/overlay/overlay-popover-strategy-transient.test.ts",
           "src/components/overlays/overlay/overlay-public-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-remediation.test.ts",
+          "src/components/overlays/overlay/overlay-same-task-reopen.test.ts",
           "src/components/overlays/overlay/overlay-semantic-lifecycle.test.ts",
           "src/components/overlays/overlay/overlay-shared.test.ts",
           "src/components/overlays/overlay/overlay-show-at.test.ts",
@@ -77030,7 +76601,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-bulk-operations.ts",
-              "line": 203,
+              "line": 208,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -77163,12 +76734,6 @@
           "status": "automated",
           "evidence": [
             {
-              "file": "src/components/data/tree/tree-declarative.test.ts",
-              "test": "is accessible when written declaratively",
-              "target": "el",
-              "state": "populated"
-            },
-            {
               "file": "src/components/data/tree/tree-item.test.ts",
               "test": "is accessible as a declarative branch inside a tree",
               "target": "node",
@@ -77178,12 +76743,6 @@
               "file": "src/components/data/tree/tree-item.test.ts",
               "test": "is accessible with a realistic, expanded, badged item",
               "target": "node",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/data/tree/tree-selection-lazy.test.ts",
-              "test": "is accessible when expanded, lazy-capable, and multiply selected",
-              "target": "el",
               "state": "populated"
             }
           ],
@@ -77302,7 +76861,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-bulk-operations.ts",
-              "line": 203,
+              "line": 208,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -77433,25 +76992,25 @@
               "file": "src/components/forms/tree-select/tree-select-interactions.test.ts",
               "test": "handles async loadChildren with loading state, error fallback + retry, and stale-response guard",
               "target": "el",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/forms/tree-select/tree-select.test.ts",
               "test": "remains accessible in multiple, searchable, empty, and custom-slot states",
               "target": "multi",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/forms/tree-select/tree-select.test.ts",
               "test": "remains accessible in multiple, searchable, empty, and custom-slot states",
               "target": "empty",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/forms/tree-select/tree-select.test.ts",
               "test": "renders accessible closed and open states with ARIA combobox and tree semantics",
               "target": "el",
-              "state": "populated"
+              "state": "open"
             },
             {
               "file": "src/components/forms/tree-select/tree-select.test.ts",
@@ -78757,7 +78316,7 @@
           "evidence": [
             {
               "file": "src/components/media/video-playlist/video-playlist.class.ts",
-              "line": 580,
+              "line": 581,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -79397,7 +78956,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/voice-picker/voice-picker.class.ts",
-              "line": 468,
+              "line": 499,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -80262,7 +79821,7 @@
           "evidence": [
             {
               "file": "src/components/data/word-cloud/word-cloud.class.ts",
-              "line": 460,
+              "line": 464,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -80571,12 +80130,6 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
-            {
-              "file": "src/components/media/zoomable-frame/zoomable-frame.test.ts",
-              "test": "defers instantiating a live iframe until src or srcdoc is provided while preserving placeholder parts and controls",
-              "target": "el",
-              "state": "populated"
-            },
             {
               "file": "src/components/media/zoomable-frame/zoomable-frame.test.ts",
               "test": "is accessible with a populated inline document and visible controls",

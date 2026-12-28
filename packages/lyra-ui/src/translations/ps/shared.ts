@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'پورته وړل',
   moveDown: 'ښکته وړل',
   reorderItemMoved: 'له {total} څخه {index} ځای ته ولېږدول شو',
+  signaturePadDrawingLimit: 'د رسمولو حد ته ورسېدئ.',
   treeLimit: 'یوازې لومړي {count} توکي ښودل کېږي.',
   treeSourceError: 'د ونې معلومات راوړل کېدای نه شي.',
   treeSourceSummary: {

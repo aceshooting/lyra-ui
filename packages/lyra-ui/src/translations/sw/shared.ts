@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Sogeza juu',
   moveDown: 'Sogeza chini',
   reorderItemMoved: 'Imehamishwa hadi nafasi {index} kati ya {total}',
+  signaturePadDrawingLimit: 'Kikomo cha kuchora kimefikiwa.',
   treeLimit: 'Vipengee {count} vya kwanza pekee ndivyo vinavyoonyeshwa.',
   treeSourceError: 'Imeshindikana kupakia data ya mti.',
   treeSourceSummary: {

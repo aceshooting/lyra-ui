@@ -200,6 +200,7 @@ const strings: LyraLocaleStrings = {
   moveUp: '上移',
   moveDown: '下移',
   reorderItemMoved: '已移到第{index}位，共{total}位',
+  signaturePadDrawingLimit: '已達繪製上限。',
   treeLimit: '僅顯示前 {count} 項。',
   treeSourceError: '無法載入樹狀資料。',
   treeSourceSummary: {

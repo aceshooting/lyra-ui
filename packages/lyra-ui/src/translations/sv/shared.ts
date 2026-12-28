@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Flytta upp',
   moveDown: 'Flytta ned',
   reorderItemMoved: 'Flyttad till position {index} av {total}',
+  signaturePadDrawingLimit: 'Ritgränsen har nåtts.',
   treeLimit: 'Endast de första {count} objekten visas.',
   treeSourceError: 'Det går inte att läsa in träddata.',
   treeSourceSummary: {

@@ -235,7 +235,7 @@ controls implement it themselves, to the platform's rules rather than an approxi
 - **A `keydown` a listener above already `preventDefault()`ed stays vetoed** — an open suggestion
   panel committing a selection, or your own shortcut, keeps the keystroke.
 - **The submitter is resolved, not skipped.** The form's default button — the first submit control
-  in `form.elements` — is used as the submitter, so `SubmitEvent.submitter`, that button's own
+  it owns in tree order, including an `<input type="image">`, which `form.elements` leaves out — is used as the submitter, so `SubmitEvent.submitter`, that button's own
   `name`/`value` entry, and its `formaction`/`formmethod`/`formnovalidate` overrides all survive.
   An `<lr-button type="submit">` is activated through its own `click()`, since a form-associated
   custom element is never a legal `requestSubmit()` submitter.

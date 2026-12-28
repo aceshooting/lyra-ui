@@ -149,11 +149,14 @@ misreported as a value-serialization failure.
   A key the user has explicitly cleared (a real own property set to `undefined`) stays cleared rather
   than snapping back to its `const`/default — only a key genuinely absent from `value` falls back.
 - `errors: Readonly<Record<string, string>>` — a frozen effective validation-error snapshot.
-  Intrinsic errors use their schema property key, and a nested field its path (`address.street`,
-  `lines[0].qty`). When a `.` or `[` inside a property name makes two paths read alike, the shorter
-  path keeps that key and the other one uses the JSON text of its segments (`["a","b"]`); a schema-wide/serialization error or consumer
-  custom-validity message uses `base`, the whole-control part. It is independent of which fields
-  have been visited.
+  Top-level fields keep their literal names. Nested fields use paths such as `address.street`
+  and `lines[0].qty`. When several paths read alike, the first one in schema order among those
+  with the fewest segments keeps the key. Each other path uses the JSON text of its segments.
+  If a literal name or another dotted or indexed path already uses that text, the form adds
+  leading `#` characters until the key is free. For example, with literal fields `a.b` and
+  `["a","b"]`, the nested field `b` under `a` uses `#["a","b"]`.
+  A schema-wide error, serialization error or consumer custom-validity message uses `base`,
+  the whole-control part. The snapshot is independent of which fields have been visited.
 - `formError: string` — a schema-wide/JSON-serialization error that has no honest field key; empty
   when the current effective value is safe to submit.
 

@@ -200,6 +200,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Gbé sókè',
   moveDown: 'Gbé sọ̀kalẹ̀',
   reorderItemMoved: 'A gbé e sí ipò {index} nínú {total}',
+  signaturePadDrawingLimit: 'A ti dé ààlà yíya.',
   treeLimit: 'Àwọn ohun {count} àkọ́kọ́ nìkan ni a fi hàn.',
   treeSourceError: 'Kò ṣeé ṣe láti gbé dátà igi wọlé.',
   treeSourceSummary: {

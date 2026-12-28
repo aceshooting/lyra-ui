@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Μετακίνηση προς τα πάνω',
   moveDown: 'Μετακίνηση προς τα κάτω',
   reorderItemMoved: 'Μετακινήθηκε στη θέση {index} από {total}',
+  signaturePadDrawingLimit: 'Συμπληρώθηκε το όριο σχεδίασης.',
   treeLimit: 'Εμφανίζονται μόνο τα πρώτα {count} στοιχεία.',
   treeSourceError: 'Δεν ήταν δυνατή η φόρτωση των δεδομένων του δέντρου.',
   treeSourceSummary: {

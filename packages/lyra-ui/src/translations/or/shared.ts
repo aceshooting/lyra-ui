@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'ଉପରକୁ ଘୁଞ୍ଚାନ୍ତୁ',
   moveDown: 'ତଳକୁ ଘୁଞ୍ଚାନ୍ତୁ',
   reorderItemMoved: '{total} ମଧ୍ୟରୁ ସ୍ଥାନ {index}କୁ ଘୁଞ୍ଚାଗଲା',
+  signaturePadDrawingLimit: 'ଆଙ୍କିବା ସୀମା ପୂରଣ ହୋଇଛି।',
   treeLimit: 'କେବଳ ପ୍ରଥମ {count}ଟି ଆଇଟମ୍ ଦେଖାଯାଇଛି।',
   treeSourceError: 'ଟ୍ରି ତଥ୍ୟ ଲୋଡ୍ କରିହେଲା ନାହିଁ।',
   treeSourceSummary: {

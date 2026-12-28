@@ -166,7 +166,6 @@ export const LYRA_DEFAULT_selectSelectedOverflow: LyraMessage = '+{n} more';
 export const LYRA_DEFAULT_selectValueMissing: LyraMessage = 'Please select an option.';
 export const LYRA_DEFAULT_showPassword: LyraMessage = 'Show password';
 export const LYRA_DEFAULT_signaturePad: LyraMessage = 'signature pad';
-export const LYRA_DEFAULT_signaturePadDrawingLimit: LyraMessage = 'Drawing limit reached.';
 export const LYRA_DEFAULT_signaturePadEmpty: LyraMessage = 'No signature';
 export const LYRA_DEFAULT_signaturePadInstructions: LyraMessage = 'Draw with a pointer, or press Space to lower or lift the pen and the arrow keys to move it.';
 export const LYRA_DEFAULT_signaturePadLabel: LyraMessage = 'Signature';

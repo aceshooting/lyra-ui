@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Yukarı taşı',
   moveDown: 'Aşağı taşı',
   reorderItemMoved: '{total} öğe içinden {index}. sıraya taşındı',
+  signaturePadDrawingLimit: 'Çizim sınırına ulaşıldı.',
   treeLimit: 'Yalnızca ilk {count} öğe gösteriliyor.',
   treeSourceError: 'Ağaç verileri yüklenemedi.',
   treeSourceSummary: {

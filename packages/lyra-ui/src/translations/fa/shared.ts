@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'حرکت به بالا',
   moveDown: 'حرکت به پایین',
   reorderItemMoved: 'به موقعیت {index} از {total} منتقل شد',
+  signaturePadDrawingLimit: 'به محدودیت رسم رسیده‌اید.',
   treeLimit: 'فقط {count} مورد نخست نمایش داده می‌شود.',
   treeSourceError: 'داده‌های درخت بارگیری نشد.',
   treeSourceSummary: {

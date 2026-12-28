@@ -200,6 +200,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'ย้ายขึ้น',
   moveDown: 'ย้ายลง',
   reorderItemMoved: 'ย้ายไปยังตำแหน่ง {index} จาก {total} แล้ว',
+  signaturePadDrawingLimit: 'ถึงขีดจำกัดการวาดแล้ว',
   treeLimit: 'แสดงเฉพาะ {count} รายการแรกเท่านั้น',
   treeSourceError: 'ไม่สามารถโหลดข้อมูลแผนผังต้นไม้ได้',
   treeSourceSummary: {

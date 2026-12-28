@@ -1175,7 +1175,7 @@ controls implement it themselves, to the platform's rules rather than an approxi
 - **A `keydown` a listener above already `preventDefault()`ed stays vetoed** — an open suggestion
   panel committing a selection, or your own shortcut, keeps the keystroke.
 - **The submitter is resolved, not skipped.** The form's default button — the first submit control
-  in `form.elements` — is used as the submitter, so `SubmitEvent.submitter`, that button's own
+  it owns in tree order, including an `<input type="image">`, which `form.elements` leaves out — is used as the submitter, so `SubmitEvent.submitter`, that button's own
   `name`/`value` entry, and its `formaction`/`formmethod`/`formnovalidate` overrides all survive.
   An `<lr-button type="submit">` is activated through its own `click()`, since a form-associated
   custom element is never a legal `requestSubmit()` submitter.
@@ -11502,7 +11502,7 @@ box no matter what tier or override is in play.
   serialized string cannot coexist; this is what lets either button serve as an `lr-menu` trigger.
 - Is form-associated (`static formAssociated = true` + `attachInternals()`), so it participates in
   an ancestor `<form>.elements` the same way `wa-button` does — a sibling text field's own
-  Enter-to-submit lookup (which scans `form.elements` for a `type === 'submit'` control) finds it.
+  Enter-to-submit lookup (which looks through the form's submit controls) finds it.
 - A `submit` listener can read the transient native submitter's `name`, `value`, and `form*` fields
   while it remains connected during synchronous `requestSubmit()` handling.
 
@@ -12162,8 +12162,9 @@ rather than an approximation of them:
 - A keydown `defaultPrevented` during propagation stays vetoed, including by a bubbling listener on
   the host or an ancestor. Submission runs after those listeners have handled the keystroke.
 - The **submitter is resolved, not skipped**: the form's default button is the first submit
-  control in `form.elements`, so its `name`/`value` entry and its
-  `formaction`/`formmethod`/`formnovalidate` overrides all reach the submission. A native button
+  control the form owns, in tree order, so its `name`/`value` entry and its
+  `formaction`/`formmethod`/`formnovalidate` overrides all reach the submission. An `<input type="image">` counts too, also one that names the
+  form in its `form` attribute, although `form.elements` leaves it out. A native button
   goes through `form.requestSubmit(submitter)`; an `<lr-button type="submit">` is a form-associated
   custom element, which `requestSubmit()` rejects with a `TypeError`, so it is activated through its
   own `click()` — the same path a real click takes.
@@ -19130,7 +19131,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain'` — trigger visual treatment. Default `'outlined'`.
 - `pill: boolean` — pill-shaped trigger corners. Default `false`.
 - `readonly: boolean` — prevent interactive changes while keeping the trigger focusable. Default `false`.
-- `loadChildren?: (node: LyraTreeSelectNode) => Promise<readonly LyraTreeSelectNode[]>` — async loader invoked when expanding a branch with `hasChildren: true`. A load that would exceed 10,000 total nodes or depth 32 (roots at depth 0), or introduce a duplicate node ID, leaves existing options intact and shows the retry action. Reassigning the same loader keeps pending loads active.
+- `loadChildren?: (node: LyraTreeSelectNode) => Promise<readonly LyraTreeSelectNode[]>` — async loader invoked when expanding a branch with `hasChildren: true`. Malformed entries are skipped. If none are valid, the branch finishes loading as an empty leaf. Distinct IDs may share a value. A load that would exceed 10,000 total nodes or depth 32 (roots at depth 0), or reuse an ID already in the tree, leaves existing options intact and shows the retry action. Reassigning the same loader keeps pending loads active.
 - `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `accessibleLabel` (`aria-label`, default `null`), `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
 
 ### Methods
@@ -20335,6 +20336,8 @@ changing borrowed row content or callback-dependent external state in place.
 `footer`, `aggregation`, `aggregatedFormatter`, and the editing fields `editable`, `editor`,
 `editorOptions`, `parseValue`, `valueSetter`, and `validate`. A column with neither `field` nor `value` is an
 action column: its formatter receives `undefined`, and it is not sorted or searched by default.
+If a formatter reads other fields, declare `row` explicitly as the second parameter of
+`formatter(value, row)` (no default value or rest syntax) so `updateCells()` refreshes the cell when those fields change.
 An omitted or explicitly blank (or whitespace-only) `label` both render the same humanized
 `field`/`id` fallback for the header cell — only a non-blank `label` overrides it.
 `cellAlign(row)` aligns one body cell in a column that mixes texts and numbers; `undefined` keeps
@@ -24377,8 +24380,9 @@ The declarative model — the same shape a renamed `wa-tree`/`sl-tree` subtree l
   derived from `nodes` and keyed by filesystem path, an order it does not own.
 - `lr-file-tree.revealPath(path)` resolves `false` without focusing an obsolete row when its
   listing or source mode changes, it disconnects, or its document changes during expansion.
-  Cancellation settles without waiting for detached descendants to render. Concurrent reveals
-  remain valid while their shared listing and owner remain current.
+  Cancellation settles without waiting for detached descendants to render. Of several
+  overlapping reveals the one that reaches its row last keeps focus; one that is still moving there
+  when another arrives resolves `false`.
 - in the declarative model, appending a child while the parent is collapsed still registers: a
   `childList` MutationObserver assigns the `children` slot and requests an update, because
   `slotchange` alone cannot see a child added to a slot that is not currently rendered. Editing a
@@ -30750,6 +30754,9 @@ lifecycle, network/playback, and state owners even when the physical wrap cannot
 the requested direction. With `slidesPerPage` above 1, a looping page that runs past the last slide
 shows the first slides themselves after it, moved there with the CSS `translate` property and marked
 `data-carousel-wrapped` for as long as they stand there, so everything on a resting page is operable.
+Their snapshots stand in their own place meanwhile, so no part of the track is empty when the user
+scrolls away. If one of them has no snapshot, they return themselves once they are out of view. The
+move is not animated, also when the slide has a transition of its own.
 Their DOM order, and so the Tab order, does not change.
 
 Manual active-page changes after mount are appended to Lyra's shared light-DOM polite
@@ -36012,7 +36019,11 @@ to the default.
 (`detail: { cellId, collidedCellIds, policy, accepted }`),
 `lr-layout-change` (`detail: { layout }`, the full proposed layout after an accepted change).
 The collection-bearing collision and layout-change details are detached and recursively frozen;
-listeners apply changes by creating and assigning a new layout.
+listeners apply changes by creating and assigning a new layout. A listener of an earlier event can
+apply only the requested move or resize, or change labels: `lr-layout-change` still follows with the
+full proposal for the cells it assigned, including pushed ones. A listener that replaces the cells
+(adds or removes one, or gives one another geometry, limit or lock) ends the request, and the events
+that would follow are not sent.
 Rejected-collision feedback is appended immediately to the shared light-DOM polite announcement
 sink. Accepted move/resize success is appended only after a later controlled `layout` assignment
 contains the requested target geometry; ignoring a request never announces a change that did not
@@ -36233,8 +36244,11 @@ until something else registers it, the same trade `icon-button-register.js` docu
   is omitted. A declared `defaultValue` is normalized like `value`, so a foreign default (`{}`,
   `[123]`) reads as unset instead of keeping Reset enabled with nothing to restore. So does one of the
   wrong shape: `'checkbox-menu'` and a `multiple` `'combobox'` take a string array, `'chip'` and
-  `'custom'` any field value, every other type a string. A read returns the admitted definitions as a
-  readonly array and not the assigned tuple, so find one by its `filterId`.
+  `'custom'` any field value, every other type a string. TypeScript checks the combobox default
+  against `multiple`. If the flag is a runtime boolean, omit the default or choose the pair together,
+  for example `many ? { ...combo, multiple: true, defaultValue: ['a'] } : { ...combo, defaultValue: 'a' }`
+  for a base definition without `multiple`. A read returns the admitted definitions as a readonly
+  array, so find one by its `filterId`.
 - `value: LyraFilterBarValue = {}` (attribute: false) — sparse current values keyed by `filterId`.
   Cleared fields are omitted. Reads, writes, event details, and string-array fields are immutable
   snapshots rather than references to caller-owned data, capped at 10,000 record keys and 10,000
@@ -37234,10 +37248,9 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-layout-filter-bar-filter-bar-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
-  `LyraFilterBarComboboxDefinition extends LyraFilterBarClearableDefinitionBase {
+  `LyraFilterBarComboboxDefinition = {
     readonly type: 'combobox';
     readonly options: readonly LyraFilterBarOption[];
-    readonly multiple?: boolean;
     readonly debounce?: number;
     readonly emptyText?: string;
     // Inherited from LyraFilterBarClearableDefinitionBase.
@@ -37251,11 +37264,14 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
-  }`
+  } & (
+    | { readonly multiple?: false; readonly defaultValue?: string }
+    | { readonly multiple: true; readonly defaultValue?: readonly string[] }
+  )`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarCheckboxMenuDefinition extends LyraFilterBarComposedDefinitionBase {
     readonly type: 'checkbox-menu';
+    readonly defaultValue?: readonly string[];
     readonly options: readonly LyraFilterBarOption[];
     // Inherited from LyraFilterBarComposedDefinitionBase.
     readonly size?: LyraSize;
@@ -37266,7 +37282,6 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarChipDefinition extends LyraFilterBarDefinitionBase {
@@ -37336,7 +37351,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
+    readonly defaultValue?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarDateRangeDefinition extends LyraFilterBarDateDefinitionBase {
@@ -37353,7 +37368,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
+    readonly defaultValue?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarInputDetail {
@@ -37376,6 +37391,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarSelectDefinition extends LyraFilterBarClearableDefinitionBase {
     readonly type: 'select';
+    readonly defaultValue?: string;
     readonly options: readonly LyraFilterBarOption[];
     // Inherited from LyraFilterBarClearableDefinitionBase.
     readonly clearable?: boolean;
@@ -37388,11 +37404,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarTextDefinition extends LyraFilterBarClearableDefinitionBase {
     readonly type: 'text';
+    readonly defaultValue?: string;
     readonly debounce?: number;
     readonly inputType?: LyraInputType;
     // Inherited from LyraFilterBarClearableDefinitionBase.
@@ -37406,7 +37422,6 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarValidityDetail {
@@ -45098,7 +45113,7 @@ When the tour ends, focus returns to the element that held it when the tour star
   traps the host or its target is itself in the top layer, so overlays the live target opens stay
   above the tour; with it set, such an overlay needs its own `top-layer`. Applies live while open;
   without Popover API support the tour keeps its ordinary `z-index`.
-- `aria-label` (a plain host attribute, not a public JS property) — names **every** step's popover,
+- `aria-label` (a plain host attribute, not a public JS property) — names **every** step's dialog,
   overriding each step's own `heading` as the `aria-labelledby` source
 
 **Exported types:** `LyraTourStep { stepId: string; target: LyraTourTarget; heading: string; content?: string;
@@ -45108,7 +45123,7 @@ placement?: Placement; spotlightPadding?: number; interactiveTarget?: boolean; h
 step becomes active and is kept as one connected snapshot for that activation, then resolves again
 on a later activation/reconnect. Invalid selectors, throwing resolvers, non-`HTMLElement` results,
 and detached elements use the normal missing-target path instead of throwing. `heading` normally
-becomes the panel's accessible name; a defensive blank/whitespace heading uses the localized
+becomes the dialog's accessible name. A blank or whitespace-only heading uses the localized
 "Step X of Y" string instead, including when progress is visually hidden or the target is missing.
 `content` renders as plain text (no HTML/markdown parsing).
 Assigning `steps` clone-normalizes at most 256 own-data plain records into an immutable snapshot;
@@ -45146,11 +45161,9 @@ step: a consumer needing different rich content per step swaps the slotted child
 
 **CSS parts:** `backdrop` (the full-viewport `<svg>` scrim with the cutout, `aria-hidden`),
 `spotlight` (the decorative ring around the padded target rect, `pointer-events: none`),
-`popover` (the step panel; on an `interactiveTarget` step it is the `role="dialog"` with
-`aria-modal="false"`, on a default step the native modal `<dialog>` around it has the role and name;
-`data-unanchored` when the target didn't resolve), `popover-content` (the scrolling box inside it that
-owns the padding, gap and overflow; set those here, not on `popover`), `heading` (the
-`aria-labelledby` target), `body` (slot or `step.content`),
+`popover` (the step panel, with `data-unanchored` when the target didn't resolve),
+`popover-content` (the inner scrolling box where you set padding, gap and overflow),
+`heading` (the `aria-labelledby` target), `body` (slot or `step.content`),
 `progress` (wrapper), `progress-text` (the "Step X of Y" text — an `aria-describedby` target),
 `progress-dot` (one decorative dot per step, `data-current` on the active one, `aria-hidden`),
 `footer` (the control row), `previous-button`, `skip-button`, `next-button` (the Next control's
@@ -45185,7 +45198,18 @@ When an ancestor of `<lr-tour>` contains fixed descendants (a `transform`, `filt
 and so on), the tour promotes itself to the browser top layer while open, so the scrim, spotlight
 ring and click-through keyhole stay in viewport coordinates.
 
-Default modal steps opened outside an existing native `dialog.showModal()` use an internal native modal surface, keeping their controls interactive without moving the tour host. `interactiveTarget` steps remain nonmodal and release that native surface when selected. Mount any tour with interactive-target steps inside the active native dialog, with its targets in that same modal subtree. A tour host outside that dialog becomes platform-inert during an interactive-target step: the target can be used, but the tour’s Next/Skip controls cannot. Top-layer painting does not remove this native nonmodal restriction.
+**Dialog semantics**
+
+On a default step the `popover` part normally owns `role="dialog"`,
+`aria-modal="true"`, the accessible name and the description. If a native modal dialog is already
+open and the tour host is outside it, the tour wraps the panel in an internal native `<dialog>`.
+That wrapper owns the dialog semantics instead, keeping the controls interactive without moving
+the host.
+
+An `interactiveTarget` step releases any native wrapper. The `popover` part owns `role="dialog"`
+and `aria-modal="false"`. If a native modal is open, mount the tour and its interactive targets
+inside that modal. The browser makes an outside tour host inert during these steps, so the
+Next and Skip controls are unavailable even if the tour paints in the top layer.
 
 **Known gotchas:**
 
@@ -50260,7 +50284,7 @@ rejected-file records, plus `remainingFiles`/`remainingTotalSize` reporting the 
 under `maxFiles`/`maxTotalSize` after this batch (`null` while that limit is unset), fired on both
 drop and manual file-picker selection; immutable `File` objects retain identity) — typed as
 `LyraFileInputFilesEvent`, so `event.target`/`event.currentTarget` are `LyraFileInput` without a
-cast. `LyraFileInputRejectedFile = { readonly file: File; readonly reason:
+cast; `event.currentTarget` is `null` after an `await`. `LyraFileInputRejectedFile = { readonly file: File; readonly reason:
 'type' | 'count' | 'size' | 'directory' | 'read' | 'limit' | 'maxFiles' | 'maxTotalSize' }`: `'type'`
 from `accept`/`allowedMimeTypes`/`forbiddenMimeTypes`, `'count'` when a single-file input
 (neither `multiple` nor `directory`) receives more than one file (in which case _all_ files are rejected, none
@@ -53154,12 +53178,10 @@ These named interfaces and helper signatures are available to typed integrations
   }`
   Import: `@aceshooting/lyra-ui/components/media/drop-zone/drop-zone.class.js`.
   `LyraDropZoneFilesEvent extends CustomEvent<LyraDropZoneFilesDetail> {
-    readonly target: LyraDropZone;
     readonly currentTarget: LyraDropZone;
   }`
-  `lr-files`'s event type on `<lr-drop-zone>`, narrowing `target`/`currentTarget` to `LyraDropZone`
-  so a listener reads them without casting — same convention as `lr-file-input`'s own
-  `LyraFileInputFilesEvent` below.
+  `lr-files`'s event type on `<lr-drop-zone>`. `currentTarget` is the zone while a listener on it
+  runs; `target` can be a file control inside the zone, whose own `lr-files` bubbles through it.
 
 - **`components-media-file-icon-file-type-metadata-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/lr-file-icon.js`.
@@ -54353,7 +54375,9 @@ Read `editState` to save a deeply frozen snapshot of the nine color adjustments,
 
 Set `tools` to offer markup, e.g. `tools="pen rect arrow redact"` or `editor.tools = ['rect', 'redact']`. Unknown and repeated names are ignored, and the toolbar keeps your order. Without `tools`, the default, the editor shows no markup toolbar. The labelled toolbar holds one toggle per tool, followed by Undo and Redo. Arrow keys move between its buttons, reversed in right-to-left layouts, and Home and End jump to the ends; unavailable buttons are skipped. Tools are disabled while the crop box or split comparison is shown, and selecting a tool switches Before to After. Drag on the preview to draw. A `pointercancel` or lost capture discards the stroke. On the focused canvas, press Enter to start a shape at the marker, move the marker with arrow keys (Shift+arrow moves farther), press Enter again to finish, or Escape to cancel. The Export button also finishes a started shape; `exportBlob()` holds finished shapes only. Removing the active tool, or showing the crop box, the split comparison or Before, discards a started shape. A held Enter key acts once per press. Crop and markup keys already handled by an earlier listener, or typed during an IME composition, are ignored. Ctrl+Z or Cmd+Z undoes on the canvas and toolbar; Ctrl+Shift+Z, Cmd+Shift+Z or Ctrl+Y redoes. Call `undo()` and `redo()` programmatically; each returns `false` when there is nothing to step to. Undo and redo cover markup only, not adjustments, crop or orientation.
 
-`annotations` holds the markup as plain JSON in the natural pixels of `src`, before rotation, flips, straightening and crop, so shapes stay on the same image content as you rotate or crop. Pen strokes are polylines. Rectangles, arrows and redactions keep exactly a start and an end point. Assigning `annotations` stores a frozen, validated copy, drops malformed shapes, clears the undo history and emits no event. Save `JSON.stringify(editor.annotations)` and assign the parsed value to restore it. A list of more than 100,000 shapes throws a `RangeError` and keeps the current markup. Replacing the source clears markup unless you assign annotations in the same update. `reset()` also removes markup, and `undo()` can restore it.
+`annotations` holds the markup as plain JSON in the natural pixels of `src`, before rotation, flips, straightening and crop, so shapes stay on the same image content as you rotate or crop. Pen strokes are polylines with up to 4,096 points. Rectangles, arrows and redactions keep exactly a start and an end point. Assigning `annotations` stores a frozen, validated copy, drops malformed shapes, clears the undo history and emits no event. The editor reads at most the first 4,096 points of each supplied shape. Save `JSON.stringify(editor.annotations)` and assign the parsed value to restore it.
+
+At 100,000 shapes, the editor shows a drawing limit notice beside the markup tools and announces it when you try to draw. It keeps all committed shapes and refuses further drawings until you make room. Use Undo if history is available, or call `reset()` to clear all edits. You can undo the markup reset. Assigning more than 100,000 shapes throws a `RangeError` and keeps the current markup. Replacing `src` always discards an unfinished shape. It also clears committed markup unless you assign `annotations` in the same update.
 
 `exportBlob()` and the Export image button flatten markup into the pixels. When `export-src` or the per-call source has a different resolution, the editor scales the markup to match. A redaction is painted as a fully opaque box over the adjusted image, so the hidden pixels are replaced in the file and no layer can be removed. Strokes use `--lr-image-editor-markup-color` (default: the danger colour). Redactions use `--lr-image-editor-redact-color` (default: the strong overlay colour), with any alpha ignored. Under forced colours, the preview strokes markup and outlines redactions in the system highlight colour. Exports keep the authored colours.
 
@@ -56505,9 +56529,12 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `type="scatter"` renders a peer-free inline SVG scatter plot with numeric X and Y axes
   supporting linear and logarithmic scales (`xScale`, `yScale`, or `scaleType`), gridlines, ticks,
   reference annotations, keyboard navigation, activation events, and CSV export (`series, label, x, y`).
-  Supply `{ x, y, r?, color?, label? }` entries in each dataset's `points` array, or numeric `data`
-  values. Without `points`, `x` is the entry of `labels` when that is a finite number, otherwise the
-  zero-based index.
+  A dataset's `points` array of `{ x, y, r?, color?, label? }` entries takes precedence over
+  `data`. Without `points`, each finite `data` value supplies `y`. For `x`, the chart converts the
+  corresponding nonblank string in `labels` with `Number()` and uses the result if finite.
+  For example, `labels: ['10', '90']` gives x coordinates 10 and 90. JavaScript callers can
+  also supply finite numbers directly. Missing, blank or nonnumeric labels and non-finite
+  results fall back to the zero-based index.
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–5,000; values above the hard maximum of 5,000 clamp to it, and blank, non-numeric or
   non-finite values or a removed attribute use the default of 1,000. Unlike `lr-chart` and
@@ -57466,8 +57493,9 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   `(lower, upper, upperInclusive, index, count) => string` for the category labels of automatic, fixed and
   prepared histogram bins. The callback receives exact numeric bounds, whether the upper edge is
   inclusive, the zero-based bin index, and the bin's observation count (existing 1–4 argument
-  formatters continue to work unchanged). Which edges a bin includes follows `binClosure`: under the default `'left'`, return `[0, 20)` for the first
-  bin and `[20, 60]` for the last. Both renderers use the labels in the plot and data table.
+  formatters continue to work unchanged). For automatic or fixed bins with edges 0, 20 and 40,
+  label the intervals `[0, 20)` and `[20, 40]` under the default `'left'`, or `[0, 20]` and
+  `(20, 40]` under `'right'`. Both renderers use the labels in the plot and data table.
   An unset callback, a thrown error, a non-string result or a label over 1,024 UTF-16 code units
   uses the locale's usual range label. A prepared distribution uses default labels for all bins if
   its combined label and identifier metadata would exceed 65,536 UTF-16 code units.
@@ -57490,9 +57518,11 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
 - `lr-datum-activate` includes `binRange: readonly [number, number]` and
   `upperInclusive: boolean` alongside `kind`, `datasetIndex`, `index`, `label`, and `value`.
   For a sample `x` and endpoints `[lo, hi]`, filter with
-  `x >= lo && (upperInclusive ? x <= hi : x < hi)`. Use `x > lo` instead for the overflow bar of
-  `with-tail-bins` and, under `bin-closure="right"`, for every bin of `binEdges` after the first. With automatic boundaries, constant input produces one
-  inclusive bin with equal endpoints.
+  `x >= lo && (upperInclusive ? x <= hi : x < hi)` by default. Replace `x >= lo` with `x > lo`
+  for the overflow bar under either closure. With `bin-closure="right"`, also use `x > lo`
+  for every automatic or fixed bin after the first in-range bin. That first bin has index 0,
+  or 1 if an underflow bar precedes it. Constant input with automatic boundaries produces
+  one inclusive bin with equal endpoints.
 - `bins: number = 10` — finite values are floored and clamped to 0–1,000 before allocation;
   non-finite values produce no buckets
 - `values: readonly number[] = []` (attribute: false)
@@ -57559,9 +57589,11 @@ Unreadable positions are treated as invalid and do not block later queued append
   agree with the observed domain and counts. Accessors, sparse arrays and malformed descriptors
   are rejected without invoking getters. All bins must fit effective `maxRecords` (2–1,000) and
   the inherited rectangular accessible-table and metadata budgets; no bins are sampled or merged.
-- Plot, table, CSV and `binnedBuckets()` expose the exact in-range bins. Bins are half-open except
-  the final upper edge, which is inclusive. Below/above observations stay in the full summary,
-  together with whole-source valid/invalid counts and observed range; they are not invented bars.
+- Plot, table, CSV and `binnedBuckets()` expose the exact in-range bins. Prepared bins always
+  use left closure regardless of `binClosure`. The last in-range bin includes its upper edge
+  if that edge is finite.
+  Below/above observations appear in the full summary alongside whole-source valid/invalid
+  counts and the observed range. Enable `with-tail-bins` to show them as bars.
   The observed range uses the number precision of the narrowest bin label. `valueFormatter`
   formats frequencies, not sample values, so it does not apply to the range.
   Existing point/datum activation keeps the bin index and frequency.
@@ -60146,6 +60178,8 @@ reaches) would clone more than 100,000 elements is refused with the localized
 `documentPreviewResourceTooLarge` message instead of freezing the page. The same element, depth and
 `<use>` ceilings apply to SVG embedded in HTML, email, DOCX and included documents.
 
+SVG text is read as UTF-8, or as UTF-16 when a byte order mark announces it.
+
 The viewer also draws Windows metafiles (`.emf`, `.wmf`) and Visio drawings (`.vsdx`, `.vsdm`) as
 inline SVG. Each reader is built in, loads only when a file of its format opens, and needs no peer
 when the type, `name` or URL announces the format. Otherwise the format is recognized from the bytes
@@ -62028,7 +62062,9 @@ and emits the retained query.
 **Highlights:** host-supplied `highlights` are first-class here, not carried and ignored. Every entry
 whose anchor is a `node-path` this document resolves tints its element row — `[part='node']` gains
 `data-highlight` carrying the entry's `tone` (`accent` when omitted) — and adds a focusable
-`[part='highlight-action']` button that emits `lr-highlight-activate`. The button's accessible name
+`[part='highlight-action']` button that emits `lr-highlight-activate`. Entries on one element or on
+its attributes share the row: each keeps its own button, and the first one (the active entry when it
+is among them) gives the row its tone. The button's accessible name
 is the entry's own `label` when supplied, otherwise a localized "Highlight n of m". `activeHighlightId`
 adds `data-active-highlight` to the matching row. Entries are deduplicated by `id`; an entry whose
 anchor kind or path this document cannot resolve is dropped whole rather than painted at some
@@ -62062,7 +62098,8 @@ highlight's tone, `data-active-highlight`), `tag` (`data-match`), `attribute` (`
 pointing at one attribute value of a multi-attribute element stays identifiable in the rendered
 tree, rather than resolving indistinguishably from the bare element path),
 `attribute-name`, `attribute-value` (`data-match`), `attribute-more` (a localized `+N` count when an
-element has more than the 256 attributes rendered on its row), `text` (`data-match`), `comment`, `cdata`, `pi`,
+element has more than the 256 attributes rendered on its row; an anchor to one of the others shows it
+in the last place), `text` (`data-match`), `comment`, `cdata`, `pi`,
 `toggle` (an element's expand/collapse button on nodes with renderable children, named by the
 constant `xmlViewerToggleNode` string `Toggle {name}` while `aria-expanded` reports the state; its collapsed
 chevron mirrors under effective RTL direction), `highlight-action` (the focusable button a resolved
@@ -71353,11 +71390,14 @@ misreported as a value-serialization failure.
   A key the user has explicitly cleared (a real own property set to `undefined`) stays cleared rather
   than snapping back to its `const`/default — only a key genuinely absent from `value` falls back.
 - `errors: Readonly<Record<string, string>>` — a frozen effective validation-error snapshot.
-  Intrinsic errors use their schema property key, and a nested field its path (`address.street`,
-  `lines[0].qty`). When a `.` or `[` inside a property name makes two paths read alike, the shorter
-  path keeps that key and the other one uses the JSON text of its segments (`["a","b"]`); a schema-wide/serialization error or consumer
-  custom-validity message uses `base`, the whole-control part. It is independent of which fields
-  have been visited.
+  Top-level fields keep their literal names. Nested fields use paths such as `address.street`
+  and `lines[0].qty`. When several paths read alike, the first one in schema order among those
+  with the fewest segments keeps the key. Each other path uses the JSON text of its segments.
+  If a literal name or another dotted or indexed path already uses that text, the form adds
+  leading `#` characters until the key is free. For example, with literal fields `a.b` and
+  `["a","b"]`, the nested field `b` under `a` uses `#["a","b"]`.
+  A schema-wide error, serialization error or consumer custom-validity message uses `base`,
+  the whole-control part. The snapshot is independent of which fields have been visited.
 - `formError: string` — a schema-wide/JSON-serialization error that has no honest field key; empty
   when the current effective value is safe to submit.
 
@@ -74344,22 +74384,21 @@ readonly PromptStudioMessage[]; variables?: readonly PromptStudioVariable[]; cre
 `PromptStudioState = { messages, variables }`; `PromptStudioWrap = 'hard' | 'soft' | 'off'`; and
 `PromptStudioMessageReorderDetail = { messages, messageId, fromIndex, toIndex }`.
 
-**Events:** cancelable `lr-change-request` (`{ messages, variables }`, the complete proposed next state,
-fired before it is applied — prevent it to keep the current state unchanged), noncancelable
-`lr-change` with the accepted complete state after both arrays have been updated, `lr-run`, `lr-save`
-(both carry complete messages/variables); `lr-version-select` (`{ version }`); and cancelable
-`lr-message-reorder-request` (`{ messages, messageId, fromIndex, toIndex }`) before an accepted move
-updates the component and emits `lr-change`. Prevent `lr-message-reorder-request` to keep the
-current order; the listener may persist `detail.messages` and assign it back when ready. Once the
-move request is accepted, the general `lr-change-request` follows by design, so a single handler can
-validate every edit including reorders; only its acceptance updates the arrays and emits `lr-change`. Plus `focus` and
-`blur` (no detail), re-dispatched
-from the host — bubbling and composed — whenever focus enters a message role selector, a message textarea, or a variable
-input from outside the studio, or leaves one for a place outside it. They exist because the native `focus`/`blur` events neither bubble nor cross the shadow
-boundary, so without the re-dispatch an
-`editor.addEventListener('focus', …)` would never fire at all. They are re-dispatches of real
-focus movement, not a synthetic host-level focus signal: moving between two fields inside the
-studio emits neither event.
+**Events:**
+
+- `lr-change-request` is a cancelable proposal for the complete next state `{ messages, variables }`.
+  Cancel it to keep the current state. One handler can validate all edits, including reorders.
+- `lr-change` carries the complete accepted state after both arrays update. This event is
+  noncancelable. Listen for it to save edits even while focus stays inside the studio.
+- `lr-message-reorder-request` is cancelable and carries `{ messages, messageId, fromIndex, toIndex }`.
+  Cancel it to keep the current order. A listener can persist `detail.messages` and assign it back later.
+  If the move proceeds, the studio sends `lr-change-request` next. Both requests must be accepted
+  before the studio updates the arrays and emits `lr-change`.
+- `lr-run` and `lr-save` each carry the complete `{ messages, variables }` state.
+- `lr-version-select` carries `{ version }`.
+- `focus` and `blur` bubble and are composed. The host relays them when focus enters a message role
+  selector, message textarea or variable input from outside the studio, or leaves one of those
+  fields for a place outside it. Moving between fields inside the studio emits neither relay.
 
 **Headings and malformed rows:** `heading-level` defaults to `none`; `heading` is used verbatim including `''` (omission localizes “Prompt studio”), and the Variables and Preview titles sit one level below `heading-level` (no heading semantics under `none`). A `null` variable row, or one without a string `name`/`value`, is skipped instead of blanking the studio.
 
@@ -75254,7 +75293,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/agent-tools/trace-tree/span.js`.
   `normalizeLyraSpans(values: readonly unknown[], activeSpanId?: string | null, limit?: number): LyraSpanProjection`
   The optional limit defaults to 500, is normalized to `1..5000`, and falls back to 500 for
-  non-finite input. Each call returns independent mutable `spans` and `byId` containers;
+  non-finite input. Each call reads the records again and returns independent mutable `spans` and `byId` containers;
   normalized span records remain immutable. Existing two-argument calls retain the 500-row default.
   Import: `@aceshooting/lyra-ui/components/agent-tools/trace-tree/span.js`.
   `normalizeLyraSpanStatus(value: unknown): LyraSpanStatus`

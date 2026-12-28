@@ -224,6 +224,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Posunúť nahor',
   moveDown: 'Posunúť nadol',
   reorderItemMoved: 'Presunuté na pozíciu {index} z {total}',
+  signaturePadDrawingLimit: 'Dosiahol sa limit kreslenia.',
   treeLimit: 'Zobrazuje sa len prvých {count} položiek.',
   treeSourceError: 'Údaje stromu sa nepodarilo načítať.',
   treeSourceSummary: {

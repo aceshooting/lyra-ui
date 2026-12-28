@@ -38,7 +38,7 @@ import { styles } from './image-editor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageComparerLabel, LYRA_DEFAULT_imageEditorAfter, LYRA_DEFAULT_imageEditorAnnotationCount, LYRA_DEFAULT_imageEditorAspect, LYRA_DEFAULT_imageEditorBefore, LYRA_DEFAULT_imageEditorContrast, LYRA_DEFAULT_imageEditorCropKeyboard, LYRA_DEFAULT_imageEditorCropScale, LYRA_DEFAULT_imageEditorCropX, LYRA_DEFAULT_imageEditorCropY, LYRA_DEFAULT_imageEditorCustom, LYRA_DEFAULT_imageEditorExport, LYRA_DEFAULT_imageEditorExportError, LYRA_DEFAULT_imageEditorExposure, LYRA_DEFAULT_imageEditorFlipX, LYRA_DEFAULT_imageEditorFlipY, LYRA_DEFAULT_imageEditorFree, LYRA_DEFAULT_imageEditorHighlights, LYRA_DEFAULT_imageEditorLabel, LYRA_DEFAULT_imageEditorMarkupKeyboard, LYRA_DEFAULT_imageEditorMarkupTools, LYRA_DEFAULT_imageEditorMonochrome, LYRA_DEFAULT_imageEditorOriginal, LYRA_DEFAULT_imageEditorPreset, LYRA_DEFAULT_imageEditorRedo, LYRA_DEFAULT_imageEditorSaturation, LYRA_DEFAULT_imageEditorShadows, LYRA_DEFAULT_imageEditorStraighten, LYRA_DEFAULT_imageEditorTint, LYRA_DEFAULT_imageEditorToolArrow, LYRA_DEFAULT_imageEditorToolArrowDescription, LYRA_DEFAULT_imageEditorToolPen, LYRA_DEFAULT_imageEditorToolPenDescription, LYRA_DEFAULT_imageEditorToolRect, LYRA_DEFAULT_imageEditorToolRectDescription, LYRA_DEFAULT_imageEditorToolRedact, LYRA_DEFAULT_imageEditorToolRedactDescription, LYRA_DEFAULT_imageEditorUndo, LYRA_DEFAULT_imageEditorVibrance, LYRA_DEFAULT_imageEditorVignette, LYRA_DEFAULT_imageEditorVivid, LYRA_DEFAULT_imageEditorWarmth, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerRotate } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_loading, LYRA_DEFAULT_sentencePair } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_loading, LYRA_DEFAULT_sentencePair, LYRA_DEFAULT_signaturePadDrawingLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -205,6 +205,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     imageViewerRotate: LYRA_DEFAULT_imageViewerRotate,
     loading: LYRA_DEFAULT_loading,
     sentencePair: LYRA_DEFAULT_sentencePair,
+    signaturePadDrawingLimit: LYRA_DEFAULT_signaturePadDrawingLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 

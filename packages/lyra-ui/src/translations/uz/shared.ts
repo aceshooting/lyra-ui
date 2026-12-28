@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Yuqoriga koʻchirish',
   moveDown: 'Pastga koʻchirish',
   reorderItemMoved: '{total} tadan {index}-oʻringa koʻchirildi',
+  signaturePadDrawingLimit: 'Chizish chegarasiga yetildi.',
   treeLimit: 'Faqat birinchi {count} ta element koʻrsatiladi.',
   treeSourceError: 'Daraxt maʼlumotlarini yuklab boʻlmadi.',
   treeSourceSummary: {

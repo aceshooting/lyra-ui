@@ -122,6 +122,9 @@ lifecycle, network/playback, and state owners even when the physical wrap cannot
 the requested direction. With `slidesPerPage` above 1, a looping page that runs past the last slide
 shows the first slides themselves after it, moved there with the CSS `translate` property and marked
 `data-carousel-wrapped` for as long as they stand there, so everything on a resting page is operable.
+Their snapshots stand in their own place meanwhile, so no part of the track is empty when the user
+scrolls away. If one of them has no snapshot, they return themselves once they are out of view. The
+move is not animated, also when the slide has a transition of its own.
 Their DOM order, and so the Tab order, does not change.
 
 Manual active-page changes after mount are appended to Lyra's shared light-DOM polite

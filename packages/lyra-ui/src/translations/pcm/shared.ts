@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Move am up',
   moveDown: 'Move am down',
   reorderItemMoved: 'Dem move am go position {index} out of {total}',
+  signaturePadDrawingLimit: 'You don reach di limit for drawing.',
   treeLimit: 'Na only di first {count} items dem show.',
   treeSourceError: 'Tree data no fit load.',
   treeSourceSummary: {

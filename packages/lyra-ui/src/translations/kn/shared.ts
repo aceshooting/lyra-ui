@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'ಮೇಲಕ್ಕೆ ಸರಿಸಿ',
   moveDown: 'ಕೆಳಕ್ಕೆ ಸರಿಸಿ',
   reorderItemMoved: '{total}ರಲ್ಲಿ {index}ನೇ ಸ್ಥಾನಕ್ಕೆ ಸರಿಸಲಾಗಿದೆ',
+  signaturePadDrawingLimit: 'ಚಿತ್ರಿಸುವ ಮಿತಿ ತಲುಪಿದೆ.',
   treeLimit: 'ಮೊದಲ {count} ಐಟಂಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗಿದೆ.',
   treeSourceError: 'ಟ್ರೀ ಡೇಟಾವನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   treeSourceSummary: {

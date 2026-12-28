@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Omhoog verplaatsen',
   moveDown: 'Omlaag verplaatsen',
   reorderItemMoved: 'Verplaatst naar positie {index} van {total}',
+  signaturePadDrawingLimit: 'De tekenlimiet is bereikt.',
   treeLimit: 'Alleen de eerste {count} items worden getoond.',
   treeSourceError: 'De boomgegevens kunnen niet worden geladen.',
   treeSourceSummary: {

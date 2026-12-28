@@ -216,6 +216,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Помери нагоре',
   moveDown: 'Помери надоле',
   reorderItemMoved: 'Премештено на позицију {index} од {total}',
+  signaturePadDrawingLimit: 'Достигнуто је ограничење цртања.',
   treeLimit: 'Приказује се само првих {count} ставки.',
   treeSourceError: 'Није могуће учитати податке стабла.',
   treeSourceSummary: {

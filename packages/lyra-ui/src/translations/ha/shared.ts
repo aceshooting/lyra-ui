@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Matsar sama',
   moveDown: 'Matsar ƙasa',
   reorderItemMoved: 'An matsar zuwa matsayi na {index} cikin {total}',
+  signaturePadDrawingLimit: 'An kai iyakar zane.',
   treeLimit: 'Abubuwan {count} na farko ne kawai ake nunawa.',
   treeSourceError: 'Ba a iya loda bayanan tsarin bishiya ba.',
   treeSourceSummary: {

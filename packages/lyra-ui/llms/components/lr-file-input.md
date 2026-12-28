@@ -215,7 +215,7 @@ rejected-file records, plus `remainingFiles`/`remainingTotalSize` reporting the 
 under `maxFiles`/`maxTotalSize` after this batch (`null` while that limit is unset), fired on both
 drop and manual file-picker selection; immutable `File` objects retain identity) — typed as
 `LyraFileInputFilesEvent`, so `event.target`/`event.currentTarget` are `LyraFileInput` without a
-cast. `LyraFileInputRejectedFile = { readonly file: File; readonly reason:
+cast; `event.currentTarget` is `null` after an `await`. `LyraFileInputRejectedFile = { readonly file: File; readonly reason:
 'type' | 'count' | 'size' | 'directory' | 'read' | 'limit' | 'maxFiles' | 'maxTotalSize' }`: `'type'`
 from `accept`/`allowedMimeTypes`/`forbiddenMimeTypes`, `'count'` when a single-file input
 (neither `multiple` nor `directory`) receives more than one file (in which case _all_ files are rejected, none

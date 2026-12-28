@@ -216,6 +216,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Deplasați mai sus',
   moveDown: 'Deplasați mai jos',
   reorderItemMoved: 'Deplasat la poziția {index} din {total}',
+  signaturePadDrawingLimit: 'A fost atinsă limita de desenare.',
   treeLimit: 'Sunt afișate doar primele {count} elemente.',
   treeSourceError: 'Nu se pot încărca datele arborelui.',
   treeSourceSummary: {

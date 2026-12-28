@@ -200,6 +200,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Pindhah munggah',
   moveDown: 'Pindhah mudhun',
   reorderItemMoved: 'Dipindhah menyang posisi {index} saka {total}',
+  signaturePadDrawingLimit: 'Wates nggambar wis tekan.',
   treeLimit: 'Mung {count} item pisanan sing ditampilake.',
   treeSourceError: 'Data wit ora bisa dimuat.',
   treeSourceSummary: {

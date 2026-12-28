@@ -178,7 +178,6 @@ const strings: LyraLocaleStrings = {
   },
   signaturePadPenDown: 'Stylo baissé',
   signaturePadPenUp: 'Stylo levé',
-  signaturePadDrawingLimit: 'Limite de dessin atteinte.',
   catalogPickerSearchLoadFailed: 'Impossible de charger le champ de recherche.',
   localePickerInputLimit: 'Seules les 512 premières entrées de paramètres régionaux sont disponibles.',
   emojiPickerInputLimit: 'Certaines données d’emojis ont été omises car une limite d’entrée a été atteinte.',

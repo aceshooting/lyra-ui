@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Ol siqsi',
   moveDown: 'Gadi siqsi',
   reorderItemMoved: 'Gara iddoo {index} / {total}tti siqfame',
+  signaturePadDrawingLimit: 'Daangaan fakkii kaasuu ga’eera.',
   treeLimit: 'Wantoota jalqabaa {count} qofatu agarsiifama.',
   treeSourceError: 'Daataa caasaa muka fakkaatu feʼuun hin dandaʼamne.',
   treeSourceSummary: {

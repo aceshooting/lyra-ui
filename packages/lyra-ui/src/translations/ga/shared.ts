@@ -232,6 +232,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Bog suas',
   moveDown: 'Bog síos',
   reorderItemMoved: 'Bogadh go dtí ionad {index} as {total}',
+  signaturePadDrawingLimit: 'Sroicheadh an teorainn líníochta.',
   treeLimit: 'Ní thaispeántar ach an chéad {count} mír.',
   treeSourceError: 'Ní féidir sonraí an chrainn a lódáil.',
   treeSourceSummary: {

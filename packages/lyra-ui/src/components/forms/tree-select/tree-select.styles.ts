@@ -729,7 +729,7 @@ export const styles: CSSResultGroup = [
         background-color: transparent;
       }
       /* A disabled node keeps its selection border and check mark, in the color of its text. */
-      [part~='node'][aria-disabled='true'] {
+      :host [part~='node'][aria-disabled='true'] {
         forced-color-adjust: auto;
         background-color: Canvas;
         border-color: GrayText;

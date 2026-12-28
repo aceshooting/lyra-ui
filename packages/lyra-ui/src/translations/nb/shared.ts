@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Flytt opp',
   moveDown: 'Flytt ned',
   reorderItemMoved: 'Flyttet til posisjon {index} av {total}',
+  signaturePadDrawingLimit: 'Tegnegrensen er nådd.',
   treeLimit: 'Bare de første {count} elementene vises.',
   treeSourceError: 'Kan ikke laste inn tredata.',
   treeSourceSummary: {

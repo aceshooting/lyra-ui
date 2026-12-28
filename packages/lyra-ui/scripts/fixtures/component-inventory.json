@@ -19779,7 +19779,7 @@
           {
             "name": "formatter",
             "attribute": null,
-            "type": "LyraChartFormatter | undefined | undefined",
+            "type": "LyraChartFormatter | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -19798,7 +19798,7 @@
           {
             "name": "hiddenDatasets",
             "attribute": null,
-            "type": "readonly number[] | undefined | undefined",
+            "type": "readonly number[] | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -24919,7 +24919,7 @@
           {
             "name": "dayParts",
             "attribute": null,
-            "type": "(date: Date, context: LyraCalendarDayContext) => readonly string[] | null | undefined | undefined",
+            "type": "(date: Date, context: LyraCalendarDayContext) => readonly string[] | null | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -26311,7 +26311,7 @@
           {
             "name": "href",
             "property": "href",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -26349,7 +26349,7 @@
           {
             "name": "target",
             "property": "target",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -26460,7 +26460,7 @@
           {
             "name": "href",
             "attribute": "href",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -26498,7 +26498,7 @@
           {
             "name": "target",
             "attribute": "target",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -28577,7 +28577,7 @@
           {
             "name": "datasetKeys",
             "attribute": null,
-            "type": "readonly LyraChartLegendKey[] | undefined | undefined",
+            "type": "readonly LyraChartLegendKey[] | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -28662,7 +28662,7 @@
           {
             "name": "hiddenDatasets",
             "attribute": null,
-            "type": "readonly number[] | undefined | undefined",
+            "type": "readonly number[] | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -28898,7 +28898,7 @@
           {
             "name": "tooltipTitleFormatter",
             "attribute": null,
-            "type": "LyraChartTooltipGroupFormatter | undefined | undefined",
+            "type": "LyraChartTooltipGroupFormatter | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -28917,7 +28917,7 @@
           {
             "name": "valueFormatter",
             "attribute": null,
-            "type": "LyraChartValueFormatter | undefined | undefined",
+            "type": "LyraChartValueFormatter | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -29006,7 +29006,7 @@
           {
             "name": "y2ValueFormatter",
             "attribute": null,
-            "type": "LyraChartValueFormatter | undefined | undefined",
+            "type": "LyraChartValueFormatter | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -29808,7 +29808,7 @@
           {
             "name": "label",
             "property": "label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -29910,7 +29910,7 @@
           {
             "name": "label",
             "attribute": "label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -30381,7 +30381,7 @@
           {
             "name": "maxlength",
             "property": "maxlength",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -30400,7 +30400,7 @@
           {
             "name": "minlength",
             "property": "minlength",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -30698,7 +30698,7 @@
           {
             "name": "maxlength",
             "attribute": "maxlength",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -30738,7 +30738,7 @@
           {
             "name": "minlength",
             "attribute": "minlength",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -37487,7 +37487,7 @@
           {
             "name": "languageLoaders",
             "attribute": null,
-            "type": "Readonly<Record<string, ShikiLanguageLoader>> | undefined | undefined",
+            "type": "Readonly<Record<string, ShikiLanguageLoader>> | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -37496,7 +37496,7 @@
           {
             "name": "languages",
             "attribute": null,
-            "type": "Readonly<Record< string, ShikiLanguageInput >> | undefined | undefined",
+            "type": "Readonly<Record< string, ShikiLanguageInput >> | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -39492,7 +39492,7 @@
           {
             "name": "languageLoaders",
             "attribute": null,
-            "type": "Readonly<Record<string, ShikiLanguageLoader>> | undefined | undefined",
+            "type": "Readonly<Record<string, ShikiLanguageLoader>> | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -39501,7 +39501,7 @@
           {
             "name": "languages",
             "attribute": null,
-            "type": "Readonly<Record<string, ShikiLanguageInput>> | undefined | undefined",
+            "type": "Readonly<Record<string, ShikiLanguageInput>> | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -42987,7 +42987,7 @@
           {
             "name": "resolveSelectedLabel",
             "attribute": null,
-            "type": "(value: string) => string | undefined | undefined",
+            "type": "(value: string) => string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -49055,7 +49055,7 @@
           {
             "name": "proportionFormatter",
             "attribute": null,
-            "type": "((share: number, context: { readonly locale: string }) => string) | undefined | undefined",
+            "type": "((share: number, context: { readonly locale: string }) => string) | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -50444,7 +50444,7 @@
           {
             "name": "valueProvider",
             "attribute": null,
-            "type": "(() => string | Promise<string>) | undefined | undefined",
+            "type": "(() => string | Promise<string>) | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -64973,7 +64973,7 @@
           {
             "name": "languages",
             "attribute": null,
-            "type": "Readonly< Record<string, ShikiLanguageInput> > | undefined | undefined",
+            "type": "Readonly< Record<string, ShikiLanguageInput> > | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -66221,7 +66221,7 @@
           {
             "name": "newVersion",
             "attribute": null,
-            "type": "DocumentCompareVersion | undefined | undefined",
+            "type": "DocumentCompareVersion | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -66230,7 +66230,7 @@
           {
             "name": "oldVersion",
             "attribute": null,
-            "type": "DocumentCompareVersion | undefined | undefined",
+            "type": "DocumentCompareVersion | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -66593,7 +66593,7 @@
           {
             "name": "size",
             "property": "size",
-            "type": "LyraSize | undefined | undefined",
+            "type": "LyraSize | undefined",
             "reflects": true,
             "inferred": false,
             "deprecated": null,
@@ -66808,7 +66808,7 @@
           {
             "name": "size",
             "attribute": "size",
-            "type": "LyraSize | undefined | undefined",
+            "type": "LyraSize | undefined",
             "readonly": false,
             "reflects": true,
             "deprecated": null,
@@ -81680,7 +81680,7 @@
           {
             "name": "decimal",
             "property": "decimal",
-            "type": "LyraExportDecimal | undefined | undefined",
+            "type": "LyraExportDecimal | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -81837,7 +81837,7 @@
           {
             "name": "decimal",
             "attribute": "decimal",
-            "type": "LyraExportDecimal | undefined | undefined",
+            "type": "LyraExportDecimal | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -90724,7 +90724,7 @@
           {
             "name": "started-at",
             "property": "startedAt",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -90743,7 +90743,7 @@
           {
             "name": "token-count",
             "property": "tokenCount",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -90783,7 +90783,7 @@
           {
             "name": "startedAt",
             "attribute": "started-at",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -90802,7 +90802,7 @@
           {
             "name": "tokenCount",
             "attribute": "token-count",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -94159,7 +94159,7 @@
           {
             "name": "cell-gap-x",
             "property": "cellGapX",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -94168,7 +94168,7 @@
           {
             "name": "cell-gap-y",
             "property": "cellGapY",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -94177,7 +94177,7 @@
           {
             "name": "cell-radius",
             "property": "cellRadius",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -94479,7 +94479,7 @@
           {
             "name": "cellColor",
             "attribute": null,
-            "type": "( pos: MatrixCellPos | CalendarCellPos, value: number ) => string | undefined | undefined",
+            "type": "( pos: MatrixCellPos | CalendarCellPos, value: number ) => string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -94488,7 +94488,7 @@
           {
             "name": "cellGapX",
             "attribute": "cell-gap-x",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -94497,7 +94497,7 @@
           {
             "name": "cellGapY",
             "attribute": "cell-gap-y",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -94515,7 +94515,7 @@
           {
             "name": "cellRadius",
             "attribute": "cell-radius",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -98036,7 +98036,7 @@
           {
             "name": "datasetKeys",
             "attribute": null,
-            "type": "readonly LyraChartLegendKey[] | undefined | undefined",
+            "type": "readonly LyraChartLegendKey[] | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -98122,7 +98122,7 @@
           {
             "name": "hiddenDatasets",
             "attribute": null,
-            "type": "readonly number[] | undefined | undefined",
+            "type": "readonly number[] | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -98229,7 +98229,7 @@
           {
             "name": "valueFormatter",
             "attribute": null,
-            "type": "LyraChartValueFormatter | undefined | undefined",
+            "type": "LyraChartValueFormatter | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -100870,7 +100870,7 @@
           {
             "name": "previewCanvas",
             "attribute": null,
-            "type": "HTMLCanvasElement | undefined | undefined",
+            "type": "HTMLCanvasElement | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -103099,7 +103099,7 @@
           {
             "name": "step",
             "property": "step",
-            "type": "number | 'any' | undefined | undefined",
+            "type": "number | 'any' | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -103656,7 +103656,7 @@
           {
             "name": "step",
             "attribute": "step",
-            "type": "number | 'any' | undefined | undefined",
+            "type": "number | 'any' | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -113070,7 +113070,7 @@
           {
             "name": "bar-slot-width",
             "property": "barSlotWidth",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -113099,7 +113099,7 @@
           {
             "name": "category-alignment",
             "property": "categoryAlignment",
-            "type": "LyraLiteChartCategoryAlignment | undefined | undefined",
+            "type": "LyraLiteChartCategoryAlignment | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -113537,7 +113537,7 @@
           {
             "name": "axisLabelText",
             "attribute": null,
-            "type": "(( label: string, index: number, ) => string | null) | undefined | undefined",
+            "type": "(( label: string, index: number, ) => string | null) | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -113565,7 +113565,7 @@
           {
             "name": "barSlotWidth",
             "attribute": "bar-slot-width",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -113584,7 +113584,7 @@
           {
             "name": "barX",
             "attribute": null,
-            "type": "((index: number) => number) | undefined | undefined",
+            "type": "((index: number) => number) | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -113603,7 +113603,7 @@
           {
             "name": "categoryAlignment",
             "attribute": "category-alignment",
-            "type": "LyraLiteChartCategoryAlignment | undefined | undefined",
+            "type": "LyraLiteChartCategoryAlignment | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -113680,7 +113680,7 @@
           {
             "name": "formatter",
             "attribute": null,
-            "type": "LyraChartFormatter | undefined | undefined",
+            "type": "LyraChartFormatter | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -117903,7 +117903,7 @@
           {
             "name": "playback-follow-min-zoom",
             "property": "playbackFollowMinZoom",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -117912,7 +117912,7 @@
           {
             "name": "playback-follow-zoom",
             "property": "playbackFollowZoom",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -118595,7 +118595,7 @@
           {
             "name": "playbackFollowMinZoom",
             "attribute": "playback-follow-min-zoom",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -118604,7 +118604,7 @@
           {
             "name": "playbackFollowZoom",
             "attribute": "playback-follow-zoom",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -121934,7 +121934,7 @@
           {
             "name": "languageLoaders",
             "attribute": null,
-            "type": "Readonly<Record<string, ShikiLanguageLoader>> | undefined | undefined",
+            "type": "Readonly<Record<string, ShikiLanguageLoader>> | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -127217,7 +127217,7 @@
           {
             "name": "label",
             "property": "label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -127258,7 +127258,7 @@
           {
             "name": "label",
             "attribute": "label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -134549,7 +134549,7 @@
           {
             "name": "step",
             "property": "step",
-            "type": "number | 'any' | undefined | undefined",
+            "type": "number | 'any' | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -135019,7 +135019,7 @@
           {
             "name": "step",
             "attribute": "step",
-            "type": "number | 'any' | undefined | undefined",
+            "type": "number | 'any' | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -138908,7 +138908,7 @@
           {
             "name": "step",
             "property": "step",
-            "type": "number | 'any' | undefined | undefined",
+            "type": "number | 'any' | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -139472,7 +139472,7 @@
           {
             "name": "step",
             "attribute": "step",
-            "type": "number | 'any' | undefined | undefined",
+            "type": "number | 'any' | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -153799,7 +153799,7 @@
           {
             "name": "next-in-ms",
             "property": "nextInMs",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -153860,7 +153860,7 @@
           {
             "name": "nextInMs",
             "attribute": "next-in-ms",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -157237,7 +157237,7 @@
           {
             "name": "maxlength",
             "property": "maxlength",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -157256,7 +157256,7 @@
           {
             "name": "minlength",
             "property": "minlength",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -157545,7 +157545,7 @@
           {
             "name": "maxlength",
             "attribute": "maxlength",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -157595,7 +157595,7 @@
           {
             "name": "minlength",
             "attribute": "minlength",
-            "type": "number | undefined | undefined",
+            "type": "number | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -158948,8 +158948,7 @@
             "name": "focus",
             "type": "FocusEvent",
             "cancelable": "never",
-            "constructor": "FocusEvent",
-            "bubbles": true
+            "constructor": "FocusEvent"
           },
           {
             "name": "lr-change",
@@ -166552,7 +166551,7 @@
           {
             "name": "captureOptions",
             "attribute": null,
-            "type": "Readonly<Partial<Pick<LyraPushToTalk, 'mode' | 'deviceId' | 'mimeType' | 'timesliceMs' | 'streamOnly' | 'levelEvents' | 'maxDurationMs' | 'withoutTimer' | 'audioConstraints'>>> | undefined | undefined",
+            "type": "Readonly<Partial<Pick<LyraPushToTalk, 'mode' | 'deviceId' | 'mimeType' | 'timesliceMs' | 'streamOnly' | 'levelEvents' | 'maxDurationMs' | 'withoutTimer' | 'audioConstraints'>>> | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -166650,7 +166649,7 @@
           {
             "name": "transcriptOptions",
             "attribute": null,
-            "type": "Readonly<Partial<Pick<LyraTranscriptFeed, 'follow' | 'withTimestamps' | 'formatTimestamp' | 'maxRenderedEntries'>>> | undefined | undefined",
+            "type": "Readonly<Partial<Pick<LyraTranscriptFeed, 'follow' | 'withTimestamps' | 'formatTimestamp' | 'maxRenderedEntries'>>> | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -167234,7 +167233,7 @@
           {
             "name": "step",
             "property": "step",
-            "type": "number | 'any' | undefined | undefined",
+            "type": "number | 'any' | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -167734,7 +167733,7 @@
           {
             "name": "step",
             "attribute": "step",
-            "type": "number | 'any' | undefined | undefined",
+            "type": "number | 'any' | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -190294,7 +190293,7 @@
           {
             "name": "target",
             "property": "target",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -190541,7 +190540,7 @@
           {
             "name": "target",
             "attribute": "target",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -194432,7 +194431,7 @@
           {
             "name": "navigationDetailRenderer",
             "attribute": null,
-            "type": "(run: SubagentNavigationRun) => TemplateResult | undefined | undefined",
+            "type": "(run: SubagentNavigationRun) => TemplateResult | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -198228,7 +198227,7 @@
           {
             "name": "loading-more-label",
             "property": "loadingMoreLabel",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -198827,7 +198826,7 @@
           {
             "name": "groupBy",
             "attribute": null,
-            "type": "((row: T) => string | number) | undefined | undefined",
+            "type": "((row: T) => string | number) | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -198974,7 +198973,7 @@
           {
             "name": "loadingMoreLabel",
             "attribute": "loading-more-label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -199157,7 +199156,7 @@
           {
             "name": "rowAttributes",
             "attribute": null,
-            "type": "(row: T, index: number) => TableRowAttributes | undefined | undefined",
+            "type": "(row: T, index: number) => TableRowAttributes | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -199175,7 +199174,7 @@
           {
             "name": "rowKey",
             "attribute": null,
-            "type": "((row: T) => K) | undefined | undefined",
+            "type": "((row: T) => K) | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -203022,7 +203021,7 @@
           {
             "name": "input-dir",
             "property": "inputDir",
-            "type": "TextareaInputDir | undefined | undefined",
+            "type": "TextareaInputDir | undefined",
             "reflects": true,
             "inferred": false,
             "deprecated": null,
@@ -203447,7 +203446,7 @@
           {
             "name": "inputDir",
             "attribute": "input-dir",
-            "type": "TextareaInputDir | undefined | undefined",
+            "type": "TextareaInputDir | undefined",
             "readonly": false,
             "reflects": true,
             "deprecated": null,
@@ -205107,7 +205106,7 @@
           {
             "name": "renderMeta",
             "attribute": null,
-            "type": "( thread: LyraChatThread ) => TemplateResult | string | typeof nothing | null | undefined | undefined",
+            "type": "( thread: LyraChatThread ) => TemplateResult | string | typeof nothing | null | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -214989,7 +214988,7 @@
           {
             "name": "label",
             "property": "label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -215086,7 +215085,7 @@
           {
             "name": "label",
             "attribute": "label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -217209,7 +217208,7 @@
           {
             "name": "label",
             "property": "label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -217248,7 +217247,7 @@
           {
             "name": "search-placeholder",
             "property": "searchPlaceholder",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
@@ -217379,7 +217378,7 @@
           {
             "name": "label",
             "attribute": "label",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -217418,7 +217417,7 @@
           {
             "name": "searchPlaceholder",
             "attribute": "search-placeholder",
-            "type": "string | undefined | undefined",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -221806,7 +221805,7 @@
           {
             "name": "focusAfterRemoval",
             "attribute": null,
-            "type": "(transferId: string) => HTMLElement | null | undefined | undefined",
+            "type": "(transferId: string) => HTMLElement | null | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -221864,7 +221863,7 @@
           {
             "name": "renderContent",
             "attribute": null,
-            "type": "( transfer: LyraTransfer ) => TemplateResult | string | typeof nothing | null | undefined | undefined",
+            "type": "( transfer: LyraTransfer ) => TemplateResult | string | typeof nothing | null | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -228265,7 +228264,7 @@
           {
             "name": "keyFunction",
             "attribute": null,
-            "type": "| ((item: T, index: number) => string | number) | undefined | undefined",
+            "type": "| ((item: T, index: number) => string | number) | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -300849,7 +300848,7 @@
         },
         "behaviorReviewFlags": []
       },
-      "notes": "A virtual element assigned to anchor belongs on virtualElement; the codemod reports each write of anchor.",
+      "notes": "Move virtual anchors to virtualElement. The codemod flags anchor bindings and direct assignments using dot or quoted bracket notation. Check computed keys and indirect assignments by hand.",
       "rewrites": {
         "attributes": [],
         "properties": [],

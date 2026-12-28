@@ -224,6 +224,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Perkelti aukštyn',
   moveDown: 'Perkelti žemyn',
   reorderItemMoved: 'Perkelta į {index} poziciją iš {total}',
+  signaturePadDrawingLimit: 'Pasiekta piešimo riba.',
   treeLimit: 'Rodomi tik pirmieji elementai: {count}.',
   treeSourceError: 'Nepavyko įkelti medžio duomenų.',
   treeSourceSummary: {

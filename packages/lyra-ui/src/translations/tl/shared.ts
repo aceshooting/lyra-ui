@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Itaas',
   moveDown: 'Ibaba',
   reorderItemMoved: 'Inilipat sa posisyong {index} sa {total}',
+  signaturePadDrawingLimit: 'Naabot na ang limitasyon sa pagguhit.',
   treeLimit: 'Ang unang {count} item lang ang ipinapakita.',
   treeSourceError: 'Hindi ma-load ang datos ng tree.',
   treeSourceSummary: {

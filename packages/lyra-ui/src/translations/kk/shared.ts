@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Жоғары жылжыту',
   moveDown: 'Төмен жылжыту',
   reorderItemMoved: 'Жаңа орны: {index}, барлығы {total}',
+  signaturePadDrawingLimit: 'Сызу шегіне жетті.',
   treeLimit: 'Тек бірінші {count} элемент көрсетіледі.',
   treeSourceError: 'Ағаш деректерін жүктеу мүмкін болмады.',
   treeSourceSummary: {

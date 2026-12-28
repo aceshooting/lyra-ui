@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Yisa phezulu',
   moveDown: 'Yisa phansi',
   reorderItemMoved: 'Kuyiswe endaweni {index} kokungu-{total}',
+  signaturePadDrawingLimit: 'Umkhawulo wokudweba ufinyelelwe.',
   treeLimit: 'Kuboniswa kuphela izinto zokuqala ezingu-{count}.',
   treeSourceError: 'Ayikwazi ukulayisha idatha yesihlahla.',
   treeSourceSummary: {

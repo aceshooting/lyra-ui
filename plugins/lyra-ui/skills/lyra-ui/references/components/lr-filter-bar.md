@@ -79,8 +79,11 @@ until something else registers it, the same trade `icon-button-register.js` docu
   is omitted. A declared `defaultValue` is normalized like `value`, so a foreign default (`{}`,
   `[123]`) reads as unset instead of keeping Reset enabled with nothing to restore. So does one of the
   wrong shape: `'checkbox-menu'` and a `multiple` `'combobox'` take a string array, `'chip'` and
-  `'custom'` any field value, every other type a string. A read returns the admitted definitions as a
-  readonly array and not the assigned tuple, so find one by its `filterId`.
+  `'custom'` any field value, every other type a string. TypeScript checks the combobox default
+  against `multiple`. If the flag is a runtime boolean, omit the default or choose the pair together,
+  for example `many ? { ...combo, multiple: true, defaultValue: ['a'] } : { ...combo, defaultValue: 'a' }`
+  for a base definition without `multiple`. A read returns the admitted definitions as a readonly
+  array, so find one by its `filterId`.
 - `value: LyraFilterBarValue = {}` (attribute: false) — sparse current values keyed by `filterId`.
   Cleared fields are omitted. Reads, writes, event details, and string-array fields are immutable
   snapshots rather than references to caller-owned data, capped at 10,000 record keys and 10,000

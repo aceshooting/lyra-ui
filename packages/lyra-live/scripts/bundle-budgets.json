@@ -6,10 +6,10 @@
   "profiles": {
     "shell": {
       "measured": {
-        "eagerJsBytes": 355337,
-        "eagerJsGzipBytes": 127895,
-        "lazyJsBytes": 3120646,
-        "lazyJsGzipBytes": 998177,
+        "eagerJsBytes": 356451,
+        "eagerJsGzipBytes": 129129,
+        "lazyJsBytes": 3145564,
+        "lazyJsGzipBytes": 1007581,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -17,10 +17,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 355392,
-        "eagerJsGzipBytes": 127936,
-        "lazyJsBytes": 3120704,
-        "lazyJsGzipBytes": 998272,
+        "eagerJsBytes": 356480,
+        "eagerJsGzipBytes": 129216,
+        "lazyJsBytes": 3145600,
+        "lazyJsGzipBytes": 1007616,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -38,9 +38,9 @@
     "scripted": {
       "measured": {
         "eagerJsBytes": 452583,
-        "eagerJsGzipBytes": 163838,
-        "lazyJsBytes": 3042819,
-        "lazyJsGzipBytes": 968446,
+        "eagerJsGzipBytes": 165194,
+        "lazyJsBytes": 3067428,
+        "lazyJsGzipBytes": 977733,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -49,9 +49,9 @@
       },
       "ceilings": {
         "eagerJsBytes": 452608,
-        "eagerJsGzipBytes": 163904,
-        "lazyJsBytes": 3042880,
-        "lazyJsGzipBytes": 968512,
+        "eagerJsGzipBytes": 165248,
+        "lazyJsBytes": 3067456,
+        "lazyJsGzipBytes": 977792,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -68,10 +68,10 @@
     },
     "server": {
       "measured": {
-        "eagerJsBytes": 363920,
-        "eagerJsGzipBytes": 131886,
-        "lazyJsBytes": 3111158,
-        "lazyJsGzipBytes": 994340,
+        "eagerJsBytes": 366201,
+        "eagerJsGzipBytes": 133139,
+        "lazyJsBytes": 3136029,
+        "lazyJsGzipBytes": 1003730,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -79,10 +79,10 @@
         "assetBytes": 0
       },
       "ceilings": {
-        "eagerJsBytes": 363968,
-        "eagerJsGzipBytes": 131968,
-        "lazyJsBytes": 3111168,
-        "lazyJsGzipBytes": 994432,
+        "eagerJsBytes": 366208,
+        "eagerJsGzipBytes": 133184,
+        "lazyJsBytes": 3136064,
+        "lazyJsGzipBytes": 1003776,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -100,9 +100,9 @@
     "dashboard": {
       "measured": {
         "eagerJsBytes": 569342,
-        "eagerJsGzipBytes": 197757,
-        "lazyJsBytes": 2921278,
-        "lazyJsGzipBytes": 928654,
+        "eagerJsGzipBytes": 199260,
+        "lazyJsBytes": 2945500,
+        "lazyJsGzipBytes": 937791,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -111,9 +111,9 @@
       },
       "ceilings": {
         "eagerJsBytes": 569344,
-        "eagerJsGzipBytes": 197824,
-        "lazyJsBytes": 2921280,
-        "lazyJsGzipBytes": 928704,
+        "eagerJsGzipBytes": 199296,
+        "lazyJsBytes": 2945536,
+        "lazyJsGzipBytes": 937856,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -131,9 +131,9 @@
     "browser": {
       "measured": {
         "eagerJsBytes": 543090,
-        "eagerJsGzipBytes": 195248,
-        "lazyJsBytes": 2942998,
-        "lazyJsGzipBytes": 931179,
+        "eagerJsGzipBytes": 196810,
+        "lazyJsBytes": 2967090,
+        "lazyJsGzipBytes": 940277,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,
@@ -142,9 +142,9 @@
       },
       "ceilings": {
         "eagerJsBytes": 543104,
-        "eagerJsGzipBytes": 195328,
-        "lazyJsBytes": 2943040,
-        "lazyJsGzipBytes": 931264,
+        "eagerJsGzipBytes": 196864,
+        "lazyJsBytes": 2967104,
+        "lazyJsGzipBytes": 940352,
         "eagerCssBytes": 0,
         "eagerCssGzipBytes": 0,
         "lazyCssBytes": 0,

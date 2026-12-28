@@ -224,6 +224,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Premakni gor',
   moveDown: 'Premakni dol',
   reorderItemMoved: 'Premaknjeno na položaj {index} od {total}',
+  signaturePadDrawingLimit: 'Dosežena je omejitev risanja.',
   treeLimit: 'Prikazanih je le prvih {count} elementov.',
   treeSourceError: 'Podatkov drevesa ni mogoče naložiti.',
   treeSourceSummary: {

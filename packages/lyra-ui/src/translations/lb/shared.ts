@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Eropréckelen',
   moveDown: 'Erofréckelen',
   reorderItemMoved: 'Op d’Positioun {index} vun {total} geréckelt',
+  signaturePadDrawingLimit: 'Zeechelimitt erreecht.',
   treeLimit: 'Nëmmen déi éischt {count} Elementer ginn ugewisen.',
   treeSourceError: 'D’Bamdonnéeë konnten net geluede ginn.',
   treeSourceSummary: {

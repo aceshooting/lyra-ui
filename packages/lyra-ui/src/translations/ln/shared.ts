@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Mata',
   moveDown: 'Kita',
   reorderItemMoved: 'Ekendaki na esika ya {index} kati na {total}',
+  signaturePadDrawingLimit: 'Okómi na ndelo ya kosala elilingi.',
   treeLimit: 'Kaka biloko ya liboso {count} nde elakisami.',
   treeSourceError: 'Ekokaki te kozwa ba données ya ebongiseli ya nzete.',
   treeSourceSummary: {

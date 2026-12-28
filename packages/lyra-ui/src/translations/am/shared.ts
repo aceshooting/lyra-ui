@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'ወደ ላይ አንቀሳቅስ',
   moveDown: 'ወደ ታች አንቀሳቅስ',
   reorderItemMoved: 'ከ{total} ቦታዎች ወደ {index}ኛ ቦታ ተንቀሳቅሷል',
+  signaturePadDrawingLimit: 'የመሳል ገደቡ ላይ ደርሰዋል።',
   treeLimit: 'የመጀመሪያዎቹ {count} ንጥሎች ብቻ ናቸው የሚታዩት።',
   treeSourceError: 'የዛፍ መዋቅሩን ውሂብ መጫን አልተቻለም።',
   treeSourceSummary: {

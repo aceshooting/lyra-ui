@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Mozgatás felfelé',
   moveDown: 'Mozgatás lefelé',
   reorderItemMoved: 'Áthelyezve, új pozíció: {index}/{total}',
+  signaturePadDrawingLimit: 'A rajzolási korlát betelt.',
   treeLimit: 'Csak az első {count} elem látható.',
   treeSourceError: 'A fa adatainak betöltése nem sikerült.',
   treeSourceSummary: {

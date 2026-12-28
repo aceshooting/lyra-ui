@@ -175,7 +175,6 @@ const strings: LyraLocaleStrings = {
   },
   signaturePadPenDown: 'قلم پایین',
   signaturePadPenUp: 'قلم بالا',
-  signaturePadDrawingLimit: 'به محدودیت رسم رسیده‌اید.',
   catalogPickerSearchLoadFailed: 'کادر جست‌وجو بارگیری نشد.',
   localePickerInputLimit: 'فقط ۵۱۲ ورودی نخست تنظیمات زبان و منطقه در دسترس هستند.',
   emojiPickerInputLimit: 'برخی داده‌های ایموجی به‌دلیل رسیدن به محدودیت ورودی حذف شدند.',

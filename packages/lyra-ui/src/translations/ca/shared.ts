@@ -216,6 +216,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Mou amunt',
   moveDown: 'Mou avall',
   reorderItemMoved: 'S’ha mogut a la posició {index} de {total}',
+  signaturePadDrawingLimit: 'S’ha arribat al límit de dibuix.',
   treeLimit: 'Només es mostren els primers {count} elements.',
   treeSourceError: 'No s’han pogut carregar les dades de l’arbre.',
   treeSourceSummary: {

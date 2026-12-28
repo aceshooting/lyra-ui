@@ -34,7 +34,6 @@ const strings: LyraLocaleStrings = {
   durationInputStep: 'Ingrese una duración en incrementos de {step}.',
   durationInputInvalid: 'Ingrese una duración en formato {format}.',
   signaturePadInstructions: 'Dibuje con un puntero, o presione la barra espaciadora para bajar o levantar el lápiz y las flechas para moverlo.',
-  signaturePadDrawingLimit: 'Se alcanzó el límite de dibujo.',
   keyValueInputAdd: 'Agregar entrada',
   keyValueInputTooMany: {
     one: 'Ingrese como máximo {count} entrada.',

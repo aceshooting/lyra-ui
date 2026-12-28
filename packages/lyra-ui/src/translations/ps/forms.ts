@@ -175,7 +175,6 @@ const strings: LyraLocaleStrings = {
   },
   signaturePadPenDown: 'قلم ښکته',
   signaturePadPenUp: 'قلم پورته',
-  signaturePadDrawingLimit: 'د رسمولو حد ته ورسېدئ.',
   catalogPickerSearchLoadFailed: 'د لټون خانه نه شوه راوړل کېدای.',
   localePickerInputLimit: 'یوازې د ژبې او سیمې لومړۍ 512 ننوتنې شته.',
   emojiPickerInputLimit: 'د ننوتو حد ته د رسېدو له امله د ایموجي ځینې معلومات پرېښودل شوي دي.',

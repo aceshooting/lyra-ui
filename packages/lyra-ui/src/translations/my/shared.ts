@@ -200,6 +200,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'အပေါ်သို့ ရွှေ့ရန်',
   moveDown: 'အောက်သို့ ရွှေ့ရန်',
   reorderItemMoved: '{total} ခုအနက် {index} နေရာသို့ ရွှေ့လိုက်သည်',
+  signaturePadDrawingLimit: 'ရေးဆွဲမှု ကန့်သတ်ချက် ပြည့်သွားပါပြီ။',
   treeLimit: 'ပထမဆုံး အရာ {count} ခုကိုသာ ပြသထားသည်။',
   treeSourceError: 'သစ်ပင်ပုံစံ ဖွဲ့စည်းမှုဒေတာကို တင်၍မရပါ။',
   treeSourceSummary: {

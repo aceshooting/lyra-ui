@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'ऊपर ले जाएँ',
   moveDown: 'नीचे ले जाएँ',
   reorderItemMoved: '{total} में से स्थान {index} पर ले जाया गया',
+  signaturePadDrawingLimit: 'चित्र बनाने की सीमा पूरी हो गई है।',
   treeLimit: 'केवल प्रथम {count} आइटम दिखाए गए हैं।',
   treeSourceError: 'ट्री डेटा लोड नहीं किया जा सका।',
   treeSourceSummary: {

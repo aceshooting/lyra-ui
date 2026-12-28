@@ -200,6 +200,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Alih ke atas',
   moveDown: 'Alih ke bawah',
   reorderItemMoved: 'Dialihkan ke kedudukan {index} daripada {total}',
+  signaturePadDrawingLimit: 'Had lukisan dicapai.',
   treeLimit: 'Hanya {count} item pertama dipaparkan.',
   treeSourceError: 'Data pepohon tidak dapat dimuatkan.',
   treeSourceSummary: {

@@ -107,7 +107,7 @@ describe('disabled parts', () => {
           }
           if (name.startsWith('accent')) {
             const background = getComputedStyle(element).backgroundColor;
-            if (!/, 0\)$/u.test(background)) expect(background, partName(element)).to.equal(getComputedStyle(canvas).backgroundColor);
+            if (!background.endsWith(', 0)')) expect(background, partName(element)).to.equal(getComputedStyle(canvas).backgroundColor);
           }
         }
       } finally {

@@ -200,6 +200,7 @@ const strings: LyraLocaleStrings = {
   moveUp: '上へ移動',
   moveDown: '下へ移動',
   reorderItemMoved: '{total} 件中 {index} 番目へ移動しました',
+  signaturePadDrawingLimit: '描画の上限に達しました。',
   treeLimit: '最初の {count} 項目のみが表示されます。',
   treeSourceError: 'ツリーデータを読み込めませんでした。',
   treeSourceSummary: {

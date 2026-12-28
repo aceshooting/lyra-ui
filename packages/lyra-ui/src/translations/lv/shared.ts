@@ -216,6 +216,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Pārvietot augšup',
   moveDown: 'Pārvietot lejup',
   reorderItemMoved: 'Pārvietots uz pozīciju {index} no {total}',
+  signaturePadDrawingLimit: 'Sasniegts zīmēšanas ierobežojums.',
   treeLimit: 'Tiek rādīti tikai pirmie {count} vienumi.',
   treeSourceError: 'Neizdevās ielādēt koka datus.',
   treeSourceSummary: {

@@ -240,6 +240,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'تحريك لأعلى',
   moveDown: 'تحريك لأسفل',
   reorderItemMoved: 'تم النقل إلى الموضع {index} من {total}',
+  signaturePadDrawingLimit: 'تم بلوغ حد الرسم.',
   treeLimit: 'يتم عرض العناصر الـ {count} الأولى فقط.',
   treeSourceError: 'تعذّر تحميل بيانات الشجرة.',
   treeSourceSummary: {

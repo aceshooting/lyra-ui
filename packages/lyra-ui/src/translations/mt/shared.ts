@@ -232,6 +232,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Ċaqlaq ’il fuq',
   moveDown: 'Ċaqlaq ’l isfel',
   reorderItemMoved: 'Imċaqlaq għall-pożizzjoni {index} minn {total}',
+  signaturePadDrawingLimit: 'Intlaħaq il-limitu tat-tpinġija.',
   treeLimit: 'Qed jintwerew biss l-ewwel {count} elementi.',
   treeSourceError: 'Ma tistax tiġi mgħobbija d-data tas-siġra.',
   treeSourceSummary: {

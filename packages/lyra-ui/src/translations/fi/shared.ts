@@ -208,6 +208,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Siirrä ylös',
   moveDown: 'Siirrä alas',
   reorderItemMoved: 'Siirretty kohtaan {index}/{total}',
+  signaturePadDrawingLimit: 'Piirtoraja saavutettu.',
   treeLimit: 'Vain ensimmäiset {count} kohdetta näytetään.',
   treeSourceError: 'Puun tietojen lataaminen epäonnistui.',
   treeSourceSummary: {

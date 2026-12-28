@@ -2721,7 +2721,7 @@
       "profile": "supported"
     },
     "dashboard-prompt.d.ts#LyraGenDashboardAgentPromptOptions": {
-      "hash": "46db3ab531e3bcb02cf7d09abade08838181507a38ece4ea5af24c709cf857cb",
+      "hash": "2cd4249ffee04a53d2a70ba88aaf2a958d6a898abfafc06ed051837a9a855cd2",
       "profile": "supported"
     },
     "dashboard-prompt.d.ts#LyraGenDashboardExample": {
@@ -3781,7 +3781,7 @@
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptOptions": {
-      "hash": "d2abffb487db8096b5be432438b3d928585de9a008bd476d878c2d4b309b90df",
+      "hash": "d0647058c3c732b7602f67b273ef457ec81ff5980d4d65c64b84603db22a8724",
       "profile": "supported"
     },
     "prompts.d.ts#LyraGenPromptOutput": {

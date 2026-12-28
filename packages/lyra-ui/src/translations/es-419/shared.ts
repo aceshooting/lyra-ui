@@ -15,6 +15,7 @@ const strings: LyraLocaleStrings = {
   treeNodeMoved: '{label} se movió a la posición {index} de {total}',
   gitStatusAdded: 'Agregado',
   reorderItemMoved: 'Se movió a la posición {index} de {total}',
+  signaturePadDrawingLimit: 'Se alcanzó el límite de dibujo.',
 };
 
 registerLyraLocaleDelta('es-419', 'es', strings, { dir: 'ltr' });

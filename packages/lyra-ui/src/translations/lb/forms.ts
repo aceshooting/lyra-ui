@@ -175,7 +175,6 @@ const strings: LyraLocaleStrings = {
   },
   signaturePadPenDown: 'Stëft erof',
   signaturePadPenUp: 'Stëft erop',
-  signaturePadDrawingLimit: 'Zeechelimitt erreecht.',
   catalogPickerSearchLoadFailed: 'D’Sichfeld konnt net geluede ginn.',
   localePickerInputLimit: 'Just déi éischt 512 Sproochentréeë sinn disponibel.',
   emojiPickerInputLimit: 'E puer Emoji-Donnéeë goufen ewechgelooss, well eng Agabelimitt erreecht gouf.',

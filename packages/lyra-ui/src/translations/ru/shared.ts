@@ -224,6 +224,7 @@ const strings: LyraLocaleStrings = {
   moveUp: 'Переместить вверх',
   moveDown: 'Переместить вниз',
   reorderItemMoved: 'Перемещено на позицию {index} из {total}',
+  signaturePadDrawingLimit: 'Достигнуто ограничение на рисование.',
   treeLimit: 'Показаны только первые {count} элементов.',
   treeSourceError: 'Не удалось загрузить данные дерева.',
   treeSourceSummary: {

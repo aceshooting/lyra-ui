@@ -422,8 +422,9 @@ rather than an approximation of them:
 - A keydown `defaultPrevented` during propagation stays vetoed, including by a bubbling listener on
   the host or an ancestor. Submission runs after those listeners have handled the keystroke.
 - The **submitter is resolved, not skipped**: the form's default button is the first submit
-  control in `form.elements`, so its `name`/`value` entry and its
-  `formaction`/`formmethod`/`formnovalidate` overrides all reach the submission. A native button
+  control the form owns, in tree order, so its `name`/`value` entry and its
+  `formaction`/`formmethod`/`formnovalidate` overrides all reach the submission. An `<input type="image">` counts too, also one that names the
+  form in its `form` attribute, although `form.elements` leaves it out. A native button
   goes through `form.requestSubmit(submitter)`; an `<lr-button type="submit">` is a form-associated
   custom element, which `requestSubmit()` rejects with a `TypeError`, so it is activated through its
   own `click()` — the same path a real click takes.

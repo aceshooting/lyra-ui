@@ -172,6 +172,7 @@ export const LYRA_DEFAULT_showMore: LyraMessage = 'Show more';
 export const LYRA_DEFAULT_showMoreCollapsed: LyraMessage = '+{count}';
 export const LYRA_DEFAULT_showMoreCount: LyraMessage = 'Show {count} more';
 export const LYRA_DEFAULT_showMoreOverflowLabel: LyraMessage = '{visible} Show {count} more';
+export const LYRA_DEFAULT_signaturePadDrawingLimit: LyraMessage = 'Drawing limit reached.';
 export const LYRA_DEFAULT_sourceListDefaultLabel: LyraMessage = 'Sources';
 export const LYRA_DEFAULT_sourceSearchUnavailable: LyraMessage = 'Search is unavailable for this data source.';
 export const LYRA_DEFAULT_sourceSelectionFailed: LyraMessage = 'Selected items could not be loaded.';
