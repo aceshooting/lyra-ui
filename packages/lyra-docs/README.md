@@ -314,14 +314,14 @@ The component exposes `snapshot()`, `open(input, options)`, `openUrl(url, option
 `selectFragmentBlock(id, options)`, `previewEdits(steps, options)`, `applyEdits(steps, options)`,
 `find(query, options)`,
 `selectMatch(id, options)`, `replaceMatch(id, text, options)`, `save(options)`, `exportBytes(options)`,
-`acknowledgeSaved(receipt)`, `openCommands()`, and `focusEditor()`. The editing and search
-methods use the same action, result, revision, and bounds contract described
-in the session API below. `open()` accepts a `Uint8Array` or `File`;
-`newDocument()` opens a blank document. Methods return a `DocxResult`, and `open()`, `openUrl()`,
-`newDocument()`, `execute()`, `insertImage()`, `replaceImage()`, `save()` and `exportBytes()` a promise
-of one. The `can…()` methods return availability, `snapshot()` the snapshot or `null`,
-`previewEdits()` a `DocxEditPreviewResult` and `applyEdits()` a `Promise<DocxBatchResult>`; see
-[Fragments and edit batches](#fragments-and-edit-batches).
+`acknowledgeSaved(receipt)`, `openCommands()`, and `focusEditor()`. Editing and search follow the
+session API below. `open()` accepts a `Uint8Array` or `File`. `newDocument()` opens a blank document.
+
+`open()`, `openUrl()`, `newDocument()`, `execute()`, `insertImage()`, `replaceImage()`, `save()` and
+`exportBytes()` return promises of a `DocxResult`. The `can…()` methods return availability.
+`snapshot()` returns the snapshot or `null`. `openCommands()` returns `void`. For [edit batches](#fragments-and-edit-batches),
+`previewEdits()` returns a `DocxEditPreviewResult` and `applyEdits()` a `Promise<DocxBatchResult>`.
+The other methods return a `DocxResult`.
 
 ### Loading from a URL
 

@@ -6,10 +6,12 @@ const meta: Meta = { title: 'Layout/Section Nav', component: 'lr-section-nav', t
 export default meta;
 
 export const ReadingSections: StoryObj = {
-  render: () => html`<article id="reading-sections" style="block-size:20rem;overflow:auto;scroll-padding-block-start:var(--lr-size-4rem, 4rem)">
+  render: () => html`<article style="display:grid;grid-template-rows:auto minmax(0,1fr);block-size:20rem">
     <lr-section-nav for="reading-sections" label="Report sections"></lr-section-nav>
-    <section id="summary" style="min-block-size:18rem"><h2>Summary</h2><p>Quarterly report highlights.</p></section>
-    <details id="methods"><summary>Methods</summary><p>Sources and definitions.</p></details>
-    <section id="results" style="min-block-size:18rem"><h2>Results</h2><p>Quarterly comparisons.</p></section>
+    <div id="reading-sections" style="overflow:auto;padding:var(--lr-space-xs, 0.25rem);scroll-padding-block-start:var(--lr-space-xs, 0.25rem)">
+      <section id="summary" style="min-block-size:18rem"><h2>Summary</h2><p>Quarterly report highlights.</p></section>
+      <details id="methods"><summary>Methods</summary><p>Sources and definitions.</p></details>
+      <section id="results" style="min-block-size:18rem"><h2>Results</h2><p>Quarterly comparisons.</p></section>
+    </div>
   </article>`,
 };

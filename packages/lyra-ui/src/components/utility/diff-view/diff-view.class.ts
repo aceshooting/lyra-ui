@@ -83,9 +83,8 @@ type CopyStatus = 'rest' | 'success' | 'error';
  *  the shiki-tokenize call sites so their line counts stay in lockstep. */
 const splitLines = (text: string, limit?: number): string[] => (text === '' ? [] : splitTextLines(text, limit));
 
-// Line count alone does not bound Hirschberg's O(k*l) work over the lines between the common head
-// and tail, or the strings handed to the highlighter. These ceilings apply even when maxLines is
-// explicitly relaxed.
+// Even when maxLines is relaxed, cap the rendered output, input size and work budget for
+// the Myers diff separately. Highly divergent inputs can exhaust the budget even on short lines.
 const MAX_DIFF_RENDERED_LINES = 10_000;
 const MAX_DIFF_CHARACTERS = 1_000_000;
 const MAX_DIFF_COMPARISONS = 4_000_000;

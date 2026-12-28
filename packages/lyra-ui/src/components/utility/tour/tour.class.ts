@@ -126,7 +126,7 @@ export interface LyraTourStep {
   readonly stepId: string;
   /** The element this step spotlights and anchors its popover to. */
   readonly target: LyraTourTarget;
-  /** Visible step heading -- becomes the popover panel's accessible name via `aria-labelledby`.
+  /** Visible step heading -- normally names the step's dialog via `aria-labelledby`.
    *  Plain text; not localized by this component (caller-supplied data, per the library's i18n
    *  exception for app content). A blank/whitespace heading is tolerated defensively and falls
    *  back to the localized step-progress text for the dialog name. */
@@ -312,15 +312,16 @@ function snapshotTourSteps(value: unknown): readonly Readonly<LyraTourStep>[] {
  * the live target underneath. The panel also becomes nonmodal and an explicit Tab route connects
  * its controls with the live target.
  *
- * For default modal steps opened outside an existing native dialog, the modal surface uses an internal
- * native dialog so pointer, keyboard, and focus interaction remain available without moving
- * the host. Escape and close requests retain their normal cancelable lifecycle.
- * Interactive-target steps remain nonmodal; place those tours and their targets inside the active
- * native dialog. An outside tour host remains platform-inert in these steps, including Next/Skip.
- * **Focus management.** Default steps exclusively own interaction: the shared overlay manager
- * marks outside content inert, traps Tab, and the panel reports `aria-modal="true"`.
- * `interactiveTarget` steps instead use a nonmodal overlay, report `aria-modal="false"`, and
- * treat the panel plus the external target's live composed focusables as one bounded Tab scope.
+ * **Focus management.** Default steps mark outside content inert and trap Tab in the panel.
+ * The popover normally owns `role="dialog"`, `aria-modal="true"`, the accessible name and the
+ * description. If a native modal is already open and the host is outside it, an internal native
+ * `<dialog>` wraps the popover and owns these semantics instead. This keeps the controls
+ * interactive without moving the host. Escape and close requests retain their normal cancelable lifecycle.
+ *
+ * On `interactiveTarget` steps the popover owns `role="dialog"` and `aria-modal="false"`.
+ * The panel and the target's live composed focusables share one bounded Tab scope. If a native
+ * modal is open, place the tour and its targets inside it. The browser makes an outside tour
+ * host inert in these steps, including Next and Skip.
  *
  * Each step transition mounts a genuinely new popover DOM node (keyed on occurrence index plus
  * the step's `stepId`) so duplicate business ids cannot collapse distinct occurrences and focus
@@ -373,14 +374,15 @@ function snapshotTourSteps(value: unknown): readonly Readonly<LyraTourStep>[] {
  *   `aria-hidden="true"`.
  * @csspart spotlight - The decorative highlight ring drawn around the current target's (padded)
  *   rect. `pointer-events: none`, `aria-hidden="true"`.
- * @csspart popover - The step panel itself. `role="dialog"`. It owns the surface, border and size.
+ * @csspart popover - The step panel owns the surface, border and size. It has `role="dialog"`
+ *   unless an internal native dialog wraps it.
  * @csspart popover-content - The scrolling box inside `popover` that owns the padding, the gap between
  *   the heading, body, progress and footer, and the overflow.
  * @csspart heading - The step's visible heading text element -- the `aria-labelledby` target.
  * @csspart body - Wrapper around the step's content (slotted or `step.content`).
  * @csspart progress - Wrapper around the built-in step-progress indicator (dots + text).
  * @csspart progress-dot - An individual decorative dot within `progress`. `aria-hidden="true"`.
- * @csspart progress-text - The visible "Step X of Y" text -- one of the popover's
+ * @csspart progress-text - The visible "Step X of Y" text -- one of the dialog's
  *   `aria-describedby` targets.
  * @csspart footer - Wrapper around the Previous/Skip/Next-or-Done control row.
  * @csspart skip-button - The Skip control.
@@ -580,12 +582,12 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
 
-  /** Host-level `aria-label` override for every step popover's accessible name -- wins over each
+  /** Host-level `aria-label` override for every step dialog's accessible name -- wins over each
    *  step's own `heading`, matching `lr-dialog`'s `accessibleLabel` pattern. Most consumers
    *  won't need this since each step already has a meaningful name via `heading`; setting it
-   *  makes the *same* string name every step's panel. Set as a plain `aria-label` attribute on
+   *  makes the *same* string name every step's dialog. Set as a plain `aria-label` attribute on
    *  `<lr-tour>` itself, not a public JS property. An explicitly empty `aria-label=""` suppresses
-   *  the panel's accessible name outright rather than falling back to the heading or step count --
+   *  the dialog's accessible name outright rather than falling back to the heading or step count --
    *  again as `lr-dialog` does. */
   @property({ attribute: 'aria-label' }) private accessibleLabel: string | null = null;
 

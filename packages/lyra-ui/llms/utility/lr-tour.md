@@ -41,7 +41,7 @@ When the tour ends, focus returns to the element that held it when the tour star
   traps the host or its target is itself in the top layer, so overlays the live target opens stay
   above the tour; with it set, such an overlay needs its own `top-layer`. Applies live while open;
   without Popover API support the tour keeps its ordinary `z-index`.
-- `aria-label` (a plain host attribute, not a public JS property) — names **every** step's popover,
+- `aria-label` (a plain host attribute, not a public JS property) — names **every** step's dialog,
   overriding each step's own `heading` as the `aria-labelledby` source
 
 **Exported types:** `LyraTourStep { stepId: string; target: LyraTourTarget; heading: string; content?: string;
@@ -51,7 +51,7 @@ placement?: Placement; spotlightPadding?: number; interactiveTarget?: boolean; h
 step becomes active and is kept as one connected snapshot for that activation, then resolves again
 on a later activation/reconnect. Invalid selectors, throwing resolvers, non-`HTMLElement` results,
 and detached elements use the normal missing-target path instead of throwing. `heading` normally
-becomes the panel's accessible name; a defensive blank/whitespace heading uses the localized
+becomes the dialog's accessible name. A blank or whitespace-only heading uses the localized
 "Step X of Y" string instead, including when progress is visually hidden or the target is missing.
 `content` renders as plain text (no HTML/markdown parsing).
 Assigning `steps` clone-normalizes at most 256 own-data plain records into an immutable snapshot;
@@ -89,11 +89,9 @@ step: a consumer needing different rich content per step swaps the slotted child
 
 **CSS parts:** `backdrop` (the full-viewport `<svg>` scrim with the cutout, `aria-hidden`),
 `spotlight` (the decorative ring around the padded target rect, `pointer-events: none`),
-`popover` (the step panel; on an `interactiveTarget` step it is the `role="dialog"` with
-`aria-modal="false"`, on a default step the native modal `<dialog>` around it has the role and name;
-`data-unanchored` when the target didn't resolve), `popover-content` (the scrolling box inside it that
-owns the padding, gap and overflow; set those here, not on `popover`), `heading` (the
-`aria-labelledby` target), `body` (slot or `step.content`),
+`popover` (the step panel, with `data-unanchored` when the target didn't resolve),
+`popover-content` (the inner scrolling box where you set padding, gap and overflow),
+`heading` (the `aria-labelledby` target), `body` (slot or `step.content`),
 `progress` (wrapper), `progress-text` (the "Step X of Y" text — an `aria-describedby` target),
 `progress-dot` (one decorative dot per step, `data-current` on the active one, `aria-hidden`),
 `footer` (the control row), `previous-button`, `skip-button`, `next-button` (the Next control's
@@ -128,7 +126,18 @@ When an ancestor of `<lr-tour>` contains fixed descendants (a `transform`, `filt
 and so on), the tour promotes itself to the browser top layer while open, so the scrim, spotlight
 ring and click-through keyhole stay in viewport coordinates.
 
-Default modal steps opened outside an existing native `dialog.showModal()` use an internal native modal surface, keeping their controls interactive without moving the tour host. `interactiveTarget` steps remain nonmodal and release that native surface when selected. Mount any tour with interactive-target steps inside the active native dialog, with its targets in that same modal subtree. A tour host outside that dialog becomes platform-inert during an interactive-target step: the target can be used, but the tour’s Next/Skip controls cannot. Top-layer painting does not remove this native nonmodal restriction.
+**Dialog semantics**
+
+On a default step the `popover` part normally owns `role="dialog"`,
+`aria-modal="true"`, the accessible name and the description. If a native modal dialog is already
+open and the tour host is outside it, the tour wraps the panel in an internal native `<dialog>`.
+That wrapper owns the dialog semantics instead, keeping the controls interactive without moving
+the host.
+
+An `interactiveTarget` step releases any native wrapper. The `popover` part owns `role="dialog"`
+and `aria-modal="false"`. If a native modal is open, mount the tour and its interactive targets
+inside that modal. The browser makes an outside tour host inert during these steps, so the
+Next and Skip controls are unavailable even if the tour paints in the top layer.
 
 **Known gotchas:**
 

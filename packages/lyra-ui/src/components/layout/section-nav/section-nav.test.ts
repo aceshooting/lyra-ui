@@ -5,6 +5,26 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-section-nav.js';
 import type { LyraSectionNav } from '../../lr-section-nav.js';
+import { ReadingSections } from './section-nav.stories.js';
+
+it('keeps the focused Summary below the wrapped navigation in ReadingSections', async () => {
+  const page = await fixture<HTMLElement>(html`<div data-lr-motion="reduce" style="inline-size:8rem">
+    ${ReadingSections.render!({}, {} as never)}
+  </div>`);
+  const nav = page.querySelector('lr-section-nav')!;
+  await nav.updateComplete;
+  const links = nav.shadowRoot!.querySelectorAll('a');
+  expect(links.length).to.equal(3);
+  expect(links[2]!.getBoundingClientRect().top).to.be.greaterThan(links[0]!.getBoundingClientRect().bottom);
+  const scroller = page.querySelector('#reading-sections')!;
+  links[2]!.click();
+  expect(scroller.scrollTop).to.be.greaterThan(0);
+  links[0]!.click();
+  const summary = page.querySelector('#summary')!;
+  expect(document.activeElement === summary).to.equal(true);
+  expect(summary.getBoundingClientRect().top).to.be.greaterThan(nav.getBoundingClientRect().bottom);
+  expect(summary.querySelector('h2')!.getBoundingClientRect().bottom).to.be.lessThan(scroller.getBoundingClientRect().bottom);
+});
 
 it('builds accessible native links from a live section container in RTL', async () => {
   const page = await fixture<HTMLElement>(html`<main id="topics"><lr-section-nav for="topics" dir="rtl"
