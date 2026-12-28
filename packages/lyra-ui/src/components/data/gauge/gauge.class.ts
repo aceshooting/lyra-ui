@@ -85,7 +85,7 @@ const RAISED_LABEL_Y = 59;
 // indistinguishable on the track and unbounded in the announcement, so they are dropped entirely
 // rather than half-drawn; the fill color still follows every inspected entry.
 const MAX_THRESHOLD_TICKS = 100;
-type GaugeAriaText = 'aria-valuetext' | 'aria-description';
+type GaugeAriaText = 'role' | 'aria-label' | 'aria-valuetext' | 'aria-description';
 /** A measured caption; `rest` is a label's second line. */
 type CaptionFit = { source: string; shape: GaugeShape; display: string; compact: boolean; rest?: string };
 
@@ -272,7 +272,6 @@ export class LyraGauge extends LyraElement {
   #authorValueText: string | null = null;
   #authorDescription: string | null = null;
   #syncingAriaText = false;
-  #serverRendered = false;
   #visibleThresholds = NO_THRESHOLDS;
   #visibleTarget?: number;
   #marksText = '';
@@ -305,7 +304,6 @@ export class LyraGauge extends LyraElement {
   #observedCaptions: SVGTextElement[] = [];
 
   override connectedCallback(): void {
-    this.#serverRendered ||= !this.hasUpdated && this.shadowRoot !== null;
     super.connectedCallback();
     if (this.hasUpdated) this.requestUpdate();
   }
@@ -552,10 +550,6 @@ export class LyraGauge extends LyraElement {
       return;
     }
     if (name !== 'role' || this.#syncingGeneratedRole) return;
-    // Upgrade can deliver the server role before connection. A client root created by
-    // connectedCallback, however, says nothing about who wrote the role.
-    if (!this.hasUpdated && this.hydratingServerShadow !== false && this.shadowRoot &&
-        (value === 'meter' || value === 'img')) return;
     this.#authorRole = value;
     this.requestUpdate();
   }
@@ -712,10 +706,14 @@ export class LyraGauge extends LyraElement {
     this.#uncertaintyText = this.uncertain ? this.localize('gaugeUncertain') : '';
     const finiteTrio =
       Number.isFinite(this.value) && Number.isFinite(lo) && Number.isFinite(hi) && lo !== hi;
+    if (!this.hasUpdated) {
+      this.#authorRole = this.#readAuthoredAriaText('role');
+      this.#explicitAriaLabel = this.#readAuthoredAriaText('aria-label');
+    }
     if (this.#authorRole === null) {
       this.#syncingGeneratedRole = true;
       try {
-        this.setAttribute('role', finiteTrio ? 'meter' : 'img');
+        this.#writeAriaText('role', finiteTrio ? 'meter' : 'img', null);
       } finally {
         this.#syncingGeneratedRole = false;
       }
@@ -739,13 +737,6 @@ export class LyraGauge extends LyraElement {
           })
         : defaultName;
     const generatedName = finiteTrio ? defaultName : fallbackValueLabel;
-    if (!this.hasUpdated && (isServer || this.#serverRendered)) {
-      const currentAriaLabel = this.getAttribute('aria-label');
-      // On hydration a name matching the server default remains component-owned.
-      this.#explicitAriaLabel = this.#serverRendered && currentAriaLabel === generatedName
-        ? null
-        : currentAriaLabel;
-    }
     // Truthiness, not the presence test (`hostAriaLabel()`) the rest of the library uses to keep an
     // explicit `aria-label=""` meaning "no accessible name" -- and deliberately so. Everywhere else
     // the authored label is copied onto a node INSIDE the shadow root, so honouring an empty one
@@ -759,7 +750,7 @@ export class LyraGauge extends LyraElement {
     const nextAriaLabel = normalizeLabel(this.#explicitAriaLabel) ?? generatedName;
     this.#syncingGeneratedLabel = true;
     try {
-      this.setAttribute('aria-label', nextAriaLabel);
+      this.#writeAriaText('aria-label', nextAriaLabel, this.#explicitAriaLabel);
     } finally {
       this.#syncingGeneratedLabel = false;
     }

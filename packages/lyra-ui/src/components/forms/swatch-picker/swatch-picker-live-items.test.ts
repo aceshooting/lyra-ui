@@ -21,6 +21,38 @@ for (const type of ['click', 'keydown']) {
   });
 }
 
+it('forwards host focus and clicks to a replacement palette without reviving stale actions', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><button>Outside</button>
+    <lr-swatch-picker .items=${[green]} aria-label="Palette"></lr-swatch-picker></div>`);
+  const el = wrapper.querySelector('lr-swatch-picker')!;
+  const outside = wrapper.querySelector('button')!;
+  await focusByKeyboard(outside);
+  const activations: string[] = [];
+  el.addEventListener('lr-activate', event => activations.push(event.detail.value));
+  el.items = [{ value: 'blue', color: 'blue', label: 'Blue' }];
+  el.focus({ preventScroll: true });
+  el.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-value')).to.equal('blue');
+  expect(el.value).to.equal('blue');
+  expect(activations).to.deep.equal(['blue']);
+
+  el.items = [green];
+  el.focus();
+  outside.focus();
+  await el.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+  for (const cancel of ['disable', 'remove']) {
+    el.items = [{ ...green, label: cancel }];
+    el.click();
+    if (cancel === 'disable') el.disabled = true;
+    else { el.remove(); wrapper.append(el); }
+    await el.updateComplete;
+    el.disabled = false;
+  }
+  expect(activations).to.deep.equal(['blue']);
+});
+
 it('activates the rendered occurrence when duplicate values reorder before rendering', async () => {
   const lime = { ...green, color: 'lime', label: 'Lime' };
   const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker .items=${[green, lime]} aria-label="Palette"></lr-swatch-picker>`);

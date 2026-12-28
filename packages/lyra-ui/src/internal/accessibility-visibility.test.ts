@@ -499,11 +499,32 @@ describe('composedAccessibilityText / composedAccessibilityTextResult', () => {
       ['<span id="ref">A<i hidden>B</i><i aria-hidden="true">C</i><i style="visibility: hidden">D</i></span>', 'A'],
       ['<span id="ref" hidden>A<i hidden>B</i></span>', 'AB'],
       ['<span hidden><span id="ref">A<i hidden>B</i></span></span>', 'AB'],
+      ['<span aria-hidden="true"><span id="ref">A<i hidden>B</i></span></span>', 'AB'],
+      ['<span inert><span id="ref">A<i hidden>B</i></span></span>', 'AB'],
+      ['<span hidden><span id="ref" style="display: contents">A<i hidden>B</i></span></span>', 'AB'],
       ['<span style="visibility: hidden"><span id="ref">A<i hidden>B</i></span></span>', 'AB'],
     ]) {
       container.innerHTML = `<b aria-labelledby="ref">own</b>${target}`;
-      const text = composedAccessibilityText(container.querySelector('b')!);
-      expect(text.replace(/\s+/g, ''), target).to.equal(expected);
+      for (const requireRendered of [true, false]) {
+        const text = composedAccessibilityText(container.querySelector('b')!, { requireRendered });
+        expect(text.replace(/\s+/g, ''), target).to.equal(expected);
+      }
+    }
+  });
+
+  it('limits the closed popup exception to labels inside the row', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <div hidden><span id="outside">Outer<i hidden>detail</i></span></div>
+      <div part="popup" hidden><div>
+        <b aria-labelledby="inside outside">fallback</b><span id="inside">Inner<i hidden>detail</i></span>
+      </div></div>
+    </div>`);
+    const row = root.querySelector('b')!;
+    const popup = root.querySelector<HTMLElement>('[part="popup"]')!;
+    const options = { ancestorBoundary: row.parentElement, ignoreInheritedVisibility: true };
+    for (const hidden of [true, false]) {
+      popup.hidden = hidden;
+      expect(composedAccessibilityText(row, options).replace(/\s+/g, '')).to.equal('InnerOuterdetail');
     }
   });
 

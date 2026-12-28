@@ -128,3 +128,35 @@ for (const [method, collapsed, shown] of [['collapseAll', false, 1], ['expandAll
     expect(cards(chart)).to.equal(shown);
   });
 }
+
+for (const [method, depth, shown] of [['collapseAll', 1, 1], ['expandAll', 0, 2]] as const) {
+  it(`keeps ${method}() called right after a change to the default depth`, async () => {
+    const chart = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team"
+      .nodes=${[{ id: 'a', name: 'Ada' }, { id: 'b', parentId: 'a', name: 'Bob' }]}></lr-org-chart>`);
+    chart.defaultExpandedDepth = depth;
+    chart[method]();
+    await chart.updateComplete;
+    expect(cards(chart)).to.equal(shown);
+  });
+}
+
+it('opens the path to a new person before the first render of their branches', async () => {
+  const chart = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team"></lr-org-chart>`);
+  chart.nodes = [
+    { id: 'a', name: 'Ada', collapsed: true },
+    { id: 'b', name: 'Bob', parentId: 'a', collapsed: true },
+    { id: 'c', name: 'Cid', parentId: 'b' },
+  ];
+  expect(chart.expandTo('c')).to.equal(true);
+  await chart.updateComplete;
+  expect(cards(chart)).to.equal(3);
+});
+
+it('keeps focus on a visible person when the default depth just changed', async () => {
+  const chart = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team"
+    .nodes=${[{ id: 'a', name: 'Ada' }, { id: 'b', parentId: 'a', name: 'Bob' }]}></lr-org-chart>`);
+  chart.defaultExpandedDepth = 0;
+  expect(chart.focusNode('b')).to.equal(true);
+  await chart.updateComplete;
+  expect(chart.shadowRoot!.activeElement?.getAttribute('data-node-id')).to.equal('b');
+});

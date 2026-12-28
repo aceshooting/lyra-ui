@@ -614,11 +614,13 @@ export class LyraInput extends LyraInputShared {
       if (!/^[0-9]$/.test(key)) return;
       // `setRangeText()` bypasses native `maxlength`, which only limits typing; apply it here.
       const max = normalizeLengthLimit(this.maxlength);
-      if (max !== undefined) {
+      if (this.mask || max !== undefined) {
         const length = this.#hasFormattingHook
           ? this.valueFromNativeText(text.slice(0, start) + key + text.slice(end)).length
           : text.length - (end - start) + 1;
-        if (length > max) return;
+        if (max !== undefined && length > max) return;
+        // A mask truncates excess digits. Insertion must fill a slot without pushing another digit out.
+        if (this.mask && length <= this.valueFromNativeText(text.slice(0, start) + text.slice(end)).length) return;
       }
       replacement = key;
     }

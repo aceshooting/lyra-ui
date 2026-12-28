@@ -413,6 +413,8 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     if (this.disabled || !this.open || !current || current.id !== request.id || this.normalizedStatus(current.status) !== 'pending' ||
         current.toolName !== request.toolName || (current !== request && !sameApprovalArgs(current.args, request.args))) {
       event.preventDefault();
+      // A guarded null write tells the dialog no host decision started. Preserve any existing pending action.
+      (event.currentTarget as LyraToolApprovalDialog).pendingAction ??= null;
       return;
     }
     this.decisionDispatching = true;

@@ -256,13 +256,14 @@ export class DateInputTypedEntry {
     const previousValue = this.host.value;
     this.typedDraft = null;
     this.hooks.replaceValue(picker.value);
-    this.previousCalendarValue = previousValue;
     // Mirror the preset or its removal before listeners read appliedPreset on the host.
     this.hooks.setAppliedPreset(picker.appliedPreset);
     this.inputRelayedSinceCommit = false;
     const value = this.host.value;
     relayNativeEvent(this.host, event);
     this.hooks.emitInput({ value, previousValue });
+    // Listener writes replace the field, but the paired change still reports the original pick.
+    this.previousCalendarValue = previousValue;
   };
 
   onPickerChange = (event: Event): void => {
@@ -270,12 +271,6 @@ export class DateInputTypedEntry {
     if (this.hooks.isDisabled() || this.host.readonly) return;
     const picker = event.target as LyraDatePicker;
     const previousValue = this.previousCalendarValue ?? this.host.value;
-    // The picker sends `input` first; a listener that wrote another value then has cleared this record.
-    if (this.previousCalendarValue !== undefined) {
-      this.typedDraft = null;
-      this.hooks.replaceValue(picker.value);
-      this.hooks.setAppliedPreset(picker.appliedPreset);
-    }
     this.previousCalendarValue = undefined;
     const { value } = picker;
     relayNativeEvent(this.host, event);

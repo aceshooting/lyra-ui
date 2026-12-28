@@ -322,6 +322,7 @@ export class LyraToolParamForm extends FormAssociated(
   private lastValueInput: unknown = this._formValue;
   private valueInputInvalid = false;
   private valueInputTruncated = false;
+  private addRefused = false;
   private defaultValueSnapshot: ToolParamFormValue = EMPTY_TOOL_PARAM_VALUE;
   private validationLocale = '';
   private validationCatalog = '';
@@ -499,10 +500,6 @@ export class LyraToolParamForm extends FormAssociated(
     return this._resolvedSchema.required ?? Object.freeze([]);
   }
 
-  private resolveEffectiveValue(): ToolParamFormValue {
-    return resolveEffectiveSchemaValue(this._resolvedSchema, this.value);
-  }
-
   /** Detached, deeply frozen schema snapshot. Bounded to 100 fields per object, 200 cumulative
    * fields, depth 6, and 500 enum choices per field. Oversized assignments or invalid/cyclic local
    * `$ref` pointers remain invalid until replaced; reassign the schema after changing it;
@@ -595,12 +592,13 @@ export class LyraToolParamForm extends FormAssociated(
   }
 
   /** Own writes (edits, reset, restore) leave the caller's last input untouched. */
-  private applyValue(next: ToolParamFormValue, snapshot = snapshotFormValue(next)): void {
+  private applyValue(next: ToolParamFormValue, snapshot = snapshotFormValue(next), effective?: ToolParamFormValue): void {
     const old = this._formValue;
+    this.addRefused = false;
     this._formValue = snapshot.value;
     this.valueInputInvalid = snapshot.invalid;
     this.valueInputTruncated = snapshot.truncated;
-    this.syncFormState();
+    this.syncFormState(effective);
     this.requestUpdate('value', old);
   }
 
@@ -768,6 +766,7 @@ export class LyraToolParamForm extends FormAssociated(
     this.reportValidityGeneration += 1;
     this.arrayFocusGeneration += 1;
     this.setInteracted(false);
+    this.addRefused = false;
     this.touchedFields = new Set();
     this.showFormError = false;
     this.visibleErrorSnapshot = new Map();
@@ -867,7 +866,7 @@ export class LyraToolParamForm extends FormAssociated(
     this.structuredValidity.publish();
   }
 
-  private syncFormState(): void {
+  private syncFormState(prepared?: ToolParamFormValue): void {
     let effective: ToolParamFormValue = Object.freeze({});
     let errors: Record<string, string> = Object.create(null);
     let flags: ValidityStateFlags = {};
@@ -880,7 +879,7 @@ export class LyraToolParamForm extends FormAssociated(
       if (this.valueInputInvalid || this.valueInputTruncated) {
         throw new TypeError('The value could not be retained within the public snapshot boundary.');
       }
-      effective = this.resolveEffectiveValue();
+      effective = prepared ?? resolveEffectiveSchemaValue(this._resolvedSchema, this.value);
       const validation = this.computeValidation(effective);
       errors = validation.errors;
       flags = validation.flags;
@@ -891,6 +890,7 @@ export class LyraToolParamForm extends FormAssociated(
       formValue = null;
     }
 
+    if (this.addRefused && !formError) formError = this.localize('valueMustBeSerializable');
     if (formError) {
       flags.customError = true;
       formValue = null;
@@ -1139,7 +1139,21 @@ export class LyraToolParamForm extends FormAssociated(
     const newIndex = list.length;
     this.setInteracted(true);
     this.markTouched(pathKey);
-    this.applyValue(appendRepeatableArrayItem(this.value, this._effectiveValue, segments, itemProp));
+    // Check both the raw row and the defaults of the whole form before replacing any user input.
+    let snapshot: ReturnType<typeof snapshotFormValue>;
+    let effective: ToolParamFormValue;
+    try {
+      snapshot = snapshotFormValue(appendRepeatableArrayItem(this.value, this._effectiveValue, segments, itemProp));
+      if (snapshot.invalid || snapshot.truncated) throw new RangeError('The added row exceeds the snapshot boundary.');
+      effective = resolveEffectiveSchemaValue(this._resolvedSchema, snapshot.value);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      this.addRefused = true;
+      this.showFormError = true;
+      this.syncFormState(this._effectiveValue);
+      return;
+    }
+    this.applyValue(snapshot.value, snapshot, effective);
     this.pendingNestedValueSync = true;
     const detail = { value: this.effectiveValue };
     emitValueEvents(this, 'input', detail, d => this.emit('lr-input', d));

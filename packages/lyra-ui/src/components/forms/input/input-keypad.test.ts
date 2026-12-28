@@ -47,6 +47,28 @@ for (const mode of ['immediate', 'staged'] as const) {
     expect(el.value).to.equal('1234');
     expect(el.input!.value).to.equal('12-34');
   });
+
+  it(`ignores extra digits on a full ${mode} mask and still permits selection replacement`, async () => {
+    const el = await fixture<LyraInput>(html`<lr-input keypad keypad-commit=${mode} mask="99-99" maxlength="4" value="1234"></lr-input>`);
+    const events: string[] = [];
+    for (const name of ['input', 'lr-input', 'lr-change-request', 'change', 'lr-change']) el.addEventListener(name, () => events.push(name));
+    for (const caret of [5, 0]) {
+      el.setSelectionRange(caret, caret);
+      key(el, '5').click();
+      await el.updateComplete;
+      expect(el.value).to.equal('1234');
+      expect(events).to.deep.equal([]);
+      if (mode === 'staged') {
+        expect(el.shadowRoot!.querySelector('[part="keypad-output"]')!.textContent).to.equal('12-34');
+        expect(key(el, 'Apply').disabled).to.equal(true);
+      }
+    }
+    el.setSelectionRange(0, 1);
+    key(el, '5').click();
+    await el.updateComplete;
+    if (mode === 'staged') key(el, 'Apply').click();
+    expect(el.value).to.equal('5234');
+  });
 }
 
 it('keeps staged taps inside nested closed roots and discards a draft on an outside press', async () => {

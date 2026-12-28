@@ -264,8 +264,7 @@ export const styles = css`
     user-select: none;
   }
   /* A highlighted line, from highlight-lines or a line-range entry in highlights -- stamped
-     identically by codeBlockLineTransformer (shiki) and renderPlainCode() (plain). See the
-     dark-mode block below for why it needs its own !important there.
+     identically by codeBlockLineTransformer (shiki) and renderPlainCode() (plain).
      --lr-code-block-highlighted-line-bg is a var() fallback, not a :host declaration, for the
      reason given at --lr-code-block-active-line-outline-color below; unset it resolves to
      --lr-color-warning-quiet. */
@@ -344,6 +343,10 @@ export const styles = css`
   [part='body'][data-dark-theme='true'] [part='pre'].shiki,
   [part='body'][data-dark-theme='true'] [part='pre'] span[style*='--shiki-dark'] {
     color: var(--shiki-dark, inherit) !important;
+  }
+  /* Tokens inherit the pre's dark background variable. Paint only backgrounds Shiki set locally. */
+  [part='body'][data-dark-theme='true'] [part='pre'].shiki,
+  [part='body'][data-dark-theme='true'] [part='pre'] span[style*='--shiki-dark-bg'] {
     background-color: var(--shiki-dark-bg, transparent) !important;
   }
   /* Syntax color overrides. codeBlockTokenTransformer classifies each highlighted token into one

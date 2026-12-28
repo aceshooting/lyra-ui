@@ -333,6 +333,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     localize: this.localize.bind(this),
     config: () => this.effectiveConfig(),
     width: () => this.samplingWidth,
+    streamBuffer: () => this.lifecycle.streamBuffer,
     hidden: () => this.canonicalHiddenDatasets(),
     slotted: () => this.slottedConfig,
     stacked: axis => this.axisStacked(axis),

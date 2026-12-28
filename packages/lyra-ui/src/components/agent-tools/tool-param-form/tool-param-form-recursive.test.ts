@@ -387,6 +387,31 @@ describe('lr-tool-param-form at the edges of its value model', () => {
     expect([el.checkValidity(), el.formError, el.effectiveValue['destination']]).to.deep.equal([true, '', 'chosen']);
   });
 
+  it('keeps existing rows and reports an error without emitting edits when a new row exceeds the value limit', async () => {
+    const properties = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`f${i}`, { ...text, default: 'x' }]));
+    const cells = { type: 'array', default: Array.from({ length: 1_000 }, () => ({})), items: { type: 'object', properties } };
+    const rows = { type: 'array', items: { type: 'object', properties: { cells } } };
+    const value = { note: 'keep', rows: [{ cells: [] }] };
+    const el = await mount({ type: 'object', properties: { note: text, rows } }, value);
+    await el.updateComplete;
+    expect(el.checkValidity()).to.equal(true);
+    const events: string[] = [];
+    for (const type of ['lr-input', 'lr-change']) el.addEventListener(type, () => events.push(type));
+    const root = el.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('[data-key="rows"] > [part="array-add"]')!.click();
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(value);
+    expect(el.effectiveValue).to.deep.equal(value);
+    expect(root.querySelectorAll('[part="array-remove"]').length).to.equal(1);
+    expect(events).to.deep.equal([]);
+    expect(el.formError).not.to.equal('');
+    expect(root.querySelector('.form-error')?.textContent).to.equal(el.formError);
+    expect(el.checkValidity()).to.equal(false);
+    root.querySelector<HTMLButtonElement>('[part="array-remove"]')!.click();
+    expect(el.checkValidity()).to.equal(true);
+    expect(el.value).to.deep.equal({ note: 'keep', rows: [] });
+  });
+
   it('keeps a literal dotted name apart from the nested path that reads the same', async () => {
     const el = await mount({
       type: 'object',

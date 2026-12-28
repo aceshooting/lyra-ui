@@ -591,8 +591,9 @@ function isNodeValue(value: unknown): value is Node {
 }
 
 /** How a walk reached a node through an ID reference. A hidden target lends all of its text, its
- *  hidden descendants included; those of a shown target stay out of the name. */
-type Referenced = false | 'shown' | 'hidden';
+ *  hidden descendants included. Only a shown target inside the naming boundary shares the
+ *  boundary's exemption for a closed popup. */
+type Referenced = false | 'external' | 'local' | 'hidden';
 
 type TextWork =
   | { kind: 'text'; value: string }
@@ -724,6 +725,7 @@ function appendBoundedText(context: AccessibilityTextContext, value: string): vo
 interface ComposedAncestorState {
   available: boolean;
   inheritedTextVisible: boolean;
+  reachedBoundary?: boolean;
 }
 
 function composedParentOfNode(node: Node): Element | null {
@@ -768,7 +770,7 @@ function composedAncestorState(
     if (excluded || isClosedDetailsBranchBounded(ancestor, branch, () => consumeNodeWork(context))) {
       return { available: false, inheritedTextVisible };
     }
-    if (ancestor === context.ancestorBoundary) return { available: true, inheritedTextVisible };
+    if (ancestor === context.ancestorBoundary) return { available: true, inheritedTextVisible, reachedBoundary: true };
     depth += 1;
     if (depth > context.maxDepth) {
       context.reasons.add('ancestors');
@@ -1039,6 +1041,7 @@ function isRenderedAccessibilityBranch(
   context: AccessibilityTextContext,
   element: Element,
   display: string | undefined,
+  referenced: Referenced,
 ): boolean {
   const imageMapImage = cachedImageMapImage(context, element);
   if (imageMapImage) {
@@ -1046,6 +1049,7 @@ function isRenderedAccessibilityBranch(
       context,
       imageMapImage,
       cachedElementState(context, imageMapImage).display,
+      referenced,
     );
   }
   if (!isConnectedOf(element) || display === 'contents') return true;
@@ -1060,16 +1064,22 @@ function isRenderedAccessibilityBranch(
     // `visibility: hidden`). Extend it to a closed popup's `display: none`: a native check that
     // fails only because of the boundary's own external ancestry is not a locally unrendered
     // branch.
-    return context.ignoreInheritedVisibility && isAncestorBoundaryExternallyUnrendered(context);
+    return referenced !== 'external' && context.ignoreInheritedVisibility && isAncestorBoundaryExternallyUnrendered(context);
   } catch {
     return false;
   }
 }
 
 function referenceKind(context: AccessibilityTextContext, target: Element): Referenced {
+  if (cachedSubtreeExcluded(context, target)) return 'hidden';
+  const ancestors = target === context.ancestorBoundary
+    ? { available: true, reachedBoundary: true }
+    : composedAncestorState(context, target);
+  if (!ancestors.available) return 'hidden';
   const state = cachedElementState(context, target);
-  return cachedSubtreeExcluded(context, target) || state.visibilityHidden ||
-    (context.requireRendered && !isRenderedAccessibilityBranch(context, target, state.display)) ? 'hidden' : 'shown';
+  const kind = ancestors.reachedBoundary ? 'local' : 'external';
+  if (state.visibilityHidden && !(kind === 'local' && context.visibilityBaselineHidden)) return 'hidden';
+  return context.requireRendered && !isRenderedAccessibilityBranch(context, target, state.display, kind) ? 'hidden' : kind;
 }
 
 function processAccessibilityTextWork(context: AccessibilityTextContext): void {
@@ -1136,10 +1146,10 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
     if (
       !hiddenTarget &&
       context.requireRendered &&
-      !isRenderedAccessibilityBranch(context, element, state.display)
+      !isRenderedAccessibilityBranch(context, element, state.display, work.referenced)
     ) continue;
     const ownTextVisible =
-      hiddenTarget || !state.visibilityHidden || context.visibilityBaselineHidden;
+      hiddenTarget || !state.visibilityHidden || (work.referenced !== 'external' && context.visibilityBaselineHidden);
 
     const labelledBy = ownTextVisible
       ? labelledByElements(context, element)

@@ -385,6 +385,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     // Hidden picker slots still supply labels. Check visibility only across consumer-owned
     // forwarding slots.
     return composedAccessibilityText(roots, {
+      ancestorBoundary: this,
       requireRendered: false,
       shouldPruneNode: (node) => !this.contains(node) && !this.#isSourceLabelVisible(node),
       skipRootAncestorValidation: true,

@@ -124,6 +124,7 @@ it('takes over the role, name and text a server render wrote without treating th
   el.attachShadow({ mode: 'open' });
   for (const [name, value] of [
     ['role', 'img'], ['aria-label', 'Load: offline'],
+    ['data-lr-gauge-generated-role', 'img'], ['data-lr-gauge-generated-aria-label', 'Load: offline'],
     ['data-lr-gauge-generated-aria-description', 'Uncertain'],
     ['data-lr-gauge-generated-aria-description-author', 'Pump 3'], ['aria-description', 'Uncertain'],
   ] as const) el.setAttribute(name, value);

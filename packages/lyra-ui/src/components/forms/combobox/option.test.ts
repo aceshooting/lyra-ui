@@ -81,6 +81,17 @@ it('falls back to text content when the label attribute is absent', async () => 
   expect(el.label).to.equal('Alpha');
 });
 
+it('distinguishes hidden label sources from the picker’s own hidden option slot', async () => {
+  const root = await fixture<HTMLElement>(html`<div>
+    <span hidden><span id="external">Blue<i hidden>berry</i></span></span>
+    <lr-select label="Choose"><lr-option value="a"><b aria-labelledby="local external"
+      ><span id="local">Fresh<i hidden>extra</i></span></b></lr-option></lr-select>
+  </div>`);
+  const option = root.querySelector('lr-option')!;
+  await option.updateComplete;
+  expect(option.defaultLabel.replace(/\s+/g, '')).to.equal('FreshBlueberry');
+});
+
 it('falls back to text content when the label attribute is present but empty', async () => {
   const el = (await fixture(html`<lr-option value="a" label="">Alpha</lr-option>`)) as LyraOption;
   expect(el.label).to.equal('Alpha');

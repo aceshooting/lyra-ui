@@ -190,6 +190,7 @@ export class ChartCanvasRuntime {
       !model.isSliceChart();
 
     if (canSyncInPlace) {
+      const generation = buffer.generation;
       let synced = false;
       this.canvasRenderer.withCanvasRenderer(() => {
         synced = buffer.syncToChart(host.chart!, {
@@ -206,7 +207,7 @@ export class ChartCanvasRuntime {
         const syncedGroup = typeof host.syncGroup === 'string' && host.syncGroup.trim() !== '';
         const legendNeedsDom = legendShowsValues(host);
         model.legendDataGeneration = {};
-        model.drawnData = undefined;
+        model.drawnData = { buffer, generation };
         this.surface.descriptionMemo = undefined;
         this.surface.legendMemo = undefined;
         if (state.dataTableVisible || legendNeedsDom || syncedGroup) {

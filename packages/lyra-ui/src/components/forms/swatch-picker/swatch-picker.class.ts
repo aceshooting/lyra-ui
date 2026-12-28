@@ -341,6 +341,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
   // not create multiple checked/tabbable radios or collapse repeat keys.
   private selectedOption?: SwatchPickerItem;
   private fallbackTabbableIndex = 0;
+  private pendingActions?: (() => void)[];
   private pendingFocus?: { index: number; origin: HTMLElement };
   private focusRevealFrame?: number;
   private focusRevealView?: Window | null;
@@ -437,6 +438,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
   override disconnectedCallback(): void {
     this.cancelFocusReveal();
     this.pendingFocus = undefined;
+    this.pendingActions = undefined;
     super.disconnectedCallback();
   }
 
@@ -485,8 +487,13 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
         this.gemstoneStyleDocument = this.ownerDocument;
       }
     }
-    if (!changed.has('items') || !this.pendingFocus) return;
+    if (!changed.has('items') || (!this.pendingFocus && !this.pendingActions?.length)) return;
     this.scheduleAfterUpdate(() => {
+      // A forwarded click can start a new palette update or disconnect the picker.
+      for (const action of this.pendingActions?.splice(0) ?? []) {
+        if (!this.pendingActions) break;
+        action();
+      }
       const pending = this.pendingFocus;
       this.pendingFocus = undefined;
       if (!pending || this.items.length === 0) return;
@@ -497,15 +504,28 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     }, 'restore-swatch-picker-focus');
   }
 
-  /** The single `role="radio"` swatch that is currently in the roving tab sequence -- the
-   *  selected one, the nearest survivor of a live palette mutation, or the first swatch when
-   *  nothing has been selected yet. Mirrors the identical `tabbableIndex` fallback in `render()`. */
-  private tabbableSwatch(): HTMLElement | null {
-    return (
-      this.renderRoot?.querySelector(
-        `[part~="swatch"][data-index="${this.renderedIndex(this.tabbableIndex())}"]`
-      ) ?? null
-    );
+  /** A replacement swatch may have no button yet. Forward only to that occurrence, even if
+   * the palette changes again before rendering. */
+  private forwardToTabbable(action: 'click' | 'focus', options?: FocusOptions): void {
+    const index = this.tabbableIndex();
+    const option = this.items[index];
+    if (!option) return;
+    const run = (rendered: number) => {
+      if (rendered < 0) return;
+      const button = this.renderRoot.querySelector<HTMLElement>(`[part~="swatch"][data-index="${rendered}"]`);
+      if (action === 'click') button?.click();
+      else button?.focus(options);
+    };
+    const rendered = this.renderedIndex(index);
+    if (rendered >= 0) {
+      run(rendered);
+      return;
+    }
+    if (!this.isConnected) return;
+    const retainsFocus = action === 'focus' ? captureFocusContinuity(this) : undefined;
+    (this.pendingActions ??= []).push(() => {
+      if (!this.disabled && (!retainsFocus || retainsFocus())) run(this.renderedIndex(this.items.indexOf(option)));
+    });
   }
 
   /** The one roving tab stop: the selected swatch, else the preserved live-palette position, moved
@@ -524,7 +544,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
    *  bound to the host itself, only to the individual `[part="swatch"]` buttons. */
   override click(): void {
     if (this.disabled || deferClick(this)) return;
-    this.tabbableSwatch()?.click();
+    this.forwardToTabbable('click');
   }
 
   /** Moves focus to the tabbable swatch. */
@@ -532,7 +552,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     if (this.deferFocusUntilRendered(options)) return;
     this.cancelFocusReveal();
     if (this.disabled) return;
-    this.tabbableSwatch()?.focus(options);
+    this.forwardToTabbable('focus', options);
   }
 
   /** Removes focus from whichever swatch owns it, which a controlled `value` write can leave on a

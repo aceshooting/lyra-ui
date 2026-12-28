@@ -404,15 +404,23 @@ function readsWholeRow<Row>({ formatter, cellTitle, cellAlign }: DataGridColumn<
   return Boolean(cellTitle || cellAlign || (formatter && formatter.length !== 1));
 }
 
+function fieldRoot(field: string): string {
+  const dot = field.indexOf('.');
+  return dot < 0 ? field : field.slice(0, dot);
+}
+
 /** The columns whose cells can depend on fields that another column writes. */
 function dependentColumns<Row>(model: DataGridProjection<Row>): readonly GridColumnEntry<Row>[] {
   const columns = model.visibleColumns;
   return model.memoize('patchDependents', [columns], () => {
-    const fields = new Map<string | undefined, number>();
-    const root = (field: string | undefined): string | undefined => field?.split('.', 1)[0];
-    for (const { column } of columns) fields.set(root(column.field), (fields.get(root(column.field)) ?? 0) + 1);
+    const fields = new Map<string, number>();
+    for (const { column } of model.orderedColumns) {
+      if (!column.field) continue;
+      const root = fieldRoot(column.field);
+      fields.set(root, (fields.get(root) ?? 0) + 1);
+    }
     return columns.filter(({ column }) =>
-      column.value !== undefined || readsWholeRow(column) || (column.field && fields.get(root(column.field))! > 1));
+      column.value !== undefined || readsWholeRow(column) || (column.field && fields.get(fieldRoot(column.field))! > 1));
   });
 }
 
@@ -447,6 +455,8 @@ export function applyCellPatches<Row>(
   if (!Array.isArray(patches) || patches.length === 0) return 0;
   const { host, model } = target;
   const byKey = model.sourceProjection().byKey;
+  const { rowKey } = host;
+  const keyRoot = typeof rowKey === 'string' ? fieldRoot(rowKey) : undefined;
   // `data` holds the root rows only; a nested row belongs to its parent and has nowhere to be written.
   const roots = host.childRows ? new Set(model.canonicalRootRows) : undefined;
   const updated = new Map<DataGridKey, PatchedRow<Row>>();
@@ -493,6 +503,12 @@ export function applyCellPatches<Row>(
     }
     applied += 1;
     requiresFullRefresh ||= affectsOthers(column, patch.columnId);
+    // A setter may replace the whole row. Ordinary field writes only affect their own root.
+    if (!requiresFullRefresh && rowKey && (column.valueSetter || typeof rowKey === 'function' ||
+        (column.field && fieldRoot(column.field) === keyRoot))) {
+      const nextKey = model.rowIdentity(nextRow);
+      requiresFullRefresh = nextKey === undefined || !keysEqual(patch.rowKey, nextKey);
+    }
   }
 
   if (applied === 0) return 0;
@@ -522,7 +538,11 @@ export function applyCellPatches<Row>(
       const { column } = model.columnIndex.get(id)!;
       const { content, title, align } = shownCell(column, row);
       if (typeof content !== 'string') needsRender = true;
-      else if (!target.patchCellText(position, id, content, title, align) && align !== undefined) needsRender = true;
+      else if (!target.patchCellText(position, id, content, title, align)) {
+        // Rich content has no text handle. A plain cell may simply be outside the viewport.
+        needsRender ||= align !== undefined || (column.formatter !== undefined &&
+          typeof callerFormatted(column.formatter, [columnValue(column, previous), previous], () => '') !== 'string');
+      }
     }
     if (position < 0) continue;
     needsRender ||= rowChromeChanged(host, key, previous, row);

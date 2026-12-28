@@ -400,7 +400,7 @@ function defaultRepeatableItemValue(
       return false;
     case 'object':
       return isNestedObjectProperty(itemProp)
-        ? materializeObjectValue(itemProp.properties!, {}, depth + 1, { remaining: Infinity })
+        ? materializeObjectValue(itemProp.properties!, {}, depth + 1, { remaining: MAX_VALUE_ENTRIES })
         : {};
     case 'array':
       return [];

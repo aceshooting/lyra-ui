@@ -629,7 +629,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   // whenever a real re-render (a query/groups change) happens.
   private activeIndex = 0;
   private focusedGridItem?: EmojiPickerItem;
-  private pendingGridFocus?: { item?: EmojiPickerItem; index: number; keepsFocus: () => boolean };
+  private pendingGridFocus?: { item?: EmojiPickerItem; index: number; keepsFocus: () => boolean; preserveScroll?: boolean };
 
   /** The large-data path keeps only visible rows in the DOM via a recycled row pool. */
   private virtualScrollTop = 0;
@@ -820,7 +820,10 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     const next = this.geometry();
     this.liveGeometryReady = true;
     this.observeGeometryProbe();
+    // Focus setup can cache the grid width before the first resize notification. Reflow the
+    // server's single-column rows even when the probe already matched the default geometry.
     if (
+      this.ssrHydratedVirtual ||
       prior.itemSize !== next.itemSize ||
       prior.gap !== next.gap ||
       prior.rowHeight !== next.rowHeight
@@ -1149,10 +1152,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (!this.isVirtualized) return;
     const grid = event.currentTarget as HTMLElement;
     this.virtualScrollTop = grid.scrollTop;
-    if (this.ssrHydratedVirtual) {
-      if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.requestUpdate());
-      return;
-    }
     if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.syncVirtualRows());
   };
 
@@ -1180,6 +1179,14 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     super.willUpdate(changed);
     if (!this.hasUpdated && !isServer && this.shadowRoot?.querySelector('[part="virtual-row"]') !== null) {
       this.ssrHydratedVirtual = true;
+    }
+    // Declarative rows reuse buttons by position. Keep the active option focused when the
+    // window shifts, even if its old button now displays a different emoji.
+    if (this.ssrHydratedVirtual && !this.pendingGridFocus && this.isVirtualized &&
+      shadowFocusTarget(this)?.getAttribute('data-index') === String(this.activeIndex)) {
+      this.pendingGridFocus = {
+        index: this.activeIndex, item: this.flatItems[this.activeIndex], keepsFocus: captureFocusContinuity(this), preserveScroll: true,
+      };
     }
     if (changed.has('size')) this.geometryCache = undefined;
     // A collection that no longer reaches the active option restarts it, windowed or not; a
@@ -1330,7 +1337,12 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   }
 
   private syncVirtualRows(sampleScrollTop = false, skipGridRead = false): void {
-    if (this.ssrHydratedVirtual) return;
+    if (this.ssrHydratedVirtual) {
+      // Lit owns these rows. Defer focus repair from updated() to avoid a change during update.
+      if (!this.updatingFocus) this.requestUpdate();
+      else if (!this.scrollFrame.pending) this.scrollFrame.schedule(() => this.requestUpdate());
+      return;
+    }
     const spacer = this.renderRoot?.querySelector<HTMLElement>('[part="virtual-spacer"]');
     if (!spacer || !this.isVirtualized) return;
     const rows = this.virtualRows();
@@ -1374,9 +1386,10 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       `[part="emoji"][data-index="${this.activeIndex}"]`,
     );
     if (!target) return;
-    const { keepsFocus } = this.pendingGridFocus;
+    const { keepsFocus, preserveScroll } = this.pendingGridFocus;
     this.pendingGridFocus = undefined;
-    if (keepsFocus()) target.focus();
+    // Reveal a moved option, but keep the user's scroll position when only its button changed.
+    if (keepsFocus()) target.focus({ preventScroll: preserveScroll === true });
   }
 
   override disconnectedCallback(): void {

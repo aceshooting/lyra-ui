@@ -446,9 +446,7 @@ export class ChartCanvas {
         animation: host.withoutAnimation || prefersReducedMotion(host) ? false : undefined,
         interaction: { intersect: false, mode: effectiveType === 'scatter' || effectiveType === 'bubble' ? 'nearest' : 'index', },
         onClick: (event: unknown, _elements: unknown, chart: RuntimeChart) => {
-          if (prepared !== model.prepared) return;
-          // New data that waits for its draw is not what the user clicked.
-          if (!prepared && !model.spatialActive && model.drawnData && model.drawnData !== model.effectiveData()) return;
+          if (prepared !== model.prepared || !model.isDrawnDataCurrent()) return;
           this.interaction.handlePointClick(event, chart);
         },
         plugins: {

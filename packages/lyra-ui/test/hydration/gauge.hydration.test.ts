@@ -15,6 +15,19 @@ it('hydrates linear marks and recomputes the generated value text as the reading
   expect(gauge.getAttribute('aria-valuetext')).to.equal('16, Target: at least 17, Thresholds: 10');
 });
 
+it('preserves authored roles and names while generated ones follow the hydrated gauge', async () => {
+  const authored = await ssrFixture<LyraGauge>(html`<lr-gauge value="50" label="CPU" role="img" aria-label="CPU"></lr-gauge>`);
+  const generated = await ssrFixture<LyraGauge>(html`<lr-gauge value="50" label="CPU"></lr-gauge>`);
+  authored.label = 'Memory';
+  generated.label = 'Memory';
+  generated.value = NaN;
+  await Promise.all([authored.updateComplete, generated.updateComplete]);
+  expect(authored.getAttribute('role')).to.equal('img');
+  expect(authored.getAttribute('aria-label')).to.equal('CPU');
+  expect(generated.getAttribute('role')).to.equal('img');
+  expect(generated.getAttribute('aria-label')).to.equal('Memory');
+});
+
 it('keeps the authored value text and updates the generated description after hydration', async () => {
   const gauge = await ssrFixture<LyraGauge>(html`<lr-gauge shape="linear" label="Reading"
     value="14" aria-valuetext="14, Target: 17" target="17"></lr-gauge>`);

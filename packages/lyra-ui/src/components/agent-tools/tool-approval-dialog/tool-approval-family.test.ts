@@ -23,6 +23,29 @@ describe('tool approval interactions', () => {
     ['queue', html`<lr-approval-queue .requests=${[call]}></lr-approval-queue>`],
     ['timeline', html`<lr-tool-timeline .entries=${[call]}></lr-tool-timeline>`],
   ] as const) {
+    it(`allows a retry when the ${name} disables review just before a denial`, async () => {
+      const host = await fixture<HTMLElementTagNameMap['lr-tool-timeline' | 'lr-approval-queue']>(template);
+      const trigger = name === 'queue' ? part(host, 'request') : host.shadowRoot!.querySelector('lr-tool-call-chip')!;
+      trigger.click();
+      await waitUntil(() => !!host.shadowRoot!.querySelector('lr-tool-approval-dialog')?.open);
+      const dialog = host.shadowRoot!.querySelector('lr-tool-approval-dialog')!;
+      await dialog.updateComplete;
+      let requests = 0;
+      host.addEventListener('lr-approval-decision-request', () => { requests++; });
+      host.disabled = true;
+      part(dialog, 'deny-button').click();
+      await host.updateComplete;
+      host.disabled = false;
+      await host.updateComplete;
+      await dialog.updateComplete;
+      expect(requests).to.equal(0);
+      expect(dialog.open).to.equal(true);
+      expect(dialog.pendingAction).to.equal(null);
+      part(dialog, 'deny-button').click();
+      expect(requests).to.equal(1);
+      expect(dialog.open).to.equal(false);
+    });
+
     it(`correlates review events and forwards deferred approval through the ${name}`, async () => {
       const host = await fixture<HTMLElement>(template);
       const opens: string[] = [];

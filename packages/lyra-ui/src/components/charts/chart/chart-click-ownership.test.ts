@@ -95,6 +95,24 @@ it('preserves a valid click when native hit testing changes only chart presentat
   } finally { chart.getElementsAtEventForMode = query; }
 });
 
+it('activates a replacement datum by keyboard only after it is drawn', async () => {
+  const element = await fixture<LyraChart>(html`<lr-chart without-animation .labels=${['Original']}
+    .datasets=${[{ label: 'Series', data: [4] }]}></lr-chart>`);
+  await waitUntil(() => element.chart !== undefined, 'initial chart is drawn');
+  const canvas = element.shadowRoot!.querySelector('canvas')!;
+  const values: unknown[] = [];
+  element.addEventListener('lr-datum-activate', event => values.push(event.detail.value));
+  const activate = () => {
+    for (const key of ['Enter', ' ']) canvas.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  };
+  element.datasets = [{ label: 'Series', data: [9] }];
+  activate();
+  expect(values).to.deep.equal([]);
+  await element.updateComplete;
+  activate();
+  expect(values).to.deep.equal([9, 9]);
+});
+
 it('discards a click on marks from before a pending data change, also after streaming in place', async () => {
   const element = await fixture<LyraChart>(html`<lr-chart without-animation .labels=${['Original']}
     .datasets=${[{ label: 'Series', data: [4] }]}></lr-chart>`);
@@ -112,11 +130,19 @@ it('discards a click on marks from before a pending data change, also after stre
     click(chart);
     expect(values).to.deep.equal([9]);
     for (const value of [10, 11, 12]) {
-      element.appendData(String(value), [value], 5);
+      element.appendData(String(value), [value], 4);
       await waitUntil(() => (chart.data.datasets[0]!.data as unknown[]).includes(value));
       await element.updateComplete;
       click(chart);
     }
     expect(values).to.deep.equal([9, 9, 9, 9]);
+    element.appendData('13', [13], 4);
+    click(chart);
+    expect(values).to.deep.equal([9, 9, 9, 9]);
+    await waitUntil(() => chart.data.datasets[0]!.data[0] === 10);
+    click(chart);
+    element.datasets = [{ label: 'Series', data: [999] }];
+    click(chart);
+    expect(values).to.deep.equal([9, 9, 9, 9, 10]);
   } finally { chart.getElementsAtEventForMode = query; }
 });

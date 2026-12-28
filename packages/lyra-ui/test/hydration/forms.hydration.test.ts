@@ -1,5 +1,6 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
+import { manyEmojis } from '../emoji-picker-fixtures.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../wtr-focus.js';
 
@@ -10,6 +11,40 @@ interface ValueHost extends HTMLElement {
 }
 
 describe('hydrated forms', () => {
+  it('lr-emoji-picker reflows hydrated rows on resize and keeps focus as the window changes', async () => {
+    const groups = manyEmojis(320);
+    const panel = await ssrFixture<HTMLDivElement>(
+      html`<div hidden><lr-emoji-picker .groups=${groups}></lr-emoji-picker></div>`,
+      { skipClientRenderComparison: 'Declarative virtual rows overscan beyond the client-only row pool.' },
+    );
+    const picker = panel.querySelector('lr-emoji-picker')!;
+    const columns = () => picker.shadowRoot!.querySelector('[part="virtual-items"]')!.childElementCount;
+    panel.style.width = '320px';
+    panel.hidden = false;
+    await waitUntil(() => columns() > 1, 'grid uses the available width');
+    const narrow = columns();
+    panel.style.width = '600px';
+    await waitUntil(() => columns() > narrow, 'wider grid fits more options per row');
+    picker.style.setProperty('--lr-emoji-picker-item-size', '120px');
+    await waitUntil(() => columns() < narrow, 'larger options fit fewer per row');
+    expect(columns()).to.be.greaterThan(1);
+
+    const grid = picker.shadowRoot!.querySelector<HTMLElement>('[part="grid"]')!;
+    const focusedIndex = () => picker.shadowRoot!.activeElement?.getAttribute('data-index');
+    await focusByKeyboard(picker.shadowRoot!.querySelector<HTMLButtonElement>('[part="emoji"]')!);
+    expect(focusedIndex()).to.equal('0');
+    const group = groups[0]!;
+    picker.groups = [{ ...group, emojis: [...group.emojis].reverse() }];
+    await waitUntil(() => grid.querySelector('[data-index="319"]') !== null && !grid.querySelector('[data-index="0"]'),
+      'the viewport follows the moved emoji');
+    expect(focusedIndex()).to.equal('319');
+    expect(grid.scrollTop).to.be.greaterThan(0);
+    grid.scrollTop = 0;
+    await waitUntil(() => grid.querySelector('[data-index="0"]') !== null, 'the first row is visible again');
+    expect(focusedIndex()).to.equal('319');
+    expect(grid.scrollTop).to.equal(0);
+  });
+
   it('lr-input keeps its server value and edits it after hydration', async () => {
     const form = await ssrFixture<HTMLFormElement>(html`<form>
       <lr-input name="city" value="Beirut" label="City" hint="Where you live"></lr-input>

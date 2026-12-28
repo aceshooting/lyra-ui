@@ -313,7 +313,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   private collapsedSet: Set<string> = new Set();
   private collapsedControlled = false;
-  private knownNodeIds = new Set<string>();
+  private collapseModel?: OrgChartModel;
+  private collapseDepth?: number;
 
   /** Currently collapsed branch keys. Assigning replaces the active collapsed set. */
   @property({ attribute: false })
@@ -326,6 +327,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       if (key.trim()) next.add(key.trim());
     }
     this.collapsedControlled = true;
+    this.collapseModel = undefined;
     const previous = this.collapsedKeys;
     // A host that turns a toggle down gets the card back where it was.
     if (this.toggledId === undefined) this.setCollapsed(next);
@@ -339,6 +341,27 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.collapsedSet = next;
     const closed = [...this.searchClosed].filter((key) => next.has(key));
     if (closed.length < this.searchClosed.size) this.searchClosed = new Set(closed);
+  }
+
+  /** Apply defaults once, even when a branch method runs before the next render. */
+  private syncCollapsed(model: OrgChartModel): void {
+    if (this.collapsedControlled) return;
+    const depth = this.safeDefaultExpandedDepth;
+    const previous = depth === this.collapseDepth ? this.collapseModel : undefined;
+    if (model === previous) return;
+
+    const next = new Set<string>();
+    if (previous) {
+      for (const key of this.collapsedSet) {
+        if (model.byId.has(key)) next.add(key);
+      }
+    }
+    for (const key of deriveInitialCollapsedKeys(model, depth)) {
+      if (!previous?.byId.has(key)) next.add(key);
+    }
+    this.setCollapsed(next);
+    this.collapseModel = model;
+    this.collapseDepth = depth;
   }
 
   @state() private activeKey: string | null = null;
@@ -536,28 +559,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (clampedZoom !== this.zoom) this.zoom = clampedZoom;
 
     const model = this.model;
+    this.syncCollapsed(model);
     if (changed.has('nodes') || changed.has('defaultExpandedDepth') || changed.has('maxNodes') || changed.has('maxDepth')) {
-      if (!this.collapsedControlled) {
-        if (changed.has('defaultExpandedDepth') || this.knownNodeIds.size === 0) {
-          this.setCollapsed(deriveInitialCollapsedKeys(model, this.safeDefaultExpandedDepth));
-        } else {
-          const next = new Set<string>();
-          for (const key of this.collapsedSet) {
-            if (model.byId.has(key)) next.add(key);
-          }
-          const depthLimit = this.safeDefaultExpandedDepth;
-          for (const entry of model.ordered) {
-            if (this.knownNodeIds.has(entry.id) || entry.children.length === 0) continue;
-            if (entry.collapsedDefault || (depthLimit !== undefined && entry.depth >= depthLimit)) {
-              next.add(entry.id);
-            }
-          }
-          this.setCollapsed(next);
-        }
-        // The branches closed just now must not hide a node that `focusNode()` waits to focus.
-        if (this.pendingFocusKey) this.expandTo(this.pendingFocusKey);
-      }
-      this.knownNodeIds = new Set(model.byId.keys());
       if (this.failedAvatars.size > 0) this.failedAvatars = new Set();
     }
 
@@ -660,8 +663,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   /** Expands every parent branch in the chart. */
   expandAll(): void {
-    // The next update must not close or open branches of people that this call already covered.
-    this.knownNodeIds = new Set(this.model.byId.keys());
+    this.syncCollapsed(this.model);
     if (this.collapsedSet.size === 0) return;
     this.setCollapsed(new Set());
     this.requestUpdate('collapsedKeys');
@@ -669,11 +671,11 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   /** Collapses every parent branch in the chart, also those that a search holds open. */
   collapseAll(): void {
+    this.syncCollapsed(this.model);
     const next = new Set<string>();
     for (const entry of this.model.ordered) {
       if (entry.children.length > 0) next.add(entry.id);
     }
-    this.knownNodeIds = new Set(this.model.byId.keys());
     this.collapsedSet = next;
     this.searchClosed = next;
     this.ensureValidActiveKey();
@@ -684,6 +686,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   expandTo(key: string): boolean {
     const normalized = typeof key === 'string' ? key.trim() : '';
     if (!normalized || !this.model.byId.has(normalized)) return false;
+    this.syncCollapsed(this.model);
     const ancestors = ancestorsOfNode(this.model, normalized);
     let changed = false;
     const next = new Set(this.collapsedSet);

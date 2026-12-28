@@ -43,6 +43,42 @@ describe('lr-data-grid row identity', () => {
     expect(names(grid)).to.deep.equal(['Item 1']);
   });
 
+  it('addresses a patched row by its new key for both field and function keys', async () => {
+    for (const rowKey of ['size', (row: Item) => row.size]) {
+      const grid = await dataGrid<Item>(html`<lr-data-grid label="Parts" .rowKey=${rowKey}
+        .columns=${columns} .data=${[item(1)]}></lr-data-grid>`);
+      expect(grid.updateCells([{ rowKey: 'a', columnId: 'size', value: 'b' }])).to.equal(1);
+      await grid.updateComplete;
+      expect(grid.updateCells([{ rowKey: 'b', columnId: 'name', value: 'Updated' }])).to.equal(1);
+      expect(grid.updateCells([{ rowKey: 'a', columnId: 'name', value: 'Stale' }])).to.equal(0);
+      await grid.updateComplete;
+      expect(names(grid)).to.deep.equal(['Updated']);
+    }
+  });
+
+  it('replaces rich formatter output with plain text after a cell patch', async () => {
+    const formatter = (value: unknown) => value === 'Item 1' ? html`<strong>Original</strong>` : String(value);
+    const grid = await dataGrid<Item>(html`<lr-data-grid label="Parts" row-key="id" .data=${[item(1)]}
+      .columns=${[{ field: 'name', label: 'Name', formatter }]}></lr-data-grid>`);
+    expect(names(grid)).to.deep.equal(['Original']);
+    expect(grid.updateCells([{ rowKey: 1, columnId: 'name', value: 'Updated' }])).to.equal(1);
+    await grid.updateComplete;
+    expect(names(grid)).to.deep.equal(['Updated']);
+  });
+
+  it('updates a visible alias when a hidden column writes the same field', async () => {
+    const aliases = [
+      { id: 'raw', field: 'name', label: 'Raw', hidden: true },
+      { field: 'name', label: 'Name', formatter: (value: unknown) => String(value).toUpperCase() },
+    ];
+    const grid = await dataGrid<Item>(html`<lr-data-grid label="Parts" row-key="id" .data=${[item(1)]}
+      .columns=${aliases}></lr-data-grid>`);
+    expect(names(grid)).to.deep.equal(['ITEM 1']);
+    expect(grid.updateCells([{ rowKey: 1, columnId: 'raw', value: 'Updated' }])).to.equal(1);
+    await grid.updateComplete;
+    expect(names(grid)).to.deep.equal(['UPDATED']);
+  });
+
   it('patches cells of tree and grouped rows', async () => {
     const tree = await dataGrid<Item>(html`<lr-data-grid label="Tree" row-key="id" child-rows="parts" .columns=${columns}
       .expandedKeys=${[1]} .data=${[item(1, { parts: [item(11)] }), item(2)]}></lr-data-grid>`);

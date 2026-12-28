@@ -82,7 +82,7 @@ it('keeps a reasserted accessible name after its matching caption is removed', a
 
 it('keeps generating its role and name after hydrating its own server-rendered attributes', async () => {
   const container = (await fixture(html`<div></div>`)) as HTMLDivElement & { setHTMLUnsafe(value: string): void };
-  container.setHTMLUnsafe('<lr-gauge value="50" label="CPU" role="meter" aria-label="CPU" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"><template shadowrootmode="open"></template></lr-gauge>');
+  container.setHTMLUnsafe('<lr-gauge value="50" label="CPU" role="meter" aria-label="CPU" data-lr-gauge-generated-role="meter" data-lr-gauge-generated-aria-label="CPU" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"><template shadowrootmode="open"></template></lr-gauge>');
   const el = container.firstElementChild as LyraGauge;
   await waitUntil(() => el.hasUpdated);
   el.value = NaN;

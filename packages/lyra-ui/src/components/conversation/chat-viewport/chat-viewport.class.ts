@@ -1,4 +1,5 @@
 import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import {
   assignedSlotOf, attributeOf, boundingRectOf, childNodesOf, elementsByTagNameOf, hasAttributeOf, isConnectedOf, localNameOf, matchesOf,
   nodeTypeOf, parentNodeOf, querySelectorOf, shadowRootOf,
@@ -386,6 +387,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private readonly growthFrame = new OwnedFrame(this);
   /** The observed virtual list, null for slotted messages, undefined while disconnected. */
   private listenedVirtualList?: LyraVirtualList | null;
+  private listUpgrade?: { child: HTMLElement; owner: Window };
   private observerWindow?: Window;
   /** Bumped on every real (non-skipped) `armObservers()` call and on teardown -- invalidates a
    *  still-pending deferred initial-measurement microtask from a now-stale arm. */
@@ -461,6 +463,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.listUpgrade = undefined;
     this.messageElementsCache = null;
     this.teardownObservers();
     // Safety net for a drag still in progress (pointerdown fired, no matching pointerup/
@@ -1254,7 +1257,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       generation === this.announcementGeneration &&
       this.isConnected &&
       (parentNodeOf(node) === this || this.messageElements.includes(node as HTMLElement));
-    const registry = node.ownerDocument.defaultView?.customElements;
+    const registry = ownRegistry(node);
     try {
       if (!matchesOf(node, ':defined') && registry && !registry.get(localNameOf(node))) {
         await registry.whenDefined(localNameOf(node));
@@ -1376,14 +1379,22 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const list = this.virtualListEl;
     const only = this.messageElements.length === 1 ? this.messageElements[0]! : undefined;
     // An only child that is defined later can turn out to be a list, and its upgrade fires no slotchange.
-    if (owner && only && localNameOf(only).includes('-') && !matchesOf(only, ':defined')) {
-      void owner.customElements.whenDefined(localNameOf(only)).then(() => {
-        this.messageElementsCache = null;
-        if (!this.isConnected || !this.virtualListEl) return;
+    if (this.listUpgrade?.child !== only || this.listUpgrade?.owner !== owner) this.listUpgrade = undefined;
+    if (!this.listUpgrade && owner && only && localNameOf(only).includes('-') && !matchesOf(only, ':defined')) {
+      this.listUpgrade = { child: only, owner };
+      const request = new WeakRef(this.listUpgrade);
+      const reference = new WeakRef(this);
+      void ownRegistry(only)?.whenDefined(localNameOf(only)).then(() => {
+        const viewport = reference.deref();
+        const pending = request.deref();
+        if (!viewport?.isConnected || !pending || viewport.listUpgrade !== pending || viewport.ownerDocument.defaultView !== pending.owner) return;
+        viewport.listUpgrade = undefined;
+        viewport.messageElementsCache = null;
+        if (viewport.virtualListEl !== pending.child) return;
         // Without its rows the list had no opening position yet.
-        this.landed = false;
-        this.armObservers();
-        this.requestUpdate();
+        viewport.landed = false;
+        viewport.armObservers();
+        viewport.requestUpdate();
       }, () => {});
     }
     // Re-observing an unchanged target delivers another size baseline.

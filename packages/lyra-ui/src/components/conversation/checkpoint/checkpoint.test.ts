@@ -362,6 +362,25 @@ it('keeps a host click of a connected checkpoint until the Restore control rende
   expect(restored).to.deep.equal(['ready']);
 });
 
+for (const immediate of [false, true]) {
+  it(`ignores the old Restore button but acts on the current checkpoint for a host click (immediate: ${immediate})`, async () => {
+    const el = await fixture<LyraCheckpoint>(html`<lr-checkpoint checkpoint-id="first" .withoutRestoreConfirmation=${immediate}></lr-checkpoint>`);
+    const button = (part: string) => el.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${part}"]`);
+    const restored: string[] = [];
+    el.addEventListener('lr-restore', event => restored.push(event.detail.checkpointId));
+    el.checkpointId = 'second';
+    button('restore-button')!.click();
+    await el.updateComplete;
+    expect(button('confirm-button') === null).to.equal(true);
+    expect(restored).to.deep.equal([]);
+    el.checkpointId = 'third';
+    el.click();
+    await el.updateComplete;
+    if (!immediate) button('confirm-button')!.click();
+    expect(restored).to.deep.equal(['third']);
+  });
+}
+
 for (const flush of [false, true]) {
   it(`requires a fresh confirmation when the checkpoint changes and stale Confirm is clicked ${flush ? 'after rendering' : 'in the same task'}`, async () => {
     const el = await fixture<LyraCheckpoint>(html`<lr-checkpoint checkpoint-id="first"></lr-checkpoint>`);

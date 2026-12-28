@@ -130,6 +130,7 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
   private readonly confirmPromptId = nextId('checkpoint-confirm-prompt');
   private focusGeneration = 0;
   private confirmingCheckpointId = '';
+  private forwardedCheckpointId: string | undefined;
 
   private get computedLabel(): string {
     return normalizeLabel(this.label) ?? this.localize('checkpointLabel');
@@ -152,10 +153,11 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
   }
 
   private onRestoreClick(renderedId: string): void {
+    // A host click targets the current checkpoint. A press on the button targets the rendered one.
+    if ((this.forwardedCheckpointId ?? renderedId) !== this.checkpointId) return;
     if (this.withoutRestore || this.restoring || this.confirming) return;
     if (this.withoutRestoreConfirmation) {
-      // The press meant the checkpoint on screen, not one assigned since the last render.
-      if (renderedId === this.checkpointId) this.fireRestore();
+      this.fireRestore();
       return;
     }
     const retainsFocus = captureFocusContinuity(this);
@@ -258,8 +260,14 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
   }
 
   override click(): void {
-    if (!this.isConnected || this.withoutRestore || this.restoring || this.confirming || deferClick(this)) return;
-    this.renderRoot?.querySelector<HTMLButtonElement>('[part="restore-button"]')?.click();
+    if (!this.isConnected || this.withoutRestore || this.restoring || this.confirming ||
+      this.forwardedCheckpointId !== undefined || deferClick(this)) return;
+    this.forwardedCheckpointId = this.checkpointId;
+    try {
+      this.renderRoot.querySelector<HTMLButtonElement>('[part="restore-button"]')?.click();
+    } finally {
+      this.forwardedCheckpointId = undefined;
+    }
   }
 
   /** Focuses the current action: the Confirm button while confirming, otherwise the restore button. */

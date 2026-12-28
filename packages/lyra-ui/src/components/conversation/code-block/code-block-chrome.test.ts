@@ -1,4 +1,5 @@
 import { expect, fixture, oneEvent, waitUntil } from '@open-wc/testing';
+import jsonGrammar from 'shiki/langs/json.mjs';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-code-block.js';
@@ -6,6 +7,22 @@ import '../../lr-code-block-core.js';
 import type { LyraCodeBlock } from '../../lr-code-block.js';
 
 for (const name of ['lr-code-block', 'lr-code-block-core']) {
+  it(`${name} keeps the highlighted line visible behind dark Shiki tokens`, async function () {
+    this.timeout(20_000);
+    const el = await fixture<LyraCodeBlock>(`<${name} data-lr-theme-scope code="true" highlight-lines="1"
+      style="--lr-theme-color-text-normal:#eee; --lr-theme-color-surface-default:#111; --lr-code-block-highlighted-line-bg:teal"></${name}>`);
+    el.languages = { json: jsonGrammar };
+    el.language = 'json';
+    const selector = '[data-dark-theme="true"] .shiki [data-highlighted] .line-source span[style*="--shiki-dark"]';
+    await waitUntil(() => !!el.shadowRoot!.querySelector(selector), 'dark JSON token', { timeout: 15_000 });
+    const token = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+    const expected = document.createElement('span');
+    expected.style.color = token.style.getPropertyValue('--shiki-dark');
+    expect(getComputedStyle(token).color).to.equal(expected.style.color);
+    expect(getComputedStyle(token.closest('[data-highlighted]')!).backgroundColor).to.equal('rgb(0, 128, 128)');
+    expect(getComputedStyle(token).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  });
+
   it(`${name} keeps code rows aligned when line numbers become activatable`, async () => {
     const el = await fixture<LyraCodeBlock>(`<${name} line-numbers></${name}>`);
     el.style.setProperty('--lr-icon-button-size', '52px');

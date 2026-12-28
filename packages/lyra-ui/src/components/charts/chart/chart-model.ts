@@ -4,6 +4,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { SpatialSourceController } from '../../../internal/spatial-source-controller.js';
 import type { LyraSpatialChartPoint } from '../../../utilities/data-spatial.js';
 import type { PreparedChartModel } from './chart-prepared-data.js';
+import type { ChartStreamBuffer } from './chart-stream-buffer.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteAdd } from '../../../internal/numbers.js';
 import { chartBandLowerValues } from './chart-band.js';
@@ -152,6 +153,7 @@ export class ChartModel {
       localize(key: string, fallback?: string, values?: Record<string, string | number>): string;
       config(): LyraChartConfiguration | undefined;
       width(): number;
+      streamBuffer(): ChartStreamBuffer | undefined;
       slotted(): LyraChartConfiguration | undefined;
       hidden(): readonly number[] | undefined;
       stacked(axis: 'x' | 'y' | 'y2'): boolean;
@@ -184,9 +186,21 @@ export class ChartModel {
   baseModel?: PreparedChartModel;
   prepared?: PreparedChartModel;
   builtPrepared?: PreparedChartModel;
-  /** The data of the last complete draw; unset while streamed records are drawn in place. */
-  drawnData?: EffectiveChartData;
+  /** Keep the drawn ring generation without materializing a snapshot on every stream frame. */
+  drawnData?: EffectiveChartData | { buffer: ChartStreamBuffer; generation: number };
   preparedCache?: { model: PreparedChartModel; data: EffectiveChartData };
+
+  isDrawnDataCurrent(): boolean {
+    if (this.spatialActive) return true;
+    if (this.preparedActive) return this.builtPrepared === this.prepared;
+    const drawn = this.drawnData;
+    if (!drawn) return true;
+    if ('buffer' in drawn) {
+      return this.view.streamBuffer() === drawn.buffer && drawn.buffer.generation === drawn.generation &&
+        !this.hasExplicitConfigData();
+    }
+    return drawn === this.effectiveData();
+  }
 
   /** Returns a style/config fingerprint when a live Chart.js instance can update prepared series in place. */
   preparedFastStyleKey(themeGeneration: number, hasExplicitScaleBounds: boolean): string | undefined {

@@ -748,6 +748,8 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const entry = this.reviewingEntry;
     if (!entry || this.decisionDispatching || this.disabled || !this.entryStillProposed(entry)) {
       event.preventDefault();
+      // A guarded null write tells the dialog no host decision started. Preserve any existing pending action.
+      (event.currentTarget as LyraToolApprovalDialog).pendingAction ??= null;
       return;
     }
     this.decisionDispatching = true;

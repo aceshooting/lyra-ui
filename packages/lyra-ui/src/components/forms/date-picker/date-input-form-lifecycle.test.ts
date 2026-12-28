@@ -1316,17 +1316,21 @@ describe('applied preset readback', () => {
     expect(el.appliedPreset, 'nobody picked it again').to.equal(undefined);
   });
 
-  it('keeps the value that an input listener writes while a preset commits', async () => {
-    const el = await openedInput();
-    const changes: string[] = [];
-    el.addEventListener('input', () => { el.value = '2026-09-01/2026-09-30'; }, { once: true });
-    el.addEventListener('lr-change', event => { changes.push(event.detail.value); });
-    presetButtons(el)[0]!.click();
-    expect(el.value).to.equal('2026-09-01/2026-09-30');
-    expect(el.appliedPreset).to.equal(undefined);
-    expect(changes.length).to.equal(1);
-    expect(changes[0]).not.to.equal(el.value);
-  });
+  for (const name of ['input', 'lr-input'] as const) {
+    it(`keeps the ${name} listener's write while reporting the picked range and its previous value`, async () => {
+      const el = await openedInput();
+      const previousValue = '2026-06-01/2026-06-15';
+      el.value = previousValue;
+      await el.updateComplete;
+      const changes: unknown[] = [];
+      el.addEventListener(name, () => { el.value = '2026-09-01/2026-09-30'; }, { once: true });
+      el.addEventListener('lr-change', event => { changes.push(event.detail); });
+      presetButtons(el)[0]!.click();
+      expect(el.value).to.equal('2026-09-01/2026-09-30');
+      expect(el.appliedPreset).to.equal(undefined);
+      expect(changes).to.deep.equal([{ value: '2026-08-13/2026-08-19', previousValue }]);
+    });
+  }
 
   it('clears the applied preset when the owning form resets', async () => {
     const form = await fixture<HTMLFormElement>(

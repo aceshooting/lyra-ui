@@ -2,6 +2,7 @@ export type {} from '../../layout/segmented/segmented.class.js';
 export type {} from '../slider/slider.class.js';
 export type {} from '../textarea/textarea.class.js';
 import { activeFocusFromHost, deepActiveElementIn } from '../../../internal/active-element.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -1086,7 +1087,7 @@ export class LyraRubricForm extends FormAssociated(
 
   private focusWhenDefined(control: HTMLElement, options?: FocusOptions): void {
     const ownerDocument = this.ownerDocument;
-    const registry = ownerDocument.defaultView?.customElements;
+    const registry = ownRegistry(control);
     if (!registry) return;
     const origin = activeFocusFromHost(this);
     const resume = (): void => {

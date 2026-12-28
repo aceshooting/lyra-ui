@@ -443,7 +443,7 @@ export class ChartInteraction {
     this.keyboardDatumIndex = Math.min(this.keyboardDatumIndex, datums.length - 1);
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (isRepeatedActivationKey(event)) return;
+      if (isRepeatedActivationKey(event) || !this.model.isDrawnDataCurrent()) return;
       this.activateDatum(datums[this.keyboardDatumIndex]!);
       return;
     }

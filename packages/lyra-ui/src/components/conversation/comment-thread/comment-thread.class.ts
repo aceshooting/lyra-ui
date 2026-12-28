@@ -396,14 +396,14 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     const isCollapsed = this.resolved && this.resolvedCollapsed;
     if (
       this.editingCommentId !== null &&
-      (this.disabled || this.readonly || isCollapsed || !byId.get(this.editingCommentId)?.editable)
+      (this.readonly || isCollapsed || !byId.get(this.editingCommentId)?.editable)
     ) {
       this.editingCommentId = null;
       this.editDraft = '';
     }
     if (
       this.replyToCommentId !== null &&
-      (this.withoutReply || this.disabled || this.readonly || isCollapsed || !byId.has(this.replyToCommentId))
+      (this.withoutReply || this.readonly || isCollapsed || !byId.has(this.replyToCommentId))
     ) {
       this.replyToCommentId = null;
     }
@@ -644,12 +644,23 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     );
   };
 
+  /** A request listener can move the thread, lock it or collapse its body. */
+  private canChangeComments(generation: number): boolean {
+    return this.isConnected && this.lifecycleGeneration === generation && !this.disabled && !this.readonly &&
+      !(this.resolved && this.resolvedCollapsed);
+  }
+
   private saveEdit = (): void => {
-    if (this.disabled || this.readonly) return;
-    const commentId = this.editingCommentId!;
-    const body = this.editDraft.trim();
-    if (body === '') return;
+    const generation = this.lifecycleGeneration;
+    const commentId = this.editingCommentId;
+    const draft = this.editDraft;
+    const body = draft.trim();
+    if (commentId === null || body === '') return;
+    const canSave = () => this.canChangeComments(generation) && this.editingCommentId === commentId &&
+      this.editDraft === draft && this.threadData.byId.get(commentId)?.editable;
+    if (!canSave()) return;
     if (this.emit('lr-comment-edit-request', { commentId, body }, { cancelable: true }).defaultPrevented) return;
+    if (!canSave()) return;
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
     this.editingCommentId = null;
     this.editDraft = '';
@@ -667,9 +678,14 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     );
   };
 
-  private onDeleteClick(commentId: string, entryIndex: number, entries: readonly CommentThreadEntry[]): void {
-    if (this.disabled || this.readonly) return;
+  private onDeleteClick(commentId: string): void {
+    const generation = this.lifecycleGeneration;
+    const canDelete = () => this.canChangeComments(generation) && this.threadData.byId.get(commentId)?.deletable;
+    if (!canDelete()) return;
     if (this.emit('lr-comment-delete-request', { commentId }, { cancelable: true }).defaultPrevented) return;
+    if (!canDelete()) return;
+    const { entries } = this.threadData;
+    const entryIndex = entries.findIndex(entry => entry.comment.id === commentId);
     const neighborId =
       entries[entryIndex + 1]?.comment.id ?? entries[entryIndex - 1]?.comment.id ?? null;
     const repair = captureComposedFocusRepair(this, () => this.baseEl!);
@@ -712,11 +728,17 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
   };
 
   private submitComposer = (): void => {
-    if (this.disabled || this.readonly) return;
-    const body = this.composerDraft.trim();
+    const generation = this.lifecycleGeneration;
+    const draft = this.composerDraft;
+    const body = draft.trim();
     if (body === '') return;
     const parentId = this.replyToCommentId;
+    const canSubmit = () => this.canChangeComments(generation) && !this.withoutReply &&
+      this.composerDraft === draft && this.replyToCommentId === parentId &&
+      (parentId === null || this.threadData.byId.has(parentId));
+    if (!canSubmit()) return;
     if (this.emit('lr-comment-submit-request', { body, parentId }, { cancelable: true }).defaultPrevented) return;
+    if (!canSubmit()) return;
     this.composerDraft = '';
     this.replyToCommentId = null;
     this.emit('lr-comment-submit', { body, parentId });
@@ -766,11 +788,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     })}</div>${notice}`;
   }
 
-  private renderComment(
-    entry: CommentThreadEntry,
-    index: number,
-    entries: readonly CommentThreadEntry[],
-  ): TemplateResult {
+  private renderComment(entry: CommentThreadEntry): TemplateResult {
     const { comment, depth, flattened, parentAuthor } = entry;
     const isEditing = this.editingCommentId === comment.id;
     const showReply = !this.withoutReply && !this.readonly;
@@ -855,7 +873,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
                   data-danger
                   aria-label=${this.contextualLabel(this.localize('commentThreadDelete'), comment.author)}
                   ?disabled=${this.disabled}
-                  @click=${() => this.onDeleteClick(comment.id, index, entries)}
+                  @click=${() => this.onDeleteClick(comment.id)}
                 >${this.localize('commentThreadDelete')}</button>`
               : nothing}</div
           >`
@@ -944,7 +962,7 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
       <div class="thread-body" id=${this.bodyId} ?hidden=${isCollapsed}>
         ${truncated ? html`<p class="limit-notice">${this.localize('commentThreadInputLimit')}</p>` : nothing}
         <div part="list" role="list" ?hidden=${entries.length === 0}>
-          ${repeat(entries, (entry) => entry.comment.id, (entry, index) => this.renderComment(entry, index, entries))}
+          ${repeat(entries, (entry) => entry.comment.id, (entry) => this.renderComment(entry))}
         </div>
         <div class="empty-state" ?hidden=${entries.length > 0}>
           <slot name="empty"><p class="empty-fallback">${this.localize('commentThreadEmpty')}</p></slot>

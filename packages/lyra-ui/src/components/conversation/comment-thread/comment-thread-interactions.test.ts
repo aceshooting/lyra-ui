@@ -282,6 +282,45 @@ describe('<lr-comment-thread> interactions, keyboard & focus', () => {
     expect(values()).to.deep.equal(['']);
   });
 
+  it('drops withdrawn comment actions and retains the unsent reply when its parent disappears', async () => {
+    const el = await fixture<LyraCommentThread>(html`<lr-comment-thread .comments=${THREAD_COMMENTS}></lr-comment-thread>`);
+    const press = async (action: string) => {
+      el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click();
+      await el.updateComplete;
+    };
+    const commits: string[] = [];
+    for (const action of ['delete', 'edit', 'submit']) {
+      el.addEventListener(`lr-comment-${action}`, event => commits.push(event.type));
+    }
+    el.addEventListener('lr-comment-delete-request', () => {
+      el.comments = el.comments.map(comment => ({ ...comment, deletable: false }));
+    });
+    await press('delete');
+    expect(el.comments[0]!.deletable).to.equal(false);
+    await press('reply');
+    await press('edit');
+    const edit = el.shadowRoot!.querySelector<HTMLTextAreaElement>('.edit-input')!;
+    edit.value = 'Keep this edit';
+    edit.dispatchEvent(new Event('input'));
+    el.addEventListener('lr-comment-edit-request', () => { el.disabled = true; });
+    await press('save-edit');
+    expect(el.disabled).to.equal(true);
+    el.disabled = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLTextAreaElement>('.edit-input')?.value).to.equal('Keep this edit');
+    await press('cancel-edit');
+    expect(el.shadowRoot!.querySelector('.reply-banner') !== null).to.equal(true);
+    const composer = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="composer-input"]')!;
+    composer.value = 'Keep this reply';
+    composer.dispatchEvent(new Event('input'));
+    el.addEventListener('lr-comment-submit-request', () => { el.comments = []; });
+    composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
+    await el.updateComplete;
+    expect(el.comments.length).to.equal(0);
+    expect(commits).to.deep.equal([]);
+    expect(composer.value).to.equal('Keep this reply');
+  });
+
   it('emits lr-comment-delete and repairs focus to a surviving neighbor when synchronously removed', async () => {
     const el = await fixture<LyraCommentThread>(html`
       <lr-comment-thread .comments=${THREAD_COMMENTS}></lr-comment-thread>
