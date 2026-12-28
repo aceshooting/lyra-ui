@@ -10,7 +10,7 @@ import {
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import {
   activeFill,
-  disabledAction,
+  disabledControl,
   focusRingShorthand,
   focusRingShorthandInset,
   hoverFill,
@@ -83,7 +83,7 @@ export const styles: CSSResultGroup = [
 
   [part='zoom-out']:disabled,
   [part='zoom-in']:disabled {
-    ${disabledAction}
+    ${disabledControl}
   }
 
   [part='zoom-out']:focus-visible,

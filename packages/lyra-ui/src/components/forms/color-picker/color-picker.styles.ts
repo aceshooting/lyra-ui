@@ -622,6 +622,9 @@ export const styles: CSSResultGroup = [css`
       outline: var(--lr-border-width-medium) double CanvasText;
       outline-offset: 0;
     }
+    :host(:disabled) :is([part~="trigger"], [part~="input"], [part~="format-button"], [part~="eyedropper-button"]) {
+      border-color: GrayText;
+    }
   }
   @media (hover: none), (pointer: coarse) {
     [part~="slider"] {

@@ -89,6 +89,12 @@ function readDocumentField(
   }
 }
 
+/** An optional node field: one set to `undefined` is absent, as `resolveTree()` reads it. */
+function readOptionalDocumentField(input: object, key: PropertyKey): unknown {
+  const value = readDocumentField(input, key);
+  return value === undefined ? DOCUMENT_MISSING : value;
+}
+
 /** A `{ $bind, fallback? }` record is document structure rather than an opaque leaf: it is read
  * once, bounded like any other string prop and frozen, so later caller mutation or a throwing
  * accessor cannot reach past the snapshot. Other values keep their identity. */
@@ -161,11 +167,11 @@ function snapshotDocumentNode(
 
   const type = readDocumentField(input, 'type');
   if (typeof type !== 'string') return DOCUMENT_INVALID;
-  const id = readDocumentField(input, 'id');
-  const slot = readDocumentField(input, 'slot');
-  const actionId = readDocumentField(input, 'actionId');
-  const propsInput = readDocumentField(input, 'props');
-  const childrenInput = readDocumentField(input, 'children');
+  const id = readOptionalDocumentField(input, 'id');
+  const slot = readOptionalDocumentField(input, 'slot');
+  const actionId = readOptionalDocumentField(input, 'actionId');
+  const propsInput = readOptionalDocumentField(input, 'props');
+  const childrenInput = readOptionalDocumentField(input, 'children');
   if (
     [id, slot, actionId, propsInput, childrenInput].includes(DOCUMENT_INVALID)
   ) {

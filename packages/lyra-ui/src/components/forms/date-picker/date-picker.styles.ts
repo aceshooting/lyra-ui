@@ -576,6 +576,17 @@ export const styles: CSSResultGroup = [
   [part~="preset-button"]:disabled {
     opacity: var(--lr-opacity-disabled);
   }
+  /* Dimmed once, by the host, unless the opacity of these parts is set on its own. */
+  :host([disabled]) :is([part~="day"], select):disabled {
+    opacity: var(--lr-date-picker-disabled-opacity, 1);
+  }
+  :host([disabled]) [part~="view-item-disabled"]:disabled {
+    opacity: var(--lr-date-picker-view-disabled-opacity, 1);
+  }
+  :host([disabled]) [part~="preset-button"]:disabled,
+  :host([disabled]) [part="times"] > ::part(base) {
+    opacity: 1;
+  }
   @media (forced-colors: active) {
     /* State outlines below stand aside for the keyboard focus ring, which shares the outline. */
     :where(
@@ -642,7 +653,8 @@ export const styles: CSSResultGroup = [
     :where([part~="day-today"], [part~="view-item-today"]):not(:focus-visible) {
       outline-style: dotted;
     }
-    :host([disabled]) {
+    :host([disabled]),
+    :host([disabled]) :is([part~="day"], [part~="view-item-disabled"], select):disabled {
       opacity: 1;
     }
     [part="month-select"]:disabled,

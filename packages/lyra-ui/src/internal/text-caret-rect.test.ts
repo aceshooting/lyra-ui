@@ -89,6 +89,62 @@ describe('caretClientRect', () => {
   });
 });
 
+describe('caretClientRect breaks lines where the control does', () => {
+  const WORDS = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu '.repeat(4).trim();
+  const area = async (style: string, value = WORDS): Promise<HTMLTextAreaElement> => {
+    const el = await fixture<HTMLTextAreaElement>(html`<textarea style="box-sizing: border-box; margin: 0; padding: 4px;
+      border: 1px solid; font: 14px/20px monospace; block-size: 80px; resize: none"></textarea>`);
+    el.style.cssText += style;
+    el.value = value;
+    return el;
+  };
+  /** How far the caret line at the end of the text is from the end of the scrolled content, which the control lays out. */
+  const missBelow = (el: HTMLTextAreaElement): number => {
+    const end = caretClientRect(el)!;
+    return Math.abs(end.top + 20 + el.scrollTop - (el.getBoundingClientRect().top + 1 + el.scrollHeight - 4));
+  };
+
+  it('keeps one line with wrap="off"', async () => {
+    const el = await area('inline-size: 160px');
+    el.wrap = 'off';
+    const start = caretClientRect(el, 0)!;
+    const end = caretClientRect(el)!;
+    expect(Math.abs(end.top - start.top)).to.be.lessThan(1);
+    // The text is as wide as the control itself says.
+    expect(Math.abs(end.left - start.left - (el.scrollWidth - 8))).to.be.lessThan(6);
+  });
+
+  it('follows an overflowing control and its word break', async () => {
+    for (let width = 150; width < 190; width += 5) {
+      for (const style of ['', 'overflow-y: scroll', 'word-break: break-all', 'box-sizing: content-box']) {
+        const el = await area(`inline-size: ${width}px; ${style}`);
+        expect(el.scrollHeight, 'the text overflows').to.be.greaterThan(el.clientHeight);
+        expect(missBelow(el), `${width}px ${style}`).to.be.lessThan(3);
+      }
+    }
+  });
+
+  it('leaves out the space of a scrollbar, on either side', async () => {
+    // Test browsers hide or overlay their scrollbars, so this one is reported by the control.
+    const narrow = await area('inline-size: 200px');
+    const scrolled = await area('inline-size: 220px');
+    // Both controls report their whole geometry, so a browser that does show a scrollbar measures the same.
+    const report = (el: HTMLTextAreaElement, geometry: Partial<HTMLTextAreaElement>): void => {
+      for (const [name, value] of Object.entries(geometry)) Object.defineProperty(el, name, { configurable: true, value });
+    };
+    report(narrow, { clientWidth: 198, clientLeft: 1, offsetWidth: 200 });
+    report(scrolled, { clientWidth: 198, clientLeft: 1, offsetWidth: 220 });
+    const offsetIn = (el: HTMLTextAreaElement, index: number): number[] => {
+      const rect = caretClientRect(el, index)!;
+      const box = el.getBoundingClientRect();
+      return [Math.round(rect.left - box.left), Math.round(rect.top - box.top)];
+    };
+    for (const index of [0, 30, 90, WORDS.length]) expect(offsetIn(scrolled, index)).to.deep.equal(offsetIn(narrow, index));
+    report(scrolled, { clientLeft: 21 });
+    expect(offsetIn(scrolled, 30)[0]).to.equal(offsetIn(narrow, 30)[0]! + 20);
+  });
+});
+
 it('takes the end of the text for a control that has no selection', async () => {
   const input = await fixture<HTMLInputElement>(html`<input type="email" value="a@example.test" style="inline-size: 300px; line-height: normal">`);
   const end = caretClientRect(input)!;

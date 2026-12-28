@@ -266,6 +266,10 @@ export const styles = css`
     color: var(--lr-chat-composer-action-disabled-color, var(--_lr-composer-action-color));
     ${disabledControl}
   }
+  /* Dimmed once, by the card. */
+  :host(:disabled) [part='action-button']:disabled {
+    opacity: 1;
+  }
   [part='send-glyph'],
   [part='stop-glyph'] {
     display: inline-flex;

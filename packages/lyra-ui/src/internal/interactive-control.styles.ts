@@ -220,16 +220,23 @@ export const interactiveTransition = css`
   transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
 `;
 
-/** Disabled affordance: dimmed and not-allowed. Gate hover and press rules with :not(:disabled) separately. */
+/**
+ * Disabled affordance: dimmed and not-allowed; under forced colors the system's gray marks it instead of
+ * dimming, also for the parts inside that set a text token as their color. A rule that sets a color
+ * again with a higher specificity must be followed by one for the disabled state. Gate hover and press rules with :not(:disabled) separately. Opacity multiplies: where a frame
+ * dims a whole disabled control, reset the opacity of the parts inside that use this too.
+ */
 export const disabledControl = css`
   opacity: var(--lr-opacity-disabled);
   cursor: not-allowed;
-`;
-
-/** {@link disabledControl} for a button: under forced colors the system's gray marks it instead of dimming. */
-export const disabledAction = css`
-  ${disabledControl}
-  @media (forced-colors: active) { opacity: 1; color: GrayText; border-color: GrayText; }
+  @media (forced-colors: active) {
+    opacity: 1;
+    background-color: Canvas;
+    color: GrayText;
+    border-color: GrayText;
+    --lr-color-text: GrayText;
+    --lr-color-text-quiet: GrayText;
+  }
 `;
 
 /**

@@ -13,7 +13,7 @@ import { css } from 'lit';
 //   media queries matches (the document layer already covers SSR and explicit `data-lr-contrast` /
 //   `data-lr-motion` scopes).
 // - The rules below: inherited text defaults, the heading face, the per-element reduced-motion
-//   safety net, [hidden] and box sizing. Box sizing is a literal value: an explicit `inherit` of a
+//   safety net, [hidden], box sizing and the system's gray of disabled native controls. Box sizing is a literal value: an explicit `inherit` of a
 //   property that does not inherit takes every element in every shadow tree off the browser's
 //   matched-style cache, and restyles its children on each change.
 //
@@ -69,5 +69,11 @@ export const hostTokens = css`
   *::before,
   *::after {
     box-sizing: border-box;
+  }
+  /* A part that sets its text color from a token would stay CanvasText, like an enabled one. */
+  @media (forced-colors: active) {
+    :is(button, input, select, textarea):disabled {
+      color: GrayText;
+    }
   }
 `;

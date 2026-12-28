@@ -515,8 +515,9 @@ export const styles = css`
     ${focusRingInwardOffset}
   }
 
+  /* Only a disabled card has a disabled toggle, and the card is dimmed already. */
   [part='toggle']:disabled {
-    ${disabledControl}
+    cursor: not-allowed;
   }
 
   ${disclosureChevron({

@@ -479,6 +479,11 @@ export const styles: CSSResultGroup = [
       :host(:disabled) :is([part='trigger'], [part~='tag']) {
         border-color: GrayText;
       }
+      :host(:disabled) :is([part~='tag'], [part~='tag__remove-button'], [part='clear-button']),
+      :host(:disabled) [part='trigger'] [part='unknown-value'] {
+        background-color: Canvas;
+        color: GrayText;
+      }
     }
   `,
   formControlInvalidBorder(css`[part='trigger']`),

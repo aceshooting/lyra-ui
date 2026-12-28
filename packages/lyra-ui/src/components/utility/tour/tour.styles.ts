@@ -1,5 +1,5 @@
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledAction, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css, type CSSResultGroup } from 'lit';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
@@ -159,7 +159,7 @@ export const styles: CSSResultGroup = [css`
     margin-inline-end: auto;
   }
   [part="previous-button"]:disabled {
-    ${disabledAction}
+    ${disabledControl}
   }
   [part="next-button"] {
     background: var(--lr-color-brand);

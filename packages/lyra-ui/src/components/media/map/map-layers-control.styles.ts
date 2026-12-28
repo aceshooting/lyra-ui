@@ -133,6 +133,10 @@ export const mapLayersControlStyles = css`
   }
   .map-layers-icon { inline-size: var(--lr-size-1rem); block-size: var(--lr-size-1rem); }
   @media (forced-colors: active) {
+    .map-layers-picker[data-disabled] > summary,
+    .map-layers-picker[data-disabled] > summary .map-layers-picker-value {
+      color: GrayText;
+    }
     span.map-layers-trigger-icon {
       forced-color-adjust: none;
     }

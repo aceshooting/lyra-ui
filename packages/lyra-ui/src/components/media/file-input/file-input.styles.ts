@@ -306,6 +306,9 @@ export const styles: CSSResultGroup = [
 `,
   formControlLabelPlacement,
   css`  @media (forced-colors: active) {
+    :host(:disabled) .dropzone-content {
+      color: GrayText;
+    }
     :host(:not(:disabled)) [part~='file-input'][data-drag-state='default']:where(:not(:focus-visible)):hover,
     :host(:not(:disabled)) .dropzone:hover [part~='file-input'][data-drag-state='default']:where(:not(:focus-visible)) {
       border-color: Highlight;

@@ -274,6 +274,9 @@ export const styles = css`
      Keep border and shadow in system paint while opted out. */
   ${forcedColorsPart('[part~="base"]:not(:disabled, [aria-disabled="true"]):hover:not(:focus-visible)')}
   @media (forced-colors: active) {
+    :host([appearance='link']) [part~='base']:is(:disabled, [aria-disabled='true']) {
+      color: GrayText;
+    }
     [part~='base']:not(:disabled, [aria-disabled='true']):hover:not(:focus-visible) {
       border-color: CanvasText;
       box-shadow: none;

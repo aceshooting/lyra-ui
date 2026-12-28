@@ -1,7 +1,6 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
 import {
   activeFill,
-  disabledAction,
   disabledControl,
   focusRing,
   hoverFill,
@@ -88,7 +87,7 @@ export function iconActionStyles(selector: string, fallbacks: IconActionFallback
   ${enabled}:hover { ${iconActionHover.cssText} }
   ${enabled}:active { ${iconActionActive.cssText} }
   ${selector}:focus-visible { ${focusRing.cssText} }
-  ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledAction.cssText} }`);
+  ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledControl.cssText} }`);
 }
 
 /** Options for {@link outlinedActionStyles}; all are author-controlled CSS. */

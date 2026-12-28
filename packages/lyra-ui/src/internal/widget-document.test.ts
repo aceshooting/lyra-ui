@@ -220,4 +220,19 @@ describe('widget-document resolveTree security and diagnostics', () => {
     });
     expect((doc.root.props?.['value'] as { fallback: string }).fallback.length).to.equal(WIDGET_MAX_STRING_LENGTH);
   });
+
+  it('reads an optional field set to undefined as absent, in a document and in resolveTree', () => {
+    const plain: LyraWidgetNode = { type: 'col', children: [{ type: 'text', props: { value: 'A' } }] };
+    const spelled = {
+      type: 'col', id: undefined, slot: undefined, actionId: undefined, props: undefined,
+      children: [{ type: 'text', props: { value: 'A' }, children: undefined }],
+    } as unknown as LyraWidgetNode;
+    expect(createWidgetDocument(spelled)).to.deep.equal(createWidgetDocument(plain));
+    expect(resolveTree(spelled, makeContext())).to.deep.equal(resolveTree(plain, makeContext()));
+    for (const key of ['id', 'slot', 'actionId', 'props', 'children']) {
+      const invalid = { type: 'col', [key]: null } as unknown as LyraWidgetNode;
+      expect(() => createWidgetDocument(invalid), key).to.throw(TypeError);
+      expect(resolveTree(invalid, makeContext()), key).to.equal(null);
+    }
+  });
 });

@@ -2,7 +2,7 @@ import { expect, fixture, fixtureCleanup, html, oneEvent, waitUntil } from '@ope
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { activateNonmodalOverlay } from '../../../internal/nonmodal-overlay-manager.js';
 import { ControlMapEngine, installWebgl2Stub, type FakeMapControl } from '../../../../test/map-test-harness.js';
 import '../../lr-map.js';
@@ -259,6 +259,13 @@ it('renders standalone, multiple and independently disabled pickers with glyphs 
   const kindsTrigger = kinds!.querySelector('summary')!;
   expect(kindsTrigger.textContent).to.equal('Kinds');
   expect(kindsTrigger.getAttribute('aria-disabled')).to.equal('true');
+  try {
+    if (await enterForcedColors()) {
+      expect(getComputedStyle(kindsTrigger).color, 'gray').to.not.equal(getComputedStyle(regions!.querySelector('summary')!).color);
+    }
+  } finally {
+    await setForcedColors('none');
+  }
   kindsTrigger.click();
   expect(kinds!.open).to.equal(false);
   expect(panel.querySelectorAll('input[name="basemap"]')[0]!.parentElement!.querySelectorAll('svg path').length).to.equal(1);

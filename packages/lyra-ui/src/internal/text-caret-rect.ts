@@ -7,8 +7,6 @@ export type CaretTextControl = HTMLTextAreaElement | HTMLInputElement;
 // in the real control. Deliberately excludes paint-only properties (color,
 // background, etc.) -- those never affect where text/lines break.
 const MIRROR_CSS_PROPS = [
-  'box-sizing',
-  'width',
   'padding-top',
   'padding-right',
   'padding-bottom',
@@ -31,6 +29,9 @@ const MIRROR_CSS_PROPS = [
   'text-indent',
   'text-transform',
   'tab-size',
+  'overflow-wrap',
+  'word-break',
+  'line-break',
   'direction',
 ] as const;
 
@@ -71,14 +72,27 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
   mirror.style.visibility = 'hidden';
   mirror.style.top = '0';
   mirror.style.left = '-9999px';
-  // <textarea> soft-wraps; a single-line <input> never does -- mismatching
+  // A <textarea> soft-wraps unless `wrap="off"`; a single-line <input> never does -- mismatching
   // this makes the mirror wrap where the real control wouldn't (or vice
   // versa), throwing off every offset past the first line/character run.
-  mirror.style.whiteSpace = el.localName === 'textarea' ? 'pre-wrap' : 'pre';
-  mirror.style.overflowWrap = 'break-word';
+  mirror.style.whiteSpace = el.localName === 'textarea' ? computed.whiteSpace || 'pre-wrap' : 'pre';
   for (const prop of MIRROR_CSS_PROPS) {
     mirror.style.setProperty(prop, computed.getPropertyValue(prop));
   }
+  const px = (prop: string): number => parseFloat(computed.getPropertyValue(prop)) || 0;
+  const borderLeft = px('border-left-width');
+  const borders = borderLeft + px('border-right-width');
+  // Space taken by a scrollbar (none for an overlay one); less than 2px is only rounding.
+  const taken = el.offsetWidth - el.clientWidth - borders;
+  const scrollbar = taken > 2 ? taken : 0;
+  let width = px('width');
+  if (computed.boxSizing !== 'border-box') width += borders + px('padding-left') + px('padding-right');
+  // A content-box width may leave the scrollbar out already.
+  if (width > el.offsetWidth - scrollbar + 2) width -= scrollbar;
+  mirror.style.boxSizing = 'border-box';
+  mirror.style.width = `${width}px`;
+  // An RTL control may have its scrollbar on the left.
+  const scrollbarLeft = scrollbar ? Math.max(0, el.clientLeft - borderLeft) : 0;
 
   const offset = Math.min(Math.max(Number.isFinite(index) ? Math.trunc(index) : el.value.length, 0), el.value.length);
   const before = el.value.slice(0, offset);
@@ -101,7 +115,7 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
   const anchorX = computed.direction === 'rtl' ? markerRect.right : markerRect.left;
   const lineHeight = parseFloat(computed.lineHeight) || markerRect.height || 16;
   return new view.DOMRect(
-    elRect.left + (anchorX - mirrorRect.left) - el.scrollLeft,
+    elRect.left + (anchorX - mirrorRect.left) + scrollbarLeft - el.scrollLeft,
     elRect.top + (markerRect.top - mirrorRect.top) - el.scrollTop,
     1,
     lineHeight,

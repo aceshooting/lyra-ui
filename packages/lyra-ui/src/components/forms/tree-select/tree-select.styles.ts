@@ -692,6 +692,10 @@ export const styles: CSSResultGroup = [
       :host(:disabled) :is([part='trigger'], [part~='tag']) {
         border-color: GrayText;
       }
+      :host(:disabled) :is([part~='tag'], [part~='tag__remove-button'], [part='clear-button']) {
+        background-color: Canvas;
+        color: GrayText;
+      }
       [part~='checkbox'] {
         background-color: Canvas;
         border-color: CanvasText;
@@ -723,6 +727,18 @@ export const styles: CSSResultGroup = [
         [part='toggle']:is(:hover, :active) {
         color: inherit;
         background-color: transparent;
+      }
+      /* A disabled node keeps its selection border and check mark, in the color of its text. */
+      [part~='node'][aria-disabled='true'] {
+        forced-color-adjust: auto;
+        background-color: Canvas;
+        border-color: GrayText;
+        color: GrayText;
+      }
+      [part~='node'][aria-disabled='true'] :is([part~='checkbox'], [part~='checkbox--checked'], [part~='checkbox--indeterminate']) {
+        background-color: Canvas;
+        border-color: GrayText;
+        color: GrayText;
       }
     }
   `,

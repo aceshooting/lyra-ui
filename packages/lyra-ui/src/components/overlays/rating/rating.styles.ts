@@ -217,5 +217,9 @@ export const styles = css`
       forced-color-adjust: none;
       color: Highlight;
     }
+    /* Gray already draws the empty stars, so a disabled value stays Highlight and is dimmed. */
+    :host(:disabled) [part~="base"] {
+      opacity: var(--lr-opacity-disabled);
+    }
   }
 `;

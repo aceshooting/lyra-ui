@@ -368,6 +368,10 @@ export const styles: CSSResultGroup = [
   :host(:disabled) {
     opacity: var(--lr-opacity-disabled);
   }
+  /* Dimmed once, by the host. */
+  :host(:disabled) :is([part="previous-page"], [part="next-page"], [part~="remove"]) {
+    opacity: 1;
+  }
   [part="form-control-label"],
   [part="hint"],
   [part="error"] {

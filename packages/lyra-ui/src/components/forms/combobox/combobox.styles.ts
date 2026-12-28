@@ -397,6 +397,10 @@ export const styles: CSSResultGroup = [
       :host(:disabled) :is([part='combobox'], [part~='tag']) {
         border-color: GrayText;
       }
+      :host(:disabled) [part~='tag'] {
+        background-color: Canvas;
+        color: GrayText;
+      }
       [part='option']:is([aria-selected='true'], [data-active], :hover, :active):where(:not([aria-disabled='true'])),
       [part='option']:is([aria-selected='true'], [data-active]):is(:hover, :active):not([aria-disabled='true']) {
         forced-color-adjust: none;

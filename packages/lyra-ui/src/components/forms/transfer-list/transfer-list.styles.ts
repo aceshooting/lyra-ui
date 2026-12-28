@@ -302,6 +302,10 @@ export const styles: CSSResultGroup = [
     [part='item'][aria-disabled='true'] {
       ${disabledControl}
     }
+    /* Dimmed once, by the pane. */
+    :host(:disabled) [part~='pane'] :is([part='item'], input, button) {
+      opacity: 1;
+    }
     :host([readonly]) [part='item'] {
       cursor: default;
     }
@@ -441,6 +445,7 @@ export const styles: CSSResultGroup = [
       :host(:disabled) [part~='pane'] {
         opacity: 1;
         border-color: GrayText;
+        color: GrayText;
       }
       [part='item'][aria-disabled='true'] {
         opacity: 1;

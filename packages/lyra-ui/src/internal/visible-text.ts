@@ -1,6 +1,7 @@
 import {
   attributeOf,
   childNodesOf,
+  flattenedAssignedNodesOf,
   getRootNodeOf,
   localNameOf,
   nodeTypeOf,
@@ -18,6 +19,8 @@ import { asciiWhitespaceTokens } from './ascii-whitespace.js';
  */
 const MAX_DEPTH = 256;
 const MAX_NODES = 4_096;
+/** Values of `display` that leave an element inside its line, so that its text joins its neighbors'. */
+const INLINE_LEVEL = /^(?:-webkit-)?(?:inline|contents|ruby|math|$)/u;
 const NON_CONTENT_ELEMENTS = /* @__PURE__ */ new Set(['script', 'style', 'template']);
 
 const computedStyleOf = (element: Element): CSSStyleDeclaration | undefined =>
@@ -44,7 +47,8 @@ export function isTextExcluded(element: Element): boolean {
  * non-content elements drop out, a descendant's own `aria-label` and an image's `alt` stand in for
  * its content, and open shadow roots contribute what they render. `exclude`'s subtree is left out
  * wherever it appears. Only the content is filtered, so a hidden label still names its control, and
- * text runs are joined as they are, without inventing word breaks inside a line. White space collapses.
+ * text runs are joined as they are, without inventing word breaks inside a line; a `<br>` and every
+ * box that is not inline-level end the line. White space collapses.
  */
 export function visibleText(root: Element, exclude?: Node): string {
   let remaining = MAX_NODES;
@@ -61,19 +65,20 @@ export function visibleText(root: Element, exclude?: Node): string {
         const style = computedStyleOf(element);
         if (excludes(element, style)) return '';
         shown = !isHidden(style) || (rootHidden ??= isHidden(computedStyleOf(root)));
-        if (style?.display === 'block') separator = ' ';
+        if (localNameOf(element) === 'br') return ' ';
+        if (!INLINE_LEVEL.test(style?.display ?? '')) separator = ' ';
         const ariaLabel = attributeOf(element, 'aria-label')?.trim();
-        if (shown && ariaLabel) return ariaLabel;
+        if (shown && ariaLabel) return separator + ariaLabel + separator;
         const alternative = shown && (localNameOf(element) === 'img' || localNameOf(element) === 'area')
           ? attributeOf(element, 'alt')?.trim()
           : undefined;
-        if (alternative) return alternative;
+        if (alternative) return separator + alternative + separator;
       }
       const shadow = shadowRootOf(element);
-      if (shadow) children = shadow.childNodes;
-      else if (localNameOf(element) === 'slot') {
-        const assigned = (element as HTMLSlotElement).assignedNodes({ flatten: true });
-        if (assigned.length > 0) children = assigned;
+      if (shadow) children = childNodesOf(shadow);
+      else {
+        const assigned = flattenedAssignedNodesOf(element);
+        if (assigned?.length) children = assigned;
       }
     } else if (nodeTypeOf(node) !== Node.DOCUMENT_FRAGMENT_NODE) {
       return '';
@@ -89,9 +94,11 @@ export function visibleText(root: Element, exclude?: Node): string {
 export function labelledByReferences(element: Element): { ids: Set<string>; elements: Element[] } {
   const ids = new Set(asciiWhitespaceTokens(attributeOf(element, 'aria-labelledby') ?? ''));
   const root = getRootNodeOf(element) as Partial<Document>;
+  // Not a list where a control of a form carries this name.
+  const reflected = (element as Element & { ariaLabelledByElements?: unknown }).ariaLabelledByElements;
   const elements = ids.size
     ? [...ids].flatMap((id) => root.getElementById?.(id) ?? [])
-    : [...((element as Element & { ariaLabelledByElements?: readonly Element[] | null }).ariaLabelledByElements ?? [])];
+    : Array.isArray(reflected) ? [...(reflected as readonly Element[])] : [];
   return { ids, elements };
 }
 
