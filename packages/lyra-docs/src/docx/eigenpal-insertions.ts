@@ -103,6 +103,11 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
     const { selection: { anchor, head }, cellSelection } = surface.state();
     return placeAt(surface, surface.activeScope(), anchor, head, cellSelection);
   };
+  const caretAtStart = (surface: Surface, place: Place): Place => {
+    if (!place.cells && samePosition(place.anchor, place.head)) return place;
+    const [caret] = endsOf(place);
+    return placeAt(surface, place.scope, caret, caret, null);
+  };
   /** The place after an edit, or null when its paragraphs are gone. */
   const followed = (surface: Surface, place: Place): Place | null => {
     if (JSON.stringify(surface.activeScope()) !== JSON.stringify(place.scope)) return place;
@@ -122,6 +127,9 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
       place.anchorText.slice(Math.min(anchor.offset, head.offset), Math.max(anchor.offset, head.offset)) ===
         anchorText.slice(Math.min(from.offset, to.offset), Math.max(from.offset, to.offset));
     return placeAt(surface, place.scope, kept ? from : caret, kept ? to : caret, null);
+  };
+  const followWaiting = (surface: Surface): void => {
+    for (const item of waiting) item.place &&= followed(surface, item.place);
   };
   const select = (surface: Surface, place: Place): void => {
     if (JSON.stringify(surface.activeScope()) !== JSON.stringify(place.scope)) surface.setActiveScope(place.scope);
@@ -147,25 +155,37 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
       const surface = host.surface();
       if (!surface) return;
       surface.flushPendingInput();
-      const here = read(surface), [caret] = endsOf(here);
+      const here = read(surface);
       // Without its own place, content goes to the caret, and never replaces what is selected now.
-      const place = item.place ?? placeAt(surface, here.scope, caret, caret, null), elsewhere = !samePlace(here, place);
+      item.place ??= caretAtStart(surface, here);
+      const place = item.place, elsewhere = !samePlace(here, place);
       const revision = surface.session.packageRevision();
       inserting = true;
-      let landed: boolean, stopped: Place;
+      let landed = false;
       try {
-        if (elsewhere) host.silently(() => { select(surface, place); });
+        if (elsewhere) {
+          host.silently(() => { select(surface, place); });
+          if (host.surface() !== surface) return;
+          if (surface.session.packageRevision() !== revision || !samePlace(read(surface), place)) continue;
+        }
         landed = await paste(surface, plain, html);
         if (host.surface() !== surface) return;
-        const untouched = surface.session.packageRevision() === revision;
-        // The engine refuses formatted content in some places that take its text.
-        if (!landed && untouched && html && plain) landed = await paste(surface, plain, null);
-        if (host.surface() !== surface) return;
-        stopped = read(surface);
-        if (!landed && surface.session.packageRevision() !== revision) continue;
-        if (landed) shift(surface, item, place, stopped);
+        if (!landed && surface.session.packageRevision() === revision && html && plain) {
+          // A selection change alone can refuse rich content. Reselect the target before trying its text.
+          html = null;
+          if (!samePlace(read(surface), place)) continue;
+          landed = await paste(surface, plain, null);
+          if (host.surface() !== surface) return;
+        }
+        const stopped = read(surface);
+        if (!landed && (surface.session.packageRevision() !== revision || !samePlace(stopped, place))) continue;
+        if (landed) shift(surface, item, place, caretAtStart(surface, stopped));
         if (elsewhere) select(surface, landed ? after(surface, here, place, stopped) : here);
-      } finally { inserting = false; }
+      } finally {
+        inserting = false;
+        // A refused paste made no edit of its own. Account for edits that arrived while notifications were skipped.
+        if (!landed && host.surface() === surface && surface.session.packageRevision() !== revision) followWaiting(surface);
+      }
       return;
     }
     lost = true;
@@ -182,8 +202,13 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
     return placeAt(surface, place.scope, moved(place.anchor), moved(place.head), place.cells);
   };
   const shift = (surface: Surface, item: Insertion, target: Place, stopped: Place): void => {
-    for (const other of waiting) if (other !== item && other.place)
-      other.place = samePlace(other.place, target) ? stopped : after(surface, other.place, target, stopped);
+    for (const other of waiting) if (other !== item && other.place) {
+      if (samePlace(other.place, target)) other.place = stopped;
+      // Check the whole interval before taking a fresh snapshot of a different queued selection.
+      else if (other.place.cells || !samePosition(other.place.anchor, other.place.head))
+        other.place = followed(surface, other.place);
+      else other.place = after(surface, other.place, target, stopped);
+    }
   };
 
   return {
@@ -208,7 +233,7 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
     documentChanged() {
       if (inserting || !waiting.length) return;
       const surface = host.surface();
-      if (surface) for (const item of waiting) item.place &&= followed(surface, item.place);
+      if (surface) followWaiting(surface);
     },
     pending: () => last,
     inserting: () => inserting,

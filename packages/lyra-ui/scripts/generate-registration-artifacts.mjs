@@ -266,12 +266,18 @@ export function checkRegistrationArtifacts(packageDir = defaultPackageDir) {
   return { findings, ...expected };
 }
 
-export function generateRegistrationArtifacts(packageDir = defaultPackageDir) {
+// A scaffold commits the derived side effects together with the package exports.
+export function generateRegistrationSources(packageDir = defaultPackageDir) {
   const expected = expectedArtifacts(packageDir);
   writeFileSync(expected.paths.allBarrel, expected.allBarrel);
   writeFileSync(expected.paths.ssrAllBarrel, expected.ssrAllBarrel);
   writeFileSync(expected.paths.allowlist, expected.allowlist);
   writeServerWrappers(expected.artifacts.allTags, packageDir);
+  return expected;
+}
+
+export function generateRegistrationArtifacts(packageDir = defaultPackageDir) {
+  const expected = generateRegistrationSources(packageDir);
   generateSideEffects(packageDir);
   return expected.artifacts;
 }

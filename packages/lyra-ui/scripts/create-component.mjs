@@ -16,6 +16,8 @@ import {
 } from './component-metadata-source.mjs';
 import { commitSourceWritePlan, readSourceSnapshot } from './source-fixture-io.mjs';
 import { expandLyraInventoryManifest } from './generate-component-inventory.mjs';
+import { expectedPackage } from './generate-package-exports.mjs';
+import { generateRegistrationSources } from './generate-registration-artifacts.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 const PROFILE = 'new-component-experimental';
@@ -363,7 +365,8 @@ function verificationSteps(testPath) {
     commandStep('tag-aliases', ['run', 'tag-aliases']),
     commandStep('manifest', ['run', 'manifest']),
     commandStep('component-metadata', ['run', 'component-metadata']),
-    commandStep('registrations', ['run', 'registrations']),
+    // Run the same entry check as pnpm registrations, then generate in-process for rollback.
+    commandStep('registrations', ['run', 'tag-aliases']),
     commandStep('manifest', ['run', 'manifest']),
     { id: 'component-families', command: 'node', args: ['scripts/component-families.test.mjs'] },
     commandStep('component-inventory', ['run', 'check:component-inventory']),
@@ -389,6 +392,7 @@ async function runProcessStep(packageDir, step) {
   if (result.status !== 0) {
     throw new Error(`${step.id} failed with exit code ${String(result.status)}.`);
   }
+  if (step.id === 'registrations') return generateRegistrationSources(packageDir);
 }
 
 export async function scaffoldComponent({
@@ -411,10 +415,10 @@ export async function scaffoldComponent({
     familyLabel: state.familyEntry.label,
   };
   const registrationEntry = join(packageDir, 'src/components', `${tag}.ts`);
-  // What a step rewrites besides the metadata sources, which it reports itself.
+  // Generated files outside the metadata and package write plans.
   const stepOutputs = {
     manifest: [state.paths.manifest],
-    registrations: [state.paths.allBarrel, state.paths.ssrAllBarrel, state.paths.allowlist, state.paths.packageJson],
+    registrations: [state.paths.allBarrel, state.paths.ssrAllBarrel, state.paths.allowlist],
   };
   const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
   // Every write of this run with the content it replaced (`null` for a new file). Rollback undoes a
@@ -441,15 +445,10 @@ export async function scaffoldComponent({
   };
   const execute = async step => {
     const before = (stepOutputs[step.id] ?? []).map(file => ({ file, original: read(file) }));
-    let completed = false;
     try {
-      const result = await runStep(step);
-      completed = true;
-      return result;
+      return await runStep(step);
     } finally {
-      // package.json is also edited by hand: after a failed step, a change in it may not be ours.
-      recordWrites(before.filter(({ file }) => completed || file !== state.paths.packageJson)
-        .map(entry => ({ ...entry, expected: read(entry.file) })));
+      recordWrites(before.map(entry => ({ ...entry, expected: read(entry.file) })));
     }
   };
   const authored = [
@@ -501,6 +500,13 @@ export async function scaffoldComponent({
     for (const step of steps.slice(1)) {
       const result = await execute(step);
       if (step.id === 'component-metadata') recordWrites(result?.metadataWrites);
+      if (step.id === 'registrations' && result?.sideEffects) {
+        // A script may have been saved while registrations ran. Commit both generated fields
+        // against the same snapshot, keeping those exact bytes for a later rollback.
+        const snapshot = readSourceSnapshot(packageDir, 'package.json');
+        const { pkg, exports } = expectedPackage(packageDir, snapshot.original);
+        commitWrites([{ ...snapshot, expected: jsonSource({ ...pkg, sideEffects: result.sideEffects, exports }) }]);
+      }
     }
 
     const materialized = readJson(state.paths.inventory).components.find((entry) => entry.tag === tag);

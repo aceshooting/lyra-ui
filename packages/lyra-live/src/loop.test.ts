@@ -667,6 +667,33 @@ test('an approved call runs with the arguments that were approved, checked once'
   assert.deepEqual([shown, ran, checks], [{ month: 'Jan', revision: 1 }, [{ month: 'Jan', revision: 1 }], 1]);
 });
 
+test('listeners and the approval predicate cannot edit the arguments seen by later observers', async () => {
+  const seen: string[] = [];
+  const inspect = (args: unknown, change: string): true => {
+    const { period } = args as { period: { month: string } };
+    seen.push(period.month);
+    period.month = change;
+    return true;
+  };
+  const guarded: LiveTool = {
+    ...tool('report', async input => { inspect(input, 'Jun'); return 'ok'; }),
+    validate: input => ({ ok: true, value: input as JsonValue }),
+    requiresApproval: args => inspect(args, 'Mar'),
+  };
+  const input = { period: { month: 'Jan' } };
+  const t = turn([toolRound([{ id: 'c', name: 'report', input }]), textRound('ok')], {
+    tools: [guarded],
+    onEvent(event) {
+      if (event.type === 'tool' && event.state === 'running') inspect(event.input, 'Feb');
+      if (event.type === 'approval-request') inspect(event.args, 'Apr');
+    },
+    approveTool: ({ args }) => inspect(args, 'May'),
+  });
+  assert.equal((await t.run()).ok, true);
+  assert.deepEqual(seen, ['Jan', 'Jan', 'Jan', 'Jan', 'Jan']);
+  assert.equal(input.period.month, 'Jan');
+});
+
 test('the predicate, the event, the approver and the tool all get the value that the check admitted', async () => {
   for (const value of ['plain', ['one'], null, 0, false, { label: 'one' }] as JsonValue[]) {
     const seen: unknown[] = [];

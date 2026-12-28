@@ -62,8 +62,8 @@ export interface LiveTool<I = JsonValue> {
   /**
    * When `true`, or when a predicate returns `true` for the call's arguments, the agent loop pauses
    * and asks `approveTool` before invoking `run`. Denied calls return an error result without
-   * running the tool. The person approves what runs: `run` receives a copy of the arguments made
-   * before the question, so later changes do not reach it. Arguments that `structuredClone()`
+   * running the tool. The predicate, approval event, approver and `run` each receive their own
+   * copy of the validated arguments. Arguments that `structuredClone()`
    * cannot copy (only a `validate` of your own can admit them) fail the call. The arguments are an
    * object unless `validate` admits another value; a predicate that throws asks.
    */
@@ -118,7 +118,7 @@ export function toolRequiresApproval(tool: LiveTool, args: JsonValue): boolean {
   if (tool.requiresApproval === true) return true;
   if (typeof tool.requiresApproval === 'function') {
     try {
-      return tool.requiresApproval(args) === true;
+      return tool.requiresApproval(structuredClone(args)) === true;
     } catch {
       return true;
     }

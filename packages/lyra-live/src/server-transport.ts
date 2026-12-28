@@ -412,7 +412,8 @@ export function serverTransport(o: ServerTransportOptions): LiveTransport {
           yield* boards();
           if (event.type === 'start' && isString(event.turnId)) turnId = event.turnId;
           if (event.type === 'approval-decision') abortApproval(event.callId);
-          yield event;
+          // Keep the server's request intact for the approval hook and the decision POST.
+          yield event.type === 'approval-request' ? structuredClone(event) : event;
           // The request may leave out the turn that `start` named.
           const askedBy = event.type === 'approval-request' ? event.turnId || turnId : '';
           if (event.type === 'approval-request' && askedBy && !signal.aborted) {

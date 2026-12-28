@@ -237,8 +237,18 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
   for (const t of o.tools) if (!byName.has(t.name)) byName.set(t.name, t);
   const outcomes = await Promise.all(calls.map(async (call, index): Promise<LiveToolResult> => {
     const started = Date.now();
-    emit(o, { type: 'tool', id: call.id, name: call.name, state: 'running', input: call.input });
     const tool = byName.get(call.name);
+    // The running event precedes validation. Its listener must not edit a pending call.
+    let input: JsonValue | undefined = call.input;
+    if (tool?.requiresApproval && input !== null && typeof input === 'object') {
+      try {
+        input = structuredClone(input);
+      } catch {
+        // Leave uncopyable input to the tool's check and omit it from the event.
+        input = undefined;
+      }
+    }
+    emit(o, { type: 'tool', id: call.id, name: call.name, state: 'running', input });
     let result: LiveToolResult;
     if (index >= limits.maxToolCallsPerRound) result = rejected('too many tool calls');
     else if (!tool) result = rejected(`unknown tool: ${cutText(call.name, MAX_NAME_ECHO)}`);
@@ -250,14 +260,14 @@ async function runCalls(o: AgentTurnOptions, calls: Round['calls'], conversation
       if (checked && 'refused' in checked) {
         result = checked.refused;
       } else {
-        const candidateValue = checked ? checked.shown : call.input;
         let allowed = true;
-        if (toolRequiresApproval(tool, candidateValue)) {
-          emit(o, { type: 'approval-request', callId: call.id, name: call.name, args: candidateValue });
+        if (checked && toolRequiresApproval(tool, checked.shown)) {
+          emit(o, { type: 'approval-request', callId: call.id, name: call.name, args: checked.shown });
           let approved = false;
           if (o.approveTool && !o.signal.aborted) {
             try {
-              const decision = await orAborted(Promise.resolve(o.approveTool({ callId: call.id, name: call.name, args: candidateValue }, o.signal)), o.signal);
+              const args = structuredClone(checked.value);
+              const decision = await orAborted(Promise.resolve(o.approveTool({ callId: call.id, name: call.name, args }, o.signal)), o.signal);
               approved = !o.signal.aborted && decision === true;
             } catch {
               approved = false;

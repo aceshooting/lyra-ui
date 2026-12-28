@@ -448,6 +448,29 @@ test('an approval is given only by a host that says exactly true, and a stop or 
   assert.deepEqual(await run(async () => { controller.abort(); return true; }, controller), { posted: [], last: { type: 'error', code: 'aborted' } });
 });
 
+test('editing a streamed request cannot change the call or arguments shown for approval', async () => {
+  const ask = { type: 'approval-request', turnId: 'turn-1', callId: 'c', name: 'report', args: [{ month: 'Jan' }] };
+  const shown: unknown[] = [];
+  const posted: unknown[] = [];
+  const transport = serverTransport({
+    url: BASE,
+    fetch: async (url, init) => {
+      if (String(url).endsWith('/config')) return Response.json(config());
+      if (String(url).endsWith('/chat')) return chunked(line(ask) + line({ type: 'error', code: 'aborted' }));
+      posted.push(JSON.parse(String(init?.body)));
+      return Response.json({});
+    },
+    approveTool: req => { shown.push(req); return true; },
+  });
+  for await (const event of transport.send(request(), signal())) {
+    if (event.type !== 'approval-request') continue;
+    event.callId = 'other';
+    (event.args as { month: string }[])[0]!.month = 'Feb';
+  }
+  assert.deepEqual(shown, [{ turnId: 'turn-1', callId: 'c', name: 'report', args: [{ month: 'Jan' }] }]);
+  assert.deepEqual(posted, [{ turnId: 'turn-1', callId: 'c', approved: true }]);
+});
+
 test('server-side approval timeout aborts pending approveTool immediately without blocking the stream', async () => {
   const ask = { type: 'approval-request', turnId: 'turn-1', callId: 'c1', name: 'wipe', args: { table: 'orders' } };
   const decided = { type: 'approval-decision', callId: 'c1', approved: false };

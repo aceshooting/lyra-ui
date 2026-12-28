@@ -17,6 +17,7 @@ import {
   checkRegistrationArtifacts,
   deriveRegistrationArtifacts,
   generateRegistrationArtifacts,
+  generateRegistrationSources,
   updateAllBarrel,
   updateSsrAllBarrel,
 } from './generate-registration-artifacts.mjs';
@@ -235,6 +236,10 @@ try {
     ],
   );
 
+  const packageFile = join(fixtureRoot, 'package.json');
+  const original = readFileSync(packageFile, 'utf8');
+  const sources = generateRegistrationSources(fixtureRoot);
+  assert.equal(readFileSync(packageFile, 'utf8'), original, 'source generation leaves the package write to its caller');
   generateRegistrationArtifacts(fixtureRoot);
   assert.deepEqual(checkRegistrationArtifacts(fixtureRoot).findings, []);
 
@@ -260,7 +265,8 @@ try {
   assert.match(allowlist, /ROOT_BARREL_TAGS = \[\n  'lr-alpha',\n  'lr-beta',/);
   assert.match(allowlist, /ROOT_BARREL_OPTIONAL_PEER_TAGS = \[\n  'lr-optional',/);
 
-  const sideEffects = JSON.parse(readFileSync(join(fixtureRoot, 'package.json'), 'utf8')).sideEffects;
+  const sideEffects = JSON.parse(readFileSync(packageFile, 'utf8')).sideEffects;
+  assert.deepEqual(sources.sideEffects, sideEffects);
   assert.deepEqual(sideEffects, [...new Set(sideEffects)].sort());
   for (const entry of [
     './dist/all.js',

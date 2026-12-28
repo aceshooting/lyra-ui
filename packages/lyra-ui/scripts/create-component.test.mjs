@@ -12,6 +12,11 @@ import { normalizeManifest } from './component-inventory.mjs';
 import { expandLyraInventoryManifest } from './generate-component-inventory.mjs';
 import { generateTagAliases } from './generate-tag-aliases.mjs';
 import {
+  CURATED_ADMISSION_MODULES,
+  CURATED_COMPONENT_HELPER_MODULES,
+  CURATED_UTILITY_MODULES,
+} from './generate-package-exports.mjs';
+import {
   assembleComponentMetadata,
   commitComponentMetadataWritePlan,
   createComponentMetadataWritePlan,
@@ -714,6 +719,39 @@ test('rollback preserves a conflicting family write chain across generator trans
     },
   }), /inventory failed; rollback preserved concurrent changes/);
   assert.equal(readFileSync(file, 'utf8'), afterGenerator);
+});
+
+test('rollback undoes generated package fields but keeps a script saved during registration', async () => {
+  const packageDir = fixturePackage();
+  const file = join(packageDir, 'package.json');
+  const pkg = { ...JSON.parse(readFileSync(file, 'utf8')), exports: { '.': './dist/lyra.js' }, sideEffects: [] };
+  write(file, JSON.stringify(pkg));
+  for (const source of [...CURATED_COMPONENT_HELPER_MODULES, ...CURATED_UTILITY_MODULES]) {
+    write(join(packageDir, source), 'export {};\n');
+  }
+  for (const { source } of CURATED_ADMISSION_MODULES) write(join(packageDir, source), 'export {};\n');
+  const independent = JSON.stringify({ ...pkg, scripts: { preview: 'node preview.mjs' } });
+  const sideEffects = ['./src/components/lr-status-panel.ts'];
+  const inner = successfulRunner(packageDir, []);
+  let generated;
+  await assert.rejects(scaffoldComponent({
+    packageDir, family: 'utility', name: 'status-panel',
+    runStep(step) {
+      if (step.id === 'registrations') {
+        write(file, independent);
+        return { sideEffects };
+      }
+      if (step.id === 'test-chromium') {
+        generated = JSON.parse(readFileSync(file, 'utf8'));
+        throw new Error('browser failure');
+      }
+      return inner(step);
+    },
+  }), /browser failure/);
+  assert.equal(readFileSync(file, 'utf8'), independent);
+  assert.ok(generated.exports['./components/lr-status-panel.js']);
+  assert.deepEqual(generated.sideEffects, sideEffects);
+  assert.equal(generated.scripts.preview, 'node preview.mjs');
 });
 
 test('rollback keeps work saved next to the scaffold while its steps ran', async () => {

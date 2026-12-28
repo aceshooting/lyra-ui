@@ -150,6 +150,48 @@ test('a selection across paragraphs is replaced only while everything in it is u
   }
 });
 
+test('an edit during a refused paste moves the places of both the retry and later pastes', async () => {
+  for (const later of [false, true]) {
+    const m = model('ab', 'cd', 'ef', 'gh');
+    if (later) {
+      m.select({ paragraphId: 'p3', offset: 2 });
+      m.insertions.add('Y', Promise.resolve(null));
+    }
+    m.select({ paragraphId: 'p0', offset: 1 }, { paragraphId: 'p2', offset: 1 });
+    m.insertions.add('X', Promise.resolve(null));
+    m.state.before = () => {
+      m.state.before = () => true;
+      m.select({ paragraphId: 'p1', offset: 1 });
+      m.replace('KEEP');
+      return false;
+    };
+    await m.settled();
+    assert.deepEqual([m.text(), m.caret()], [later ? 'aXb|cKEEPd|ef|ghY' : 'aXb|cKEEPd|ef|gh', ['p1', 5, 5]]);
+  }
+});
+
+test('a later paste preserves edits and selections made as the first paste lands', async () => {
+  for (const [range, expected] of [['caret', 'ab|XYKEEP|ef|gh'], ['single', 'ab|YK!EEP|ef|ghX'], ['multiple', 'aYb|K!EEP|ef|ghX']] as const) {
+    const edit = range !== 'caret';
+    const m = model('ab', 'KEEP', 'ef', 'gh');
+    m.select(edit ? { paragraphId: 'p3', offset: 2 } : { paragraphId: 'p1', offset: 0 });
+    m.insertions.add('X', Promise.resolve(null));
+    if (range === 'multiple') m.select({ paragraphId: 'p0', offset: 1 }, { paragraphId: 'p2', offset: 1 });
+    if (range === 'single') m.select({ paragraphId: 'p1', offset: 0 }, { paragraphId: 'p1', offset: 4 });
+    m.insertions.add('Y', Promise.resolve(null));
+    m.state.before = () => {
+      m.state.before = () => true;
+      queueMicrotask(() => {
+        m.select({ paragraphId: 'p1', offset: 1 }, { paragraphId: 'p1', offset: edit ? 1 : 5 });
+        if (edit) m.replace('!');
+      });
+      return true;
+    };
+    await m.settled();
+    assert.equal(m.text(), expected, range);
+  }
+});
+
 test('content whose place is gone replaces nothing that is selected now', async () => {
   const cells = { cellIds: ['p1'] };
   for (const [name, act] of [
@@ -165,6 +207,23 @@ test('content whose place is gone replaces nothing that is selected now', async 
     await m.settled();
     assert.deepEqual([m.text(), m.caret(), m.state.cellSelections],
       ['XKEEP', { forwards: ['p1', 1, 5], backwards: ['p1', 5, 1], cells: ['p1', 1, 1] }[name], name === 'cells' ? [cells] : []], name);
+  }
+});
+
+test('plain text after a refused rich paste leaves the new selection intact', async () => {
+  for (const removed of [true, false]) {
+    const m = model('doomed', 'KEEP');
+    m.insertions.add('X', Promise.resolve('<b>X</b>'));
+    if (removed) m.remove('p0');
+    m.select({ paragraphId: 'p1', offset: 0 });
+    m.state.before = html => {
+      if (!html) return true;
+      m.select({ paragraphId: 'p1', offset: 0 }, { paragraphId: 'p1', offset: 4 });
+      return false;
+    };
+    await m.settled();
+    assert.deepEqual([m.text(), m.caret(), m.state.pasted],
+      [removed ? 'XKEEP' : 'doomedX|KEEP', removed ? ['p1', 1, 5] : ['p1', 0, 4], [null]]);
   }
 });
 

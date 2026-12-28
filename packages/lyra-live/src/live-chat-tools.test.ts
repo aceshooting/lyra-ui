@@ -222,7 +222,10 @@ test('what a person approves is what runs and what is reported, whatever happens
   const ran: JsonValue[] = [];
   const reported: JsonValue[] = [];
   let checks = 0;
-  const plain = { name: 'report', description: 'Report.', inputSchema: { type: 'object', properties: { month: { type: 'string' }, revision: { type: 'number' } } }, requiresApproval: true } as const;
+  const plain = {
+    name: 'report', description: 'Report.', inputSchema: { type: 'object', properties: { month: { type: 'string' }, revision: { type: 'number' } } },
+    requiresApproval: (args: JsonValue) => { (args as { month: string }).month = 'changed by the predicate'; return true; },
+  } as const;
   const run = async (input: JsonValue): Promise<string> => { ran.push(structuredClone(input)); (input as { month: string }).month = 'changed by the tool'; return 'ok'; };
   // Fills in a default that differs at each check, and admits the caller's own object.
   const defaulting = defineTool({ ...plain, run, validate: input => ({ ok: true, value: Object.assign(input as object, { revision: ++checks }) as JsonValue }) });

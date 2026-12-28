@@ -623,10 +623,10 @@ export function closeWildcardPackageExports(
   return result;
 }
 
-function expectedPackage(packageDir) {
+export function expectedPackage(packageDir, packageSource) {
   const packageJsonPath = join(packageDir, 'package.json');
   const inventoryPath = join(packageDir, 'scripts', 'fixtures', 'component-inventory.json');
-  const pkg = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
+  const pkg = JSON.parse(packageSource ?? readFileSync(packageJsonPath, 'utf8'));
   const inventory = JSON.parse(readFileSync(inventoryPath, 'utf8'));
   const componentExports = deriveExplicitComponentExports(inventory, { packageDir });
   const utilityExports = deriveExplicitUtilityExports({ packageDir });

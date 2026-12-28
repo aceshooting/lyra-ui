@@ -401,7 +401,8 @@ test('POST /tools runs an approved call with the arguments that were approved', 
   const ran: unknown[] = [];
   let checks = 0;
   const report = defineTool({
-    name: 'report', description: 'Report.', inputSchema: { type: 'object', properties: { month: { type: 'string' } } }, requiresApproval: true,
+    name: 'report', description: 'Report.', inputSchema: { type: 'object', properties: { month: { type: 'string' } } },
+    requiresApproval: args => { (args as { month: string }).month = 'changed by the predicate'; return true; },
     validate: input => ({ ok: true, value: { ...(input as { month: string }), check: ++checks } }),
     async run(input) { ran.push(input); return 'ok'; },
   });
@@ -410,7 +411,8 @@ test('POST /tools runs an approved call with the arguments that were approved', 
   const answer = await h.handler(post('/tools', { name: 'report', input: { month: 'Jan' } }));
   assert.equal(answer.status, 200);
   assert.deepEqual(ran, shown);
-  assert.equal((ran[0] as { month: string }).month, 'Jan');
+  assert.deepEqual(ran, [{ month: 'Jan', check: 1 }]);
+  assert.equal(checks, 1);
 });
 
 test('POST /tools checks the input once: a refused one is 400, a check that throws is a failed call', async () => {
