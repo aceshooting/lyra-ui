@@ -337,3 +337,16 @@ test('a queue lets go of the items it dropped or handed out', () => {
   const held = (queue as unknown as { items: ({ value: string } | undefined)[] }).items;
   assert.deepEqual(held.filter(Boolean).map(item => item!.value), ['c']);
 });
+test('a listener that commits again or unsubscribes another never leaves an older state behind', async () => {
+  const registry = new HostQueryRegistry();
+  registry.register('sales', { maxBytes: 1000, maxRows: 20, authorize: () => true, execute: async () => ({ data: [1] }) });
+  const controller = new LiveDataController(registry, context);
+  const seen: string[] = [];
+  let left = 0;
+  controller.subscribe(snapshot => { if (snapshot.status === 'ready') { offLeft(); controller.setContext({ ...context, viewerId: 'other' }); } });
+  controller.subscribe(snapshot => { seen.push(snapshot.status); });
+  const offLeft = controller.subscribe(snapshot => { if (snapshot.status === 'ready' || snapshot.status === 'idle') left++; });
+  await controller.refresh('sales');
+  assert.deepEqual([seen.at(-1), seen.includes('ready'), controller.snapshot.status, left], ['idle', false, 'idle', 0]);
+  controller.dispose();
+});

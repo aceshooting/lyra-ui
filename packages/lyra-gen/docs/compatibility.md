@@ -173,6 +173,8 @@ release notes when migrating. Lyra UI's own version does not determine the compa
   `validateDashboardDefinition()` do all of it.
 - Common events of the rendered elements, such as `input`, `change`, `lr-change` and `lr-select`, no longer
   leave `<lr-gen-view>`. Listen to its own `lr-gen-*` events, or declare an action or a binding in the catalog.
+- `LyraGenRepairWorkflowOptions` no longer has `recovery`, `maxIsolated` and `requireIntactSection`. `repairView()`
+  always ignored them and validates strictly: remove them from the call.
 - With `recovery="isolate"`, a root that fails while it renders is an error, because nothing of the view is left.
 - `observeGenView()` counts warnings in `lyra.gen.warning`. Alert on `lyra.gen.error` without testing `errorCount`.
 - `createCatalog()` refuses a role that maps a property it does not declare. If your role copies `bar-list` or

@@ -220,7 +220,7 @@ const prompt = buildCatalogPrompt(catalog);
 
 ## Host-owned defaults, child bounds and ancestor names
 
-Four role members let a host move rules out of prompt prose. All are opt in per role; roles that set
+Five role members let a host move rules out of prompt prose. All are opt in per role; roles that set
 none behave as before and stored views keep validating.
 
 - `defaults: { rowLabelWidth: 'auto' }` fills a property the model omitted, under the node's own
@@ -239,6 +239,9 @@ none behave as before and stored views keep validating.
   `loading`; `input`, `textarea` and `select` `errorText`; and `search` `loading`, `empty` and
   `errorText`. Authored configuration such as an initial sort, paging, a fixed search term and
   selection bindings stays model-facing.
+- `displayData: ['data']` marks properties the element only shows as data, so the keys of their open
+  maps may be named like a URL (`url`, `href`). `json-viewer` and `openapi-viewer` use it; see
+  [security](security.md) for the conditions.
 - `minChildren`, `maxChildren` and `childLimits: { panel: { min: 1, max: 5 } }` bound how many
   children a node has and how many of one role. `validateView()` reports `children.min`,
   `children.max`, `children.role-min` and `children.role-max` at `/children` (repairable), the JSON

@@ -105,6 +105,12 @@ export interface DashboardStoreOptions {
    */
   readonly migrateCatalog?: (definition: JsonObject) => unknown;
   /**
+   * Apply each role's trusted `legacy` normalizer to every definition before it is validated, so a
+   * dashboard stored in an older shape of a role still opens. It runs after `migrateCatalog`. Stored
+   * revisions stay as they were written; the next write stores the current shape.
+   */
+  readonly legacy?: boolean;
+  /**
    * Most superseded draft revisions retained in `history` (default 100, minimum 1). Older entries
    * are dropped when a write appends a new one, except revisions that are publications or the
    * followed publication. Publications are never pruned.
@@ -233,12 +239,13 @@ function copyDashboardRecordUnchecked(input: unknown): DashboardRecord {
   });
 }
 
-export function validateDashboardDefinition(input: unknown, catalog: LyraGenCatalog): DashboardDefinition {
+/** Validates a definition against the catalog; `legacy` first applies each role's trusted `legacy` normalizer. */
+export function validateDashboardDefinition(input: unknown, catalog: LyraGenCatalog, options: { readonly legacy?: boolean } = {}): DashboardDefinition {
   const value = object(copyDashboardJson(input));
   keys(value, ['format', 'version', 'title', 'view', 'dataSources']);
   if (value['format'] !== 'lyra-dashboard' || value['version'] !== 1) invalid('Unsupported dashboard format or version.');
   if (typeof value['title'] !== 'string' || value['title'].length > 512) invalid('Invalid dashboard title.');
-  const view = validateView(value['view'], catalog);
+  const view = validateView(value['view'], catalog, options.legacy === true ? { legacy: true } : {});
   if (!view.ok) invalid(`Invalid dashboard view: ${view.diagnostics.map(item => item.message).join('; ')}`);
   if (!Array.isArray(value['dataSources']) || value['dataSources'].length > 128) invalid('Invalid data-source references.');
   const ids = new Set<string>();
@@ -336,7 +343,7 @@ export class DashboardStore {
     catch { return invalid('The dashboard could not be migrated to the current catalog.'); }
   }
   #definition(input: unknown, context: DashboardContext): DashboardDefinition {
-    const definition = validateDashboardDefinition(this.#migrated(input), this.#options.catalog);
+    const definition = validateDashboardDefinition(this.#migrated(input), this.#options.catalog, { legacy: this.#options.legacy === true });
     for (const reference of definition.dataSources) {
       if (reference['parameters'] && !this.#options.allowSourceParameters?.(reference, context)) invalid('Data-source parameters require explicit host permission.');
     }

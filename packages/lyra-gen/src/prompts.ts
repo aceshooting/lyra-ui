@@ -71,7 +71,7 @@ function withoutReviewedUrls(sinks: NonNullable<LyraGenComponent['urlSinks']>): 
 export function exportCatalogArtifact(catalog: LyraGenCatalog, options: LyraGenHostStateOptions = {}): JsonObject {
   // Host-only properties are adapter output, never generated content, so prompts never name them.
   const components = Object.fromEntries(Object.entries(catalog.components).map(([role, component]) =>
-    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties' && key !== 'elementProperties' && key !== 'defaults' && key !== 'hostOwned' && key !== 'hostState' && key !== 'initialProperties').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : key === 'properties' ? modelProperties(component, options.includeHostState === true) : key === 'required' ? component.required!.filter(name => !component.hostOwned?.includes(name)) : value]))]));
+    [role, Object.fromEntries(Object.entries(component).filter(([key]) => key !== 'hostProperties' && key !== 'elementProperties' && key !== 'defaults' && key !== 'hostOwned' && key !== 'hostState' && key !== 'displayData' && key !== 'initialProperties').map(([key, value]) => [key, key === 'urlSinks' ? withoutReviewedUrls(component.urlSinks!) : key === 'properties' ? modelProperties(component, options.includeHostState === true) : key === 'required' ? component.required!.filter(name => !component.hostOwned?.includes(name)) : value]))]));
   return stable({ format: 'lyra-gen-catalog', formatVersion: '1', id: catalog.id, version: catalog.version, components, actions: catalog.actions ?? {}, ...(catalog.queries ? { queries: catalog.queries } : {}) }) as JsonObject;
 }
 
@@ -790,6 +790,7 @@ function scopedCatalog(catalog: LyraGenCatalog, node: LyraGenNode, extra: readon
  * Prompt for a revision of an existing view: the model returns one `LyraGenPatch` for
  * `applyViewPatch()`. With `nodeId`, only that node's subtree and the catalog roles it uses are sent
  * and the patch is asked to stay inside it; pass the same `nodeId` to `applyViewPatch()` to enforce that.
+ * Host state is left out, and a `replace` discards it: set it again after applying a patch.
  */
 export function buildRefinementPrompt(catalog: LyraGenCatalog, view: LyraGenView, instruction: string, options: LyraGenRefinementPromptOptions = {}): string {
   if (typeof instruction !== 'string' || !instruction.trim()) throw new RangeError('A refinement needs a non-empty instruction.');
@@ -802,6 +803,7 @@ export function buildRefinementPrompt(catalog: LyraGenCatalog, view: LyraGenView
     'Operations: {"op":"replace","nodeId","node"} swaps an existing node for a new node with the same id; {"op":"remove","nodeId"} deletes a non-root node; {"op":"insert","parentId","node","before"?,"after"?} adds a node with a new unique id under an existing parent, before or after one of its children or last; {"op":"set","nodeId","prop","value"} changes one property of an existing node; {"op":"move","nodeId","parentId","before"?,"after"?} moves an existing non-root node and its subtree under another parent, positioned like an insert. Replace, remove or move each node at most once, set each property once, and keep the ids of nodes that stay.',
     ...(options.nodeId === undefined ? [] : [`Change only node ${JSON.stringify(node.id)} and its descendants: every nodeId and parentId must be that node or inside it. Use only the roles listed below.`]),
     `A node is {${NODE_MEMBERS}}. Use unique ids, explicit accessible names, approved properties and declared child slots only.`,
+    ...(JSON.stringify(shown) === JSON.stringify(node) ? [] : ['Some nodes hold runtime state of the host that is not shown here, and a replace discards it. Change existing nodes with set, insert, move and remove; replace a node only when those cannot express the change.']),
     contentRules(scoped), VALUE_RULES, BOUND_RULES,
     options.nodeId === undefined ? 'Current view:' : 'Current node:',
     JSON.stringify(stable(options.nodeId === undefined ? { ...view, root: shown } : shown)),

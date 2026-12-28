@@ -42,5 +42,6 @@ test('technical roles accept nested JSON and a full-size trace', () => {
   const ok = (root: LyraGenNode): void => { const checked = validateView(view(root), catalog); assert.ok(checked.ok, JSON.stringify(checked.diagnostics)); };
   ok({ id: 'j', type: 'json-viewer', props: { data: { a: { b: [{ c: 1 }] }, d: [1, 'x', null, true] } } });
   ok({ id: 'j', type: 'json-viewer', props: { data: [1, 2, 3] } });
+  ok({ id: 'j', type: 'json-viewer', props: { data: { name: 'alpha', url: 'https://api.example.com/1', links: [{ href: '/2' }] } } });
   ok({ id: 'tr', type: 'trace-tree', props: { label: 'T', spans: Array.from({ length: 500 }, (_, i) => span(`s${i}`)) } });
 });

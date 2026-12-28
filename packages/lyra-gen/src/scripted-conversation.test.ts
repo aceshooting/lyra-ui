@@ -406,3 +406,14 @@ test('an abort listener that disposes or navigates wins over the run that aborte
     else assert.equal(conversation.snapshot.step.id, 'weather');
   }
 });
+
+test('a subscriber that publishes again or unsubscribes another leaves each listener with the newest state once', () => {
+  const conversation = createScriptedConversation({ tree, catalog, surfaceId: 'guided', buildStep: () => new Promise<LyraGenScriptedBuildResult>(() => {}) });
+  const seen: string[] = [];
+  let left = 0;
+  conversation.subscribe(snapshot => { offLeft(); if (snapshot.status !== 'disposed') conversation.dispose(); });
+  conversation.subscribe(snapshot => { seen.push(snapshot.status); });
+  const offLeft = conversation.subscribe(() => { left++; });
+  conversation.restart();
+  assert.deepEqual([seen, left], [['disposed'], 0]);
+});

@@ -326,6 +326,14 @@ export interface LyraGenComponent {
    * property that is not required, bound or `hostOwned`.
    */
   readonly hostState?: readonly string[];
+  /**
+   * Declared properties whose value the element only shows as data, such as the document of a JSON or
+   * OpenAPI viewer. Keys of their open maps may then be named like a URL (`url`, `href`, `src`),
+   * which is refused everywhere else. Name a property only when the element never loads, navigates to
+   * or links a value because of its key. Each name is a declared property that is not bound, not a
+   * URL sink and not named like a URL itself.
+   */
+  readonly displayData?: readonly string[];
   readonly slots?: readonly string[];
   /** Allowed child catalog types; true allows all types in the active catalog. */
   readonly children?: boolean | readonly string[];

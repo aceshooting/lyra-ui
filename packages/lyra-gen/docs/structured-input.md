@@ -65,6 +65,11 @@ a node outside that subtree is then refused with `patch.scope`; removing the nod
 Take the `nodeId` from your own request, never from the answer. Without it, a valid patch may change
 any node of the view.
 
+The prompt leaves out host state such as `loading` (see `hostState` in
+[catalog presets](catalog-presets.md)) and asks the model to prefer the narrower operations, because
+the new node of a `replace` stands as it is written: state the old node carried is gone. Set such state
+again after applying the patch, or show it to the model with `includeHostState: true`.
+
 `applyViewPatch()` also accepts two narrower operations: `{"op":"set","nodeId","prop","value"}`
 assigns one property of an existing node (each property once per patch) and keeps its other members
 and children, and `{"op":"move","nodeId","parentId","before"?,"after"?}` relocates an existing

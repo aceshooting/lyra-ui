@@ -68,6 +68,7 @@ export const technicalAnswerRoles: Readonly<Record<string, LyraGenComponent>> = 
     tag: 'lr-json-viewer',
     properties: { data: jsonValue(4), expandDepth: count(10), layout: choice('auto', 'inline', 'stacked') },
     required: ['data'],
+    displayData: ['data'],
     useWhen: 'Inspect a raw JSON payload at most four containers deep, such as an API response or a configuration.',
     examples: [example('payload', 'json-viewer', { data: { status: 'ok', items: [{ id: 1, name: 'alpha' }], total: 1 }, expandDepth: 2 })],
     load: () => import('@aceshooting/lyra-ui/components/lr-json-viewer.js'),

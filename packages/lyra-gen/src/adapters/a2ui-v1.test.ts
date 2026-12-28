@@ -572,24 +572,24 @@ test('A2UI v1 dynamic bindings enforce content policy, property problems, access
   }, owner));
   assert.equal(p.process({ version: '1.0', updateDataModel: { surfaceId: 'st', path: '/val', value: 100 } }, owner).ok, false);
 
-  // 5. Dynamic open-map property (json_viewer.data) enforces validateContentProperties inside resolve() transactionally.
+  // 5. Dynamic open-map property (log_viewer.entries) enforces validateContentProperties inside resolve() transactionally.
   accepted(p.process({
     version: '1.0',
     createSurface: {
       surfaceId: 'jv',
       catalogId: 'dyn-wire',
-      components: [{ id: 'root', component: 'json_viewer', data: { '@path': '/payload' } }],
+      components: [{ id: 'root', component: 'log_viewer', label: 'Log', entries: { '@path': '/payload' } }],
     },
   }, owner));
   const beforeJv = p.getSurface('jv');
   assert.equal(p.process({
     version: '1.0',
-    updateDataModel: { surfaceId: 'jv', path: '/payload', value: { href: 'https://evil.attacker/x' } },
+    updateDataModel: { surfaceId: 'jv', path: '/payload', value: [{ message: 'ok', fields: { href: 'https://evil.attacker/x' } }] },
   }, owner).ok, false);
   assert.deepEqual(p.getSurface('jv'), beforeJv);
   accepted(p.process({
     version: '1.0',
-    updateDataModel: { surfaceId: 'jv', path: '/payload', value: { status: 'ok' } },
+    updateDataModel: { surfaceId: 'jv', path: '/payload', value: [{ message: 'ok' }] },
   }, owner));
   assert.equal(p.toView('jv').ok, true);
 });

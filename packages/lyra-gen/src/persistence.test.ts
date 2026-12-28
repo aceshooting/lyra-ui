@@ -628,6 +628,22 @@ test('a save holds the draft as it was at the call, not edits made while it runs
   } finally { host.cleanup(); }
 });
 
+test('legacy opens a dashboard stored in an older shape of a role, and only when asked', async () => {
+  const host = fixture();
+  try {
+    const wide = { ...catalog, components: { text: { ...catalog.components['text']!, properties: { wide: { type: 'boolean' } } } } } as LyraGenCatalog;
+    const next = { ...catalog, components: { text: { ...catalog.components['text']!, properties: { span: { type: 'integer' } },
+      legacy: (node: JsonObject) => (node['props'] as JsonObject | undefined)?.['wide'] === true ? { ...node, props: { span: 2 } } : undefined } } } as LyraGenCatalog;
+    const saved = definition();
+    const { metadata: { id } } = await host.session(owner, { catalog: wide }).create(owner, { ...saved, view: { ...saved.view, root: { ...saved.view.root, props: { wide: true } } } });
+    await assert.rejects(host.session(owner, { catalog: next }).read(owner, id), { code: 'invalid' });
+    const store = host.session(owner, { catalog: next, legacy: true });
+    assert.deepEqual((await store.read(owner, id)).definition.view.root.props, { span: 2 });
+    await store.publish(owner, id, 1);
+    assert.deepEqual((await host.session(owner, { catalog: next }).read(owner, id)).definition.view.root.props, { span: 2 });
+  } finally { host.cleanup(); }
+});
+
 test('update authorizes before migrateCatalog and allowSourceParameters run', async () => {
   const host = fixture();
   try {

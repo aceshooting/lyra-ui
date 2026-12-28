@@ -216,6 +216,13 @@ test('an isolating reducer reports the parts it contained, also after a delta', 
   const next = reduce(first, { type: 'STATE_DELTA', delta: [{ op: 'replace', path: '/lyraGen/view/root/children/0/props/value', value: 'Next' }] });
   assert.equal(next.view?.root.children?.[0]?.props?.['value'], 'Next', JSON.stringify(next.diagnostics));
   assert.equal(next.isolated?.length, 1);
+  const input = snapshot({ view: { ...broken, root: { ...broken.root, children } } });
+  const allBad = snapshot({ view: { ...broken, root: { ...broken.root, children: children.slice(-1) } } });
+  for (const [budget, event, code] of [[{ maxIsolated: 0 }, input, 'isolation.limit'], [{ requireIntactSection: true }, allBad, 'isolation.no-intact-section']] as const) {
+    const bounded = createAgUiViewReducer({ catalog, surfaceId: 'board', recovery: 'isolate', ...budget });
+    const result = bounded.reduce(bounded.initial, event);
+    assert.deepEqual([result.status, result.diagnostics.some(item => item.code === code)], ['rejected', true], code);
+  }
 });
 
 test('activity events need a message, a patch and a patch that parses', () => {

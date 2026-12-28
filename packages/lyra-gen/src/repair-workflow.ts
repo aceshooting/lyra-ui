@@ -23,7 +23,7 @@ export interface LyraGenRepairResponse {
   readonly tokensUsed: number;
 }
 export type LyraGenRepairTransport = (request: LyraGenRepairRequest, context: LyraGenRepairTransportContext) => Promise<LyraGenRepairResponse>;
-export interface LyraGenRepairWorkflowOptions extends LyraGenValidationOptions {
+export interface LyraGenRepairWorkflowOptions {
   readonly getCurrent: () => LyraGenRepairBoundary;
   readonly catalog: LyraGenCatalog;
   readonly nodeIds: readonly string[];

@@ -1,11 +1,12 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { createCatalog, initialCatalog } from '../../src/catalog.js';
 import { technicalAnswerRoles } from '../../src/catalogs/answers-technical.js';
+import { dashboardPlanningRoles } from '../../src/catalogs/dashboard-planning.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
 import type { JsonValue, LyraGenNode, LyraGenView } from '../../src/types.js';
 
 interface UpdatingElement extends HTMLElement { readonly updateComplete: Promise<boolean> }
-const catalog = createCatalog({ id: 'technical-qualification', version: '1', components: { ...initialCatalog.components, ...technicalAnswerRoles } });
+const catalog = createCatalog({ id: 'technical-qualification', version: '1', components: { ...initialCatalog.components, ...technicalAnswerRoles, 'openapi-viewer': dashboardPlanningRoles['openapi-viewer']! } });
 const spans: JsonValue = [
   { id: 'agent', name: 'Answer question', kind: 'agent', startMs: 0, endMs: 900, status: 'success' },
   { id: 'search', parentId: 'agent', name: 'Search docs', kind: 'tool', startMs: 40, endMs: 420, status: 'success', detail: '3 hits' },
@@ -53,4 +54,22 @@ describe('technical answer roles rendered qualification', () => {
       }
     });
   }
+
+  it('shows URL-named keys of display data without loading or linking them', async () => {
+    const target = 'https://display-data.invalid/file.png';
+    const inert = { url: target, src: target, href: target, action: target };
+    const loaded = (): boolean => performance.getEntriesByType('resource').some(entry => entry.name.includes('display-data.invalid'));
+    const spec = { openapi: '3.1.0', info: { title: 'Orders', version: '1' }, servers: [inert], externalDocs: inert, paths: { '/orders': { get: { summary: 'List orders', ...inert } } } };
+    for (const root of [
+      { id: 'subject', type: 'json-viewer', props: { data: { ...inert, nested: [inert] }, expandDepth: 5 } },
+      { id: 'subject', type: 'openapi-viewer', props: { ariaLabel: 'Orders API', spec } },
+    ] as LyraGenNode[]) {
+      const { subject } = await mount(root, 'ltr');
+      subject.shadowRoot!.querySelector<HTMLElement>('button[aria-expanded="false"]')?.click();
+      await subject.updateComplete;
+      const pointing = [...subject.shadowRoot!.querySelectorAll('[href], [src], [action]')].map(element => ['href', 'src', 'action'].map(name => element.getAttribute(name) ?? '').join(' '));
+      expect(pointing.filter(value => value.includes('display-data.invalid'))).to.deep.equal([]);
+      expect(loaded()).to.equal(false);
+    }
+  });
 });

@@ -109,7 +109,8 @@ export function createAgUiViewReducer(options: LyraGenAgUiViewReducerOptions): L
   const statePath = options.statePath ?? LYRA_GEN_AG_UI_STATE_PATH;
   if (typeof options.surfaceId !== 'string' || !options.surfaceId || !parsePointer(statePath).ok) throw new TypeError('The AG-UI reducer needs a surface identity and a safe state path.');
   const { catalog } = options;
-  const validation: LyraGenValidationOptions = { ...(options.limits ? { limits: options.limits } : {}), ...(options.recovery ? { recovery: options.recovery } : {}) };
+  const validation: LyraGenValidationOptions = { ...(options.limits ? { limits: options.limits } : {}), ...(options.recovery ? { recovery: options.recovery } : {}),
+    ...(options.maxIsolated === undefined ? {} : { maxIsolated: options.maxIsolated }), ...(options.requireIntactSection === undefined ? {} : { requireIntactSection: options.requireIntactSection }) };
   const reject = (state: LyraGenAgUiViewState, diagnostics: readonly LyraGenDiagnostic[]): LyraGenAgUiViewState => Object.freeze({ ...state, status: 'rejected', diagnostics: Object.freeze([...diagnostics]) });
 
   const admitBindingState = (view: LyraGenView | undefined, supplied: JsonValue | undefined): LyraGenResult<JsonValue | undefined> => {

@@ -74,4 +74,5 @@ validateView(storedView, catalog, { legacy: true });
 and a throw, a non-object or an over-limit result keeps the stored node. Each rewrite is a
 `node.legacy` warning at the node's path. The normalizer is never part of `buildCatalogPrompt()` or
 the exported schemas, so models are not invited to use the old shape. It combines with `normalize`.
-Persist the rewritten value if the host wants the migration to be permanent.
+Persist the rewritten value if the host wants the migration to be permanent. For saved dashboards pass
+`legacy: true` to `DashboardStore` or `validateDashboardDefinition()`.

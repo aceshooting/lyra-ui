@@ -273,3 +273,9 @@ test('token usage that changes between reads is judged by the copy that is kept'
   const result = await run(async () => shifting);
   assert.deepEqual(result.diagnostics.map(item => item.code), ['repair.limit']);
 });
+
+test('isolation options are no part of a repair, which always validates strictly', () => {
+  type Options = Parameters<typeof repairView>[0];
+  const absent: Extract<keyof Options, 'recovery' | 'maxIsolated' | 'requireIntactSection'> extends never ? true : false = true;
+  assert.equal(absent, true);
+});

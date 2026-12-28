@@ -437,8 +437,13 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
   }
 
   private publish(): void {
-    this.current = this.project();
-    for (const listener of [...this.listeners]) listener(this.current);
+    const published = this.project();
+    this.current = published;
+    for (const listener of [...this.listeners]) {
+      // A listener that publishes again has already told everyone the newer state.
+      if (this.current !== published) break;
+      if (this.listeners.has(listener)) listener(published);
+    }
   }
 }
 

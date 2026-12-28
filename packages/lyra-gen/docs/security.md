@@ -108,7 +108,11 @@ Origins are exact canonical HTTPS origins. Wildcards, credentials (including an 
 relative URLs, executable/data schemes, URLs over 2048 characters and control or bidirectional
 formatting characters are refused. A reviewed URL list also refuses dot segments, literal or
 percent-encoded (`%2e%2e`). An open map nested deeper than the inspection bounds, or a cyclic
-schema, is refused rather than assumed free of URL-named keys. `createCatalog()` deep-freezes the
+schema, is refused rather than assumed free of URL-named keys. The one exception is a property that
+its role names in `displayData`, such as the document of `json-viewer` and `openapi-viewer`: its map
+keys may be named like a URL, because the element only shows the value. Name a property there only
+when the element never loads, links or navigates to a value because of its key. A declared nested URL
+property, a URL sink and a bound property are refused there. `createCatalog()` deep-freezes the
 definition, including objects below an already frozen shell, and validates and keeps one snapshot
 of `fieldPolicy`. URL lists, nested URL
 schemas and state bindings into sinks are outside this profile. Validation checks supplied values

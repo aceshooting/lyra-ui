@@ -259,5 +259,9 @@ The result is validated against the current catalog, so a definition the new ver
 stays `invalid`. Stored revisions and publications are not rewritten; the next save or publication
 stores the migrated definition.
 
+When a role changed its shape under the same catalog id and version, give the role a `legacy` normalizer
+and pass `legacy: true` to `DashboardStore`; see
+[stored answer migrations](stored-answer-migrations.md).
+
 Simultaneous collaborative editing and production storage deployment remain separate work. No
 test adapter or successful restore implies multiuser, browser or protocol qualification.

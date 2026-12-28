@@ -204,3 +204,24 @@ test('the single steps of the admission stay private to the package', async () =
     assert.deepEqual(steps.filter(name => name in entry), []);
   assert.deepEqual(Object.keys(await import('./content-policy.js')).sort(), ['isReviewedUrl', 'validateNavigationDestination']);
 });
+
+test('only declared display data may hold URL-named map keys', () => {
+  const map: LyraGenSchema = { type: 'object', properties: {}, additionalProperties: { type: 'string' }, maxProperties: 8, propertyNames: { maxLength: 32 } };
+  const role = (extra: Partial<LyraGenComponent>): LyraGenComponent => ({ tag: 'x-viewer', properties: { data: map, other: map }, ...extra });
+  const codes = (component: LyraGenComponent, props: Record<string, unknown>) => validateContentProperties(props, component).map(item => `${item.code} ${item.path}`);
+  for (const key of ['url', 'href', 'src', 'action']) {
+    const value = { [key]: 'https://api.example' };
+    assert.deepEqual(codes(role({ displayData: ['data'] }), { data: value }), [], key);
+    assert.deepEqual(codes(role({ displayData: ['data'] }), { other: value }), ['content.url-profile /props/other'], key);
+    assert.deepEqual(codes(role({}), { data: value }), ['content.url-profile /props/data'], key);
+  }
+  assert.ok(codes(role({ displayData: ['src'] }), { src: 'https://evil.example/a.png' }).length > 0, 'a URL property itself is never exempt');
+  const create = (component: LyraGenComponent) => createCatalog({ id: 'display', version: '1', components: { viewer: component } });
+  assert.doesNotThrow(() => create(role({ displayData: ['data'] })));
+  const media = { properties: { data: map, src: { type: 'string' } }, urlSinks: { src: { kind: 'media', origins: ['https://media.example'] } } } as Partial<LyraGenComponent>;
+  for (const bad of [
+    { displayData: 'data' as never }, { displayData: ['data', 'data'] }, { displayData: ['missing'] }, { displayData: [1] as never },
+    { displayData: ['data'], bindings: { data: { event: 'change', property: 'data' } } }, { ...media, displayData: ['src'] },
+    { displayData: ['data'], properties: { data: { type: 'object', properties: { href: { type: 'string' } } } } },
+  ] as Partial<LyraGenComponent>[]) assert.throws(() => create(role(bad)), TypeError, JSON.stringify(bad));
+});

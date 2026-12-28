@@ -117,6 +117,10 @@ test('pivot-table, kanban, gantt, scheduler, time-strip, data-view and openapi-v
     spec: { openapi: '3.1.0', info: { title: 'Orders', version: '1.0.0' }, paths: { '/orders': { get: { summary: 'List orders' } } } },
     clients: ['curl', 'fetch'],
   }));
+  const spec = { openapi: '3.1.0', servers: [{ url: 'https://api.example.com' }], components: { schemas: { Order: { properties: { id: { type: 'string' } } } } },
+    paths: { '/orders': { get: { parameters: [{ name: 'limit', in: 'query' }], responses: { 200: { description: 'Orders' } } } } } };
+  accepts(node('openapi-viewer', { ariaLabel: 'Orders API', spec }));
+  rejects(node('openapi-viewer', { ariaLabel: 'Too deep', spec: { paths: { '/orders': { get: { parameters: [{ schema: { type: 'string' } }] } } } } }));
   rejects(node('openapi-viewer', { ariaLabel: 'Remote src forbidden', src: 'https://evil.example/openapi.json', spec: {} }));
   rejects(node('openapi-viewer', { ariaLabel: 'Fetcher forbidden', spec: {}, operationFetcher: 'fn' }));
 });

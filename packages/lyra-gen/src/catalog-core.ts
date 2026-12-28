@@ -66,6 +66,16 @@ function admitHostState(role: string, component: LyraGenComponent): void {
   }
 }
 
+/** Display data skips the URL key check of open maps, so it is never a sink, a bound value or a URL itself. */
+function admitDisplayData(role: string, component: LyraGenComponent): void {
+  const data = component.displayData;
+  if (data === undefined) return;
+  if (!Array.isArray(data) || data.length > 64 || new Set(data).size !== data.length) throw new TypeError(`Invalid display-data properties for ${role}`);
+  for (const key of data) {
+    if (typeof key !== 'string' || !Object.hasOwn(component.properties, key) || Object.hasOwn(component.bindings ?? {}, key) || isContentUrlProperty(key, component)) throw new TypeError(`Display-data property ${role}.${String(key)} must be declared and not bound or a URL`);
+  }
+}
+
 /** Index metadata is plain single-line text within its length ceiling. */
 function admitIndexText(role: string, component: LyraGenComponent): void {
   const text = (value: unknown, max: number): boolean => value === undefined || (typeof value === 'string' && value.trim().length > 0 && value.length <= max && !/[\r\n]/u.test(value));
@@ -143,6 +153,7 @@ export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
     admitElementProperties(role, component);
     admitDefaults(role, component);
     admitHostState(role, component);
+    admitDisplayData(role, component);
     admitIndexText(role, component);
     admitChildBounds(role, component);
     const from = component.accessibleName?.fromAncestor;

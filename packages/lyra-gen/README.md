@@ -128,7 +128,8 @@ Property schemas are a bounded JSON Schema subset. An object schema is closed by
 together with the required `maxProperties` and `propertyNames: { maxLength }` ceilings (optional
 `minProperties` and `propertyNames.minLength`). Declared `properties` keep their own schemas,
 `maxProperties` counts every key, prototype-related keys are always refused, and a map key named
-like a URL or navigation sink is refused by the content policy. `exportCatalogJsonSchema()` emits
+like a URL or navigation sink is refused by the content policy, except in a property its role lists as
+`displayData`. `exportCatalogJsonSchema()` emits
 the same value schema and ceilings:
 
 ```ts

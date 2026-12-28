@@ -139,7 +139,7 @@ export function validateContentProperties(props: Readonly<Record<string, unknown
     const path = `/props/${pointerSegment(key)}`;
     const sink = Object.hasOwn(component.urlSinks ?? {}, key) ? component.urlSinks![key] : undefined;
     const schema = Object.hasOwn(component.properties, key) ? component.properties[key] : undefined;
-    if (schema && (hasNestedUrlSchema(schema) || mapCarriesUrlKey(schema, value))) issues.push(diagnostic('content.url-profile', path, 'Nested URL properties are outside the supported sink profile.'));
+    if (schema && (hasNestedUrlSchema(schema) || (!component.displayData?.includes(key) && mapCarriesUrlKey(schema, value)))) issues.push(diagnostic('content.url-profile', path, 'Nested URL properties are outside the supported sink profile.'));
     if (navigationProperty.test(key)) issues.push(diagnostic('content.navigation', path, 'Navigation requires an explicitly authorized host action.'));
     else if (sink || urlProperty.test(key)) {
       if (!sink || sink.kind !== 'media' || /srcset/iu.test(key) || !(sink.urls?.includes(value as string) || validateNavigationDestination(value, sink).ok)) issues.push(diagnostic('content.url', path, 'Media URL does not satisfy its declared origin policy.'));

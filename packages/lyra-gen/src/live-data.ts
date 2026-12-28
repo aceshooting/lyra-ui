@@ -117,12 +117,14 @@ export class LiveDataController {
   }
   private commit(snapshot: DashboardDataSnapshot): void {
     if (this.disposed) return;
-    this.current = Object.freeze(snapshot);
+    const committed = Object.freeze(snapshot);
+    this.current = committed;
     this.exposed = undefined;
     const shared = this.snapshot;
     for (const listener of [...this.listeners]) {
-      if (this.disposed) break;
-      listener(shared);
+      // A listener that commits again has already told everyone the newer state.
+      if (this.disposed || this.current !== committed) break;
+      if (this.listeners.has(listener)) listener(shared);
     }
   }
   setContext(context: DashboardQueryContext): void {

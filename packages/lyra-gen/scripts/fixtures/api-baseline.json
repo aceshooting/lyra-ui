@@ -3641,7 +3641,7 @@
       "profile": "supported"
     },
     "persistence.d.ts#DashboardStoreOptions": {
-      "hash": "2bda0d01360bfb41c507ede719e59e8e2b347240ef78dc35a3825cc29322cec1",
+      "hash": "c52793452f740376157df86c916041daf0e5d6651b18bc429b85d5ec8ef10f58",
       "profile": "supported"
     },
     "persistence.d.ts#DashboardUpdatePolicy": {
@@ -3665,7 +3665,7 @@
       "profile": "supported"
     },
     "persistence.d.ts#validateDashboardDefinition": {
-      "hash": "94633a37fd86055b00af1f6f782ad5c97e9b883bae06b51208cb744575920d72",
+      "hash": "c9f6ca82f1b7b64c8a50540470d83e756084c2360655d3fd1c352fcdc8784876",
       "profile": "supported"
     },
     "preload.d.ts#global": {
@@ -3957,7 +3957,7 @@
       "profile": "supported"
     },
     "repair-workflow.d.ts#LyraGenRepairWorkflowOptions": {
-      "hash": "b73c0dd797853c854bca788ff65b25bb1af042af893927a0e8270bb759998649",
+      "hash": "76447790c9cca89704d6a91b2910f7fca9d9fc9c9a35be1e492ff5a04bbd0e5c",
       "profile": "supported"
     },
     "repair-workflow.d.ts#repairView": {
@@ -4481,7 +4481,7 @@
       "profile": "supported"
     },
     "types.d.ts#LyraGenComponent": {
-      "hash": "8413d6c41df80ba41d1d7439ffb9000e833a01b34cb3cef1c3a4ea0b848e8959",
+      "hash": "b25ea962dc5a9eefc491914f73807290db1c343951e8e575acbd0fc5e6a57d6f",
       "profile": "supported"
     },
     "types.d.ts#LyraGenComputation": {

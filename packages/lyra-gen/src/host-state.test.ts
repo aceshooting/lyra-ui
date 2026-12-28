@@ -46,8 +46,10 @@ test('a refinement prompt shows a stored view without the state the host set', (
     const prompt = buildRefinementPrompt(catalog, stored, 'Rename it', options);
     assert.doesNotMatch(prompt, /"loading"|"error"|broken|liveReads":/u);
     assert.ok(prompt.includes('"label":"Inner"'), prompt);
+    assert.match(prompt, /runtime state of the host that is not shown/u);
     const full = buildRefinementPrompt(catalog, stored, 'Rename it', { ...options, includeHostState: true });
     assert.ok(full.includes('"loading":true') && full.includes('"liveReads":{"error":"/broken"}'));
+    assert.doesNotMatch(full, /not shown here/u);
   }
 });
 
