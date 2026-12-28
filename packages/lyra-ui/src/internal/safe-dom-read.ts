@@ -68,6 +68,7 @@ export const firstElementChildOf = /* @__PURE__ */ getter<Element | null>(elemen
 export const localNameOf = /* @__PURE__ */ getter<string>(elementProto, 'localName');
 export const namespaceOf = /* @__PURE__ */ getter<string | null>(elementProto, 'namespaceURI');
 export const shadowRootOf = /* @__PURE__ */ getter<ShadowRoot | null>(elementProto, 'shadowRoot');
+export const idOf = /* @__PURE__ */ getter<string>(elementProto, 'id');
 export const attributeOf = /* @__PURE__ */ method<[string], string | null>(elementProto, 'getAttribute');
 export const hasAttributeOf = /* @__PURE__ */ method<[string], boolean>(elementProto, 'hasAttribute');
 export const closestOf = /* @__PURE__ */ method<[string], Element | null>(elementProto, 'closest');
@@ -77,6 +78,16 @@ export const querySelectorAllOf = /* @__PURE__ */ method<[string], NodeListOf<El
 export const elementsByTagNameOf = /* @__PURE__ */ method<[string], HTMLCollectionOf<Element>>(elementProto, 'getElementsByTagName');
 export const toggleAttributeOf = /* @__PURE__ */ method<[string, boolean?], boolean>(elementProto, 'toggleAttribute');
 export const appendOf = /* @__PURE__ */ method<Array<Node | string>, void>(elementProto, 'append');
+export const scrollLeftOf = /* @__PURE__ */ getter<number>(elementProto, 'scrollLeft');
+export const scrollTopOf = /* @__PURE__ */ getter<number>(elementProto, 'scrollTop');
+export const clientLeftOf = /* @__PURE__ */ getter<number>(elementProto, 'clientLeft');
+export const clientTopOf = /* @__PURE__ */ getter<number>(elementProto, 'clientTop');
+export const clientWidthOf = /* @__PURE__ */ getter<number>(elementProto, 'clientWidth');
+export const clientHeightOf = /* @__PURE__ */ getter<number>(elementProto, 'clientHeight');
+/** The border box of an HTML element; an SVG or MathML element has none and the read throws. */
+export const offsetWidthOf = /* @__PURE__ */ getter<number>(htmlProto, 'offsetWidth');
+export const offsetHeightOf = /* @__PURE__ */ getter<number>(htmlProto, 'offsetHeight');
+export const scrollElementTo = /* @__PURE__ */ method<[ScrollToOptions], void>(elementProto, 'scrollTo');
 const elementAssignedSlotOf = /* @__PURE__ */ getter<HTMLSlotElement | null>(elementProto, 'assignedSlot');
 const textAssignedSlotOf = /* @__PURE__ */ getter<HTMLSlotElement | null>(textProto, 'assignedSlot');
 const rawShadowRootHostOf = /* @__PURE__ */ getter<Element>(shadowRootProto, 'host');
@@ -112,6 +123,12 @@ export const shadowRootHostOf = (node: Node | null | undefined): Element | null 
 
 /** The box of an element, for a `<form>` with a control named `getBoundingClientRect`. */
 export const boundingRectOf = (element: Element): DOMRect => Element.prototype.getBoundingClientRect.call(element);
+
+/** Scrolls an element into view, for a `<form>` with a control named `scrollIntoView`. */
+export const scrollElementIntoView = (element: Element, options: ScrollIntoViewOptions): void => {
+  const own: unknown = element.scrollIntoView;
+  (typeof own === 'function' ? own : Element.prototype.scrollIntoView).call(element, options);
+};
 
 /** The slot an element or text node is assigned to, read through the prototype getter so a
  *  `<form>` control named `assignedSlot` cannot shadow it. */

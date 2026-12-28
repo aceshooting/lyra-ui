@@ -165,6 +165,11 @@ export function boundedRangeText(range: Range, maxCodeUnits: number): string {
   return text;
 }
 
+/** Normalizes `text` and caps the result: NFC can lengthen it, and a cut may split a surrogate pair. */
+export function boundedQuoteText(text: string, maxCodeUnits: number): string {
+  return normalizeQuoteText(text).slice(0, maxCodeUnits).replace(/[\ud800-\udbff]$/u, '').trimEnd();
+}
+
 /** Returns normalized selection text without ever materializing the range's unbounded full
  * `toString()` value. The public ceiling is the same one quote anchors and viewer queries accept. */
 export function boundedSelectionText(
@@ -174,7 +179,7 @@ export function boundedSelectionText(
   const bounded = Number.isFinite(maxCodeUnits)
     ? Math.min(TEXT_QUOTE_LIMITS.maxQueryCodeUnits, Math.max(0, Math.floor(maxCodeUnits)))
     : TEXT_QUOTE_LIMITS.maxQueryCodeUnits;
-  return normalizeQuoteText(boundedRangeText(range, bounded));
+  return boundedQuoteText(boundedRangeText(range, bounded), bounded);
 }
 
 export const TEXT_SELECTION_RECT_LIMIT = 1_000;

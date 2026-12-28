@@ -40,6 +40,16 @@ describe('text-selection', () => {
     expect(boundedSelectionRects(range, Number.POSITIVE_INFINITY).length).to.equal(rects.length);
   });
 
+  it('keeps the limit when normalization lengthens the text, without half a surrogate pair', () => {
+    const range = document.createRange();
+    const text = document.createTextNode(`${'q'.repeat(4_095)}\u0344`);
+    range.selectNodeContents(text);
+    expect(boundedSelectionText(range)).to.equal(`${'q'.repeat(4_095)}\u0308`);
+    text.data = `${'q'.repeat(4_095)}\u{1f600}`;
+    range.selectNodeContents(text);
+    expect(boundedSelectionText(range)).to.equal('q'.repeat(4_095));
+  });
+
   it('starts at range start and stops past range end instead of walking unrelated common-ancestor siblings', () => {
     const root = document.createElement('div');
     const makeBlocks = (ch: string): DocumentFragment => {

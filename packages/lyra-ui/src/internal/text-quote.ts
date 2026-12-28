@@ -2,6 +2,7 @@ import type { LyraAnchor } from './document-anchors.js';
 import { TEXT_QUOTE_CONTEXT_CHARS } from './document-anchors.js';
 import { getSegmenter } from './intl-cache.js';
 import {
+  boundedQuoteText,
   SOFT_HYPHEN,
   TEXT_QUOTE_LIMITS,
   WHITESPACE_CHAR_RE,
@@ -9,7 +10,6 @@ import {
   collapseWhitespaceAndSoftHyphen,
   nextNodeWithin,
   normalizeNfc,
-  normalizeQuoteText,
   type TextQuoteLimits,
 } from './text-selection.js';
 import { childNodesOf, nextSiblingOf, parentNodeOf } from './safe-dom-read.js';
@@ -87,7 +87,8 @@ const scopeRoots = new WeakMap<TextQuoteScope, TrackedScopeRoot>();
 const incrementalScopeFreshness = new WeakMap<TextQuoteScope, () => boolean>();
 export const incrementalScopeChanges = new WeakMap<TextQuoteScope, { owner: object; stableEnd: number; settledEnd: number }>();
 
-function trackScopeRoot(scope: TextQuoteScope, root: Node): TextQuoteScope {
+/** `emptyItems` are the supplied text nodes that normalize to nothing, so they have no segment. */
+function trackScopeRoot(scope: TextQuoteScope, root: Node, emptyItems: ReadonlySet<Text>): TextQuoteScope {
   // The only caller passes the common ancestor of a non-empty segment list.
   const first = scope.segments[0]!.node;
   const last = scope.segments.at(-1)!.node;
@@ -106,7 +107,7 @@ function trackScopeRoot(scope: TextQuoteScope, root: Node): TextQuoteScope {
       textValues.push(text.data);
       if (text === scope.segments[segmentIndex]?.node) {
         segmentIndex++;
-      } else {
+      } else if (!emptyItems.has(text)) {
         unexpectedItemText = true;
       }
       if (node === last) {
@@ -679,6 +680,7 @@ export function scopeFromItems(
 ): TextQuoteScope {
   const limits = resolvedLimits(limitOverrides);
   const segments: TextQuoteSegment[] = [];
+  const emptyItems = new Set<Text>();
   const textChunks: string[] = [];
   let textLength = 0;
   let workCodeUnits = 0;
@@ -758,6 +760,7 @@ export function scopeFromItems(
         truncated = true;
         break;
       }
+      emptyItems.add(node);
       continue;
     }
     if (needsSyntheticJoin) {
@@ -779,7 +782,7 @@ export function scopeFromItems(
   }
   const scope = normalizeScopeGlobally({ text: textChunks.join(''), segments, truncated });
   const commonRoot = commonAncestorOfSegments(segments);
-  if (commonRoot) return trackScopeRoot(scope, commonRoot);
+  if (commonRoot) return trackScopeRoot(scope, commonRoot, emptyItems);
   if (segments.length > 0) {
     scope.truncated = true;
     scopeRoots.set(scope, {
@@ -1173,9 +1176,7 @@ export function buildQuoteAnchor(range: Range, scope: TextQuoteScope): LyraAncho
   const fallbackText = mappedQuote
     ? ''
     : boundedRangeText(range, TEXT_QUOTE_LIMITS.maxQueryCodeUnits);
-  const quote = normalizeQuoteText(
-    (mappedQuote || fallbackText).slice(0, TEXT_QUOTE_LIMITS.maxQueryCodeUnits),
-  );
+  const quote = boundedQuoteText(mappedQuote || fallbackText, TEXT_QUOTE_LIMITS.maxQueryCodeUnits);
   let prefix: string | undefined;
   let suffix: string | undefined;
   if (startOffset != null) {

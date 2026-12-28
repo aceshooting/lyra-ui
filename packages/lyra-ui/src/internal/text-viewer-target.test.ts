@@ -285,6 +285,17 @@ describe('TextViewerTarget mixin', () => {
     expect(localeChangeDetail).to.deep.equal({ query: 'izmir', matchCount: 1, matchCountExact: true, activeIndex: 0 });
   });
 
+  it('repaints text highlights when only the locale changes', async () => {
+    const el = await stubFixture();
+    el.lang = 'en';
+    el.bodyText = 'I';
+    el.highlights = [{ id: 'a', anchor: { kind: 'text-quote', quote: 'i' } }];
+    await el.updateComplete;
+    expect(internals(el).highlightPaintedRangeCount()).to.equal(1);
+    el.lang = 'tr';
+    await waitUntil(() => internals(el).highlightPaintedRangeCount() === 0);
+  });
+
   it('does not consume a viewer load callback when locale search recomputation is also queued', async () => {
     const wrapper = await fixture<HTMLDivElement>(
       litHtml`<div lang="en"><lr-text-viewer-target-test-stub></lr-text-viewer-target-test-stub></div>`,

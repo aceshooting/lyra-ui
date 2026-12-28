@@ -1,4 +1,18 @@
-import { parentElementOf, parentNodeOf } from './safe-dom-read.js';
+import {
+  boundingRectOf,
+  clientHeightOf,
+  clientLeftOf,
+  clientTopOf,
+  clientWidthOf,
+  namespaceOf,
+  offsetHeightOf,
+  offsetWidthOf,
+  ownerDocumentOf,
+  parentElementOf,
+  parentNodeOf,
+  scrollLeftOf,
+  scrollTopOf,
+} from './safe-dom-read.js';
 
 /** Scrolls only `container` so the band `[top, top + height)` is visible below a sticky `inset`. */
 export function revealRange(container: HTMLElement, top: number, height: number, inset = 0): void {
@@ -38,7 +52,7 @@ export interface BoundedViewport {
   readonly scroller: Element | undefined;
 }
 
-const scrolls = (overflow: string): boolean => overflow === 'auto' || overflow === 'scroll';
+export const scrolls = (overflow: string): boolean => overflow === 'auto' || overflow === 'scroll';
 const AUTO_BLOCK_SIZE_RE = /^(?:auto|min-content|max-content|fit-content|initial|inherit|unset|revert)$/i;
 const MAX_SCROLLER_ANCESTOR_DEPTH = 16;
 
@@ -178,6 +192,23 @@ function axisOffset(start: number, size: number, view: number, current: number, 
   return current;
 }
 
+/** Scroll offsets that bring `rect` (viewport coordinates) into `scroller`, which may be the page's
+ *  own scroller: its scrollport is the viewport, not its box. */
+export function revealOffsets(scroller: HTMLElement, rect: DOMRect, align: RevealAlignment): { left: number; top: number } {
+  const page = scroller === ownerDocumentOf(scroller)!.scrollingElement;
+  const box = boundingRectOf(scroller);
+  // Only an HTML element has a layout size to compare with; SVG content counts as unscaled.
+  const scaled = !page && namespaceOf(scroller) === 'http://www.w3.org/1999/xhtml';
+  const scaleX = scaled ? positiveScale(box.width, offsetWidthOf(scroller)) : 1;
+  const scaleY = scaled ? positiveScale(box.height, offsetHeightOf(scroller)) : 1;
+  const startX = page ? rect.left : (rect.left - box.left) / scaleX - clientLeftOf(scroller);
+  const startY = page ? rect.top : (rect.top - box.top) / scaleY - clientTopOf(scroller);
+  return {
+    left: axisOffset(startX, rect.width / scaleX, clientWidthOf(scroller), scrollLeftOf(scroller), align),
+    top: axisOffset(startY, rect.height / scaleY, clientHeightOf(scroller), scrollTopOf(scroller), align),
+  };
+}
+
 /**
  * Reveals `target` by scrolling only the scrollport(s) its component owns: the nearest horizontal
  * and vertical scrolling ancestors inside the same tree. A page or outer scroller never moves.
@@ -201,28 +232,16 @@ export function revealInOwnScroller(
   }
   const rect = target.getBoundingClientRect();
   if (horizontal && horizontal === vertical) {
-    const box = horizontal.getBoundingClientRect();
-    const scaleX = positiveScale(box.width, horizontal.offsetWidth);
-    const scaleY = positiveScale(box.height, horizontal.offsetHeight);
-    const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
-      horizontal.clientWidth, horizontal.scrollLeft, align);
-    const top = axisOffset((rect.top - box.top) / scaleY - horizontal.clientTop, rect.height / scaleY,
-      horizontal.clientHeight, horizontal.scrollTop, align);
+    const { left, top } = revealOffsets(horizontal, rect, align);
     if (left !== horizontal.scrollLeft || top !== horizontal.scrollTop) horizontal.scrollTo({ left, top, behavior });
     return;
   }
   if (horizontal) {
-    const box = horizontal.getBoundingClientRect();
-    const scaleX = positiveScale(box.width, horizontal.offsetWidth);
-    const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
-      horizontal.clientWidth, horizontal.scrollLeft, align);
+    const { left } = revealOffsets(horizontal, rect, align);
     if (left !== horizontal.scrollLeft) horizontal.scrollTo({ left, behavior });
   }
   if (vertical) {
-    const box = vertical.getBoundingClientRect();
-    const scaleY = positiveScale(box.height, vertical.offsetHeight);
-    const top = axisOffset((rect.top - box.top) / scaleY - vertical.clientTop, rect.height / scaleY,
-      vertical.clientHeight, vertical.scrollTop, align);
+    const { top } = revealOffsets(vertical, rect, align);
     if (top !== vertical.scrollTop) vertical.scrollTo({ top, behavior });
   }
 }
@@ -242,17 +261,11 @@ export function revealInKnownScrollers(
   if (!horizontal && !vertical) return;
   const rect = target.getBoundingClientRect();
   if (horizontal) {
-    const box = horizontal.getBoundingClientRect();
-    const scaleX = positiveScale(box.width, horizontal.offsetWidth);
-    const left = axisOffset((rect.left - box.left) / scaleX - horizontal.clientLeft, rect.width / scaleX,
-      horizontal.clientWidth, horizontal.scrollLeft, align);
+    const { left } = revealOffsets(horizontal, rect, align);
     if (left !== horizontal.scrollLeft) horizontal.scrollLeft = left;
   }
   if (vertical) {
-    const box = vertical.getBoundingClientRect();
-    const scaleY = positiveScale(box.height, vertical.offsetHeight);
-    const top = axisOffset((rect.top - box.top) / scaleY - vertical.clientTop, rect.height / scaleY,
-      vertical.clientHeight, vertical.scrollTop, align);
+    const { top } = revealOffsets(vertical, rect, align);
     if (top !== vertical.scrollTop) vertical.scrollTop = top;
   }
 }

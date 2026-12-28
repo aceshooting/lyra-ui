@@ -774,6 +774,21 @@ describe('grapheme-continuation joining across item boundaries', () => {
     );
   });
 
+  it('keeps matches usable around an item whose text normalizes away, but not around unreported text', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<span>one</span><span>\u00ad</span><span>two</span>';
+    document.body.appendChild(root);
+    try {
+      const items = [...root.children].map((element) => ({ text: element.textContent!, element }));
+      const scope = scopeFromItems(items);
+      expect(toRanges(scope, 'one').map(String)).to.deep.equal(['one']);
+      expect(resolveTextQuote(scope, { quote: 'one two' })?.toString()).to.equal('one\u00adtwo');
+      expect(toRanges(scopeFromItems([items[0]!, items[2]!]), 'one')).to.have.length(0);
+    } finally {
+      root.remove();
+    }
+  });
+
   it('does not join across an item whose text normalizes away entirely', () => {
     const root = document.createElement('div');
     const before = document.createElement('span');

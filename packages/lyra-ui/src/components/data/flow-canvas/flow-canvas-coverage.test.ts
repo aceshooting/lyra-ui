@@ -11,7 +11,7 @@ type Canvas = LyraFlowCanvas & { graphSource: Source | undefined; readonly sourc
 
 const TOTAL = 5;
 
-function provider(failScene: boolean, reason: unknown = new Error('scene unavailable')): Source {
+function provider(failScene: boolean, reason?: unknown): Source {
   const row = (index: number) => ({
     key: `node:${index}`,
     order: index,

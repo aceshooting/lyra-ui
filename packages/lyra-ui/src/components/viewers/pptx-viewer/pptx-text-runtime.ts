@@ -31,6 +31,7 @@ export class PptxTextRuntime {
   private lastPaintHighlights?: readonly LyraHighlight[];
   private lastPaintActiveHighlightId: string | null = null;
   private lastPaintHandle?: HighlightHandle;
+  private lastPaintLocale = '';
 
   constructor(
     private readonly host: PptxTextRuntimeHost,
@@ -189,6 +190,7 @@ export class PptxTextRuntime {
       && this.lastPaintHighlights === this.host.highlights
       && this.lastPaintActiveHighlightId === this.host.activeHighlightId
       && this.lastPaintHandle === handle
+      && this.lastPaintLocale === this.locale()
     ) return;
     if (handle.prepareRepaint()) this.discardFallbackNodeCache(root);
     const resolved = hasTextHighlight
@@ -201,5 +203,6 @@ export class PptxTextRuntime {
     this.lastPaintHighlights = this.host.highlights;
     this.lastPaintActiveHighlightId = this.host.activeHighlightId;
     this.lastPaintHandle = handle;
+    this.lastPaintLocale = this.locale();
   }
 }

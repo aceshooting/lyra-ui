@@ -42,6 +42,27 @@ describe('PptxTextRuntime edge paths', () => {
     runtime.release();
   });
 
+  it('repaints highlights when only the locale changes', async () => {
+    const host = await createHost();
+    const root = await fixture<HTMLElement>(html`<p>I</p>`);
+    host.highlights = [{ id: 'a', anchor: { kind: 'text-quote', quote: 'i' } }];
+    let locale = 'en';
+    const runtime = new PptxTextRuntime(host, () => locale);
+    const original = Object.getOwnPropertyDescriptor(window, 'Highlight');
+    Object.defineProperty(window, 'Highlight', { configurable: true, value: undefined });
+    try {
+      runtime.syncRoot(root);
+      expect(root.querySelectorAll('mark').length).to.equal(1);
+      locale = 'tr';
+      runtime.syncRoot(root);
+      expect(root.querySelectorAll('mark').length).to.equal(0);
+    } finally {
+      runtime.release();
+      if (original) Object.defineProperty(window, 'Highlight', original);
+      else Reflect.deleteProperty(window, 'Highlight');
+    }
+  });
+
   it('releases observers and handles when disconnected or synced to a null root', async () => {
     const host = await createHost();
     const root = await fixture<HTMLElement>(html`<div><p>hello world</p></div>`);

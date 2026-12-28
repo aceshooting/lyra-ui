@@ -232,7 +232,10 @@ export function observeTextSelection(
       reported[2] === range.endContainer && reported[3] === range.endOffset
     ) return;
     const text = boundedSelectionText(range);
-    if (!text) return;
+    if (!text) {
+      reported = undefined;
+      return;
+    }
     reported = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
     let rects = EMPTY_RECTS;
     try {

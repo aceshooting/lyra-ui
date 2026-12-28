@@ -179,6 +179,27 @@ describe('observeTextSelection', () => {
     }
   });
 
+  it('reports the same text again after a selection of only whitespace', async () => {
+    const page = await fixture<HTMLElement>(html`<p>one two</p>`);
+    const reports: string[] = [];
+    const text = page.firstChild!;
+    let offsets: [number, number] = [0, 3];
+    const release = observeTextSelection(page, page, (_range, value) => reports.push(value), undefined, {
+      readRange: () => {
+        const range = document.createRange();
+        range.setStart(text, offsets[0]);
+        range.setEnd(text, offsets[1]);
+        return range;
+      },
+    });
+    try {
+      for (offsets of [[0, 3], [3, 4], [0, 3]] as [number, number][]) page.dispatchEvent(new PointerEvent('pointerup'));
+      expect(reports).to.deep.equal(['one', 'one']);
+    } finally {
+      release();
+    }
+  });
+
   it('reads through a supplied range reader, failing closed when it throws or points elsewhere', async () => {
     const page = await fixture<HTMLDivElement>(html`<div><span>Reader text</span><b>elsewhere</b></div>`);
     const content = page.querySelector('span')!;

@@ -136,6 +136,7 @@ export function TextViewerTarget(
     private lastPaintSearchMatches?: TextQuoteMatches;
     private lastPaintSearchActiveIndex = -2;
     private lastPaintHandle?: HighlightHandle;
+    private lastPaintLocale = '';
     private readonly disconnectWaiters = new Set<() => void>();
     /** Bumped by every `search()` and `clearSearch()`; a waiting search publishes only while connected and current. */
     private searchRequest = 0;
@@ -573,7 +574,8 @@ export function TextViewerTarget(
         this.lastPaintActiveHighlightId === this.activeHighlightId &&
         this.lastPaintSearchMatches === this.searchMatches &&
         this.lastPaintSearchActiveIndex === this.searchActiveIndex &&
-        this.lastPaintHandle === this.searchHandle
+        this.lastPaintHandle === this.searchHandle &&
+        this.lastPaintLocale === this.effectiveLocale
       ) return;
       // On the fallback `<mark>` path, unwrap prior marks before resolving the next pass so newly
       // materialized Ranges target live, unwrapped text nodes instead of nodes detached on repaint.
@@ -619,6 +621,7 @@ export function TextViewerTarget(
       this.lastPaintSearchMatches = this.searchMatches;
       this.lastPaintSearchActiveIndex = this.searchActiveIndex;
       this.lastPaintHandle = this.searchHandle;
+      this.lastPaintLocale = this.effectiveLocale;
     }
   }
   return TextViewerTargetElement;
