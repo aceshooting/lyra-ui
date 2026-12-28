@@ -269,11 +269,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Tiek rādītas {shown} no {total} saitēm.',
   graphExplorerSearchLimit: 'Tiek rādītas {shown} no {total} atbilstībām.',
   retrievalResultsSelectRowOrdinal: 'Atlasīt rezultātu {index} no {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Var atlasīt ne vairāk kā {count} rezultātu.',
-    other: 'Var atlasīt ne vairāk kā {count} rezultātus.',
-    zero: 'Var atlasīt ne vairāk kā {count} rezultātus.',
-  },
   chunkInspectorOpenOrdinal: 'Rezultāts {index} no {total}',
   ragAnswerEmpty: 'Vēl nav atbildes',
   retrievalTraceEmpty: 'Nav izguves posmu',

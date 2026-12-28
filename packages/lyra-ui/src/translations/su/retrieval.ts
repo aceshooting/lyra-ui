@@ -257,7 +257,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Némbongkeun {shown} tina {total} tumbu.',
   graphExplorerSearchLimit: 'Némbongkeun {shown} tina {total} hasil cocog.',
   retrievalResultsSelectRowOrdinal: 'Pilih hasil {index} tina {total}, {label}',
-  retrievalResultsSelectionLimit: { other: 'Anjeun bisa milih paling loba {count} hasil.' },
   chunkInspectorOpenOrdinal: 'Hasil {index} tina {total}',
   ragAnswerEmpty: 'Can aya jawaban',
   retrievalTraceEmpty: 'Teu aya tahapan retrieval',

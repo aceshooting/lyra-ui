@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Entri dibusak.',
   keyValueInputEntryRemovedNamed: '{key} dibusak.',
-  keyValueInputLimitReached: 'Wates maksimal {max} entri wis kagayuh.',
   transferListLabel: 'Dhaptar pindhahan',
   transferListAvailable: 'Kasedhiya',
   transferListSelected: 'Dipilih',

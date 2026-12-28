@@ -25,7 +25,7 @@ becomes the accessible name after hydration; set `label` when the served page mu
 
 **Properties:** `value` (reflected), `max`, `indeterminate` (reflected), `variant` (reflected), `withValue` (`with-value`),
 `label` (mapped accessible-name property), the read-only `indicator` element and `indicatorOffset` (the unfilled
-percentage of the track; `65` while indeterminate), shared with the ring, and `size: LyraSize = 'm'` (reflected) —
+percentage of the track; a fixed `65` while indeterminate, not the painted position), shared with the ring, and `size: LyraSize = 'm'` (reflected) —
 `'2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' |
 'large'`. Track/indicator thickness tier, on the shared six-step ladder: `0.25rem` (`2xs`),
 `0.375rem` (`xs`), `0.625rem` (`s`/`small`), `1rem` (`m`/`medium`), `1.25rem` (`l`/`large`), `1.5rem` (`xl`) — each value feeds

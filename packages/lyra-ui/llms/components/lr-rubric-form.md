@@ -102,6 +102,7 @@ errors and own/fieldset validation barring), `lr-submit` (`detail: { value, item
 cancelable alias emitted when the complete rubric fails a native validity check; preventing it also
 suppresses the native event's default validation UI.
 Native and prefixed input/change events from the composed child controls are contained, as are their
+relayed `focus` and `blur` events (use `focusin` and `focusout`), their
 `lr-change-request` proposals, the category select's popup
 `lr-show`/`lr-after-show`/`lr-hide`/`lr-after-hide` lifecycle and child `lr-invalid` events; consumers
 above the rubric receive only the rubric-owned aggregate event shape. Ctrl/Cmd+Enter submits only
@@ -134,9 +135,9 @@ the currently focused editor.
 
 **CSS parts:** `base` (the outer `role="group"` wrapper), `form-control` (aggregate chrome wrapper),
 `aggregate-label` / `form-control-label`, `fields` / `form-control-input`, `aggregate-hint` /
-`form-control-help-text` / `hint` (canonical form-control alias on the aggregate hint wrapper), `aggregate-error` / `form-control-error`, `field` (one key's wrapper),
+`form-control-help-text` / `hint` (canonical form-control alias on the aggregate hint wrapper), `aggregate-error` / `form-control-error` / `error`, `field` (one key's wrapper),
 `label`, `description`, `scale` (the
-rendered score/category/comment control's wrapper), `error` (a field-level validation message),
+rendered score/category/comment control's wrapper), `error` (a field-level validation message, and the aggregate one: style that apart with a later `::part(aggregate-error)` rule),
 `footer`, `submit`, `skip` (only rendered when `skippable`), `empty` (shown when `keys` has no
 entries), `limit` (the notice shown when `keys` holds more than 500 valid fields), and `unsupported`
 (the fallback note for a key whose `type` is outside the three supported ones). `load-error` and its

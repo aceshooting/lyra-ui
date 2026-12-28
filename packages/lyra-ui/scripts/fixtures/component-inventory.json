@@ -12620,16 +12620,6 @@
             "default": 1
           },
           {
-            "name": "playbackRates",
-            "attribute": null,
-            "type": "readonly number[]",
-            "readonly": false,
-            "reflects": false,
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]"
-          },
-          {
             "name": "playing",
             "attribute": null,
             "type": "boolean",
@@ -12647,6 +12637,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "metadata"
+          },
+          {
+            "name": "rates",
+            "attribute": null,
+            "type": "readonly number[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]"
           },
           {
             "name": "repeat",
@@ -18147,6 +18147,10 @@
           },
           {
             "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -27807,6 +27811,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "marker",
             "deprecated": null
           },
@@ -37060,6 +37068,10 @@
             "deprecated": null
           },
           {
+            "name": "evidence-toggle",
+            "deprecated": null
+          },
+          {
             "name": "explanation",
             "deprecated": null
           },
@@ -45172,9 +45184,21 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-comment-delete-request",
+            "type": "CustomEvent<LyraCommentDeleteDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-comment-edit",
             "type": "CustomEvent<LyraCommentEditDetail>",
             "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-comment-edit-request",
+            "type": "CustomEvent<LyraCommentEditDetail>",
+            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
@@ -45187,6 +45211,12 @@
             "name": "lr-comment-submit",
             "type": "CustomEvent<LyraCommentSubmitDetail>",
             "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-comment-submit-request",
+            "type": "CustomEvent<LyraCommentSubmitDetail>",
+            "cancelable": "always",
             "constructor": "CustomEvent"
           },
           {
@@ -55509,7 +55539,7 @@
           },
           {
             "name": "lr-row-expand-request",
-            "type": "CustomEvent<Readonly<{ row: Row; rowKey: DataGridKey; expanded: boolean }>>",
+            "type": "CustomEvent<Readonly<DataGridRowDetail<Row> & { expanded: boolean }>>",
             "cancelable": "always",
             "constructor": "CustomEvent"
           },
@@ -59411,7 +59441,7 @@
             "name": "--lr-date-input-radius",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-radius)"
+            "default": "var(--lr-form-control-radius)"
           },
           {
             "name": "--lr-form-control-focus-shadow",
@@ -65067,6 +65097,14 @@
             "deprecated": null
           },
           {
+            "name": "inline-add",
+            "deprecated": null
+          },
+          {
+            "name": "inline-remove",
+            "deprecated": null
+          },
+          {
             "name": "limit",
             "deprecated": null
           },
@@ -66183,7 +66221,7 @@
           {
             "name": "newVersion",
             "attribute": null,
-            "type": "DocumentCompareVersion | undefined",
+            "type": "DocumentCompareVersion | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -66192,7 +66230,7 @@
           {
             "name": "oldVersion",
             "attribute": null,
-            "type": "DocumentCompareVersion | undefined",
+            "type": "DocumentCompareVersion | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -67473,7 +67511,7 @@
             "name": "--lr-document-preview-download-link-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-document-preview-download-link-hover-bg, var(--lr-color-brand)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-document-preview-download-link-hover-bg",
@@ -68025,7 +68063,7 @@
           },
           {
             "name": "lr-load",
-            "type": "CustomEvent< | LyraPdfViewerEventMap['lr-load']['detail'] | LyraPptxViewerEventMap['lr-load']['detail'] | LyraNotebookViewerEventMap['lr-load']['detail'] | null >",
+            "type": "CustomEvent< | LyraPdfViewerEventMap['lr-load']['detail'] | LyraPptxViewerEventMap['lr-load']['detail'] | LyraNotebookViewerEventMap['lr-load']['detail'] | LyraModelViewerEventMap['lr-load']['detail'] | LyraAvPlayerEventMap['lr-load']['detail'] | null >",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -68100,7 +68138,7 @@
             "name": "--lr-document-viewer-download-link-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-document-viewer-download-link-hover-bg, var(--lr-color-brand)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-document-viewer-download-link-hover-bg",
@@ -70987,7 +71025,22 @@
         "profile": "published-stable",
         "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
         "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
-        "deprecations": []
+        "deprecations": [
+          {
+            "tag": "lr-drilldown-panel",
+            "kind": "property",
+            "name": "withoutFocusButton",
+            "attribute": "without-focus-button",
+            "since": "unreleased",
+            "replacement": {
+              "kind": "property",
+              "name": "withoutFocus",
+              "usage": "without-focus"
+            },
+            "removalNotBefore": "41.0.0",
+            "rationale": "Action-hiding booleans omit the redundant -button suffix."
+          }
+        ]
       },
       "qualification": {
         "status": "incomplete",
@@ -71064,12 +71117,35 @@
             "default": ""
           },
           {
+            "name": "without-focus",
+            "property": "withoutFocus",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-focus-button",
             "property": "withoutFocusButton",
             "type": "boolean",
             "reflects": false,
             "inferred": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-drilldown-panel",
+              "kind": "property",
+              "name": "withoutFocusButton",
+              "attribute": "without-focus-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutFocus",
+                "usage": "without-focus"
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Action-hiding booleans omit the redundant -button suffix."
+            },
             "hasDefault": true,
             "default": false
           }
@@ -71134,12 +71210,35 @@
             "hasDefault": false
           },
           {
+            "name": "withoutFocus",
+            "attribute": "without-focus",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "withoutFocusButton",
             "attribute": "without-focus-button",
             "type": "boolean",
             "readonly": false,
             "reflects": false,
-            "deprecated": null,
+            "deprecated": {
+              "tag": "lr-drilldown-panel",
+              "kind": "property",
+              "name": "withoutFocusButton",
+              "attribute": "without-focus-button",
+              "since": "unreleased",
+              "replacement": {
+                "kind": "property",
+                "name": "withoutFocus",
+                "usage": "without-focus"
+              },
+              "removalNotBefore": "41.0.0",
+              "rationale": "Action-hiding booleans omit the redundant -button suffix."
+            },
             "hasDefault": true,
             "default": false
           }
@@ -94060,32 +94159,29 @@
           {
             "name": "cell-gap-x",
             "property": "cellGapX",
-            "type": "number",
+            "type": "number | undefined | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": 1
+            "hasDefault": false
           },
           {
             "name": "cell-gap-y",
             "property": "cellGapY",
-            "type": "number",
+            "type": "number | undefined | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": 1
+            "hasDefault": false
           },
           {
             "name": "cell-radius",
             "property": "cellRadius",
-            "type": "number",
+            "type": "number | undefined | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": 0
+            "hasDefault": false
           },
           {
             "name": "cell-size",
@@ -94392,22 +94488,20 @@
           {
             "name": "cellGapX",
             "attribute": "cell-gap-x",
-            "type": "number",
+            "type": "number | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": 1
+            "hasDefault": false
           },
           {
             "name": "cellGapY",
             "attribute": "cell-gap-y",
-            "type": "number",
+            "type": "number | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": 1
+            "hasDefault": false
           },
           {
             "name": "cellInteractive",
@@ -94421,12 +94515,11 @@
           {
             "name": "cellRadius",
             "attribute": "cell-radius",
-            "type": "number",
+            "type": "number | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": 0
+            "hasDefault": false
           },
           {
             "name": "cellSize",
@@ -95659,7 +95752,7 @@
           {
             "name": "lr-hide",
             "type": "CustomEvent<null>",
-            "cancelable": "always",
+            "cancelable": "conditional",
             "constructor": "CustomEvent"
           },
           {
@@ -108248,6 +108341,12 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-ingestion-item-action",
+            "type": "CustomEvent<{ itemId: string; actionId: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-ingestion-retry",
             "type": "CustomEvent<RetryEventDetail & { itemId: string }>",
             "cancelable": "never",
@@ -108906,6 +109005,22 @@
             "composed": true
           },
           {
+            "name": "lr-edge-enter",
+            "type": "CustomEvent<{ sourceNodeId: string; targetNodeId: string; edgeId?: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent",
+            "bubbles": true,
+            "composed": true
+          },
+          {
+            "name": "lr-edge-leave",
+            "type": "CustomEvent<{ sourceNodeId: string; targetNodeId: string; edgeId?: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent",
+            "bubbles": true,
+            "composed": true
+          },
+          {
             "name": "lr-engine-fallback",
             "type": "CustomEvent<Engine3dFallbackDetail>",
             "cancelable": "never",
@@ -108941,11 +109056,27 @@
             "bubbles": true
           },
           {
+            "name": "lr-node-enter",
+            "type": "CustomEvent<{ nodeId: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent",
+            "bubbles": true,
+            "composed": true
+          },
+          {
             "name": "lr-node-expand",
             "type": "CustomEvent<{ nodeId: string }>",
             "cancelable": "never",
             "constructor": "CustomEvent",
             "bubbles": true
+          },
+          {
+            "name": "lr-node-leave",
+            "type": "CustomEvent<{ nodeId: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent",
+            "bubbles": true,
+            "composed": true
           },
           {
             "name": "lr-node-render-error",
@@ -108998,6 +109129,14 @@
             "type": "CustomEvent< LyraEventDetailSnapshot<{ selectedNodeId: string | null; previousSelectedNodeId: string | null }> >",
             "cancelable": "always",
             "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-viewport-change",
+            "type": "CustomEvent<{ zoom: number; x: number; y: number }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent",
+            "bubbles": true,
+            "composed": true
           }
         ],
         "parts": [
@@ -122243,7 +122382,7 @@
             "name": "--lr-markdown-code-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "inherit"
+            "default": "var(--lr-markdown-color, var(--lr-color-brand-on-quiet))"
           },
           {
             "name": "--lr-markdown-code-copy-active-bg",
@@ -123322,7 +123461,7 @@
             "name": "--lr-markdown-code-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "inherit"
+            "default": "var(--lr-markdown-color, var(--lr-color-brand-on-quiet))"
           },
           {
             "name": "--lr-markdown-code-copy-active-bg",
@@ -130501,6 +130640,10 @@
             "deprecated": null
           },
           {
+            "name": "resume-host",
+            "deprecated": null
+          },
+          {
             "name": "retry",
             "deprecated": null
           },
@@ -133590,7 +133733,7 @@
             "name": "--lr-multi-split-divider-active-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab,var(--lr-color-brand),var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab,var(--lr-multi-split-divider-hover-color,var(--lr-color-brand)),var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-multi-split-divider-color",
@@ -138836,7 +138979,7 @@
             "name": "without-spin-buttons",
             "property": "withoutSpinButtons",
             "type": "boolean",
-            "reflects": true,
+            "reflects": false,
             "inferred": false,
             "deprecated": {
               "tag": "lr-number-input",
@@ -139455,7 +139598,7 @@
             "attribute": "without-spin-buttons",
             "type": "boolean",
             "readonly": false,
-            "reflects": true,
+            "reflects": false,
             "deprecated": {
               "tag": "lr-number-input",
               "kind": "property",
@@ -141991,7 +142134,7 @@
         ],
         "events": [
           {
-            "name": "lr-search",
+            "name": "lr-search-change",
             "type": "CustomEvent<LyraOrgChartSearchDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
@@ -142382,7 +142525,7 @@
             ]
           },
           {
-            "name": "fitToView",
+            "name": "fit",
             "overloads": [
               {
                 "parameters": [],
@@ -147282,13 +147425,13 @@
             "name": "--lr-pdf-viewer-search-match-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-warning)"
+            "default": "color-mix(in srgb, var(--lr-color-warning) 45%, transparent)"
           },
           {
             "name": "--lr-pdf-viewer-search-match-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-warning-quiet)"
+            "default": "color-mix(in srgb, var(--lr-color-warning) 30%, transparent)"
           },
           {
             "name": "--lr-pdf-viewer-text-selection-bg",
@@ -192335,6 +192478,10 @@
           {
             "name": "resume",
             "deprecated": null
+          },
+          {
+            "name": "resume-host",
+            "deprecated": null
           }
         ],
         "cssProperties": [
@@ -218624,7 +218771,7 @@
           {
             "name": "lr-hide",
             "type": "CustomEvent<null>",
-            "cancelable": "always",
+            "cancelable": "conditional",
             "constructor": "CustomEvent"
           },
           {
@@ -224196,7 +224343,7 @@
             "name": "--lr-overlay-surface",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-surface-overlay)"
+            "default": "var(--lr-color-surface-container-high)"
           },
           {
             "name": "--lr-tree-select-clear-hover-bg",
@@ -224208,7 +224355,7 @@
             "name": "--lr-tree-select-font-size",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-font-size-sm)"
+            "default": "var(--lr-form-control-font-size)"
           },
           {
             "name": "--lr-tree-select-gap",
@@ -224232,7 +224379,7 @@
             "name": "--lr-tree-select-node-selected-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand-quiet)"
+            "default": "transparent"
           },
           {
             "name": "--lr-tree-select-node-selected-border-color",
@@ -224256,7 +224403,7 @@
             "name": "--lr-tree-select-open-shadow",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-shadow-xs)"
+            "default": "var(--lr-form-control-focus-shadow, none)"
           },
           {
             "name": "--lr-tree-select-popup-max-height",
@@ -224268,7 +224415,7 @@
             "name": "--lr-tree-select-popup-padding",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-space-2xs)"
+            "default": "var(--lr-space-xs)"
           },
           {
             "name": "--lr-tree-select-radius",
@@ -224280,7 +224427,7 @@
             "name": "--lr-tree-select-retry-hover-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand-quiet)"
+            "default": "color-mix(in srgb, currentColor 12%, transparent)"
           },
           {
             "name": "--lr-tree-select-search-clear-hover-bg",
@@ -224304,7 +224451,7 @@
             "name": "--lr-tree-select-tag-font-size",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-font-size-xs)"
+            "default": "var(--lr-font-size-sm)"
           },
           {
             "name": "--lr-tree-select-tag-max-size",
@@ -224327,13 +224474,13 @@
             "name": "--lr-tree-select-tag-remove-hover-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand-quiet)"
+            "default": "color-mix(in srgb, currentColor 16%, transparent)"
           },
           {
             "name": "--lr-tree-select-toggle-hover-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand-quiet)"
+            "default": "color-mix(in srgb, currentColor 12%, transparent)"
           },
           {
             "name": "--lr-tree-select-trigger-active-bg",
@@ -224362,7 +224509,7 @@
             "name": "--lr-tree-select-trigger-hover-border-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-border-strong)"
+            "default": "var(--lr-tree-select-trigger-border-color)"
           },
           {
             "name": "--lr-tree-select-trigger-min-height",
@@ -292564,7 +292711,7 @@
           "section": "events",
           "member": "sl-hide",
           "expected": "never",
-          "actual": "always"
+          "actual": "conditional"
         },
         {
           "code": "cancelability-mismatch",

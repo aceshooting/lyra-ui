@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Valitse enintään {count} vaihtoehtoa.',
   agentQuestionFormLoadFailed: 'Tätä komponenttia ei voitu ladata.',
   noData: 'Ei tietoja',
   legendTypeShown: '{label} näkyvissä',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'Näkyviä solmuja: {visible}/{total}.',
   },
   stepperStateCompleted: 'Valmis',
+  retrievalResultsSelectionLimit: { one: 'Voit valita enintään {count} tuloksen.', other: 'Voit valita enintään {count} tulosta.' },
   sourceSearchUnavailable: 'Haku ei ole käytettävissä tälle tietolähteelle.',
   sourceSelectionLoading: 'Ladataan valittuja kohteita…',
   sourceSelectionFailed: 'Valittujen kohteiden lataaminen epäonnistui.',
   chartInputLimit: 'Osa kaavion tiedoista jätettiin pois syöterajan täyttymisen vuoksi. Anna pienempi tai ennalta koostettu tietojoukko, jotta pois jätetyt arvot voidaan esittää.',
+  radialBarSegment: '{label}: {value}/{max}',
   catalogPickerInputLimit: 'Osa luettelon merkinnöistä jätettiin pois syöterajan täyttymisen vuoksi.',
   tagFacetLimit: {
     one: 'Muut tunnisteet: +{count}',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safiiri',
   styleAccentHematite: 'Hematiitti',
   logViewerFieldsTruncated: 'Muut sisäkkäiset kentät jätettiin pois.',
+  keyValueInputLimitReached: 'Merkintöjen enimmäismäärä ({max}) on saavutettu.',
 };
 
 registerLyraLocale('fi', strings);

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'زیادہ سے زیادہ {count} اختیارات منتخب کریں۔',
   agentQuestionFormLoadFailed: 'یہ جزو لوڈ نہیں ہو سکا۔',
   noData: 'کوئی ڈیٹا نہیں',
   legendTypeShown: '{label} دکھایا گیا',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'کل {total} نوڈز میں سے {visible} نظر آ رہے ہیں۔',
   },
   stepperStateCompleted: 'مکمل',
+  retrievalResultsSelectionLimit: {
+    one: 'آپ زیادہ سے زیادہ {count} نتیجہ منتخب کر سکتے ہیں۔',
+    other: 'آپ زیادہ سے زیادہ {count} نتائج منتخب کر سکتے ہیں۔',
+  },
   sourceSearchUnavailable: 'اس ڈیٹا ماخذ کے لیے تلاش دستیاب نہیں ہے۔',
   sourceSelectionLoading: 'منتخب آئٹمز لوڈ ہو رہے ہیں…',
   sourceSelectionFailed: 'منتخب آئٹمز لوڈ نہیں ہو سکے۔',
   chartInputLimit: 'ان پٹ کی حد پوری ہونے کی وجہ سے چارٹ کا کچھ ڈیٹا چھوڑ دیا گیا ہے۔ چھوڑ دی گئی قدروں کو ظاہر کرنے کے لیے چھوٹا یا پہلے سے یکجا کیا گیا ڈیٹاسیٹ فراہم کریں۔',
+  radialBarSegment: '{label}: {max} میں سے {value}',
   catalogPickerInputLimit: 'ان پٹ کی حد پوری ہونے کی وجہ سے کیٹلاگ کے کچھ اندراجات چھوڑ دیے گئے ہیں۔',
   tagFacetLimit: {
     one: '+{count} مزید ٹیگ',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'نیلم',
   styleAccentHematite: 'ہیمیٹائٹ',
   logViewerFieldsTruncated: 'اضافی ذیلی فیلڈز چھوڑ دی گئیں۔',
+  keyValueInputLimitReached: 'زیادہ سے زیادہ {max} اندراجات کی حد پوری ہو گئی۔',
 };
 
 registerLyraLocale('ur', strings, { dir: 'rtl', name: 'اردو' });

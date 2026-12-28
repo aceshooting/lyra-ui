@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Velg høyst {count} alternativer.',
   agentQuestionFormLoadFailed: 'Denne komponenten kunne ikke lastes inn.',
   noData: 'Ingen data',
   legendTypeShown: '{label} vises',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: '{visible} synlige av {total} noder.',
   },
   stepperStateCompleted: 'Fullført',
+  retrievalResultsSelectionLimit: { one: 'Du kan velge maksimalt {count} resultat.', other: 'Du kan velge maksimalt {count} resultater.' },
   sourceSearchUnavailable: 'Søk er ikke tilgjengelig for denne datakilden.',
   sourceSelectionLoading: 'Laster inn valgte elementer …',
   sourceSelectionFailed: 'De valgte elementene kunne ikke lastes inn.',
   chartInputLimit: 'Noen diagramdata ble utelatt fordi en inndatagrense ble nådd. Oppgi et mindre eller forhåndsaggregert datasett for å representere de utelatte verdiene.',
+  radialBarSegment: '{label}: {value} av {max}',
   catalogPickerInputLimit: 'Noen katalogoppføringer ble utelatt fordi en inndatagrense ble nådd.',
   tagFacetLimit: {
     one: '+{count} etikett til',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematitt',
   logViewerFieldsTruncated: 'Flere nestede felt ble utelatt.',
+  keyValueInputLimitReached: 'Grensen på {max} oppføringer er nådd.',
 };
 
 registerLyraLocale('nb', strings);

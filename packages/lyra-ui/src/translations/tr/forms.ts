@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Girdi kaldırıldı.',
   keyValueInputEntryRemovedNamed: '{key} kaldırıldı.',
-  keyValueInputLimitReached: 'En fazla {max} girdi sınırına ulaşıldı.',
   transferListLabel: 'Aktarım listesi',
   transferListAvailable: 'Kullanılabilir',
   transferListSelected: 'Seçili',

@@ -39,7 +39,8 @@ outside the table takes precedence.
 
 **TypeScript:** In `LyraTable<T, K extends string | number = string | number>`, `K` types
 the `rowKey` return, selected and expanded key sets, and event-detail keys.
-For example, `LyraTable<Row, number>` exposes a numeric `event.detail.rowKey`.
+For example, `LyraTable<Row, number>` exposes a numeric `event.detail.rowKey`. Set `rowKey` whenever
+`K` is narrower than `number`: without it the keys are row indices, which are numbers.
 
 **Properties:**
 
@@ -675,12 +676,9 @@ resolves to; under the default `expansionMode: 'none'` the table does not mutate
 while under a self-managed mode the write has already landed when it fires, and `'single'` fires it
 once more — with `expanded: false`, immediately ahead of the accepted one — for the row it closed to
 make room, unless that row is out of view), and
-`lr-selection-change` (frozen readonly `detail: { selectedRowKeys }`, not cancelable) when selection is
-enabled — fired both from a row activation and from a `selectionMode` flip to `'single'` that coerces
-an existing multi-row selection down to one key (skipped on the very first render, since an
-already-inconsistent initial `selectionMode`/`selectedRowKeys` pairing is a starting state, not a
-live transition), and from a `maxSelected` or `selectionMode` change trimming the selection to the
-multiple-mode limit, `lr-filter-change`
+`lr-selection-change` (frozen readonly `detail: { selectedRowKeys }`, not cancelable) when a
+row activation changes the selection (a `maxSelected` or `selectionMode` change that trims it is
+silent), `lr-filter-change`
 (frozen readonly `detail: { query }`; `filterText` is a deprecated copy), and `lr-page-change` (frozen readonly `detail: { page, pageSize, offset }`) from the
 filter/pagination surfaces, `lr-cell-input` (non-cancelable, `detail: { row, columnKey, rawValue,
 value, valid, badInput, rangeUnderflow, rangeOverflow, stepMismatch }`) for live editor input and

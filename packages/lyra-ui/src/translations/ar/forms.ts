@@ -234,7 +234,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'تمت إزالة الإدخال.',
   keyValueInputEntryRemovedNamed: 'تمت إزالة {key}.',
-  keyValueInputLimitReached: 'تم بلوغ الحد الأقصى البالغ {max} إدخالًا.',
   transferListLabel: 'قائمة النقل',
   transferListAvailable: 'المتاح',
   transferListSelected: 'المحدد',

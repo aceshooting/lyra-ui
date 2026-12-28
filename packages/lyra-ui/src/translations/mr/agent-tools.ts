@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'कमाल {value} चे मूल्य प्रविष्ट करा.',
   toolParamFormat: 'वैध {format} मूल्य प्रविष्ट करा.',
   toolParamMinItems: 'किमान {count} पर्याय निवडा.',
-  toolParamMaxItems: 'जास्तीत जास्त {count} पर्याय निवडा.',
   toolParamInvalidConstraint: 'या फील्डमध्ये अवैध मर्यादा आहे.',
   toolParamInvalidSelection: 'डुप्लिकेटशिवाय फक्त उपलब्ध पर्याय निवडा.',
   permissionRulesLabel: 'परवानगी नियम',

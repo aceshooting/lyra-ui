@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Введите значение не больше {value}.',
   toolParamFormat: 'Введите корректное значение формата {format}.',
   toolParamMinItems: 'Выберите не менее {count} вариантов.',
-  toolParamMaxItems: 'Выберите не более {count} вариантов.',
   toolParamInvalidConstraint: 'Для этого поля задано недопустимое ограничение.',
   toolParamInvalidSelection: 'Выбирайте только доступные варианты без повторов.',
   permissionRulesLabel: 'Правила доступа',

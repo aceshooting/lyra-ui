@@ -65,7 +65,7 @@ again the next time a request is opened.
 **CSS parts:** `load-error` (notice when a dependency fails to load),
 `base`, `heading-row`, `heading`, `count`, `list`, `request`, `request-info`,
 `tool-name`, `request-id`, `status`, `empty`, `limit` (localized notice shown when `requests`
-exceeds the 500-row render ceiling). The `[part='request']` row matching
+exceeds the 500-row render ceiling or the collection limits). The `[part='request']` row matching
 `selectedInvocationId`
 carries both `data-selected="true"` (the styling hook) and `aria-current="true"` (the semantic
 state), so the selection is announced, not merely painted. Other request rows explicitly render

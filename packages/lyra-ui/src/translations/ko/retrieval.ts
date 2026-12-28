@@ -259,7 +259,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total}개의 링크 중 {shown}개를 표시합니다.',
   graphExplorerSearchLimit: '{total}개의 일치 항목 중 {shown}개를 표시합니다.',
   retrievalResultsSelectRowOrdinal: '{total}개 중 {index}번째 결과 선택, {label}',
-  retrievalResultsSelectionLimit: { other: '결과는 최대 {count}개까지 선택할 수 있습니다.' },
   chunkInspectorOpenOrdinal: '{total}개 중 {index}번째 결과',
   ragAnswerEmpty: '아직 답변이 없습니다',
   retrievalTraceEmpty: '검색 단계 없음',

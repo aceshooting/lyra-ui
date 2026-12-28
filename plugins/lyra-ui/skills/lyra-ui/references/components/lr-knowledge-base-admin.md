@@ -97,8 +97,10 @@ tab and panel inactive.
 **Events:** `lr-tab-change` (`{ value }`, emitted only for a distinct accepted selection; the detail
 also has `activeTab`, a deprecated second spelling of `value`),
 `lr-source-create`, `lr-source-sync`, `lr-source-pause`,
-`lr-source-delete`, `lr-ingestion-retry`, and `lr-ingestion-cancel` (the latter four preserve the
-correlated ids/details from their composed primitives).
+`lr-source-delete`, `lr-ingestion-retry`, and `lr-ingestion-cancel` (the latter five preserve the
+correlated ids/details from their composed primitives), and `lr-ingestion-item-action`
+(`{ itemId, actionId }`), the `lr-item-action` of a custom action in `ingestionItems` or in the rows of
+`ingestionSource`.
 `lr-activate` (`detail: { value: 'sources' | 'ingestion' }`, bubbling, composed, non-cancelable)
 fires on **every** user activation of an available tab — a click, or an Arrow/Home/End key —
 whether or not `activeTab` actually moved. `value` is the activated tab, the same field and

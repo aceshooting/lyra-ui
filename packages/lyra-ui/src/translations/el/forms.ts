@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Η καταχώριση αφαιρέθηκε.',
   keyValueInputEntryRemovedNamed: 'Αφαιρέθηκε το {key}.',
-  keyValueInputLimitReached: 'Συμπληρώθηκε το μέγιστο όριο των {max} καταχωρίσεων.',
   transferListLabel: 'Λίστα μεταφοράς',
   transferListAvailable: 'Διαθέσιμα',
   transferListSelected: 'Επιλεγμένα',

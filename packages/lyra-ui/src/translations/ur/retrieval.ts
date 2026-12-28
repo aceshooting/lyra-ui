@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} میں سے {shown} لنکس دکھائے جا رہے ہیں۔',
   graphExplorerSearchLimit: '{total} میں سے {shown} نتائج دکھائے جا رہے ہیں۔',
   retrievalResultsSelectRowOrdinal: '{total} میں سے نتیجہ {index} منتخب کریں، {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'آپ زیادہ سے زیادہ {count} نتیجہ منتخب کر سکتے ہیں۔',
-    other: 'آپ زیادہ سے زیادہ {count} نتائج منتخب کر سکتے ہیں۔',
-  },
   chunkInspectorOpenOrdinal: 'نتیجہ {index} از {total}',
   ragAnswerEmpty: 'ابھی تک کوئی جواب نہیں',
   retrievalTraceEmpty: 'بازیافت کے مراحل نہیں ہیں',

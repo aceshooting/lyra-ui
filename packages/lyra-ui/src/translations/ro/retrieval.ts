@@ -265,11 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Se afișează {shown} din {total} linkuri.',
   graphExplorerSearchLimit: 'Se afișează {shown} din {total} potriviri.',
   retrievalResultsSelectRowOrdinal: 'Selectați rezultatul {index} din {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    few: 'Puteți selecta cel mult {count} rezultate.',
-    one: 'Puteți selecta cel mult {count} rezultat.',
-    other: 'Puteți selecta cel mult {count} de rezultate.',
-  },
   chunkInspectorOpenOrdinal: 'Rezultatul {index} din {total}',
   ragAnswerEmpty: 'Niciun răspuns încă',
   retrievalTraceEmpty: 'Fără etape de recuperare',

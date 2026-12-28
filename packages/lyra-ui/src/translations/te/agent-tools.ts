@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'గరిష్ఠంగా {value} విలువను నమోదు చేయండి.',
   toolParamFormat: 'చెల్లుబాటు అయ్యే {format} విలువను నమోదు చేయండి.',
   toolParamMinItems: 'కనీసం {count} ఎంపికలను ఎంచుకోండి.',
-  toolParamMaxItems: 'గరిష్ఠంగా {count} ఎంపికలను ఎంచుకోండి.',
   toolParamInvalidConstraint: 'ఈ ఫీల్డ్‌లో చెల్లని పరిమితి ఉంది.',
   toolParamInvalidSelection: 'పునరావృతాలు లేకుండా అందుబాటులో ఉన్న ఎంపికలను మాత్రమే ఎంచుకోండి.',
   permissionRulesLabel: 'అనుమతి నియమాలు',

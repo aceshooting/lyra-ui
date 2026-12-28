@@ -261,7 +261,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'A na-egosi njikọ {shown} n’ime {total}.',
   graphExplorerSearchLimit: 'A na-egosi nsonaazụ dabara {shown} n’ime {total}.',
   retrievalResultsSelectRowOrdinal: 'Họrọ nsonaazụ {index} n’ime {total}, {label}',
-  retrievalResultsSelectionLimit: { other: 'Ị nwere ike ịhọrọ nsonaazụ ruru {count}.' },
   chunkInspectorOpenOrdinal: 'Nsonaazụ {index} n’ime {total}',
   ragAnswerEmpty: 'Enweghị azịza ugbu a',
   retrievalTraceEmpty: 'Enweghị usoro iweghachite data',

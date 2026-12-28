@@ -257,7 +257,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Hiển thị {shown} trong số {total} liên kết.',
   graphExplorerSearchLimit: 'Hiển thị {shown} trong số {total} kết quả phù hợp.',
   retrievalResultsSelectRowOrdinal: 'Chọn kết quả {index} trên {total}, {label}',
-  retrievalResultsSelectionLimit: { other: 'Bạn có thể chọn tối đa {count} kết quả.' },
   chunkInspectorOpenOrdinal: 'Kết quả {index} trên {total}',
   ragAnswerEmpty: 'Chưa có câu trả lời',
   retrievalTraceEmpty: 'Không có giai đoạn truy xuất',

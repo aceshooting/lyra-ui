@@ -36,8 +36,8 @@ means (host re-render instead of a physical DOM move) but not this cancelable co
 Direct item `value` property or attribute edits refresh the owning list's valid identities and
 movement boundaries. Correcting a missing or duplicate identity re-enables the corresponding
 controls; making it invalid disables them. Identity edits do not emit a reorder event. Removing the
-value attribute from a standalone item renders it as absent while preserving `null` readback; an
-explicit empty string remains supplied and later valid values recover.
+value attribute from an item makes `value` read `''`, like an explicit empty string; use
+`hasAttribute('value')` to tell the two apart. A later valid value recovers.
 
 A `locked` item pins its row at its index, for lists mixing editable rows with fixed ones (system
 entries, a header row). It renders no move controls, ignores Ctrl/Cmd+Arrow, and is never a move
@@ -242,7 +242,7 @@ win over those defaults), `content` (default-slot wrapper).
 
 **Border reaches the composed move controls the same way background/color/radius do.** This
 component paints no resting border on either move control, so it relays no
-`--_lr-icon-button-border-default` into their private fallback tier. The public `--lr-icon-button-border` (and its `-hover`/`-active` variants) is the FIRST arm
+`--_lr-icon-button-border-default` into their private fallback tier. The public `--lr-icon-button-border` (with `--lr-icon-button-hover-border` and `--lr-icon-button-active-border`) is the FIRST arm
 of the token chain, resolved by ordinary custom-property inheritance regardless of whether this
 component relays a default for that same property, so setting it on either move control or an
 ancestor reaches it exactly as the background/color/radius tokens do. Size

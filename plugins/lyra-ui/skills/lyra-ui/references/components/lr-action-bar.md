@@ -24,8 +24,9 @@ pair with `lr-data-grid`, `lr-table`, and `lr-document-library`.
 Positioning is pure CSS (`position: fixed` by default, or `position: sticky` when `sticky` is set)
 with logical inline margins and safe-area inset support. Inside its `role="toolbar"` surface,
 slotted controls in the default, `count`, and `end` slots share an RTL-aware roving tabindex group
-(`ArrowLeft`/`ArrowRight`, `Home`/`End`) with the built-in clear button, while editable fields and
-nested composite widgets (menus, listboxes) keep their own keyboard handling.
+(`ArrowLeft`/`ArrowRight`, `Home`/`End`) with the built-in clear button, while editable fields keep
+their own Tab stop and arrow keys, and nested composite widgets (menus, listboxes) keep their own
+keyboard handling.
 
 While `open`, unless `without-escape-clears` is set, the bar registers on the shared nonmodal overlay
 stack via `activateOverlay()` so pressing `Escape` when topmost requests clearing selection without

@@ -664,7 +664,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-color-picker': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-combobox': { 'lr-change-request': true, 'lr-create': true, 'lr-hide': true, 'lr-invalid': true, 'lr-retry-request': true, 'lr-show': true },
   'lr-command-palette': { 'lr-close-request': true, 'lr-show': true },
-  'lr-comment-thread': { 'lr-thread-resolve-request': true },
+  'lr-comment-thread': { 'lr-comment-delete-request': true, 'lr-comment-edit-request': true, 'lr-comment-submit-request': true, 'lr-thread-resolve-request': true },
   'lr-commit-card': { 'lr-toggle-request': true },
   'lr-compare-panel': { 'lr-vote-request': true },
   'lr-confirm-bar': { 'lr-approve-request': true, 'lr-deny-request': true },

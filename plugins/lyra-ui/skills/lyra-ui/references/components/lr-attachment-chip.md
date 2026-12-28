@@ -215,9 +215,11 @@ previous entry, reassigning `file` several times before the next paint leaks not
   creates no blob URL at all.
 
   ```js
-  chip.file = pickedFile;
-  chip.thumbnailSrc = await smallDataUrlThumbnail(pickedFile); // e.g. drawn on a canvas
+  // Set all three together: a chip that has only the file creates a blob URL.
+  const thumbnail = await smallDataUrlThumbnail(pickedFile); // e.g. drawn on a canvas
+  chip.thumbnailSrc = thumbnail;
   chip.withoutPreview = true;
+  chip.file = pickedFile;
   ```
 - `file` always wins over `name`/`bytes`/`mimeType` when both are set — assigning those props while
   `file` is also set has no visible effect on the rendered chip.

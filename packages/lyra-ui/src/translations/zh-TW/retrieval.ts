@@ -257,7 +257,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '顯示 {shown} 條連線，共 {total} 條。',
   graphExplorerSearchLimit: '顯示 {shown} 個相符項目，共 {total} 個。',
   retrievalResultsSelectRowOrdinal: '選取結果 {index}（共 {total} 個），{label}',
-  retrievalResultsSelectionLimit: { other: '最多可選取 {count} 個結果。' },
   chunkInspectorOpenOrdinal: '第 {index} 個結果（共 {total} 個）',
   ragAnswerEmpty: '還沒有答案',
   retrievalTraceEmpty: '無檢索階段',

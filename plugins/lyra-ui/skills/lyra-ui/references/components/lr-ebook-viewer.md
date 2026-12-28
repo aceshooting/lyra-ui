@@ -111,9 +111,10 @@ because it destroys the chapter iframes epub.js renders into; use `moveBefore()`
 matches `application/epub+zip` and `.epub` filenames, declaring `{ anchors: ['cfi', 'text-quote'],
 search: true, textSelect: true }` capabilities and forwarding `anchor`/`highlights` to the mounted
 viewer. The peer loader requires the callable EPUB factory; malformed module shapes fail closed.
-A granular consumer (not importing the `all.js` compatibility bundle) must also import
-`@aceshooting/lyra-ui/components/viewers/ebook-viewer/ebook-viewer-register.js` once to install
-this registration; without it `<lr-document-viewer>` never recognizes `.epub` files. That entry also
+Importing `@aceshooting/lyra-ui/components/lr-ebook-viewer.js` installs this registration. To load the
+viewer only when an EPUB is opened, import
+`@aceshooting/lyra-ui/components/viewers/ebook-viewer/ebook-viewer-register.js` instead, before the
+`<lr-document-viewer>` is created. That entry also
 exports `EBOOK_VIEWER_TAG` (`'lr-ebook-viewer'`) as a stable reference to the tag it eventually
 registers.
 

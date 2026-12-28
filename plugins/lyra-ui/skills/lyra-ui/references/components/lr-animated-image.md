@@ -78,7 +78,8 @@ button), and `--lr-animated-image-play-button-hover-bg` / `--lr-animated-image-p
 **Known gotchas:**
 
 - the freeze frame is captured once per successful `src` load, in the `<img>`'s own `load` handler
-  (at the image's natural size, not scaled by the device pixel ratio), not re-captured on each pause — pausing always reverts to that first
+  (at the image's natural size, not scaled by the device pixel ratio; scaled down past 8,192 pixels
+  on a side or 16,777,216 in total), not re-captured on each pause — pausing always reverts to that first
   frame, never to the frame that was on screen. An image with no natural size (an SVG without one)
   has no frame to capture, so the live image stays exposed while paused.
 - both `image` and `canvas` stay mounted at all times (never `display: none`/removed) so the

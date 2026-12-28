@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 7 parts, 5 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 8 parts, 5 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-stream-status-stalled-bg`, `--lr-stream-status-stalled-border-color`; `indicator`: `--lr-stream-status-dot-color`, `--lr-stream-status-dot-opacity`; `message`: `--lr-stream-status-message-color`; `phase`: `--lr-stream-status-message-color`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -78,7 +78,8 @@ visibility is driven purely by whether anything is slotted into it, not by `phas
 
 **CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
 `base`, `indicator`, `phase` (persistent localized effective-state text), `message`,
-`actions`, `resume` (built-in interrupted resume button)
+`actions`, `resume` (built-in interrupted resume button), `resume-host` (the element around it, for its
+place in the row)
 
 **Themeable custom properties:** `--lr-color-text-quiet` (idle dot color),
 `--lr-color-brand` (connecting/streaming dot color), `--lr-color-warning` (stalled/interrupted dot color,

@@ -1160,7 +1160,7 @@
     },
     {
       "name": "--lr-easing-emphasized",
-      "type": "dimension",
+      "type": "string",
       "group": "motion",
       "scope": "shared",
       "values": {
@@ -5865,7 +5865,7 @@
     },
     {
       "name": "--lr-theme-easing-emphasized",
-      "type": "dimension",
+      "type": "string",
       "group": "motion",
       "scope": "theme-input",
       "values": {

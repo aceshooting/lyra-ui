@@ -219,7 +219,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'S’ha eliminat l’entrada.',
   keyValueInputEntryRemovedNamed: 'S’ha eliminat {key}.',
-  keyValueInputLimitReached: 'S’ha arribat al màxim de {max} entrades.',
   transferListLabel: 'Llista de transferència',
   transferListAvailable: 'Disponibles',
   transferListSelected: 'Seleccionats',

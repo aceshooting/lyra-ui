@@ -22,7 +22,8 @@ Renders an agent-streamed version-two declarative JSON widget document through a
 allowlisted `type -> lyra tag` registry. Mapped tags and children render declaratively, so populated
 documents work during SSR without a global `document`; primitive mapped props remain property-only
 and are assigned during hydration. Keyed reconciliation preserves the mapped element's focus,
-scroll position, and internal state across streamed document updates. Updating a binding preserves
+scroll position, and internal state across streamed document updates while its
+parent, element type and key stay the same. Updating a binding preserves
 unrelated property values and event subscriptions on keyed elements. Built-in `row`/`col`/`text`
 structural nodes render through ordinary nested templates. Not a
 form runtime (no input/select/form types in the default registry), no expression language or
@@ -79,7 +80,9 @@ payload?: unknown; bindings: Array<{ prop: string; path: string; event?: string 
 ResolvedNode[]; slot?: string }`, and `ResolveContext { registry: LyraWidgetTypeRegistry;
 bindingState: unknown; warned: Set<string>; warn?: (message: string) => void }`.
 `resolveTree(root: LyraWidgetNode | null | undefined, ctx: ResolveContext): ResolvedNode | null`
-resolves one bounded snapshot; invalid structure returns `null`.
+resolves one bounded snapshot; invalid structure returns `null`. It throws when the registry or a
+binding is invalid, for example a bound node without an `id`, so a direct caller handles both.
+`<lr-widget-renderer>` catches these errors itself.
 
 **Properties:**
 

@@ -277,13 +277,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Naisc á dtaispeáint: {shown} as {total}.',
   graphExplorerSearchLimit: 'Meaitseálacha á dtaispeáint: {shown} as {total}.',
   retrievalResultsSelectRowOrdinal: 'Roghnaigh toradh {index} as {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    few: 'Is féidir leat {count} thoradh ar a mhéad a roghnú.',
-    many: 'Is féidir leat {count} dtoradh ar a mhéad a roghnú.',
-    one: 'Is féidir leat {count} toradh ar a mhéad a roghnú.',
-    other: 'Is féidir leat {count} toradh ar a mhéad a roghnú.',
-    two: 'Is féidir leat {count} thoradh ar a mhéad a roghnú.',
-  },
   chunkInspectorOpenOrdinal: 'Toradh {index} as {total}',
   ragAnswerEmpty: 'Níl aon fhreagra fós',
   retrievalTraceEmpty: 'Gan céimeanna aisghabhála',

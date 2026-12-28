@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Anna arvoksi enintään {value}.',
   toolParamFormat: 'Anna kelvollinen {format}-arvo.',
   toolParamMinItems: 'Valitse vähintään {count} vaihtoehtoa.',
-  toolParamMaxItems: 'Valitse enintään {count} vaihtoehtoa.',
   toolParamInvalidConstraint: 'Tässä kentässä on virheellinen rajoitus.',
   toolParamInvalidSelection: 'Valitse vain käytettävissä olevat vaihtoehdot ilman kaksoiskappaleita.',
   permissionRulesLabel: 'Lupasäännöt',

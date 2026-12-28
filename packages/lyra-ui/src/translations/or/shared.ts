@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'ସର୍ବାଧିକ {count}ଟି ବିକଳ୍ପ ଚୟନ କରନ୍ତୁ।',
   agentQuestionFormLoadFailed: 'ଏହି ଘଟକକୁ ଲୋଡ୍ କରାଯାଇପାରିଲା ନାହିଁ।',
   noData: 'କୌଣସି ତଥ୍ୟ ନାହିଁ',
   legendTypeShown: '{label} ଦେଖାଯାଇଛି',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'ମୋଟ {total}ଟି ନୋଡ୍‌ରୁ {visible}ଟି ଦୃଶ୍ୟମାନ।',
   },
   stepperStateCompleted: 'ସମ୍ପୂର୍ଣ୍ଣ',
+  retrievalResultsSelectionLimit: { one: 'ଆପଣ ସର୍ବାଧିକ {count} ଫଳାଫଳ ଚୟନ କରିପାରିବେ।', other: 'ଆପଣ ସର୍ବାଧିକ {count} ଫଳାଫଳ ଚୟନ କରିପାରିବେ।' },
   sourceSearchUnavailable: 'ଏହି ତଥ୍ୟ ଉତ୍ସ ପାଇଁ ସନ୍ଧାନ ଉପଲବ୍ଧ ନାହିଁ।',
   sourceSelectionLoading: 'ଚୟନିତ ଆଇଟମ୍‌ଗୁଡ଼ିକ ଲୋଡ୍ ହେଉଛି…',
   sourceSelectionFailed: 'ଚୟନିତ ଆଇଟମ୍‌ଗୁଡ଼ିକ ଲୋଡ୍ କରିହେଲା ନାହିଁ।',
   chartInputLimit: 'ଇନପୁଟ୍ ସୀମାରେ ପହଞ୍ଚିଥିବାରୁ କିଛି ଚାର୍ଟ ତଥ୍ୟ ବାଦ ଦିଆଯାଇଛି। ବାଦ ପଡ଼ିଥିବା ମୂଲ୍ୟଗୁଡ଼ିକୁ ଦର୍ଶାଇବାକୁ ଏକ ଛୋଟ କିମ୍ବା ଆଗରୁ ଏକତ୍ରିତ ତଥ୍ୟସମୂହ ଦିଅନ୍ତୁ।',
+  radialBarSegment: '{label}: {max}ରୁ {value}',
   catalogPickerInputLimit: 'ଇନପୁଟ୍ ସୀମାରେ ପହଞ୍ଚିଥିବାରୁ କିଛି ତାଲିକା ପ୍ରବିଷ୍ଟି ବାଦ ଦିଆଯାଇଛି।',
   tagFacetLimit: {
     one: '+{count} ଅଧିକ ଟ୍ୟାଗ୍',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'ନୀଳମଣି',
   styleAccentHematite: 'ହେମାଟାଇଟ୍',
   logViewerFieldsTruncated: 'ଅତିରିକ୍ତ ନେଷ୍ଟେଡ୍ କ୍ଷେତ୍ର ଛାଡ଼ି ଦିଆଯାଇଛି।',
+  keyValueInputLimitReached: 'ସର୍ବାଧିକ {max}ଟି ଏଣ୍ଟ୍ରି ସୀମା ପୂରଣ ହେଲା।',
 };
 
 registerLyraLocale('or', strings);

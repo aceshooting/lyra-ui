@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'గరిష్ఠంగా {count} ఎంపికలను ఎంచుకోండి.',
   agentQuestionFormLoadFailed: 'ఈ కాంపోనెంట్‌ను లోడ్ చేయలేకపోయాం.',
   noData: 'డేటా లేదు',
   legendTypeShown: '{label} చూపబడింది',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{total} నోడ్‌లలో {visible} కనిపిస్తున్నాయి.',
   },
   stepperStateCompleted: 'పూర్తయింది',
+  retrievalResultsSelectionLimit: {
+    one: 'మీరు గరిష్ఠంగా {count} ఫలితాన్ని ఎంచుకోవచ్చు.',
+    other: 'మీరు గరిష్ఠంగా {count} ఫలితాలను ఎంచుకోవచ్చు.',
+  },
   sourceSearchUnavailable: 'ఈ డేటా మూలానికి శోధన అందుబాటులో లేదు.',
   sourceSelectionLoading: 'ఎంచుకున్న అంశాలు లోడ్ అవుతున్నాయి…',
   sourceSelectionFailed: 'ఎంచుకున్న అంశాలను లోడ్ చేయడం సాధ్యపడలేదు.',
   chartInputLimit: 'ఇన్‌పుట్ పరిమితిని చేరుకున్నందున కొంత చార్ట్ డేటా వదిలివేయబడింది. వదిలివేసిన విలువలను సూచించడానికి చిన్న లేదా ముందుగానే సమీకరించిన డేటాసెట్‌ను అందించండి.',
+  radialBarSegment: '{label}: {max}లో {value}',
   catalogPickerInputLimit: 'ఇన్‌పుట్ పరిమితిని చేరుకున్నందున కొన్ని కేటలాగ్ నమోదులు వదిలివేయబడ్డాయి.',
   tagFacetLimit: {
     one: '+{count} మరో ట్యాగ్',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'నీలమణి',
   styleAccentHematite: 'హెమటైట్',
   logViewerFieldsTruncated: 'అదనపు అంతర్గత ఫీల్డ్‌లు వదిలివేయబడ్డాయి.',
+  keyValueInputLimitReached: 'గరిష్ఠంగా {max} నమోదుల పరిమితి చేరుకుంది.',
 };
 
 registerLyraLocale('te', strings);

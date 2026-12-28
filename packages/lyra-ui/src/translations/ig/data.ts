@@ -416,7 +416,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'Enweghị ike ịse maapụ ahụ n\'ihi na geometry ya adịghị mma. Nye njirimara polygon nwere nhazi longitude na latitude.',
   calendarInputLimit: 'A na-egosi mmemme {count} n\'ime {total}. Nye obere oke ụbọchị iji tinye mmemme ndị ọzọ.',
   heatmapInputLimit: 'A hapụrụ ụfọdụ ihe ịchọ mma maapụ ọkụ ma ọ bụ sel ahọpụtara n\'ihi na e ruru oke ntinye.',
-  radialBarSegment: '{label}: {value} n’ime {max}',
   categoryBarRange: 'site na {start} ruo {end}',
   categoryBarMarker: 'Akara: {value}, oke site na {start} ruo {end}',
   logViewerLabel: 'Ihe nlele ndekọ',

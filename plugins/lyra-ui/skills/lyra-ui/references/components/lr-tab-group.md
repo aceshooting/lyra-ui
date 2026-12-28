@@ -54,8 +54,9 @@ surviving tab, that focus stays put; replacing every tab in one update selects t
 new tab rather than leaving every panel hidden.
 
 The internal overflow drawer's lifecycle events (`lr-show`, `lr-hide`, `lr-close` and the rest)
-stay inside the group, so a `lr-close` listener on the group only sees closable `<lr-tab>`
-descriptors. Selecting an overflow menu item returns focus to More only when a selection listener
+stay inside the group. A `lr-close` listener on the group sees closable `<lr-tab>` descriptors, and
+also what components inside the panels emit (a dialog, a nested group): check that the target is a tab
+of this group. Selecting an overflow menu item returns focus to More only when a selection listener
 has not moved it elsewhere; a focused close action, More control or menu item whose tab leaves hands
 focus back to the strip, and `<lr-tab>.blur()` also releases More or the menu item standing for a
 collapsed tab. While the drawer module is still loading, focus stays on the visible strip. Disabled

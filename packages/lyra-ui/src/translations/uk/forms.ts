@@ -224,7 +224,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Запис видалено.',
   keyValueInputEntryRemovedNamed: 'Видалено {key}.',
-  keyValueInputLimitReached: 'Досягнуто максимум записів: {max}.',
   transferListLabel: 'Список перенесення',
   transferListAvailable: 'Доступні',
   transferListSelected: 'Вибрані',

@@ -49,10 +49,6 @@ support (`highlights`, `activeHighlightId`, `scrollToAnchor()`, the `lr-highligh
 `htmlMode`/streaming fallback matrix and known gotchas — is identical to `<lr-markdown>`; see that
 section above for the full write-up of shared behavior.
 
-During progressive streaming, the complete plain-text tail stays in the DOM; its offscreen height
-is estimated until revealed, so the scroll extent can adjust as pending text comes into view or
-becomes settled Markdown.
-
 **Properties:** `content: string = ''`, `tabSize: number = 4` (attribute `tab-size`) — the same
 finite-integer-guarded leading-indentation expansion used by `<lr-markdown>`; finite values are
 clamped to `[1, 32]` (`0` becomes `1`, `33` becomes `32`), and only non-finite values (`NaN`,
@@ -113,7 +109,7 @@ tokens (`--lr-markdown-block-gap`, `--lr-markdown-heading-margin-block-start`,
 `--lr-markdown-heading-1-font-size`,
 `--lr-markdown-heading-2-font-size`, `--lr-markdown-heading-3-font-size`,
 `--lr-markdown-heading-4-font-size`,
-`--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-code-color` (inline `code` text colour, default `inherit`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
+`--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-code-color` (inline `code` text colour, default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
 `--lr-markdown-blockquote-border-color`, `--lr-markdown-blockquote-border-width`,
 `--lr-markdown-blockquote-bg`, `--lr-markdown-blockquote-padding-block`,
 `--lr-markdown-blockquote-padding-inline`, `--lr-markdown-blockquote-radius`,

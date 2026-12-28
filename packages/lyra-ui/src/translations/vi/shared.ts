@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Chọn tối đa {count} tùy chọn.',
   agentQuestionFormLoadFailed: 'Không thể tải thành phần này.',
   noData: 'Chưa có dữ liệu',
   legendTypeShown: 'Đang hiển thị {label}',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: '{visible} nút hiển thị trên tổng số {total} nút.',
   },
   stepperStateCompleted: 'Đã hoàn tất',
+  retrievalResultsSelectionLimit: { other: 'Bạn có thể chọn tối đa {count} kết quả.' },
   sourceSearchUnavailable: 'Nguồn dữ liệu này không hỗ trợ tìm kiếm.',
   sourceSelectionLoading: 'Đang tải các mục đã chọn…',
   sourceSelectionFailed: 'Không thể tải các mục đã chọn.',
   chartInputLimit: 'Một số dữ liệu biểu đồ đã bị bỏ qua vì đạt giới hạn đầu vào. Hãy cung cấp tập dữ liệu nhỏ hơn hoặc đã được tổng hợp trước để biểu diễn các giá trị bị bỏ qua.',
+  radialBarSegment: '{label}: {value} trên {max}',
   catalogPickerInputLimit: 'Một số mục trong danh mục đã bị bỏ qua vì đạt giới hạn đầu vào.',
   tagFacetLimit: {
     other: '+{count} thẻ nữa',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Lam ngọc',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'Các trường lồng nhau khác đã được lược bớt.',
+  keyValueInputLimitReached: 'Đã đạt tối đa {max} mục.',
 };
 
 registerLyraLocale('vi', strings);

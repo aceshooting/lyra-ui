@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Kirje eemaldatud.',
   keyValueInputEntryRemovedNamed: '{key} eemaldatud.',
-  keyValueInputLimitReached: 'Saavutati maksimaalne {max} kirje piir.',
   transferListLabel: 'Teisaldusloend',
   transferListAvailable: 'Saadaval',
   transferListSelected: 'Valitud',

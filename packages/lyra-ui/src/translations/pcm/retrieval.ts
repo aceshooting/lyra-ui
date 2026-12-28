@@ -262,7 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'E dey show {shown} out of {total} links.',
   graphExplorerSearchLimit: 'E dey show {shown} out of {total} matches.',
   retrievalResultsSelectRowOrdinal: 'Pick result {index} out of {total}, {label}',
-  retrievalResultsSelectionLimit: { one: 'You fit select at most {count} result.', other: 'You fit select at most {count} results.' },
   chunkInspectorOpenOrdinal: 'Result {index} out of {total}',
   ragAnswerEmpty: 'Answer never dey yet',
   retrievalTraceEmpty: 'No step for retrieval dey',

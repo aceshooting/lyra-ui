@@ -28,7 +28,8 @@ viewports.
   reactions?, editable?, deletable? }`). Stored as a bounded, detached readonly snapshot. Duplicate
   ids keep the first valid entry; orphaned or cyclic `parentId` links are promoted cleanly without
   dropping comments; `avatarSrc` is checked through the document-aware media URL guard and falls
-  back to initials on invalid or failing images.
+  back to initials on invalid or failing images. The first 64 `reactions` of a comment are shown, with a
+  notice when there are more.
 - `resolved: boolean = false` (reflected) — displays `[part="resolved-banner"]` with a localized
   summary, a collapse/expand toggle, and a Reopen button (when not `readonly`).
 - `withoutReply: boolean = false` (attribute `without-reply`, reflected) — removes the Reply buttons
@@ -50,12 +51,16 @@ viewports.
 
 **Events:**
 
+- `lr-comment-submit-request`, `lr-comment-edit-request`, `lr-comment-delete-request` — cancelable, with the
+  details of the three events below, fired before each of them. After `preventDefault()` the event below
+  does not fire and nothing is announced; the text stays in the composer or in the open editor. Use them
+  to check a text or to ask before a comment is deleted.
 - `lr-comment-submit` — `detail: { body: string; parentId: string | null }` (`LyraCommentSubmitDetail`),
-  fired when the user submits the composer (via `[part="submit-button"]` or `Ctrl`/`Cmd`+`Enter`).
-- `lr-comment-edit` — `detail: { commentId: string; body: string }` (`LyraCommentEditDetail`), fired
-  when the user saves an inline edit (via Save or `Ctrl`/`Cmd`+`Enter`).
-- `lr-comment-delete` — `detail: { commentId: string }` (`LyraCommentDeleteDetail`), fired when the
-  user activates Delete on a `deletable` comment.
+  not cancelable, fired when the user submitted the composer (via `[part="submit-button"]` or `Ctrl`/`Cmd`+`Enter`).
+- `lr-comment-edit` — `detail: { commentId: string; body: string }` (`LyraCommentEditDetail`), not
+  cancelable, fired when the user saved an inline edit (via Save or `Ctrl`/`Cmd`+`Enter`).
+- `lr-comment-delete` — `detail: { commentId: string }` (`LyraCommentDeleteDetail`), not
+  cancelable, fired after the user activated Delete on a `deletable` comment.
 - `lr-comment-react` — `detail: { commentId: string; emoji: string; reacted: boolean }`
   (`LyraCommentReactDetail`), fired when the user toggles a reaction pill, carrying the requested
   next reacted state.

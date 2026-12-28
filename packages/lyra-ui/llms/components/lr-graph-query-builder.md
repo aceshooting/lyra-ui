@@ -30,7 +30,7 @@ relationship and node-type filters, hop limits, validation, and saved queries.
 When the DOM cannot provide `activeElement`, the builder skips focus restoration while chip removal
 and saved-query updates continue normally. Each edit updates the query once and emits
 `input`/`lr-input` and `change`/`lr-change` on commits, with the complete
-`{ value: GraphQuery }` snapshot on the prefixed events. Native value events, prefixed value
+`{ value: GraphQuery }` snapshot on the prefixed events. Native value, `focus` and `blur` events, prefixed value
 aliases and listbox show/hide lifecycle events from every child control are contained; events from
 slotted content pass through. Programmatic query assignments remain silent.
 

@@ -99,7 +99,7 @@ corresponding text without throwing. Under a coarse pointer, the editing surface
 | `hint` | `hint` | `string` | `''` | Supporting hint text below the control. |
 | `errorText` | `error-text` | `string` | `''` | Error text below the control. |
 | `customError` | `custom-error` | `string \| null` | `null` | Reflected consumer-supplied validation message set via `setCustomValidity()`. |
-| `accessibleLabel` | `aria-label` | `string \| null` | `null` | Explicit host `aria-label` forwarded to the active preview or editor control. |
+| `accessibleLabel` | `aria-label` | `string \| null` | `null` | Explicit host `aria-label`: names the editor, an empty preview button, or the group around a preview button that shows a value (the button keeps the value as its name). |
 | `spellcheck` | `spellcheck` | `boolean` | `true` | Forwarded to the internal editor's `spellcheck` attribute. |
 | `autocapitalize` | `autocapitalize` | `string` | `''` | Forwarded to the internal editor's `autocapitalize` attribute; empty omits it. |
 | `autocorrect` | `autocorrect` | read: `boolean`; write: `boolean \| string` | `true` | Native editing-assistance state forwarded as `autocorrect="on"\|"off"` when explicitly configured. |

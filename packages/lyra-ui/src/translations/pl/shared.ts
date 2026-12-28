@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Wybierz najwyżej {count} opcji.',
   agentQuestionFormLoadFailed: 'Nie udało się wczytać tego komponentu.',
   noData: 'Brak danych',
   legendTypeShown: 'Wyświetlono: {label}',
@@ -232,10 +233,17 @@ const strings: LyraLocaleStrings = {
     other: 'Widocznych: {visible} z {total} węzła.',
   },
   stepperStateCompleted: 'Ukończono',
+  retrievalResultsSelectionLimit: {
+    few: 'Możesz wybrać maksymalnie {count} wyniki.',
+    many: 'Możesz wybrać maksymalnie {count} wyników.',
+    one: 'Możesz wybrać maksymalnie {count} wynik.',
+    other: 'Możesz wybrać wyniki, maksymalnie {count}.',
+  },
   sourceSearchUnavailable: 'Wyszukiwanie nie jest dostępne dla tego źródła danych.',
   sourceSelectionLoading: 'Wczytywanie wybranych elementów…',
   sourceSelectionFailed: 'Nie udało się wczytać wybranych elementów.',
   chartInputLimit: 'Część danych wykresu pominięto z powodu osiągnięcia limitu danych wejściowych. Podaj mniejszy lub wstępnie zagregowany zbiór danych, aby uwzględnić pominięte wartości.',
+  radialBarSegment: '{label}: wartość {value} z {max}',
   catalogPickerInputLimit: 'Część wpisów katalogu pominięto z powodu osiągnięcia limitu danych wejściowych.',
   tagFacetLimit: {
     one: 'Dodatkowe tagi: +{count}',
@@ -263,6 +271,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Szafir',
   styleAccentHematite: 'Hematyt',
   logViewerFieldsTruncated: 'Pominięto dodatkowe zagnieżdżone pola.',
+  keyValueInputLimitReached: 'Osiągnięto maksimum {max} wpisów.',
 };
 
 registerLyraLocale('pl', strings);

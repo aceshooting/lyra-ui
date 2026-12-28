@@ -219,7 +219,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'הרשומה הוסרה.',
   keyValueInputEntryRemovedNamed: '{key} הוסר.',
-  keyValueInputLimitReached: 'הושגה מגבלת המרב של {max} רשומות.',
   transferListLabel: 'רשימת העברה',
   transferListAvailable: 'זמינים',
   transferListSelected: 'נבחרים',

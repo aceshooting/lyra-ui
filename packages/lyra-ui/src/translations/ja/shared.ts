@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first}{second}',
   connectorManagerStatusChanged: '{name}：{status}',
+  toolParamMaxItems: '選択できるオプションは最大 {count} 個です。',
   agentQuestionFormLoadFailed: 'このコンポーネントを読み込めませんでした。',
   noData: 'データなし',
   legendTypeShown: '{label} 表示中',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: '全 {total} ノードのうち {visible} ノードが表示対象です。',
   },
   stepperStateCompleted: '完了',
+  retrievalResultsSelectionLimit: { other: '選択できる結果は最大 {count} 件です。' },
   sourceSearchUnavailable: 'このデータソースでは検索を利用できません。',
   sourceSelectionLoading: '選択した項目を読み込み中…',
   sourceSelectionFailed: '選択した項目を読み込めませんでした。',
   chartInputLimit: '入力上限に達したため、チャートデータの一部が省略されました。省略された値を表すには、より小さいデータセット、または事前に集計したデータセットを指定してください。',
+  radialBarSegment: '{label}：{max} 中 {value}',
   catalogPickerInputLimit: '入力上限に達したため、カタログ項目の一部が省略されました。',
   tagFacetLimit: {
     other: '+{count} 件の追加タグ',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'サファイア',
   styleAccentHematite: 'ヘマタイト',
   logViewerFieldsTruncated: '追加の入れ子フィールドは省略されました。',
+  keyValueInputLimitReached: '項目の上限（{max} 件）に達しました。',
 };
 
 registerLyraLocale('ja', strings);

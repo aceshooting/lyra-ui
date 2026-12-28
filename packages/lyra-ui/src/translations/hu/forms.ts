@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Bejegyzés eltávolítva.',
   keyValueInputEntryRemovedNamed: '{key} eltávolítva.',
-  keyValueInputLimitReached: 'Elérte a legfeljebb {max} bejegyzésből álló korlátot.',
   transferListLabel: 'Áthelyezési lista',
   transferListAvailable: 'Elérhető',
   transferListSelected: 'Kijelölt',

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Sisestage väärtus, mis on kõige rohkem {value}.',
   toolParamFormat: 'Sisestage kehtiv väärtus vormingus {format}.',
   toolParamMinItems: 'Valige vähemalt {count} valikut.',
-  toolParamMaxItems: 'Valige kõige rohkem {count} valikut.',
   toolParamInvalidConstraint: 'Selle välja piirang on kehtetu.',
   toolParamInvalidSelection: 'Valige ainult saadaolevaid valikuid, ilma kordusteta.',
   permissionRulesLabel: 'Õiguste reeglid',

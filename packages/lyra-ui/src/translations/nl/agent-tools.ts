@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Voer een waarde van maximaal {value} in.',
   toolParamFormat: 'Voer een geldige waarde in van het type {format}.',
   toolParamMinItems: 'Selecteer minimaal {count} opties.',
-  toolParamMaxItems: 'Selecteer maximaal {count} opties.',
   toolParamInvalidConstraint: 'Dit veld heeft een ongeldige beperking.',
   toolParamInvalidSelection: 'Selecteer alleen beschikbare opties, zonder duplicaten.',
   permissionRulesLabel: 'Toestemmingsregels',

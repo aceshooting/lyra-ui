@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Pilih paling loba {count} pilihan.',
   agentQuestionFormLoadFailed: 'Komponén ieu teu bisa dimuat.',
   noData: 'Teu aya data',
   legendTypeShown: '{label} dipintonkeun',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: '{visible} node anu katingali tina jumlah {total}.',
   },
   stepperStateCompleted: 'Réngsé',
+  retrievalResultsSelectionLimit: { other: 'Anjeun bisa milih paling loba {count} hasil.' },
   sourceSearchUnavailable: 'Pilarian teu sadia pikeun sumber data ieu.',
   sourceSelectionLoading: 'Keur ngamuat item anu dipilih…',
   sourceSelectionFailed: 'Item anu dipilih teu bisa dimuat.',
   chartInputLimit: 'Sababaraha data bagan teu diasupkeun lantaran wates input geus kahontal. Bikeun kumpulan data nu leuwih leutik atawa geus diringkes saméméhna pikeun ngagambarkeun nilai nu teu diasupkeun.',
+  radialBarSegment: '{label}: {value} tina {max}',
   catalogPickerInputLimit: 'Sababaraha éntri katalog teu diasupkeun lantaran wates input geus kahontal.',
   tagFacetLimit: {
     other: '+{count} tag deui',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'Widang nyarang tambahan dilewatan.',
+  keyValueInputLimitReached: 'Wates maksimal {max} éntri geus kahontal.',
 };
 
 registerLyraLocale('su', strings);

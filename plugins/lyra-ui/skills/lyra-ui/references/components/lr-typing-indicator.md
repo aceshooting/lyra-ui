@@ -94,12 +94,12 @@ off it — untouched.
 ```
 
 Accessibility: since this indicator typically mounts and unmounts around a real generation lifecycle
-(appears when a response starts, disappears once one arrives), it announces its label once per
-mount (and again when `label` changes) through the document's shared polite announcement sink — a
-live region that already exists before the text arrives. `role="status"` plus an accessible name
-derived from `label` is set both as `aria-label` on the host _and_ as a visually-hidden text node
-(`.sr-only`) in the shadow tree, so the name survives even if only one of the two is picked up by a
-given assistive-tech/browser pairing. The animated shape itself is `aria-hidden="true"` — it's
+(appears when a response starts, disappears once one arrives), it announces its label when
+first shown and again when the label changes, through the document's shared polite announcement sink — a
+live region that already exists before the text arrives. Removing the same element and inserting it
+again does not repeat the announcement; create a new one per turn. The host has `role="status"` and
+`label` as its `aria-label`. The shadow tree repeats the label as visually hidden text, or, with
+`label-placement`, shows it as `aria-hidden` text. The animated shape itself is `aria-hidden="true"` — it's
 decorative; `label` is the entire accessible content, nothing narrates individual animation frames.
 
 **Known gotchas:**

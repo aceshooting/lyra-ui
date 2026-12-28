@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Tinye uru na-agafeghị {value}.',
   toolParamFormat: 'Tinye uru {format} ziri ezi.',
   toolParamMinItems: 'Họrọ opekata mpe nhọrọ {count}.',
-  toolParamMaxItems: 'Ahọrọla nhọrọ karịrị {count}.',
   toolParamInvalidConstraint: 'Oghere a nwere mmachi na-ezighi ezi.',
   toolParamInvalidSelection: 'Họrọ naanị nhọrọ dị, na-enweghị oyiri.',
   permissionRulesLabel: 'Iwu ikike',

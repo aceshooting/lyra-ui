@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'وڌ ۾ وڌ {value} جو قدر داخل ڪريو.',
   toolParamFormat: 'صحيح {format} قدر داخل ڪريو.',
   toolParamMinItems: 'گهٽ ۾ گهٽ {count} اختيار چونڊيو.',
-  toolParamMaxItems: 'وڌ ۾ وڌ {count} اختيار چونڊيو.',
   toolParamInvalidConstraint: 'هن خاني جي پابندي صحيح ناهي.',
   toolParamInvalidSelection: 'ورجاءَ کانسواءِ رڳو موجود اختيار چونڊيو.',
   permissionRulesLabel: 'اجازت جا ضابطا',

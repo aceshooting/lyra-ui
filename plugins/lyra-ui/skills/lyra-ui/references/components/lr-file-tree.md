@@ -75,7 +75,8 @@ composed tree's row budget, normalized to `1..10000`; unset or non-finite values
 The source budget remains 10,000 inspected positions. The composed `<lr-tree>` holds at most
 `maxNodes` rows: when the
 whole listing is larger, each collapsed directory is projected as a single lazy row whose children
-load from the snapshot when it expands, so every top-level entry stays reachable;
+load from the snapshot when it expands, so every top-level entry stays reachable while their number
+is within `maxNodes`;
 `withoutWindowing: boolean = false` (attribute `without-windowing`, reflected) mounts every row of a
 listing; without it, a listing of more than 500 nodes mounts only the rows near the viewport, as
 `<lr-tree>` describes;
@@ -102,7 +103,8 @@ children; an empty result ends the busy state without expanding. No placeholder 
 
 **Methods:** `setChildren(path, children)` supplies a lazily-loaded directory's children.
 `revealPath(path)` expands every ancestor directory and scrolls the target row into view, resolving
-`true` once found in legacy mode. In source mode it delegates to
+`true` once found in legacy mode. A row beyond `maxNodes` cannot be shown: raise `maxNodes`, or use
+`treeSource` for more than 10,000 rows. In source mode it delegates to
 `revealSourceKey(key: string): Promise<boolean>`, which requests a provider reveal and focuses its
 current visible row; missing/invalid/obsolete requests resolve `false`. The provider must return a
 valid `focusIndex` for successful reveal. `expandAll()` and `collapseAll()` forward to the underlying

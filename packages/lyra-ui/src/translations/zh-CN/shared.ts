@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first}{second}',
   connectorManagerStatusChanged: '{name}：{status}',
+  toolParamMaxItems: '最多选择 {count} 个选项。',
   agentQuestionFormLoadFailed: '无法加载此组件。',
   noData: '无数据',
   legendTypeShown: '{label}已显示',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: '共{total}个节点，可见{visible}个。',
   },
   stepperStateCompleted: '已完成',
+  retrievalResultsSelectionLimit: { other: '最多可选择 {count} 个结果。' },
   sourceSearchUnavailable: '此数据源不支持搜索。',
   sourceSelectionLoading: '正在加载已选择的项目…',
   sourceSelectionFailed: '无法加载已选择的项目。',
   chartInputLimit: '由于达到输入限制，部分图表数据已被省略。请提供较小或预先汇总的数据集，以呈现被省略的值。',
+  radialBarSegment: '{label}：{value}/{max}',
   catalogPickerInputLimit: '由于达到输入限制，部分目录条目已被省略。',
   tagFacetLimit: {
     other: '+{count} 个标签',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: '蓝宝石',
   styleAccentHematite: '赤铁矿',
   logViewerFieldsTruncated: '已省略更多嵌套字段。',
+  keyValueInputLimitReached: '已达到最多 {max} 个条目的上限。',
 };
 
 registerLyraLocale('zh-CN', strings);

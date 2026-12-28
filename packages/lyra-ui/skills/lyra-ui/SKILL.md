@@ -44,7 +44,8 @@ instead of guessing.
 - **Style via tokens and the style API.** Compose look, surface, density, mode and accent via the
   style API or `data-lr-*`; tune components via documented `--lr-*` tokens
   (`node_modules/@aceshooting/lyra-ui/llms/shared/styles-and-tokens.md`, `node_modules/@aceshooting/lyra-ui/llms/tokens.md`).
-- **Events are `lr-*`-prefixed, bubbling, composed `CustomEvent`s** with typed `event.detail`,
+- **Component events are `lr-*`-prefixed, bubbling, composed `CustomEvent`s** (style changes such as
+  `lr-style-change` reach `window` only) with typed `event.detail`,
   non-cancelable unless documented; native wrappers relay only listed native events.
 - **Complex values need property bindings** (object attributes become `[object Object]`): Lit
   `.rows=${rows}`, Vue `:rows.prop`, Angular `[rows]`, React 19+ natively, older React via ref.
@@ -125,7 +126,8 @@ Both `clearable` and `with-clear` work; the retired `lr-icon` `auto-width` becom
 
 ## Workflows and reporting
 
-Commands (`commands/*.md` beside this skill; `/lyra-ui:<name>` in the plugin): migrate, review,
+Commands (`/lyra-ui:<name>` in the plugin; `commands/*.md` beside this skill after `init-agents`; else
+[the published sources](https://github.com/aceshooting/lyra-ui/tree/main/plugins/lyra-ui/commands)): migrate, review,
 frontend, new-component, update. Page design: the sibling `compose-lyra-interfaces` skill. To report
 a gap or bug read [reporting.md](reporting.md); **file only with the user's explicit agreement**,
 never with source, file paths or product/client names.

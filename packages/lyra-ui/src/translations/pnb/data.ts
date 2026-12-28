@@ -423,7 +423,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'نقشہ نئیں بن سکدا کیوں جے ایس دی جیومیٹری غلط اے۔ طول بلد تے عرض بلد دے محدد والے کثیر الاضلاع فیچر دیو۔',
   calendarInputLimit: '{total} واقعات وچوں {count} وکھائے جا رہے نیں۔ ہور واقعات شامل کرن لئی تاریخاں دا چھوٹا دائرہ دیو۔',
   heatmapInputLimit: 'اِن پُٹ دی حد پوری ہون کارن ہیٹ میپ دیاں کجھ سجاوٹاں یا چُنے ہوئے خانے چھڈ دتے گئے نیں۔',
-  radialBarSegment: '{label}: {max} وچوں {value}',
   categoryBarRange: '{start} توں {end} تک',
   categoryBarMarker: 'نشان: {value}، حد {start} توں {end} تک',
   logViewerLabel: 'لاگ ویکھن والا',

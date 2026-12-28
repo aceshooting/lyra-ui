@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Виберіть не більше ніж {count} варіантів.',
   agentQuestionFormLoadFailed: 'Не вдалося завантажити цей компонент.',
   noData: 'Немає даних',
   legendTypeShown: '{label} показано',
@@ -232,10 +233,17 @@ const strings: LyraLocaleStrings = {
     other: 'Видимі вузли: {visible} із {total}.',
   },
   stepperStateCompleted: 'Завершено',
+  retrievalResultsSelectionLimit: {
+    few: 'Можна вибрати щонайбільше {count} результати.',
+    many: 'Можна вибрати щонайбільше {count} результатів.',
+    one: 'Можна вибрати щонайбільше {count} результат.',
+    other: 'Можна вибрати щонайбільше {count} результатів.',
+  },
   sourceSearchUnavailable: 'Пошук недоступний для цього джерела даних.',
   sourceSelectionLoading: 'Завантаження вибраних елементів…',
   sourceSelectionFailed: 'Не вдалося завантажити вибрані елементи.',
   chartInputLimit: 'Частину даних діаграми пропущено через досягнення обмеження на вхідні дані. Надайте менший або попередньо агрегований набір даних, щоб подати пропущені значення.',
+  radialBarSegment: '{label}: {value} із {max}',
   catalogPickerInputLimit: 'Частину записів каталогу пропущено через досягнення обмеження на вхідні дані.',
   tagFacetLimit: {
     one: 'Ще {count} тег',
@@ -263,6 +271,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Сапфір',
   styleAccentHematite: 'Гематит',
   logViewerFieldsTruncated: 'Додаткові вкладені поля пропущено.',
+  keyValueInputLimitReached: 'Досягнуто максимум записів: {max}.',
 };
 
 registerLyraLocale('uk', strings);

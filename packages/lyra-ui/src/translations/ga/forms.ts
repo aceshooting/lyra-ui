@@ -229,7 +229,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Iontráil bainte.',
   keyValueInputEntryRemovedNamed: 'Baineadh {key}.',
-  keyValueInputLimitReached: 'Sroicheadh uasmhéid de {max} iontráil.',
   transferListLabel: 'Liosta aistrithe',
   transferListAvailable: 'Ar fáil',
   transferListSelected: 'Roghnaithe',

@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'له {total} تړاوونو څخه {shown} ښودل کېږي.',
   graphExplorerSearchLimit: 'له {total} سمونونو څخه {shown} ښودل کېږي.',
   retrievalResultsSelectRowOrdinal: 'له {total} څخه پایله {index} وټاکئ، {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'تاسو کولای شئ تر ډېره {count} پایله وټاکئ.',
-    other: 'تاسو کولای شئ تر ډېره {count} پایلې وټاکئ.',
-  },
   chunkInspectorOpenOrdinal: 'له {total} څخه پایله {index}',
   ragAnswerEmpty: 'تر اوسه ځواب نشته',
   retrievalTraceEmpty: 'د رااخیستلو پړاوونه نشته',

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Pilih paling banyak {count} pilihan.',
   agentQuestionFormLoadFailed: 'Komponen ini tidak dapat dimuatkan.',
   noData: 'Tiada data',
   legendTypeShown: '{label} dipaparkan',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: '{visible} nod kelihatan daripada {total} nod.',
   },
   stepperStateCompleted: 'Selesai',
+  retrievalResultsSelectionLimit: { other: 'Anda boleh memilih paling banyak {count} hasil.' },
   sourceSearchUnavailable: 'Carian tidak tersedia untuk sumber data ini.',
   sourceSelectionLoading: 'Memuatkan item yang dipilih…',
   sourceSelectionFailed: 'Item yang dipilih tidak dapat dimuatkan.',
   chartInputLimit: 'Sebahagian data carta telah digugurkan kerana had input dicapai. Berikan set data yang lebih kecil atau yang telah diagregatkan untuk mewakili nilai yang digugurkan.',
+  radialBarSegment: '{label}: {value} daripada {max}',
   catalogPickerInputLimit: 'Sebahagian entri katalog telah digugurkan kerana had input dicapai.',
   tagFacetLimit: {
     other: '+{count} tag lagi',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Nilam',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'Medan bersarang tambahan ditinggalkan.',
+  keyValueInputLimitReached: 'Had maksimum {max} entri telah dicapai.',
 };
 
 registerLyraLocale('ms', strings);

@@ -80,8 +80,10 @@ const result = LyraRating.validators[0].checkValidity(rating);
 
 The host is the one focusable `role="slider"` owner and carries `tabindex`, its accessible name,
 `aria-valuemin`/`aria-valuemax`/`aria-valuenow`/`aria-valuetext`, and explicit true/false disabled,
-readonly, required and invalid states (`aria-invalid` turns `"true"` once the user has interacted
-while the rating fails its constraints). The shadow star row is `aria-hidden` presentation only, so custom
+readonly and invalid states (`aria-invalid` turns `"true"` once the user has interacted
+while the rating fails its constraints). A slider cannot carry `aria-required`: when `required` is
+set, the host gets the localized "required" text as `aria-description`, unless you set one or an
+element named by `aria-describedby` already says so. The shadow star row is `aria-hidden` presentation only, so custom
 host ARIA never creates a competing second slider. A read-only rating remains focusable and leaves
 arrow keys, Page Up/Down, Home and End available for normal page navigation.
 
@@ -190,7 +192,7 @@ input as well as keyboard/value updates; a fractional `precision` such as `0.1` 
 floating-point noise into `value`, `lr-change` or the submitted entry. Arrow keys move by one
 `precision` unit, PageUp/PageDown by ten, and Home/End jump to the ends. The host-owned slider's
 presentational symbol row keeps a
-40×40px minimum activation area even for the degenerate `max=0`/`max=1` cases; larger ratings
+`--lr-icon-button-size` minimum activation area (`2.25rem` by default) even for the degenerate `max=0`/`max=1` cases; larger ratings
 naturally grow wider, while symbols may shrink within a narrow allocation instead of forcing the
 host beyond its container.
 

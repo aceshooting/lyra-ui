@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'ಹೆಚ್ಚೆಂದರೆ {count} ಆಯ್ಕೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
   agentQuestionFormLoadFailed: 'ಈ ಘಟಕವನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   noData: 'ಡೇಟಾ ಇಲ್ಲ',
   legendTypeShown: '{label} ತೋರಿಸಲಾಗಿದೆ',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'ಒಟ್ಟು {total} ನೋಡ್‌ಗಳಲ್ಲಿ {visible} ಗೋಚರಿಸುತ್ತವೆ.',
   },
   stepperStateCompleted: 'ಪೂರ್ಣಗೊಂಡಿದೆ',
+  retrievalResultsSelectionLimit: {
+    one: 'ನೀವು ಗರಿಷ್ಠ {count} ಫಲಿತಾಂಶವನ್ನು ಆಯ್ಕೆ ಮಾಡಬಹುದು.',
+    other: 'ನೀವು ಗರಿಷ್ಠ {count} ಫಲಿತಾಂಶಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಬಹುದು.',
+  },
   sourceSearchUnavailable: 'ಈ ಡೇಟಾ ಮೂಲಕ್ಕೆ ಹುಡುಕಾಟ ಲಭ್ಯವಿಲ್ಲ.',
   sourceSelectionLoading: 'ಆಯ್ಕೆಮಾಡಿದ ಐಟಂಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…',
   sourceSelectionFailed: 'ಆಯ್ಕೆಮಾಡಿದ ಐಟಂಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   chartInputLimit: 'ಇನ್‌ಪುಟ್ ಮಿತಿ ತಲುಪಿದ್ದರಿಂದ ಚಾರ್ಟ್‌ನ ಕೆಲವು ಡೇಟಾವನ್ನು ಬಿಡಲಾಗಿದೆ. ಬಿಟ್ಟ ಮೌಲ್ಯಗಳನ್ನು ಪ್ರತಿನಿಧಿಸಲು ಚಿಕ್ಕದಾದ ಅಥವಾ ಮೊದಲೇ ಒಟ್ಟುಗೂಡಿಸಿದ ಡೇಟಾಸೆಟ್ ನೀಡಿ.',
+  radialBarSegment: '{label}: {max}ರಲ್ಲಿ {value}',
   catalogPickerInputLimit: 'ಇನ್‌ಪುಟ್ ಮಿತಿ ತಲುಪಿದ್ದರಿಂದ ಕ್ಯಾಟಲಾಗ್‌ನ ಕೆಲವು ನಮೂದುಗಳನ್ನು ಬಿಡಲಾಗಿದೆ.',
   tagFacetLimit: {
     one: 'ಹೆಚ್ಚುವರಿ ಟ್ಯಾಗ್: +{count}',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'ನೀಲಮಣಿ',
   styleAccentHematite: 'ಹೆಮಟೈಟ್',
   logViewerFieldsTruncated: 'ಹೆಚ್ಚುವರಿ ಒಳಗಿನ ಕ್ಷೇತ್ರಗಳನ್ನು ಬಿಡಲಾಗಿದೆ.',
+  keyValueInputLimitReached: 'ಗರಿಷ್ಠ {max} ನಮೂದುಗಳ ಮಿತಿ ತಲುಪಿದೆ.',
 };
 
 registerLyraLocale('kn', strings);

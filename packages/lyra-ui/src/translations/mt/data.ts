@@ -456,7 +456,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'Il-mappa ma tistax titpinġa għax il-ġeometrija tagħha mhix valida. Ipprovdi karatteristiċi poligonali b’koordinati tal-lonġitudni u tal-latitudni.',
   calendarInputLimit: 'Qed jintwerew {count} minn {total} avvenimenti. Ipprovdi firxa ta’ dati iżgħar biex tinkludi avvenimenti oħra.',
   heatmapInputLimit: 'Xi dekorazzjonijiet tal-mappa tas-sħana jew ċelloli magħżula tħallew barra għax intlaħaq limitu tal-input.',
-  radialBarSegment: '{label}: {value} minn {max}',
   categoryBarRange: 'minn {start} sa {end}',
   categoryBarMarker: 'Markatur: {value}, firxa minn {start} sa {end}',
   logViewerLabel: 'Werrej tar-reġistri',

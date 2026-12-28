@@ -208,9 +208,11 @@ trigger), `expand-icon`, `empty`, `hint`, `error`.
 **Known gotchas:**
 
 - Listbox options must not contain tab-focusable controls, so preview is accessible via the
-  standalone `[part="preview-button"]` beside the trigger (previews the active option while open,
-  else the committed value) — the per-row `[part="option-preview"]` icon is a pointer-only
-  duplicate (`tabindex="-1"`, `aria-hidden="true"`).
+  standalone `[part="preview-button"]` beside the trigger. It defaults to the active option while
+  open, then the committed value. If neither exists, a disabled voice with a sample can still be
+  previewed while open. Tab to the button and use ArrowUp or ArrowDown to browse samples, including
+  disabled voices. Press Enter or Space to preview without changing the selection. The per-row
+  `[part="option-preview"]` icon is a pointer-only duplicate (`tabindex="-1"`, `aria-hidden="true"`).
 - `catalog` must be homogeneous — the same shared `LyraCatalog<T>` constraint documented for
   `lr-model-select`.
 

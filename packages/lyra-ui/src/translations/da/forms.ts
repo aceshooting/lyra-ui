@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Post fjernet.',
   keyValueInputEntryRemovedNamed: 'Fjernede {key}.',
-  keyValueInputLimitReached: 'Maksimalt antal på {max} poster nået.',
   transferListLabel: 'Overførselsliste',
   transferListAvailable: 'Tilgængelige',
   transferListSelected: 'Valgte',

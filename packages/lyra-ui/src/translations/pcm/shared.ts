@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Make you select no pass {count} option dem.',
   agentQuestionFormLoadFailed: 'E no fit load dis component.',
   noData: 'No data dey',
   legendTypeShown: 'Dem show {label}',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: '{visible} out of {total} nodes dey visible.',
   },
   stepperStateCompleted: 'E don finish',
+  retrievalResultsSelectionLimit: { one: 'You fit select at most {count} result.', other: 'You fit select at most {count} results.' },
   sourceSearchUnavailable: 'Search no dey available for dis data source.',
   sourceSelectionLoading: 'Selected items dey load…',
   sourceSelectionFailed: 'Di selected items no fit load.',
   chartInputLimit: 'Some chart data no enter because di input don reach im limit. Give smaller data set or data wey dem don summarize before, make e fit represent di values wey no enter.',
+  radialBarSegment: '{label}: {value} out of {max}',
   catalogPickerInputLimit: 'Some catalog entries no enter because di input don reach im limit.',
   tagFacetLimit: {
     one: '+{count} more tag',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Sapphire',
   styleAccentHematite: 'Hematite',
   logViewerFieldsTruncated: 'Dem comot extra nested fields.',
+  keyValueInputLimitReached: 'You don reach di maximum of {max} entries.',
 };
 
 registerLyraLocale('pcm', strings);

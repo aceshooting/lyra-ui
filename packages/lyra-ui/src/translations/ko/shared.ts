@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: '최대 {count}개의 옵션을 선택하세요.',
   agentQuestionFormLoadFailed: '이 컴포넌트를 로드하지 못했습니다.',
   noData: '데이터 없음',
   legendTypeShown: '{label} 표시됨',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: '전체 노드 {total}개 중 {visible}개가 표시 대상입니다.',
   },
   stepperStateCompleted: '완료됨',
+  retrievalResultsSelectionLimit: { other: '결과는 최대 {count}개까지 선택할 수 있습니다.' },
   sourceSearchUnavailable: '이 데이터 소스에서는 검색을 사용할 수 없습니다.',
   sourceSelectionLoading: '선택한 항목 로드 중…',
   sourceSelectionFailed: '선택한 항목을 로드할 수 없습니다.',
   chartInputLimit: '입력 한도에 도달하여 일부 차트 데이터가 생략되었습니다. 생략된 값을 나타내려면 더 작거나 미리 집계된 데이터 세트를 제공하세요.',
+  radialBarSegment: '{label}: {max} 중 {value}',
   catalogPickerInputLimit: '입력 한도에 도달하여 일부 카탈로그 항목이 생략되었습니다.',
   tagFacetLimit: {
     other: '+{count}개 추가 태그',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: '사파이어',
   styleAccentHematite: '헤마타이트',
   logViewerFieldsTruncated: '추가 중첩 필드는 생략되었습니다.',
+  keyValueInputLimitReached: '최대 항목 수({max}개)에 도달했습니다.',
 };
 
 registerLyraLocale('ko', strings);

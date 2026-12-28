@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'नोंद काढून टाकली.',
   keyValueInputEntryRemovedNamed: '{key} काढून टाकले.',
-  keyValueInputLimitReached: 'कमाल {max} नोंदींची मर्यादा पूर्ण झाली.',
   transferListLabel: 'स्थानांतरण यादी',
   transferListAvailable: 'उपलब्ध',
   transferListSelected: 'निवडलेले',

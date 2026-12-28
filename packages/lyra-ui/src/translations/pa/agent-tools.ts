@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'ਵੱਧ ਤੋਂ ਵੱਧ {value} ਦਾ ਮੁੱਲ ਦਿਓ।',
   toolParamFormat: 'ਇੱਕ ਵੈਧ {format} ਮੁੱਲ ਦਿਓ।',
   toolParamMinItems: 'ਘੱਟੋ-ਘੱਟ {count} ਵਿਕਲਪ ਚੁਣੋ।',
-  toolParamMaxItems: 'ਵੱਧ ਤੋਂ ਵੱਧ {count} ਵਿਕਲਪ ਚੁਣੋ।',
   toolParamInvalidConstraint: 'ਇਸ ਖੇਤਰ ਦੀ ਪਾਬੰਦੀ ਵੈਧ ਨਹੀਂ ਹੈ।',
   toolParamInvalidSelection: 'ਦੁਹਰਾਏ ਬਿਨਾਂ ਸਿਰਫ਼ ਉਪਲਬਧ ਵਿਕਲਪ ਚੁਣੋ।',
   permissionRulesLabel: 'ਇਜਾਜ਼ਤ ਦੇ ਨਿਯਮ',

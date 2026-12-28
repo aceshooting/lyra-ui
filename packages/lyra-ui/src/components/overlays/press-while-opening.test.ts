@@ -232,7 +232,7 @@ describe('a press while an overlay slides in', () => {
       (root) => root.querySelector('lr-toast-item')!.shadowRoot!.querySelector('[part="toast-item"]')],
     ['lr-action-bar', 'bottom', `<lr-action-bar open count="2" style="${SLOW}"><button>Archive</button></lr-action-bar>`,
       (root) => root.querySelector('lr-action-bar')!.shadowRoot!.querySelector('[part="toolbar"]')],
-    ['lr-alert', 'top', '<lr-alert style="--lr-transition-fast: 60s linear"><button>Retry</button></lr-alert>',
+    ['lr-alert', 'top', '<lr-alert data-lr-theme-scope style="--lr-transition-fast: 60s linear"><button>Retry</button></lr-alert>',
       (root) => root.querySelector('lr-alert')!.shadowRoot!.querySelector('[part="base"]')],
   ];
   for (const [name, side, markup, moving] of styled) {

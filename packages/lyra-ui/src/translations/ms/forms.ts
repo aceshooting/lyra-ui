@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Entri dibuang.',
   keyValueInputEntryRemovedNamed: '{key} dibuang.',
-  keyValueInputLimitReached: 'Had maksimum {max} entri telah dicapai.',
   transferListLabel: 'Senarai pindahan',
   transferListAvailable: 'Tersedia',
   transferListSelected: 'Dipilih',

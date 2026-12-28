@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Valige kõige rohkem {count} valikut.',
   agentQuestionFormLoadFailed: 'Seda komponenti ei õnnestunud laadida.',
   noData: 'Andmed puuduvad',
   legendTypeShown: '{label} on nähtav',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'Nähtaval {visible} sõlme {total}-st.',
   },
   stepperStateCompleted: 'Lõpetatud',
+  retrievalResultsSelectionLimit: { one: 'Saate valida kuni {count} tulemuse.', other: 'Saate valida kuni {count} tulemust.' },
   sourceSearchUnavailable: 'Selle andmeallika puhul pole otsing saadaval.',
   sourceSelectionLoading: 'Valitud üksuste laadimine…',
   sourceSelectionFailed: 'Valitud üksusi ei õnnestunud laadida.',
   chartInputLimit: 'Osa diagrammi andmeid jäeti välja, kuna sisendi piirang sai täis. Väljajäetud väärtuste esitamiseks kasutage väiksemat või eelnevalt koondatud andmestikku.',
+  radialBarSegment: '{label}: {value} / {max}',
   catalogPickerInputLimit: 'Mõned kataloogikirjed jäeti välja, kuna sisendi piirang sai täis.',
   tagFacetLimit: {
     one: '+{count} silt veel',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safiir',
   styleAccentHematite: 'Hematiit',
   logViewerFieldsTruncated: 'Täiendavad pesastatud väljad jäeti välja.',
+  keyValueInputLimitReached: 'Saavutati maksimaalne {max} kirje piir.',
 };
 
 registerLyraLocale('et', strings);

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'ከ{value} የማይበልጥ እሴት ያስገቡ።',
   toolParamFormat: 'ትክክለኛ {format} እሴት ያስገቡ።',
   toolParamMinItems: 'ቢያንስ {count} አማራጮችን ይምረጡ።',
-  toolParamMaxItems: 'ቢበዛ {count} አማራጮችን ይምረጡ።',
   toolParamInvalidConstraint: 'ይህ መስክ ልክ ያልሆነ ገደብ አለው።',
   toolParamInvalidSelection: 'ያለ ብዜቶች ያሉትን አማራጮች ብቻ ይምረጡ።',
   permissionRulesLabel: 'የፈቃድ ደንቦች',

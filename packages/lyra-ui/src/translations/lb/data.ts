@@ -426,7 +426,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'D’Kaart kann net gezeechent ginn, well hir Geometrie ongëlteg ass. Gitt Polygon-Elementer mat Längegrad- a Breedegradkoordinaten un.',
   calendarInputLimit: '{count} vun {total} Evenementer ginn ugewisen. Gitt e méi klengen Datumsberäich un, fir aner Evenementer materanzebezéien.',
   heatmapInputLimit: 'E puer Heatmap-Dekoratiounen oder ausgewielt Zelle goufen ewechgelooss, well eng Agabelimitt erreecht gouf.',
-  radialBarSegment: '{label}: {value} vun {max}',
   categoryBarRange: '{start} bis {end}',
   categoryBarMarker: 'Markéierung: {value}, Beräich {start} bis {end}',
   logViewerLabel: 'Protokollbetruechter',

@@ -509,7 +509,7 @@ test('release preparation fetches published tags before bumping and refuses conf
   try {
     mkdirSync(remote);
     mkdirSync(bin);
-    for (const directory of ['scripts', 'packages/lyra-ui/scripts', '.github', '.changeset']) {
+    for (const directory of ['scripts', 'packages/lyra-ui/scripts/lib', '.github', '.changeset']) {
       mkdirSync(join(remote, directory), { recursive: true });
     }
     for (const file of [
@@ -519,6 +519,7 @@ test('release preparation fetches published tags before bumping and refuses conf
       'scripts/check-node-version.mjs',
       'packages/lyra-ui/scripts/is-main-module.mjs',
       'packages/lyra-ui/scripts/check-companion-peer-floors.mjs',
+      'packages/lyra-ui/scripts/lib/package-exports.mjs',
       'packages/lyra-ui/scripts/companion-manifests.mjs',
       'packages/lyra-ui/scripts/packed-manifest.mjs',
       '.github/release-qualification.json',

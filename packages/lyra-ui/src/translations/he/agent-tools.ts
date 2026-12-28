@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'יש להזין ערך של {value} לכל היותר.',
   toolParamFormat: 'יש להזין ערך {format} תקין.',
   toolParamMinItems: 'יש לבחור לפחות {count} אפשרויות.',
-  toolParamMaxItems: 'יש לבחור לכל היותר {count} אפשרויות.',
   toolParamInvalidConstraint: 'לשדה זה יש אילוץ לא תקין.',
   toolParamInvalidSelection: 'יש לבחור רק אפשרויות זמינות, ללא כפילויות.',
   permissionRulesLabel: 'כללי הרשאה',

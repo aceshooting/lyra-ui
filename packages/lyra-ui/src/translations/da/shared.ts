@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Vælg højst {count} muligheder.',
   agentQuestionFormLoadFailed: 'Denne komponent kunne ikke indlæses.',
   noData: 'Ingen data',
   legendTypeShown: '{label} vises',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: '{visible} synlige af {total} noder.',
   },
   stepperStateCompleted: 'Afsluttet',
+  retrievalResultsSelectionLimit: { one: 'Du kan højst vælge {count} resultat.', other: 'Du kan højst vælge {count} resultater.' },
   sourceSearchUnavailable: 'Søgning er ikke tilgængelig for denne datakilde.',
   sourceSelectionLoading: 'Indlæser valgte elementer…',
   sourceSelectionFailed: 'De valgte elementer kunne ikke indlæses.',
   chartInputLimit: 'Nogle diagramdata blev udeladt, fordi en grænse for input blev nået. Angiv et mindre eller på forhånd aggregeret datasæt for at repræsentere de udeladte værdier.',
+  radialBarSegment: '{label}: {value} af {max}',
   catalogPickerInputLimit: 'Nogle katalogposter blev udeladt, fordi en grænse for input blev nået.',
   tagFacetLimit: {
     one: '+{count} mærke mere',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hæmatit',
   logViewerFieldsTruncated: 'Yderligere indlejrede felter blev udeladt.',
+  keyValueInputLimitReached: 'Maksimalt antal på {max} poster nået.',
 };
 
 registerLyraLocale('da', strings);

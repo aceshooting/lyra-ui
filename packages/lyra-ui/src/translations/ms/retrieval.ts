@@ -259,7 +259,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Memaparkan {shown} daripada {total} pautan.',
   graphExplorerSearchLimit: 'Memaparkan {shown} daripada {total} padanan.',
   retrievalResultsSelectRowOrdinal: 'Pilih hasil {index} daripada {total}, {label}',
-  retrievalResultsSelectionLimit: { other: 'Anda boleh memilih paling banyak {count} hasil.' },
   chunkInspectorOpenOrdinal: 'Hasil {index} daripada {total}',
   ragAnswerEmpty: 'Belum ada jawapan',
   retrievalTraceEmpty: 'Tiada peringkat dapatan semula',

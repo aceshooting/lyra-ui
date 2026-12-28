@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'زیادہ سے زیادہ {value} کی قدر درج کریں۔',
   toolParamFormat: 'درست {format} قدر درج کریں۔',
   toolParamMinItems: 'کم از کم {count} اختیارات منتخب کریں۔',
-  toolParamMaxItems: 'زیادہ سے زیادہ {count} اختیارات منتخب کریں۔',
   toolParamInvalidConstraint: 'اس فیلڈ کی حد درست نہیں۔',
   toolParamInvalidSelection: 'بغیر دہرائے صرف دستیاب اختیارات منتخب کریں۔',
   permissionRulesLabel: 'اجازت کے اصول',

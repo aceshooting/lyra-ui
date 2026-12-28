@@ -265,10 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total}টি লিঙ্কের মধ্যে {shown}টি দেখানো হচ্ছে।',
   graphExplorerSearchLimit: '{total}টির মধ্যে {shown}টি মিল দেখানো হচ্ছে।',
   retrievalResultsSelectRowOrdinal: '{total}টির মধ্যে {index} নম্বর ফলাফল নির্বাচন করুন, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'আপনি সর্বোচ্চ {count}টি ফলাফল নির্বাচন করতে পারেন।',
-    other: 'আপনি সর্বোচ্চ {count}টি ফলাফল নির্বাচন করতে পারেন।',
-  },
   chunkInspectorOpenOrdinal: '{total}টির মধ্যে {index} নম্বর ফলাফল',
   ragAnswerEmpty: 'এখনও কোনো উত্তর নেই',
   retrievalTraceEmpty: 'কোনো পুনরুদ্ধারের পর্যায় নেই',

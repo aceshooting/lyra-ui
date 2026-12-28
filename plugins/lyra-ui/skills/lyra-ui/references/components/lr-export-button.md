@@ -81,7 +81,8 @@ extension?: string }`. The setter accepts `readonly LyraExportFormatInput[]`. A 
 may include explicit `undefined` for `description` or `extension`. The snapshot omits those
 values. Descriptor labels/descriptions are consumer-supplied, already-localized
   copy. `formatId` must be nonempty and unique; malformed options and later duplicates are omitted
-  first-wins before menu state, focus reconciliation, or export events. Custom format ids are
+  first-wins before menu state, focus reconciliation, or export events. Holes in a sparse list do not
+  count, and choices after the first 10,000 are left out. Custom format ids are
   event-only; no custom encoder is bundled
 - `size?: LyraSize` — optional density on the shared `2xs` through `xl` ladder, including the
   `small`/`medium`/`large` aliases. It changes trigger and menu-row typography and padding while

@@ -26,7 +26,7 @@ click-to-pan minimap, and WAI-ARIA tree keyboard navigation.
 `children` arrays, flat `parentId` arrays, single roots, or multi-root forests. Records without a
 non-blank `id` and later duplicates are omitted; self-links and `parentId` cycles are broken
 deterministically; input is bounded by `maxNodes` (default `1000`, max `10000`) and `maxDepth`
-(default `32`, max `64`). Set `role: 'assistant'` (or `kind: 'assistant'`) to place a node on a
+(default `32`, max `64`). Set `role: 'assistant'` to place a node on a
 branch shoulder off its manager's stem. Dotted-line reporting links may be supplied via
 `dottedLinks` or per-node `secondaryManagerIds`.
 
@@ -38,7 +38,7 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
 
 `LyraOrgChartNodeStatus = 'active' | 'away' | 'busy' | 'offline' | 'open'`
 
-`LyraOrgChartNode { readonly id: string; readonly name: string; readonly title?: string; readonly department?: string; readonly avatar?: string; readonly initials?: string; readonly status?: LyraOrgChartNodeStatus; readonly statusLabel?: string; readonly badge?: string; readonly role?: LyraOrgChartNodeRole; readonly kind?: LyraOrgChartNodeRole; readonly parentId?: string | null; readonly children?: readonly LyraOrgChartNode[]; readonly secondaryManagerIds?: readonly string[]; readonly disabled?: boolean; readonly collapsed?: boolean; readonly accessibleLabel?: string; readonly data?: unknown }`
+`LyraOrgChartNode { readonly id: string; readonly name: string; readonly title?: string; readonly department?: string; readonly avatar?: string; readonly initials?: string; readonly status?: LyraOrgChartNodeStatus; readonly statusLabel?: string; readonly badge?: string; readonly role?: LyraOrgChartNodeRole; readonly parentId?: string | null; readonly children?: readonly LyraOrgChartNode[]; readonly secondaryManagerIds?: readonly string[]; readonly disabled?: boolean; readonly collapsed?: boolean; readonly accessibleLabel?: string; readonly data?: unknown }`
 
 `LyraOrgChartDottedLink { readonly from: string; readonly to: string; readonly label?: string }`
 
@@ -87,21 +87,23 @@ branch shoulder off its manager's stem. Dotted-line reporting links may be suppl
   overview minimap.
 - `label: string = ''` — accessible name fallback for `role="tree"`; a host `aria-label` wins.
 - `renderNode?: LyraOrgChartNodeRenderer` (`attribute: false`) — custom card body renderer. Links, buttons and
-  fields in the body keep their own clicks and keys: using one neither selects the card nor moves the chart.
+  fields in the body keep their own clicks and keys: using one neither selects the card nor moves the chart. A card grows with
+  its content, and the chart makes room for it.
 
 **Getters:** `matchCount` (number of nodes matching a non-empty `query`), `dataTruncated` (whether
 normalization omitted malformed, duplicate, cyclic, over-depth, or over-limit records).
 
 **Methods:** `focusNode(key)` (expands ancestors, centers the node, focuses its `treeitem`),
 `expandAll()`, `collapseAll()`, `expandTo(key)`, `zoomIn()`, `zoomOut()`, `resetZoom()`,
-`fitToView()`, `focus(options)`, `blur()`, `click()`.
+`fit()`, `focus(options)`, `blur()`, `click()`.
 
 **Events:**
 
 - `lr-select` — `{ key, node }`: a node was selected by pointer or keyboard.
-- `lr-toggle` — `{ key, expanded, node }`: a branch was expanded or collapsed.
+- `lr-toggle` — `{ key, expanded, node }`: a branch was expanded or collapsed. The "Expand all" and "Collapse
+  all" buttons and the `*` key send one for each branch they change, after all of them changed. Methods send none.
 - `lr-zoom-change` — `{ zoom }`: zoom changed to a new bounded scale.
-- `lr-search` — `{ query, matchCount }`: the search input was edited or cleared.
+- `lr-search-change` — `{ query, matchCount }`: the search input was edited or cleared.
 
 **Keyboard:** single roving `tabindex` over navigable `role="treeitem"` cards (skips disabled and
 inert items). In `vertical` mode, `ArrowDown` expands a collapsed branch or moves to its first

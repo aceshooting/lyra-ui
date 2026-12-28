@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Жазба жойылды.',
   keyValueInputEntryRemovedNamed: '{key} жойылды.',
-  keyValueInputLimitReached: 'Ең көбі {max} жазба шегіне жетті.',
   transferListLabel: 'Ауыстыру тізімі',
   transferListAvailable: 'Қолжетімді',
   transferListSelected: 'Таңдалған',

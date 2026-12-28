@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'जास्तीत जास्त {count} पर्याय निवडा.',
   agentQuestionFormLoadFailed: 'हा घटक लोड करता आला नाही.',
   noData: 'कोणताही डेटा नाही',
   legendTypeShown: '{label} दाखवले',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'एकूण {total} नोडपैकी {visible} दिसत आहेत.',
   },
   stepperStateCompleted: 'पूर्ण झाले',
+  retrievalResultsSelectionLimit: {
+    one: 'तुम्ही जास्तीत जास्त {count} निकाल निवडू शकता.',
+    other: 'तुम्ही जास्तीत जास्त {count} निकाल निवडू शकता.',
+  },
   sourceSearchUnavailable: 'या डेटा स्रोतासाठी शोध उपलब्ध नाही.',
   sourceSelectionLoading: 'निवडलेले घटक लोड होत आहेत…',
   sourceSelectionFailed: 'निवडलेले घटक लोड करता आले नाहीत.',
   chartInputLimit: 'इनपुट मर्यादा गाठल्यामुळे आलेखातील काही डेटा वगळला आहे. वगळलेली मूल्ये दर्शवण्यासाठी लहान किंवा आधीच एकत्रित केलेला डेटासेट द्या.',
+  radialBarSegment: '{label}: {value}/{max}',
   catalogPickerInputLimit: 'इनपुट मर्यादा गाठल्यामुळे कॅटलॉगमधील काही नोंदी वगळल्या आहेत.',
   tagFacetLimit: {
     one: 'आणखी {count} टॅग',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'नीलम',
   styleAccentHematite: 'हेमटाइट',
   logViewerFieldsTruncated: 'अतिरिक्त नेस्टेड फील्ड वगळली आहेत.',
+  keyValueInputLimitReached: 'कमाल {max} नोंदींची मर्यादा पूर्ण झाली.',
 };
 
 registerLyraLocale('mr', strings);

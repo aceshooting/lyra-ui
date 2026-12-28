@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Tẹ iye tí kò ju {value} lọ sí i.',
   toolParamFormat: 'Tẹ iye {format} tó tọ́ sí i.',
   toolParamMinItems: 'Yan ó kéré tán àṣàyàn {count}.',
-  toolParamMaxItems: 'Má ṣe yan ju àṣàyàn {count} lọ.',
   toolParamInvalidConstraint: 'Ààlà pápá yìí kò tọ́.',
   toolParamInvalidSelection: 'Yan àwọn àṣàyàn tó wà nìkan, láì tún èyíkéyìí ṣe.',
   permissionRulesLabel: 'Àwọn òfin ìyọ̀nda',

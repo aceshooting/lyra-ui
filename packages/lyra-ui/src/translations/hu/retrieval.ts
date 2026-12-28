@@ -265,10 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{shown}/{total} kapcsolat látható.',
   graphExplorerSearchLimit: '{shown}/{total} egyezés látható.',
   retrievalResultsSelectRowOrdinal: '{index}. találat kiválasztása (összesen {total}): {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Legfeljebb {count} találatot választhat ki.',
-    other: 'Legfeljebb {count} találatot választhat ki.',
-  },
   chunkInspectorOpenOrdinal: '{index}/{total}. találat',
   ragAnswerEmpty: 'Még nincs válasz',
   retrievalTraceEmpty: 'Nincs lekérési szakasz',

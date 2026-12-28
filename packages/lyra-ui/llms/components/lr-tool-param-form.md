@@ -65,7 +65,8 @@ without `properties`, arbitrary type unions/`allOf`, external `$ref` URIs, and s
 and makes the form invalid instead of being silently accepted. Schemas are bounded to 100 fields per
 object, 200 cumulative fields across nested groups, depth 6, and 500 choices per field; exceeding a
 ceiling or encountering a cyclic/invalid `$ref` fails the form closed with a localized form-wide
-error. A null, array, or other malformed property definition is a schema-shape error, never
+error. A `value` that exceeds 50,000 entries once the defaults are filled in is not shortened: the
+form reports a form-wide error and submits nothing. A null, array, or other malformed property definition is a schema-shape error, never
 misreported as a value-serialization failure.
 
 **Exported types:**
@@ -148,7 +149,9 @@ misreported as a value-serialization failure.
   A key the user has explicitly cleared (a real own property set to `undefined`) stays cleared rather
   than snapping back to its `const`/default — only a key genuinely absent from `value` falls back.
 - `errors: Readonly<Record<string, string>>` — a frozen effective validation-error snapshot.
-  Intrinsic errors use their schema property key; a schema-wide/serialization error or consumer
+  Intrinsic errors use their schema property key, and a nested field its path (`address.street`,
+  `lines[0].qty`). When a `.` or `[` inside a property name makes two paths read alike, the shorter
+  path keeps that key and the other one uses the JSON text of its segments (`["a","b"]`); a schema-wide/serialization error or consumer
   custom-validity message uses `base`, the whole-control part. It is independent of which fields
   have been visited.
 - `formError: string` — a schema-wide/JSON-serialization error that has no honest field key; empty
@@ -247,7 +250,8 @@ form: `--lr-space-l/-xs/-s`, `--lr-color-border`, `--lr-radius`, `--lr-color-sur
 `--lr-opacity-disabled`.
 
 **Optional peer deps:** none — internally renders `<lr-select>`, `<lr-option>`, and `<lr-number-input>`,
-all bundled dependencies of this package imported directly, not optional peers.
+all part of this package. They register when a schema first needs them, so import their own entries if
+your markup uses them too. In Node they register with the form.
 
 ```html
 <lr-tool-param-form></lr-tool-param-form>
@@ -301,16 +305,18 @@ a JSON object, falls back to `{}` for malformed/non-object state, and does not e
 
 **Known gotchas:**
 
-- a schema property whose `type` isn't `'string'`/`'number'`/`'integer'`/`'boolean'`/`'array'` renders an inline
+- a schema property whose `type` isn't `'string'`/`'number'`/`'integer'`/`'boolean'`/`'array'`, or `'object'` with
+  its own `properties`, renders an inline
   "Unsupported field type" message exposed as `[part="unsupported"]` and fails closed with custom
   validity instead of throwing or being silently dropped.
 - inline per-field errors only render once a field has been visited (`focusout`) at least once, or
   after an explicit `reportValidity()` call — `checkValidity()` alone never reveals them, matching
   every other form control in this library (`<lr-select>`/`<lr-combobox>`/`<lr-model-select>`
   all avoid flashing red before the user has touched anything).
-- a key listed in `schema.required` but absent from `schema.properties` still fails closed. Because
+- a key listed in `required` but absent from the `properties` beside it, at the root, in a nested
+  object or in a row, still fails closed. Because
   no field exists for that dangling reference, `reportValidity()` renders and focuses a localized
-  root error naming the key rather than leaving an invisible, unreachable validity failure.
+  root error naming the key's path rather than leaving an invisible, unreachable validity failure.
 - `effectiveValue` distinguishes "key absent from `value`" (falls back to `default`) from "key present
   but `undefined`" (stays cleared and counts as absent for `required`) via `hasOwnProperty`, not an
   `=== undefined` fallback check.

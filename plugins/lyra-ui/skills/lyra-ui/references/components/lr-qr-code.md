@@ -22,7 +22,8 @@ input longer than 7,089 characters, the most any QR symbol holds, renders the ge
 without reaching the peer), `label` (non-strings read back as `''`), `size` (clamped to `1`–`2048` CSS px), `radius` (clamped to `0`–`0.5`), and
 `errorCorrection` (`error-correction`, `L`/`M`/`Q`/`H`, default `H`). Standard host `color` and
 `background-color` control paint; optional `--lr-qr-code-fill` and
-`--lr-qr-code-bg` aliases override those host styles, while the permanent upstream parity
+`--lr-qr-code-bg` aliases replace inherited host styles (a `color` or `background-color` rule on the
+same element wins over them), while the permanent upstream parity
 properties `fill` and `background` remain the highest-precedence paint inputs (a nullish or
 non-string write to them or to `imageBackground` is treated as unset). `image` accepts
 a safe media URL for a centered overlay, `imageBackground` (`image-background`) paints its coverage

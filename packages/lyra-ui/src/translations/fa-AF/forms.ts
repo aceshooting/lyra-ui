@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'ورودی حذف شد.',
   keyValueInputEntryRemovedNamed: '{key} حذف شد.',
-  keyValueInputLimitReached: 'حداکثر {max} ورودی تکمیل شد.',
   transferListLabel: 'فهرست انتقال',
   transferListAvailable: 'در دسترس',
   transferListSelected: 'انتخاب‌شده',

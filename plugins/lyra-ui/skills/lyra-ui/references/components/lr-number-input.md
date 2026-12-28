@@ -133,8 +133,10 @@ Beside the stepper pair it keeps `lr-input`'s constrained-row allocation: the nu
 its spare width first, down to a four-character floor while a unit is shown, so a short `end` unit
 stays whole (the `Narrow Measurement Unit` story). A stepper row with a unit therefore needs room
 for the steppers plus that floor; without a unit the field still yields entirely to the steppers.
-It also installs the shared six-tier size sheet: stepper-bearing rows follow the same rendered
-action-height ladder as `lr-input` instead of remaining at the default tier for every `size`.
+It also installs the shared six-tier size sheet: every `size` starts from the same minimum
+height as `lr-input`. The stepper buttons keep their full `--lr-icon-button-size` target inside the
+row, so a row with steppers is never lower than they are; `without-steppers` gives the compact heights of
+`lr-input`.
 
 **Properties:** `size` (`2xs`…`xl`), `appearance`, `pill`, `autofocus`, `placeholder`, `readonly`,
 `label`, `hint`, `errorText`
@@ -200,7 +202,7 @@ keystroke, so it settles with the value they produced.
 control row; use `number-input`), `number-input` (the numeric control row; it is the same node as
 `base` and the inherited `input-wrapper` part), `input-wrapper`, `input`, shared `stepper`, mapped
 `stepper-decrement` / `stepper-increment`, and compatibility `stepper-down` / `stepper-up` (the two
-stepper buttons, rendered only while both switches permit them; they sit side by side
+stepper buttons, rendered unless `without-steppers` is set; they sit side by side
 between the native input and the `end` adornment, and each one rotates the shared
 chevron glyph inside its icon slot — a quarter turn one way in `stepper-up`, the other way in
 `stepper-down`; a replacement `increment-icon`/`decrement-icon` is not rotated — so a consumer

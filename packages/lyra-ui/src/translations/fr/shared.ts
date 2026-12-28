@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name} : {status}',
+  toolParamMaxItems: 'Sélectionnez au maximum {count} options.',
   agentQuestionFormLoadFailed: 'Ce composant n’a pas pu être chargé.',
   noData: 'Aucune donnée',
   legendTypeShown: '{label} affiché',
@@ -223,10 +224,16 @@ const strings: LyraLocaleStrings = {
     other: '{visible} visibles sur {total} nœuds.',
   },
   stepperStateCompleted: 'Terminé',
+  retrievalResultsSelectionLimit: {
+    one: 'Vous pouvez sélectionner au maximum {count} résultat.',
+    many: 'Vous pouvez sélectionner au maximum {count} de résultats.',
+    other: 'Vous pouvez sélectionner au maximum {count} résultats.',
+  },
   sourceSearchUnavailable: 'La recherche n’est pas disponible pour cette source de données.',
   sourceSelectionLoading: 'Chargement des éléments sélectionnés…',
   sourceSelectionFailed: 'Impossible de charger les éléments sélectionnés.',
   chartInputLimit: 'Certaines données du graphique ont été omises car une limite d’entrée a été atteinte. Fournissez un jeu de données plus petit ou préalablement agrégé pour représenter les valeurs omises.',
+  radialBarSegment: '{label} : {value} sur {max}',
   catalogPickerInputLimit: 'Certaines entrées du catalogue ont été omises car une limite d’entrée a été atteinte.',
   tagFacetLimit: {
     one: 'Étiquette supplémentaire : +{count}',
@@ -253,6 +260,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Saphir',
   styleAccentHematite: 'Hématite',
   logViewerFieldsTruncated: 'Des champs imbriqués supplémentaires ont été omis.',
+  keyValueInputLimitReached: 'Nombre maximal de {max} entrées atteint.',
 };
 
 registerLyraLocale('fr', strings);

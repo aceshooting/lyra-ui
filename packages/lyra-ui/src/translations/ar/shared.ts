@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'حدد {count} خيارًا على الأكثر.',
   agentQuestionFormLoadFailed: 'تعذّر تحميل هذا المكوّن.',
   noData: 'لا توجد بيانات',
   legendTypeShown: '{label} معروض',
@@ -250,10 +251,19 @@ const strings: LyraLocaleStrings = {
     other: '{visible} ظاهرة من أصل {total} عقدة.',
   },
   stepperStateCompleted: 'مكتمل',
+  retrievalResultsSelectionLimit: {
+    zero: 'يمكنك تحديد {count} نتيجة كحد أقصى.',
+    one: 'يمكنك تحديد نتيجة واحدة كحد أقصى ({count}).',
+    two: 'يمكنك تحديد نتيجتين كحد أقصى ({count}).',
+    few: 'يمكنك تحديد {count} نتائج كحد أقصى.',
+    many: 'يمكنك تحديد {count} نتيجة كحد أقصى.',
+    other: 'يمكنك تحديد {count} نتيجة كحد أقصى.',
+  },
   sourceSearchUnavailable: 'البحث غير متاح لمصدر البيانات هذا.',
   sourceSelectionLoading: 'جارٍ تحميل العناصر المحددة…',
   sourceSelectionFailed: 'تعذّر تحميل العناصر المحددة.',
   chartInputLimit: 'حُذفت بعض بيانات المخطط لبلوغ حد الإدخال. قدّم مجموعة بيانات أصغر أو مُجمّعة مسبقًا لتمثيل القيم المحذوفة.',
+  radialBarSegment: '{label}: {value} من {max}',
   catalogPickerInputLimit: 'حُذفت بعض إدخالات الكتالوج لبلوغ حد الإدخال.',
   tagFacetLimit: {
     zero: '+{count} وسم آخر',
@@ -283,6 +293,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'ياقوت أزرق',
   styleAccentHematite: 'هيماتيت',
   logViewerFieldsTruncated: 'تم حذف حقول متداخلة إضافية.',
+  keyValueInputLimitReached: 'تم بلوغ الحد الأقصى البالغ {max} إدخالًا.',
 };
 
 registerLyraLocale('ar', strings, { dir: 'rtl', name: 'العربية' });

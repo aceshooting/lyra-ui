@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'יש לבחור לכל היותר {count} אפשרויות.',
   agentQuestionFormLoadFailed: 'לא ניתן היה לטעון את הרכיב הזה.',
   noData: 'אין נתונים',
   legendTypeShown: '{label} מוצג',
@@ -223,10 +224,16 @@ const strings: LyraLocaleStrings = {
     other: 'גלויים: {visible} מתוך {total} צמתים.',
   },
   stepperStateCompleted: 'הושלם',
+  retrievalResultsSelectionLimit: {
+    one: 'ניתן לבחור לכל היותר {count} תוצאה.',
+    two: 'ניתן לבחור לכל היותר שתי תוצאות ({count}).',
+    other: 'ניתן לבחור לכל היותר {count} תוצאות.',
+  },
   sourceSearchUnavailable: 'חיפוש אינו זמין עבור מקור הנתונים הזה.',
   sourceSelectionLoading: 'טוען את הפריטים שנבחרו…',
   sourceSelectionFailed: 'לא ניתן לטעון את הפריטים שנבחרו.',
   chartInputLimit: 'חלק מנתוני התרשים הושמטו משום שהקלט הגיע למגבלה. יש לספק מערך נתונים קטן יותר או נתונים שאוגדו מראש כדי לייצג את הערכים שהושמטו.',
+  radialBarSegment: '{label}: {value} מתוך {max}',
   catalogPickerInputLimit: 'חלק מרשומות הקטלוג הושמטו משום שהקלט הגיע למגבלה.',
   tagFacetLimit: {
     one: 'תגית נוספת: +{count}',
@@ -253,6 +260,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'ספיר',
   styleAccentHematite: 'המטיט',
   logViewerFieldsTruncated: 'שדות מקוננים נוספים הושמטו.',
+  keyValueInputLimitReached: 'הושגה מגבלת המרב של {max} רשומות.',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

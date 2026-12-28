@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Kuboniswa izixhumanisi ezingu-{shown} kwezingu-{total}.',
   graphExplorerSearchLimit: 'Kuboniswa okungu-{shown} kokungu-{total} okufanayo.',
   retrievalResultsSelectRowOrdinal: 'Khetha umphumela {index} kwangu-{total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Umkhawulo wemiphumela ongayikhetha: {count}.',
-    other: 'Ungakhetha imiphumela engafinyelela ku-{count}.',
-  },
   chunkInspectorOpenOrdinal: 'Umphumela {index} kwangu-{total}',
   ragAnswerEmpty: 'Ayikho impendulo okwamanje',
   retrievalTraceEmpty: 'Azikho izigaba zokubuyisa',

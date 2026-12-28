@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} ڳانڍاپن مان {shown} ڏيکاريا پيا وڃن.',
   graphExplorerSearchLimit: '{total} نتيجن مان {shown} ڏيکاريا پيا وڃن.',
   retrievalResultsSelectRowOrdinal: '{total} مان نتيجو {index} چونڊيو، {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'توهان وڌ ۾ وڌ {count} نتيجو چونڊي سگهو ٿا.',
-    other: 'توهان وڌ ۾ وڌ {count} نتيجا چونڊي سگهو ٿا.',
-  },
   chunkInspectorOpenOrdinal: '{total} مان نتيجو {index}',
   ragAnswerEmpty: 'اڃان تائين ڪو جواب ناهي',
   retrievalTraceEmpty: 'حاصل ڪرڻ جا ڪي مرحلا ناهن',

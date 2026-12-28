@@ -65,7 +65,7 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   `(lower, upper, upperInclusive, index, count) => string` for the category labels of automatic, fixed and
   prepared histogram bins. The callback receives exact numeric bounds, whether the upper edge is
   inclusive, the zero-based bin index, and the bin's observation count (existing 1–4 argument
-  formatters continue to work unchanged). The lower edge is inclusive and only the final bin includes its upper edge. For example, return `[0, 20)` for the first
+  formatters continue to work unchanged). Which edges a bin includes follows `binClosure`: under the default `'left'`, return `[0, 20)` for the first
   bin and `[20, 60]` for the last. Both renderers use the labels in the plot and data table.
   An unset callback, a thrown error, a non-string result or a label over 1,024 UTF-16 code units
   uses the locale's usual range label. A prepared distribution uses default labels for all bins if
@@ -80,9 +80,8 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   this remembered preference and controls visibility by index until the next legend interaction.
   Categories appear in the order of their first in-range sample.
 - `withoutLimitSummary: boolean = false` (attribute `without-limit-summary`, reflected) visually
-  hides the `limit` notice: the distribution summary or the retained-samples notice. The Chart.js
-  renderer removes it because its description keeps the summary. The builtin renderer keeps the
-  notice for assistive technology only. Announcements are unchanged.
+  hides the `limit` notice: the distribution summary or the retained-samples notice. It stays
+  available to assistive technology, either in the description of the plot or as a visually hidden notice. Announcements are unchanged.
 - `zones: readonly LyraHistogramZone[] = []` colors ungrouped bars by their numeric lower edges.
   `LyraHistogramZone { readonly from: number; readonly color: string }`.
   The highest finite threshold at or below the lower edge supplies the color. Earlier bins use
@@ -90,7 +89,8 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
 - `lr-datum-activate` includes `binRange: readonly [number, number]` and
   `upperInclusive: boolean` alongside `kind`, `datasetIndex`, `index`, `label`, and `value`.
   For a sample `x` and endpoints `[lo, hi]`, filter with
-  `x >= lo && (upperInclusive ? x <= hi : x < hi)`. With automatic boundaries, constant input produces one
+  `x >= lo && (upperInclusive ? x <= hi : x < hi)`. Use `x > lo` instead for the overflow bar of
+  `with-tail-bins` and, under `bin-closure="right"`, for every bin of `binEdges` after the first. With automatic boundaries, constant input produces one
   inclusive bin with equal endpoints.
 - `bins: number = 10` — finite values are floored and clamped to 0–1,000 before allocation;
   non-finite values produce no buckets

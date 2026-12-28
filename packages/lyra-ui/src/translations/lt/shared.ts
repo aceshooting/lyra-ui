@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Pasirinkite parinkčių: ne daugiau kaip {count}.',
   agentQuestionFormLoadFailed: 'Nepavyko įkelti šio komponento.',
   noData: 'Duomenų nėra',
   legendTypeShown: '{label} rodoma',
@@ -232,10 +233,17 @@ const strings: LyraLocaleStrings = {
     other: 'Matoma {visible} iš {total} mazgų.',
   },
   stepperStateCompleted: 'Užbaigta',
+  retrievalResultsSelectionLimit: {
+    few: 'Galite pasirinkti ne daugiau kaip {count} rezultatus.',
+    many: 'Galite pasirinkti ne daugiau kaip {count} rezultato.',
+    one: 'Galite pasirinkti ne daugiau kaip {count} rezultatą.',
+    other: 'Galite pasirinkti ne daugiau kaip {count} rezultatų.',
+  },
   sourceSearchUnavailable: 'Šiam duomenų šaltiniui paieška nepasiekiama.',
   sourceSelectionLoading: 'Įkeliami pasirinkti elementai…',
   sourceSelectionFailed: 'Nepavyko įkelti pasirinktų elementų.',
   chartInputLimit: 'Dalis diagramos duomenų praleista, nes pasiekta įvesties riba. Pateikite mažesnį arba iš anksto agreguotą duomenų rinkinį, kad būtų atvaizduotos praleistos reikšmės.',
+  radialBarSegment: '{label}: {value} iš {max}',
   catalogPickerInputLimit: 'Kai kurie katalogo įrašai praleisti, nes pasiekta įvesties riba.',
   tagFacetLimit: {
     one: 'Dar žymų: +{count}',
@@ -263,6 +271,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safyras',
   styleAccentHematite: 'Hematitas',
   logViewerFieldsTruncated: 'Papildomi įdėtiniai laukai praleisti.',
+  keyValueInputLimitReached: 'Pasiektas didžiausias įrašų skaičius ({max}).',
 };
 
 registerLyraLocale('lt', strings);

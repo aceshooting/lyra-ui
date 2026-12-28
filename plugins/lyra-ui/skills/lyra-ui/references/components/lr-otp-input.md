@@ -186,12 +186,9 @@ rather than each cell, carries the shared minimum target floor and becomes horiz
 when the allocated inline size is too small; label, hint, and error copy wrap within that allocation.
 The internal role token `--lr-otp-input-segment-size` supplies that `2.5em` default and can be
 retuned through `--lr-theme-otp-input-segment-size` when the `--segment-size` override is absent.
-Like `--lr-icon-button-size`, `--lr-otp-input-segment-size` is element-scoped: the shared token
-layer re-declares it on every `lr-*` host, so a rule that sets it on an ancestor wrapper is reset at
-the first intervening `lr-*` component and never reaches a nested `<lr-otp-input>`. Set it directly
-on the element, or set `--lr-theme-otp-input-segment-size` on an ancestor to resize every OTP input
-in the subtree at once — the retained per-cell hooks below are not re-declared anywhere in the
-shared layer and inherit normally.
+Set `--lr-theme-otp-input-segment-size` on the document root or on an element with
+`data-lr-theme-scope` to resize every OTP input below it; on a plain wrapper it has no effect. There,
+set `--segment-size` or `--lr-otp-input-segment-size`, which inherit like the per-cell hooks below.
 
 The retained per-cell hooks are `--lr-otp-input-segment-fill` (default `var(--lr-color-surface)`),
 `--lr-otp-input-segment-border-color` (default `var(--lr-color-border)`), and

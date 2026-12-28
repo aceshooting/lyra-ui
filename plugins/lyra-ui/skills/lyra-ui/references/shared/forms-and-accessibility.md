@@ -189,7 +189,7 @@ graph query builder, signature pad, color, emoji and file pickers, locale and ca
 (country, currency, time zone and unit), model select, voice picker and rating (with `with-label`)
 support start placement. The horizontal slider includes its readout in the label column
 with `value-placement="label"`. Checkbox and radio groups put their legend in the column and
-their toolbar below the options. Segmented controls keep their label above.
+their toolbar below the options. `lr-segmented` supports it with `label-display="visible"`.
 
 ```html
 <form style="--lr-form-control-label-inline-size: 10rem">
@@ -540,7 +540,7 @@ scope, so they are worth not searching the catalog for:
   application intercepts only the plain clicks: `isPlainPrimaryClick(event)` from
   `@aceshooting/lyra-ui/utilities/plain-click.js` is true for an unhandled primary-button click with no
   Ctrl, Meta, Shift or Alt key held. One delegated listener covers every component, because the click
-  composes out of the shadow root and the host keeps its `href`:
+  composes out of the shadow root with the real anchor in its path:
 
   ```js
   import { isPlainPrimaryClick } from '@aceshooting/lyra-ui/utilities/plain-click.js';
@@ -548,18 +548,18 @@ scope, so they are worth not searching the catalog for:
   document.addEventListener('click', (event) => {
     if (!isPlainPrimaryClick(event)) return;
     const link = event.composedPath().find(
-      (node) => node instanceof Element && node.hasAttribute('href') && !node.hasAttribute('download'),
+      (node) => node instanceof HTMLAnchorElement && node.hasAttribute('href'),
     );
-    if (!link || (link.getAttribute('target') ?? '_self') !== '_self') return;
-    const url = new URL(link.getAttribute('href'), location.href);
+    if (!link || link.hasAttribute('download') || (link.target || '_self') !== '_self') return;
+    const url = new URL(link.href);
     if (url.origin !== location.origin) return;
     event.preventDefault();
     router.navigate(url.pathname + url.search + url.hash);
   });
   ```
 
-  The first match in the composed path is the innermost element, so a link inside a card row wins
-  over the card. A bubble-phase listener on the document runs after component handlers, so a click a
+  The first match in the composed path is the innermost link, so a link inside a card wins
+  over the card, and a button or download inside the card keeps its own action. A bubble-phase listener on the document runs after component handlers, so a click a
   component already handled arrives with `defaultPrevented` set and is left alone.
 - **Data fetching, caching, and state management.** Components take data as properties and emit
   events; they never fetch on your behalf, except the documented viewers/`src`-taking components,
@@ -575,11 +575,12 @@ controls preserve `ElementInternals`, reset, validity, focus, and native editing
 layouts respond to their allocated container rather than the viewport, and decorative or infinite
 motion simplifies under `prefers-reduced-motion: reduce`.
 
-Keyboard model: a composite widget (menu, tab group, tree, table, calendar, carousel, segmented
+Keyboard model: a composite widget (menu, tab group, tree, table, calendar, segmented
 control) is a single tab stop using a roving `tabindex`; arrow keys move within it and skip disabled, hidden,
 `aria-hidden` and `inert` items; `Home`/`End` jump to the ends; `Enter` and `Space` both activate;
 `Escape` dismisses the topmost dismissible overlay and returns focus to whatever opened it.
-`ArrowLeft`/`ArrowRight` mean previous/next and swap under `dir="rtl"`.
+`ArrowLeft`/`ArrowRight` mean previous/next and swap under `dir="rtl"`. In `lr-carousel` the viewport and
+each button are tab stops of their own; arrow keys, `Home` and `End` on the viewport change the slide.
 
 During keyboard navigation and focused-row removal, a change listener can intentionally focus a
 different control. The calendar, select, playlist, highlight layer, condition and graph-query

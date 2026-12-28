@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Ange ett värde på högst {value}.',
   toolParamFormat: 'Ange ett giltigt värde av typen {format}.',
   toolParamMinItems: 'Välj minst {count} alternativ.',
-  toolParamMaxItems: 'Välj högst {count} alternativ.',
   toolParamInvalidConstraint: 'Fältet har en ogiltig begränsning.',
   toolParamInvalidSelection: 'Välj endast tillgängliga alternativ utan dubbletter.',
   permissionRulesLabel: 'Behörighetsregler',

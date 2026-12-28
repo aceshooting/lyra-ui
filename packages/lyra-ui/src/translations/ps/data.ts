@@ -423,7 +423,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'نقشه نه شي انځورېدلی ځکه چې جیومیټري یې ناسمه ده. څو‌ضلعي ځانګړتیاوې د طول البلد او عرض البلد مختصاتو سره ورکړئ.',
   calendarInputLimit: 'له {total} پېښو څخه {count} ښودل کېږي. د نورو پېښو د شاملولو لپاره د نېټو کوچنی واټن ورکړئ.',
   heatmapInputLimit: 'د ننوتو حد ته د رسېدو له امله د تودوخه‌نقشې ځینې سینګارونه یا ټاکل شوې حجرې پرېښودل شوي دي.',
-  radialBarSegment: '{label}: له {max} څخه {value}',
   categoryBarRange: 'له {start} څخه تر {end} پورې',
   categoryBarMarker: 'نښه: {value}، حد له {start} څخه تر {end} پورې',
   logViewerLabel: 'د لاګ لیدونکی',

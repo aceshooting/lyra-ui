@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Vel høgst {count} alternativ.',
   agentQuestionFormLoadFailed: 'Denne komponenten kunne ikkje lastast inn.',
   noData: 'Ingen data',
   legendTypeShown: '{label} vist',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: '{visible} synlege av {total} nodar.',
   },
   stepperStateCompleted: 'Fullført',
+  retrievalResultsSelectionLimit: { one: 'Du kan velje maksimalt {count} resultat.', other: 'Du kan velje maksimalt {count} resultat.' },
   sourceSearchUnavailable: 'Søk er ikkje tilgjengeleg for denne datakjelda.',
   sourceSelectionLoading: 'Lastar inn valde element…',
   sourceSelectionFailed: 'Dei valde elementa kunne ikkje lastast inn.',
   chartInputLimit: 'Nokre diagramdata vart utelatne fordi ei inndatagrense vart nådd. Oppgje eit mindre eller førehandsaggregert datasett for å representere dei utelatne verdiane.',
+  radialBarSegment: '{label}: {value} av {max}',
   catalogPickerInputLimit: 'Nokre katalogoppføringar vart utelatne fordi ei inndatagrense vart nådd.',
   tagFacetLimit: {
     one: '+{count} merkelapp til',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematitt',
   logViewerFieldsTruncated: 'Fleire nesta felt vart utelatne.',
+  keyValueInputLimitReached: 'Grensa på {max} oppføringar er nådd.',
 };
 
 registerLyraLocale('nn', strings);

@@ -259,21 +259,22 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   Calendar mode ignores it and preserves its existing square geometry. With `accessibleCells`,
   width and height independently preserve the accessible target floor; dense columns can therefore
   overflow even when fitting is requested.
-- `cellGapX: number = 1` / `cellGapY: number = 1` (attributes `cell-gap-x` / `cell-gap-y`) —
-  trailing horizontal/vertical gaps in CSS pixels. In matrix mode they are subtracted from the
+- `cellGapX?: number` / `cellGapY?: number` (attributes `cell-gap-x` / `cell-gap-y`) —
+  trailing horizontal/vertical gaps in CSS pixels, unset by default: then matrix mode uses `1` and calendar
+  mode `2`, and `calendarGeometry` holds the painted values. In matrix mode they are subtracted from the
   horizontal `cellSize` / vertical `rowHeight ?? cellSize` pitch. Negative values clamp to zero, non-finite values use `1`, and oversized
   gaps leave at least one painted pixel. Custom geometry with `accessibleCells` grows the minimum
   pitch and caps gaps to preserve the `--lr-icon-button-size` target floor. In calendar mode they
-  are opt-in: only an explicitly set property or attribute replaces the calendar's original `2px`
+  replace the calendar's `2px`
   spacing between week columns / weekday rows, adding to the pitch (painted cells stay `cellSize`
   square), clamped from zero to `cellSize - 1`; a non-finite value, or removing the attribute,
   restores the original spacing. With none set, calendar geometry is unchanged. Explicit gaps feed
   painting, hit-testing, `fitToWidth`, month/weekday label placement, state rings, and semantic
   cells; caller-supplied `data.columnX`/`data.rowY` origins still win.
-- `cellRadius: number = 0` (attribute `cell-radius`) — painted corner radius in CSS pixels,
-  clamped from zero to half the smaller painted side; non-finite values use zero. Custom cell
+- `cellRadius?: number` (attribute `cell-radius`) — painted corner radius in CSS pixels,
+  clamped from zero to half the smaller painted side; unset and non-finite values use zero. Custom cell
   fills, focus/selection/annotation rings, semantic overlays, and PNG canvas output share the same
-  bounds, in both modes (calendar cells round only once it is explicitly set). Custom gaps are
+  bounds, in both modes (calendar cells round only once it is set). Custom gaps are
   excluded from canvas pointer hits; rounded cells retain rectangular interaction bounds. The
   default one-pixel matrix separator retains its existing hit area.
 - `colLabelInterval: number = 1` (attribute `col-label-interval`) — paint every Nth matrix column
@@ -467,7 +468,7 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   announcement when the focused cell is the selection. Purely a controlled property — mirrors
   `<lr-lite-chart>`'s `selectedIndices`, this component never mutates it itself. Unset (the default,
   `null`) draws no selection state.
-- `multiple: boolean = false` — opts into controlled multi-cell selection through `selectedCells`.
+- `multiple: boolean = false` (reflected) — opts into controlled multi-cell selection through `selectedCells`.
   The existing `selectedCell` is ignored while enabled and resumes when disabled. Single-cell
   behavior is unchanged when omitted.
 - `selectedCells: readonly HeatmapSelectedCell[] = []` (attribute: false) — clone-owned selection
@@ -822,7 +823,8 @@ is now literal.
   throwing or hostile result safely falls back to the normal coordinate for that position.
 - Annotation, controlled selection and keyboard focus use independent concentric canvas rings;
   selection/focus also use distinct dash patterns so forced-color rendering does not collapse the
-  three public states into one overwritten outline. Under `forced-colors: active`, the heatmap
+  three public states into one overwritten outline. With `matrixSource`, the overview draws the cursor around
+  a cell that is too small for both rings. Under `forced-colors: active`, the heatmap
   automatically resolves system colors (`Canvas`, `GrayText`, `Highlight`, `CanvasText`) via
   `getComputedStyle` for the canvas ramp, no-data cell boundaries, axis labels, overlays, and
   continuous legend bar so consumers do not need manual forced-colors media queries.
@@ -847,12 +849,8 @@ is now literal.
   `inline-size: fit-content`, floating it, ...) to chase the capped canvas — that makes the host's
   width a function of its own rendered content while the content's width is derived from the host's
   width, a circular sizing dependency the browser cannot resolve stably. Keep the host at its normal
-  block-level, fully-sized width and position the canvas within it instead:
-  `::part(canvas) { margin-inline: auto }` centers it, `::part(canvas) { margin-inline-start: auto }`
-  end-aligns it. Reach for `::part(canvas)`, not `::part(base)`: `[part="base"]` is a flex column, so
-  `::part(base) { align-items: center }` also centers the canvas, but shrink-wraps every other base
-  child along with it — the legend row included, which loses its full-width wrap layout and
-  collapses to the canvas's own (possibly capped) inline size.
+  block-level, fully-sized width and set `--lr-heatmap-grid-justify` to `center` or `end` on it instead.
+  Margins on `::part(canvas)` move only the painted cells, not their focus targets and tooltips.
 - the host is `role="group"` (not `role="img"`) with a dimensions+range summary `aria-label`
   (calendar mode: a day-count + range summary instead). In default canvas mode,
   `[part="canvas"]` is itself a named `role="application"`, focusable, keyboard-operable,

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'बढीमा {count} विकल्प छान्नुहोस्।',
   agentQuestionFormLoadFailed: 'यो कम्पोनेन्ट लोड गर्न सकिएन।',
   noData: 'डेटा छैन',
   legendTypeShown: '{label} देखाइएको',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{total} नोडमध्ये {visible} देखिन्छ।',
   },
   stepperStateCompleted: 'पूरा भयो',
+  retrievalResultsSelectionLimit: {
+    one: 'तपाईंले बढीमा {count} नतिजा चयन गर्न सक्नुहुन्छ।',
+    other: 'तपाईंले बढीमा {count} नतिजा चयन गर्न सक्नुहुन्छ।',
+  },
   sourceSearchUnavailable: 'यस डेटा स्रोतमा खोज उपलब्ध छैन।',
   sourceSelectionLoading: 'चयन गरिएका वस्तुहरू लोड हुँदै छन्…',
   sourceSelectionFailed: 'चयन गरिएका वस्तुहरू लोड गर्न सकिएन।',
   chartInputLimit: 'इनपुट सीमा पुगेकाले केही चार्ट डेटा छुटाइएको छ। छुटाइएका मानहरू समेट्न सानो वा पहिले नै एकत्रित गरिएको डेटासेट दिनुहोस्।',
+  radialBarSegment: '{label}: {value}/{max}',
   catalogPickerInputLimit: 'इनपुट सीमा पुगेकाले केही सूची प्रविष्टिहरू छुटाइएका छन्।',
   tagFacetLimit: {
     one: '+{count} थप ट्याग',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'नीलम',
   styleAccentHematite: 'हेमाटाइट',
   logViewerFieldsTruncated: 'थप नेस्टेड फिल्डहरू छुटाइए।',
+  keyValueInputLimitReached: 'अधिकतम {max} प्रविष्टि पूरा भए।',
 };
 
 registerLyraLocale('ne', strings);

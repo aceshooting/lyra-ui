@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: '{value} 이하의 값을 입력하세요.',
   toolParamFormat: '유효한 {format} 값을 입력하세요.',
   toolParamMinItems: '옵션을 {count}개 이상 선택하세요.',
-  toolParamMaxItems: '최대 {count}개의 옵션을 선택하세요.',
   toolParamInvalidConstraint: '이 필드에는 잘못된 제약조건이 있습니다.',
   toolParamInvalidSelection: '중복 없이 사용 가능한 옵션만 선택하세요.',
   permissionRulesLabel: '권한 규칙',

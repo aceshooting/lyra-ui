@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Записът е премахнат.',
   keyValueInputEntryRemovedNamed: 'Премахнат е {key}.',
-  keyValueInputLimitReached: 'Достигнат е максимумът от {max} записа.',
   transferListLabel: 'Списък за прехвърляне',
   transferListAvailable: 'Налични',
   transferListSelected: 'Избрани',

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'अधिकतम {value} के मान दर्ज करीं।',
   toolParamFormat: 'एगो मान्य {format} मान दर्ज करीं।',
   toolParamMinItems: 'कम से कम {count} गो विकल्प चुनीं।',
-  toolParamMaxItems: 'अधिक से अधिक {count} विकल्प चुनीं।',
   toolParamInvalidConstraint: 'एह फील्ड के शर्त अमान्य बा।',
   toolParamInvalidSelection: 'खाली उपलब्ध विकल्प चुनीं, बिना डुप्लिकेट के।',
   permissionRulesLabel: 'अनुमति के नियम',

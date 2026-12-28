@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'En fazla {count} seçenek belirleyin.',
   agentQuestionFormLoadFailed: 'Bu bileşen yüklenemedi.',
   noData: 'Veri yok',
   legendTypeShown: '{label} gösteriliyor',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'Toplam {total} düğümden {visible} tanesi görünür.',
   },
   stepperStateCompleted: 'Tamamlandı',
+  retrievalResultsSelectionLimit: { one: 'En fazla {count} sonuç seçebilirsiniz.', other: 'En fazla {count} sonuç seçebilirsiniz.' },
   sourceSearchUnavailable: 'Bu veri kaynağında arama kullanılamıyor.',
   sourceSelectionLoading: 'Seçili öğeler yükleniyor…',
   sourceSelectionFailed: 'Seçili öğeler yüklenemedi.',
   chartInputLimit: 'Girdi sınırına ulaşıldığı için bazı grafik verileri atlandı. Atlanan değerleri temsil etmek için daha küçük veya önceden toplulaştırılmış bir veri kümesi sağlayın.',
+  radialBarSegment: '{label}: {value} / {max}',
   catalogPickerInputLimit: 'Girdi sınırına ulaşıldığı için bazı katalog girdileri atlandı.',
   tagFacetLimit: {
     one: '+{count} etiket daha',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'Ek iç içe alanlar atlandı.',
+  keyValueInputLimitReached: 'En fazla {max} girdi sınırına ulaşıldı.',
 };
 
 registerLyraLocale('tr', strings);

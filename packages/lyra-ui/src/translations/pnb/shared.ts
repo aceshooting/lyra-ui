@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'ودھ توں ودھ {count} اختیار چنو۔',
   agentQuestionFormLoadFailed: 'ایہہ کمپوننٹ لوڈ نئیں ہو سکیا۔',
   noData: 'کوئی ڈیٹا نئیں',
   legendTypeShown: '{label} وکھایا گیا',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: '{total} نوڈاں وچوں {visible} نظر آندے نیں۔',
   },
   stepperStateCompleted: 'مکمل',
+  retrievalResultsSelectionLimit: { one: 'تسی ودھ توں ودھ {count} نتیجہ چن سکدے او۔', other: 'تسی ودھ توں ودھ {count} نتیجے چن سکدے او۔' },
   sourceSearchUnavailable: 'ایس ڈیٹا ماخذ لئی تلاش دستیاب نئیں اے۔',
   sourceSelectionLoading: 'چنیاں چیزاں لوڈ ہو رہیاں نیں…',
   sourceSelectionFailed: 'چنیاں چیزاں لوڈ نئیں ہو سکیاں۔',
   chartInputLimit: 'اِن پُٹ دی حد پوری ہون کارن چارٹ دا کجھ ڈیٹا چھڈ دتا گیا اے۔ چھڈیاں قدراں نوں وکھاؤن لئی چھوٹا یا پہلاں توں خلاصہ کیتا ڈیٹاسیٹ دیو۔',
+  radialBarSegment: '{label}: {max} وچوں {value}',
   catalogPickerInputLimit: 'اِن پُٹ دی حد پوری ہون کارن کیٹالاگ دے کجھ اندراج چھڈ دتے گئے نیں۔',
   tagFacetLimit: {
     one: '+{count} ہور ٹیگ',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'نیلم',
   styleAccentHematite: 'ہیمیٹائٹ',
   logViewerFieldsTruncated: 'اضافی اندرونی فیلڈاں چھڈ دتیاں گئیاں۔',
+  keyValueInputLimitReached: 'ودھ توں ودھ {max} اندراج پورے ہو گئے۔',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

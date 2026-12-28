@@ -265,10 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'نمایش {shown} از {total} پیوند.',
   graphExplorerSearchLimit: 'نمایش {shown} از {total} مورد همسان.',
   retrievalResultsSelectRowOrdinal: 'انتخاب نتیجهٔ {index} از {total}، {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'حداکثر {count} نتیجه را می‌توانید انتخاب کنید.',
-    other: 'حداکثر {count} نتیجه را می‌توانید انتخاب کنید.',
-  },
   chunkInspectorOpenOrdinal: 'نتیجهٔ {index} از {total}',
   ragAnswerEmpty: 'هنوز پاسخی داده نشده است',
   retrievalTraceEmpty: 'هیچ مرحلهٔ بازیابی وجود ندارد',

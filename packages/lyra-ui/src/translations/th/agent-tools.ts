@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'ป้อนค่าไม่เกิน {value}',
   toolParamFormat: 'ป้อนค่ารูปแบบ {format} ที่ถูกต้อง',
   toolParamMinItems: 'เลือกอย่างน้อย {count} ตัวเลือก',
-  toolParamMaxItems: 'เลือกไม่เกิน {count} ตัวเลือก',
   toolParamInvalidConstraint: 'ฟิลด์นี้มีข้อจำกัดที่ไม่ถูกต้อง',
   toolParamInvalidSelection: 'เลือกเฉพาะตัวเลือกที่พร้อมใช้งานโดยไม่ซ้ำกัน',
   permissionRulesLabel: 'กฎการอนุญาต',

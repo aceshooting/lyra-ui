@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Merkintä poistettu.',
   keyValueInputEntryRemovedNamed: '{key} poistettu.',
-  keyValueInputLimitReached: 'Merkintöjen enimmäismäärä ({max}) on saavutettu.',
   transferListLabel: 'Siirtoluettelo',
   transferListAvailable: 'Saatavilla',
   transferListSelected: 'Valitut',

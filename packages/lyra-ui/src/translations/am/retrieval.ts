@@ -262,7 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'ከ{total} ማገናኛዎች {shown} እየታዩ ነው።',
   graphExplorerSearchLimit: 'ከ{total} ተዛማጆች {shown} እየታዩ ነው።',
   retrievalResultsSelectRowOrdinal: 'ከ{total} ውጤት {index} ምረጥ፣ {label}',
-  retrievalResultsSelectionLimit: { one: 'ቢበዛ {count} ውጤት መምረጥ ይችላሉ።', other: 'ቢበዛ {count} ውጤቶችን መምረጥ ይችላሉ።' },
   chunkInspectorOpenOrdinal: 'ከ{total} ውጤት {index}',
   ragAnswerEmpty: 'እስካሁን መልስ የለም',
   retrievalTraceEmpty: 'ምንም የመልሶ ማግኛ ደረጃዎች የሉም',

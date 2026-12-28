@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Välj högst {count} alternativ.',
   agentQuestionFormLoadFailed: 'Den här komponenten kunde inte läsas in.',
   noData: 'Inga data',
   legendTypeShown: '{label} visas',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: '{visible} synliga av totalt {total} noder.',
   },
   stepperStateCompleted: 'Slutfört',
+  retrievalResultsSelectionLimit: { one: 'Du kan välja högst {count} resultat.', other: 'Du kan välja högst {count} resultat.' },
   sourceSearchUnavailable: 'Sökning är inte tillgänglig för den här datakällan.',
   sourceSelectionLoading: 'Läser in valda objekt…',
   sourceSelectionFailed: 'De valda objekten kunde inte läsas in.',
   chartInputLimit: 'Vissa diagramdata utelämnades eftersom en indatagräns nåddes. Ange en mindre eller föraggregerad datamängd för att representera de utelämnade värdena.',
+  radialBarSegment: '{label}: {value} av {max}',
   catalogPickerInputLimit: 'Vissa katalogposter utelämnades eftersom en indatagräns nåddes.',
   tagFacetLimit: {
     one: '+{count} tagg till',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'Ytterligare kapslade fält utelämnades.',
+  keyValueInputLimitReached: 'Maxantalet {max} poster har nåtts.',
 };
 
 registerLyraLocale('sv', strings);

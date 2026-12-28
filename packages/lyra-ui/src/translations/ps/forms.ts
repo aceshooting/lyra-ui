@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'ثبت لرې شو.',
   keyValueInputEntryRemovedNamed: '{key} لرې شو.',
-  keyValueInputLimitReached: 'د {max} ثبتونو تر ټولو لوړ حد پوره شو.',
   transferListLabel: 'د لېږد لیست',
   transferListAvailable: 'شتون لري',
   transferListSelected: 'ټاکل شوي',

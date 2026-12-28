@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'أدخل قيمة بحد أقصى {value}.',
   toolParamFormat: 'أدخل قيمة {format} صالحة.',
   toolParamMinItems: 'حدد {count} خيارًا على الأقل.',
-  toolParamMaxItems: 'حدد {count} خيارًا على الأكثر.',
   toolParamInvalidConstraint: 'يحتوي هذا الحقل على قيد غير صالح.',
   toolParamInvalidSelection: 'حدد الخيارات المتاحة فقط، دون التكرارات.',
   permissionRulesLabel: 'قواعد الإذن',

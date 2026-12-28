@@ -3350,7 +3350,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
       },
       {
         "name": "--lr-easing-emphasized",
-        "type": "dimension",
+        "type": "string",
         "scope": "shared",
         "values": {
           "light": "var(--_lr-motion-easing, var(--lr-theme-easing-emphasized, ease-in-out))",
@@ -3408,7 +3408,7 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
       },
       {
         "name": "--lr-theme-easing-emphasized",
-        "type": "dimension",
+        "type": "string",
         "scope": "theme-input",
         "values": {
           "light": "ease-in-out"

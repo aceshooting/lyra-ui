@@ -239,7 +239,7 @@ it('bounds the line-number projection and skips all line splitting while the gut
 
 it('gives the gutter the fill of the frame, and an opaque one with appearance="plain"', async () => {
   for (const appearance of ['outlined', 'filled', 'filled-outlined', 'accent', 'plain']) {
-    const el = await fixture<LyraCodeEditor>(html`<lr-code-editor appearance=${appearance} value="a"
+    const el = await fixture<LyraCodeEditor>(html`<lr-code-editor data-lr-theme-scope appearance=${appearance} value="a"
       style="--lr-color-surface: rgb(1, 2, 3); --lr-color-surface-raised: rgb(4, 5, 6); --lr-color-brand-quiet: rgb(7, 8, 9)"></lr-code-editor>`);
     const fill = (part: string) => getComputedStyle(el.shadowRoot!.querySelector(`[part~="${part}"]`)!).backgroundColor;
     expect(fill('gutter'), appearance).to.equal(appearance === 'plain' ? 'rgb(1, 2, 3)' : fill('editor'));

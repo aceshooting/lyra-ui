@@ -32,8 +32,8 @@ reads left-to-right and its scroll area opens at the start of the code; as a res
 `dir="rtl"` the vertical scrollbar, when present, sits on the physical right. `::part(language)` is
 a left-to-right isolate, and `::part(filename)` wraps the file name in a first-strong `<bdi>` (its
 `textContent` is unchanged). The header row and copy button follow the page direction; the
-line-number gutter belongs to the body, so it sits at the physical left. An outer `lr-code-block::part(body) { direction: rtl }` rule restores
-right-to-left code. Bidi formatting characters inside code are rendered as authored.
+line-number gutter belongs to the body, so it sits at the physical left. Set
+`direction: rtl` on both `::part(body)` and `::part(pre)` for right-to-left code. Bidi formatting characters inside code are rendered as authored.
 
 Removing `code`, `language`, or `highlight-lines` treats that input as absent: source becomes empty,
 an absent language selects plain text, and attribute-based emphasis clears. A removed property

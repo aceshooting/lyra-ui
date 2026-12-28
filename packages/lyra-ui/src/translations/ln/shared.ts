@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Pona ba options koleka {count} te.',
   agentQuestionFormLoadFailed: 'Tokoki te kocharger composant oyo.',
   noData: 'Data ezali te',
   legendTypeShown: '{label} emonisami',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'Ba nœud {visible} emonani kati na {total}.',
   },
   stepperStateCompleted: 'Esili',
+  retrievalResultsSelectionLimit: {
+    one: 'Okoki kopona résultat {count} koleka te.',
+    other: 'Okoki kopona ba résultat {count} koleka te.',
+  },
   sourceSearchUnavailable: 'Boluki ezali te mpo na source ya ba donnée oyo.',
   sourceSelectionLoading: 'Ezali kozwa biloko oyo eponami…',
   sourceSelectionFailed: 'Ekokaki te kozwa biloko oyo eponami.',
   chartInputLimit: 'Balongoli ndambo ya ba données ya graphique mpo motango ya kokɔtisa ekómi na ndelo. Pesa etuluku ya ba données ya moke to oyo esangisami liboso mpo na komonisa ba valeurs oyo balongoli.',
+  radialBarSegment: '{label}: {value} kati na {max}',
   catalogPickerInputLimit: 'Balongoli ndambo ya makomi ya catalogue mpo motango ya kokɔtisa ekómi na ndelo.',
   tagFacetLimit: {
     one: '+{count} elembo mosusu',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Saphir',
   styleAccentHematite: 'Hématite',
   logViewerFieldsTruncated: 'Ba champ mosusu ya kati elongolami.',
+  keyValueInputLimitReached: 'Ndelo ya makomi {max} ekoki.',
 };
 
 registerLyraLocale('ln', strings);

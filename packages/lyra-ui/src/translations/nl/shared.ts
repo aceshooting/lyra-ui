@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Selecteer maximaal {count} opties.',
   agentQuestionFormLoadFailed: 'Deze component kon niet worden geladen.',
   noData: 'Geen gegevens',
   legendTypeShown: '{label} weergegeven',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{visible} zichtbaar van {total} knooppunten.',
   },
   stepperStateCompleted: 'Voltooid',
+  retrievalResultsSelectionLimit: {
+    one: 'U kunt maximaal {count} resultaat selecteren.',
+    other: 'U kunt maximaal {count} resultaten selecteren.',
+  },
   sourceSearchUnavailable: 'Zoeken is niet beschikbaar voor deze gegevensbron.',
   sourceSelectionLoading: 'Geselecteerde items laden…',
   sourceSelectionFailed: 'De geselecteerde items konden niet worden geladen.',
   chartInputLimit: 'Sommige grafiekgegevens zijn weggelaten omdat een invoerlimiet is bereikt. Geef een kleinere of vooraf geaggregeerde gegevensset op om de weggelaten waarden weer te geven.',
+  radialBarSegment: '{label}: waarde {value} van {max}',
   catalogPickerInputLimit: 'Sommige catalogusvermeldingen zijn weggelaten omdat een invoerlimiet is bereikt.',
   tagFacetLimit: {
     one: '+{count} extra label',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Saffier',
   styleAccentHematite: 'Hematiet',
   logViewerFieldsTruncated: 'Extra geneste velden zijn weggelaten.',
+  keyValueInputLimitReached: 'Maximum van {max} vermeldingen bereikt.',
 };
 
 registerLyraLocale('nl', strings);

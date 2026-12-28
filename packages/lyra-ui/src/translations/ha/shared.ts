@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Kada ka zaɓi fiye da zaɓuɓɓuka {count}.',
   agentQuestionFormLoadFailed: 'Ba a iya loda wannan sashi ba.',
   noData: 'Babu bayanai',
   legendTypeShown: 'An nuna {label}',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'Ana ganin {visible} cikin mahaɗai {total}.',
   },
   stepperStateCompleted: 'An kammala',
+  retrievalResultsSelectionLimit: {
+    one: 'Za ka iya zaɓar sakamako {count} a mafi yawa.',
+    other: 'Za ka iya zaɓar sakamako {count} a mafi yawa.',
+  },
   sourceSearchUnavailable: 'Babu bincike don wannan tushen bayanai.',
   sourceSelectionLoading: 'Ana loda abubuwan da aka zaɓa…',
   sourceSelectionFailed: 'Ba a iya loda abubuwan da aka zaɓa ba.',
   chartInputLimit: 'An bar wasu bayanan jadawali saboda an kai iyakar shigarwa. Bayar da ƙaramin rukunin bayanai ko wanda aka taƙaita tun farko don nuna ƙimomin da aka bari.',
+  radialBarSegment: '{label}: {value} cikin {max}',
   catalogPickerInputLimit: 'An bar wasu shigarwar kundin zaɓuɓɓuka saboda an kai iyakar shigarwa.',
   tagFacetLimit: {
     one: '+{count} ƙarin alamar rarrabawa',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Yakutu shuɗi',
   styleAccentHematite: 'Hematite',
   logViewerFieldsTruncated: 'An tsallake ƙarin filayen ciki.',
+  keyValueInputLimitReached: 'An kai iyakar shigarwa {max}.',
 };
 
 registerLyraLocale('ha', strings);

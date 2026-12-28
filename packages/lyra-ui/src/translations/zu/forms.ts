@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Okufakiwe kususiwe.',
   keyValueInputEntryRemovedNamed: 'Kususwe u-{key}.',
-  keyValueInputLimitReached: 'Kufinyelelwe emkhawulweni wokufakiwe okungu-{max}.',
   transferListLabel: 'Uhlu lokudlulisa',
   transferListAvailable: 'Okutholakalayo',
   transferListSelected: 'Okukhethiwe',

@@ -20,11 +20,11 @@ Peer-free live camera and image-file barcode scanner (companion to `lr-barcode` 
 Uses the native `BarcodeDetector` API when available (honoring `formats`) and accepts a pluggable
 async `decoder` callback so consumers can wire any custom or WASM decoder without bundling a
 third-party library. Includes a built-in image-file upload and drag-and-drop fallback that works
-even when camera hardware is absent, permission is denied, or `BarcodeDetector` is unavailable.
+even when camera hardware is absent or permission is denied. Without `BarcodeDetector`, camera and
+image files both need a `decoder`.
 
-Every active `MediaStreamTrack`, `requestAnimationFrame` handle, timer, in-flight decode
-`AbortController`, and temporary `ObjectURL` is released unconditionally on `pause()`, `stop()`,
-error, and `disconnectedCallback()`.
+`pause()`, `stop()`, an error and disconnection release the camera tracks, timers and pending live
+decodes. An image scan continues through `pause()`; `stop()` and disconnection cancel it.
 
 **Properties:**
 

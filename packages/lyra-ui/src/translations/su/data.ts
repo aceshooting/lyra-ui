@@ -414,7 +414,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'Peta teu bisa digambar sabab géométrina teu sah. Sadiakeun fitur poligon nu maké koordinat bujur jeung lintang.',
   calendarInputLimit: 'Némbongkeun {count} tina {total} acara. Bikeun rentang tanggal nu leuwih leutik pikeun ngawengku acara séjén.',
   heatmapInputLimit: 'Sababaraha hiasan peta panas atawa sél nu dipilih teu diasupkeun lantaran wates input geus kahontal.',
-  radialBarSegment: '{label}: {value} tina {max}',
   categoryBarRange: '{start} nepi ka {end}',
   categoryBarMarker: 'Pananda: {value}, rentang {start} nepi ka {end}',
   logViewerLabel: 'Panémbong log',

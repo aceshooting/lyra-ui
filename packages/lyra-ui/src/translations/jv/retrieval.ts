@@ -259,7 +259,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Nuduhake {shown} saka {total} sambungan.',
   graphExplorerSearchLimit: 'Nuduhake {shown} saka {total} asil sing cocog.',
   retrievalResultsSelectRowOrdinal: 'Pilih asil {index} saka {total}, {label}',
-  retrievalResultsSelectionLimit: { other: 'Sampeyan bisa milih paling akeh {count} asil.' },
   chunkInspectorOpenOrdinal: 'Asil {index} saka {total}',
   ragAnswerEmpty: 'Durung ana wangsulan',
   retrievalTraceEmpty: 'Ora ana tahapan panjupukan',

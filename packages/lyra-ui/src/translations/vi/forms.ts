@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Đã xóa mục.',
   keyValueInputEntryRemovedNamed: 'Đã xóa {key}.',
-  keyValueInputLimitReached: 'Đã đạt tối đa {max} mục.',
   transferListLabel: 'Danh sách chuyển mục',
   transferListAvailable: 'Có sẵn',
   transferListSelected: 'Đã chọn',

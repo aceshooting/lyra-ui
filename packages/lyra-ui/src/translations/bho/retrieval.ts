@@ -265,7 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} लिंक में से {shown} देखावल जा रहल बा।',
   graphExplorerSearchLimit: '{total} मिलान में से {shown} देखावल जा रहल बा।',
   retrievalResultsSelectRowOrdinal: '{total} में से परिणाम {index} चुनीं, {label}',
-  retrievalResultsSelectionLimit: { one: 'रउआ अधिकतम {count} परिणाम चुन सकत बानी।', other: 'रउआ अधिकतम {count} परिणाम चुन सकत बानी।' },
   chunkInspectorOpenOrdinal: '{total} में से परिणाम {index}',
   ragAnswerEmpty: 'अभी तक कवनो जवाब नइखे',
   retrievalTraceEmpty: 'प्राप्ति के कवनो चरण नइखे',

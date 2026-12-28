@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'ಗರಿಷ್ಠ {value} ಮೌಲ್ಯವನ್ನು ನಮೂದಿಸಿ.',
   toolParamFormat: 'ಮಾನ್ಯವಾದ {format} ಮೌಲ್ಯವನ್ನು ನಮೂದಿಸಿ.',
   toolParamMinItems: 'ಕನಿಷ್ಠ {count} ಆಯ್ಕೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
-  toolParamMaxItems: 'ಹೆಚ್ಚೆಂದರೆ {count} ಆಯ್ಕೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
   toolParamInvalidConstraint: 'ಈ ಕ್ಷೇತ್ರವು ಅಮಾನ್ಯವಾದ ನಿರ್ಬಂಧವನ್ನು ಹೊಂದಿದೆ.',
   toolParamInvalidSelection: 'ನಕಲುಗಳಿಲ್ಲದೆ ಲಭ್ಯವಿರುವ ಆಯ್ಕೆಗಳನ್ನು ಮಾತ್ರ ಆಯ್ಕೆಮಾಡಿ.',
   permissionRulesLabel: 'ಅನುಮತಿ ನಿಯಮಗಳು',

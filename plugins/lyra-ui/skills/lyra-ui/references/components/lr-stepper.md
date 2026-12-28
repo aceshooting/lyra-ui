@@ -148,8 +148,8 @@ string; state: LyraStepState; disabled?: boolean | undefined; title?: string | u
   narrow or localized vertical stepper would otherwise clip labels or overflow its allocation.
 - `readonly: boolean = false` (reflected) — renders the same `steps` data as a passive progress
   display instead of a navigable control. Each step becomes a non-interactive item inside its
-  existing `role="listitem"` wrapper rather than a `<button>`: no `tabindex` (the stepper takes no
-  tab stop at all), no `aria-disabled`, no click or Enter/Space activation, and therefore no
+  existing `role="listitem"` wrapper rather than a `<button>`: no `tabindex` (the only tab stop
+  left is a horizontal strip of `steps` data that overflows, so it can be scrolled by keyboard), no `aria-disabled`, no click or Enter/Space activation, and therefore no
   `lr-step-select` — including from a synthetic click dispatched at `::part(step)`.
   Arrow/Home/End become a no-op and no longer call `preventDefault()`, so Space keeps scrolling
   the page the way it does anywhere else in static content. Everything that describes _progress_

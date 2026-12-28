@@ -83,7 +83,7 @@ import { styles } from './transfer-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkboxGroupRequired, LYRA_DEFAULT_transferListActions, LYRA_DEFAULT_transferListAvailable, LYRA_DEFAULT_transferListCountSelected, LYRA_DEFAULT_transferListLabel, LYRA_DEFAULT_transferListMoveAll, LYRA_DEFAULT_transferListMoveSelected, LYRA_DEFAULT_transferListMoved, LYRA_DEFAULT_transferListReorderActions, LYRA_DEFAULT_transferListReordered, LYRA_DEFAULT_transferListSearchAvailable, LYRA_DEFAULT_transferListSearchPlaceholder, LYRA_DEFAULT_transferListSearchSelected, LYRA_DEFAULT_transferListSelectAllAvailable, LYRA_DEFAULT_transferListSelectAllSelected, LYRA_DEFAULT_transferListSelected } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_moveDown, LYRA_DEFAULT_moveUp, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_reorderItemMoved, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_moveDown, LYRA_DEFAULT_moveUp, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_reorderItemMoved, LYRA_DEFAULT_toolParamMaxItems, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -253,6 +253,7 @@ export class LyraTransferList extends FormAssociated(
     noData: LYRA_DEFAULT_noData,
     noMatches: LYRA_DEFAULT_noMatches,
     reorderItemMoved: LYRA_DEFAULT_reorderItemMoved,
+    toolParamMaxItems: LYRA_DEFAULT_toolParamMaxItems,
     transferListActions: LYRA_DEFAULT_transferListActions,
     transferListAvailable: LYRA_DEFAULT_transferListAvailable,
     transferListCountSelected: LYRA_DEFAULT_transferListCountSelected,

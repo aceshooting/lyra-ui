@@ -223,7 +223,7 @@ for a missing peer, `emojiPickerLoadError` ("Could not load emoji.") with the `l
 for a failed one — so a skipped install is distinguishable at a glance from a broken one, a
 genuine zero-match search or a deliberate `groups = []` opt-out. It announces the same message once
 through the document's shared assertive live region (not a shadow-root `role="alert"`, which
-announces unreliably) and emits `lr-load-error` (no detail) in both cases. A failed load is not
+announces unreliably) and emits `lr-load-error` (`{ error }`) in both cases. A failed load is not
 cached: the `load-retry` button (or a later locale change) loads again, and a successful retry
 clears the failure. Activating Retry from the keyboard moves focus to the search field, since the
 button leaves with the failure surface. No Retry button is offered for a missing peer, since retrying cannot install

@@ -426,7 +426,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'Геометриясы жарамсыз болғандықтан, картаны сызу мүмкін емес. Бойлық пен ендік координаттары бар көпбұрыш нысандарын беріңіз.',
   calendarInputLimit: '{total} іс-шараның {count} іс-шарасы көрсетілуде. Басқа іс-шараларды қосу үшін кішірек күндер ауқымын беріңіз.',
   heatmapInputLimit: 'Енгізу шегіне жеткендіктен, жылу картасының кейбір безендірулері немесе таңдалған ұяшықтары алынып тасталды.',
-  radialBarSegment: '{label}: {value} / {max}',
   categoryBarRange: '{start} бастап {end} дейін',
   categoryBarMarker: 'Белгі: {value}, аралық {start} бастап {end} дейін',
   logViewerLabel: 'Журналды қарау құралы',

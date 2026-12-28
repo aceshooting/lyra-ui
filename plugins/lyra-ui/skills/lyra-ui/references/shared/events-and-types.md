@@ -12,8 +12,7 @@ with `{ value, ... }` details. Input reports live edits; change reports commits;
 selection reports both. Programmatic writes and form reset/restore are silent. Composite forms
 publish their complete value and contain child notifications. Native input is an `Event` or
 `InputEvent`, preserving editing metadata when applicable; native change is an `Event`. Read
-structured values from the prefixed events. Known-date retains its documented native-event detail
-for compatibility, and documented primitive exceptions keep their own event contract.
+structured values from the prefixed events. Documented primitive exceptions keep their own event contract.
 
 Non-form widgets may publish only `lr-change`; do not assume every interactive component supports
 native form events. Submit/reset buttons have no value-edit quartet. Focus/blur bridges use native
@@ -190,11 +189,11 @@ Native passthrough and observable state keep their own vocabulary: `spellcheck` 
 semantics; `follow` on activity-feed, agent-workspace, chat-viewport, terminal, thinking-panel and
 transcript-feed is the current scroll-follow state; `map.legendOpen` is disclosure state;
 `poll-status.active` is runtime activity; `callout.open` is its current visibility; and
-`pagination.hasNext` and `table.hasNext` report availability when a server total is unknown.
+`pagination.hasNext`, `table.hasNext` and `data-grid.hasNext` report availability when a server total is unknown.
 `accordion-item.isTabbable` is a property-only internal state, with no public attribute.
 `number-input.withNativeSpinButtons` opts into browser spin chrome (superseding the deprecated
-true-default inverse `withoutSpinButtons`). The remaining true-default properties above are
-intentional and accept the literal HTML value `"false"`.
+true-default inverse `withoutSpinButtons`). `agent-workspace.withoutImages` and
+`map.refreshExpiredTiles` are `true` by default. The true-default properties above accept the literal HTML value `"false"`.
 
 ### Large collection sources
 

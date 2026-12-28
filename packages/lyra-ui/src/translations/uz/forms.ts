@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Yozuv olib tashlandi.',
   keyValueInputEntryRemovedNamed: '{key} olib tashlandi.',
-  keyValueInputLimitReached: 'Eng koʻpi {max} ta yozuvga yetildi.',
   transferListLabel: 'Oʻtkazish roʻyxati',
   transferListAvailable: 'Mavjud',
   transferListSelected: 'Tanlangan',

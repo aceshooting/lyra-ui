@@ -113,7 +113,7 @@ at `m`); `l` and `xl` keep their 40px and 56px heights.
   - `date`, `datetime-local` and `time` render the browser's native control, so the displayed format follows
     the browser/OS locale, not the active Lyra locale (a French UI on an en-US system shows `11/01/2026`). For
     dates formatted in the active locale use `lr-date-input`; for a segmented locale-aware time use
-    `lr-time-input` (or `lr-native-time-input`).
+    `lr-time-input`.
 - `size: LyraSize = 'm'` (reflected — see "Shared form vocabulary" below)
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'`
   (reflected) — the shared field-surface vocabulary, painted the same on every text and date field:
@@ -275,8 +275,8 @@ Three more native passthroughs:
   update `value`, the submitted form value and validity, but emit no `input`/`change`. A
   non-finite `steps` falls back to `1`; `0` is a no-op, as is `step="any"`, as is any `type` the
   platform gives no allowed value step (it throws `InvalidStateError` for those, which is swallowed
-  here), and as is `disabled` or `readonly`. `type="number"` and `type="time"` are the two that step
-  — on a time field the unit is seconds, matching its `step`. They use the current properties in
+  here), and as is `disabled` or `readonly`. `number` steps by its value, `date` by days, and
+  `time` and `datetime-local` by seconds, matching `step`. They use the current properties in
   that synchronous call and are also no-ops before the native input renders.
   `<lr-number-input>`'s stepper buttons build on these and _do_ emit, because a button press is a
   user edit.
@@ -342,7 +342,8 @@ than the icon-beside-label gap the ladder is tuned for. `--lr-input-radius` (def
 the two tightest tiers take a smaller radius, since a 6px corner on a 20px-tall control reads as a
 lozenge. `pill` changes its private default to `--lr-radius-pill`; an inherited or direct public
 value still wins. `lr-number-input`/`lr-native-time-input` inherit both
-unchanged. The separate segmented `lr-time-input` also consumes the documented input theme tokens.
+unchanged. The separate segmented `lr-time-input` has its own `--lr-time-input-*` tokens and reads the
+shared `--lr-form-control-*` ones.
 
 `--lr-input-fill` (default `var(--lr-color-surface)`) is the control row's background and
 `--lr-input-border-color` (default `var(--lr-color-border)`) its border color. `appearance` changes
@@ -381,8 +382,8 @@ what is specific to it.
   radius across every tier; without it, the compact `2xs`/`xs` tiers retain their smaller default
   radius.
 - **`appearance` is the fill vocabulary and nothing else.** On the text and date fields
-  (`lr-input`, `lr-textarea`, `lr-date-input`, `lr-time-input`, `lr-phone-input`, `lr-otp-input`)
-  every value paints the same: `outlined` (surface fill and border), `filled-outlined` (raised fill
+  (`lr-input`, `lr-textarea`, `lr-date-input`, `lr-time-input`, `lr-phone-input`)
+  every value paints the same (`lr-otp-input` has no `plain` or `accent`, but a `contained` mode): `outlined` (surface fill and border), `filled-outlined` (raised fill
   and border), `filled` (raised fill, no border), `plain` (neither) and `accent` (a quiet brand tint
   with a brand border, so typed text keeps its contrast). Container treatment uses `frame` (`card`/`plain`).
   `lr-button` adds `quiet` and `link`. Text fields

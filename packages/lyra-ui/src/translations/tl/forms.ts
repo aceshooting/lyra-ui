@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Inalis ang entry.',
   keyValueInputEntryRemovedNamed: 'Inalis ang {key}.',
-  keyValueInputLimitReached: 'Naabot na ang maximum na {max} entry.',
   transferListLabel: 'Listahan ng paglipat',
   transferListAvailable: 'Magagamit',
   transferListSelected: 'Napili',

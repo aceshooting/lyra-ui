@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: '请输入不大于 {value} 的值。',
   toolParamFormat: '请输入有效的 {format} 值。',
   toolParamMinItems: '至少选择 {count} 个选项。',
-  toolParamMaxItems: '最多选择 {count} 个选项。',
   toolParamInvalidConstraint: '此字段的约束无效。',
   toolParamInvalidSelection: '仅选择可用选项，不要重复选择。',
   permissionRulesLabel: '权限规则',

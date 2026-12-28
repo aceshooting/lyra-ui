@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'அதிகபட்சம் {value} மதிப்பை உள்ளிடவும்.',
   toolParamFormat: 'சரியான {format} மதிப்பை உள்ளிடவும்.',
   toolParamMinItems: 'குறைந்தது {count} விருப்பங்களைத் தேர்ந்தெடுக்கவும்.',
-  toolParamMaxItems: 'அதிகபட்சம் {count} விருப்பங்களைத் தேர்ந்தெடுக்கவும்.',
   toolParamInvalidConstraint: 'இந்தப் புலத்தில் தவறான கட்டுப்பாடு உள்ளது.',
   toolParamInvalidSelection: 'நகல்கள் இல்லாமல் கிடைக்கும் விருப்பங்களை மட்டும் தேர்ந்தெடுக்கவும்.',
   permissionRulesLabel: 'அனுமதி விதிகள்',

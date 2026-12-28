@@ -2062,6 +2062,8 @@ code shows, it prints one note when the project uses the component. A note does 
 | `<lr-document-viewer>` | property | `suppressDownload` | `withoutDownload` | Rewritten where the component is proven |
 | `<lr-drawer>` | attribute | `without-close-button` | `without-close` | Rewritten where the component is proven |
 | `<lr-drawer>` | property | `withoutCloseButton` | `withoutClose` | Rewritten where the component is proven |
+| `<lr-drilldown-panel>` | attribute | `without-focus-button` | `without-focus` | Rewritten where the component is proven |
+| `<lr-drilldown-panel>` | property | `withoutFocusButton` | `withoutFocus` | Rewritten where the component is proven |
 | `<lr-editable>` | attribute | `select-on-focus` | `without-select-on-focus` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
 | `<lr-editable>` | attribute | `show-controls` | `with-controls` | Rewritten where the component is proven |
 | `<lr-editable>` | property | `selectOnFocus` | `withoutSelectOnFocus` | Inverted boolean: static HTML and Lit attributes rewritten, everything else reported |
@@ -2164,6 +2166,7 @@ code shows, it prints one note when the project uses the component. A note does 
 | `<lr-alert>` | `lr-hide` | lr-hide is now a non-cancelable notification emitted after dismissal is accepted; move preventDefault() to lr-close-request. |
 | `<lr-bar-list>` | `lr-selection-change` | Read detail.selectedKey; detail.selected is deprecated. |
 | `<lr-combobox>` | `lr-filter` | Read detail.query; detail.value is deprecated and carries the same text. |
+| `<lr-command-palette>` | `lr-hide` | lr-hide now fires after the close: open is false and query is empty. Read query in lr-close-request, which fires before the close. |
 | `<lr-comment-thread>` | `lr-thread-resolve` | lr-thread-resolve is now a non-cancelable notification after the thread is resolved or reopened; move preventDefault() to lr-thread-resolve-request. |
 | `<lr-country-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 | `<lr-currency-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
@@ -2172,7 +2175,7 @@ code shows, it prints one note when the project uses the component. A note does 
 | `<lr-data-grid>` | `lr-data-error` | detail.request.page is now 1-based instead of 0-based. A retry that sends it to a back end that counts from 0 needs page - 1, or detail.request.offset, which is unchanged. |
 | `<lr-data-grid>` | `lr-page-change` | detail.page is now 1-based and detail.offset is (page - 1) * pageSize instead of 0-based. |
 | `<lr-data-grid>` | `lr-request` | detail.page is now 1-based instead of 0-based, also in the mirrored request event. detail.offset is unchanged: the number of rows before the page. |
-| `<lr-data-grid>` | `lr-row-expand-request` | Read detail.rowKey; detail.key was removed to match lr-table. |
+| `<lr-data-grid>` | `lr-row-expand-request` | Read detail.rowKey; detail.key is deprecated. |
 | `<lr-data-grid>` | `lr-search-change` | Read detail.query; detail.searchTerm is deprecated. |
 | `<lr-dialog>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
 | `<lr-document-library>` | `lr-filter-change` | Read detail.query; detail.searchTerm is deprecated. |
@@ -2226,7 +2229,7 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-diagram-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. |
 | `<lr-diff-view>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
-| `<lr-dock-panel>` | `lr-resize-input` | `lr-resize` | Both events fired for each accepted step with the same detail; listen to lr-resize only. |
+| `<lr-dock-panel>` | `lr-resize-input` | `lr-resize` | Both events fired for each accepted step with the same detail; listen to lr-resize only. Other elements inside the panel, such as lr-split-panel, fire lr-resize too: ignore an event whose target is not the panel. |
 | `<lr-document-compare>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-doughnut-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
 | `<lr-drawer>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. |
@@ -2301,7 +2304,7 @@ project when the project uses the component.
 | `<lr-data-grid>` | `dataSource` | The page of the request that the data source receives is now 1-based instead of 0-based. Send page - 1 to a back end that counts from 0, or use offset, which is unchanged. |
 | `<lr-data-grid>` | `page` | page is now 1-based (default 1) instead of 0-based, matching lr-table and lr-pagination; DataGridRequest.offset is (page - 1) * pageSize. |
 | `<lr-data-grid>` | `searchTerm` | Deprecated alias; migrate to query. |
-| `<lr-data-grid>` | `setState()` | A state that an earlier version saved with getState() counts its page from 0. Add 1 once: grid.setState(saved.page === undefined ? saved : { ...saved, page: saved.page + 1 }), and mark the converted states. A state without page stays as it is. |
+| `<lr-data-grid>` | `setState()` | A state that an earlier version saved with getState() counts its page from 0. Add 1 when saved.formatVersion is undefined and saved.page is set: grid.setState({ ...saved, page: saved.page + 1 }). getState() writes formatVersion since 39. |
 | `<lr-data-view>` | `exportData()` | exportData('svg') returns a standalone document. Pass { standalone: false } for the markup alone. Standalone SVG and PNG return '' until the export code loads. Await updateComplete on the view and then on its inner lr-lite-chart. |
 | `<lr-dataset-viewer>` | `maxBytes` | Changing maxBytes applies the new limit to an already-loaded dataset without refetching src (files refused as too large still refetch); assign a new src to reload. |
 | `<lr-dataset-viewer>` | `maxColumns` | Changing maxColumns applies the new limit to the already-loaded dataset without refetching src; assign a new src to reload. |
@@ -2327,6 +2330,9 @@ project when the project uses the component.
 | `<lr-flow-canvas>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
 | `<lr-graph>` | `graphSource` | query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset. |
 | `<lr-graph>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
+| `<lr-heatmap>` | `cellGapX` | Reads as undefined until it is set, instead of 1. Write `heatmap.cellGapX ?? 1` where you calculate with it. (reads) |
+| `<lr-heatmap>` | `cellGapY` | Reads as undefined until it is set, instead of 1. Write `heatmap.cellGapY ?? 1` where you calculate with it. (reads) |
+| `<lr-heatmap>` | `cellRadius` | Reads as undefined until it is set, instead of 0. Write `heatmap.cellRadius ?? 0` where you calculate with it. (reads) |
 | `<lr-html-viewer>` | `links` | Defaults to 'event' instead of 'off': safe external links now dispatch lr-link-activate. Set links="off" to keep links non-interactive. |
 | `<lr-ingestion-queue>` | `dataSource` | query() of this source receives pageNumber, counted from 1, instead of page, counted from 0. Reading page throws; use pageNumber - 1 for an offset. |
 | `<lr-ingestion-queue>` | `sourcePageNumber` | Counts from 1; the removed sourcePage (source-page) counted from 0. Add 1 to the value, also to stored values. |
@@ -2572,6 +2578,10 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | retired-export | `LyraAnnotationDeleteEvent (./events)` | Removed | Reported only. The event lr-annotation-delete is gone; import LyraAnnotationDeleteRequestEvent for lr-annotation-delete-request. |
 | retired-export | `LyraAnnotationUpdateEvent (./event-classes)` | Removed | Reported only. The event lr-annotation-update is gone; import LyraAnnotationUpdateRequestEvent for lr-annotation-update-request. |
 | retired-export | `LyraAnnotationUpdateEvent (./events)` | Removed | Reported only. The event lr-annotation-update is gone; import LyraAnnotationUpdateRequestEvent for lr-annotation-update-request. |
+| retired-export | `LyraBoxPlotPointDetail (package root)` | Removed | Reported only. Charts no longer dispatch lr-point-activate; type an lr-datum-activate listener with LyraBoxPlotEventMap["lr-datum-activate"], whose readonly detail adds kind. |
+| retired-export | `LyraBoxPlotPointDetail (./components/charts)` | Removed | Reported only. Charts no longer dispatch lr-point-activate; type an lr-datum-activate listener with LyraBoxPlotEventMap["lr-datum-activate"], whose readonly detail adds kind. |
+| retired-export | `LyraBoxPlotPointDetail (./components/charts/chart/box-plot.class.js)` | Removed | Reported only. Charts no longer dispatch lr-point-activate; type an lr-datum-activate listener with LyraBoxPlotEventMap["lr-datum-activate"], whose readonly detail adds kind. |
+| retired-export | `LyraBoxPlotPointDetail (./components/lr-box-plot.js)` | Removed | Reported only. Charts no longer dispatch lr-point-activate; type an lr-datum-activate listener with LyraBoxPlotEventMap["lr-datum-activate"], whose readonly detail adds kind. |
 | retired-export | `LyraCheckboxGroupToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraCheckboxGroupToggleRequestEvent (./events)` | Removed | Reported only. The event lr-checkbox-group-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
 | retired-export | `LyraCheckboxToggleRequestEvent (./event-classes)` | Removed | Reported only. The event lr-checkbox-toggle-request is gone; import LyraChangeRequestEvent for lr-change-request. |
@@ -2778,7 +2788,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-sparkline>` | `<lr-sparkline>` | `rewritten` | Automatic: tag/import plus attributes: appearance → fill-style; properties: appearance → fillStyle; parts: base → sparkline. |
 | `<wa-spinner>` | `<lr-spinner>` | `exact` | Automatic: tag and supported side-effect registration import. Localized indeterminate busy indicator with reduced-motion support. |
 | `<wa-split-panel>` | `<lr-split-panel>` | `rewritten` | Automatic: tag/import plus events: wa-reposition → lr-reposition. |
-| `<wa-step>` | `<lr-step>` | `exact` | Automatic: tag and supported side-effect registration import. Linear or free step navigation with per-step completed, loading, disabled and attention states; drive it with `<lr-step>` children or a `steps` array. |
+| `<wa-step>` | `<lr-step>` | `exact` | Automatic: tag and supported side-effect registration import. Linear or free step navigation with per-step completed, loading, disabled and attention states; drive it with `<lr-step>` (experimental) children or a `steps` array. |
 | `<wa-stepper>` | `<lr-stepper>` | `warning-required` | Manual: The pinned Web Awesome manifest lists an event named `detail` typed WaStepChangeEvent beside wa-before-step-change and wa-step-change. No documented API dispatches an event of that name: it is the step-change event class recorded a second time, so Lyra maps the two documented events and a listener for `detail` requires review. |
 | `<wa-switch>` | `<lr-switch>` | `warning-required` | Manual: Native input notifications are Event instances. Migrated handlers must not require InputEvent-specific fields. |
 | `<wa-tab>` | `<lr-tab>` | `exact` | Automatic: tag and supported side-effect registration import. Tab strip with `placement` (logical `start`/`end` turn it vertical) and `activation="auto"`/`"manual"`; composed from the upstream `<lr-tab>`/`<lr-tab-panel>` child pairs. |

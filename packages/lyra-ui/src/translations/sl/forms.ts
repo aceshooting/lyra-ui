@@ -224,7 +224,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Vnos je bil odstranjen.',
   keyValueInputEntryRemovedNamed: 'Odstranjeno: {key}.',
-  keyValueInputLimitReached: 'Doseženo je največje število vnosov ({max}).',
   transferListLabel: 'Seznam za prenos',
   transferListAvailable: 'Na voljo',
   transferListSelected: 'Izbrano',

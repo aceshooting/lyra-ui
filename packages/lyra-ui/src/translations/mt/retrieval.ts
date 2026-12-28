@@ -283,13 +283,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Qed jintwerew {shown} minn {total} rabtiet.',
   graphExplorerSearchLimit: 'Qed jintwerew {shown} minn {total} riżultati.',
   retrievalResultsSelectRowOrdinal: 'Agħżel ir-riżultat {index} minn {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    few: 'Tista’ tagħżel massimu ta’ {count} riżultati.',
-    many: 'Tista’ tagħżel massimu ta’ {count} riżultat.',
-    one: 'Tista’ tagħżel massimu ta’ {count} riżultat.',
-    other: 'Tista’ tagħżel massimu ta’ {count} riżultat.',
-    two: 'Tista’ tagħżel massimu ta’ {count} riżultati.',
-  },
   chunkInspectorOpenOrdinal: 'Riżultat {index} minn {total}',
   ragAnswerEmpty: 'Għad m’hemm l-ebda tweġiba',
   retrievalTraceEmpty: 'L-ebda stadju tal-irkupru',

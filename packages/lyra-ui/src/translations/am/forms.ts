@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'ግቤቱ ተወግዷል።',
   keyValueInputEntryRemovedNamed: '{key} ተወግዷል።',
-  keyValueInputLimitReached: 'ከፍተኛው የ{max} ግቤቶች ገደብ ተደርሷል።',
   transferListLabel: 'የዝውውር ዝርዝር',
   transferListAvailable: 'የሚገኙ',
   transferListSelected: 'ተመርጠዋል',

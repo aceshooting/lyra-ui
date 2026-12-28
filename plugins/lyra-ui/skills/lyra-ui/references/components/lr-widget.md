@@ -229,7 +229,8 @@ each has its own scoped escape hatch, independent of the other and of the view t
 </lr-widget>
 ```
 
-While `fullscreen`, `[part="base"]` (not the host itself) takes `role="dialog"` + `aria-modal="true"`
+While `fullscreen`, `[part="base"]` (not the host itself; an internal native dialog when the widget opens
+outside an existing native modal) takes `role="dialog"` + `aria-modal="true"`
 (with `aria-label`, including an explicitly empty value, taking precedence; otherwise the `label`
 property, slotted label, then `"Fullscreen panel"` supply the name), document scroll is locked
 (ref-counted, safe with multiple simultaneously-fullscreen widgets), and Tab/Shift+Tab are bounded

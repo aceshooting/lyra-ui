@@ -224,7 +224,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Záznam odstránený.',
   keyValueInputEntryRemovedNamed: 'Odstránené: {key}.',
-  keyValueInputLimitReached: 'Dosiahnuté maximum {max} záznamov.',
   transferListLabel: 'Zoznam prenosu',
   transferListAvailable: 'Dostupné',
   transferListSelected: 'Vybrané',

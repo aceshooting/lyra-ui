@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Put value wey no go pass {value}.',
   toolParamFormat: 'Put value wey match {format}.',
   toolParamMinItems: 'Make you select at least {count} option dem.',
-  toolParamMaxItems: 'Make you select no pass {count} option dem.',
   toolParamInvalidConstraint: 'Dis field get rule wey no make sense.',
   toolParamInvalidSelection: 'Choose only option dem wey dey available; no repeat dem.',
   permissionRulesLabel: 'Rules for wetin person fit do',

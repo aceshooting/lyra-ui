@@ -229,7 +229,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Entrata mneħħija.',
   keyValueInputEntryRemovedNamed: 'Tneħħa {key}.',
-  keyValueInputLimitReached: 'Intlaħaq il-massimu ta’ {max} entrati.',
   transferListLabel: 'Lista ta’ trasferiment',
   transferListAvailable: 'Disponibbli',
   transferListSelected: 'Magħżula',

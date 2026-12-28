@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Selectați cel mult {count} opțiuni.',
   agentQuestionFormLoadFailed: 'Această componentă nu a putut fi încărcată.',
   noData: 'Fără date',
   legendTypeShown: '{label} afișat',
@@ -223,10 +224,16 @@ const strings: LyraLocaleStrings = {
     other: 'Vizibile: {visible} din {total} de noduri.',
   },
   stepperStateCompleted: 'Finalizat',
+  retrievalResultsSelectionLimit: {
+    few: 'Puteți selecta cel mult {count} rezultate.',
+    one: 'Puteți selecta cel mult {count} rezultat.',
+    other: 'Puteți selecta cel mult {count} de rezultate.',
+  },
   sourceSearchUnavailable: 'Căutarea nu este disponibilă pentru această sursă de date.',
   sourceSelectionLoading: 'Se încarcă elementele selectate…',
   sourceSelectionFailed: 'Elementele selectate nu au putut fi încărcate.',
   chartInputLimit: 'Unele date ale graficului au fost omise deoarece s-a atins o limită de intrare. Furnizați un set de date mai mic sau agregat în prealabil pentru a reprezenta valorile omise.',
+  radialBarSegment: '{label}: {value} din {max}',
   catalogPickerInputLimit: 'Unele intrări din catalog au fost omise deoarece s-a atins o limită de intrare.',
   tagFacetLimit: {
     one: '+{count} — etichetă suplimentară',
@@ -253,6 +260,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'Câmpurile imbricate suplimentare au fost omise.',
+  keyValueInputLimitReached: 'S-a atins maximul de {max} intrări.',
 };
 
 registerLyraLocale('ro', strings);

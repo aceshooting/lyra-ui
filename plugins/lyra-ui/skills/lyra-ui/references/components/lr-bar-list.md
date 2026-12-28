@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated property** `selected` / `selected` since `unreleased`; use property `selected-key`; removal not before `41.0.0` — The value is a row key, and other collections name such a value a key.
 - **Optional peers** none
-- **Themeable via** 13 parts, 6 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 14 parts, 6 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -30,7 +30,9 @@ empty bar. A missing or non-finite value shows the localized no-data text and al
 Values are formatted with `Intl.NumberFormat` for the effective locale. A host-only `valueFormatter`
 replaces that text; one that throws or returns a non-string falls back to the locale format.
 `items` is an owned collection: each assignment is detached into a frozen snapshot of at most the
-first 10,000 entries, and entries without a string `label` are skipped. An empty list renders the
+first 10,000 entries, and entries without a string `label` are skipped. When the limit left entries
+out, the bars compare only the retained ones: a localized notice in the `limit` part says so, and a
+later change of it is announced politely. An empty list renders the
 `empty` part instead of the list.
 
 **Properties:**
@@ -84,7 +86,7 @@ or button keeps its own focus and activation. Give icon-only label content an ac
 is the caller's `secondary` text. Secondary links and the separately focusable `hint` disclosure
 are outside the row button, so using either leaves selection alone.
 
-**CSS parts:** `base`, `list` (the `<ul>`), `row`, `bar`, `label`, `value`, `empty`, `toggle`, `link`, `secondary`, `hint`, `hint-trigger`, `marker`
+**CSS parts:** `base`, `list` (the `<ul>`), `row`, `bar`, `label`, `value`, `empty`, `limit`, `toggle`, `link`, `secondary`, `hint`, `hint-trigger`, `marker`
 
 **Themeable custom properties:** `--lr-bar-list-bar-color` (fill of bars without a `variant`,
 default `var(--lr-color-brand-fill-quiet)`), `--lr-bar-list-bar-size` (bar block size, default

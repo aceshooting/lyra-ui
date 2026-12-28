@@ -35,8 +35,9 @@ string = ''` — address shown read-only in the toolbar (`dir="ltr"`, truncating
 'agent' | 'user' = 'agent'` (reflected) — who is driving; switches the take-over button's label.
 Unknown values normalize and reflect as `'agent'`.
 `pings: BrowserPing[] = []` (attribute: false, each `{ id, x, y, kind: 'click' | 'type' | 'scroll' |
-'move' }` — `x`/`y` are percent (0–100) of the frame's `object-fit: contain` content box,
-letterboxing-aware). After dropping blank ids and later duplicates, only the last 500 markers in
+'move' }` — `x`/`y` are percent (0–100) of the `frame-src` image as painted by
+`object-fit: contain`, without its letterbox margins; over slotted content they are percent of the
+whole viewport, so map them yourself when that content is letterboxed). After dropping blank ids and later duplicates, only the last 500 markers in
 the admitted snapshot render, in input order. `part="limit"` shows the localized overflow notice. Entering overflow after
 mount also announces the notice politely.
 `withoutControls: boolean = false` (attribute `without-controls`, reflected) — hides the built-in

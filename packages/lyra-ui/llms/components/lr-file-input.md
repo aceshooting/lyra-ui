@@ -61,8 +61,9 @@ The shared file-intake event detail and rejection types are available as type-on
 - `disabled: boolean = false` (reflected)
 - `files: File[] = []` — selected files; programmatic writes are event-silent and immediately
   synchronize rendering, validity, and form submission. Only genuine `File` entries among the first
-  10,000 are kept; a non-array, or one whose entries cannot be read, selects no files. A picker,
-  drop or paste selection runs `validators` once, against the files it leaves behind
+  10,000 are kept; a non-array, or one whose entries cannot be read, selects no files. A selection that
+  would hold more than 10,000 files rejects the rest with the reason `maxFiles`, unless `non-retaining`
+  is set. A picker, drop or paste selection runs `validators` once, against the files it leaves behind
 - `readonly fileCount: number` and `readonly dragging: boolean` — derived state. Assigning `files`
   updates the selected-file count. Drag events update `dragging`; an assignment to it is ignored.
 - `name: string | null = null`, `required: boolean = false`, `form`, `labels`, `validity`,
@@ -217,7 +218,7 @@ drop and manual file-picker selection; immutable `File` objects retain identity)
 cast. `LyraFileInputRejectedFile = { readonly file: File; readonly reason:
 'type' | 'count' | 'size' | 'directory' | 'read' | 'limit' | 'maxFiles' | 'maxTotalSize' }`: `'type'`
 from `accept`/`allowedMimeTypes`/`forbiddenMimeTypes`, `'count'` when a single-file input
-(`multiple` unset) receives more than one file (in which case _all_ files are rejected, none
+(neither `multiple` nor `directory`) receives more than one file (in which case _all_ files are rejected, none
 accepted), `'size'` from `maxFileSize`, `'maxFiles'`/`'maxTotalSize'` from the two aggregate limits,
 `'directory'` for a dropped folder in single-file mode, `'read'` when a file/directory reader fails,
 or `'limit'` when folder traversal exceeds its bounded entry budget. Read/limit failures reject the

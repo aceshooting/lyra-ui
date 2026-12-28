@@ -96,8 +96,10 @@ forms) selected with the numeric count.
 `rejected` arrays and frozen rejected-file records, plus `remainingFiles`/`remainingTotalSize`
 reporting the allowance still left under `maxFiles`/`maxTotalSize` after this drop (`null` while
 that limit is unset), fired on drop; immutable `File` objects retain identity) — typed as
-`LyraDropZoneFilesEvent`, so `event.target`/`event.currentTarget` are `LyraDropZone` without a
-cast. `LyraDropZoneRejectedFile = { readonly file: File; readonly reason: 'type' | 'count' | 'size'
+`LyraDropZoneFilesEvent`: in a listener on the zone, `event.currentTarget` is `LyraDropZone` without a
+cast, but it is `null` after an `await`. `event.target` can be a file control inside the zone, whose own
+`lr-files` bubbles to the same listener; compare `event.target === event.currentTarget` for drops of
+the zone itself. `LyraDropZoneRejectedFile = { readonly file: File; readonly reason: 'type' | 'count' | 'size'
 | 'directory' | 'read' | 'limit' | 'maxFiles' | 'maxTotalSize' }`, the same reason vocabulary as
 `lr-file-input`'s `LyraFileInputRejectedFile`.
 
@@ -172,7 +174,7 @@ layout tree, and the zone's script can load after first paint:
 
 **Known gotchas:**
 
-- Only file drags are claimed: a text or link drag (and any drag while `disabled`) is left to the
+- Only file drags are claimed: a text or link drag (and any drag while `disabled` without `block-when-disabled`) is left to the
   browser, so an `<input>` or `<textarea>` inside a large region still accepts ordinary drops. The
   zone accepts no non-file payloads.
 - In `for`/`target` mode the overlay is a fixed box stacked by `--lr-drop-zone-overlay-z-index`

@@ -93,7 +93,7 @@ cancelable `beforeinput` first; `link` without `href` opens the inline link edit
 `isFormatActive(action)`, `canApplyFormat(action, options?)`, `insertContent(content, { as?: 'text' | 'html' })`,
 `getText()`, `undo()`, `redo()`, `select()`, `selectionRect()`, `textBeforeCaret(max)`, `textAfterCaret(max)`, `caretRect()`,
 `replaceBeforeCaret(length, text, lengthAfter?)`, `focus()`, `blur()`, `click()`, plus `checkValidity()`,
-`reportValidity()`, `setCustomValidity()`, `resetValidity()` and `getForm()`. `editorReady` resolves `true` once editable, or `false`
+`reportValidity()`, `setCustomValidity()`, `resetValidity()` and `getForm()`. `editorReady` resolves `true` once the engine runs (also while `readonly` or `disabled`: check those yourself), or `false`
 when it failed closed or the editor was disconnected first (reconnecting starts a new promise).
 
 **Events:** `input` and `change` (native-style; `change` on blur after an edit) with the

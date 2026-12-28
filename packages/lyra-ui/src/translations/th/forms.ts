@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'นำรายการออกแล้ว',
   keyValueInputEntryRemovedNamed: 'นำ {key} ออกแล้ว',
-  keyValueInputLimitReached: 'ถึงจำนวนรายการสูงสุด {max} รายการแล้ว',
   transferListLabel: 'รายการโอนย้าย',
   transferListAvailable: 'พร้อมใช้งาน',
   transferListSelected: 'ที่เลือก',

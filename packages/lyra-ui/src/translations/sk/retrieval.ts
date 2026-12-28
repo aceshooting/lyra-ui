@@ -273,12 +273,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Zobrazené prepojenia: {shown} z {total}.',
   graphExplorerSearchLimit: 'Zobrazené zhody: {shown} z {total}.',
   retrievalResultsSelectRowOrdinal: 'Vybrať výsledok {index} z {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    few: 'Môžete vybrať najviac {count} výsledky.',
-    many: 'Môžete vybrať najviac {count} výsledku.',
-    one: 'Môžete vybrať najviac {count} výsledok.',
-    other: 'Môžete vybrať najviac {count} výsledkov.',
-  },
   chunkInspectorOpenOrdinal: 'Výsledok {index} z {total}',
   ragAnswerEmpty: 'Zatiaľ žiadna odpoveď',
   retrievalTraceEmpty: 'Žiadne fázy vyhľadávania',

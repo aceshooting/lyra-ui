@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Pumili ng hindi hihigit sa {count} opsyon.',
   agentQuestionFormLoadFailed: 'Hindi ma-load ang component na ito.',
   noData: 'Walang datos',
   legendTypeShown: 'Ipinapakita ang {label}',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{visible} na nakikitang node mula sa kabuuang {total}.',
   },
   stepperStateCompleted: 'Nakumpleto',
+  retrievalResultsSelectionLimit: {
+    one: 'Maaari kang pumili ng hanggang {count} resulta.',
+    other: 'Maaari kang pumili ng hanggang {count} resulta.',
+  },
   sourceSearchUnavailable: 'Hindi available ang paghahanap para sa pinagmumulan ng datos na ito.',
   sourceSelectionLoading: 'Nilo-load ang mga napiling item…',
   sourceSelectionFailed: 'Hindi ma-load ang mga napiling item.',
   chartInputLimit: 'May ilang datos ng tsart na hindi isinama dahil naabot ang limitasyon sa input. Magbigay ng mas maliit o paunang pinagsama-samang dataset upang katawanin ang mga halagang hindi isinama.',
+  radialBarSegment: '{label}: {value} sa {max}',
   catalogPickerInputLimit: 'May ilang tala sa katalogo na hindi isinama dahil naabot ang limitasyon sa input.',
   tagFacetLimit: {
     one: '+{count} pang tag',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Sapiro',
   styleAccentHematite: 'Hematita',
   logViewerFieldsTruncated: 'Nilaktawan ang mga karagdagang naka-nest na field.',
+  keyValueInputLimitReached: 'Naabot na ang maximum na {max} entry.',
 };
 
 registerLyraLocale('tl', strings);

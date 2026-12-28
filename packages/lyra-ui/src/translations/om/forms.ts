@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Galmeen haqameera.',
   keyValueInputEntryRemovedNamed: '{key} haqameera.',
-  keyValueInputLimitReached: 'Daangaan ol-aanaan galmeewwan {max} gaʼameera.',
   transferListLabel: 'Tarree dabarsaa',
   transferListAvailable: 'Argamu',
   transferListSelected: 'Filatame',

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'সর্বাধিক {value} মান লিখুন।',
   toolParamFormat: 'একটি বৈধ {format} মান লিখুন।',
   toolParamMinItems: 'কমপক্ষে {count}টি বিকল্প নির্বাচন করুন।',
-  toolParamMaxItems: 'সর্বাধিক {count}টি বিকল্প নির্বাচন করুন।',
   toolParamInvalidConstraint: 'এই ফিল্ডে একটি অবৈধ শর্ত আছে।',
   toolParamInvalidSelection: 'ডুপ্লিকেট ছাড়া শুধুমাত্র উপলব্ধ বিকল্প নির্বাচন করুন।',
   permissionRulesLabel: 'অনুমতির নিয়ম',

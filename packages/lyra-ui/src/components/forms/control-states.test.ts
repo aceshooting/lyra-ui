@@ -233,7 +233,7 @@ describe('forced colors', () => {
   });
 
   forced('lr-otp-input keeps the ring of its active cell inside and apart from the invalid edge', async () => {
-    const el = await mount<Control>(html`<lr-otp-input required label="Code" style="--lr-transition-fast: 0ms"></lr-otp-input>`);
+    const el = await mount<Control>(html`<lr-otp-input data-lr-theme-scope required label="Code" style="--lr-transition-fast: 0ms"></lr-otp-input>`);
     reportSilently(el);
     el.focus();
     await el.updateComplete;

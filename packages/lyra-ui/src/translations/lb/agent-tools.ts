@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Gitt e Wäert vun héchstens {value} an.',
   toolParamFormat: 'Gitt e gëltege {format}-Wäert an.',
   toolParamMinItems: 'Wielt mindestens {count} Optiounen aus.',
-  toolParamMaxItems: 'Wielt héchstens {count} Optiounen aus.',
   toolParamInvalidConstraint: 'Dëst Feld huet eng ongëlteg Aschränkung.',
   toolParamInvalidSelection: 'Wielt nëmmen disponibel Optiounen aus, ouni Duplikater.',
   permissionRulesLabel: 'Autorisatiounsreegelen',

@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Ewepụrụ ntinye.',
   keyValueInputEntryRemovedNamed: 'Ewepụrụ {key}.',
-  keyValueInputLimitReached: 'Eruola oke ntinye {max}.',
   transferListLabel: 'Ndepụta mbufe',
   transferListAvailable: 'Dị n’aka',
   transferListSelected: 'Ahọpụtara',

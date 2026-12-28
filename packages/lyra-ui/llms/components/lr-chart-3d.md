@@ -121,7 +121,7 @@ table page to a visible row and aims the camera at it, returning `false` for an 
 (only while the renderer is ready), `instructions`, `table-container`, `table`, `row`, `row-button`,
 `pagination`, `page-button`, `empty` and `error`.
 
-The row selection uses `--lr-chart-3d-selected-bg` and `--lr-chart-3d-selected-color`. Use `--lr-chart-3d-control-hover-bg` for hovered controls and `--lr-chart-3d-control-active-border-color` for the pressed border.
+The row selection uses `--lr-chart-3d-selected-bg` and `--lr-chart-3d-selected-color`. Use `--lr-chart-3d-control-hover-bg` for hovered controls, the selected row included, and `--lr-chart-3d-control-active-border-color` for the pressed border.
 
 **Themeable custom properties:** `--lr-chart-3d-height` (default `var(--lr-size-24rem)`, the
 viewport's block size), `--lr-chart-3d-point-size` (default `var(--lr-space-s)`) and

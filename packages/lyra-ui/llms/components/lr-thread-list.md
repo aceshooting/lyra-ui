@@ -74,7 +74,7 @@ Query/page-size changes return to page 1; collapse changes preserve the current 
 An out-of-range page receives at most one corrective last-page request.
 The built-in pager proposes a page with cancelable `lr-source-page-change-request` (`detail: { pageNumber }`,
 one-based); `preventDefault()` skips the write. Every component-owned `sourcePageNumber` write (an
-accepted pager request, the page-zero reset, the provider's last-page correction, or the jump to
+accepted pager request, the reset to page 1, the provider's last-page correction, or the jump to
 the page holding `activeConversationId`) then fires `lr-source-page-change` (`detail: { pageNumber }`), so
 a controlled `.sourcePageNumber=${state.pageNumber}` binding can follow it; host assignments never fire it, and
 one that replaces a component write before it is reported silences that report.
@@ -87,7 +87,7 @@ import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from
 ```
 
 `ThreadListSource` is `LyraPageSource<LyraChatThread, ThreadListSourceQuery>`. The provider has an
-immutable `revision` (nonempty string or finite number), `query({ revision, locale, signal, page,
+immutable `revision` (nonempty string or finite number), `query({ revision, locale, signal, pageNumber,
 pageSize, query })`, `lookup(keys, context)`, and `locate(key, query, context)`. Query returns
 `{ rows, total, groups? }`; records have `{ key, order, value }`, where `key === value.id`, `order`
 is a safe stable canonical source ordinal and `value` is a complete `LyraChatThread`. Counts are
@@ -253,8 +253,10 @@ empty mapped list) to omit the custom metadata wrapper.
 Built-in pin metadata still appears where applicable.
 `renderRowContent?: (thread: LyraChatThread) => TemplateResult` (attribute: false) — replaces the
 conversation item's label/excerpt/meta content area with custom non-interactive row content.
+`renderExcerpt`, `renderMeta` and the "Pinned" status do not render beside it, so include what the
+row needs.
 Excerpt, meta and row-content output is part of the row's accessible name, so keep it short,
-non-focusable text; a pinned row adds the localized "Pinned" status (the `pin-icon` part is a
+non-focusable text; without `renderRowContent`, a pinned row adds the localized "Pinned" status (the `pin-icon` part is a
 named image) to that name. `renderStart` output stays out of the name.
 `formatDate?: (date: Date) => string` (attribute: false) — overrides month-group date formatting;
 a formatter that throws, or returns `null`/`undefined`, falls back to the localized month label.

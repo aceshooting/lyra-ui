@@ -115,7 +115,9 @@ the localized `toggleNavigation` label when unnamed (a blank or whitespace-only 
 as unnamed). Any available assigned control opens the same Page-owned drawer, including one
 forwarded through another component's slot, while disabled (natively, or by a custom element's
 `disabled` attribute or property), `aria-disabled`, hidden, and inert controls — or ones inside a
-hidden, inert or `aria-hidden` ancestor — remain non-actions and take no hover or pressed fill. The same holds for
+hidden, inert or `aria-hidden` ancestor — remain non-actions. One that matches `:disabled` or has `disabled` or `aria-disabled="true"` also
+takes no hover or pressed fill; a custom element that is disabled only by its property must reflect it
+for that. The same holds for
 `data-toggle-nav` controls, and one inside a nested Page toggles only that nested Page. The component
 supplies the real drawer to the shared controls owner; current browsers normalize that inward
 private relationship to the public Page host. Generated whole-value state remains authoritative

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Ең көбі {count} нұсқаны таңдаңыз.',
   agentQuestionFormLoadFailed: 'Бұл құрамдасты жүктеу мүмкін болмады.',
   noData: 'Деректер жоқ',
   legendTypeShown: '{label}: көрсетілген',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'Барлығы {total} түйіннің {visible} түйіні көрінеді.',
   },
   stepperStateCompleted: 'Аяқталды',
+  retrievalResultsSelectionLimit: { one: 'Ең көбі {count} нәтижені таңдауға болады.', other: 'Ең көбі {count} нәтижені таңдауға болады.' },
   sourceSearchUnavailable: 'Бұл деректер көзі үшін іздеу қолжетімді емес.',
   sourceSelectionLoading: 'Таңдалған элементтер жүктелуде…',
   sourceSelectionFailed: 'Таңдалған элементтерді жүктеу мүмкін болмады.',
   chartInputLimit: 'Енгізу шегіне жеткендіктен, диаграмма деректерінің бір бөлігі алынып тасталды. Алынып тасталған мәндерді көрсету үшін кішірек немесе алдын ала біріктірілген деректер жиынын беріңіз.',
+  radialBarSegment: '{label}: {value} / {max}',
   catalogPickerInputLimit: 'Енгізу шегіне жеткендіктен, каталогтың кейбір жазбалары алынып тасталды.',
   tagFacetLimit: {
     one: '+{count} қосымша тег',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Сапфир',
   styleAccentHematite: 'Гематит',
   logViewerFieldsTruncated: 'Қосымша кірістірілген өрістер алынып тасталды.',
+  keyValueInputLimitReached: 'Ең көбі {max} жазба шегіне жетті.',
 };
 
 registerLyraLocale('kk', strings);

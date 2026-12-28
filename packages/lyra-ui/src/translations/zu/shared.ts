@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Khetha izinketho ezingadluli ku-{count}.',
   agentQuestionFormLoadFailed: 'Le ngxenye ayikwazanga ukulayishwa.',
   noData: 'Ayikho idatha',
   legendTypeShown: '{label} kuyaboniswa',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'Amanodi abonakalayo angu-{visible} kwamanodi angu-{total} esewonke.',
   },
   stepperStateCompleted: 'Kuqediwe',
+  retrievalResultsSelectionLimit: {
+    one: 'Umkhawulo wemiphumela ongayikhetha: {count}.',
+    other: 'Ungakhetha imiphumela engafinyelela ku-{count}.',
+  },
   sourceSearchUnavailable: 'Ukusesha akutholakali kulo mthombo wedatha.',
   sourceSelectionLoading: 'Kulayishwa izinto ezikhethiwe…',
   sourceSelectionFailed: 'Izinto ezikhethiwe azikwazanga ukulayishwa.',
   chartInputLimit: 'Enye idatha yeshadi ishiyiwe ngoba kufinyelelwe emkhawulweni wokufaka. Nikeza isethi yedatha encane noma ehlanganiswe kusengaphambili ukuze imele amanani ashiyiwe.',
+  radialBarSegment: '{label}: {value} kokungu-{max}',
   catalogPickerInputLimit: 'Okunye okufakiwe kukhathalogi kushiyiwe ngoba kufinyelelwe emkhawulweni wokufaka.',
   tagFacetLimit: {
     one: '+{count} uphawu olwengeziwe',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'I-sapphire',
   styleAccentHematite: 'I-hematite',
   logViewerFieldsTruncated: 'Izinkambu ezengeziwe ezingaphakathi zishiyiwe.',
+  keyValueInputLimitReached: 'Kufinyelelwe emkhawulweni wokufakiwe okungu-{max}.',
 };
 
 registerLyraLocale('zu', strings);

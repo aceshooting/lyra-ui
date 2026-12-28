@@ -96,7 +96,7 @@ contained inside the trigger. Only the attachment events listed above cross the 
 **CSS parts:** `error` (the notice that the capability menu could not be loaded; the next click tries
 again), `trigger` (the single-capability button, only rendered when
 `capabilities.length === 1`), `menu` (the `lr-dropdown` shell, only rendered when
-`capabilities.length > 1`), `menu-trigger` (the multi-capability button slotted into `lr-dropdown`'s
+`capabilities.length > 1`, after the first opening), `menu-trigger` (the multi-capability button slotted into `lr-dropdown`'s
 `trigger` slot, only rendered when `capabilities.length > 1`), `expand-icon` (the disclosure chevron
 inside the multi-capability trigger button, only rendered when `capabilities.length > 1`),
 `trigger-control` / `menu-trigger-control` (each trigger's own native `<button>` —
@@ -135,7 +135,10 @@ as noted under `size` above.
 
 <!-- Phones open the rear camera and report the photo as lr-files (capability "camera");
      desktop browsers keep firing lr-camera-request for a custom camera dialog. -->
-<lr-attachment-trigger camera-capture="environment"></lr-attachment-trigger>
+<lr-attachment-trigger id="camera" camera-capture="environment"></lr-attachment-trigger>
+<script type="module">
+  document.querySelector("#camera").capabilities = ["camera"];
+</script>
 ```
 
 **Known gotchas:**

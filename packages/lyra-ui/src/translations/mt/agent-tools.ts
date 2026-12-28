@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Daħħal valur ta’ mhux aktar minn {value}.',
   toolParamFormat: 'Daħħal valur validu fil-format {format}.',
   toolParamMinItems: 'Agħżel mill-inqas {count} għażliet.',
-  toolParamMaxItems: 'Agħżel mhux aktar minn {count} għażliet.',
   toolParamInvalidConstraint: 'Dan il-qasam għandu restrizzjoni invalida.',
   toolParamInvalidSelection: 'Agħżel biss għażliet disponibbli, mingħajr duplikati.',
   permissionRulesLabel: 'Regoli tal-permessi',

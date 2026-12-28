@@ -135,8 +135,8 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   when fetching, parsing, sanitizing, or rendering fails; the composed event reaches the document
   viewer unchanged. The shell also emits it when a renderer fails to load or throws.
 - Composed through from the active renderer and typed on `LyraDocumentViewerEventMap`: `lr-load`
-  (`{ pageCount }` PDF, `{ slideCount }` PPTX, `{ cellCount, language }` notebook; the email,
-  calendar and archive renderers emit it with a `null` detail),
+  (`{ pageCount }` PDF, `{ slideCount }` PPTX, `{ cellCount, language }` notebook, `{ format }` model,
+  `{ duration, kind }` audio/video, or `null` for renderers such as email, calendar and archive),
   `lr-text-select`, `lr-highlight-activate`, `lr-search-change`, `lr-page-change`/`lr-zoom-change`
   (PDF), `lr-page-viewer-state-change` (PDF/PPTX), `lr-slide-change` (PPTX), `lr-location-change`
   (EPUB), and `lr-viewer-diagnostic`.
@@ -171,7 +171,8 @@ of the nested dialog. Left at `auto` the panel keeps shrink-wrapping to content,
 dialog's own `--lr-dialog-max-width` tier.
 `--lr-document-viewer-download-link-hover-bg` defaults to `color-mix(in oklab,
 var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-hover))`, and
-`--lr-document-viewer-download-link-active-bg` uses `var(--lr-color-mix-active)` in that same mix
+`--lr-document-viewer-download-link-active-bg` mixes with `var(--lr-color-mix-active)` from the
+hover token, or from `var(--lr-color-brand)` when that is unset,
 for the native download action's hover and pressed backgrounds.
 
 **Renderer registry exports:**

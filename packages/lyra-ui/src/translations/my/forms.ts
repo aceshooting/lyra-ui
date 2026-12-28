@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'အချက်ကို ဖယ်ရှားလိုက်သည်။',
   keyValueInputEntryRemovedNamed: '{key} ကို ဖယ်ရှားလိုက်သည်။',
-  keyValueInputLimitReached: 'အများဆုံး အချက် {max} ခု ပြည့်သွားပါပြီ။',
   transferListLabel: 'ပြောင်းရွှေ့စာရင်း',
   transferListAvailable: 'ရနိုင်သောအရာများ',
   transferListSelected: 'ရွေးထားသောအရာများ',

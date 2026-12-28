@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'ودھ توں ودھ {value} دی قدر لکھو۔',
   toolParamFormat: 'درست {format} قدر لکھو۔',
   toolParamMinItems: 'گھٹ توں گھٹ {count} اختیار چنو۔',
-  toolParamMaxItems: 'ودھ توں ودھ {count} اختیار چنو۔',
   toolParamInvalidConstraint: 'ایس خانے دی پابندی غلط اے۔',
   toolParamInvalidSelection: 'دہرائے بغیر صرف دستیاب اختیار چنو۔',
   permissionRulesLabel: 'اجازت دے اصول',

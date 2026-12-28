@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Įveskite reikšmę, ne didesnę nei {value}.',
   toolParamFormat: 'Įveskite tinkamą {format} reikšmę.',
   toolParamMinItems: 'Pasirinkite parinkčių: ne mažiau kaip {count}.',
-  toolParamMaxItems: 'Pasirinkite parinkčių: ne daugiau kaip {count}.',
   toolParamInvalidConstraint: 'Šio lauko apribojimas netinkamas.',
   toolParamInvalidSelection: 'Pasirinkite tik galimas parinktis, be pasikartojimų.',
   permissionRulesLabel: 'Leidimų taisyklės',

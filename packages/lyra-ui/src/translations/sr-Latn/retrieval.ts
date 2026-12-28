@@ -269,11 +269,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Prikazano veza: {shown} od {total}.',
   graphExplorerSearchLimit: 'Prikazano podudaranja: {shown} od {total}.',
   retrievalResultsSelectRowOrdinal: 'Izaberi rezultat {index} od {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    few: 'Možete odabrati najviše {count} rezultata.',
-    one: 'Možete odabrati najviše {count} rezultat.',
-    other: 'Možete odabrati najviše {count} rezultata.',
-  },
   chunkInspectorOpenOrdinal: 'Rezultat {index} od {total}',
   ragAnswerEmpty: 'Još nema odgovora',
   retrievalTraceEmpty: 'Nema faza pronalaženja',

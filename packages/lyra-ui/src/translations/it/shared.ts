@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Seleziona al massimo {count} opzioni.',
   agentQuestionFormLoadFailed: 'Impossibile caricare questo componente.',
   noData: 'Nessun dato',
   legendTypeShown: '{label} mostrato',
@@ -223,10 +224,16 @@ const strings: LyraLocaleStrings = {
     other: '{visible} visibili su {total} nodi.',
   },
   stepperStateCompleted: 'Completato',
+  retrievalResultsSelectionLimit: {
+    one: 'Puoi selezionare al massimo {count} risultato.',
+    many: 'Puoi selezionare al massimo {count} di risultati.',
+    other: 'Puoi selezionare al massimo {count} risultati.',
+  },
   sourceSearchUnavailable: 'La ricerca non è disponibile per questa origine dati.',
   sourceSelectionLoading: 'Caricamento degli elementi selezionati…',
   sourceSelectionFailed: 'Impossibile caricare gli elementi selezionati.',
   chartInputLimit: 'Alcuni dati del grafico sono stati omessi perché è stato raggiunto un limite di input. Fornisci un insieme di dati più piccolo o aggregato in precedenza per rappresentare i valori omessi.',
+  radialBarSegment: '{label}: {value} di {max}',
   catalogPickerInputLimit: 'Alcune voci del catalogo sono state omesse perché è stato raggiunto un limite di input.',
   tagFacetLimit: {
     one: 'Altri tag: +{count}',
@@ -253,6 +260,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Zaffiro',
   styleAccentHematite: 'Ematite',
   logViewerFieldsTruncated: 'Ulteriori campi annidati sono stati omessi.',
+  keyValueInputLimitReached: 'Raggiunto il limite massimo di {max} voci.',
 };
 
 registerLyraLocale('it', strings);

@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'నమోదు తొలగించబడింది.',
   keyValueInputEntryRemovedNamed: '{key} తొలగించబడింది.',
-  keyValueInputLimitReached: 'గరిష్ఠంగా {max} నమోదుల పరిమితి చేరుకుంది.',
   transferListLabel: 'బదిలీ జాబితా',
   transferListAvailable: 'అందుబాటులో ఉన్నవి',
   transferListSelected: 'ఎంచుకున్నవి',

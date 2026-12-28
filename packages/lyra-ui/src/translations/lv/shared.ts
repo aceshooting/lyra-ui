@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Atlasiet ne vairāk kā {count} opcijas.',
   agentQuestionFormLoadFailed: 'Neizdevās ielādēt šo komponentu.',
   noData: 'Nav datu',
   legendTypeShown: '{label} redzams',
@@ -223,10 +224,16 @@ const strings: LyraLocaleStrings = {
     other: 'Redzami {visible} no {total} mezgliem.',
   },
   stepperStateCompleted: 'Pabeigts',
+  retrievalResultsSelectionLimit: {
+    one: 'Var atlasīt ne vairāk kā {count} rezultātu.',
+    other: 'Var atlasīt ne vairāk kā {count} rezultātus.',
+    zero: 'Var atlasīt ne vairāk kā {count} rezultātus.',
+  },
   sourceSearchUnavailable: 'Šim datu avotam meklēšana nav pieejama.',
   sourceSelectionLoading: 'Ielādē atlasītos vienumus…',
   sourceSelectionFailed: 'Neizdevās ielādēt atlasītos vienumus.',
   chartInputLimit: 'Daži diagrammas dati tika izlaisti, jo tika sasniegts ievades ierobežojums. Lai attēlotu izlaistās vērtības, norādiet mazāku vai iepriekš apkopotu datu kopu.',
+  radialBarSegment: '{label}: {value} no {max}',
   catalogPickerInputLimit: 'Daži kataloga ieraksti tika izlaisti, jo tika sasniegts ievades ierobežojums.',
   tagFacetLimit: {
     zero: '+{count} citi tagi',
@@ -253,6 +260,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safīrs',
   styleAccentHematite: 'Hematīts',
   logViewerFieldsTruncated: 'Papildu ligzdotie lauki tika izlaisti.',
+  keyValueInputLimitReached: 'Sasniegts maksimālais ierakstu skaits ({max}).',
 };
 
 registerLyraLocale('lv', strings);

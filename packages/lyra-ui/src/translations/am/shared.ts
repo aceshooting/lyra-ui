@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'ቢበዛ {count} አማራጮችን ይምረጡ።',
   agentQuestionFormLoadFailed: 'ይህን ክፍል መጫን አልተቻለም።',
   noData: 'ምንም ውሂብ የለም',
   legendTypeShown: '{label} ታይቷል',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'ከ{total} ኖዶች {visible} ይታያሉ።',
   },
   stepperStateCompleted: 'ተጠናቀቀ',
+  retrievalResultsSelectionLimit: { one: 'ቢበዛ {count} ውጤት መምረጥ ይችላሉ።', other: 'ቢበዛ {count} ውጤቶችን መምረጥ ይችላሉ።' },
   sourceSearchUnavailable: 'ለዚህ የውሂብ ምንጭ ፍለጋ አይገኝም።',
   sourceSelectionLoading: 'የተመረጡ ንጥሎች በመጫን ላይ…',
   sourceSelectionFailed: 'የተመረጡትን ንጥሎች መጫን አልተቻለም።',
   chartInputLimit: 'የግቤት ገደብ ስለተደረሰ አንዳንድ የገበታ ውሂብ ተወግዷል። የተወገዱትን እሴቶች ለማካተት ያነሰ ወይም አስቀድሞ የተጠቃለለ የውሂብ ስብስብ ያቅርቡ።',
+  radialBarSegment: '{label}: ከ{max} {value}',
   catalogPickerInputLimit: 'የግቤት ገደብ ስለተደረሰ አንዳንድ የካታሎግ ግቤቶች ተወግደዋል።',
   tagFacetLimit: {
     one: '+{count} ተጨማሪ መለያ',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'ሰንፔር',
   styleAccentHematite: 'ሄማታይት',
   logViewerFieldsTruncated: 'ተጨማሪ የተካተቱ መስኮች ተትተዋል።',
+  keyValueInputLimitReached: 'ከፍተኛው የ{max} ግቤቶች ገደብ ተደርሷል።',
 };
 
 registerLyraLocale('am', strings);

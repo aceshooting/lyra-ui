@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Maglagay ng halagang hindi hihigit sa {value}.',
   toolParamFormat: 'Maglagay ng wastong {format} na halaga.',
   toolParamMinItems: 'Pumili ng hindi bababa sa {count} opsyon.',
-  toolParamMaxItems: 'Pumili ng hindi hihigit sa {count} opsyon.',
   toolParamInvalidConstraint: 'May hindi wastong limitasyon ang field na ito.',
   toolParamInvalidSelection: 'Pumili lamang ng mga available na opsyon at huwag magdoble.',
   permissionRulesLabel: 'Mga tuntunin ng pahintulot',

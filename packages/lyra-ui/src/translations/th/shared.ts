@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'เลือกไม่เกิน {count} ตัวเลือก',
   agentQuestionFormLoadFailed: 'ไม่สามารถโหลดคอมโพเนนต์นี้ได้',
   noData: 'ไม่มีข้อมูล',
   legendTypeShown: 'แสดง {label} แล้ว',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: 'แสดง {visible} จาก {total} โหนด',
   },
   stepperStateCompleted: 'เสร็จสมบูรณ์',
+  retrievalResultsSelectionLimit: { other: 'คุณเลือกผลลัพธ์ได้สูงสุด {count} รายการ' },
   sourceSearchUnavailable: 'แหล่งข้อมูลนี้ไม่รองรับการค้นหา',
   sourceSelectionLoading: 'กำลังโหลดรายการที่เลือก…',
   sourceSelectionFailed: 'ไม่สามารถโหลดรายการที่เลือกได้',
   chartInputLimit: 'ละข้อมูลแผนภูมิบางส่วนไว้เนื่องจากถึงขีดจำกัดข้อมูลนำเข้า โปรดใช้ชุดข้อมูลที่เล็กลงหรือสรุปรวมไว้ล่วงหน้าเพื่อแสดงค่าที่ถูกละไว้',
+  radialBarSegment: '{label}: {value} จาก {max}',
   catalogPickerInputLimit: 'ละรายการในแค็ตตาล็อกบางส่วนไว้เนื่องจากถึงขีดจำกัดข้อมูลนำเข้า',
   tagFacetLimit: {
     other: '+{count} แท็กเพิ่มเติม',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'ไพลิน',
   styleAccentHematite: 'เฮมาไทต์',
   logViewerFieldsTruncated: 'ละเว้นฟิลด์ซ้อนเพิ่มเติมบางส่วน',
+  keyValueInputLimitReached: 'ถึงจำนวนรายการสูงสุด {max} รายการแล้ว',
 };
 
 registerLyraLocale('th', strings);

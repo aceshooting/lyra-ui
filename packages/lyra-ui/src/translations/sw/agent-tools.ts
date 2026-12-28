@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Weka thamani isiyozidi {value}.',
   toolParamFormat: 'Weka thamani halali ya {format}.',
   toolParamMinItems: 'Chagua angalau chaguo {count}.',
-  toolParamMaxItems: 'Chagua chaguo zisizozidi {count}.',
   toolParamInvalidConstraint: 'Sehemu hii ina kizuizi kisicho halali.',
   toolParamInvalidSelection: 'Chagua chaguo zinazopatikana pekee bila kurudia.',
   permissionRulesLabel: 'Sheria za ruhusa',

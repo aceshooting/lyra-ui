@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Cuir isteach luach nach mó ná {value}.',
   toolParamFormat: 'Cuir isteach luach bailí den fhormáid {format}.',
   toolParamMinItems: 'Roghnaigh {count} rogha ar a laghad.',
-  toolParamMaxItems: 'Roghnaigh {count} rogha ar a mhéad.',
   toolParamInvalidConstraint: 'Tá srian neamhbhailí ar an réimse seo.',
   toolParamInvalidSelection: 'Ná roghnaigh ach roghanna atá ar fáil, gan dúbláil.',
   permissionRulesLabel: 'Rialacha ceada',

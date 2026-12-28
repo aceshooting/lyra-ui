@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Masukkan nilai paling banyak {value}.',
   toolParamFormat: 'Masukkan nilai {format} yang sah.',
   toolParamMinItems: 'Pilih sekurang-kurangnya {count} pilihan.',
-  toolParamMaxItems: 'Pilih paling banyak {count} pilihan.',
   toolParamInvalidConstraint: 'Medan ini mempunyai kekangan yang tidak sah.',
   toolParamInvalidSelection: 'Pilih pilihan yang tersedia sahaja, tanpa pendua.',
   permissionRulesLabel: 'Peraturan kebenaran',

@@ -42,7 +42,8 @@ move by 10 in the same physical direction as Up/Down (in vertical orientation Pa
 the top). Only a primary left-button pointer may begin a drag; releasing it anywhere in the window
 ends the drag, even where the range could not capture the pointer.
 
-**Methods:** `focus(options?)`, `blur()`, and `click()` forward to the internal range handle.
+**Methods:** `focus(options?)`, `blur()`, and `click()` forward to the internal range handle. A `focus()` or
+`click()` before the first render is applied once it renders.
 
 **Slots:** `before`, `after`, and `handle` (decorative content inside the visible drag handle). The
 flattened `handle` subtree is always inert and hidden from assistive technology, so even an

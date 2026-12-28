@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Introduceți o valoare de cel mult {value}.',
   toolParamFormat: 'Introduceți o valoare {format} validă.',
   toolParamMinItems: 'Selectați cel puțin {count} opțiuni.',
-  toolParamMaxItems: 'Selectați cel mult {count} opțiuni.',
   toolParamInvalidConstraint: 'Acest câmp are o limită invalidă.',
   toolParamInvalidSelection: 'Selectați doar opțiuni disponibile, fără duplicate.',
   permissionRulesLabel: 'Reguli de permisiune',

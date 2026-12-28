@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'ਵੱਧ ਤੋਂ ਵੱਧ {count} ਵਿਕਲਪ ਚੁਣੋ।',
   agentQuestionFormLoadFailed: 'ਇਹ ਕੰਪੋਨੈਂਟ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ।',
   noData: 'ਕੋਈ ਡਾਟਾ ਨਹੀਂ',
   legendTypeShown: '{label} ਦਿਖਾਇਆ ਗਿਆ',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'ਕੁੱਲ {total} ਨੋਡਾਂ ਵਿੱਚੋਂ {visible} ਦਿਖਾਈ ਦੇ ਰਹੇ ਹਨ।',
   },
   stepperStateCompleted: 'ਪੂਰਾ ਹੋਇਆ',
+  retrievalResultsSelectionLimit: {
+    one: 'ਤੁਸੀਂ ਵੱਧ ਤੋਂ ਵੱਧ {count} ਨਤੀਜਾ ਚੁਣ ਸਕਦੇ ਹੋ।',
+    other: 'ਤੁਸੀਂ ਵੱਧ ਤੋਂ ਵੱਧ {count} ਨਤੀਜੇ ਚੁਣ ਸਕਦੇ ਹੋ।',
+  },
   sourceSearchUnavailable: 'ਇਸ ਡਾਟਾ ਸਰੋਤ ਲਈ ਖੋਜ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।',
   sourceSelectionLoading: 'ਚੁਣੀਆਂ ਆਈਟਮਾਂ ਲੋਡ ਹੋ ਰਹੀਆਂ ਹਨ…',
   sourceSelectionFailed: 'ਚੁਣੀਆਂ ਆਈਟਮਾਂ ਲੋਡ ਨਹੀਂ ਕੀਤੀਆਂ ਜਾ ਸਕੀਆਂ।',
   chartInputLimit: 'ਇਨਪੁੱਟ ਸੀਮਾ ਪੂਰੀ ਹੋਣ ਕਾਰਨ ਚਾਰਟ ਦਾ ਕੁਝ ਡਾਟਾ ਛੱਡ ਦਿੱਤਾ ਗਿਆ ਹੈ। ਛੱਡੇ ਗਏ ਮੁੱਲਾਂ ਨੂੰ ਦਰਸਾਉਣ ਲਈ ਛੋਟਾ ਜਾਂ ਪਹਿਲਾਂ ਤੋਂ ਜੋੜ ਕੇ ਸੰਖੇਪ ਕੀਤਾ ਡਾਟਾਸੈੱਟ ਦਿਓ।',
+  radialBarSegment: '{label}: {max} ਵਿੱਚੋਂ {value}',
   catalogPickerInputLimit: 'ਇਨਪੁੱਟ ਸੀਮਾ ਪੂਰੀ ਹੋਣ ਕਾਰਨ ਕੈਟਾਲਾਗ ਦੀਆਂ ਕੁਝ ਐਂਟਰੀਆਂ ਛੱਡ ਦਿੱਤੀਆਂ ਗਈਆਂ ਹਨ।',
   tagFacetLimit: {
     one: '+{count} ਹੋਰ ਟੈਗ',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'ਨੀਲਮ',
   styleAccentHematite: 'ਹੈਮੇਟਾਈਟ',
   logViewerFieldsTruncated: 'ਵਾਧੂ ਅੰਦਰੂਨੀ ਖੇਤਰ ਛੱਡ ਦਿੱਤੇ ਗਏ।',
+  keyValueInputLimitReached: 'ਵੱਧ ਤੋਂ ਵੱਧ {max} ਐਂਟਰੀਆਂ ਪੂਰੀਆਂ ਹੋ ਗਈਆਂ।',
 };
 
 registerLyraLocale('pa', strings);

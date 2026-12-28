@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Entrée ewechgeholl.',
   keyValueInputEntryRemovedNamed: '{key} ewechgeholl.',
-  keyValueInputLimitReached: 'Maximum vun {max} Entréeën erreecht.',
   transferListLabel: 'Transferlëscht',
   transferListAvailable: 'Disponibel',
   transferListSelected: 'Ausgewielt',

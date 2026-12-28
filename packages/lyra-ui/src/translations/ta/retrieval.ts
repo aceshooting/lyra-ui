@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} இணைப்புகளில் {shown} காட்டப்படுகின்றன.',
   graphExplorerSearchLimit: '{total} பொருத்தங்களில் {shown} காட்டப்படுகின்றன.',
   retrievalResultsSelectRowOrdinal: '{total}-இல் {index}-வது முடிவைத் தேர்ந்தெடு, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'அதிகபட்சம் {count} முடிவைத் தேர்ந்தெடுக்கலாம்.',
-    other: 'அதிகபட்சம் {count} முடிவுகளைத் தேர்ந்தெடுக்கலாம்.',
-  },
   chunkInspectorOpenOrdinal: 'முடிவு {index} / {total}',
   ragAnswerEmpty: 'இன்னும் பதில் இல்லை',
   retrievalTraceEmpty: 'மீட்டெடுப்பு நிலைகள் இல்லை',

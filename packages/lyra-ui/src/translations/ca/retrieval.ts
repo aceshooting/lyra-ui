@@ -269,11 +269,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Es mostren {shown} de {total} enllaços.',
   graphExplorerSearchLimit: 'Es mostren {shown} de {total} coincidències.',
   retrievalResultsSelectRowOrdinal: 'Selecciona el resultat {index} de {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    many: 'Podeu seleccionar com a màxim {count} de resultats.',
-    one: 'Podeu seleccionar com a màxim {count} resultat.',
-    other: 'Podeu seleccionar com a màxim {count} resultats.',
-  },
   chunkInspectorOpenOrdinal: 'Resultat {index} de {total}',
   ragAnswerEmpty: 'Encara no hi ha cap resposta',
   retrievalTraceEmpty: 'No hi ha etapes de recuperació',

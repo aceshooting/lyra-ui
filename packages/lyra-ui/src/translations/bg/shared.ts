@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Изберете най-много {count} опции.',
   agentQuestionFormLoadFailed: 'Този компонент не можа да бъде зареден.',
   noData: 'Няма данни',
   legendTypeShown: '{label} е показано',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{visible} видими от {total} възела.',
   },
   stepperStateCompleted: 'Завършено',
+  retrievalResultsSelectionLimit: {
+    one: 'Можете да изберете най-много {count} резултат.',
+    other: 'Можете да изберете най-много {count} резултата.',
+  },
   sourceSearchUnavailable: 'Търсенето не е налично за този източник на данни.',
   sourceSelectionLoading: 'Зареждат се избраните елементи…',
   sourceSelectionFailed: 'Избраните елементи не можаха да се заредят.',
   chartInputLimit: 'Част от данните на диаграмата са пропуснати, защото е достигнато ограничение за входните данни. Предоставете по-малък или предварително агрегиран набор от данни, за да представите пропуснатите стойности.',
+  radialBarSegment: '{label}: {value} от {max}',
   catalogPickerInputLimit: 'Някои записи от каталога са пропуснати, защото е достигнато ограничение за входните данни.',
   tagFacetLimit: {
     one: 'Още {count} етикет',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Сапфир',
   styleAccentHematite: 'Хематит',
   logViewerFieldsTruncated: 'Допълнителни вложени полета са пропуснати.',
+  keyValueInputLimitReached: 'Достигнат е максимумът от {max} записа.',
 };
 
 registerLyraLocale('bg', strings);

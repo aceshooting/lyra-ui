@@ -201,9 +201,9 @@ decorative `<lr-skeleton shape="rect" height="4rem">` while `loadToolRenderer()`
 The nested skeleton has announcements disabled; the stable `base` busy state and an ordinary,
 visually hidden localized Loading label expose the in-progress state without creating a shadow-root
 live region. The resolved
-`load()` promise is cached keyed by _definition object identity_ (a `WeakMap`, not by tool-name
+`load()` promise is cached keyed by the identity of the `load` function (a `WeakMap`, not by tool-name
 string) — two different registries that happen to reuse the same tool-name string get independently
-cached loads, and any given lazy definition's `load()` runs at most once no matter how many times
+cached loads, definitions that share one `load` function share its load, and that function runs at most once no matter how many times
 it's dispatched to, across every `<lr-tool-result-view>` instance that resolves to it. A **rejected**
 `load()` is _not_ cached — nor is a load that resolves to an invalid/another-lazy definition. The
 definition stays registered, so a later resolution attempt (e.g. after a transient network failure)
@@ -213,8 +213,10 @@ gets a fresh `load()` call rather than being stuck replaying one failed promise 
 import { registerToolRenderer } from "@aceshooting/lyra-ui/components/agent-tools/tool-result-view/registry.js";
 
 registerToolRenderer("get_weather", {
-  render: (result, args) =>
-    html`<weather-card .data=${result} .city=${args?.city}></weather-card>`,
+  render: (result, args) => {
+    const city = typeof args === "object" && args !== null && "city" in args ? args.city : undefined;
+    return html`<weather-card .data=${result} .city=${city}></weather-card>`;
+  },
 });
 
 // Lazily loaded, shape-based fallback for every *_search tool:

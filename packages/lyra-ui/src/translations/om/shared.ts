@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Filannoo {count} caalu hin filatin.',
   agentQuestionFormLoadFailed: 'Qaama kana fe’uun hin danda’amne.',
   noData: 'Odeeffannoon hin jiru',
   legendTypeShown: '{label} agarsiifame',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'Noodota {total} keessaa {visible} mulʼatu.',
   },
   stepperStateCompleted: 'Xumurameera',
+  retrievalResultsSelectionLimit: {
+    one: 'Bu\'aa {count} caalaa filachuu hin dandeessan.',
+    other: 'Bu\'aa {count} caalaa filachuu hin dandeessan.',
+  },
   sourceSearchUnavailable: 'Madda daataa kanaaf barbaaduun hin danda\'amu.',
   sourceSelectionLoading: 'Wantoonni filataman feʼamaa jiru…',
   sourceSelectionFailed: 'Wantoota filataman feʼuun hin dandaʼamne.',
   chartInputLimit: 'Daangaan galtee waan gaʼameef daataan chaartii tokko tokko hafee jira. Gatiiwwan hafan bakka buusuuf tuuta daataa xiqqaa ykn dursee walitti qabame kenni.',
+  radialBarSegment: '{label}: {value} / {max}',
   catalogPickerInputLimit: 'Daangaan galtee waan gaʼameef galmeewwan kaataalogii tokko tokko hafaniiru.',
   tagFacetLimit: {
     one: '+{count} mallattoolee dabalataa',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Saafayarii',
   styleAccentHematite: 'Heemaatayitii',
   logViewerFieldsTruncated: 'Dirreewwan keessaa dabalataa hambifamaniiru.',
+  keyValueInputLimitReached: 'Daangaan ol-aanaan galmeewwan {max} gaʼameera.',
 };
 
 registerLyraLocale('om', strings);

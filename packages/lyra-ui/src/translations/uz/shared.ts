@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Koʻpi bilan {count} ta variantni tanlang.',
   agentQuestionFormLoadFailed: 'Bu komponentni yuklab boʻlmadi.',
   noData: 'Maʼlumot yoʻq',
   legendTypeShown: '{label} koʻrsatildi',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'Jami {total} ta tugundan {visible} tasi koʻrinadi.',
   },
   stepperStateCompleted: 'Bajarildi',
+  retrievalResultsSelectionLimit: {
+    one: 'Eng koʻpi bilan {count} ta natijani tanlashingiz mumkin.',
+    other: 'Eng koʻpi bilan {count} ta natijani tanlashingiz mumkin.',
+  },
   sourceSearchUnavailable: 'Bu maʼlumot manbasi uchun qidiruv mavjud emas.',
   sourceSelectionLoading: 'Tanlangan elementlar yuklanmoqda…',
   sourceSelectionFailed: 'Tanlangan elementlarni yuklab boʻlmadi.',
   chartInputLimit: 'Kiritish chegarasiga yetilgani uchun ayrim diagramma maʼlumotlari tashlab ketildi. Tashlab ketilgan qiymatlarni ifodalash uchun kichikroq yoki oldindan umumlashtirilgan maʼlumotlar toʻplamini taqdim eting.',
+  radialBarSegment: '{label}: {value} / {max}',
   catalogPickerInputLimit: 'Kiritish chegarasiga yetilgani uchun ayrim katalog yozuvlari tashlab ketildi.',
   tagFacetLimit: {
     one: '+{count} ta qoʻshimcha teg',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Sapfir',
   styleAccentHematite: 'Gematit',
   logViewerFieldsTruncated: 'Qoʻshimcha ichki maydonlar tushirib qoldirildi.',
+  keyValueInputLimitReached: 'Eng koʻpi {max} ta yozuvga yetildi.',
 };
 
 registerLyraLocale('uz', strings);

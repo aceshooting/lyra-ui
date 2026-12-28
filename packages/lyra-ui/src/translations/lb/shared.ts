@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Wielt héchstens {count} Optiounen aus.',
   agentQuestionFormLoadFailed: 'Dës Komponent konnt net geluede ginn.',
   noData: 'Keng Donnéeën',
   legendTypeShown: '{label} ugewisen',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{visible} vun {total} Kniet ze gesinn.',
   },
   stepperStateCompleted: 'Ofgeschloss',
+  retrievalResultsSelectionLimit: {
+    one: 'Dir kënnt héchstens {count} Resultat auswielen.',
+    other: 'Dir kënnt héchstens {count} Resultater auswielen.',
+  },
   sourceSearchUnavailable: 'D’Sich ass fir dës Datequell net disponibel.',
   sourceSelectionLoading: 'Ausgewielt Elementer gi gelueden…',
   sourceSelectionFailed: 'Déi ausgewielt Elementer konnten net geluede ginn.',
   chartInputLimit: 'E puer Diagrammdonnéeë goufen ewechgelooss, well eng Agabelimitt erreecht gouf. Gitt e méi klengen oder schonn aggregéierten Dateset un, fir déi ewechgeloosse Wäerter duerzestellen.',
+  radialBarSegment: '{label}: {value} vun {max}',
   catalogPickerInputLimit: 'E puer Katalogentréeë goufen ewechgelooss, well eng Agabelimitt erreecht gouf.',
   tagFacetLimit: {
     one: '+{count} weideren Tag',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Saphir',
   styleAccentHematite: 'Hämatit',
   logViewerFieldsTruncated: 'Weider verschachtelt Felder goufen ewechgelooss.',
+  keyValueInputLimitReached: 'Maximum vun {max} Entréeën erreecht.',
 };
 
 registerLyraLocale('lb', strings);

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Faka inani elingadluli ku-{value}.',
   toolParamFormat: 'Faka inani elivumelekile le-{format}.',
   toolParamMinItems: 'Khetha okungenani izinketho ezingu-{count}.',
-  toolParamMaxItems: 'Khetha izinketho ezingadluli ku-{count}.',
   toolParamInvalidConstraint: 'Le nkambu inomkhawulo ongavumelekile.',
   toolParamInvalidSelection: 'Khetha izinketho ezitholakalayo kuphela, ungaziphindi.',
   permissionRulesLabel: 'Imithetho yezimvume',

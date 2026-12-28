@@ -269,11 +269,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'מוצגים {shown} מתוך {total} קישורים.',
   graphExplorerSearchLimit: 'מוצגות {shown} מתוך {total} התאמות.',
   retrievalResultsSelectRowOrdinal: 'בחר תוצאה {index} מתוך {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'ניתן לבחור לכל היותר {count} תוצאה.',
-    two: 'ניתן לבחור לכל היותר שתי תוצאות ({count}).',
-    other: 'ניתן לבחור לכל היותר {count} תוצאות.',
-  },
   chunkInspectorOpenOrdinal: 'תוצאה {index} מתוך {total}',
   ragAnswerEmpty: 'עדיין אין תשובה',
   retrievalTraceEmpty: 'אין שלבי אחזור',

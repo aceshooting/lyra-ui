@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Agħżel mhux aktar minn {count} għażliet.',
   agentQuestionFormLoadFailed: 'Dan il-komponent ma setax jitgħabba.',
   noData: 'M’hemmx data',
   legendTypeShown: '{label} muri',
@@ -241,10 +242,18 @@ const strings: LyraLocaleStrings = {
     other: '{visible} viżibbli minn {total} nodu.',
   },
   stepperStateCompleted: 'Komplut',
+  retrievalResultsSelectionLimit: {
+    few: 'Tista’ tagħżel massimu ta’ {count} riżultati.',
+    many: 'Tista’ tagħżel massimu ta’ {count} riżultat.',
+    one: 'Tista’ tagħżel massimu ta’ {count} riżultat.',
+    other: 'Tista’ tagħżel massimu ta’ {count} riżultat.',
+    two: 'Tista’ tagħżel massimu ta’ {count} riżultati.',
+  },
   sourceSearchUnavailable: 'It-tfittxija mhix disponibbli għal dan is-sors tad-data.',
   sourceSelectionLoading: 'Qed jitgħabbew l-elementi magħżula…',
   sourceSelectionFailed: 'L-elementi magħżula ma setgħux jitgħabbew.',
   chartInputLimit: 'Parti mid-data taċ-ċart tħalliet barra għax intlaħaq limitu tal-input. Ipprovdi sett ta’ data iżgħar jew aggregat minn qabel biex tirrappreżenta l-valuri li tħallew barra.',
+  radialBarSegment: '{label}: {value} minn {max}',
   catalogPickerInputLimit: 'Xi entrati tal-katalgu tħallew barra għax intlaħaq limitu tal-input.',
   tagFacetLimit: {
     one: '+{count} tikketta oħra',
@@ -273,6 +282,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Żaffir',
   styleAccentHematite: 'Ematite',
   logViewerFieldsTruncated: 'Oqsma mdaħħla addizzjonali tħallew barra.',
+  keyValueInputLimitReached: 'Intlaħaq il-massimu ta’ {max} entrati.',
 };
 
 registerLyraLocale('mt', strings);

@@ -77,8 +77,8 @@ import { styles } from './key-value-input.styles.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_keyValueInputAdd, LYRA_DEFAULT_keyValueInputDuplicateKey, LYRA_DEFAULT_keyValueInputEnableKey, LYRA_DEFAULT_keyValueInputEnableRow, LYRA_DEFAULT_keyValueInputEntriesPasted, LYRA_DEFAULT_keyValueInputEntryRemoved, LYRA_DEFAULT_keyValueInputEntryRemovedNamed, LYRA_DEFAULT_keyValueInputHideValue, LYRA_DEFAULT_keyValueInputHideValueForKey, LYRA_DEFAULT_keyValueInputKeyLabel, LYRA_DEFAULT_keyValueInputKeyPlaceholder, LYRA_DEFAULT_keyValueInputLabel, LYRA_DEFAULT_keyValueInputLimitReached, LYRA_DEFAULT_keyValueInputMoveDownKey, LYRA_DEFAULT_keyValueInputMoveUpKey, LYRA_DEFAULT_keyValueInputShowValue, LYRA_DEFAULT_keyValueInputShowValueForKey, LYRA_DEFAULT_keyValueInputTooMany, LYRA_DEFAULT_keyValueInputValueForKey, LYRA_DEFAULT_keyValueInputValueLabel, LYRA_DEFAULT_keyValueInputValuePlaceholder } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_moveDown, LYRA_DEFAULT_moveUp, LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_reorderItemMoved, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_keyValueInputAdd, LYRA_DEFAULT_keyValueInputDuplicateKey, LYRA_DEFAULT_keyValueInputEnableKey, LYRA_DEFAULT_keyValueInputEnableRow, LYRA_DEFAULT_keyValueInputEntriesPasted, LYRA_DEFAULT_keyValueInputEntryRemoved, LYRA_DEFAULT_keyValueInputEntryRemovedNamed, LYRA_DEFAULT_keyValueInputHideValue, LYRA_DEFAULT_keyValueInputHideValueForKey, LYRA_DEFAULT_keyValueInputKeyLabel, LYRA_DEFAULT_keyValueInputKeyPlaceholder, LYRA_DEFAULT_keyValueInputLabel, LYRA_DEFAULT_keyValueInputMoveDownKey, LYRA_DEFAULT_keyValueInputMoveUpKey, LYRA_DEFAULT_keyValueInputShowValue, LYRA_DEFAULT_keyValueInputShowValueForKey, LYRA_DEFAULT_keyValueInputTooMany, LYRA_DEFAULT_keyValueInputValueForKey, LYRA_DEFAULT_keyValueInputValueLabel, LYRA_DEFAULT_keyValueInputValuePlaceholder } from '../../../internal/default-strings/forms.generated.js';
+import { LYRA_DEFAULT_envListLimit, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_inputPatternMismatch, LYRA_DEFAULT_keyValueInputLimitReached, LYRA_DEFAULT_moveDown, LYRA_DEFAULT_moveUp, LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_reorderItemMoved, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -246,6 +246,7 @@ export class LyraKeyValueInput extends FormAssociated(LyraKeyValueInputBase) {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    envListLimit: LYRA_DEFAULT_envListLimit,
     fieldRequired: LYRA_DEFAULT_fieldRequired,
     inputPatternMismatch: LYRA_DEFAULT_inputPatternMismatch,
     keyValueInputAdd: LYRA_DEFAULT_keyValueInputAdd,

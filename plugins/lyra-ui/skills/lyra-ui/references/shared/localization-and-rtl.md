@@ -293,8 +293,8 @@ registered — including `'en'` itself, unless it was explicitly passed to `regi
 returns an empty snapshot. The `@aceshooting/lyra-translations` catalogs omit a message equal to
 the English default wherever the locale's lookup falls straight back to English (a locale with no
 parent that shares its base language with no other shipped catalog), so those keys are absent from
-the snapshot while resolving to the same English text. A `resolveLyraString()` call reaches that
-text only through its `defaults` argument, and an application-registered `en` catalog answers it.
+the snapshot while resolving to the same English text, which `resolveLyraString()` takes from the
+built-in catalog. To pass defaults of your own, use `resolveLyraScopedString()`.
 
 In development (Lit's own dev-mode signal; silent in production), resolving a message for a
 resolved locale other than English that has no override, no fallback, and no registered catalog
@@ -313,7 +313,7 @@ Eighty-one catalogs ship in the companion package `@aceshooting/lyra-translation
 The public `@aceshooting/lyra-ui/locales.json` manifest lists their canonical identities, authored
 source spellings, import paths, and structural coverage. It also distinguishes translation
 coverage from linguistic review tier. Each entry also carries a fixed `nativeName` (endonym), an
-`englishName` and the tag's likely `defaultRegion` (an ISO 3166 region usable for a flag), generated from the
+`englishName` and the tag's likely `defaultRegion` (an ISO 3166 code usable for a flag when it has two letters; `es-419` has the area code `419`), generated from the
 pinned ICU so an application need not keep its own copy; `<lr-locale-picker>` falls back to the same endonyms when
 the running browser has no display name for a tag. Pseudo-locales carry no names. The catalogs are **side-effect-only modules**: import one
 bare, read nothing from it, and it calls `registerLyraLocale()` for you.
@@ -446,9 +446,8 @@ key's name; the plural key is not read.
 ### Generated views and embedded apps
 
 `@aceshooting/lyra-gen` uses the same locale registry and inherited `lang`/`locale` as Lyra UI.
-The seven `genView*` renderer messages and the `genExport*` data-export column labels ship in each
-locale's `conversation` slice, including empty, invalid, loading, load-failure, field-value,
-unavailable-action and confirmation messages.
+The `genView*` messages (renderer states, confirmations and the panel-editing controls) and the
+`genExport*` data-export column labels ship in each locale's `conversation` slice.
 Import the full matching `@aceshooting/lyra-translations/<locale>.js` catalog, or the
 `<locale>/conversation.js` slice plus the families and `shared.js` used by generated child controls.
 The translations package matches the **Lyra UI** version; Gen is versioned independently.

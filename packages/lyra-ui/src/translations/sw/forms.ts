@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Ingizo limeondolewa.',
   keyValueInputEntryRemovedNamed: '{key} imeondolewa.',
-  keyValueInputLimitReached: 'Kikomo cha juu cha maingizo {max} kimefikiwa.',
   transferListLabel: 'Orodha ya uhamishaji',
   transferListAvailable: 'Zinazopatikana',
   transferListSelected: 'Zilizochaguliwa',

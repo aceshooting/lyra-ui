@@ -49,7 +49,7 @@ scroll locking.
   detent). Programmatic `hide()` always works.
 - `dismissible: boolean = true` (attribute `dismissible`) — deprecated inverse of
   `without-dismiss`.
-- `label: string = ''` (attribute `label`) — visible header title when the `label` slot is empty.
+- `label: string = ''` (attribute `label`, reflected) — visible header title when the `label` slot is empty.
 - `withoutHeader: boolean = false` (attribute `without-header`, reflected) — suppresses the header
   row completely.
 - `withoutHandle: boolean = false` (attribute `without-handle`, reflected) — hides the draggable,

@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Hidhamtoota {total} keessaa {shown} agarsiisaa jira.',
   graphExplorerSearchLimit: 'Walsimsiisa {total} keessaa {shown} agarsiisaa jira.',
   retrievalResultsSelectRowOrdinal: 'Bu\'aa {total} keessaa {index} filadhu, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Bu\'aa {count} caalaa filachuu hin dandeessan.',
-    other: 'Bu\'aa {count} caalaa filachuu hin dandeessan.',
-  },
   chunkInspectorOpenOrdinal: 'Bu\'aa {total} keessaa {index}',
   ragAnswerEmpty: 'Hanga ammaatti deebiin hin jiru',
   retrievalTraceEmpty: 'Sadarkaa deebisanii argachuu hin jiru',

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 12 parts, 2 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 13 parts, 2 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `claim-trigger`: `--lr-claim-evidence-compact-gap`, `--lr-claim-evidence-compact-padding`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -24,7 +24,7 @@ records. Dangling citation ids are ignored rather than rendered as invented evid
 
 **Properties:** `claims: GroundedClaim[] = []` and `citations: Citation[] = []` (attribute: false);
 `selectedClaimId: string = ''` (attribute `selected-claim-id`, the claim marked `aria-pressed` and
-`claim-selected`; every claim's evidence renders regardless); `label?: string` (fallback name for
+`claim-selected`; the other claims show their evidence too, up to 20 citations each); `label?: string` (fallback name for
 the overall claim region; omission uses the localized default and an explicit empty string clears
 it; a non-empty host `aria-label` makes the host the sole overall owner, while an explicitly empty
 host label stays empty on the region).
@@ -41,6 +41,8 @@ the neutral treatment instead of asserting that evidence is unsupported.
 At most 500 claims render as `claim` rows; a `claims` array past that length renders a localized
 `limit` notice after the list rather than mounting an unbounded number of rows. A claim shows its first
 20 citations, the selected claim its first 500; when it has more, its evidence ends with a `limit` notice.
+A claim that is not selected and has more than 20 also gets a "Show more" button (`evidence-toggle`), which
+shows up to 500 and turns into "Show less".
 Claim selection buttons share one Tab stop and move with ArrowUp/ArrowDown/Home/End; each claim's
 evidence citation badges keep their own keyboard access.
 
@@ -62,7 +64,7 @@ carrying the complete citation record.
 
 **CSS parts:** `base`, `list`, `claim`, `claim-selected`, `claim-trigger`, `status`, `claim-text`,
 `confidence`, `explanation`, `evidence`, `limit` (localized notice shown when `claims` exceeds the
-500-claim render ceiling), `empty`.
+500-claim render ceiling, or a claim has more citations than it shows), `evidence-toggle`, `empty`.
 
 **Themeable custom properties:** `--lr-claim-evidence-compact-padding` (default
 `var(--lr-space-xs)`) — `[part='claim-trigger']`'s padding while `size` is `s` or smaller;

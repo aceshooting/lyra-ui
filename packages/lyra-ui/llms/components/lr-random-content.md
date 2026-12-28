@@ -54,6 +54,8 @@ candidates. `randomize(): readonly Element[]` — re-selects using the current `
 polite announcement sink (even when `autoplay` is enabled), and returns the elements now shown.
 Does **not** reset or restart the autoplay timer; call `restart()` afterwards or use `with-next`.
 
+The returned items are in document order, as they are shown, also when a sequence wraps.
+
 **Events:** `lr-content-change` (`detail: { readonly items: readonly Element[] }` — a frozen
 snapshot of the exact elements now shown, in display order). Fires on first render, on
 `randomize()`, on a real slot-content change, and on

@@ -27,7 +27,7 @@ same colors as their ribbons. Where space permits, a ribbon displays its supplie
 | `links` | — | Readonly array of `LyraSankeyLink` values. Assign a new array when links change. |
 | `label` | `label` | Accessible chart name. A host `aria-label` takes precedence. |
 | `description` | `description` | Optional accessible chart description. |
-| `loading` | `loading` | Shows the loading state. Defaults to `false`. |
+| `loading` | `loading` | Shows the loading state (reflected). Defaults to `false`. |
 | `withDataTable` | `with-data-table` | Shows the data table visually (reflected). Defaults to `false`. |
 | `dataTableToggle` | `data-table-toggle` | Adds a button to show or hide the table (reflected). Defaults to `false`. |
 | `withoutLegend` | `without-legend` | Omits the built-in legend for source nodes (reflected). Defaults to `false`. |

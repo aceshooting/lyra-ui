@@ -17,7 +17,9 @@
 ## `lr-zoomable-frame`
 
 Sandboxed iframe preview that mirrors Web Awesome's zoomable-frame contract. It scales a real
-`<iframe>` through discrete controls without changing the document's own viewport, and fills its
+`<iframe>` through discrete controls while the frame keeps its size on the page. The layout viewport
+of the embedded document is that size divided by the zoom, so at 200% a responsive page can switch to
+its narrow layout. It fills its
 allocated inline size with a 16:9 aspect ratio by default (override `aspect-ratio` on the host).
 
 Focus on either zoom control does not enter the iframe browsing context, and `blur()` does not blur

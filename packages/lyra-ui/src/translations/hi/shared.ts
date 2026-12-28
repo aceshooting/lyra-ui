@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'अधिकतम {count} विकल्प चुनें।',
   agentQuestionFormLoadFailed: 'यह घटक लोड नहीं हो सका।',
   noData: 'कोई डेटा नहीं',
   legendTypeShown: '{label} दिखाया गया',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'कुल {total} नोड में से {visible} दिखाई दे रहे हैं।',
   },
   stepperStateCompleted: 'पूरा हुआ',
+  retrievalResultsSelectionLimit: { one: 'आप अधिकतम {count} परिणाम चुन सकते हैं।', other: 'आप अधिकतम {count} परिणाम चुन सकते हैं।' },
   sourceSearchUnavailable: 'इस डेटा स्रोत के लिए खोज उपलब्ध नहीं है।',
   sourceSelectionLoading: 'चुने गए आइटम लोड हो रहे हैं…',
   sourceSelectionFailed: 'चुने गए आइटम लोड नहीं किए जा सके।',
   chartInputLimit: 'इनपुट सीमा पूरी होने के कारण चार्ट का कुछ डेटा छोड़ दिया गया है। छोड़े गए मान दिखाने के लिए छोटा या पहले से समेकित डेटासेट दें।',
+  radialBarSegment: '{label}: {max} में से {value}',
   catalogPickerInputLimit: 'इनपुट सीमा पूरी होने के कारण कैटलॉग की कुछ प्रविष्टियाँ छोड़ दी गई हैं।',
   tagFacetLimit: {
     one: '+{count} और टैग',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'नीलम',
   styleAccentHematite: 'हेमेटाइट',
   logViewerFieldsTruncated: 'अतिरिक्त नेस्टेड फ़ील्ड छोड़ दिए गए।',
+  keyValueInputLimitReached: 'अधिकतम {max} प्रविष्टियाँ पूरी हो गईं।',
 };
 
 registerLyraLocale('hi', strings);

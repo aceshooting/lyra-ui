@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Ahọrọla nhọrọ karịrị {count}.',
   agentQuestionFormLoadFailed: 'Enweghị ike ibunye akụkụ a.',
   noData: 'Enweghị data',
   legendTypeShown: 'Egosila {label}',
@@ -209,10 +210,12 @@ const strings: LyraLocaleStrings = {
     other: 'A na-ahụ ebe njikọ {visible} n’ime {total}.',
   },
   stepperStateCompleted: 'Emechara',
+  retrievalResultsSelectionLimit: { other: 'Ị nwere ike ịhọrọ nsonaazụ ruru {count}.' },
   sourceSearchUnavailable: 'Ọchụchọ adịghị maka isi mmalite data a.',
   sourceSelectionLoading: 'A na-ebunye ihe ndị ahọpụtara…',
   sourceSelectionFailed: 'Enweghị ike ibunye ihe ndị ahọpụtara.',
   chartInputLimit: 'A hapụrụ ụfọdụ data eserese n\'ihi na e ruru oke ntinye. Nye obere nchịkọta data ma ọ bụ nke a chịkọtara tupu oge eruo iji gosipụta uru ndị a hapụrụ.',
+  radialBarSegment: '{label}: {value} n’ime {max}',
   catalogPickerInputLimit: 'A hapụrụ ụfọdụ ndekọ katalọgụ n\'ihi na e ruru oke ntinye.',
   tagFacetLimit: {
     other: '+{count} mkpado ndị ọzọ',
@@ -237,6 +240,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Sapphire',
   styleAccentHematite: 'Hematite',
   logViewerFieldsTruncated: 'Ewepụrụ oghere ndị ọzọ dị n’ime.',
+  keyValueInputLimitReached: 'Eruola oke ntinye {max}.',
 };
 
 registerLyraLocale('ig', strings);

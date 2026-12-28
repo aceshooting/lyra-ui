@@ -61,7 +61,8 @@ number, color?: string, group?: string }` snapshots; malformed/hostile records a
   declaration-breaking input, and `url()` fall back to the palette), and `group` shares one palette
   color across every word with the same `group` value. The component scans at most 10,000 input
   records, bounds each string to 256 characters and all retained word strings to 16,384 characters,
-  marking shortened strings with an ellipsis and disclosing omitted input through `[part="limit"]`.
+  marking shortened strings with an ellipsis and disclosing omitted input through `[part="limit"]`
+  (without counts when a sparse array was not read to its end).
   The returned sequence and records are frozen; assign a new array after changes (re-assigning the
   same array is ignored). An assignment made from inside a record getter while an outer array is
   being read wins over that outer array. A collection whose `length` is not a nonnegative safe

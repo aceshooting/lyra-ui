@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'အများဆုံး {value} တန်ဖိုးကို ထည့်ပါ။',
   toolParamFormat: 'မှန်ကန်သော {format} တန်ဖိုးကို ထည့်ပါ။',
   toolParamMinItems: 'အနည်းဆုံး ရွေးချယ်စရာ {count} ခုကို ရွေးပါ။',
-  toolParamMaxItems: 'အများဆုံး ရွေးချယ်စရာ {count} ခုကို ရွေးပါ။',
   toolParamInvalidConstraint: 'ဤအကွက်တွင် မမှန်ကန်သော ကန့်သတ်ချက်တစ်ခုရှိသည်။',
   toolParamInvalidSelection: 'မိတ္တူပွားခြင်းမရှိဘဲ ရနိုင်သောရွေးချယ်စရာများကိုသာ ရွေးပါ။',
   permissionRulesLabel: 'ခွင့်ပြုချက်စည်းမျဉ်းများ',

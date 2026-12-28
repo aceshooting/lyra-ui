@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first}{second}',
   connectorManagerStatusChanged: '{name}：{status}',
+  toolParamMaxItems: '請至多選取 {count} 個選項。',
   agentQuestionFormLoadFailed: '無法載入此元件。',
   noData: '無資料',
   legendTypeShown: '{label}已顯示',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: '共 {total} 個節點，其中 {visible} 個可見。',
   },
   stepperStateCompleted: '已完成',
+  retrievalResultsSelectionLimit: { other: '最多可選取 {count} 個結果。' },
   sourceSearchUnavailable: '此資料來源不支援搜尋。',
   sourceSelectionLoading: '正在載入已選擇的項目…',
   sourceSelectionFailed: '無法載入已選擇的項目。',
   chartInputLimit: '由於達到輸入限制，部分圖表資料已被省略。請提供較小或預先彙總的資料集，以呈現被省略的值。',
+  radialBarSegment: '{label}：{value}/{max}',
   catalogPickerInputLimit: '由於達到輸入限制，部分目錄項目已被省略。',
   tagFacetLimit: {
     other: '+{count} 個標籤',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: '藍寶石',
   styleAccentHematite: '赤鐵礦',
   logViewerFieldsTruncated: '已省略其餘巢狀欄位。',
+  keyValueInputLimitReached: '已達到最多 {max} 個項目的上限。',
 };
 
 registerLyraLocale('zh-TW', strings);

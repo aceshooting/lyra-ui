@@ -265,10 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Εμφάνιση {shown} από {total} συνδέσμους.',
   graphExplorerSearchLimit: 'Εμφάνιση {shown} από {total} αντιστοιχίσεις.',
   retrievalResultsSelectRowOrdinal: 'Επιλογή αποτελέσματος {index} από {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Μπορείτε να επιλέξετε έως {count} αποτέλεσμα.',
-    other: 'Μπορείτε να επιλέξετε έως {count} αποτελέσματα.',
-  },
   chunkInspectorOpenOrdinal: 'Αποτέλεσμα {index} από {total}',
   ragAnswerEmpty: 'Καμία απάντηση ακόμα',
   retrievalTraceEmpty: 'Χωρίς στάδια ανάκτησης',

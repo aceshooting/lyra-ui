@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'പരമാവധി {value} എന്ന മൂല്യം നൽകുക.',
   toolParamFormat: 'സാധുവായ {format} മൂല്യം നൽകുക.',
   toolParamMinItems: 'കുറഞ്ഞത് {count} ഓപ്‌ഷനുകളെങ്കിലും തിരഞ്ഞെടുക്കുക.',
-  toolParamMaxItems: 'പരമാവധി {count} ഓപ്ഷനുകൾ തിരഞ്ഞെടുക്കുക.',
   toolParamInvalidConstraint: 'ഈ ഫീൽഡിന് ഒരു അസാധുവായ നിയന്ത്രണമുണ്ട്.',
   toolParamInvalidSelection: 'ഡ്യൂപ്ലിക്കേറ്റുകളില്ലാതെ ലഭ്യമായ ഓപ്ഷനുകൾ മാത്രം തിരഞ്ഞെടുക്കുക.',
   permissionRulesLabel: 'അനുമതി നിയമങ്ങൾ',

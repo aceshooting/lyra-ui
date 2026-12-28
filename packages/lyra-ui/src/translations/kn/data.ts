@@ -426,7 +426,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'ನಕ್ಷೆಯ ಜ್ಯಾಮಿತಿ ಅಮಾನ್ಯವಾಗಿರುವುದರಿಂದ ಅದನ್ನು ಚಿತ್ರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ರೇಖಾಂಶ ಮತ್ತು ಅಕ್ಷಾಂಶ ನಿರ್ದೇಶಾಂಕಗಳಿರುವ ಬಹುಭುಜಾಕೃತಿ ಫೀಚರ್‌ಗಳನ್ನು ನೀಡಿ.',
   calendarInputLimit: '{total} ಕಾರ್ಯಕ್ರಮಗಳಲ್ಲಿ {count} ತೋರಿಸಲಾಗುತ್ತಿದೆ. ಇತರ ಕಾರ್ಯಕ್ರಮಗಳನ್ನು ಸೇರಿಸಲು ಚಿಕ್ಕ ದಿನಾಂಕ ವ್ಯಾಪ್ತಿಯನ್ನು ನೀಡಿ.',
   heatmapInputLimit: 'ಇನ್‌ಪುಟ್ ಮಿತಿ ತಲುಪಿದ್ದರಿಂದ ಹೀಟ್‌ಮ್ಯಾಪ್‌ನ ಕೆಲವು ಅಲಂಕಾರಗಳು ಅಥವಾ ಆಯ್ಕೆಮಾಡಿದ ಸೆಲ್‌ಗಳನ್ನು ಬಿಡಲಾಗಿದೆ.',
-  radialBarSegment: '{label}: {max}ರಲ್ಲಿ {value}',
   categoryBarRange: '{start}ರಿಂದ {end}ವರೆಗೆ',
   categoryBarMarker: 'ಗುರುತು: {value}, ವ್ಯಾಪ್ತಿ {start}ರಿಂದ {end}ವರೆಗೆ',
   logViewerLabel: 'ಲಾಗ್ ವೀಕ್ಷಕ',

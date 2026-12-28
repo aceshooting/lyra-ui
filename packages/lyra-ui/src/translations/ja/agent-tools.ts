@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: '{value} 以下の値を入力してください。',
   toolParamFormat: '有効な {format} 値を入力してください。',
   toolParamMinItems: '少なくとも {count} 個のオプションを選択してください。',
-  toolParamMaxItems: '選択できるオプションは最大 {count} 個です。',
   toolParamInvalidConstraint: 'このフィールドには無効な制約があります。',
   toolParamInvalidSelection: '利用可能なオプションのみを、重複しないように選択してください。',
   permissionRulesLabel: '許可ルール',

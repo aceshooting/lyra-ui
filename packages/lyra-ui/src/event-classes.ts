@@ -900,6 +900,17 @@ export class LyraCommentDeleteEvent extends LyraEvent<LyraEventDetailOf<LyraGlob
 }
 
 /**
+ * Class of every `lr-comment-delete-request` event; `event instanceof
+ * LyraCommentDeleteRequestEvent` is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraCommentDeleteRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-comment-delete-request']>> {
+  static override get eventName(): 'lr-comment-delete-request' { return 'lr-comment-delete-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-delete-request']>, options?: LyraEventOptions) {
+    super('lr-comment-delete-request', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-comment-edit` event; `event instanceof LyraCommentEditEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -907,6 +918,17 @@ export class LyraCommentEditEvent extends LyraEvent<LyraEventDetailOf<LyraGlobal
   static override get eventName(): 'lr-comment-edit' { return 'lr-comment-edit'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-edit']>, options?: LyraEventOptions) {
     super('lr-comment-edit', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-comment-edit-request` event; `event instanceof LyraCommentEditRequestEvent`
+ * is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraCommentEditRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-comment-edit-request']>> {
+  static override get eventName(): 'lr-comment-edit-request' { return 'lr-comment-edit-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-edit-request']>, options?: LyraEventOptions) {
+    super('lr-comment-edit-request', detail, options);
   }
 }
 
@@ -929,6 +951,17 @@ export class LyraCommentSubmitEvent extends LyraEvent<LyraEventDetailOf<LyraGlob
   static override get eventName(): 'lr-comment-submit' { return 'lr-comment-submit'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-submit']>, options?: LyraEventOptions) {
     super('lr-comment-submit', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-comment-submit-request` event; `event instanceof
+ * LyraCommentSubmitRequestEvent` is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraCommentSubmitRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-comment-submit-request']>> {
+  static override get eventName(): 'lr-comment-submit-request' { return 'lr-comment-submit-request'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-comment-submit-request']>, options?: LyraEventOptions) {
+    super('lr-comment-submit-request', detail, options);
   }
 }
 
@@ -2128,6 +2161,17 @@ export class LyraIngestionCancelEvent extends LyraEvent<LyraEventDetailOf<LyraGl
   static override get eventName(): 'lr-ingestion-cancel' { return 'lr-ingestion-cancel'; }
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-ingestion-cancel']>, options?: LyraEventOptions) {
     super('lr-ingestion-cancel', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-ingestion-item-action` event; `event instanceof LyraIngestionItemActionEvent`
+ * is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraIngestionItemActionEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-ingestion-item-action']>> {
+  static override get eventName(): 'lr-ingestion-item-action' { return 'lr-ingestion-item-action'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-ingestion-item-action']>, options?: LyraEventOptions) {
+    super('lr-ingestion-item-action', detail, options);
   }
 }
 

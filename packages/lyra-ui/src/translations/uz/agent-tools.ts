@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Koʻpi bilan {value} qiymatini kiriting.',
   toolParamFormat: 'Toʻgʻri {format} qiymatini kiriting.',
   toolParamMinItems: 'Kamida {count} ta variantni tanlang.',
-  toolParamMaxItems: 'Koʻpi bilan {count} ta variantni tanlang.',
   toolParamInvalidConstraint: 'Bu maydon cheklovi notoʻgʻri.',
   toolParamInvalidSelection: 'Takrorlamasdan faqat mavjud variantlarni tanlang.',
   permissionRulesLabel: 'Ruxsat qoidalari',

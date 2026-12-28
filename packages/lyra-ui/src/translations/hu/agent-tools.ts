@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Adjon meg egy legfeljebb {value} értéket.',
   toolParamFormat: 'Adjon meg egy érvényes {format} értéket.',
   toolParamMinItems: 'Válasszon ki legalább {count} lehetőséget.',
-  toolParamMaxItems: 'Válasszon ki legfeljebb {count} lehetőséget.',
   toolParamInvalidConstraint: 'Ennek a mezőnek érvénytelen megkötése van.',
   toolParamInvalidSelection: 'Csak az elérhető lehetőségeket válassza ki, ismétlődések nélkül.',
   permissionRulesLabel: 'Engedélyezési szabályok',

@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: '항목이 제거되었습니다.',
   keyValueInputEntryRemovedNamed: '{key} 항목이 제거되었습니다.',
-  keyValueInputLimitReached: '최대 항목 수({max}개)에 도달했습니다.',
   transferListLabel: '이동 목록',
   transferListAvailable: '사용 가능',
   transferListSelected: '선택됨',

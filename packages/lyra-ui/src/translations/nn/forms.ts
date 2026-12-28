@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Oppføring fjerna.',
   keyValueInputEntryRemovedNamed: 'Fjerna {key}.',
-  keyValueInputLimitReached: 'Grensa på {max} oppføringar er nådd.',
   transferListLabel: 'Overføringsliste',
   transferListAvailable: 'Tilgjengelege',
   transferListSelected: 'Valde',

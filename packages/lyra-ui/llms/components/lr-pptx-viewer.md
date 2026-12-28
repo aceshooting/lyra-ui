@@ -187,7 +187,7 @@ fullscreen when this viewer is the fullscreen element and otherwise resolves wit
 - `lr-anchor-result` — `detail: { found: boolean }` — fired after an `anchor` assignment or
   `scrollToAnchor()` call is applied.
 - `lr-text-select` — `detail: TextSelectDetail` (`{ text: string; anchor: LyraAnchor | null; rects:
-DOMRect[] }`) — fired after a selection ends inside the rendered presentation.
+readonly TextSelectRect[] }`) — fired after a selection ends inside the rendered presentation.
 - `lr-fullscreen-change` — `detail: { fullscreen: boolean }` — fired after the viewer becomes or
   stops being the fullscreen element, including the browser's own exit, another element taking
   fullscreen over it, and removal from the document. The removal notification reaches only

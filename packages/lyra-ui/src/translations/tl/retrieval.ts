@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Ipinapakita ang {shown} sa {total} link.',
   graphExplorerSearchLimit: 'Ipinapakita ang {shown} sa {total} tugma.',
   retrievalResultsSelectRowOrdinal: 'Piliin ang resulta {index} ng {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Maaari kang pumili ng hanggang {count} resulta.',
-    other: 'Maaari kang pumili ng hanggang {count} resulta.',
-  },
   chunkInspectorOpenOrdinal: 'Resulta {index} ng {total}',
   ragAnswerEmpty: 'Wala pang sagot',
   retrievalTraceEmpty: 'Walang yugto ng retrieval',

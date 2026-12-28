@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Selecione no máximo {count} opções.',
   agentQuestionFormLoadFailed: 'Não foi possível carregar este componente.',
   noData: 'Sem dados',
   legendTypeShown: '{label} apresentado',
@@ -222,10 +223,16 @@ const strings: LyraLocaleStrings = {
     other: '{visible} visíveis de {total} nós.',
   },
   stepperStateCompleted: 'Concluído',
+  retrievalResultsSelectionLimit: {
+    many: 'Pode selecionar no máximo {count} de resultados.',
+    one: 'Pode selecionar no máximo {count} resultado.',
+    other: 'Pode selecionar no máximo {count} resultados.',
+  },
   sourceSearchUnavailable: 'A pesquisa não está disponível para esta origem de dados.',
   sourceSelectionLoading: 'A carregar itens selecionados…',
   sourceSelectionFailed: 'Não foi possível carregar os itens selecionados.',
   chartInputLimit: 'Alguns dados do gráfico foram omitidos por ter sido atingido um limite de entrada. Forneça um conjunto de dados mais pequeno ou previamente agregado para representar os valores omitidos.',
+  radialBarSegment: '{label}: {value} de {max}',
   catalogPickerInputLimit: 'Algumas entradas do catálogo foram omitidas por ter sido atingido um limite de entrada.',
   tagFacetLimit: {
     one: '+{count} etiqueta',
@@ -252,6 +259,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safira',
   styleAccentHematite: 'Hematite',
   logViewerFieldsTruncated: 'Campos aninhados adicionais foram omitidos.',
+  keyValueInputLimitReached: 'Máximo de {max} entradas atingido.',
 };
 
 registerLyraLocale('pt-PT', strings);

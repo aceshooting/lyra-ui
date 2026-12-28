@@ -49,9 +49,9 @@ to tell that apart from a genuine activation click.
 **Properties:** `src: string = ''`, `links: LyraViewerLinks = 'event'` (`'event'` renders
 external HTTP(S) PDF Link annotations as interactive overlays that emit cancelable
 `lr-link-activate` without navigating, `'off'` leaves links passive, and `'native'` opens uncanceled
-links in a new tab with `noopener,noreferrer`), and `name: string = ''`. `page: number = 1` is the one-based
+links in a new tab with `noopener,noreferrer`), and `name: string = ''`. `page: number = 1` (reflected) is the one-based
 current page and
-`zoom: number = 1` is clamped to `0.25`–`4`. `maxHeight: string = ''` (attribute `max-height`) is a
+`zoom: number = 1` (reflected) is clamped to `0.25`–`4`. `maxHeight: string = ''` (attribute `max-height`) is a
 CSS length that, once set, overrides `--lr-pdf-viewer-height` — the block size of the virtualized
 page list — declaratively, writing it inline on `[part="base"]`; invalid CSS `max-height` values,
 declaration breaks, and `url()` are ignored. `fill: boolean = false` (reflected) fills a parent with
@@ -145,11 +145,12 @@ older structural sources that do not.
 
 **Methods:** `nextPage()`, `previousPage()`, `zoomIn()`, and `zoomOut()` update the corresponding
 controlled state within its supported range. `getPageText(page)` resolves the raw reading-order text
-of one page (per-page LRU-cached, 64 pages), rejecting on no loaded document or an out-of-range page.
+of one page (per-page LRU-cached, 64 pages). It rejects without a loaded document, for an out-of-range
+page and, with an `AbortError`, when another document replaces the one it reads.
 Until a newly assigned `src` has loaded, the previous document answers none of `getPageText()`,
 `goToPage()`, `getOutline()`, `renderPageThumbnail()`, `search()` or anchors: from the moment a
 `src`/`data`/`workerSrc` is assigned (even in the same task), and also when it is assigned while
-that work awaits, they resolve `[]`/`false`/`0` instead of answering for the retired document.
+that work awaits, `getPageText()` rejects and the others resolve `[]`/`false`/`0` instead of answering for the retired document.
 `pageViewerSnapshot` is a synchronously readable readonly lifecycle/page/count snapshot for page
 rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` renders `page` into a caller-owned `canvas` at
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
@@ -187,9 +188,9 @@ exposed to the accessibility tree). The annotation and form parts are `annotatio
 `form-field-text`, `form-field-checkbox`, `form-field-radio`, `form-field-choice` or
 `form-field-signature`) and `form-limit`, plus `link-layer` and `pdf-link` for external PDF Link
 annotations; see Annotations and AcroForm fields below. Search painting is best-effort: a page outside the virtualized
-render window is skipped and repainted once its text layer mounts, and a match spanning a text-layer
-span boundary that `Range.surroundContents()` can't wrap stays unpainted (still reachable via
-`searchNext()`). While loading, `spinner` shows the shared visible loading treatment; later
+render window is skipped and repainted once its text layer mounts, and matches beyond the painting
+limits stay unpainted (still reachable via `searchNext()`). A match across text-layer spans gets one
+mark per span. While loading, `spinner` shows the shared visible loading treatment; later
 loading and error transitions use the shared document-level polite and assertive sinks,
 respectively, without adding live semantics inside the viewer shadow.
 
@@ -221,8 +222,8 @@ visible against the toolbar behind it. `--lr-viewer-pager-button-hover-bg` overr
 and the base for the pressed fill on previous and next. `--lr-pdf-viewer-text-selection-bg` (default
 `var(--lr-color-brand-quiet)`) — background of a native text selection over a `text-span`,
 independent of the shared `--lr-color-brand-quiet` token. `--lr-pdf-viewer-search-match-bg` (default
-`var(--lr-color-warning-quiet)`) and `--lr-pdf-viewer-search-match-active-bg` (default
-`var(--lr-color-warning)`) retint the painted `search-match`/`search-match-active` marks without
+`color-mix(in srgb, var(--lr-color-warning) 30%, transparent)`) and `--lr-pdf-viewer-search-match-active-bg` (default
+`color-mix(in srgb, var(--lr-color-warning) 45%, transparent)`) lie over the page text, so use translucent colors; they retint the painted `search-match`/`search-match-active` marks without
 overriding the shared warning tokens directly. Everything else below the page list is retuned
 through the exported parts above rather than through dedicated custom properties.
 

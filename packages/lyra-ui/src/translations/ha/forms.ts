@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'An cire shigarwa.',
   keyValueInputEntryRemovedNamed: 'An cire {key}.',
-  keyValueInputLimitReached: 'An kai iyakar shigarwa {max}.',
   transferListLabel: 'Jerin canja wuri',
   transferListAvailable: 'Samuwa',
   transferListSelected: 'An zaɓa',

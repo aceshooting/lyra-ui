@@ -268,12 +268,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Показано {shown} з {total} зв’язків.',
   graphExplorerSearchLimit: 'Показано {shown} з {total} збігів.',
   retrievalResultsSelectRowOrdinal: 'Вибрати результат {index} з {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    few: 'Можна вибрати щонайбільше {count} результати.',
-    many: 'Можна вибрати щонайбільше {count} результатів.',
-    one: 'Можна вибрати щонайбільше {count} результат.',
-    other: 'Можна вибрати щонайбільше {count} результатів.',
-  },
   chunkInspectorOpenOrdinal: 'Результат {index} з {total}',
   ragAnswerEmpty: 'Відповіді ще немає',
   retrievalTraceEmpty: 'Немає етапів пошуку',

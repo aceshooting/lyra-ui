@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Vermelding verwijderd.',
   keyValueInputEntryRemovedNamed: '{key} verwijderd.',
-  keyValueInputLimitReached: 'Maximum van {max} vermeldingen bereikt.',
   transferListLabel: 'Overdrachtslijst',
   transferListAvailable: 'Beschikbaar',
   transferListSelected: 'Geselecteerd',

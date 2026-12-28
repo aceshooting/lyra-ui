@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'A yọ àkọsílẹ̀ kúrò.',
   keyValueInputEntryRemovedNamed: 'A yọ {key} kúrò.',
-  keyValueInputLimitReached: 'A ti dé òpin àkọsílẹ̀ {max}.',
   transferListLabel: 'Àtòjọ ìgbé-kiri',
   transferListAvailable: 'Tó wà',
   transferListSelected: 'Tí a yàn',

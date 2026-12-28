@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} ta bogʻlanishdan {shown} tasi koʻrsatilmoqda.',
   graphExplorerSearchLimit: '{total} ta moslikdan {shown} tasi koʻrsatilmoqda.',
   retrievalResultsSelectRowOrdinal: 'Natijani tanlang: {index} / {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Eng koʻpi bilan {count} ta natijani tanlashingiz mumkin.',
-    other: 'Eng koʻpi bilan {count} ta natijani tanlashingiz mumkin.',
-  },
   chunkInspectorOpenOrdinal: 'Natija: {index} / {total}',
   ragAnswerEmpty: 'Hozircha javob yoʻq',
   retrievalTraceEmpty: 'Qidiruv bosqichlari yoʻq',

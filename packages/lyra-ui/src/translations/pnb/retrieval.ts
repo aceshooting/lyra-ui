@@ -262,7 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} وچوں {shown} لنک وکھائے جاندے نیں۔',
   graphExplorerSearchLimit: '{total} وچوں {shown} ملدے نتیجے وکھائے جاندے نیں۔',
   retrievalResultsSelectRowOrdinal: '{total} وچوں نتیجہ {index} چنو، {label}',
-  retrievalResultsSelectionLimit: { one: 'تسی ودھ توں ودھ {count} نتیجہ چن سکدے او۔', other: 'تسی ودھ توں ودھ {count} نتیجے چن سکدے او۔' },
   chunkInspectorOpenOrdinal: 'نتیجہ {index} / {total}',
   ragAnswerEmpty: 'ہن تک کوئی جواب نئیں',
   retrievalTraceEmpty: 'بازیافت دا کوئی مرحلہ نئیں',

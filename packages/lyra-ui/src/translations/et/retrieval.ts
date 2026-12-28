@@ -265,7 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Kuvatakse {shown} ühendust {total}-st.',
   graphExplorerSearchLimit: 'Kuvatakse {shown} vastet {total}-st.',
   retrievalResultsSelectRowOrdinal: 'Vali tulemus {index}/{total}, {label}',
-  retrievalResultsSelectionLimit: { one: 'Saate valida kuni {count} tulemuse.', other: 'Saate valida kuni {count} tulemust.' },
   chunkInspectorOpenOrdinal: 'Tulemus {index}/{total}',
   ragAnswerEmpty: 'Vastust veel pole',
   retrievalTraceEmpty: 'Teabeotsingu etappe pole',

@@ -265,7 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} ലിങ്കുകളിൽ {shown} കാണിക്കുന്നു.',
   graphExplorerSearchLimit: '{total} പൊരുത്തങ്ങളിൽ {shown} കാണിക്കുന്നു.',
   retrievalResultsSelectRowOrdinal: 'ഫലം {index} / {total} തിരഞ്ഞെടുക്കുക, {label}',
-  retrievalResultsSelectionLimit: { one: 'പരമാവധി {count} ഫലം തിരഞ്ഞെടുക്കാം.', other: 'പരമാവധി {count} ഫലങ്ങൾ തിരഞ്ഞെടുക്കാം.' },
   chunkInspectorOpenOrdinal: 'ഫലം {index} / {total}',
   ragAnswerEmpty: 'ഇതുവരെ ഉത്തരമില്ല',
   retrievalTraceEmpty: 'റിട്രീവൽ ഘട്ടങ്ങളൊന്നുമില്ല',

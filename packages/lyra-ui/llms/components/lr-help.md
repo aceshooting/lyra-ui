@@ -65,7 +65,7 @@ legible.
 `focus(options?)`, `blur()` and `click()` forward to the internal trigger button.
 
 **Events:** `lr-show` (cancelable — `preventDefault()` keeps it closed), `lr-after-show`, `lr-hide`
-(cancelable — `preventDefault()` keeps it open), and `lr-after-hide`, bubbling from the composed
+(cancelable unless `disabled` — `preventDefault()` keeps it open), and `lr-after-hide`, bubbling from the composed
 `<lr-popover>` targeted at `<lr-help>`.
 
 **Slots:** default — the explanation; `icon` — decorative content replacing the "?" (and any
@@ -77,7 +77,8 @@ uses `em` units.
 
 **CSS custom properties:** `--lr-help-icon-size` (default `var(--lr-size-1em)`),
 `--lr-help-max-inline-size` (default `var(--lr-size-20rem)`), and `--lr-help-trigger-size`
-(default: inherited `--lr-icon-button-size-scope` or `var(--lr-size-1-5rem)` — sizes the trigger
+(default: inherited `--lr-icon-button-size-scope` or `var(--lr-size-2-25rem)`, and at least 2.75rem on
+touch screens — sizes the trigger
 hit box without clobbering an ancestor `--lr-icon-button-size-scope`); the trigger also reads every
 `--lr-icon-button-*` token.
 

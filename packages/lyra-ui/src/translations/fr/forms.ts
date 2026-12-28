@@ -219,7 +219,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Entrée supprimée.',
   keyValueInputEntryRemovedNamed: '{key} supprimé.',
-  keyValueInputLimitReached: 'Nombre maximal de {max} entrées atteint.',
   transferListLabel: 'Liste de transfert',
   transferListAvailable: 'Disponibles',
   transferListSelected: 'Sélectionnés',

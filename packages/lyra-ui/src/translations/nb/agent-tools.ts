@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Skriv inn en verdi på høyst {value}.',
   toolParamFormat: 'Skriv inn en gyldig {format}-verdi.',
   toolParamMinItems: 'Velg minst {count} alternativer.',
-  toolParamMaxItems: 'Velg høyst {count} alternativer.',
   toolParamInvalidConstraint: 'Feltet har en ugyldig begrensning.',
   toolParamInvalidSelection: 'Velg bare tilgjengelige alternativer uten duplikater.',
   permissionRulesLabel: 'Tillatelsesregler',

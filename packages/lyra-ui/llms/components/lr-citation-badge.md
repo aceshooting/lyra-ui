@@ -102,8 +102,8 @@ ancestor to change every unset citation badge beneath it.
 </p>
 <script type="module">
   document.addEventListener("lr-citation-activate", (e) => {
-    document
-      .querySelector(`lr-source-card[source-id="${e.detail.sourceId}"]`)
+    [...document.querySelectorAll("lr-source-card")]
+      .find((card) => card.sourceId === e.detail.sourceId)
       ?.scrollIntoView({ block: "center" });
   });
 </script>

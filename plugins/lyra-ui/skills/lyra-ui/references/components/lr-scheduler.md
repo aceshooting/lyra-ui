@@ -71,7 +71,7 @@ segment per day.
   first scrolls to the start.
 - `editable: boolean = false` (reflected) — enables the create, move and resize requests.
 - `withoutHeader`, `withoutNavigation`, `withoutNowIndicator: boolean = false` (attributes
-  `without-header`, `without-navigation`, `without-now-indicator`).
+  `without-header`, `without-navigation`, `without-now-indicator`; all reflected).
 - `accessibleLabel?: string` (attribute `aria-label`) — a host `aria-label` wins, else the
   localized "Scheduler" (also for a whitespace-only value); an explicit empty string leaves the
   scheduler unnamed.
@@ -165,7 +165,7 @@ from its fill, as in `lr-calendar`.
   import '@aceshooting/lyra-ui/components/lr-scheduler.js';
 </script>
 
-<lr-scheduler view="week" time-zone="Europe/Paris" editable></lr-scheduler>
+<lr-scheduler view="week" view-date="2026-03-11" time-zone="Europe/Paris" editable></lr-scheduler>
 <script type="module">
   const scheduler = document.querySelector('lr-scheduler');
   scheduler.events = [

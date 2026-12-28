@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Vyberte maximálně {count} možností.',
   agentQuestionFormLoadFailed: 'Tuto komponentu se nepodařilo načíst.',
   noData: 'Žádná data',
   legendTypeShown: 'Zobrazeno: {label}',
@@ -232,10 +233,17 @@ const strings: LyraLocaleStrings = {
     other: 'Viditelných: {visible} z {total} uzlů.',
   },
   stepperStateCompleted: 'Dokončeno',
+  retrievalResultsSelectionLimit: {
+    few: 'Můžete vybrat nejvýše {count} výsledky.',
+    many: 'Můžete vybrat nejvýše {count} výsledku.',
+    one: 'Můžete vybrat nejvýše {count} výsledek.',
+    other: 'Můžete vybrat nejvýše {count} výsledků.',
+  },
   sourceSearchUnavailable: 'Vyhledávání pro tento zdroj dat není dostupné.',
   sourceSelectionLoading: 'Načítání vybraných položek…',
   sourceSelectionFailed: 'Vybrané položky se nepodařilo načíst.',
   chartInputLimit: 'Některá data grafu byla vynechána kvůli dosažení limitu vstupu. Pro zobrazení vynechaných hodnot zadejte menší nebo předem agregovanou datovou sadu.',
+  radialBarSegment: '{label}: {value} z {max}',
   catalogPickerInputLimit: 'Některé položky katalogu byly vynechány kvůli dosažení limitu vstupu.',
   tagFacetLimit: {
     one: 'Další štítky: +{count}',
@@ -263,6 +271,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safír',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'Další vnořená pole byla vynechána.',
+  keyValueInputLimitReached: 'Dosaženo maxima {max} záznamů.',
 };
 
 registerLyraLocale('cs', strings);

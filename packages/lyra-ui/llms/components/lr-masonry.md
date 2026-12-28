@@ -118,8 +118,9 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
 
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-masonry.js`):**
 
-- `computeMasonryLayout(input: LyraMasonryLayoutInput): LyraMasonryLayoutResult` places at most the first
-  10,000 heights; the element itself places every child.
+- `computeMasonryLayout(input: LyraMasonryLayoutInput): LyraMasonryLayoutResult` places every height
+  of a dense array and stops at the 10,000th missing entry of a sparse one. Pass a plain object with own data
+  fields: a class instance gives an empty layout, and a getter counts as unset.
 - `normalizeMasonryColumns(value: unknown): LyraMasonryColumns`
 - `normalizeMasonryPacking(value: unknown): LyraMasonryPacking`
 - `resolveMasonryColumnCount(containerWidth: number, columns: LyraMasonryColumns, minColumnWidth: number, columnGap: number): number`
@@ -128,6 +129,7 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
 ```html
 <script type="module">
   import '@aceshooting/lyra-ui/components/lr-masonry.js';
+  import '@aceshooting/lyra-ui/components/lr-card.js';
 </script>
 
 <lr-masonry min-column-width="240" label="Featured cards">

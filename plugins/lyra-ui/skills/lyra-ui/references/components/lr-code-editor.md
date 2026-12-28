@@ -96,8 +96,9 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   (`{ line: number, severity: 'error' | 'warning' | 'info', message: string }`, 1-based `line`)
   rendered as gutter severity markers (distinct shapes for error, warning, and info under both
   standard and `forced-colors` palettes) and an accessible list (`part="diagnostics"`) wired into
-  the textarea's `aria-describedby`. Entries with invalid lines, unsupported severities, or blank
-  messages are ignored. Reassigning the same array reference after mutating it in place is ignored;
+  the textarea's `aria-describedby`. Entries whose `line` is not a whole number from 1 up,
+  unsupported severities, or blank messages are ignored; an entry past the last line stays in the
+  list and has no gutter marker. Reassigning the same array reference after mutating it in place is ignored;
   assign a new array to update diagnostics. The list shows the first 50; a last row
   (`diagnostics-limit`) says so when there are more.
 - `tabSize: number = 2` (attribute `tab-size`) — spaces inserted per Tab press and the tab width

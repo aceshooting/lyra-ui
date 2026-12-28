@@ -259,7 +259,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'လင့်ခ် {total} ခုမှ {shown} ခု ပြနေသည်။',
   graphExplorerSearchLimit: 'ကိုက်ညီမှု {total} ခုအနက်မှ {shown} ခု ပြထားသည်။',
   retrievalResultsSelectRowOrdinal: 'ရလဒ် {total} ခုအနက် {index} ခုမြောက်ကို ရွေးရန်၊ {label}',
-  retrievalResultsSelectionLimit: { other: 'ရလဒ် {count} ခုအထိသာ ရွေးချယ်နိုင်သည်။' },
   chunkInspectorOpenOrdinal: 'ရလဒ် {total} ခုအနက် {index} ခုမြောက်',
   ragAnswerEmpty: 'အဖြေမရှိသေးပါ',
   retrievalTraceEmpty: 'ရယူမှု အဆင့်များ မရှိပါ',

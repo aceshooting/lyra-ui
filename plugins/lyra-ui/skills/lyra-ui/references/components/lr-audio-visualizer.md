@@ -44,7 +44,9 @@ canvas resolves token values at paint time and cannot inherit `var()` directly).
 colors are materialized through a live DOM probe, so `currentColor` and inherited expressions
 resolve in the component's theme scope while invalid values fall back safely. Assigning a detached
 or empty `MediaStream` tears down the prior analyser transaction immediately and draws from
-`level`/ambient state; late setup from an older stream cannot replace the current source.
+`level`/ambient state. An audio track that the browser adds later, as a remote stream does, is picked up,
+and so is the removal of one (`addtrack` and `removetrack` events; a call of `stream.addTrack()` in your
+own code fires neither). Late setup from an older stream cannot replace the current source.
 
 **Events:** none — purely presentational.
 

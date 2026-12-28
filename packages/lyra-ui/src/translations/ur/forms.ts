@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'اندراج ہٹا دیا گیا۔',
   keyValueInputEntryRemovedNamed: '{key} ہٹا دیا گیا۔',
-  keyValueInputLimitReached: 'زیادہ سے زیادہ {max} اندراجات کی حد پوری ہو گئی۔',
   transferListLabel: 'منتقلی فہرست',
   transferListAvailable: 'دستیاب',
   transferListSelected: 'منتخب',

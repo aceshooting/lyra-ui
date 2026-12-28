@@ -262,7 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Visar {shown} av {total} länkar.',
   graphExplorerSearchLimit: 'Visar {shown} av {total} matchningar.',
   retrievalResultsSelectRowOrdinal: 'Välj resultat {index} av {total}, {label}',
-  retrievalResultsSelectionLimit: { one: 'Du kan välja högst {count} resultat.', other: 'Du kan välja högst {count} resultat.' },
   chunkInspectorOpenOrdinal: 'Resultat {index} av {total}',
   ragAnswerEmpty: 'Inget svar än',
   retrievalTraceEmpty: 'Inga hämtningssteg',

@@ -44,7 +44,7 @@ read, and neither is deprecated.
 - `open: boolean = false` (reflected) — assigning `open` runs exactly the same lifecycle as calling `show()`/`hide()`, so
   the property, the reflected attribute and the two methods can never disagree. `el.open = false`
   therefore emits the full close lifecycle and can be vetoed. Markup that renders open from the start (`<lr-dialog open>`) emits nothing.
-- `label: string = ''` — mapped visible title. The richer `label` slot wins over it.
+- `label: string = ''` (reflected) — mapped visible title. The richer `label` slot wins over it.
 - `withLabel: boolean = false` (attribute `with-label`) — server-rendering hint that a `label` slot
   child is provided, so the titled header is present before hydration; in the browser the real slot
   content decides, so `with-label` without a label never renders an empty heading. Also on `lr-drawer`.
@@ -295,7 +295,7 @@ still win, so `flex: none` keeps a heading or toolbar at its natural size. On `<
 `var(--lr-font-weight-semibold)`), `--lr-dialog-heading-letter-spacing` (default `normal`) and
 `--lr-dialog-heading-font-family` (default `var(--lr-font-heading)`) style the visible header title (`[part~="heading"]`), including
 `confirm()`'s, and `--lr-dialog-heading-line-height` (default `inherit`) sets its line height.
-`--lr-dialog-color` (default `var(--lr-color-text)`) sets the panel's text colour,
+`--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`) sets the panel's text colour,
 `--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`) style the built-in close button's resting/hover/press foreground and hover/press background without cascading `--lr-icon-button-*` into slotted body buttons, and
 `--lr-dialog-header-wrap` (default `wrap`) controls `flex-wrap` on the header row.
 `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`)

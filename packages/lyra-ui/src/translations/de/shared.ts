@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Wählen Sie maximal {count} Optionen aus.',
   agentQuestionFormLoadFailed: 'Diese Komponente konnte nicht geladen werden.',
   noData: 'Keine Daten',
   legendTypeShown: '{label} eingeblendet',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{visible} von {total} Knoten sichtbar.',
   },
   stepperStateCompleted: 'Abgeschlossen',
+  retrievalResultsSelectionLimit: {
+    one: 'Sie können höchstens {count} Ergebnis auswählen.',
+    other: 'Sie können höchstens {count} Ergebnisse auswählen.',
+  },
   sourceSearchUnavailable: 'Für diese Datenquelle ist keine Suche verfügbar.',
   sourceSelectionLoading: 'Ausgewählte Elemente werden geladen…',
   sourceSelectionFailed: 'Die ausgewählten Elemente konnten nicht geladen werden.',
   chartInputLimit: 'Einige Diagrammdaten wurden ausgelassen, weil eine Eingabegrenze erreicht wurde. Übergeben Sie einen kleineren oder vorab aggregierten Datensatz, um die ausgelassenen Werte darzustellen.',
+  radialBarSegment: '{label}: {value} von {max}',
   catalogPickerInputLimit: 'Einige Katalogeinträge wurden ausgelassen, weil eine Eingabegrenze erreicht wurde.',
   tagFacetLimit: {
     one: 'Weitere Tags: +{count}',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Saphir',
   styleAccentHematite: 'Hämatit',
   logViewerFieldsTruncated: 'Weitere verschachtelte Felder wurden ausgelassen.',
+  keyValueInputLimitReached: 'Höchstzahl von {max} Einträgen erreicht.',
 };
 
 registerLyraLocale('de', strings);

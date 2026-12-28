@@ -265,7 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Näytetään {shown}/{total} linkkiä.',
   graphExplorerSearchLimit: 'Näytetään {shown}/{total} osumaa.',
   retrievalResultsSelectRowOrdinal: 'Valitse tulos {index}/{total}, {label}',
-  retrievalResultsSelectionLimit: { one: 'Voit valita enintään {count} tuloksen.', other: 'Voit valita enintään {count} tulosta.' },
   chunkInspectorOpenOrdinal: 'Tulos {index}/{total}',
   ragAnswerEmpty: 'Ei vastausta vielä',
   retrievalTraceEmpty: 'Ei hakuvaiheita',

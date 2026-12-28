@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'ډېر تر ډېره {count} غوراوي وټاکئ.',
   agentQuestionFormLoadFailed: 'دا برخه نه شوه راوړل کېدای.',
   noData: 'هېڅ معلومات نشته',
   legendTypeShown: '{label} ښکاري',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'له ټولو {total} غوټو څخه {visible} ښکاره دي.',
   },
   stepperStateCompleted: 'بشپړ شو',
+  retrievalResultsSelectionLimit: {
+    one: 'تاسو کولای شئ تر ډېره {count} پایله وټاکئ.',
+    other: 'تاسو کولای شئ تر ډېره {count} پایلې وټاکئ.',
+  },
   sourceSearchUnavailable: 'د دې معلوماتي سرچینې لپاره لټون نشته.',
   sourceSelectionLoading: 'ټاکل شوي توکي راوړل کېږي…',
   sourceSelectionFailed: 'ټاکل شوي توکي راوړل کېدای نه شول.',
   chartInputLimit: 'د ننوتو حد ته د رسېدو له امله د چارټ ځینې معلومات پرېښودل شوي دي. د پرېښودل شوو ارزښتونو د ښودلو لپاره یو کوچنی یا له مخکې لنډیز شوی معلوماتي ټولګی ورکړئ.',
+  radialBarSegment: '{label}: له {max} څخه {value}',
   catalogPickerInputLimit: 'د ننوتو حد ته د رسېدو له امله د کتلاګ ځینې ننوتنې پرېښودل شوې دي.',
   tagFacetLimit: {
     one: '+{count} نوره نښلونه',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'نیلم',
   styleAccentHematite: 'هیماټایټ',
   logViewerFieldsTruncated: 'اضافي دننني ډګرونه پرېښودل شول.',
+  keyValueInputLimitReached: 'د {max} ثبتونو تر ټولو لوړ حد پوره شو.',
 };
 
 registerLyraLocale('ps', strings, { dir: 'rtl', name: 'پښتو' });

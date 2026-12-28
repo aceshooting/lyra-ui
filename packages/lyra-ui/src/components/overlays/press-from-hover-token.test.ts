@@ -18,7 +18,7 @@ for (const [name, markup, part, tokens, color] of [
     `--lr-navigation-menu-item-hover-bg: ${RED}; --lr-navigation-menu-item-open-bg: rgb(0, 0, 255)`, undefined],
 ] as const) {
   it(`mixes the press of ${name} from the hover colour that is set`, async () => {
-    const root = await fixture<HTMLElement>(html`<div style="padding: 60px; inline-size: 400px; --lr-transition-interactive: none; --lr-transition-fast: 0s"></div>`);
+    const root = await fixture<HTMLElement>(html`<div data-lr-theme-scope style="padding: 60px; inline-size: 400px; --lr-transition-interactive: none; --lr-transition-fast: 0s"></div>`);
     root.innerHTML = markup;
     const el = root.firstElementChild as HTMLElement & { updateComplete: Promise<unknown> };
     el.style.cssText = tokens;

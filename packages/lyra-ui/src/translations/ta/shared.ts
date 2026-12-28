@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'அதிகபட்சம் {count} விருப்பங்களைத் தேர்ந்தெடுக்கவும்.',
   agentQuestionFormLoadFailed: 'இந்தக் கூறை ஏற்ற முடியவில்லை.',
   noData: 'தரவு இல்லை',
   legendTypeShown: '{label} காட்டப்பட்டது',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'மொத்தம் {total} முனைகளில் {visible} காணப்படுகின்றன.',
   },
   stepperStateCompleted: 'முடிந்தது',
+  retrievalResultsSelectionLimit: {
+    one: 'அதிகபட்சம் {count} முடிவைத் தேர்ந்தெடுக்கலாம்.',
+    other: 'அதிகபட்சம் {count} முடிவுகளைத் தேர்ந்தெடுக்கலாம்.',
+  },
   sourceSearchUnavailable: 'இந்தத் தரவு மூலத்திற்கு தேடல் கிடைக்கவில்லை.',
   sourceSelectionLoading: 'தேர்ந்தெடுக்கப்பட்ட உருப்படிகள் ஏற்றப்படுகின்றன…',
   sourceSelectionFailed: 'தேர்ந்தெடுக்கப்பட்ட உருப்படிகளை ஏற்ற முடியவில்லை.',
   chartInputLimit: 'உள்ளீட்டு வரம்பை எட்டியதால் சில விளக்கப்படத் தரவுகள் விடுபட்டுள்ளன. விடுபட்ட மதிப்புகளைக் குறிப்பிட சிறிய அல்லது முன்கூட்டியே தொகுக்கப்பட்ட தரவுத்தொகுப்பை வழங்கவும்.',
+  radialBarSegment: '{label}: {max}-இல் {value}',
   catalogPickerInputLimit: 'உள்ளீட்டு வரம்பை எட்டியதால் சில பட்டியல் பதிவுகள் விடுபட்டுள்ளன.',
   tagFacetLimit: {
     one: '+{count} கூடுதல் குறிச்சொல்',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'நீலக்கல்',
   styleAccentHematite: 'ஹேமடைட்',
   logViewerFieldsTruncated: 'கூடுதல் உள்ளமைக்கப்பட்ட புலங்கள் தவிர்க்கப்பட்டன.',
+  keyValueInputLimitReached: 'அதிகபட்சம் {max} பதிவுகள் எட்டப்பட்டன.',
 };
 
 registerLyraLocale('ta', strings);

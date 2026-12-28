@@ -219,7 +219,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Ieraksts noņemts.',
   keyValueInputEntryRemovedNamed: 'Noņemts: {key}.',
-  keyValueInputLimitReached: 'Sasniegts maksimālais ierakstu skaits ({max}).',
   transferListLabel: 'Pārvietošanas saraksts',
   transferListAvailable: 'Pieejami',
   transferListSelected: 'Atlasīti',

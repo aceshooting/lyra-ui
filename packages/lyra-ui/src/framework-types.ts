@@ -1391,8 +1391,8 @@ export interface LyraComponentTypeMap {
       | 'mediaSession'
       | 'muted'
       | 'playbackRate'
-      | 'playbackRates'
       | 'preload'
+      | 'rates'
       | 'repeat'
       | 'size'
       | 'skipBackwardSeconds'
@@ -4338,9 +4338,12 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraCommentThreadEventMap;
     eventNames:       | 'lr-comment-delete'
+      | 'lr-comment-delete-request'
       | 'lr-comment-edit'
+      | 'lr-comment-edit-request'
       | 'lr-comment-react'
       | 'lr-comment-submit'
+      | 'lr-comment-submit-request'
       | 'lr-thread-resolve'
       | 'lr-thread-resolve-request';
     cssNames:       | '--lr-comment-thread-avatar-bg'
@@ -6608,6 +6611,7 @@ export interface LyraComponentTypeMap {
       | 'path'
       | 'strings'
       | 'types'
+      | 'withoutFocus'
       | 'withoutFocusButton',
       {}
     >;
@@ -6627,6 +6631,7 @@ export interface LyraComponentTypeMap {
       'active-category'?: LyraDrilldownPanel['activeCategory'];
       'aria-label'?: LyraDrilldownPanel['accessibleLabel'];
       'community-label'?: LyraDrilldownPanel['communityLabel'];
+      'without-focus'?: LyraDrilldownPanel['withoutFocus'];
       'without-focus-button'?: LyraDrilldownPanel['withoutFocusButton'];
     };
   };
@@ -9961,6 +9966,7 @@ export interface LyraComponentTypeMap {
     events: LyraKnowledgeBaseAdminEventMap;
     eventNames:       | 'lr-activate'
       | 'lr-ingestion-cancel'
+      | 'lr-ingestion-item-action'
       | 'lr-ingestion-retry'
       | 'lr-source-create'
       | 'lr-source-delete'
@@ -10014,12 +10020,16 @@ export interface LyraComponentTypeMap {
     eventNames:       | 'lr-camera-change'
       | 'lr-community-activate'
       | 'lr-edge-activate'
+      | 'lr-edge-enter'
+      | 'lr-edge-leave'
       | 'lr-engine-fallback'
       | 'lr-graph-view-change'
       | 'lr-hidden-types-change'
       | 'lr-hidden-types-change-request'
       | 'lr-node-activate'
+      | 'lr-node-enter'
       | 'lr-node-expand'
+      | 'lr-node-leave'
       | 'lr-node-render-error'
       | 'lr-path-request'
       | 'lr-pin-change'
@@ -10027,7 +10037,8 @@ export interface LyraComponentTypeMap {
       | 'lr-relation-activate'
       | 'lr-search-change'
       | 'lr-selection-change'
-      | 'lr-selection-change-request';
+      | 'lr-selection-change-request'
+      | 'lr-viewport-change';
     cssNames:       | '--lr-canvas-reserved-height'
       | '--lr-graph-edge-color'
       | '--lr-knowledge-graph-explorer-search-bg'
@@ -13038,7 +13049,7 @@ export interface LyraComponentTypeMap {
       {}
     >;
     events: LyraOrgChartEventMap;
-    eventNames:       | 'lr-search'
+    eventNames:       | 'lr-search-change'
       | 'lr-select'
       | 'lr-toggle'
       | 'lr-zoom-change';

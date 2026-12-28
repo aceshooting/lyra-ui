@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'പരമാവധി {count} ഓപ്ഷനുകൾ തിരഞ്ഞെടുക്കുക.',
   agentQuestionFormLoadFailed: 'ഈ ഘടകം ലോഡ് ചെയ്യാനായില്ല.',
   noData: 'ഡാറ്റയില്ല',
   legendTypeShown: '{label} കാണിക്കുന്നു',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'ആകെ {total} നോഡുകളിൽ {visible} ദൃശ്യമാണ്.',
   },
   stepperStateCompleted: 'പൂർത്തിയാക്കി',
+  retrievalResultsSelectionLimit: { one: 'പരമാവധി {count} ഫലം തിരഞ്ഞെടുക്കാം.', other: 'പരമാവധി {count} ഫലങ്ങൾ തിരഞ്ഞെടുക്കാം.' },
   sourceSearchUnavailable: 'ഈ ഡാറ്റ ഉറവിടത്തിൽ തിരയൽ ലഭ്യമല്ല.',
   sourceSelectionLoading: 'തിരഞ്ഞെടുത്ത ഇനങ്ങൾ ലോഡ് ചെയ്യുന്നു…',
   sourceSelectionFailed: 'തിരഞ്ഞെടുത്ത ഇനങ്ങൾ ലോഡ് ചെയ്യാനായില്ല.',
   chartInputLimit: 'ഇൻപുട്ട് പരിധിയിലെത്തിയതിനാൽ ചാർട്ടിലെ ചില ഡാറ്റ ഒഴിവാക്കി. ഒഴിവാക്കിയ മൂല്യങ്ങൾ പ്രതിനിധീകരിക്കാൻ ചെറുതോ മുൻകൂട്ടി സംഗ്രഹിച്ചതോ ആയ ഡാറ്റാസെറ്റ് നൽകുക.',
+  radialBarSegment: '{label}: {value}/{max}',
   catalogPickerInputLimit: 'ഇൻപുട്ട് പരിധിയിലെത്തിയതിനാൽ കാറ്റലോഗിലെ ചില എൻട്രികൾ ഒഴിവാക്കി.',
   tagFacetLimit: {
     one: '+{count} ടാഗ് കൂടി',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'ഇന്ദ്രനീലം',
   styleAccentHematite: 'ഹെമറ്റൈറ്റ്',
   logViewerFieldsTruncated: 'അധിക നെസ്റ്റഡ് ഫീൽഡുകൾ ഒഴിവാക്കി.',
+  keyValueInputLimitReached: 'പരമാവധി {max} എൻട്രികളുടെ പരിധി എത്തി.',
 };
 
 registerLyraLocale('ml', strings);

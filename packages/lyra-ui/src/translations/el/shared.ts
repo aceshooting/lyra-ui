@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Επιλέξτε το πολύ {count} επιλογές.',
   agentQuestionFormLoadFailed: 'Δεν ήταν δυνατή η φόρτωση αυτού του στοιχείου.',
   noData: 'Δεν υπάρχουν δεδομένα',
   legendTypeShown: 'Εμφανίζεται το {label}',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{visible} ορατοί από {total} κόμβους.',
   },
   stepperStateCompleted: 'Ολοκληρώθηκε',
+  retrievalResultsSelectionLimit: {
+    one: 'Μπορείτε να επιλέξετε έως {count} αποτέλεσμα.',
+    other: 'Μπορείτε να επιλέξετε έως {count} αποτελέσματα.',
+  },
   sourceSearchUnavailable: 'Η αναζήτηση δεν είναι διαθέσιμη για αυτή την πηγή δεδομένων.',
   sourceSelectionLoading: 'Φόρτωση επιλεγμένων στοιχείων…',
   sourceSelectionFailed: 'Δεν ήταν δυνατή η φόρτωση των επιλεγμένων στοιχείων.',
   chartInputLimit: 'Ορισμένα δεδομένα του γραφήματος παραλείφθηκαν επειδή συμπληρώθηκε ένα όριο εισόδου. Δώστε μικρότερο ή εκ των προτέρων συγκεντρωμένο σύνολο δεδομένων για να αναπαραστήσετε τις τιμές που παραλείφθηκαν.',
+  radialBarSegment: '{label}: {value} από {max}',
   catalogPickerInputLimit: 'Ορισμένες καταχωρίσεις του καταλόγου παραλείφθηκαν επειδή συμπληρώθηκε ένα όριο εισόδου.',
   tagFacetLimit: {
     one: 'Επιπλέον ετικέτες: +{count}',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Ζαφείρι',
   styleAccentHematite: 'Αιματίτης',
   logViewerFieldsTruncated: 'Παραλείφθηκαν επιπλέον ένθετα πεδία.',
+  keyValueInputLimitReached: 'Συμπληρώθηκε το μέγιστο όριο των {max} καταχωρίσεων.',
 };
 
 registerLyraLocale('el', strings);

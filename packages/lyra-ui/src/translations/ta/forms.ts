@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'பதிவு நீக்கப்பட்டது.',
   keyValueInputEntryRemovedNamed: '{key} நீக்கப்பட்டது.',
-  keyValueInputLimitReached: 'அதிகபட்சம் {max} பதிவுகள் எட்டப்பட்டன.',
   transferListLabel: 'பரிமாற்றப் பட்டியல்',
   transferListAvailable: 'கிடைப்பவை',
   transferListSelected: 'தேர்ந்தெடுத்தவை',

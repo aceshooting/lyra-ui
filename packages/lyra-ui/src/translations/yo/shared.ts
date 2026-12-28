@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Má ṣe yan ju àṣàyàn {count} lọ.',
   agentQuestionFormLoadFailed: 'A kò lè gbé ẹ̀yà yìí wọlé.',
   noData: 'Kò sí dátà',
   legendTypeShown: 'A ti fi {label} hàn',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: 'Àwọn nóòdù {visible} ló hàn nínú àpapọ̀ {total}.',
   },
   stepperStateCompleted: 'Ó parí',
+  retrievalResultsSelectionLimit: { other: 'O lè yan àbájáde tó pọ̀ jù lọ ní iye {count}.' },
   sourceSearchUnavailable: 'Ìṣàwárí kò sí fún orísun dátà yìí.',
   sourceSelectionLoading: 'A ń gbé àwọn ohun tí a yàn wọlé…',
   sourceSelectionFailed: 'Kò ṣeé ṣe láti gbé àwọn ohun tí a yàn wọlé.',
   chartInputLimit: 'A fi díẹ̀ lára dátà àwòrán ìṣirò sílẹ̀ nítorí pé a ti dé ààlà ìwọlé. Pèsè àkójọpọ̀ dátà tó kéré sí i tàbí èyí tí a ti ṣàkópọ̀ tẹ́lẹ̀ láti ṣojú àwọn iye tí a fi sílẹ̀.',
+  radialBarSegment: '{label}: {value} nínú {max}',
   catalogPickerInputLimit: 'A fi díẹ̀ lára àwọn àkọsílẹ̀ àtòjọ sílẹ̀ nítorí pé a ti dé ààlà ìwọlé.',
   tagFacetLimit: {
     other: '+{count} àmì sí i',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Sàfáyà',
   styleAccentHematite: 'Hẹ́mátáìtì',
   logViewerFieldsTruncated: 'A fo àwọn pápá inú mìíràn sílẹ̀.',
+  keyValueInputLimitReached: 'A ti dé òpin àkọsílẹ̀ {max}.',
 };
 
 registerLyraLocale('yo', strings);

@@ -24,7 +24,7 @@ Replacing a workbook or switching data sources opens the first sheet. Writing `s
 
 Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spreadsheet-viewer-radius` on the frame. `--lr-spreadsheet-viewer-header-row-bg` sets the column heading background.
 
-Setting `scrollMode` to `page` (attribute `scroll-mode="page"`) lets the page scroll both axes, keeps the header sticky and ignores `max-height`. The default `self` uses the viewer’s own scrollport.
+Setting `scrollMode` to `page` (attribute `scroll-mode="page"`, reflected) lets the page scroll both axes, keeps the header sticky and ignores `max-height`. The default `self` uses the viewer’s own scrollport.
 
 Fetches `.xlsx`, `.xlsm`, `.xlsb`, `.ods`, and `.xls` workbooks with the optional `xlsx` (SheetJS)
 peer, falling back to a built-in `.xlsx`/`.xlsm` reader on the optional `fflate` and `saxes` peers
@@ -35,7 +35,8 @@ Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw g
 its header row included, resolving the target sheet from the anchor's own `sheet` field (falling
 back to a `Sheet!`-prefixed `range`, then the active sheet); `scrollToAnchor()` switches
 `<lr-tab-group>`'s active tab first when needed, then scrolls the addressed row/column into view.
-`highlights` paint as a focusable `part="cell-highlight"`. A jump whose workbook is replaced by a
+`highlights` paint as `part="cell-highlight"` cells, each with a focusable
+`part="cell-highlight-action"` button. A jump whose workbook is replaced by a
 concurrent `src`, `workbook`, or `dataSource` reassignment mid-flight reports `found: false` rather than a phantom success.
 
 **Properties:** `src: string = ''` and `name: string = ''`. `maxHeight: string = ''` (attribute

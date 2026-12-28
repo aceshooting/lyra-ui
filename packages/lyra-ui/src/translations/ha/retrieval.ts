@@ -265,10 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Ana nuna hanyoyin haɗi {shown} cikin {total}.',
   graphExplorerSearchLimit: 'Ana nuna sakamako {shown} cikin {total}.',
   retrievalResultsSelectRowOrdinal: 'Zaɓi sakamako {index} cikin {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Za ka iya zaɓar sakamako {count} a mafi yawa.',
-    other: 'Za ka iya zaɓar sakamako {count} a mafi yawa.',
-  },
   chunkInspectorOpenOrdinal: 'Sakamako {index} cikin {total}',
   ragAnswerEmpty: 'Babu amsa tukuna',
   retrievalTraceEmpty: 'Babu matakan dawo da bayanai',

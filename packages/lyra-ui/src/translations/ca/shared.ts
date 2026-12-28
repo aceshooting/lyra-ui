@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Seleccioneu com a màxim {count} opcions.',
   agentQuestionFormLoadFailed: 'No s’ha pogut carregar aquest component.',
   noData: 'No hi ha dades',
   legendTypeShown: '{label} visible',
@@ -223,10 +224,16 @@ const strings: LyraLocaleStrings = {
     other: '{visible} visibles de {total} nodes.',
   },
   stepperStateCompleted: 'Completat',
+  retrievalResultsSelectionLimit: {
+    many: 'Podeu seleccionar com a màxim {count} de resultats.',
+    one: 'Podeu seleccionar com a màxim {count} resultat.',
+    other: 'Podeu seleccionar com a màxim {count} resultats.',
+  },
   sourceSearchUnavailable: 'La cerca no està disponible per a aquesta font de dades.',
   sourceSelectionLoading: 'S’estan carregant els elements seleccionats…',
   sourceSelectionFailed: 'No s’han pogut carregar els elements seleccionats.',
   chartInputLimit: 'S’han omès algunes dades del gràfic perquè s’ha arribat a un límit d’entrada. Proporcioneu un conjunt de dades més petit o preagregat per representar els valors omesos.',
+  radialBarSegment: '{label}: {value} de {max}',
   catalogPickerInputLimit: 'S’han omès algunes entrades del catàleg perquè s’ha arribat a un límit d’entrada.',
   tagFacetLimit: {
     one: '+{count} etiqueta més',
@@ -253,6 +260,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematites',
   logViewerFieldsTruncated: 'S’han omès camps imbricats addicionals.',
+  keyValueInputLimitReached: 'S’ha arribat al màxim de {max} entrades.',
 };
 
 registerLyraLocale('ca', strings);

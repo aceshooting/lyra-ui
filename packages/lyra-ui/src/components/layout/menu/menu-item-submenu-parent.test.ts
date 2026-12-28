@@ -58,7 +58,7 @@ describe('submenu parent', () => {
 
   for (const [direction, edge, side] of [['ltr', 'left', 'right'], ['ltr', 'right', 'left'], ['rtl', 'right', 'left'], ['rtl', 'left', 'right']] as const) {
     it(`keeps --submenu-offset on the side where the submenu opens (${direction}, parent at the ${edge})`, async () => {
-      const wrapper = await fixture<HTMLElement>(html`<div role="menu" aria-label="Actions" dir=${direction}
+      const wrapper = await fixture<HTMLElement>(html`<div data-lr-theme-scope role="menu" aria-label="Actions" dir=${direction}
         style="position: fixed; inset-block-start: 40px; inline-size: 160px; ${edge}: 8px; --submenu-offset: 12px; --lr-transition-fast: 0ms">
         <lr-menu-item id="share">Share
           <lr-menu slot="submenu" id="panel"><lr-menu-item value="email">Email</lr-menu-item></lr-menu>

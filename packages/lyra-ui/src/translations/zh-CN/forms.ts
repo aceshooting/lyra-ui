@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: '条目已移除。',
   keyValueInputEntryRemovedNamed: '已移除 {key}。',
-  keyValueInputLimitReached: '已达到最多 {max} 个条目的上限。',
   transferListLabel: '穿梭框',
   transferListAvailable: '可用',
   transferListSelected: '已选中',

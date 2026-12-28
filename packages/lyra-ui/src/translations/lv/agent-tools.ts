@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Ievadiet vērtību, kas nav lielāka par {value}.',
   toolParamFormat: 'Ievadiet derīgu vērtību formātā {format}.',
   toolParamMinItems: 'Atlasiet vismaz {count} opcijas.',
-  toolParamMaxItems: 'Atlasiet ne vairāk kā {count} opcijas.',
   toolParamInvalidConstraint: 'Šim laukam ir nederīgs ierobežojums.',
   toolParamInvalidSelection: 'Atlasiet tikai pieejamās opcijas bez dublikātiem.',
   permissionRulesLabel: 'Atļauju kārtulas',

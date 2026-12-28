@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'အများဆုံး ရွေးချယ်စရာ {count} ခုကို ရွေးပါ။',
   agentQuestionFormLoadFailed: 'ဤအစိတ်အပိုင်းကို မတင်နိုင်ခဲ့ပါ။',
   noData: 'ဒေတာမရှိပါ',
   legendTypeShown: '{label} ကို ပြထားသည်',
@@ -205,10 +206,12 @@ const strings: LyraLocaleStrings = {
     other: 'နိုဒ် {total} ခုအနက် {visible} ခု မြင်နိုင်သည်။',
   },
   stepperStateCompleted: 'ပြီးသွားပြီ',
+  retrievalResultsSelectionLimit: { other: 'ရလဒ် {count} ခုအထိသာ ရွေးချယ်နိုင်သည်။' },
   sourceSearchUnavailable: 'ဤဒေတာအရင်းအမြစ်အတွက် ရှာဖွေမှုမရနိုင်ပါ။',
   sourceSelectionLoading: 'ရွေးထားသော အရာများကို တင်နေသည်…',
   sourceSelectionFailed: 'ရွေးထားသော အရာများကို တင်၍မရပါ။',
   chartInputLimit: 'ထည့်သွင်းမှုကန့်သတ်ချက်သို့ ရောက်ရှိသွားသောကြောင့် ဇယားဒေတာအချို့ကို ချန်လှပ်ထားသည်။ ချန်လှပ်ထားသော တန်ဖိုးများကို ဖော်ပြရန် ပိုသေးငယ်သော သို့မဟုတ် ကြိုတင်စုစည်းထားသော ဒေတာအစုကို ပေးပါ။',
+  radialBarSegment: '{label} — စုစုပေါင်း {max} အနက် {value}',
   catalogPickerInputLimit: 'ထည့်သွင်းမှုကန့်သတ်ချက်သို့ ရောက်ရှိသွားသောကြောင့် ကတ်တလောက်စာရင်းအချို့ကို ချန်လှပ်ထားသည်။',
   tagFacetLimit: {
     other: 'နောက်ထပ် တဂ်များ: +{count}',
@@ -233,6 +236,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'နီလာ',
   styleAccentHematite: 'ဟီမာတိုက်',
   logViewerFieldsTruncated: 'အပိုအတွင်းအကွက်များကို ချန်လှပ်ထားသည်။',
+  keyValueInputLimitReached: 'အများဆုံး အချက် {max} ခု ပြည့်သွားပါပြီ။',
 };
 
 registerLyraLocale('my', strings);

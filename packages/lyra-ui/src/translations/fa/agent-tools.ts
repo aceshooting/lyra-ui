@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'مقداری حداکثر برابر با {value} وارد کنید.',
   toolParamFormat: 'یک مقدار معتبر {format} وارد کنید.',
   toolParamMinItems: 'حداقل {count} گزینه را انتخاب کنید.',
-  toolParamMaxItems: 'حداکثر {count} گزینه را انتخاب کنید.',
   toolParamInvalidConstraint: 'این فیلد دارای یک محدودیت نامعتبر است.',
   toolParamInvalidSelection: 'فقط گزینه‌های موجود را بدون موارد تکراری انتخاب کنید.',
   permissionRulesLabel: 'قوانین مجوز',

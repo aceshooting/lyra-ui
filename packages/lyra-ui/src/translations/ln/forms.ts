@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Likomi elongolami.',
   keyValueInputEntryRemovedNamed: '{key} elongolami.',
-  keyValueInputLimitReached: 'Ndelo ya makomi {max} ekoki.',
   transferListLabel: 'Liste ya kotinda',
   transferListAvailable: 'Ezali',
   transferListSelected: 'Eponami',

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Ketik nilai paling akeh {value}.',
   toolParamFormat: 'Ketik nilai {format} sing bener.',
   toolParamMinItems: 'Pilih paling ora {count} opsi.',
-  toolParamMaxItems: 'Pilih paling akeh {count} opsi.',
   toolParamInvalidConstraint: 'Kolom iki nduweni kendala sing ora sah.',
   toolParamInvalidSelection: 'Pilih mung opsi sing kasedhiya, tanpa duplikat.',
   permissionRulesLabel: 'Aturan idin',

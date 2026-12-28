@@ -43,7 +43,7 @@ final value below `1e-18` in scientific notation. Invalid samples are omitted, s
 - `data: string | null = ''` — space-separated finite numbers such as `"5 4 4 3 4 2 3"`; at least two
   finite values are required. Invalid/non-finite tokens are dropped, and a remaining series shorter
   than two values renders the named empty wrapper without an invalid SVG path
-- `label: string = ''` — accessible name applied verbatim to the SVG
+- `label: string = ''` — accessible name of the SVG, trimmed; blank uses a generated summary
 - `trend?: 'positive'|'negative'|'neutral'` (reflected) — selects semantic Lyra-token defaults for
   the line and fill. The public color custom properties below always override it
 
@@ -96,7 +96,8 @@ It adds no table, CSV or source-selection event.
 
 **CSS parts:** `sparkline` is the outer SVG, `fill` is the
 area path for solid/gradient fill style, `line` is the stroke path, and the additive `bar` is each
-extension-mode rectangle. `status` is the visible invalid-prepared-input message.
+extension-mode rectangle up to 64 samples. From 65 samples on, one `bar` path draws all bars, so `fill` still
+applies but the geometry of a rectangle, such as `rx`, does not. `status` is the visible invalid-prepared-input message.
 
 **Themeable custom properties:** `--fill-color` (area/gradient stop color), `--line-color` (stroke
 color), and `--line-width` (stroke width). Each reads through the live CSS cascade; line/fill

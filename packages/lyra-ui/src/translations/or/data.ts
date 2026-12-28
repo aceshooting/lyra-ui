@@ -423,7 +423,6 @@ const strings: LyraLocaleStrings = {
   choroplethInvalidGeometry: 'ଜ୍ୟାମିତି ଅବୈଧ ହୋଇଥିବାରୁ ମାନଚିତ୍ର ଅଙ୍କନ କରାଯାଇପାରିବ ନାହିଁ। ଦ୍ରାଘିମା ଓ ଅକ୍ଷାଂଶ ସ୍ଥାନାଙ୍କ ସହିତ ବହୁଭୁଜ ଫିଚର ଦିଅନ୍ତୁ।',
   calendarInputLimit: '{total}ଟି କାର୍ଯ୍ୟକ୍ରମରୁ {count}ଟି ଦେଖାଯାଉଛି। ଅନ୍ୟ କାର୍ଯ୍ୟକ୍ରମଗୁଡ଼ିକୁ ସାମିଲ କରିବାକୁ ଏକ ଛୋଟ ତାରିଖ ପରିସର ଦିଅନ୍ତୁ।',
   heatmapInputLimit: 'ଇନପୁଟ୍ ସୀମାରେ ପହଞ୍ଚିଥିବାରୁ ହିଟ୍‌ମ୍ୟାପ୍‌ର କିଛି ସଜାଣି କିମ୍ବା ଚୟନିତ କୋଷ ବାଦ ଦିଆଯାଇଛି।',
-  radialBarSegment: '{label}: {max}ରୁ {value}',
   categoryBarRange: '{start} ରୁ {end} ପର୍ଯ୍ୟନ୍ତ',
   categoryBarMarker: 'ଚିହ୍ନକ: {value}, ପରିସର {start} ରୁ {end} ପର୍ଯ୍ୟନ୍ତ',
   logViewerLabel: 'ଲଗ୍ ଦର୍ଶକ',

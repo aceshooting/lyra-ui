@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'حداکثر {count} گزینه را انتخاب کنید.',
   agentQuestionFormLoadFailed: 'این مؤلفه بارگیری نشد.',
   noData: 'داده‌ای وجود ندارد',
   legendTypeShown: '{label} نشان داده شده است',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{visible} گره از مجموع {total} گره قابل مشاهده است.',
   },
   stepperStateCompleted: 'تکمیل شد',
+  retrievalResultsSelectionLimit: {
+    one: 'حداکثر {count} نتیجه را می‌توانید انتخاب کنید.',
+    other: 'حداکثر {count} نتیجه را می‌توانید انتخاب کنید.',
+  },
   sourceSearchUnavailable: 'جست‌وجو برای این منبع داده در دسترس نیست.',
   sourceSelectionLoading: 'در حال بارگیری موارد انتخاب‌شده…',
   sourceSelectionFailed: 'موارد انتخاب‌شده بارگیری نشد.',
   chartInputLimit: 'برخی داده‌های نمودار به‌دلیل رسیدن به محدودیت ورودی حذف شدند. برای نمایش مقادیر حذف‌شده، مجموعه‌داده‌ای کوچک‌تر یا از پیش تجمیع‌شده ارائه کنید.',
+  radialBarSegment: '{label}: {value} از {max}',
   catalogPickerInputLimit: 'برخی ورودی‌های فهرست به‌دلیل رسیدن به محدودیت ورودی حذف شدند.',
   tagFacetLimit: {
     one: '+{count} برچسب دیگر',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'یاقوت کبود',
   styleAccentHematite: 'هماتیت',
   logViewerFieldsTruncated: 'فیلدهای تودرتوی اضافی حذف شدند.',
+  keyValueInputLimitReached: 'به حداکثر {max} ورودی رسیدید.',
 };
 
 registerLyraLocale('fa', strings, { dir: 'rtl', name: 'فارسی' });

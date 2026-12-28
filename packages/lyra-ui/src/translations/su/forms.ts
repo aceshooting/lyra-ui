@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Éntri dicabut.',
   keyValueInputEntryRemovedNamed: '{key} dicabut.',
-  keyValueInputLimitReached: 'Wates maksimal {max} éntri geus kahontal.',
   transferListLabel: 'Daptar mindahkeun',
   transferListAvailable: 'Sadia',
   transferListSelected: 'Dipilih',

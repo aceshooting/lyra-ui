@@ -257,7 +257,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '显示 {shown} 条连接，共 {total} 条。',
   graphExplorerSearchLimit: '显示 {shown} 个匹配项，共 {total} 个。',
   retrievalResultsSelectRowOrdinal: '选择结果 {index}（共 {total} 个），{label}',
-  retrievalResultsSelectionLimit: { other: '最多可选择 {count} 个结果。' },
   chunkInspectorOpenOrdinal: '第 {index} 个结果（共 {total} 个）',
   ragAnswerEmpty: '还没有答案',
   retrievalTraceEmpty: '无检索阶段',

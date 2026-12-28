@@ -76,8 +76,8 @@ outcomes. With `internal-link-prefix` set, its intercepted links also pass throu
 
 **Slots:** none — content renders from `content`, not a slot.
 
-**CSS parts:** `base`, `cursor` (only rendered while `streaming` is `true`), plus every part
-`<lr-markdown-core>` documents forwarded verbatim from the composed `<lr-markdown-core>` in
+**CSS parts:** `base`, `cursor` (only rendered while `streaming` is `true`), plus these
+`<lr-markdown-core>` parts, forwarded verbatim from the composed `<lr-markdown-core>` in
 Markdown mode via `exportparts`: `content`, `heading`, `paragraph`, `list`, `task-item`,
 `code-block`, `code-block-header`, `code-block-language`, `code-block-copy`, `inline-code`, `link`,
 `table-wrapper`, `table`, `blockquote`, `img`, `math`, `task-list`, `task-item-checked`,

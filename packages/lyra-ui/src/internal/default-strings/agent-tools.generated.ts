@@ -287,7 +287,6 @@ export const LYRA_DEFAULT_toolParamBooleanTrue: LyraMessage = 'True';
 export const LYRA_DEFAULT_toolParamFormat: LyraMessage = 'Enter a valid {format} value.';
 export const LYRA_DEFAULT_toolParamInvalidConstraint: LyraMessage = 'This field has an invalid constraint.';
 export const LYRA_DEFAULT_toolParamInvalidSelection: LyraMessage = 'Select only available options, without duplicates.';
-export const LYRA_DEFAULT_toolParamMaxItems: LyraMessage = 'Maximum number of selected options: {count}.';
 export const LYRA_DEFAULT_toolParamMaxLength: LyraMessage = 'Maximum number of characters: {count}.';
 export const LYRA_DEFAULT_toolParamMaximum: LyraMessage = 'Enter a value of at most {value}.';
 export const LYRA_DEFAULT_toolParamMinItems: LyraMessage = 'Minimum number of selected options: {count}.';

@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Inaonyesha viungo {shown} kati ya {total}.',
   graphExplorerSearchLimit: 'Inaonyesha {shown} kati ya {total} zinazolingana.',
   retrievalResultsSelectRowOrdinal: 'Chagua tokeo {index} kati ya {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Unaweza kuchagua tokeo {count} kwa kiwango cha juu.',
-    other: 'Unaweza kuchagua matokeo {count} kwa kiwango cha juu.',
-  },
   chunkInspectorOpenOrdinal: 'Tokeo {index} kati ya {total}',
   ragAnswerEmpty: 'Hakuna jibu bado',
   retrievalTraceEmpty: 'Hakuna hatua za kurejesha',

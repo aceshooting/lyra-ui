@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Er worden {shown} van {total} verbindingen weergegeven.',
   graphExplorerSearchLimit: 'Er worden {shown} van {total} overeenkomsten weergegeven.',
   retrievalResultsSelectRowOrdinal: 'Resultaat {index} van {total} selecteren, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'U kunt maximaal {count} resultaat selecteren.',
-    other: 'U kunt maximaal {count} resultaten selecteren.',
-  },
   chunkInspectorOpenOrdinal: 'Resultaat {index} van {total}',
   ragAnswerEmpty: 'Nog geen antwoord',
   retrievalTraceEmpty: 'Geen ophaalfasen',

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Tyá motuya oyo eleki {value} te.',
   toolParamFormat: 'Tyá motuya ya {format} oyo ezali malamu.',
   toolParamMinItems: 'Pona ata ba options {count}.',
-  toolParamMaxItems: 'Pona ba options koleka {count} te.',
   toolParamInvalidConstraint: 'Esika oyo ezali na bopekisami ya mabe.',
   toolParamInvalidSelection: 'Pona kaka ba options oyo ezali, kozongela moko te.',
   permissionRulesLabel: 'Mibeko ya ndingisa',

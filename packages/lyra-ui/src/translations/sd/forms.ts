@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'داخلا هٽائي وئي.',
   keyValueInputEntryRemovedNamed: '{key} هٽايو ويو.',
-  keyValueInputLimitReached: 'وڌ ۾ وڌ {max} داخلائن جي حد پوري ٿي.',
   transferListLabel: 'منتقلي فهرست',
   transferListAvailable: 'دستياب',
   transferListSelected: 'چونڊيل',

@@ -1086,10 +1086,22 @@ export type LyraColumnVisibilityChangeEvent = LyraDataGridEventMap['lr-column-vi
 export type LyraCommentDeleteEvent = LyraCommentThreadEventMap['lr-comment-delete'];
 
 /**
+ * `lr-comment-delete-request` — dispatched by `<lr-comment-thread>`; detail
+ * `LyraCommentThreadEventMap['lr-comment-delete-request']`.
+ */
+export type LyraCommentDeleteRequestEvent = LyraCommentThreadEventMap['lr-comment-delete-request'];
+
+/**
  * `lr-comment-edit` — dispatched by `<lr-comment-thread>`; detail
  * `LyraCommentThreadEventMap['lr-comment-edit']`.
  */
 export type LyraCommentEditEvent = LyraCommentThreadEventMap['lr-comment-edit'];
+
+/**
+ * `lr-comment-edit-request` — dispatched by `<lr-comment-thread>`; detail
+ * `LyraCommentThreadEventMap['lr-comment-edit-request']`.
+ */
+export type LyraCommentEditRequestEvent = LyraCommentThreadEventMap['lr-comment-edit-request'];
 
 /**
  * `lr-comment-react` — dispatched by `<lr-comment-thread>`; detail
@@ -1102,6 +1114,12 @@ export type LyraCommentReactEvent = LyraCommentThreadEventMap['lr-comment-react'
  * `LyraCommentThreadEventMap['lr-comment-submit']`.
  */
 export type LyraCommentSubmitEvent = LyraCommentThreadEventMap['lr-comment-submit'];
+
+/**
+ * `lr-comment-submit-request` — dispatched by `<lr-comment-thread>`; detail
+ * `LyraCommentThreadEventMap['lr-comment-submit-request']`.
+ */
+export type LyraCommentSubmitRequestEvent = LyraCommentThreadEventMap['lr-comment-submit-request'];
 
 /**
  * `lr-community-activate` — dispatched by 2 components: `<lr-graph>`,
@@ -1420,14 +1438,20 @@ export type LyraEdgeActivateEvent =
   | LyraKnowledgeGraphExplorerEventMap['lr-edge-activate'];
 
 /**
- * `lr-edge-enter` — dispatched by `<lr-graph>`; detail `LyraGraphEventMap['lr-edge-enter']`.
+ * `lr-edge-enter` — dispatched by 2 components: `<lr-graph>`, `<lr-knowledge-graph-explorer>`;
+ * detail union of 2, e.g. `LyraGraphEventMap['lr-edge-enter']`.
  */
-export type LyraEdgeEnterEvent = LyraGraphEventMap['lr-edge-enter'];
+export type LyraEdgeEnterEvent =
+  | LyraGraphEventMap['lr-edge-enter']
+  | LyraKnowledgeGraphExplorerEventMap['lr-edge-enter'];
 
 /**
- * `lr-edge-leave` — dispatched by `<lr-graph>`; detail `LyraGraphEventMap['lr-edge-leave']`.
+ * `lr-edge-leave` — dispatched by 2 components: `<lr-graph>`, `<lr-knowledge-graph-explorer>`;
+ * detail union of 2, e.g. `LyraGraphEventMap['lr-edge-leave']`.
  */
-export type LyraEdgeLeaveEvent = LyraGraphEventMap['lr-edge-leave'];
+export type LyraEdgeLeaveEvent =
+  | LyraGraphEventMap['lr-edge-leave']
+  | LyraKnowledgeGraphExplorerEventMap['lr-edge-leave'];
 
 /**
  * `lr-edit` — dispatched by `<lr-message-actions>`; detail
@@ -1969,6 +1993,12 @@ export type LyraIndexChangeEvent = LyraLightboxEventMap['lr-index-change'];
  * `LyraKnowledgeBaseAdminEventMap['lr-ingestion-cancel']`.
  */
 export type LyraIngestionCancelEvent = LyraKnowledgeBaseAdminEventMap['lr-ingestion-cancel'];
+
+/**
+ * `lr-ingestion-item-action` — dispatched by `<lr-knowledge-base-admin>`; detail
+ * `LyraKnowledgeBaseAdminEventMap['lr-ingestion-item-action']`.
+ */
+export type LyraIngestionItemActionEvent = LyraKnowledgeBaseAdminEventMap['lr-ingestion-item-action'];
 
 /**
  * `lr-ingestion-retry` — dispatched by `<lr-knowledge-base-admin>`; detail
@@ -2794,9 +2824,12 @@ export type LyraNodeActivateEvent =
 export type LyraNodeAddEvent = LyraFlowCanvasEventMap['lr-node-add'];
 
 /**
- * `lr-node-enter` — dispatched by `<lr-graph>`; detail `LyraGraphEventMap['lr-node-enter']`.
+ * `lr-node-enter` — dispatched by 2 components: `<lr-graph>`, `<lr-knowledge-graph-explorer>`;
+ * detail union of 2, e.g. `LyraGraphEventMap['lr-node-enter']`.
  */
-export type LyraNodeEnterEvent = LyraGraphEventMap['lr-node-enter'];
+export type LyraNodeEnterEvent =
+  | LyraGraphEventMap['lr-node-enter']
+  | LyraKnowledgeGraphExplorerEventMap['lr-node-enter'];
 
 /**
  * `lr-node-expand` — dispatched by 4 components: `<lr-entity-dossier>`, `<lr-graph>`,
@@ -2809,9 +2842,12 @@ export type LyraNodeExpandEvent =
   | LyraNeighborListEventMap['lr-node-expand'];
 
 /**
- * `lr-node-leave` — dispatched by `<lr-graph>`; detail `LyraGraphEventMap['lr-node-leave']`.
+ * `lr-node-leave` — dispatched by 2 components: `<lr-graph>`, `<lr-knowledge-graph-explorer>`;
+ * detail union of 2, e.g. `LyraGraphEventMap['lr-node-leave']`.
  */
-export type LyraNodeLeaveEvent = LyraGraphEventMap['lr-node-leave'];
+export type LyraNodeLeaveEvent =
+  | LyraGraphEventMap['lr-node-leave']
+  | LyraKnowledgeGraphExplorerEventMap['lr-node-leave'];
 
 /**
  * `lr-node-move` — dispatched by `<lr-flow-canvas>`; detail
@@ -3662,23 +3698,22 @@ export type LyraSchemaSelectEvent = LyraJsonSchemaViewerEventMap['lr-schema-sele
 export type LyraScrollEvent = LyraScrollerEventMap['lr-scroll'];
 
 /**
- * `lr-search` — dispatched by 3 components: `<lr-org-chart>`, `<lr-retrieval-search>`,
- * `<lr-search-query-input>`; detail union of 3, e.g. `LyraOrgChartEventMap['lr-search']`.
+ * `lr-search` — dispatched by 2 components: `<lr-retrieval-search>`, `<lr-search-query-input>`;
+ * detail union of 2, e.g. `LyraRetrievalSearchEventMap['lr-search']`.
  */
 export type LyraSearchEvent =
-  | LyraOrgChartEventMap['lr-search']
   | LyraRetrievalSearchEventMap['lr-search']
   | LyraSearchQueryInputEventMap['lr-search'];
 
 /**
- * `lr-search-change` — dispatched by 26 components: `<lr-archive-viewer>`, `<lr-av-player>`,
+ * `lr-search-change` — dispatched by 27 components: `<lr-archive-viewer>`, `<lr-av-player>`,
  * `<lr-calendar-viewer>`, `<lr-contact-viewer>`, `<lr-csv-viewer>`, `<lr-data-grid>`,
  * `<lr-dataset-viewer>`, `<lr-diff-view>`, `<lr-document-compare>`, `<lr-document-viewer>`,
  * `<lr-docx-viewer>`, `<lr-ebook-viewer>`, `<lr-email-viewer>`, `<lr-geojson-viewer>`,
  * `<lr-html-viewer>`, `<lr-include>`, `<lr-json-viewer>`, `<lr-knowledge-graph-explorer>`,
- * `<lr-message-parts>`, `<lr-notebook-viewer>`, `<lr-pdf-viewer>`, `<lr-pptx-viewer>`,
- * `<lr-spreadsheet-viewer>`, `<lr-terminal>`, `<lr-tool-call-block>`, `<lr-xml-viewer>`; detail
- * union of 24, e.g. `LyraAvPlayerEventMap['lr-search-change']`.
+ * `<lr-message-parts>`, `<lr-notebook-viewer>`, `<lr-org-chart>`, `<lr-pdf-viewer>`,
+ * `<lr-pptx-viewer>`, `<lr-spreadsheet-viewer>`, `<lr-terminal>`, `<lr-tool-call-block>`,
+ * `<lr-xml-viewer>`; detail union of 25, e.g. `LyraAvPlayerEventMap['lr-search-change']`.
  */
 export type LyraSearchChangeEvent =
   | LyraAvPlayerEventMap['lr-search-change']
@@ -3699,6 +3734,7 @@ export type LyraSearchChangeEvent =
   | LyraJsonViewerEventMap['lr-search-change']
   | LyraKnowledgeGraphExplorerEventMap['lr-search-change']
   | LyraNotebookViewerEventMap['lr-search-change']
+  | LyraOrgChartEventMap['lr-search-change']
   | LyraPdfViewerEventMap['lr-search-change']
   | LyraPptxViewerEventMap['lr-search-change']
   | LyraSpreadsheetViewerEventMap['lr-search-change']
@@ -4574,12 +4610,14 @@ export type LyraViewerDiagnosticEvent =
   | LyraPptxViewerEventMap['lr-viewer-diagnostic'];
 
 /**
- * `lr-viewport-change` — dispatched by 2 components: `<lr-flow-canvas>`, `<lr-graph>`; detail
- * union of 2, e.g. `LyraFlowCanvasEventMap['lr-viewport-change']`.
+ * `lr-viewport-change` — dispatched by 3 components: `<lr-flow-canvas>`, `<lr-graph>`,
+ * `<lr-knowledge-graph-explorer>`; detail union of 3, e.g.
+ * `LyraFlowCanvasEventMap['lr-viewport-change']`.
  */
 export type LyraViewportChangeEvent =
   | LyraFlowCanvasEventMap['lr-viewport-change']
-  | LyraGraphEventMap['lr-viewport-change'];
+  | LyraGraphEventMap['lr-viewport-change']
+  | LyraKnowledgeGraphExplorerEventMap['lr-viewport-change'];
 
 /**
  * `lr-virtual-scroll` — dispatched by `<lr-virtual-list>`; detail
@@ -4803,9 +4841,12 @@ export interface LyraGlobalEventMap {
   'lr-column-resize-request': LyraColumnResizeRequestEvent;
   'lr-column-visibility-change': LyraColumnVisibilityChangeEvent;
   'lr-comment-delete': LyraCommentDeleteEvent;
+  'lr-comment-delete-request': LyraCommentDeleteRequestEvent;
   'lr-comment-edit': LyraCommentEditEvent;
+  'lr-comment-edit-request': LyraCommentEditRequestEvent;
   'lr-comment-react': LyraCommentReactEvent;
   'lr-comment-submit': LyraCommentSubmitEvent;
+  'lr-comment-submit-request': LyraCommentSubmitRequestEvent;
   'lr-community-activate': LyraCommunityActivateEvent;
   'lr-complete': LyraCompleteEvent;
   'lr-connect': LyraConnectEvent;
@@ -4914,6 +4955,7 @@ export interface LyraGlobalEventMap {
   'lr-include-error': LyraIncludeErrorEvent;
   'lr-index-change': LyraIndexChangeEvent;
   'lr-ingestion-cancel': LyraIngestionCancelEvent;
+  'lr-ingestion-item-action': LyraIngestionItemActionEvent;
   'lr-ingestion-retry': LyraIngestionRetryEvent;
   'lr-initial-focus': LyraInitialFocusEvent;
   'lr-input': LyraInputEvent;

@@ -93,9 +93,9 @@ absolutely positioned player, set both block insets to reserve space above and b
 </div>
 ```
 
-**Methods:** `getState(): VideoState` returns a fresh synchronous
-`{ playing, currentTime, duration, volume, muted, playbackRate }` snapshot. `VideoState` is the
-canonical upstream-compatible authoring type.
+**Methods:** `getState(): LyraVideoState` returns a fresh synchronous
+`{ playing, currentTime, duration, volume, muted, playbackRate }` snapshot. `VideoState` is its
+deprecated alias.
 `getVideoElement(): HTMLVideoElement | undefined` returns the private native element after mount;
 `play(): Promise<void>` applies a pending source assignment before starting native playback and
 returns the native promise, including any rejection. While the player is not in a document it resolves
@@ -108,7 +108,8 @@ promise/rejection and reject with an owner-realm `DOMException` named `NotSuppor
 capability is absent. `load()` is a
 Lyra extension that re-clones current light-DOM sources/tracks and restarts native resource
 selection under a fresh event generation. `focus(options?)`, `blur()`, and `click()` forward to the
-play/pause control (absent, and therefore a no-op, under `controls="none"`).
+play/pause control. Under `controls="none"` that is the play button on a visible poster; without one
+they do nothing.
 
 **Events:** native `ended`, `error`, `loadedmetadata`, `pause`, `play`, `timeupdate`, and
 `volumechange`, relayed exactly once from the host as native `Event` instances. They remain

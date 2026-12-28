@@ -274,7 +274,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   supporting linear and logarithmic scales (`xScale`, `yScale`, or `scaleType`), gridlines, ticks,
   reference annotations, keyboard navigation, activation events, and CSV export (`series, label, x, y`).
   Supply `{ x, y, r?, color?, label? }` entries in each dataset's `points` array, or numeric `data`
-  values (which plot at zero-based indices `x = index`).
+  values. Without `points`, `x` is the entry of `labels` when that is a finite number, otherwise the
+  zero-based index.
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–5,000; values above the hard maximum of 5,000 clamp to it, and blank, non-numeric or
   non-finite values or a removed attribute use the default of 1,000. Unlike `lr-chart` and
@@ -294,7 +295,7 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   density, ID-reveal or scatter/bubble route.
 - `labels: readonly string[] = []` (attribute: false)
 - `datasets: readonly LyraLiteChartSeries[] = []` (attribute: false) —
-  `LyraLiteChartSeries { readonly nullStyle?: LyraLiteChartNullStyle; readonly label: string; readonly data: readonly (number|null)[];
+  `LyraLiteChartSeries { readonly nullStyle?: LyraLiteChartNullStyle; readonly label: string; readonly data: LyraLiteChartNumericData;
   readonly points?: readonly LyraLiteChartPoint[];
   readonly color?: string; readonly colors?: readonly string[]; readonly legend?: boolean;
   readonly legendGroup?: string; readonly dash?: boolean | readonly number[] }`, where
@@ -305,8 +306,9 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   Line strokes, line points and series legend swatches use the series color.
   `color` accepts a valid CSS `color`, while invalid values,
   declaration-breaking input, and `url()` paint servers fall back to the built-in palette. A
-  runtime entry whose required `data` member is not an array is dropped while valid siblings
-  continue to render.
+  runtime entry without an array or numeric typed array in `data`, and without `points`, is dropped
+  while valid siblings continue to render. `LyraLiteChartNumericData` is `readonly (number|null)[]`
+  or a numeric typed array such as `Float32Array`.
 - `seriesColors: readonly (readonly [seriesId: string, color: string])[] = []` (property only) —
   colors for `preparedData` series keyed by prepared series ID (a category summary's `seriesId`
   included). Each color is a CSS color, including `var()` and `color-mix()`, and paints the series'
@@ -771,7 +773,7 @@ button surrounding a bar group in category mode, with explicit pressed state), `
 `category-gap` (keyboard-readable category placeholder), `category-band`,
 `category-band-fill`, `category-band-edge`, `category-band-label`, `legend`, `legend-item`, `legend-item-hidden`
 (the legend button for a hidden series), `legend-swatch`, `legend-text` (extra per-item text after
-the series label, rendered only when `legendText` is set), `live-region` (the current mark
+the series label, as `legendDisplay` selects), `live-region` (the current mark
 announcement for keyboard users), `data-list` (a visually hidden sampled list of plotted data
 points — single-series legacy/category input or any prepared ordered series), `data-table` (the generated/slotted alternative container),
 `data-table-toggle` (the `dataTableToggle` disclosure button), `table`
@@ -976,5 +978,6 @@ Their transparent pointer targets retain their own radius.
 
 ### High-density Canvas 2D fast path
 
-- `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface for dense line and scatter charts. `'auto'` upgrades automatically when there are more numeric points than `canvasThreshold`; `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer.
-- `canvasThreshold: number = 1000` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` switches dense line/scatter plots onto the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing for line charts. A scatter chart compares every point that is not farther away in x than the nearest one found so far: few near dense data, up to all points when the pointer is far from all of them or many share one x. It adds no SVG marks.
+- `renderer: 'auto' | 'svg' | 'canvas' = 'auto'` (reflected) — selects the plot surface. `'svg'` forces inline SVG; `'canvas'` opts directly into the lazy Canvas 2D renderer. `'auto'` uses the canvas when there are more points than `canvasThreshold` and one of these holds: a series holds a typed array, `canvasThreshold` is not 1,000, `maxRecords` is above it, the chart is a scatter chart, or a line chart has more than 2,000 points (10,000 when `zoomable` or `with-overview`). Pie, doughnut, `layout="scroll"` and prepared charts always use SVG, and so do bar charts with `barX`, `barSlotWidth` or category interaction.
+- `canvasThreshold: number = 1000` (attribute `canvas-threshold`) — point-count threshold above which `renderer="auto"` can switch to the lazy pixel-column envelope Canvas 2D surface (`plot-canvas` and `canvas-crosshair` parts) with O(log N) hover hit-testing for line charts. A scatter chart compares every point that is not farther away in x than the nearest one found so far: few near dense data, up to all points when the pointer is far from all of them or many share one x. It adds no SVG marks.
+- Keys on the canvas plot: ArrowLeft/ArrowRight and Home/End move between categories, ArrowUp/ArrowDown between the series that have a value there (with one series they move between categories too). Enter or Space activates the mark that the crosshair shows. A `sync-group` shares the active category as in the SVG plot, for bars and lines.

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Shigar da ƙimar da ba ta wuce {value} ba.',
   toolParamFormat: 'Shigar da ingantacciyar ƙima {format}.',
   toolParamMinItems: 'Zaɓi aƙalla zaɓuɓɓuka {count}.',
-  toolParamMaxItems: 'Kada ka zaɓi fiye da zaɓuɓɓuka {count}.',
   toolParamInvalidConstraint: 'Wannan filin yana da iyakance mara inganci.',
   toolParamInvalidSelection: 'Zaɓi zaɓuɓɓukan da ake da su kawai, ba tare da kwafi ba.',
   permissionRulesLabel: 'Dokokin izini',

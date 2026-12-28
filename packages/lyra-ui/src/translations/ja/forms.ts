@@ -205,7 +205,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: '項目を削除しました。',
   keyValueInputEntryRemovedNamed: '{key} を削除しました。',
-  keyValueInputLimitReached: '項目の上限（{max} 件）に達しました。',
   transferListLabel: 'トランスファーリスト',
   transferListAvailable: '利用可能',
   transferListSelected: '選択済み',

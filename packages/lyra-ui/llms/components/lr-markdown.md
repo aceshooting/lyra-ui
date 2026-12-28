@@ -167,8 +167,8 @@ uses for its own `[part="body"]`.
   an icon-only native copy button to the first 200 non-empty built-in code blocks, fenced or
   indented. It copies source text without the renderer's terminal newline, preserving leading tabs
   whenever they match the displayed code after expansion. Custom code renderers and pre-escaped
-  code bypass it. Plain streaming defers headers until settle; progressive streaming adds them
-  to committed blocks. The button has a localized accessible
+  code bypass it. Plain streaming defers headers until settle; progressive streaming shows them
+  on open blocks too. The button has a localized accessible
   name and native pointer title, with no custom tooltip on keyboard focus. Sanitize mode always
   removes authored style elements and their CSS text, which prevents visual copy deception. Trusted mode provides no such guarantee.
 - `withoutSyntaxHighlighting: boolean = false` (attribute `without-syntax-highlighting`) — turns off
@@ -253,8 +253,9 @@ defers highlighting until completion; progressive streaming highlights settled b
   never fire this. If an intercepted link overlaps a painted highlight,
   `lr-highlight-activate` fires first for pointer and Enter activation.
 - `lr-render-error` (`detail: { error: unknown }`) — rendering fell back to plain text (see the
-  fallback matrix below), `math` is set but the `katex` peer isn't installed, or a fence renderer
-  threw or rejected (only that fence then shows its code block). Listeners can
+  fallback matrix below), `math` is set but the `katex` peer isn't installed, the code for
+  `codeBlockHeader` could not be loaded (blocks then show without a header; new settled content asks
+  again), or a fence renderer threw or rejected (only that fence then shows its code block). Listeners can
   inspect the rendered fallback and assign new content or configuration to recover.
 - `lr-highlight-activate` (`detail: { highlightId: string }`) — a painted `text-quote` highlight was clicked
 - `lr-text-select` (`detail: { text: string; anchor: LyraAnchor | null; rects: DOMRect[] }`) — a text
@@ -275,9 +276,7 @@ defers highlighting until completion; progressive streaming highlights settled b
 **Slots:** none — content comes from the `content` property, not light-DOM children.
 
 **CSS parts:** `content` (the wrapper around the rendered or plain-text-fallback output; respects
-`max-height`; carries `data-fallback` while showing the plain-text fallback — still-loading peers
-or a failed render — so a consumer can target `lr-markdown [part='content'][data-fallback]` to
-style it distinctly), `anchor-live-region` (the aria-hidden, non-live shadow mirror of the latest
+`max-height`), `anchor-live-region` (the aria-hidden, non-live shadow mirror of the latest
 anchor-jump message), `heading` (every rendered `<h1>`–`<h6>`, shifted by `heading-offset`),
 `paragraph` (every rendered `<p>`), `list` (every rendered `<ul>`/`<ol>`),
 `task-list` (an all-task list), `task-item` (each GFM task), `task-item-checked` (completed task),
@@ -326,7 +325,7 @@ The `code-block` and `inline-code` surfaces have `--lr-markdown-code-block-paddi
 `--lr-markdown-code-block-color` (default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`),
 `--lr-markdown-code-padding`, `--lr-markdown-code-radius`,
 `--lr-markdown-code-font-size` (default `var(--lr-size-0-875em)`), and `--lr-markdown-code-bg` (all listed below);
-`--lr-markdown-code-color` (default `inherit`) colours inline `code` text only, and
+`--lr-markdown-code-color` (default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`) colours inline `code` text only, and
 `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and
 `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block,
 `var(--lr-border-width-thin)` on the framed block with a header) draw the fenced block's edge;

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Gatii {value} caalu hin galchin.',
   toolParamFormat: 'Gatii {format} sirrii galchi.',
   toolParamMinItems: 'Filannoo yoo xiqqaate {count} filadhu.',
-  toolParamMaxItems: 'Filannoo {count} caalu hin filatin.',
   toolParamInvalidConstraint: 'Daangaan dirree kanaa sirrii miti.',
   toolParamInvalidSelection: 'Filannoowwan jiran qofa irra deddeebii malee filadhu.',
   permissionRulesLabel: 'Seerota hayyamaa',

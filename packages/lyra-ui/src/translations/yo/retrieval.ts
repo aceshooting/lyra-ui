@@ -257,7 +257,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'A ń fi {shown} nínú {total} ìsopọ̀ hàn.',
   graphExplorerSearchLimit: 'A ń fi ìbámu {shown} nínú {total} hàn.',
   retrievalResultsSelectRowOrdinal: 'Yan àbájáde {index} nínú {total}, {label}',
-  retrievalResultsSelectionLimit: { other: 'O lè yan àbájáde tó pọ̀ jù lọ ní iye {count}.' },
   chunkInspectorOpenOrdinal: 'Àbájáde {index} nínú {total}',
   ragAnswerEmpty: 'Kò tíì sí ìdáhùn',
   retrievalTraceEmpty: 'Kò sí ìpele ìgbàpadà',

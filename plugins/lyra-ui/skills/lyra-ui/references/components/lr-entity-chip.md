@@ -31,7 +31,8 @@ corresponding label/type text.
 - `text: string = ''` — the chip's visible text
 - `type: string = ''` (reflected) — lets a host theme per type from CSS, e.g.
   `lr-entity-chip[type='person'] { --lr-entity-chip-color: ... }`
-- `typeLabel?: string` (attribute `type-label`) — optional spoken/visible type qualifier
+- `typeLabel?: string` (attribute `type-label`) — optional type qualifier for the accessible name only; put a type
+  that everyone should see into `text`
 
 The internal button always derives its own localized accessible name from `text` and optional
 `typeLabel`/`type`. Blank or whitespace-only `text` uses the localized “Untitled entity” fallback
@@ -75,9 +76,16 @@ ancestor to change every unset entity chip beneath it.
 <p>
   …first described by
   <lr-entity-chip entity-id="e1" text="Ada Lovelace" type="person">
-    <lr-entity-card without-focus-button></lr-entity-card> </lr-entity-chip
+    <lr-entity-card without-focus></lr-entity-card> </lr-entity-chip
   >.
 </p>
+<script type="module">
+  document.querySelector("lr-entity-chip lr-entity-card").entity = {
+    id: "e1",
+    label: "Ada Lovelace",
+    type: "person",
+  };
+</script>
 ```
 
 **Known gotchas:**

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'अधिक से अधिक {count} विकल्प चुनीं।',
   agentQuestionFormLoadFailed: 'ई घटक लोड ना हो सकल।',
   noData: 'कवनो डेटा नइखे',
   legendTypeShown: '{label} देखावल गइल',
@@ -214,10 +215,12 @@ const strings: LyraLocaleStrings = {
     other: 'कुल {total} नोड में से {visible} देखाई दे रहल बा।',
   },
   stepperStateCompleted: 'पूरा हो गइल बा',
+  retrievalResultsSelectionLimit: { one: 'रउआ अधिकतम {count} परिणाम चुन सकत बानी।', other: 'रउआ अधिकतम {count} परिणाम चुन सकत बानी।' },
   sourceSearchUnavailable: 'एह डेटा स्रोत खातिर खोज उपलब्ध नइखे।',
   sourceSelectionLoading: 'चुनल आइटम लोड हो रहल बा…',
   sourceSelectionFailed: 'चुनल आइटम लोड ना हो सकल।',
   chartInputLimit: 'इनपुट के सीमा पूरा हो गइल एह से चार्ट के कुछ डेटा छोड़ दिहल गइल बा। छूटल मान देखावे खातिर छोट भा पहिले से समेकित डेटा सेट दीं।',
+  radialBarSegment: '{label}: {value}/{max}',
   catalogPickerInputLimit: 'इनपुट के सीमा पूरा हो गइल एह से कैटलॉग के कुछ प्रविष्टि छोड़ दिहल गइल बा।',
   tagFacetLimit: {
     one: '+{count} गो अउरी टैग',
@@ -243,6 +246,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'नीलम',
   styleAccentHematite: 'हेमेटाइट',
   logViewerFieldsTruncated: 'अउरी भीतरी फील्ड छोड़ दिहल गइल।',
+  keyValueInputLimitReached: 'अधिकतम {max} प्रविष्टि पूरा हो गइल।',
 };
 
 registerLyraLocale('bho', strings);

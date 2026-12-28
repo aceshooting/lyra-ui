@@ -262,7 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} bağlantıdan {shown} tanesi gösteriliyor.',
   graphExplorerSearchLimit: '{total} eşleşmeden {shown} tanesi gösteriliyor.',
   retrievalResultsSelectRowOrdinal: '{total} sonuçtan {index}. sonucu seç, {label}',
-  retrievalResultsSelectionLimit: { one: 'En fazla {count} sonuç seçebilirsiniz.', other: 'En fazla {count} sonuç seçebilirsiniz.' },
   chunkInspectorOpenOrdinal: 'Sonuç {index} / {total}',
   ragAnswerEmpty: 'Henüz yanıt yok',
   retrievalTraceEmpty: 'Bilgi getirme aşaması yok',

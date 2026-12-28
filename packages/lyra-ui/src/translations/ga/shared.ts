@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Roghnaigh {count} rogha ar a mhéad.',
   agentQuestionFormLoadFailed: 'Níorbh fhéidir an chomhpháirt seo a lódáil.',
   noData: 'Gan sonraí',
   legendTypeShown: '{label} taispeánta',
@@ -241,10 +242,18 @@ const strings: LyraLocaleStrings = {
     other: '{visible} le feiceáil as {total} nód.',
   },
   stepperStateCompleted: 'Críochnaithe',
+  retrievalResultsSelectionLimit: {
+    few: 'Is féidir leat {count} thoradh ar a mhéad a roghnú.',
+    many: 'Is féidir leat {count} dtoradh ar a mhéad a roghnú.',
+    one: 'Is féidir leat {count} toradh ar a mhéad a roghnú.',
+    other: 'Is féidir leat {count} toradh ar a mhéad a roghnú.',
+    two: 'Is féidir leat {count} thoradh ar a mhéad a roghnú.',
+  },
   sourceSearchUnavailable: 'Níl cuardach ar fáil don fhoinse sonraí seo.',
   sourceSelectionLoading: 'Míreanna roghnaithe á lódáil…',
   sourceSelectionFailed: 'Níorbh fhéidir na míreanna roghnaithe a lódáil.',
   chartInputLimit: 'Fágadh cuid de shonraí na cairte ar lár mar gur sroicheadh teorainn ionchuir. Cuir tacar sonraí níos lú nó réamhchomhiomlánaithe ar fáil chun na luachanna a fágadh ar lár a léiriú.',
+  radialBarSegment: '{label}: {value} as {max}',
   catalogPickerInputLimit: 'Fágadh roinnt iontrálacha catalóige ar lár mar gur sroicheadh teorainn ionchuir.',
   tagFacetLimit: {
     one: '+{count} chlib eile',
@@ -273,6 +282,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Saifír',
   styleAccentHematite: 'Haemaitít',
   logViewerFieldsTruncated: 'Fágadh réimsí neadaithe breise ar lár.',
+  keyValueInputLimitReached: 'Sroicheadh uasmhéid de {max} iontráil.',
 };
 
 registerLyraLocale('ga', strings);

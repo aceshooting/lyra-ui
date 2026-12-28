@@ -37,7 +37,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Introduza um valor de, no máximo, {value}.',
   toolParamFormat: 'Introduza um valor {format} válido.',
   toolParamMinItems: 'Selecione pelo menos {count} opções.',
-  toolParamMaxItems: 'Selecione no máximo {count} opções.',
   toolParamInvalidConstraint: 'Este campo tem uma restrição inválida.',
   toolParamInvalidSelection: 'Selecione apenas opções disponíveis, sem duplicados.',
   permissionRulesLabel: 'Regras de permissão',

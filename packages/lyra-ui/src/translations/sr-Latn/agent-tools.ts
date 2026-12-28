@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Unesite vrednost od najviše {value}.',
   toolParamFormat: 'Unesite ispravnu vrednost u formatu {format}.',
   toolParamMinItems: 'Izaberite najmanje sledeći broj opcija: {count}.',
-  toolParamMaxItems: 'Izaberite najviše sledeći broj opcija: {count}.',
   toolParamInvalidConstraint: 'Ovo polje ima neispravno ograničenje.',
   toolParamInvalidSelection: 'Izaberite samo dostupne opcije, bez ponavljanja.',
   permissionRulesLabel: 'Pravila dozvola',

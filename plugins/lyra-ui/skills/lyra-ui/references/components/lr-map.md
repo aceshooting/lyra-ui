@@ -371,7 +371,13 @@ mapEl.overlays = {
     },
   } }],
 };
-mapEl.setFeatureState({ origin: 'overlay', source: 'communes', id: 'LU0101' }, { color: '#0d6efd' });
+await mapEl.whenIdle();
+const target = { origin: 'overlay', source: 'communes', id: 'LU0101' };
+if (!mapEl.setFeatureState(target, { color: '#0d6efd' })) {
+  // The first call only starts loading the feature-state code.
+  await mapEl.whenIdle();
+  mapEl.setFeatureState(target, { color: '#0d6efd' });
+}
 ```
 
 For an empty vector style constant without eagerly loading `LyraMap` or registering `<lr-map>`, import `LYRA_MAP_EMPTY_STYLE` (and the `LyraMapStyleSpecification` type) from `@aceshooting/lyra-ui/components/media/map/map-empty-style.js`.
@@ -645,8 +651,10 @@ and body within the image decode timeout fails with `fetch`.
 `(id) => LyraMapImage | null | undefined` (or a promise of one), called through the engine's
 missing-image hook for an image ID a layer needs that neither `images` nor the basemap sprite has.
 Return a descriptor with the same `id`; it is sanitized and rasterized like an `images` entry and
-shares their count and pixel budget. A declined, invalid, failing or over-budget image stays missing
-(development-mode warning) without failing the map. Each ID is asked once per provider and its
+shares their count and encoded byte budgets. Intrinsic decoded pixels and requested backing pixels
+each have a separate 16,777,216-pixel limit across both sources. A declined, invalid, failing or
+over-budget image stays missing without failing the map. A provider image that exceeds a limit
+also shows a localized image load error until the provider is replaced or cleared. Each ID is asked once per provider and its
 pixels are re-added after a style swap; an ID later assigned through `images` is handed over to it,
 and replacing or clearing the provider removes what it supplied. The engine waits for the provider
 before laying out the symbols that need it, so `whenIdle()` covers it.
@@ -1012,7 +1020,7 @@ split), and is drawn right-to-left, aligned to the right edge, inside an RTL map
   peer. A missing selected engine shows a localized fallback; it never selects another engine.
   Later changes take effect after disconnect/reconnect. Native compatibility includes the full
   engine payload and is a separate opt-in from the modular default.
-- `center: [number, number] = [0, 0]`
+- `center: readonly [number, number] = [0, 0]`
 - `zoom: number = 2` — `center` and `zoom` are the declarative camera. Assigning either moves the
   map without emitting anything. When the camera settles after a user gesture, `fitBounds()` or a
   camera command (`flyTo()`/`easeTo()`/`jumpTo()`), the
@@ -1225,7 +1233,8 @@ omittedCount, truncatedLabelCount, truncated }` result for the latest assignment
   Every placement clears the native control rows and `--lr-map-controls-inset-*`, also while pick,
   drawing or scene bars share the map. An unsupported value normalizes to `'bottom-start'`. Size and type it with
   `--lr-map-legend-inset-block`, `--lr-map-legend-inset-inline`, `--lr-map-legend-max-inline-size`,
-  `--lr-map-legend-max-block-size`, `--lr-map-legend-columns` (equal row columns, default 1),
+  `--lr-map-legend-max-block-size` (a length or percentage; `none` removes the height limit while pick,
+  drawing or scene bars are open), `--lr-map-legend-columns` (equal row columns, default 1),
   `--lr-map-legend-font-size`, `--lr-map-legend-font-family` (default `inherit`),
   `--lr-map-legend-inline-size` (auto-sized when unset and capped by the maximum), `--lr-map-legend-gap`, `--lr-map-legend-row-gap` (rows of one list or
   section only, default `--lr-map-legend-gap`), `--lr-map-legend-group-columns` (equal columns the
@@ -1274,8 +1283,10 @@ omittedCount, truncatedLabelCount, truncated }` result for the latest assignment
   `point.colors`), and at most 100 keys are retained. Honoured on the **first** render and the
   first MapLibre paint, not only after a user toggle, so a host can restore a saved selection. An
   empty array deliberately means every category is visible. It is controlled public state and
-  survives a disconnect/reconnect. A hidden key that matches no category is harmless. Assigning it
-  programmatically emits nothing.
+  survives a disconnect/reconnect. A hidden key that matches no category still counts toward the
+  limit. With 100 keys saved, hiding another category still raises the toggle request. If the
+  default action cannot add the key, the row stays visible and the map announces the limit.
+  Assigning the list programmatically emits nothing.
 - `choropleth?: LyraMapChoroplethLayer` (attribute: false) — `LyraMapChoroplethLayer { sourceId:
 string; geojson: GeoJSON.FeatureCollection; field: string; stops: [number, string][]; interpolation?:
 'linear' | 'logarithmic' | 'step'; stepBaseColor?: string }` (interpolated
@@ -1704,8 +1715,8 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   };
   ```
 
-  Within each corner the visual and keyboard order is navigation, scale, geolocate, globe, terrain, attribution,
-  including when constructors load in a different order or one fails. A subset keeps that relative
+  Here `order: -1` puts geolocation first. With equal `order`, the visual and keyboard order within
+  a corner is navigation, scale, geolocate, globe, terrain, attribution, including when constructors load in a different order or one fails. A subset keeps that relative
   order. Changing only a corner moves the existing controls and retains focused buttons. Corners
   continue to follow text direction under RTL. Geolocation is never activated by reconfiguration
   or reconnect.
@@ -1973,8 +1984,8 @@ mapEl.addEventListener('lr-map-move', () => {
 
 **Viewport-scoped data without the engine handle.** `lr-map-view-change` fires once per settled
 camera with the visible `bounds` (inside `cameraPadding`), for gestures, fits and camera commands
-alike, so a layer that fetches the visible area needs no `moveend` listener on `.map`. Debounce it
-and abort the superseded request:
+alike, so a layer that fetches the visible area needs no `moveend` listener on `.map`. Abort the
+superseded request at once and debounce the new one:
 
 ```ts
 import type { LyraMap, LyraMapBounds } from '@aceshooting/lyra-ui/components/media/map/map.class.js';
@@ -1985,17 +1996,19 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 async function loadViewport(bounds: LyraMapBounds, zoom: number, signal: AbortSignal): Promise<void> {
   const [[west, south], [east, north]] = bounds;
   const response = await fetch(`/api/sites?bbox=${west},${south},${east},${north}&zoom=${zoom}`, { signal });
-  viewportMap.dataLayers = [{ sourceId: 'sites', geojson: await response.json() }];
+  if (!response.ok) throw new Error(`Sites request failed: ${response.status}`);
+  const geojson = await response.json();
+  if (!signal.aborted) viewportMap.dataLayers = [{ sourceId: 'sites', geojson }];
 }
 viewportMap.addEventListener('lr-map-view-change', (event) => {
   const { bounds, zoom } = event.detail;
-  if (!bounds) return;
   clearTimeout(timer);
+  pending?.abort();
+  if (!bounds) return;
+  const { signal } = (pending = new AbortController());
   timer = setTimeout(() => {
-    pending?.abort();
-    pending = new AbortController();
-    loadViewport(bounds, zoom, pending.signal).catch((error: unknown) => {
-      if ((error as { name?: unknown }).name !== 'AbortError') throw error;
+    loadViewport(bounds, zoom, signal).catch((error: unknown) => {
+      if (!signal.aborted) console.error('Could not load the sites', error); // or show it to the reader
     });
   }, 250);
 });
@@ -2841,9 +2854,13 @@ geometry while terrain is displayed is drawn in 3D at its authored altitude thro
 layer bridge of `@aceshooting/lyra-map/scene` (see [Custom 3D layers](#custom-3d-layers)), which
 loads on first use. Its screen width stays `width` CSS pixels, depth tests against the map, and
 globe horizons hide the far side. `terrain` altitude adds displayed terrain height from the engine's
-elevation query; a segment between a `terrain` and a `sea-level` endpoint blends the two references
-linearly. When the bridge is not installed, fails to load or fails to render, those lines are drawn
-as ground tracks and the scene reports `partial` with code `altitude`. Changing terrain re-evaluates
+elevation query. All positions on a path and both endpoints of an arc must use the same altitude
+reference. A mixed reference rejects the entire scene assignment.
+
+At the current tile zoom, the 3D layer splits long segments into pieces spanning at most 1.5 tiles
+on either axis. It allows up to 262,144 pieces across all nontransparent elevated paths and arcs.
+If this limit is exceeded, or the bridge is missing or fails to load or render, the layer falls back
+to ground tracks for the whole scene revision and reports `partial` with code `altitude`. Changing terrain re-evaluates
 this. A style replacement reinstalls scene lines after the new style loads, and a 3D renderer that
 failed against the previous style is retried; WebGL context loss reports `context-lost` and
 reinstalls the lines once the restored style loads. Clearing the scene, removing every path and arc,
@@ -2895,7 +2912,7 @@ rows remain text. Caller labels render as text. Style the surface with `scene-pa
 revision. Accepted empty input and clear report `empty`. Nonempty input reports `loading`, then
 one settled state: `ready` when every object is installed on the map exactly; `partial` with a code
 when some objects are missing or approximated; or `unavailable` with a code when nothing could be
-drawn. Codes are `altitude` (drawn as a ground track because the 3D bridge is unavailable), `model` (models are not drawn), `engine` (the
+drawn. Codes are `altitude` (drawn as a ground track because the 3D bridge is unavailable or the layer exceeds its piece limit), `model` (models are not drawn), `engine` (the
 map, its optional scene renderer or a native layer failed), `limit` (generated geometry exceeds the
 vertex limit) and `context-lost` (the WebGL context is lost; drawing resumes on restore). When
 several apply, the most significant is reported in that reverse order, `context-lost` first. A

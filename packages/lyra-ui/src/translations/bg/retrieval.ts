@@ -265,10 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Показани са {shown} от {total} връзки.',
   graphExplorerSearchLimit: 'Показани са {shown} от {total} съвпадения.',
   retrievalResultsSelectRowOrdinal: 'Избери резултат {index} от {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Можете да изберете най-много {count} резултат.',
-    other: 'Можете да изберете най-много {count} резултата.',
-  },
   chunkInspectorOpenOrdinal: 'Резултат {index} от {total}',
   ragAnswerEmpty: 'Все още няма отговор',
   retrievalTraceEmpty: 'Няма етапи на извличане',

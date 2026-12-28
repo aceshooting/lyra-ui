@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'সর্বাধিক {count}টি বিকল্প নির্বাচন করুন।',
   agentQuestionFormLoadFailed: 'এই কম্পোনেন্টটি লোড করা যায়নি।',
   noData: 'কোনো ডেটা নেই',
   legendTypeShown: '{label} দেখানো হয়েছে',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'মোট {total}টি নোডের মধ্যে {visible}টি দৃশ্যমান।',
   },
   stepperStateCompleted: 'সম্পন্ন',
+  retrievalResultsSelectionLimit: {
+    one: 'আপনি সর্বোচ্চ {count}টি ফলাফল নির্বাচন করতে পারেন।',
+    other: 'আপনি সর্বোচ্চ {count}টি ফলাফল নির্বাচন করতে পারেন।',
+  },
   sourceSearchUnavailable: 'এই তথ্য উৎসে অনুসন্ধান উপলব্ধ নয়।',
   sourceSelectionLoading: 'নির্বাচিত আইটেম লোড হচ্ছে…',
   sourceSelectionFailed: 'নির্বাচিত আইটেম লোড করা যায়নি।',
   chartInputLimit: 'ইনপুটের সীমা পূর্ণ হওয়ায় চার্টের কিছু তথ্য বাদ দেওয়া হয়েছে। বাদ পড়া মানগুলো দেখাতে আরও ছোট বা আগে থেকে একত্রিত করা ডেটাসেট দিন।',
+  radialBarSegment: '{label}: মোট {max}-এর মধ্যে {value}',
   catalogPickerInputLimit: 'ইনপুটের সীমা পূর্ণ হওয়ায় ক্যাটালগের কিছু এন্ট্রি বাদ দেওয়া হয়েছে।',
   tagFacetLimit: {
     one: 'আরও {count}টি ট্যাগ',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'নীলকান্তমণি',
   styleAccentHematite: 'হেমাটাইট',
   logViewerFieldsTruncated: 'অতিরিক্ত নেস্টেড ফিল্ড বাদ দেওয়া হয়েছে।',
+  keyValueInputLimitReached: 'সর্বোচ্চ {max}টি এন্ট্রির সীমায় পৌঁছেছে।',
 };
 
 registerLyraLocale('bn', strings);

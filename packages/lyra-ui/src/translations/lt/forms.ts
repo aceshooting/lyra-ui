@@ -224,7 +224,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Įrašas pašalintas.',
   keyValueInputEntryRemovedNamed: 'Pašalinta: {key}.',
-  keyValueInputLimitReached: 'Pasiektas didžiausias įrašų skaičius ({max}).',
   transferListLabel: 'Perkėlimo sąrašas',
   transferListAvailable: 'Pasiekiami',
   transferListSelected: 'Pasirinkti',

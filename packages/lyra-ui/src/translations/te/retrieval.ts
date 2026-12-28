@@ -262,10 +262,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} లింక్‌లలో {shown} చూపబడుతున్నాయి.',
   graphExplorerSearchLimit: '{total} సరిపోలికలలో {shown} చూపబడుతున్నాయి.',
   retrievalResultsSelectRowOrdinal: '{total}లో {index}వ ఫలితాన్ని ఎంచుకోండి, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'మీరు గరిష్ఠంగా {count} ఫలితాన్ని ఎంచుకోవచ్చు.',
-    other: 'మీరు గరిష్ఠంగా {count} ఫలితాలను ఎంచుకోవచ్చు.',
-  },
   chunkInspectorOpenOrdinal: '{total}లో {index}వ ఫలితం',
   ragAnswerEmpty: 'ఇంకా సమాధానం లేదు',
   retrievalTraceEmpty: 'రిట్రీవల్ దశలు లేవు',

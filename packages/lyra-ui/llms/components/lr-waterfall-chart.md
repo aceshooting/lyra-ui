@@ -149,6 +149,7 @@ or when the admission bound is exceeded.
 - **`subtotal` and `total` bars anchor at zero (`start = 0`).** If a `subtotal` or `total` step
   supplies a finite `value`, the bar rises or drops to that value and resets the running total
   there; if `value` is omitted or non-finite, it automatically uses the current running total.
+  `LyraWaterfallStep` requires `value`, so TypeScript passes `value: Number.NaN` for that.
 - **Explicit signs on deltas.** The default `Intl.NumberFormat` uses `signDisplay: 'exceptZero'`
   for `delta` steps (so positive deltas display `+420`, negative deltas `-165`, and zero `0`) and
   unsigned formatting for `subtotal`/`total` bars and running totals.

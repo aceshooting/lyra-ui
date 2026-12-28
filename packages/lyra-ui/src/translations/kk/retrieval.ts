@@ -265,7 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} байланыстың {shown} байланысы көрсетілуде.',
   graphExplorerSearchLimit: '{total} сәйкестіктің {shown} сәйкестігі көрсетілуде.',
   retrievalResultsSelectRowOrdinal: 'Нәтижені таңдау: {index}, барлығы {total}, {label}',
-  retrievalResultsSelectionLimit: { one: 'Ең көбі {count} нәтижені таңдауға болады.', other: 'Ең көбі {count} нәтижені таңдауға болады.' },
   chunkInspectorOpenOrdinal: 'Нәтиже {index}, барлығы {total}',
   ragAnswerEmpty: 'Әлі жауап жоқ',
   retrievalTraceEmpty: 'Іздеп алу кезеңдері жоқ',

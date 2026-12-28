@@ -265,10 +265,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Ezali kolakisa ba lien {shown} kati na {total}.',
   graphExplorerSearchLimit: 'Ezali kolakisa biloko {shown} kati na {total} oyo eyokani.',
   retrievalResultsSelectRowOrdinal: 'Pona résultat {index} kati na {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Okoki kopona résultat {count} koleka te.',
-    other: 'Okoki kopona ba résultat {count} koleka te.',
-  },
   chunkInspectorOpenOrdinal: 'Résultat {index} kati na {total}',
   ragAnswerEmpty: 'Eyano moko te naino',
   retrievalTraceEmpty: 'Étape ya retrieval ezali te',

@@ -26,7 +26,7 @@ describe('a form with a field named like a member of its node', () => {
     it(name, async () => {
       const host = document.createElement('div');
       host.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
-      host.innerHTML = `<form id="order" tabindex="-1" data-dialog="open x" style="transform: translateX(0); --lr-theme-color-focus: red"
+      host.innerHTML = `<form data-lr-theme-scope id="order" tabindex="-1" data-dialog="open x" style="transform: translateX(0); --lr-theme-color-focus: red"
         >text<input name="${name}"><button type="button">Save</button></form><b>after</b>`;
       const form = host.querySelector('form')!;
       const button = host.querySelector('button')!;

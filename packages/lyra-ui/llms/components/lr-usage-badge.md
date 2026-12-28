@@ -49,7 +49,7 @@ tooltip stacks at the badge's leased `--lr-overlay-stack-index`, falling back to
 **Slots:** `summary` — visible summary when no built-in segment is set (takes precedence over the
 property); `details` — extra rows appended below the built-in tooltip breakdown (e.g. cache-read
 tokens). Interactive descendants are inert because this is a tooltip, while their accessible text
-is mirrored into the trigger description. Details without a visible summary remain non-focusable.
+(the first 64 slotted nodes, up to 4,096 characters) is mirrored into the trigger description. Details without a visible summary remain non-focusable.
 
 **CSS parts:** `base` (a focusable non-button `role="group"` only when content is both visible and
 describable), `summary`, `tokens-in`, `tokens-out`, `cost`, `latency`, `tooltip`.

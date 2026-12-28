@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Izaberite najviše sledeći broj opcija: {count}.',
   agentQuestionFormLoadFailed: 'Ova komponenta nije mogla da se učita.',
   noData: 'Nema podataka',
   legendTypeShown: '{label}: prikazano',
@@ -223,10 +224,16 @@ const strings: LyraLocaleStrings = {
     other: 'Vidljivo čvorova: {visible} od {total}.',
   },
   stepperStateCompleted: 'Završeno',
+  retrievalResultsSelectionLimit: {
+    few: 'Možete odabrati najviše {count} rezultata.',
+    one: 'Možete odabrati najviše {count} rezultat.',
+    other: 'Možete odabrati najviše {count} rezultata.',
+  },
   sourceSearchUnavailable: 'Pretraga nije dostupna za ovaj izvor podataka.',
   sourceSelectionLoading: 'Učitavanje izabranih stavki…',
   sourceSelectionFailed: 'Izabrane stavke nisu mogle da se učitaju.',
   chartInputLimit: 'Deo podataka grafikona je izostavljen jer je dostignuto ograničenje unosa. Obezbedite manji ili unapred agregiran skup podataka da biste predstavili izostavljene vrednosti.',
+  radialBarSegment: '{label}: {value} od {max}',
   catalogPickerInputLimit: 'Neke stavke kataloga su izostavljene jer je dostignuto ograničenje unosa.',
   tagFacetLimit: {
     one: 'Još oznaka: {count}',
@@ -253,6 +260,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Safir',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'Dodatna ugnežđena polja su izostavljena.',
+  keyValueInputLimitReached: 'Dostignuto je najviše {max} unosa.',
 };
 
 registerLyraLocale('sr-Latn', strings);

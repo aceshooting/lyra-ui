@@ -214,7 +214,6 @@ const strings: LyraLocaleStrings = {
   },
   keyValueInputEntryRemoved: 'Dem comot di entry.',
   keyValueInputEntryRemovedNamed: 'Dem comot {key}.',
-  keyValueInputLimitReached: 'You don reach di maximum of {max} entries.',
   transferListLabel: 'List to transfer items',
   transferListAvailable: 'Wey dey available',
   transferListSelected: 'Wey dem select',

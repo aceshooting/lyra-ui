@@ -259,7 +259,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{total} 個中 {shown} 個のリンクを表示しています。',
   graphExplorerSearchLimit: '{total} 件中 {shown} 件の一致を表示しています。',
   retrievalResultsSelectRowOrdinal: '結果 {index}/{total} を選択：{label}',
-  retrievalResultsSelectionLimit: { other: '選択できる結果は最大 {count} 件です。' },
   chunkInspectorOpenOrdinal: '結果 {index}/{total}',
   ragAnswerEmpty: 'まだ回答はありません',
   retrievalTraceEmpty: '取得ステージなし',

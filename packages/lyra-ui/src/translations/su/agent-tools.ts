@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Asupkeun nilai paling loba {value}.',
   toolParamFormat: 'Asupkeun nilai {format} nu sah.',
   toolParamMinItems: 'Pilih sahenteuna {count} pilihan.',
-  toolParamMaxItems: 'Pilih paling loba {count} pilihan.',
   toolParamInvalidConstraint: 'Watesan widang ieu teu sah.',
   toolParamInvalidSelection: 'Pilih pilihan nu sadia wungkul, ulah aya nu diulang.',
   permissionRulesLabel: 'Aturan idin',

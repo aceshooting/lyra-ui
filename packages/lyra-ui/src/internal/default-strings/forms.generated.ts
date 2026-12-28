@@ -80,7 +80,6 @@ export const LYRA_DEFAULT_keyValueInputHideValueForKey: LyraMessage = 'Hide valu
 export const LYRA_DEFAULT_keyValueInputKeyLabel: LyraMessage = 'Key, row {index}';
 export const LYRA_DEFAULT_keyValueInputKeyPlaceholder: LyraMessage = 'Key';
 export const LYRA_DEFAULT_keyValueInputLabel: LyraMessage = 'Key-value pairs';
-export const LYRA_DEFAULT_keyValueInputLimitReached: LyraMessage = 'Maximum number of entries reached: {max}.';
 export const LYRA_DEFAULT_keyValueInputMoveDownKey: LyraMessage = 'Move {key} down';
 export const LYRA_DEFAULT_keyValueInputMoveUpKey: LyraMessage = 'Move {key} up';
 export const LYRA_DEFAULT_keyValueInputShowValue: LyraMessage = 'Show value';

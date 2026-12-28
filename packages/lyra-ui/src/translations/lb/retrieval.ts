@@ -268,10 +268,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: '{shown} vun {total} Linke ginn ugewisen.',
   graphExplorerSearchLimit: '{shown} vun {total} Treffer ginn ugewisen.',
   retrievalResultsSelectRowOrdinal: 'Resultat {index} vun {total} auswielen, {label}',
-  retrievalResultsSelectionLimit: {
-    one: 'Dir kënnt héchstens {count} Resultat auswielen.',
-    other: 'Dir kënnt héchstens {count} Resultater auswielen.',
-  },
   chunkInspectorOpenOrdinal: 'Resultat {index} vun {total}',
   ragAnswerEmpty: 'Nach keng Äntwert',
   retrievalTraceEmpty: 'Keng Sichetappen',

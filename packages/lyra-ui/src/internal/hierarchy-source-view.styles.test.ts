@@ -93,7 +93,7 @@ describe('hierarchySourceStyles', () => {
   });
 
   it('gives current rows the selected fill, disabled ones gray text and every pointer state a visible outline in forced colors', async function () {
-    const root = await fixture<HTMLDivElement>(html`<div style=${`${TOKENS}; --lr-border-width-medium: 2px; --lr-focus-ring-width: 3px; --lr-focus-ring-color: Highlight; --lr-focus-ring-offset: 0px`}>
+    const root = await fixture<HTMLDivElement>(html`<div data-lr-theme-scope style=${`${TOKENS}; --lr-border-width-medium: 2px; --lr-focus-ring-width: 3px; --lr-focus-ring-color: Highlight; --lr-focus-ring-offset: 0px`}>
       <style>${hierarchySourceStyles.cssText}</style>
       <div part="source-row" id="plain" aria-selected="false" aria-disabled="false" style="--source-depth: 0"><button part="source-toggle" type="button">+</button></div>
       <div part="source-row" id="current" data-active aria-selected="false" aria-disabled="false" style="--source-depth: 0"><button part="source-toggle" type="button">+</button></div>

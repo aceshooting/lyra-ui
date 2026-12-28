@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Ең көбі {value} мәнін енгізіңіз.',
   toolParamFormat: 'Жарамды {format} мәнін енгізіңіз.',
   toolParamMinItems: 'Кемінде {count} нұсқаны таңдаңыз.',
-  toolParamMaxItems: 'Ең көбі {count} нұсқаны таңдаңыз.',
   toolParamInvalidConstraint: 'Бұл өрісте жарамсыз шектеу бар.',
   toolParamInvalidSelection: 'Тек қолжетімді нұсқаларды қайталамай таңдаңыз.',
   permissionRulesLabel: 'Рұқсат ету ережелері',

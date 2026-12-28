@@ -183,14 +183,18 @@ shows an inset focus ring.
   </lr-source-card>
 </lr-source-list>
 <script type="module">
-  // Elsewhere, a <lr-citation-badge>'s activation handler can scroll to and
-  // highlight the matching card -- neither component needs extra API surface
-  // for that, only source-id to be targeted by:
-  document.addEventListener("lr-citation-activate", (e) => {
-    const card = document.querySelector(
-      `lr-source-card[source-id="${e.detail.sourceId}"]`
+  // Elsewhere, a <lr-citation-badge>'s activation handler can scroll to
+  // the matching card, found by its sourceId:
+  document.addEventListener("lr-citation-activate", async (e) => {
+    const card = [...document.querySelectorAll("lr-source-list lr-source-card")].find(
+      (candidate) => candidate.sourceId === e.detail.sourceId
     );
-    card?.scrollIntoView({ block: "center" });
+    if (!card) return;
+    // A collapsed list hides its cards, so open it first.
+    const list = card.closest("lr-source-list");
+    list.expanded = true;
+    await list.updateComplete;
+    card.scrollIntoView({ block: "center" });
   });
 </script>
 ```

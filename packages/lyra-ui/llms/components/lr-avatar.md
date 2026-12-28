@@ -55,8 +55,9 @@ values restore the image or fallback name.
 
 **Events:** `lr-error` (`detail: { image: string }`) — the image failed to load;
 `detail.image` carries the URL that failed, so a consumer can retry or report it. Bubbling,
-composed, non-cancelable, and purely informational: by the time it fires the avatar has already
-fallen back to the `icon` slot or the initials on its own. It never fires for an avatar with no
+composed, non-cancelable, and purely informational: the avatar falls back to
+the `icon` slot or the initials on its own, in the update after the event (await `updateComplete`
+to inspect it). It never fires for an avatar with no
 `image` set, and fires once more for each replacement `image` that also fails.
 
 **Slots:** `icon` — a

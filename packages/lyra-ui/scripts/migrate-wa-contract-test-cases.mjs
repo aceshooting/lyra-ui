@@ -338,10 +338,11 @@ test('the packaged runtime projection stays narrow, complete, and fail-closed', 
   // proves the CLI still ships a narrow slice of it rather than the whole public surface. Raise it
   // only while that ratio stays overwhelming -- a jump toward the full inventory is the regression.
   // The lyra-v21 profile's ~500 rename entries (about 95 KB) and the aliases they name moved the
-  // projection to about 530 KB, and the expanded lyra-v38 profile (~250 entries) to about 610 KB:
-  // still around a tenth of the multi-megabyte inventory.
+  // projection to about 530 KB, and the expanded lyra-v38 profile (~250 entries) to about 610 KB.
+  // Its later review notes, about 145 KB for the whole profile, bring it to about 702 KB: still around a seventh
+  // of the inventory, which is about 4.7 MB in the same compact form.
   assert.ok(
-    JSON.stringify(runtimeInventory).length < 700_000,
+    JSON.stringify(runtimeInventory).length < 750_000,
     'the CLI must not republish the multi-megabyte public-surface inventory',
   );
 

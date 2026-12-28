@@ -273,12 +273,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'Rodoma ryšių: {shown} iš {total}.',
   graphExplorerSearchLimit: 'Rodoma atitikmenų: {shown} iš {total}.',
   retrievalResultsSelectRowOrdinal: 'Pasirinkti rezultatą {index} iš {total}, {label}',
-  retrievalResultsSelectionLimit: {
-    few: 'Galite pasirinkti ne daugiau kaip {count} rezultatus.',
-    many: 'Galite pasirinkti ne daugiau kaip {count} rezultato.',
-    one: 'Galite pasirinkti ne daugiau kaip {count} rezultatą.',
-    other: 'Galite pasirinkti ne daugiau kaip {count} rezultatų.',
-  },
   chunkInspectorOpenOrdinal: 'Rezultatas {index} iš {total}',
   ragAnswerEmpty: 'Atsakymo dar nėra',
   retrievalTraceEmpty: 'Gavimo etapų nėra',

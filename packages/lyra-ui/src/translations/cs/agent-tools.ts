@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Zadejte hodnotu maximálně {value}.',
   toolParamFormat: 'Zadejte platnou hodnotu ve formátu {format}.',
   toolParamMinItems: 'Vyberte alespoň {count} možností.',
-  toolParamMaxItems: 'Vyberte maximálně {count} možností.',
   toolParamInvalidConstraint: 'Toto pole má neplatné omezení.',
   toolParamInvalidSelection: 'Vyberte pouze dostupné možnosti, bez duplicit.',
   permissionRulesLabel: 'Pravidla oprávnění',

@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Chagua chaguo zisizozidi {count}.',
   agentQuestionFormLoadFailed: 'Kijenzi hiki hakikuweza kupakiwa.',
   noData: 'Hakuna data',
   legendTypeShown: '{label} inaonyeshwa',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'Nodi {visible} zinaonekana kati ya jumla ya {total}.',
   },
   stepperStateCompleted: 'Imekamilika',
+  retrievalResultsSelectionLimit: {
+    one: 'Unaweza kuchagua tokeo {count} kwa kiwango cha juu.',
+    other: 'Unaweza kuchagua matokeo {count} kwa kiwango cha juu.',
+  },
   sourceSearchUnavailable: 'Utafutaji haupatikani kwa chanzo hiki cha data.',
   sourceSelectionLoading: 'Inapakia vipengee vilivyochaguliwa…',
   sourceSelectionFailed: 'Vipengee vilivyochaguliwa havikuweza kupakiwa.',
   chartInputLimit: 'Baadhi ya data ya chati imeachwa kwa sababu kikomo cha ingizo kimefikiwa. Toa mkusanyiko mdogo wa data au uliojumlishwa mapema ili kuwakilisha thamani zilizoachwa.',
+  radialBarSegment: '{label}: {value} kati ya {max}',
   catalogPickerInputLimit: 'Baadhi ya maingizo ya katalogi yameachwa kwa sababu kikomo cha ingizo kimefikiwa.',
   tagFacetLimit: {
     one: '+{count} lebo zaidi',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Yakuti samawi',
   styleAccentHematite: 'Hematiti',
   logViewerFieldsTruncated: 'Sehemu za ziada zilizomo ndani zimeachwa.',
+  keyValueInputLimitReached: 'Kikomo cha juu cha maingizo {max} kimefikiwa.',
 };
 
 registerLyraLocale('sw', strings);

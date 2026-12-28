@@ -257,7 +257,6 @@ const strings: LyraLocaleStrings = {
   graphEdgeLimit: 'กำลังแสดงลิงก์ {shown} จาก {total} รายการ',
   graphExplorerSearchLimit: 'กำลังแสดงรายการที่ตรงกัน {shown} จาก {total} รายการ',
   retrievalResultsSelectRowOrdinal: 'เลือกผลลัพธ์ {index} จาก {total}, {label}',
-  retrievalResultsSelectionLimit: { other: 'คุณเลือกผลลัพธ์ได้สูงสุด {count} รายการ' },
   chunkInspectorOpenOrdinal: 'ผลลัพธ์ {index} จาก {total}',
   ragAnswerEmpty: 'ยังไม่มีคำตอบ',
   retrievalTraceEmpty: 'ไม่มีขั้นตอนการค้นคืน',

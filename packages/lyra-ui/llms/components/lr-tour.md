@@ -106,8 +106,9 @@ step: a consumer needing different rich content per step swaps the slotted child
 
 **CSS parts:** `backdrop` (the full-viewport `<svg>` scrim with the cutout, `aria-hidden`),
 `spotlight` (the decorative ring around the padded target rect, `pointer-events: none`),
-`popover` (the step panel, `role="dialog"`, `aria-modal="true"` for default steps and `"false"` for
-an `interactiveTarget` step, `data-unanchored` when the target didn't resolve), `popover-content` (the scrolling box inside it that
+`popover` (the step panel; on an `interactiveTarget` step it is the `role="dialog"` with
+`aria-modal="false"`, on a default step the native modal `<dialog>` around it has the role and name;
+`data-unanchored` when the target didn't resolve), `popover-content` (the scrolling box inside it that
 owns the padding, gap and overflow; set those here, not on `popover`), `heading` (the
 `aria-labelledby` target), `body` (slot or `step.content`),
 `progress` (wrapper), `progress-text` (the "Step X of Y" text — an `aria-describedby` target),
@@ -148,8 +149,8 @@ Default modal steps opened outside an existing native `dialog.showModal()` use a
 
 **Known gotchas:**
 
-- By default the spotlighted target is **non-interactive**: it stays visible and announceable (not
-  `inert`, not `aria-hidden`) but every pointer event over the viewport is captured by the backdrop.
+- By default the spotlighted target is **non-interactive**: it stays visible, but it is
+  outside the modal dialog and so not available to assistive technology, and every pointer event over the viewport is captured by the backdrop.
   A default step uses a modal overlay and traps focus in the panel. Set `step.interactiveTarget` to
   clip the backdrop around the target, switch the panel to nonmodal semantics, and install an
   explicit bounded Tab scope over the panel and the live composed target descendants, so nested,

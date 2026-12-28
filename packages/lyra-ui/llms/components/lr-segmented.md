@@ -112,8 +112,8 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   `LyraSegmentedLabelBreak`; an unsupported value normalizes to `anywhere`) — how a label breaks in
   `layout="wrap"` and `layout="grid"`. `anywhere` may split inside a word when a segment is narrow.
   `word` wraps only between words: each segment is at least as wide as its longest word and grid
-  tracks grow to that width, so the control overflows its host only when a single word is wider
-  than the host. `scroll` never wraps, so it ignores this.
+  tracks grow to that width, so a grid overflows its host when the longest words of its columns need
+  more room than the host has: use `wrap` or fewer columns there. `scroll` never wraps, so it ignores this.
 
 ```html
 <lr-segmented layout="grid" style="--lr-segmented-columns: 4" label="Category"></lr-segmented>

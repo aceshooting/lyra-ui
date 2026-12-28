@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'En fazla {value} değerinde bir değer girin.',
   toolParamFormat: 'Geçerli bir {format} değeri girin.',
   toolParamMinItems: 'En az {count} seçenek belirleyin.',
-  toolParamMaxItems: 'En fazla {count} seçenek belirleyin.',
   toolParamInvalidConstraint: 'Bu alanın kısıtlaması geçersiz.',
   toolParamInvalidSelection: 'Yalnızca kullanılabilir seçenekleri, yinelenen olmadan belirleyin.',
   permissionRulesLabel: 'İzin kuralları',

@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Εισαγάγετε μια τιμή το πολύ {value}.',
   toolParamFormat: 'Εισαγάγετε μια έγκυρη τιμή {format}.',
   toolParamMinItems: 'Επιλέξτε τουλάχιστον {count} επιλογές.',
-  toolParamMaxItems: 'Επιλέξτε το πολύ {count} επιλογές.',
   toolParamInvalidConstraint: 'Αυτό το πεδίο έχει μη έγκυρο περιορισμό.',
   toolParamInvalidSelection: 'Επιλέξτε μόνο διαθέσιμες επιλογές, χωρίς διπλότυπα.',
   permissionRulesLabel: 'Κανόνες άδειας',

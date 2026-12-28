@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'Nhập giá trị tối đa là {value}.',
   toolParamFormat: 'Nhập giá trị {format} hợp lệ.',
   toolParamMinItems: 'Chọn ít nhất {count} tùy chọn.',
-  toolParamMaxItems: 'Chọn tối đa {count} tùy chọn.',
   toolParamInvalidConstraint: 'Trường này có giới hạn không hợp lệ.',
   toolParamInvalidSelection: 'Chỉ chọn các tùy chọn hiện có và không chọn trùng.',
   permissionRulesLabel: 'Quy tắc quyền',

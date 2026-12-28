@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'وڌ ۾ وڌ {count} اختيار چونڊيو.',
   agentQuestionFormLoadFailed: 'هي جزو لوڊ نه ٿي سگهيو.',
   noData: 'ڪا به ڊيٽا ناهي',
   legendTypeShown: '{label} ڏيکاريل',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: 'ڪل {total} نوڊن مان {visible} نظر اچن ٿا.',
   },
   stepperStateCompleted: 'مڪمل',
+  retrievalResultsSelectionLimit: {
+    one: 'توهان وڌ ۾ وڌ {count} نتيجو چونڊي سگهو ٿا.',
+    other: 'توهان وڌ ۾ وڌ {count} نتيجا چونڊي سگهو ٿا.',
+  },
   sourceSearchUnavailable: 'هن ڊيٽا ماخذ لاءِ ڳولا موجود ناهي.',
   sourceSelectionLoading: 'چونڊيل شيون لوڊ ٿي رهيون آهن…',
   sourceSelectionFailed: 'چونڊيل شيون لوڊ نه ٿي سگهيون.',
   chartInputLimit: 'ان پٽ جي حد پوري ٿيڻ سبب چارٽ جي ڪجهه ڊيٽا ڇڏي وئي آهي. ڇڏيل قدرن کي ڏيکارڻ لاءِ ننڍو يا اڳواٽ گڏ ڪري مختصر ڪيل ڊيٽا سيٽ ڏيو.',
+  radialBarSegment: '{label}: {max} مان {value}',
   catalogPickerInputLimit: 'ان پٽ جي حد پوري ٿيڻ سبب فهرست جون ڪجهه داخلائون ڇڏيون ويون آهن.',
   tagFacetLimit: {
     one: '+{count} وڌيڪ ٽيگ',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'نيلم',
   styleAccentHematite: 'هيماٽائيٽ',
   logViewerFieldsTruncated: 'اضافي اندروني فيلڊ ڇڏيا ويا.',
+  keyValueInputLimitReached: 'وڌ ۾ وڌ {max} داخلائن جي حد پوري ٿي.',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

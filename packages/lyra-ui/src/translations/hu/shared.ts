@@ -8,6 +8,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 const strings: LyraLocaleStrings = {
   sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
+  toolParamMaxItems: 'Válasszon ki legfeljebb {count} lehetőséget.',
   agentQuestionFormLoadFailed: 'Ezt a komponenst nem sikerült betölteni.',
   noData: 'Nincs adat',
   legendTypeShown: 'Megjelenítve: {label}',
@@ -214,10 +215,15 @@ const strings: LyraLocaleStrings = {
     other: '{visible} látható csomópont, összesen {total}.',
   },
   stepperStateCompleted: 'Befejezve',
+  retrievalResultsSelectionLimit: {
+    one: 'Legfeljebb {count} találatot választhat ki.',
+    other: 'Legfeljebb {count} találatot választhat ki.',
+  },
   sourceSearchUnavailable: 'Ehhez az adatforráshoz nem érhető el keresés.',
   sourceSelectionLoading: 'A kijelölt elemek betöltése…',
   sourceSelectionFailed: 'A kijelölt elemek betöltése nem sikerült.',
   chartInputLimit: 'A bemeneti korlát elérése miatt egyes diagramadatok kimaradtak. A kimaradt értékek megjelenítéséhez adjon meg kisebb vagy előzetesen összesített adathalmazt.',
+  radialBarSegment: '{label}: {value} / {max}',
   catalogPickerInputLimit: 'A bemeneti korlát elérése miatt egyes katalógusbejegyzések kimaradtak.',
   tagFacetLimit: {
     one: '+{count} további címke',
@@ -243,6 +249,7 @@ const strings: LyraLocaleStrings = {
   styleAccentSapphire: 'Zafír',
   styleAccentHematite: 'Hematit',
   logViewerFieldsTruncated: 'További beágyazott mezők ki lettek hagyva.',
+  keyValueInputLimitReached: 'Elérte a legfeljebb {max} bejegyzésből álló korlátot.',
 };
 
 registerLyraLocale('hu', strings);

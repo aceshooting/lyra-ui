@@ -38,7 +38,6 @@ const strings: LyraLocaleStrings = {
   toolParamMaximum: 'ډېر تر ډېره {value} ارزښت دننه کړئ.',
   toolParamFormat: 'سم {format} ارزښت دننه کړئ.',
   toolParamMinItems: 'لږ تر لږه {count} غوراوي وټاکئ.',
-  toolParamMaxItems: 'ډېر تر ډېره {count} غوراوي وټاکئ.',
   toolParamInvalidConstraint: 'دا ډګر ناسم محدودیت لري.',
   toolParamInvalidSelection: 'یوازې شته غوراوي وټاکئ او تکرار یې مه کوئ.',
   permissionRulesLabel: 'د اجازې اصول',
