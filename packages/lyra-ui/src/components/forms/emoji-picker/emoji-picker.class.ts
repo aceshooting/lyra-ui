@@ -585,12 +585,15 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (this.pendingGroupsLoad !== request) return;
     this.pendingGroupsLoad = undefined;
     if (this.groupsWereSet) return;
-    this.applyingBuiltInGroups = true;
-    try {
-      // A failed reload must retire the previous locale's rows so Retry is reachable.
-      this.groups = Array.isArray(loaded) ? loaded : [];
-    } finally {
-      this.applyingBuiltInGroups = false;
+    // A failed reload must retire the previous locale's rows so Retry is reachable. A failed first
+    // load has none, and an assignment before hydration would discard the server markup.
+    if (Array.isArray(loaded) || this._groups.length > 0) {
+      this.applyingBuiltInGroups = true;
+      try {
+        this.groups = Array.isArray(loaded) ? loaded : [];
+      } finally {
+        this.applyingBuiltInGroups = false;
+      }
     }
     if (!Array.isArray(loaded)) {
       // Fail closed and SAY so.

@@ -870,12 +870,10 @@ describe('lr-lightbox slotted items', () => {
       expect(close.color).to.equal('rgb(80, 90, 100)');
       expect(getComputedStyle(root.querySelector('[part="counter"]')!).color).to.equal('rgb(80, 90, 100)');
       expect(getComputedStyle(root.querySelector('[part~="panel"]')!).rowGap).to.equal('17px');
+      // WebKit pauses the transition of the control in a page that is not in front.
+      root.querySelector<HTMLElement>('[part="close-button"]')!.style.transition = 'none';
       el.style.setProperty('--lr-lightbox-control-bg', 'rgb(1, 1, 1)');
-      // The control transitions its background, so wait for the settled value.
-      await waitUntil(
-        () => getComputedStyle(root.querySelector('[part="close-button"]')!).backgroundColor === 'rgb(1, 1, 1)',
-        'the Lyra token wins over the alias',
-      );
+      expect(close.backgroundColor, 'the Lyra token wins over the alias').to.equal('rgb(1, 1, 1)');
       el.open = false;
     });
 
