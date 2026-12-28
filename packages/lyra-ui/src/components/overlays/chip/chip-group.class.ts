@@ -375,8 +375,9 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     if (!this.hasUpdated) this.seedFirstRenderState(() => {
       this.childCount = this.children.length;
     });
-    // A value assigned before `all-value` was read while no "all" chip was named.
-    if (changed.has('allValue') && this.activeAllValue !== undefined && this.selectedValues.includes(this.activeAllValue)) {
+    // A value assigned, or a blank chip pressed, before `all-value` was read while no "all" chip was named.
+    if (changed.has('allValue') && this.activeAllValue !== undefined &&
+      this.selectedValues.some((entry) => entry.trim() === '' || entry === this.activeAllValue)) {
       this.selectedValues = this.parseSelection(this.rawValue);
     }
     // max-visible/children can change out from under an already-expanded
@@ -710,6 +711,8 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
    *  change reports: a chip given its value after the group's `value` must still be pressed. */
   private readonly chipValueControllers = new Map<Element, ReactiveController>();
   private chipValueSyncQueued = false;
+  /** The managed chips with their own `toggleable`, which a chip gets back when it loses its value. */
+  private readonly ownToggleable = new Map<Element & { selected: boolean; toggleable: boolean }, boolean>();
 
   private observeChipValues(assigned?: Element[]): void {
     const children = new Set(this.selection === 'none' || !this.isConnected ? [] : assigned ?? this.assignedChildren());
@@ -748,7 +751,16 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
   /** Writes the selection onto the chips. Idempotent; a no-op while `selection` is `none`. */
   private syncSelectedChips(children?: Element[]): void {
     const chosen = new Set(this.selectedValues);
-    for (const chip of this.managedChips(children)) {
+    const managed = new Set(this.managedChips(children));
+    for (const [chip, toggleable] of this.ownToggleable) {
+      if (managed.has(chip)) continue;
+      this.ownToggleable.delete(chip);
+      if (this.selection === 'none' || chip.parentNode !== this) continue;
+      chip.selected = false;
+      chip.toggleable = toggleable;
+    }
+    for (const chip of managed) {
+      if (!this.ownToggleable.has(chip)) this.ownToggleable.set(chip, chip.toggleable);
       if (!chip.toggleable) chip.toggleable = true;
       const pressed = this.isAllChip(chip) ? chosen.size === 0 : chosen.has(chip.value as string);
       if (chip.selected !== pressed) chip.selected = pressed;
@@ -757,8 +769,10 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
 
   private onChipToggleRequest = (event: Event): void => {
     const chip = event.target as Element & { value?: string; selected: boolean };
-    // The "all" chip reads as a radio that is already on: it cannot be released by pressing it.
-    if (this.managedChips().includes(chip as never) && this.isAllChip(chip) && chip.selected) event.preventDefault();
+    if (this.activeAllValue === undefined || !this.managedChips().includes(chip as never)) return;
+    // The "all" chip reads as a radio that is already on: it cannot be released by pressing it. It
+    // stands for the empty selection, so a chip with a blank value has nothing to select beside it.
+    if (this.isAllChip(chip) ? chip.selected : chip.value?.trim() === '') event.preventDefault();
   };
 
   private onChipChange = (event: Event): void => {

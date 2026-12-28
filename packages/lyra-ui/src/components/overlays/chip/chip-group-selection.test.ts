@@ -150,3 +150,46 @@ it('takes no blank value into a multiple selection', async () => {
   }
   expect([changes, group.value, pressed(group)]).to.deep.equal([[['a']], ['a'], ['a']]);
 });
+
+it('leaves the empty selection to the "all" chip when the value of another chip becomes blank', async () => {
+  const group = await fixture<LyraChipGroup>(html`<lr-chip-group selection="single" all-value="all" value="a"><lr-chip value="all">All</lr-chip><lr-chip value="a">A</lr-chip></lr-chip-group>`);
+  await Promise.all(chips(group).map((chip) => chip.updateComplete));
+  chips(group)[1]!.value = '';
+  await chips(group)[1]!.updateComplete;
+  group.value = '';
+  await group.updateComplete;
+  expect(pressed(group)).to.deep.equal(['all']);
+  const changes: unknown[] = [];
+  group.addEventListener('lr-change', (event) => changes.push((event as CustomEvent<{ value: unknown }>).detail.value));
+  const blank = chips(group)[1]!;
+  (blank.shadowRoot!.querySelector<HTMLElement>('button') ?? blank).click();
+  await blank.updateComplete;
+  group.value = group.value;
+  await group.updateComplete;
+  expect([changes, group.value, pressed(group)]).to.deep.equal([[], '', ['all']]);
+});
+
+it('hands a pressed blank chip over to an "all" chip that is named later', async () => {
+  const group = await fixture<LyraChipGroup>(html`<lr-chip-group selection="single"><lr-chip value="all">All</lr-chip><lr-chip value="">Any</lr-chip></lr-chip-group>`);
+  await Promise.all(chips(group).map((chip) => chip.updateComplete));
+  await press(group, '');
+  expect(pressed(group)).to.deep.equal(['']);
+  group.allValue = 'all';
+  await group.updateComplete;
+  expect([group.value, pressed(group)]).to.deep.equal(['', ['all']]);
+});
+
+it('releases only its own chip of a multiple selection when a value becomes blank', async () => {
+  const group = await fixture<LyraChipGroup>(html`<lr-chip-group selection="multiple" value="a,b"><lr-chip value="a">A</lr-chip><lr-chip value="b">B</lr-chip><lr-chip toggleable selected>Mine</lr-chip></lr-chip-group>`);
+  await Promise.all(chips(group).map((chip) => chip.updateComplete));
+  const [first, , mine] = chips(group);
+  first!.value = '';
+  mine!.value = '';
+  await Promise.all(chips(group).map((chip) => chip.updateComplete));
+  await group.updateComplete;
+  expect([first!.selected, first!.toggleable, mine!.selected, mine!.toggleable]).to.deep.equal([false, false, true, true]);
+  first!.value = 'a';
+  await first!.updateComplete;
+  await group.updateComplete;
+  expect([first!.selected, first!.toggleable]).to.deep.equal([true, true]);
+});

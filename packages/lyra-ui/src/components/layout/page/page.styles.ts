@@ -420,6 +420,11 @@ export const styles = css`
       background: Highlight;
       color: HighlightText;
     }
+    [part~="skip-to-content"]:active {
+      forced-color-adjust: none;
+      background: HighlightText;
+      color: Highlight;
+    }
   }
   ${forcedColorsInteractiveOutline('[part~="navigation-toggle"]')}
 

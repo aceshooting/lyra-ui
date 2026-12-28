@@ -1252,7 +1252,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     }
   }
 
-  /** Clear the value (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */
+  /** Clear the value (`input`, `lr-input`, `change`, `lr-change`, `lr-clear`); inert while blank, disabled or readonly. */
   clear(): void {
     this.typedEntry.clear();
   }

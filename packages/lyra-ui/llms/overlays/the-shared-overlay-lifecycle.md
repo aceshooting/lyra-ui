@@ -109,7 +109,8 @@ trigger scrolls out of its scroller is hidden until the trigger returns. An over
 trapped keeps the z-index layering above. Overlays opened inside `lr-pan-zoom` content align with their trigger and render
 at UI scale with either strategy. The full-viewport modal surfaces that are not anchored overlays
 (`lr-command-palette`, `lr-lightbox`, the tool approval/result/select dialogs, a fullscreen
-`lr-widget`, the `lr-responsive-panel` overlay and `lr-tour`'s spotlight) are promoted too; a tour step with `interactiveTarget` only when it is trapped or the tour has `top-layer`.
+`lr-widget`, the `lr-responsive-panel` overlay and `lr-tour`'s spotlight) are promoted too; a tour step with
+`interactiveTarget` only when it is trapped, its target is itself in the top layer, or the tour has `top-layer`.
 
 An ancestor that is only a **stacking context** does not trap an overlay, so it is not promoted: a
 popover inside a `position: fixed` (or `sticky`) header with `z-index: 1000` still paints beneath a

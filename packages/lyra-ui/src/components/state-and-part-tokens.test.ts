@@ -259,7 +259,7 @@ describe('forced colors', () => {
     });
   }
 
-  it('the skip link of lr-page shows hover while it has the keyboard focus', async () => {
+  it('the skip link of lr-page shows hover and press while it has the keyboard focus', async () => {
     const host = await mount(html`<lr-page></lr-page>`);
     const link = query(host.shadowRoot!, '[part~="skip-to-content"]');
     link.style.transition = 'none';
@@ -268,7 +268,10 @@ describe('forced colors', () => {
     expect(read()[0]).to.not.equal(system('Highlight'));
     await hoverUntilMatched(link, 'the pointer is on the link');
     expect(read()).to.deep.equal([system('Highlight'), system('HighlightText')]);
-    expect(getComputedStyle(link).outlineStyle, 'the focus ring stays').to.not.equal('none');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => link.matches(':active'), 'the link is pressed');
+    expect(read()).to.deep.equal([system('HighlightText'), system('Highlight')]);
+    expect([getComputedStyle(link).opacity, getComputedStyle(link).outlineStyle === 'none'], 'the link and its focus ring stay').to.deep.equal(['1', false]);
   });
 
   it('the close affordance of the active lr-tab differs from the tab fill', async () => {
