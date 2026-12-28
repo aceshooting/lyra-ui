@@ -327,7 +327,9 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     }
     this.collapsedControlled = true;
     const previous = this.collapsedKeys;
-    this.setCollapsed(next);
+    // A host that turns a toggle down gets the card back where it was.
+    if (this.toggledId === undefined) this.setCollapsed(next);
+    else this.keepCardInPlace(() => this.setCollapsed(next));
     this.requestUpdate('collapsedKeys', previous);
   }
 
@@ -397,6 +399,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   private panLayout?: OrgChartLayout;
   /** Whether the first view was placed, by the initial root placement or by any pan. */
   private viewPlaced = false;
+  /** The branch toggled last. Its card keeps its place on screen while the layout around it changes. */
+  private toggledId?: string;
 
   private readonly modelMemo = createInputMemo(
     (
@@ -794,11 +798,18 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     }
     if (!changed) return;
     for (const id of heights.keys()) if (!this.model.byId.has(id)) heights.delete(id);
-    // The first card in view keeps its place while others make room.
-    const anchor = this.viewPlaced ? this.layout.nodes.find((placed) => this.isInView(placed, false)) : undefined;
-    this.cardHeights = heights;
+    this.keepCardInPlace(() => { this.cardHeights = heights; });
+  }
+
+  /** The branch toggled last, or else the first card in view, stays where it is while `change` moves the others. */
+  private keepCardInPlace(change: () => void): void {
+    const toggled = this.toggledId === undefined ? undefined : this.layout.byId.get(this.toggledId);
+    const anchor = !this.viewPlaced ? undefined
+      : toggled && this.isInView(toggled, false) ? toggled
+      : this.layout.nodes.find((placed) => this.isInView(placed, false));
+    change();
     const moved = anchor && this.layout.byId.get(anchor.entry.id);
-    if (!moved) return;
+    if (!moved || (moved.x === anchor.x && moved.y === anchor.y)) return;
     const zoom = this.safeZoom;
     this.setPan(this.panX - (moved.x - anchor.x) * zoom, this.panY - (moved.y - anchor.y) * zoom, zoom);
   }
@@ -975,8 +986,11 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       next.add(id);
       closed.add(id);
     }
-    this.collapsedSet = next;
-    this.searchClosed = closed;
+    this.toggledId = id;
+    this.keepCardInPlace(() => {
+      this.collapsedSet = next;
+      this.searchClosed = closed;
+    });
     this.ensureValidActiveKey();
     this.requestUpdate('collapsedKeys');
     this.settled.after(
@@ -1171,7 +1185,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       case 'expand-siblings': {
         const next = new Set(this.collapsedSet);
         for (const id of action.ids) next.delete(id);
-        this.setCollapsed(next);
+        this.toggledId = currentId;
+        this.keepCardInPlace(() => this.setCollapsed(next));
         this.requestUpdate('collapsedKeys');
         this.emitToggles(action.ids, true);
         break;

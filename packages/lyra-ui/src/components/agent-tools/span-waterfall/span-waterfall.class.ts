@@ -8,6 +8,7 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
@@ -1061,23 +1062,13 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       overscan: WATERFALL_OVERSCAN,
       pinned: focusIndex,
     });
-    const pinnedBefore = win.pinned !== undefined && win.pinned < win.start ? win.pinned : undefined;
-    const pinnedAfter = win.pinned !== undefined && win.pinned >= win.endExclusive ? win.pinned : undefined;
-    const topRows = Math.max(0, win.start - (pinnedBefore !== undefined ? 1 : 0));
-    const bottomRows = Math.max(0, rows.length - win.endExclusive - (pinnedAfter !== undefined ? 1 : 0));
-    const slice = rows.slice(win.start, win.endExclusive);
-    return html`${pinnedBefore !== undefined
-      ? this.renderRow(rows[pinnedBefore]!, geometry[pinnedBefore]!, pinnedBefore + 1, rows.length, ctx)
-      : nothing}${topRows > 0
-      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${topRows * this.virtualRowSize}px` })}></div>`
-      : nothing}${repeat(slice, (span) => span.id, (span, offset) => {
-        const index = win.start + offset;
-        return this.renderRow(span, geometry[index]!, index + 1, rows.length, ctx);
-      })}${bottomRows > 0
-      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${bottomRows * this.virtualRowSize}px` })}></div>`
-      : nothing}${pinnedAfter !== undefined
-      ? this.renderRow(rows[pinnedAfter]!, geometry[pinnedAfter]!, pinnedAfter + 1, rows.length, ctx)
-      : nothing}`;
+    return renderWindowedRows({
+      window: win,
+      count: rows.length,
+      offsetOf: (index) => index * this.virtualRowSize,
+      keyOf: (index) => rows[index]!.id,
+      row: (index) => this.renderRow(rows[index]!, geometry[index]!, index + 1, rows.length, ctx),
+    });
   }
 
   private renderSourceSpan(span: LyraSpan, view: ViewWindow): TemplateResult {

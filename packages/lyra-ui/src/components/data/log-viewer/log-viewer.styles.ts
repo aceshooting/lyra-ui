@@ -376,7 +376,7 @@ export const styles: CSSResultGroup = [
       inline-size: 100%;
     }
 
-    .spacer {
+    .virtual-spacer {
       flex: 0 0 auto;
       pointer-events: none;
     }

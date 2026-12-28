@@ -23,7 +23,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property, query, state } from 'lit/decorators.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { styleMap } from '../../../internal/style-map.js';
+import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -69,16 +69,6 @@ const DEEP_NESTING_WARNING = '<lr-task-list>: task nesting deeper than one level
 
 /** Default ceiling on tasks, including direct children, actually mounted into the DOM; see the class doc. */
 const MAX_RENDERED_TASKS = 500;
-
-/** One entry of a windowed list: a task row or the space of the rows that are not mounted. */
-interface VirtualEntry {
-  readonly key: string | symbol;
-  readonly content: TemplateResult;
-}
-const SPACER_START = Symbol('start');
-const SPACER_BEFORE = Symbol('before');
-const SPACER_AFTER = Symbol('after');
-const SPACER_END = Symbol('end');
 
 const canonicalTaskArrays = new WeakSet<object>();
 
@@ -1141,25 +1131,13 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const { start, end, itemHeight } = this.virtualRange(renderedItems, projection.totalNodes);
     // The row that owns the tab stop stays mounted, at its own place, while it is scrolled away.
     const pinned = canReorder ? this.topItemIndex(this.rovingItemId) : -1;
-    const row = (index: number): VirtualEntry => ({
-      key: renderedItems[index]!.id,
-      content: this.renderItem(renderedItems[index]!, 0, canReorder, statusLabels),
+    return renderWindowedRows({
+      window: { start, endExclusive: end, ...(pinned >= 0 && (pinned < start || pinned >= end) ? { pinned } : {}) },
+      count: renderedItems.length,
+      offsetOf: (index) => index * itemHeight,
+      keyOf: (index) => renderedItems[index]!.id,
+      row: (index) => this.renderItem(renderedItems[index]!, 0, canReorder, statusLabels),
     });
-    const spacer = (key: symbol, from: number, to: number): VirtualEntry[] => to > from ? [{
-      key,
-      content: html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${(to - from) * itemHeight}px` })}></div>`,
-    }] : [];
-    const before = pinned >= 0 && pinned < start;
-    const after = pinned >= end;
-    const entries = [
-      ...spacer(SPACER_START, 0, before ? pinned : start),
-      ...(before ? [row(pinned), ...spacer(SPACER_BEFORE, pinned + 1, start)] : []),
-      ...renderedItems.slice(start, end).map((_item, offset) => row(start + offset)),
-      ...(after ? [...spacer(SPACER_AFTER, end, pinned), row(pinned)] : []),
-      ...spacer(SPACER_END, after ? pinned + 1 : end, renderedItems.length),
-    ];
-    // One keyed list in task order: a row that becomes pinned keeps its element and its focus.
-    return html`${repeat(entries, (entry) => entry.key, (entry) => entry.content)}`;
   }
 
   override render(): TemplateResult {

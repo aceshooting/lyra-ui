@@ -12,3 +12,6 @@ Pivot table, scheduler, org chart, log viewer and sparkline keep their data, sel
 - `lr-org-chart` counts nodes past 10,000 in its limit notice and in `dataTruncated`. `focusNode()` before the first render opens the path to the node. The arrow keys reach the reports of a disabled manager, and a person who becomes enabled can be reached with Tab at once.
 - `lr-log-viewer` applies `query`, `regex` and `levels` written in the same turn as a click or key in its toolbar. The selection stays on its entry when the filter changes and ends when the entry is hidden, and only one match of the active row has the part `match-active`.
 - `lr-sparkline` skips accessor elements of `values`, as documented, instead of calling them.
+- `lr-org-chart`: the card whose branch you open or close stays where it is on screen, with the pointer and with the keyboard. Before, it could move out of the view.
+- `lr-log-viewer` keeps keyboard focus on its entry while you scroll it away or new entries push it out of view.
+- Long lists in `lr-kanban`, `lr-gantt`, `lr-trace-tree` and `lr-span-waterfall` no longer take focus from the focused row and give it back while you scroll far away from it. `lr-gantt` no longer scrolls back to that row.

@@ -79,6 +79,52 @@ describe('<lr-org-chart> view', () => {
     });
   }
 
+  for (const orientation of ['vertical', 'horizontal'] as const) {
+    for (const dir of ['ltr', 'rtl']) {
+      for (const renderNode of [undefined, (node: LyraOrgChartNode) => html`<div style="block-size: 180px">${node.name}</div>`]) {
+        it(`keeps a toggled card in place (${orientation}, ${dir}, ${renderNode ? 'tall' : 'standard'} cards)`, async () => {
+          const team = (id: string, count: number): LyraOrgChartNode[] =>
+            Array.from({ length: count }, (_, i) => ({ id: `${id}${i}`, name: `Report ${id}${i}` }));
+          const el = await chart([{ id: 'root', name: 'Root', children: [
+            { id: 'a', name: 'A', collapsed: true, children: team('a', 6) }, ...team('b', 2),
+          ] }], { dir, renderNode });
+          el.orientation = orientation;
+          el.resetZoom();
+          await settle(el);
+          el.focusNode('a');
+          await settle(el);
+          const place = (): [number, number] => centre(card(el, 'a'));
+          const [x, y] = place();
+          const expectSame = (step: string): void => {
+            expect(place()[0], `${step}: x`).to.be.closeTo(x, 1.5);
+            expect(place()[1], `${step}: y`).to.be.closeTo(y, 1.5);
+          };
+          const expanded = (): string | null => card(el, 'a').getAttribute('aria-expanded');
+          const [open, close] = orientation === 'vertical' ? ['ArrowDown', 'Backspace']
+            : dir === 'rtl' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
+          for (const [key, state] of [[open, 'true'], [close, 'false'], ['*', 'true'], [close, 'false']] as const) {
+            await sendKeys({ press: key });
+            await settle(el);
+            expect(expanded(), key).to.equal(state);
+            expectSame(key);
+          }
+          expect(active(el)).to.equal('a');
+          for (const state of ['true', 'false']) {
+            await sendMouse({ type: 'click', position: centre(card(el, 'a').querySelector('[part="toggle"]')!) });
+            await settle(el);
+            expect(expanded(), 'click').to.equal(state);
+            expectSame(`click to ${state}`);
+          }
+          el.addEventListener('lr-toggle', () => { el.collapsedKeys = ['a']; }, { once: true });
+          await sendKeys({ press: open });
+          await settle(el);
+          expect(expanded(), 'turned down').to.equal('false');
+          expectSame('turned down');
+        });
+      }
+    }
+  }
+
   it('shows a card after the branches close or the people change', async () => {
     const el = await chart(people(20));
     el.focusNode('r19');

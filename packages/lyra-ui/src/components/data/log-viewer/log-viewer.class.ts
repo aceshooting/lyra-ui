@@ -1,7 +1,6 @@
 import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { repeat } from 'lit/directives/repeat.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -31,7 +30,7 @@ import { clamp, finiteInteger } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { KeyedCopyFeedback } from '../../../internal/record-copy-feedback.js';
 import { safeNodeType } from '../../../internal/safe-dom-read.js';
-import { styleMap } from '../../../internal/style-map.js';
+import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import {
   DEFAULT_MAX_ENTRIES,
   DEFAULT_MAX_FIELD_DEPTH,
@@ -1280,16 +1279,6 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
     const slice = this.scroller.window(totalFiltered > 0 ? this.focusedIndex : undefined);
     const { geometry } = this.scroller;
-    const pinnedBefore = slice.pinned !== undefined && slice.pinned < slice.start ? slice.pinned : undefined;
-    const pinnedAfter =
-      slice.pinned !== undefined && slice.pinned >= slice.endExclusive ? slice.pinned : undefined;
-    const heightOf = (index: number | undefined): number => (index === undefined ? 0 : geometry.heightAt(index));
-    const topSpacerPx = Math.max(0, geometry.offsetOf(slice.start) - heightOf(pinnedBefore));
-    const bottomSpacerPx = Math.max(
-      0,
-      geometry.total - geometry.offsetOf(slice.endExclusive) - heightOf(pinnedAfter),
-    );
-
     const timestampFormatter = !this.withoutTimestamps && totalFiltered > 0 ? this.timestampFormatter : undefined;
     const levelLabels: Partial<Record<LyraLogLevel, string>> = {};
     const maxFieldLength = finiteInteger(this.maxFieldLength, DEFAULT_MAX_FIELD_LENGTH, 1, MAX_FIELD_LENGTH);
@@ -1332,14 +1321,19 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       });
     };
 
-    const windowLength = slice.endExclusive - slice.start;
-    const windowIndices = new Array<number>(windowLength);
-    for (let offset = 0; offset < windowLength; offset += 1) {
-      windowIndices[offset] = slice.start + offset;
-    }
-    const mounted = [pinnedBefore, ...windowIndices, pinnedAfter].filter((index) => index !== undefined);
-    this.scroller.setRendered(mounted.map((index) => this.filteredAt(index)!));
-    const windowRows = repeat(windowIndices, (index) => this.filteredRecords[this.filteredHead + index]!.key, renderRowAt);
+    const mounted: NormalizedLogRecord[] = [];
+    const rows = totalFiltered === 0 ? nothing : renderWindowedRows({
+      window: slice,
+      count: totalFiltered,
+      offsetOf: (index) => geometry.offsetOf(index),
+      keyOf: (index) => {
+        const record = this.filteredRecords[this.filteredHead + index]!;
+        mounted.push(record);
+        return record.key;
+      },
+      row: renderRowAt,
+    });
+    this.scroller.setRendered(mounted);
 
     const searchText = this.effectiveSearch;
     const matchCount = this.matcher.active ? totalFiltered : 0;
@@ -1399,15 +1393,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
                     @focusin=${this.onListFocusIn}
                     @keydown=${this.onListKeyDown}
                   >
-                    ${pinnedBefore !== undefined ? renderRowAt(pinnedBefore) : nothing}
-                    ${topSpacerPx > 0
-                      ? html`<div class="spacer" aria-hidden="true" style=${styleMap({ blockSize: `${topSpacerPx}px` })}></div>`
-                      : nothing}
-                    ${windowRows}
-                    ${bottomSpacerPx > 0
-                      ? html`<div class="spacer" aria-hidden="true" style=${styleMap({ blockSize: `${bottomSpacerPx}px` })}></div>`
-                      : nothing}
-                    ${pinnedAfter !== undefined ? renderRowAt(pinnedAfter) : nothing}
+                    ${rows}
                   </div>
                 `}
           </div>

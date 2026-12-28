@@ -10,6 +10,7 @@ import { html, svg, nothing, type TemplateResult, type PropertyValues, type SVGT
 import { property, state, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { renderWindowedRows } from '../../../internal/keyed-window.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { durationMessageValue } from '../../../internal/duration.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -1266,18 +1267,15 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const visible = this.virtualVisibleCount();
     const start = Math.max(0, Math.min(rows.length - 1, this.virtualWindowStart));
     const end = Math.min(rows.length, start + visible + VIRTUAL_OVERSCAN * 2);
-    const slice = rows.slice(start, end);
     const focusIndex = indexById.get(this.focusedId!)!;
-    const pinnedBefore = focusIndex < start ? rows[focusIndex] : undefined;
-    const pinnedAfter = focusIndex >= end ? rows[focusIndex] : undefined;
     const rowHeight = Math.max(1, this.virtualRowHeight);
-    const topRows = Math.max(0, start - (pinnedBefore ? 1 : 0));
-    const bottomRows = Math.max(0, rows.length - end - (pinnedAfter ? 1 : 0));
-    return html`${pinnedBefore ? this.renderRow(pinnedBefore, ctx) : nothing}${topRows > 0
-      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${topRows * rowHeight}px` })}></div>`
-      : nothing}${repeat(slice, (row) => row.span.id, (row) => this.renderRow(row, ctx))}${bottomRows > 0
-      ? html`<div class="virtual-spacer" aria-hidden="true" role="presentation" style=${styleMap({ 'block-size': `${bottomRows * rowHeight}px` })}></div>`
-      : nothing}${pinnedAfter ? this.renderRow(pinnedAfter, ctx) : nothing}`;
+    return renderWindowedRows({
+      window: { start, endExclusive: end, ...(focusIndex < start || focusIndex >= end ? { pinned: focusIndex } : {}) },
+      count: rows.length,
+      offsetOf: (index) => index * rowHeight,
+      keyOf: (index) => rows[index]!.span.id,
+      row: (index) => this.renderRow(rows[index]!, ctx),
+    });
   }
 
   override render(): TemplateResult | typeof nothing {

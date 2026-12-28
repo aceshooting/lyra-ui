@@ -7,6 +7,7 @@ import { calendarIcon, chevronIcon, minusIcon, plusIcon } from '../../../interna
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { sanitizeCssColor, sanitizeCssDeclarationValue } from '../../../internal/safe-css.js';
+import { repeatWindow } from '../../../internal/keyed-window.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { readOwnString } from '../../../internal/time-records.js';
 import { scaleTiers, TIME_SCALE_UNITS } from './time-scale.js';
@@ -524,7 +525,7 @@ export function renderGanttFrame(params: GanttFrameRenderParams): TemplateResult
             params.tasksView && !params.withoutDependencies && rowWin.endExclusive > rowWin.start
               ? renderDependencies(timeline, rowWin, params.taskRowsEntry, params.byTask, params.pending, params.preview) : nothing)}
           ${params.tasksView
-            ? repeat(mounted, at => rowKey(rows[at]), at => params.renderTaskRow(rows[at] as GanttRow, at, cursor, columns))
+            ? repeatWindow(mounted, at => rowKey(rows[at]), at => params.renderTaskRow(rows[at] as GanttRow, at, cursor, columns))
             : repeat(mounted, at => rowKey(rows[at]), at => params.renderResourceRow(rows[at] as GanttResourceRow, at, cursor, tops[at]!, span))}
         </div>
       </div>

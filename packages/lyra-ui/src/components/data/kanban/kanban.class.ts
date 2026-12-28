@@ -18,6 +18,7 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
+import { repeatWindow } from '../../../internal/keyed-window.js';
 import { styleMap } from '../../../internal/style-map.js';
 import {
   applyKanbanMove,
@@ -988,7 +989,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     const cards = this.shownCells.get(key)!;
     const windowed = this.isWindowed(cards.length);
     // Rows: a card with its index in the cell, or a spacer standing for unrendered cards.
-    const rows: Array<{ key: string; card?: LyraKanbanCard; index: number; size: number }> = [];
+    const rows: Array<{ key: string | symbol; card?: LyraKanbanCard; index: number; size: number }> = [];
     const pushCards = (from: number, to: number): void => {
       for (let index = from; index < to; index += 1) rows.push({ key: cards[index]!.id, card: cards[index]!, index, size: 0 });
     };
@@ -996,8 +997,9 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       const { start, end } = this.viewportWindow(key, cards.length);
       this.renderedWindows.set(key, { start, end });
       const stride = this.stride > 0 ? this.stride : DEFAULT_STRIDE;
-      const spacer = (name: string, count: number): void => {
-        rows.push({ key: `\u0000${name}`, index: -1, size: Math.max(0, count) * stride });
+      // A spacer beside the kept card is new every time, so it never pairs with one beside another card.
+      const spacer = (name: string | undefined, count: number): void => {
+        rows.push({ key: name === undefined ? Symbol() : `\u0000${name}`, index: -1, size: Math.max(0, count) * stride });
       };
       // The tab stop (the moving card during a move) stays rendered at its own offset outside the
       // viewport slice, so the board always keeps a tab stop and focus never falls out of the DOM.
@@ -1016,11 +1018,11 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       if (kept >= 0 && kept < start) {
         spacer('before', kept);
         pushCards(kept, kept + 1);
-        spacer('between', start - kept - 1);
+        spacer(undefined, start - kept - 1);
       } else spacer('before', start);
       pushCards(start, end);
       if (kept >= end) {
-        spacer('between', kept - end);
+        spacer(undefined, kept - end);
         pushCards(kept, kept + 1);
         spacer('after', cards.length - kept - 1);
       } else spacer('after', cards.length - end);
@@ -1028,31 +1030,34 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       this.renderedWindows.delete(key);
       pushCards(0, cards.length);
     }
+    const renderRow = (row: (typeof rows)[number]): TemplateResult => {
+      const card = row.card;
+      if (!card) {
+        return html`<li class="spacer" role="none" aria-hidden="true"
+          style=${styleMap({ 'block-size': `${row.size}px` })}></li>`;
+      }
+      const moving = this.grab?.id === card.id;
+      const blocked = this.disabled || card.disabled === true;
+      const cardPart = moving
+        ? (blocked ? 'card card-grabbed card-disabled' : 'card card-grabbed')
+        : (blocked ? 'card card-disabled' : 'card');
+      const context: LyraKanbanCardContext = { column, lane, index: row.index, total: cards.length, grabbed: moving };
+      return html`<li part=${cardPart} data-card-id=${card.id}
+        tabindex=${card.id === tabStop ? '0' : '-1'} aria-disabled=${blocked ? 'true' : nothing}
+        aria-describedby=${blocked ? nothing : 'help'} aria-setsize=${cards.length}
+        aria-posinset=${row.index + 1} ?data-grabbed=${moving}><div part="content">${this.renderCard
+          ? this.renderCard(card, context)
+          : this.renderDefaultCard(card)}</div></li>`;
+    };
     const listClass = windowed ? 'windowed' : cards.length > 24 ? 'large' : '';
     return html`<div part="cell" data-cell data-column=${column} data-lane=${lane ?? nothing}>
       ${this.model.hasLanes ? html`<span part="lane-label" id=${ids.lane}>${laneLabel}</span>` : nothing}
       <ul part="cards" role="list" class=${listClass} data-key=${key}
         ${windowed ? ref((el) => this.observeWindowedCell(el as HTMLElement | undefined)) : nothing}
         aria-labelledby=${this.model.hasLanes ? `${ids.column} ${ids.lane}` : ids.column}
-        @scroll=${windowed ? this.onCellScroll : nothing}>${repeat(rows, (row) => row.key, (row) => {
-          const card = row.card;
-          if (!card) {
-            return html`<li class="spacer" role="none" aria-hidden="true"
-              style=${styleMap({ 'block-size': `${row.size}px` })}></li>`;
-          }
-          const moving = this.grab?.id === card.id;
-          const blocked = this.disabled || card.disabled === true;
-          const cardPart = moving
-            ? (blocked ? 'card card-grabbed card-disabled' : 'card card-grabbed')
-            : (blocked ? 'card card-disabled' : 'card');
-          const context: LyraKanbanCardContext = { column, lane, index: row.index, total: cards.length, grabbed: moving };
-          return html`<li part=${cardPart} data-card-id=${card.id}
-            tabindex=${card.id === tabStop ? '0' : '-1'} aria-disabled=${blocked ? 'true' : nothing}
-            aria-describedby=${blocked ? nothing : 'help'} aria-setsize=${cards.length}
-            aria-posinset=${row.index + 1} ?data-grabbed=${moving}><div part="content">${this.renderCard
-              ? this.renderCard(card, context)
-              : this.renderDefaultCard(card)}</div></li>`;
-        })}</ul>
+        @scroll=${windowed ? this.onCellScroll : nothing}>${windowed
+          ? repeatWindow(rows, (row) => row.key, renderRow)
+          : repeat(rows, (row) => row.key, renderRow)}</ul>
       ${cards.length === 0 ? html`<p part="empty">${this.localize('kanbanEmptyCell')}</p>` : nothing}
     </div>`;
   }

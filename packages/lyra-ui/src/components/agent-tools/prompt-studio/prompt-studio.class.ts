@@ -121,9 +121,10 @@ const WORKSPACE_SIZE_NOTICE_THRESHOLD = 500;
  * @event lr-run - The current prompt was requested for execution.
  * @event lr-save - The current prompt was requested for persistence.
  * @event lr-version-select - A complete saved version was activated.
- * @event {FocusEvent} focus - Relayed when focus enters a message role selector, textarea, or variable input
- *   from outside the studio. Moving between fields within the studio emits no host relay.
- * @event {FocusEvent} blur - Relayed when focus leaves one of these fields for a place outside the studio.
+ * @event {FocusEvent} focus - Relayed as a bubbling, composed event when focus enters a message role selector,
+ *   textarea, or variable input from outside the studio. Moving between fields within the studio emits no host relay.
+ * @event {FocusEvent} blur - Relayed as a bubbling, composed event when focus leaves one of these fields for a
+ *   place outside the studio.
  *   Listen for lr-change to save accepted edits as the user moves between fields.
  * @csspart base - The named studio region.
  * @csspart toolbar - Save/run controls.
