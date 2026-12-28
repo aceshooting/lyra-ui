@@ -19040,7 +19040,7 @@ when it failed closed or the editor was disconnected first (reconnecting starts 
 **Events:** `input` and `change` (native-style; `change` on blur after an edit) with the
 `lr-input`/`lr-change` aliases (`detail: { value }`), `lr-invalid`, `lr-selection-change`
 (`detail: { text, empty, active }`), `lr-paste` (`detail: { text, html, files }`; cancel it to insert
-the content yourself with `insertContent()`, which makes a paragraph of each line of plain text that is not empty), `lr-content-filtered` (`detail: { source, removed }`,
+the content yourself with `insertContent()`, which splits plain text into paragraphs at its line breaks; several line breaks in a row count as one, and the first line keeps the kind of block it is inserted into, such as a heading; code keeps every line break), `lr-content-filtered` (`detail: { source, removed }`,
 `source` is `'paste'`, `'drop'`, `'value'` or `'insert'`; for a paste, drop or insertion it fires before
 that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `focus` and `blur`.
@@ -19344,7 +19344,7 @@ A form-associated editable key-value pair editor for environment variables, HTTP
 
 The control extends `FormAssociated` (`ElementInternals`) so it participates directly in native `<form>` submission, validation, reset, and session restoration. Enabled rows with non-empty keys are serialized synchronously into `value` as either a JSON object (`value-format="json"`, default) or `.env` lines (`value-format="env"`).
 
-Pasting multi-line `KEY=VALUE` text (with `#` comments, optional `export ` prefixes, single quotes, and escaped double quotes) into an empty key input parses and inserts rows cleanly up to `max-entries`, announcing the added row count through the shared light-DOM polite announcement sink.
+Pasting multi-line `KEY=VALUE` text (with `#` comments, optional `export ` prefixes, single quotes, and escaped double quotes) into an empty key input parses and inserts rows cleanly up to `max-entries`, announcing the added row count through the shared light-DOM polite announcement sink. The `limit` note tells how many entries did not fit.
 
 Inputs use native first-strong text direction when populated and inherit host direction otherwise; explicit host `dir="ltr"` or `dir="rtl"` takes precedence. Below `30rem` container inline size, each row stacks vertically so 320px viewports stay overflow-free. Under a coarse pointer, key and value inputs floor their font size at `--lr-form-control-touch-font-size-min` (default `16px`).
 
@@ -38298,7 +38298,8 @@ trapped keeps the z-index layering above. Overlays opened inside `lr-pan-zoom` c
 at UI scale with either strategy. The full-viewport modal surfaces that are not anchored overlays
 (`lr-command-palette`, `lr-lightbox`, the tool approval/result/select dialogs, a fullscreen
 `lr-widget`, the `lr-responsive-panel` overlay and `lr-tour`'s spotlight) are promoted too; a tour step with
-`interactiveTarget` only when it is trapped, its target is itself in the top layer, or the tour has `top-layer`.
+`interactiveTarget` only when it is trapped, its target has an open popover or modal dialog as an
+ancestor, or the tour has `top-layer`.
 
 An ancestor that is only a **stacking context** does not trap an overlay, so it is not promoted: a
 popover inside a `position: fixed` (or `sticky`) header with `z-index: 1000` still paints beneath a
@@ -39134,8 +39135,8 @@ Awesome documents, so migrated markup keeps working:
   `aria-disabled="true"` or inert action does nothing, and so does a click whose default was already
   prevented.
 - Dialogs register themselves, so a dialog defined under another tag name works the same. One
-  delegated document listener serves every dialog and drawer; it is installed when the first one
-  connects and removed when the last one disconnects.
+  delegated document listener per phase serves every dialog and drawer; both are installed when the
+  first one connects and removed when the last one disconnects.
 - `<lr-drawer>` uses `data-drawer` instead; `data-dialog` never addresses a drawer.
 
 The open sequence is `lr-show` → `lr-initial-focus` (when focus would move) → `lr-after-show`; the
@@ -39678,7 +39679,7 @@ A flex-wrap container for a set of `<lr-chip>` children — plain light-DOM comp
 children are the chips (the same shape `<lr-multi-split>`'s panels / `<lr-source-list>`'s cards take,
 no `.items` array prop).
 
-**Selection (opt-in).** `selection="single|multiple"` (default `none`: the group manages nothing) makes the group own the pressed state of every direct `<lr-chip>` child that has a `value`: it sets them `toggleable` and presses the ones in `value`. A chip whose own `value` is assigned or changed after the group's is pressed or released to match. In `single` pressing a chip releases the others; pressing a pressed chip releases it, so the selection can be empty. `value` is a string in `single` and a `string[]` in `multiple` (as an attribute, comma-separated in `multiple`); assigning it is silent. `lr-change` (`detail: { value }`, same shape) fires only from a user press. `all-value="all"` (property `allValue`) marks the child chip whose `value` is `all` as the "all" chip: pressed while the selection is empty, pressing it clears the selection, and it cannot be un-pressed; it is never part of `value`. Chips without a `value` are left alone.
+**Selection (opt-in).** `selection="single|multiple"` (default `none`: the group manages nothing) makes the group own the pressed state of every direct `<lr-chip>` child that has a `value`: it sets them `toggleable` and presses the ones in `value`. A chip whose own `value` is assigned or changed after the group's is pressed or released to match. In `single` pressing a chip releases the others; pressing a pressed chip releases it, so the selection can be empty. `value` is a string in `single` and a `string[]` in `multiple` (as an attribute, comma-separated in `multiple`); assigning it is silent. `lr-change` (`detail: { value }`, same shape) fires only from a user press. `all-value="all"` (property `allValue`) marks the child chip whose `value` is `all` as the "all" chip: pressed while the selection is empty, pressing it clears the selection, and it cannot be un-pressed; it is never part of `value`. Chips without a `value` are left alone. A chip that leaves the group or loses its `value`, and every chip once `selection` is `none`, gets its own `toggleable` and `selected` back.
 
 ```html
 <lr-chip-group aria-label="Status" selection="multiple" all-value="all" value="open,blocked">
@@ -45204,8 +45205,8 @@ When the tour ends, focus returns to the element that held it when the tour star
   steps in the browser top layer (default modal steps always are), so the backdrop, spotlight and
   popover paint above a sibling surface stacked higher than a `z-index`ed fixed or sticky header,
   toolbar or rail the host sits in. Unset, an interactive step is promoted only when an ancestor
-  traps the host or its target is itself in the top layer, so overlays the live target opens stay
-  above the tour; with it set, such an overlay needs its own `top-layer`. Applies live while open;
+  traps the host or its target has an open popover or modal dialog as an ancestor, so overlays the
+  live target opens stay above the tour; with it set, such an overlay needs its own `top-layer`. Applies live while open;
   without Popover API support the tour keeps its ordinary `z-index`.
 - `aria-label` (a plain host attribute, not a public JS property) — names **every** step's dialog,
   overriding each step's own `heading` as the `aria-labelledby` source
@@ -75650,7 +75651,9 @@ The message is skipped during ordinary Tab navigation. A response handler can mo
 another control and retain it.
 Changing `requestId` resets draft and status, preserving explicit same-update property assignments.
 When `requestId`, `requester` or `message` changes, a press begun on the old question answers nothing,
-and focus on a response button or the submitted message moves to Decline. This request interaction is not outer-form-associated;
+and focus on a response button or the submitted message moves to Decline as soon as the new question can
+be answered. While `status` stays `'submitted'`, for example after a change of `message` alone, focus stays
+on the submitted message. This request interaction is not outer-form-associated;
 the composed parameter form owns field validation. Collection values and emitted details are owned.
 
 **Heading and rebinding:** `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`); an empty `label` renders no heading. Re-binding the same `schema` or `value` object does not discard the typed draft; assign a new object to replace it.

@@ -22,7 +22,7 @@ A form-associated editable key-value pair editor for environment variables, HTTP
 
 The control extends `FormAssociated` (`ElementInternals`) so it participates directly in native `<form>` submission, validation, reset, and session restoration. Enabled rows with non-empty keys are serialized synchronously into `value` as either a JSON object (`value-format="json"`, default) or `.env` lines (`value-format="env"`).
 
-Pasting multi-line `KEY=VALUE` text (with `#` comments, optional `export ` prefixes, single quotes, and escaped double quotes) into an empty key input parses and inserts rows cleanly up to `max-entries`, announcing the added row count through the shared light-DOM polite announcement sink.
+Pasting multi-line `KEY=VALUE` text (with `#` comments, optional `export ` prefixes, single quotes, and escaped double quotes) into an empty key input parses and inserts rows cleanly up to `max-entries`, announcing the added row count through the shared light-DOM polite announcement sink. The `limit` note tells how many entries did not fit.
 
 Inputs use native first-strong text direction when populated and inherit host direction otherwise; explicit host `dir="ltr"` or `dir="rtl"` takes precedence. Below `30rem` container inline size, each row stacks vertically so 320px viewports stay overflow-free. Under a coarse pointer, key and value inputs floor their font size at `--lr-form-control-touch-font-size-min` (default `16px`).
 

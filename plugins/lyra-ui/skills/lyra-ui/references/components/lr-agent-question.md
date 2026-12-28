@@ -45,7 +45,9 @@ The message is skipped during ordinary Tab navigation. A response handler can mo
 another control and retain it.
 Changing `requestId` resets draft and status, preserving explicit same-update property assignments.
 When `requestId`, `requester` or `message` changes, a press begun on the old question answers nothing,
-and focus on a response button or the submitted message moves to Decline. This request interaction is not outer-form-associated;
+and focus on a response button or the submitted message moves to Decline as soon as the new question can
+be answered. While `status` stays `'submitted'`, for example after a change of `message` alone, focus stays
+on the submitted message. This request interaction is not outer-form-associated;
 the composed parameter form owns field validation. Collection values and emitted details are owned.
 
 **Heading and rebinding:** `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`); an empty `label` renders no heading. Re-binding the same `schema` or `value` object does not discard the typed draft; assign a new object to replace it.

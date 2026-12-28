@@ -4080,7 +4080,7 @@
           "evidence": [
             {
               "file": "src/components/media/attachment-trigger/attachment-trigger.class.ts",
-              "line": 602,
+              "line": 610,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15138,7 +15138,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1245,
+              "line": 1244,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40734,7 +40734,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1231,
+              "line": 1236,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50688,7 +50688,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-annotations-controller.ts",
-              "line": 416,
+              "line": 426,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59510,7 +59510,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-results/retrieval-results.class.ts",
-              "line": 767,
+              "line": 768,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64290,7 +64290,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 687,
+              "line": 690,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65091,7 +65091,7 @@
           "evidence": [
             {
               "file": "src/components/layout/split-panel/split-panel.class.ts",
-              "line": 649,
+              "line": 650,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

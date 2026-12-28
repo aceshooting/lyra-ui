@@ -116,7 +116,8 @@ These related changes are easy to miss:
 - In `lr-confirm-bar` and `lr-tool-approval-dialog`, Approve is disabled until the arguments are visible. Let your tests
   wait for them. Arguments that cannot be shown as text can never be approved.
 - `lr-permission-grant`, `lr-agent-question` and `lr-change-review` render new buttons when the request, question or
-  change is replaced. Focus moves to Deny, Decline or the file header. Query the buttons again after such an update.
+  change is replaced. Focus on such a button moves to Deny, Decline or the file header
+  once the new one can be answered. Query the buttons again after such an update.
 - `lr-action-bar` fires `lr-show` before it opens and `lr-tour` now fires it too, and both can be canceled. Read
   `open` in `lr-after-show`, and check `event.target` in an `lr-show` listener for the whole page.
 - An `lr-chip-group` that manages the selection stops the `lr-change` of its chips. Listen for the event of the group.

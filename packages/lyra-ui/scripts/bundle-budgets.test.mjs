@@ -504,9 +504,9 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 
 // Marginal initial routes over the same five-component shell, measured with code splitting.
 for (const [component, measurement, reviewedCeiling] of [
-  ['combobox', 61_679, 61_696],
+  ['combobox', 61_698, 61_760],
   ['popover', 28_043, 28_096],
-  ['select', 50_876, 50_880],
+  ['select', 50_890, 50_944],
 ]) {
   test(`${component} retains its reviewed initial-route ceiling`, () => {
     const entry = `dist/components/lr-${component}.js`;
