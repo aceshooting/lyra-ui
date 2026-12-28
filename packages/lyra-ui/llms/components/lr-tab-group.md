@@ -108,9 +108,45 @@ or badge while the button's accessible name stays exactly its accessibility-expo
 Direct default-slot element roots in that visual label become inert while projected and regain
 their latest author-owned inert state when released; use text/glyph markup, not an independent
 action. Author `aria-hidden`, hidden, inert, and CSS-hidden branches are excluded from the name, and
-direct-label text or visibility changes refresh it. `active` on a paired or labeled unpaneled tab is
-an SSR hint: the group reads an initially active tab and then keeps the source tab and any matching
-panel attributes synchronized with its own selection after hydration.
+direct-label text or visibility changes refresh it. Without an `active` key on the group, `active` on
+a paired or labeled unpaneled tab selects it: the group reads an initially active tab and then keeps
+the source tab and any matching panel attributes synchronized with its own selection.
+
+#### Server rendering and pages without JavaScript
+
+A server render with `lyraSsrElementRenderers` shows the panel that hydration keeps: the one named by
+the group's `active`, else by an `active` tab. When that tab is missing, disabled or inert, or none is
+named, the first enabled tab's panel shows. The children need no `active` attribute of their own. The
+server writes the children in order, so this last step needs all tabs before the panels and at least
+two tabs, and it marks the panel only, not the tab. In any other case, set `active` on the group.
+
+By default the server output has no links, and the other panels stay hidden until hydration. Set
+`static-fallback` on a page that must stay complete without JavaScript. Give each tab an `href` and
+each panel the matching `id`:
+
+```html
+<lr-tab-group static-fallback active="prices" aria-label="Offer">
+  <lr-tab panel="prices" href="#prices">Prices</lr-tab>
+  <lr-tab panel="terms" href="#terms">Terms</lr-tab>
+  <lr-tab-panel id="prices" name="prices">…</lr-tab-panel>
+  <lr-tab-panel id="terms" name="terms">…</lr-tab-panel>
+</lr-tab-group>
+```
+
+- Until hydration, the strip is a navigation landmark with one real link per enabled tab. An unsafe
+  `href` is dropped, as after hydration.
+- Where scripting is off, all panels show one under the other.
+- Where scripting is on but the script has not run, or never loads, the active panel shows, and also
+  the panel that the URL fragment names. For a fragment inside a panel, that also needs
+  `reservations.css`. A tab without an `href` cannot open its panel in this state.
+- Hydration replaces the links with the usual tabs. With a `top` strip the active panel keeps its
+  position. A link that has the focus passes it to its tab, which
+  `activation="auto"` also selects, and a panel that the fragment names
+  becomes the active one, unless its tab is disabled or missing; the panel then moves up.
+  The same holds for a fragment inside a panel. A focused link wins over the fragment.
+- Before hydration, a print shows all panels.
+- Without declarative shadow DOM and without a script, the labels and all panels show as plain
+  content, also with `reservations.css`; the labels are then not links.
 
 Implements the WAI-ARIA APG tabs pattern. With the default `activation="auto"`, Left/Right (swapped
 under RTL, or Up/Down when `placement` is `start`/`end`) move focus _and_ selection together; with
@@ -162,6 +198,8 @@ selection.
 - `withoutPanels: boolean = false` (attribute `without-panels`, reflected) — renders a navigation
   landmark with native route links, omits the body and panels, and marks the active route with
   `aria-current="page"`. Deprecated alias: `noPanels: boolean = false` (`no-panels`, non-reflected).
+- `staticFallback: boolean = false` (attribute `static-fallback`, reflected) — makes server output
+  usable without JavaScript. See [Server rendering](#server-rendering-and-pages-without-javascript).
 - `fixedScrollControls: boolean = false` (reflected, attribute `fixed-scroll-controls`) —
   keeps both controls laid out across an overflowing range. Without it, the start control is hidden
   at the logical start and the end control is hidden at the logical end; an exhausted control is a

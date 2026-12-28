@@ -304,8 +304,9 @@ canvas capability becomes available.
   formatter (e.g. a category's stack total under the items), in the same shape and calling
   convention as `tooltipTitleFormatter`. Unset (the default) leaves Chart.js's own default: no
   footer.
-- `area: boolean = false` — chart-wide default for whether line-type series fill the region under
-  their line; a series's own `fill` overrides it, rendered with a translucent version of its color
+- `area: boolean = false` — chart-wide default for whether line series fill the region under
+  their line and radar series fill their polygon; a series's own `fill` overrides it, rendered
+  with a translucent version of its color
 - `sampling="none"` plots every mark on a category line or bar axis for up to 10,000
   category × series positions. It accepts both simplified data and raw Chart.js configurations.
   Above that ceiling the usual plot budget applies. The generated table and keyboard model
@@ -995,7 +996,7 @@ resolved to concrete colors/CSS-pixel numbers on every draw; `rem` uses the live
   to matching `--lr-color-chart-N`
 - `--fill-color-1`, `--fill-color-2`, `--fill-color-3`, `--fill-color-4`, `--fill-color-5`,
   `--fill-color-6` — first six dataset/slice fill colors, with the same Lyra
-  palette fallbacks. A directly authored fill is used as-is; an unoverridden line-area fallback
+  palette fallbacks. A directly authored fill is used as-is; an unoverridden line or radar area
   retains Lyra's translucent area treatment
 - `--border-radius` → `--lr-radius`; `--border-width` → `--lr-border-width-thin`
 - `--grid-border-width` → `--lr-border-width-thin`; `--grid-color` →

@@ -17773,6 +17773,7 @@ export interface LyraComponentTypeMap {
       | 'noScrollControls'
       | 'overflow'
       | 'placement'
+      | 'staticFallback'
       | 'strings'
       | 'withoutPanels'
       | 'withoutScrollControls',
@@ -17831,6 +17832,7 @@ export interface LyraComponentTypeMap {
       'mobile-breakpoint'?: LyraTabGroup['mobileBreakpoint'];
       'no-panels'?: LyraTabGroup['noPanels'];
       'no-scroll-controls'?: LyraTabGroup['noScrollControls'];
+      'static-fallback'?: LyraTabGroup['staticFallback'];
       'without-panels'?: LyraTabGroup['withoutPanels'];
       'without-scroll-controls'?: LyraTabGroup['withoutScrollControls'];
     };

@@ -4725,29 +4725,29 @@ Lit has no hydrate support discards the server markup and renders into the same 
 second copy), and the development build warns once (`lyra-hydration:unpatched`). The page is then
 client-rendered rather than hydrated, so fix the order with one of these recipes:
 
-- Put the hydration entry and Lit in one chunk, where modules keep their import order. With Vite 8
-  (Rolldown):
+- Let the build put the hydration support before Lit. The Node-only plugin at
+  `@aceshooting/lyra-ui/vite/hydration.js` does this:
 
   ```ts
   // vite.config.ts
+  import { defineConfig } from "vite";
+  import { lyraHydrationPlugin } from "@aceshooting/lyra-ui/vite/hydration.js";
+
   export default defineConfig({
-    build: {
-      rolldownOptions: {
-        output: {
-          codeSplitting: {
-            groups: [{
-              name: 'lit',
-              test: /[\\/]node_modules[\\/](lit|lit-html|lit-element|@lit[\\/]reactive-element|@lit-labs[\\/]ssr-client)[\\/]|[\\/]@aceshooting[\\/]lyra-ui[\\/]dist[\\/]hydration\.js$/,
-            }],
-          },
-        },
-      },
-    },
+    plugins: [lyraHydrationPlugin()],
   });
   ```
 
-  Rolldown's deprecated `advancedChunks` takes the same `groups`. With Rollup or Vite 7 and earlier,
-  return `'lit'` from `build.rollupOptions.output.manualChunks(id)` for the same module ids.
+  The plugin makes Lit itself import the support, so the order is right on every page and in every
+  chunk layout. It adds no chunk and leaves your chunk options alone. Every page that loads Lit then
+  also loads the support, even a page that does not hydrate. Server builds stay unchanged. The
+  plugin works in builds only, so keep `hydration.js` as the first import of the browser entry for
+  the development server. It also works in the `plugins` of a plain Rollup or Rolldown configuration.
+
+  The build warns in two cases. Lit is external: bundle it, or use the next recipe. Or a chunk option
+  that names every module separates the support from Lit, so that two chunks import each other: skip
+  modules whose id starts with `\0lyra-hydration/` in that option. Rules on `node_modules` paths need
+  no change.
 - Or load hydration as its own first script, so its module graph finishes evaluating before the
   application's starts: a separate entry containing only
   `import '@aceshooting/lyra-ui/hydration.js';`, referenced by a `<script type="module">` placed
@@ -31059,9 +31059,45 @@ or badge while the button's accessible name stays exactly its accessibility-expo
 Direct default-slot element roots in that visual label become inert while projected and regain
 their latest author-owned inert state when released; use text/glyph markup, not an independent
 action. Author `aria-hidden`, hidden, inert, and CSS-hidden branches are excluded from the name, and
-direct-label text or visibility changes refresh it. `active` on a paired or labeled unpaneled tab is
-an SSR hint: the group reads an initially active tab and then keeps the source tab and any matching
-panel attributes synchronized with its own selection after hydration.
+direct-label text or visibility changes refresh it. Without an `active` key on the group, `active` on
+a paired or labeled unpaneled tab selects it: the group reads an initially active tab and then keeps
+the source tab and any matching panel attributes synchronized with its own selection.
+
+#### Server rendering and pages without JavaScript
+
+A server render with `lyraSsrElementRenderers` shows the panel that hydration keeps: the one named by
+the group's `active`, else by an `active` tab. When that tab is missing, disabled or inert, or none is
+named, the first enabled tab's panel shows. The children need no `active` attribute of their own. The
+server writes the children in order, so this last step needs all tabs before the panels and at least
+two tabs, and it marks the panel only, not the tab. In any other case, set `active` on the group.
+
+By default the server output has no links, and the other panels stay hidden until hydration. Set
+`static-fallback` on a page that must stay complete without JavaScript. Give each tab an `href` and
+each panel the matching `id`:
+
+```html
+<lr-tab-group static-fallback active="prices" aria-label="Offer">
+  <lr-tab panel="prices" href="#prices">Prices</lr-tab>
+  <lr-tab panel="terms" href="#terms">Terms</lr-tab>
+  <lr-tab-panel id="prices" name="prices">…</lr-tab-panel>
+  <lr-tab-panel id="terms" name="terms">…</lr-tab-panel>
+</lr-tab-group>
+```
+
+- Until hydration, the strip is a navigation landmark with one real link per enabled tab. An unsafe
+  `href` is dropped, as after hydration.
+- Where scripting is off, all panels show one under the other.
+- Where scripting is on but the script has not run, or never loads, the active panel shows, and also
+  the panel that the URL fragment names. For a fragment inside a panel, that also needs
+  `reservations.css`. A tab without an `href` cannot open its panel in this state.
+- Hydration replaces the links with the usual tabs. With a `top` strip the active panel keeps its
+  position. A link that has the focus passes it to its tab, which
+  `activation="auto"` also selects, and a panel that the fragment names
+  becomes the active one, unless its tab is disabled or missing; the panel then moves up.
+  The same holds for a fragment inside a panel. A focused link wins over the fragment.
+- Before hydration, a print shows all panels.
+- Without declarative shadow DOM and without a script, the labels and all panels show as plain
+  content, also with `reservations.css`; the labels are then not links.
 
 Implements the WAI-ARIA APG tabs pattern. With the default `activation="auto"`, Left/Right (swapped
 under RTL, or Up/Down when `placement` is `start`/`end`) move focus _and_ selection together; with
@@ -31113,6 +31149,8 @@ selection.
 - `withoutPanels: boolean = false` (attribute `without-panels`, reflected) — renders a navigation
   landmark with native route links, omits the body and panels, and marks the active route with
   `aria-current="page"`. Deprecated alias: `noPanels: boolean = false` (`no-panels`, non-reflected).
+- `staticFallback: boolean = false` (attribute `static-fallback`, reflected) — makes server output
+  usable without JavaScript. See [Server rendering](#server-rendering-and-pages-without-javascript).
 - `fixedScrollControls: boolean = false` (reflected, attribute `fixed-scroll-controls`) —
   keeps both controls laid out across an overflowing range. Without it, the start control is hidden
   at the logical start and the end control is hidden at the logical end; an exhausted control is a
@@ -31679,10 +31717,11 @@ branches do not contribute. Use text/glyph markup rather than a second action.
 
 **Properties:** `panel: string = ''` (reflected) — the `name` of the `<lr-tab-panel>` this tab
 reveals; `disabled: boolean = false` (reflected) — removes the tab from keyboard navigation and
-prevents activation; `active: boolean = false` (reflected) — SSR selection hint, synchronized by
-the owning group after hydration; `closable: boolean = false` (reflected) — shows the mapped close
+prevents activation; `active: boolean = false` (reflected) — synchronized by the owning group, also in
+a server render; selects the tab initially when the group has no `active` key; `closable: boolean = false` (reflected) — shows the mapped close
 affordance. Set the reflected `href: string = ''` property or `href` attribute to render a link tab.
-Removing the `panel` or `href` attribute restores `''`.
+Removing the `panel` or `href` attribute restores `''`. With `static-fallback` on the group, the
+server output already contains that link.
 
 **Methods:** `focus(options?: FocusOptions): void` forwards to the owning group's real tab button,
 exactly as the group's `focusTab(panel)` (under `activation="auto"` that also selects the tab); a
@@ -31822,8 +31861,8 @@ wrapper this element is projected into, and a second nested tabpanel role would 
 announced twice. Show/hide is the group's job too — this element is always present in the DOM.
 
 **Properties:** `name: string = ''` (reflected) — matches the `panel` of the `<lr-tab>` that reveals
-it; `active: boolean = false` (reflected) — SSR visibility hint, synchronized by the owning group
-after hydration; `fill: boolean = false` (reflected) — turns the panel and its `base` wrapper into
+it; `active: boolean = false` (reflected) — synchronized by the owning group, also in a server
+render; `fill: boolean = false` (reflected) — turns the panel and its `base` wrapper into
 a height-filling flex column (`min-block-size: 0`) so nested scroll containers or full-height
 layouts stretch cleanly inside `<lr-tab-group fill-body>`. **Events:** none. **Slots:** default
 (the panel's content). **CSS parts:** `base`, also named `tab-panel` (the content wrapper); the
@@ -48159,7 +48198,14 @@ supports at most 50,000 features, with a work budget of at least 50,000 values o
 feature, whichever is larger, capped at 10,000,000 values. A missing/duplicate ID, a changed `bbox`,
 a geometry that becomes null or absent, a geometry mutated in place (including after an explicit
 `requestUpdate()` refresh), an exceeded bound, or an uncertain comparison falls back to `setData()`
-with no change in rendered behaviour. Caller GeoJSON is never mutated. Peers without `updateData()`
+with no change in rendered behaviour. The same happens when so much changes that the whole source is
+cheaper to send: more than 1,000 changed features that are also about half or more of a source of
+points. Features with detailed shapes stay incremental when only their properties change. Above 10,000
+features, a later collection is compared only when it reuses at least half of the feature objects of
+earlier ones, so keep the objects of unchanged features (`features.map(f => f.id === id ? next : f)`).
+After a collection that was mostly rebuilt, the first update that reuses its objects sends the whole
+source once more.
+Caller GeoJSON is never mutated. Peers without `updateData()`
 always take the old path.
 
 **Feature properties are tiled, and therefore bounded in numeric magnitude.** MapLibre GL tiles
@@ -55313,8 +55359,9 @@ canvas capability becomes available.
   formatter (e.g. a category's stack total under the items), in the same shape and calling
   convention as `tooltipTitleFormatter`. Unset (the default) leaves Chart.js's own default: no
   footer.
-- `area: boolean = false` — chart-wide default for whether line-type series fill the region under
-  their line; a series's own `fill` overrides it, rendered with a translucent version of its color
+- `area: boolean = false` — chart-wide default for whether line series fill the region under
+  their line and radar series fill their polygon; a series's own `fill` overrides it, rendered
+  with a translucent version of its color
 - `sampling="none"` plots every mark on a category line or bar axis for up to 10,000
   category × series positions. It accepts both simplified data and raw Chart.js configurations.
   Above that ceiling the usual plot budget applies. The generated table and keyboard model
@@ -56003,7 +56050,7 @@ resolved to concrete colors/CSS-pixel numbers on every draw; `rem` uses the live
   to matching `--lr-color-chart-N`
 - `--fill-color-1`, `--fill-color-2`, `--fill-color-3`, `--fill-color-4`, `--fill-color-5`,
   `--fill-color-6` — first six dataset/slice fill colors, with the same Lyra
-  palette fallbacks. A directly authored fill is used as-is; an unoverridden line-area fallback
+  palette fallbacks. A directly authored fill is used as-is; an unoverridden line or radar area
   retains Lyra's translucent area treatment
 - `--border-radius` → `--lr-radius`; `--border-width` → `--lr-border-width-thin`
 - `--grid-border-width` → `--lr-border-width-thin`; `--grid-color` →

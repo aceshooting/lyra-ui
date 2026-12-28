@@ -24,8 +24,8 @@ wrapper this element is projected into, and a second nested tabpanel role would 
 announced twice. Show/hide is the group's job too — this element is always present in the DOM.
 
 **Properties:** `name: string = ''` (reflected) — matches the `panel` of the `<lr-tab>` that reveals
-it; `active: boolean = false` (reflected) — SSR visibility hint, synchronized by the owning group
-after hydration; `fill: boolean = false` (reflected) — turns the panel and its `base` wrapper into
+it; `active: boolean = false` (reflected) — synchronized by the owning group, also in a server
+render; `fill: boolean = false` (reflected) — turns the panel and its `base` wrapper into
 a height-filling flex column (`min-block-size: 0`) so nested scroll containers or full-height
 layouts stretch cleanly inside `<lr-tab-group fill-body>`. **Events:** none. **Slots:** default
 (the panel's content). **CSS parts:** `base`, also named `tab-panel` (the content wrapper); the

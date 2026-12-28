@@ -108063,13 +108063,14 @@
       },
       "dependencies": {
         "direct": [
-          "lr-ingestion-queue",
-          "lr-knowledge-base"
-        ],
-        "transitive": [
           "lr-badge",
           "lr-button",
           "lr-dropdown",
+          "lr-ingestion-queue",
+          "lr-knowledge-base",
+          "lr-stat"
+        ],
+        "transitive": [
           "lr-empty",
           "lr-menu",
           "lr-menu-item",
@@ -108078,7 +108079,6 @@
           "lr-progress-bar",
           "lr-skeleton",
           "lr-spinner",
-          "lr-stat",
           "lr-table",
           "lr-virtual-list"
         ],
@@ -196858,6 +196858,16 @@
             "default": "top"
           },
           {
+            "name": "static-fallback",
+            "property": "staticFallback",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-panels",
             "property": "withoutPanels",
             "type": "boolean",
@@ -197019,6 +197029,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "top"
+          },
+          {
+            "name": "staticFallback",
+            "attribute": "static-fallback",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "withoutPanels",

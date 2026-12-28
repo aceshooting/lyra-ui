@@ -38416,7 +38416,6 @@
           "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-scale.test.ts",
           "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-source-scale.test.ts",
           "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-source.test.ts",
-          "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-sources-lazy.test.ts",
           "src/components/retrieval/knowledge-base-admin/knowledge-base-admin.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -68491,7 +68490,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 274,
+              "line": 273,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68786,7 +68785,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 274,
+              "line": 273,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69076,7 +69075,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group-projection.ts",
-              "line": 274,
+              "line": 273,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -77084,6 +77083,7 @@
           "src/components/data/tree/tree-item-part-aliases.test.ts",
           "src/components/data/tree/tree-item.test.ts",
           "src/components/data/tree/tree-lifecycle.test.ts",
+          "src/components/data/tree/tree-live-views.test.ts",
           "src/components/data/tree/tree-navigation.test.ts",
           "src/components/data/tree/tree-node-reuse.test.ts",
           "src/components/data/tree/tree-operations-boundaries.test.ts",
@@ -77354,6 +77354,7 @@
           "src/components/data/tree/tree-item-part-aliases.test.ts",
           "src/components/data/tree/tree-item.test.ts",
           "src/components/data/tree/tree-lifecycle.test.ts",
+          "src/components/data/tree/tree-live-views.test.ts",
           "src/components/data/tree/tree-navigation.test.ts",
           "src/components/data/tree/tree-node-reuse.test.ts",
           "src/components/data/tree/tree-operations-boundaries.test.ts",

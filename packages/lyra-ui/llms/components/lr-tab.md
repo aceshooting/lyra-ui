@@ -29,10 +29,11 @@ branches do not contribute. Use text/glyph markup rather than a second action.
 
 **Properties:** `panel: string = ''` (reflected) — the `name` of the `<lr-tab-panel>` this tab
 reveals; `disabled: boolean = false` (reflected) — removes the tab from keyboard navigation and
-prevents activation; `active: boolean = false` (reflected) — SSR selection hint, synchronized by
-the owning group after hydration; `closable: boolean = false` (reflected) — shows the mapped close
+prevents activation; `active: boolean = false` (reflected) — synchronized by the owning group, also in
+a server render; selects the tab initially when the group has no `active` key; `closable: boolean = false` (reflected) — shows the mapped close
 affordance. Set the reflected `href: string = ''` property or `href` attribute to render a link tab.
-Removing the `panel` or `href` attribute restores `''`.
+Removing the `panel` or `href` attribute restores `''`. With `static-fallback` on the group, the
+server output already contains that link.
 
 **Methods:** `focus(options?: FocusOptions): void` forwards to the owning group's real tab button,
 exactly as the group's `focusTab(panel)` (under `activation="auto"` that also selects the tab); a

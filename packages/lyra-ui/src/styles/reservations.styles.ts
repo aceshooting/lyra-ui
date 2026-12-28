@@ -369,7 +369,7 @@ export const reservationStyles: CSSResult = css`
       line-height: var(--lr-line-height-1-4, 1.4);
     }
 
-    lr-tab-group:not(:defined) {
+    lr-tab-group:not(:defined, [static-fallback]) {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
@@ -377,7 +377,8 @@ export const reservationStyles: CSSResult = css`
       row-gap: var(--lr-space-s, 0.5rem);
       font-family: var(--lr-font);
     }
-    lr-tab-group:not(:defined) > lr-tab:not(:defined) {
+    lr-tab-group:not(:defined, [static-fallback]) > lr-tab:not(:defined),
+    lr-tab-group[static-fallback]:not(:defined) > lr-tab:not(:defined, [slot]) {
       display: inline-flex;
       align-items: center;
       padding: var(--lr-space-s, 0.5rem) var(--lr-space-xs, 0.25rem);
@@ -385,14 +386,22 @@ export const reservationStyles: CSSResult = css`
       font-weight: var(--lr-font-weight-medium, 500);
       white-space: nowrap;
     }
-    lr-tab-group:not(:defined) > lr-tab-panel:not(:defined) {
+    lr-tab-group:not(:defined, [static-fallback]) > lr-tab-panel:not(:defined) {
       display: none;
       flex: 0 0 100%;
     }
-    lr-tab-group:not(:defined):not([no-panels]):not([without-panels]) > lr-tab-panel:not(:defined)[active],
-    lr-tab-group:not(:defined):not([no-panels]):not([without-panels]):not(:has(> lr-tab-panel[active])) > lr-tab-panel:not(:defined):first-of-type {
+    lr-tab-group:not(:defined, [static-fallback]):not([no-panels]):not([without-panels]) > lr-tab-panel:not(:defined)[active],
+    lr-tab-group:not(:defined, [static-fallback]):not([no-panels]):not([without-panels]):not(:has(> lr-tab-panel[active])) > lr-tab-panel:not(:defined):first-of-type {
       display: block;
       padding-block-start: var(--lr-space-xs, 0.25rem);
+    }
+
+    lr-tab-group[static-fallback]:not(:defined) > lr-tab-panel:not(:defined, lr-tab[slot] ~ *) {
+      display: block;
+    }
+
+    lr-tab-group[static-fallback]:not(:defined) > lr-tab-panel:has(:target) {
+      display: block;
     }
 
     lr-option:not(:defined) {
