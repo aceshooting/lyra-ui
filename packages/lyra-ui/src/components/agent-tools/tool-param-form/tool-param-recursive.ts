@@ -117,7 +117,7 @@ function pathsWrittenAs(schema: FlatToolParamSchema, key: string): FieldPathSegm
     } else if (prop && isNestedObjectProperty(prop)) {
       if (rest.startsWith('.')) readNames(prop.properties!, prop.required, rest.slice(1), path);
     } else if (prop && isRepeatableArrayProperty(prop)) {
-      const index = /^\[(\d+)\]/.exec(rest);
+      const index = /^\[(0|[1-9]\d*)\]/.exec(rest);
       if (index) readRest(prop.items as ToolParamFormProperty, rest.slice(index[0].length), [...path, Number(index[1])]);
     }
   };
@@ -127,14 +127,20 @@ function pathsWrittenAs(schema: FlatToolParamSchema, key: string): FieldPathSegm
 
 /** The public key of a field: its encoded path. When punctuation in property names makes several
  * paths read alike, the one with the fewest segments keeps that key, and each other one is keyed by
- * the JSON text of its segments. */
+ * the JSON text of its segments with enough leading hashes to avoid every ordinary path. */
 export function fieldKey(schema: FlatToolParamSchema, segments: readonly FieldPathSegment[]): string {
   const key = encodeFieldPath(segments);
   if (segments.length === 1 || !hasPunctuatedNames(schema)) return key;
   const owner = pathsWrittenAs(schema, key)
     .reduce<FieldPathSegment[] | undefined>((best, path) => (best && best.length <= path.length ? best : path), undefined);
   const own = JSON.stringify(segments);
-  return !owner || JSON.stringify(owner) === own ? key : own;
+  if (!owner || JSON.stringify(owner) === own) return key;
+
+  // JSON arrays start with '[', so distinct segment lists stay distinct after prefixing.
+  // Each occupied candidate needs a different top-level name, bounded by the schema limits.
+  let fallback = own;
+  while (pathsWrittenAs(schema, fallback).length > 0) fallback = `#${fallback}`;
+  return fallback;
 }
 
 function decodePointerToken(token: string): string {

@@ -604,8 +604,9 @@ export class LyraToolParamForm extends FormAssociated(
     this.requestUpdate('value', old);
   }
 
-  /** The current effective validation errors. Intrinsic errors are keyed by their property;
-   * a whole-control or caller-supplied custom error is keyed by the `base` part. */
+  /** The current effective validation errors. Top-level fields keep their literal names.
+   * Ambiguous nested paths use JSON segment arrays prefixed with `#` as needed to avoid
+   * existing keys. A whole-control or caller-supplied custom error uses the `base` part. */
   get errors(): Readonly<Record<string, string>> {
     return this.structuredValidity.errors;
   }

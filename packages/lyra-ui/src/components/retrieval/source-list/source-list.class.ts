@@ -146,10 +146,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
 
   private isCompatibleListItem(element: Element): boolean {
     const existingRole = attributeOf(element, 'role')?.trim();
-    const ownsListItem =
-      existingRole === 'listitem' &&
-      this.previousRoles.has(element) &&
-      this.previousRoles.get(element) !== 'listitem';
+    const ownsListItem = existingRole === 'listitem' && this.previousRoles.has(element);
     const role = ownsListItem ? undefined : existingRole;
     if (role === 'listitem') return true;
     if (
@@ -166,22 +163,23 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
     );
   }
 
-  private onRoleMutations(records: MutationRecord[]): void {
-    let assigned: ReadonlySet<Element> | undefined;
-    let changed = false;
+  // Our own writes happen with observation paused. Any observed role write, even another
+  // "listitem" on a child that has since left the slot, transfers ownership to the author.
+  private releaseAuthoredRoles(records: MutationRecord[]): void {
     for (const record of records) {
+      if (record.attributeName === 'role') this.previousRoles.delete(record.target as Element);
+    }
+  }
+
+  private onRoleMutations(records: MutationRecord[]): void {
+    this.releaseAuthoredRoles(records);
+    let assigned: ReadonlySet<Element> | undefined;
+    const changed = records.some((record) => {
       const element = record.target as Element;
-      const isItem = element.parentElement === this
+      return element.parentElement === this
         ? !attributeOf(element, 'slot')
         : (assigned ??= new Set(this.assignedItems())).has(element);
-      if (!isItem) continue;
-      if (record.attributeName === 'role' && this.previousRoles.has(element)) {
-        this.previousRoles.set(element, attributeOf(element, 'role'));
-      }
-      changed = true;
-    }
-    // Record every author role in the batch before reconciling: releasing on the first record
-    // alone would restore a stale baseline over a later item's new role.
+    });
     if (changed) this.reconcileAssignedItems();
   }
 
@@ -200,6 +198,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   }
 
   private syncItemRoles(elements: Element[]): void {
+    this.releaseAuthoredRoles(this.roleObserver.takeRecords());
     this.roleObserver.clear();
     const assigned = new Set(elements);
     // A detached list owns no semantics: writing `listitem` onto children while the role observer
@@ -215,8 +214,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
       if (
         hasListSemantics &&
         assigned.has(element) &&
-        attributeOf(element, 'role') === 'listitem' &&
-        role !== 'listitem'
+        attributeOf(element, 'role') === 'listitem'
       )
         continue;
       this.previousRoles.delete(element);

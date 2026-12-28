@@ -24,7 +24,7 @@ function deliveredList<T>(value: T[]): T[] {
  * a disconnect, a same-task move or an adoption into another document.
  */
 abstract class OwnedObserver<O extends ObserverLike, Args extends unknown[], Init> {
-  private native?: O;
+  protected native?: O;
   private nativeOwner?: OwnerWindow;
   private nativeDocument?: Document;
   private generation = 0;
@@ -156,6 +156,18 @@ export class OwnedMutationObserver extends OwnedObserver<MutationObserver, [Muta
 
   protected dispatch([records]: [MutationRecord[]]): void {
     this.callback(deliveredList(records));
+  }
+
+  /** Drain pending mutations before teardown, including during the host's disconnect callback. */
+  takeRecords(): MutationRecord[] {
+    const observer = this.native;
+    if (!observer) return [];
+    try {
+      const records = observer.takeRecords();
+      return this.native === observer ? deliveredList(records) : [];
+    } catch {
+      return [];
+    }
   }
 
   /** Native `MutationObserver` has no per-target `unobserve()`, so disconnect or re-arm remaining targets. */

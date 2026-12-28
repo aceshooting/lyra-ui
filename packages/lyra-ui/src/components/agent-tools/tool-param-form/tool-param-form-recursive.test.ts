@@ -402,6 +402,54 @@ describe('lr-tool-param-form at the edges of its value model', () => {
     expect([el.value, el.checkValidity()]).to.deep.equal([{ 'a.b': 'ok', a: { b: 'set' } }, true]);
   });
 
+  it('keeps a number draft on its nested field when literal names occupy successive JSON keys', async () => {
+    const number = { type: 'number' };
+    const el = await mount({
+      type: 'object',
+      properties: {
+        a: { type: 'object', properties: { b: number } },
+        'a.b': number,
+        '["a","b"]': number,
+        '#["a","b"]': number,
+      },
+    }, { a: {}, 'a.b': 1, '["a","b"]': 2, '#["a","b"]': 3 });
+    await el.updateComplete;
+    const controls = [...el.shadowRoot!.querySelectorAll('lr-number-input')];
+    await Promise.all(controls.map((control) => control.updateComplete));
+    const nested = controls[0]!.input!;
+    nested.value = '-';
+    nested.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    expect(Object.keys(el.errors)).to.deep.equal(['##["a","b"]']);
+
+    el.value = { ...el.value, '["a","b"]': 4, '#["a","b"]': 5 };
+    await el.updateComplete;
+    await Promise.all(controls.map((control) => control.updateComplete));
+    expect(controls.map((control) => control.input!.value)).to.deep.equal(['-', '1', '4', '5']);
+    expect(el.validity.badInput).to.equal(true);
+  });
+
+  it('reserves JSON keys that another field reaches through an array index and a dotted path', async () => {
+    const el = await mount({
+      type: 'object',
+      properties: {
+        'a.b[0].c': text,
+        'a.b[00].c': text,
+        a: {
+          type: 'object',
+          properties: { 'b[0].c': text, 'b[00].c': text },
+          required: ['b[0].c', 'b[00].c'],
+        },
+        '["a","b': { type: 'array', items: { type: 'object', properties: { 'c"]': text } } },
+      },
+    }, { a: {}, '["a","b': [{ 'c"]': 'row' }] });
+    el.reportValidity();
+    await el.updateComplete;
+    // Only [0] can be produced by the array, so [00] keeps its plain JSON key.
+    expect(Object.keys(el.errors)).to.deep.equal(['#["a","b[0].c"]', '["a","b[00].c"]']);
+    const row = inputFor(el, '["a","b[0].c"]');
+    expect([row?.value, row?.getAttribute('aria-invalid')]).to.deep.equal(['row', 'false']);
+  });
+
   it('shows and focuses the error for an undeclared required property of a row', async () => {
     const el = await mount({
       type: 'object',

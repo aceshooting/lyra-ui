@@ -150,6 +150,9 @@ These events have stopped in some cases:
 
 - **`lr-filter-bar`** no longer relays bubbling `focus` and `blur` events from its controls. Listen for `focusin` and
   `focusout`, or capture native `focus` and `blur`.
+- **`lr-prompt-studio`** no longer relays a `blur` and `focus` pair when moving between fields inside the studio.
+  The relays still cover entering a field from outside and leaving a field for a place outside. If you saved
+  field edits on `blur`, listen for `lr-change` and save the accepted `detail.messages` and `detail.variables`.
 - **`lr-agent-workspace`, `lr-condition-builder`, `lr-graph-query-builder`, `lr-rubric-form` and `lr-style-panel`** no
   longer let out the `focus` and `blur` events of the elements inside them, and **`lr-retrieval-results`** those of its
   row checkboxes. Use `focusin` and `focusout` there too.

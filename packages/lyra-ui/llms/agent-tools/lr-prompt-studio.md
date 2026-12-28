@@ -50,14 +50,12 @@ fired before it is applied — prevent it to keep the current state unchanged), 
 updates the component and emits `lr-change`. Prevent `lr-message-reorder-request` to keep the
 current order; the listener may persist `detail.messages` and assign it back when ready. Once the
 move request is accepted, the general `lr-change-request` follows by design, so a single handler can
-validate every edit including reorders; only its acceptance updates the arrays and emits `lr-change`. Plus `focus` and
-`blur` (no detail), re-dispatched
-from the host — bubbling and composed — whenever focus enters a message role selector, a message textarea, or a variable
-input from outside the studio, or leaves one for a place outside it. They exist because the native `focus`/`blur` events neither bubble nor cross the shadow
-boundary, so without the re-dispatch an
-`editor.addEventListener('focus', …)` would never fire at all. They are re-dispatches of real
-focus movement, not a synthetic host-level focus signal: moving between two fields inside the
-studio emits neither event.
+validate every edit including reorders. Only acceptance updates the arrays and emits `lr-change`.
+
+The host relays bubbling, composed `focus` and `blur` events when focus enters a message role selector,
+message textarea or variable input from outside the studio, or leaves one of those fields for a place
+outside it. Moving between two fields inside the studio emits neither relay. Listen for `lr-change`
+to save each accepted edit, including edits made while focus remains inside the studio.
 
 **Headings and malformed rows:** `heading-level` defaults to `none`; `heading` is used verbatim including `''` (omission localizes “Prompt studio”), and the Variables and Preview titles sit one level below `heading-level` (no heading semantics under `none`). A `null` variable row, or one without a string `name`/`value`, is skipped instead of blanking the studio.
 

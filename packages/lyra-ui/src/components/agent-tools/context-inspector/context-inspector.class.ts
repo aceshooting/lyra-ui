@@ -376,11 +376,6 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     `;
   }
 
-  /** The copy control repeats a failure as a generic `lr-error`; only `lr-copy-error` leaves this component. */
-  private stopGenericCopyError(event: Event): void {
-    event.stopPropagation();
-  }
-
   override render(): TemplateResult {
     const groupLabel = overallSemanticLabel(
       this,
@@ -409,8 +404,8 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
           <lr-copy-button .strings=${this.strings}
             part="copy-button"
             .valueProvider=${this.derivedViews.copyText}
+            .detailedErrorOnly=${true}
             aria-label=${this.localize('contextInspectorCopyLabel')}
-            @lr-error=${this.stopGenericCopyError}
           ></lr-copy-button>
           <lr-export-button .strings=${this.strings}
             part="export-button"

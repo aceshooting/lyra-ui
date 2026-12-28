@@ -741,6 +741,57 @@ it('commits a clicked row only while the list is open and still offers it', asyn
   expect(selected, 'a row that moved or was loaded again').to.deep.equal(['bob']);
 });
 
+for (const difference of [{ insertText: 'ada' }, { description: 'Design' }, { icon: 'A' }, { replaceTrigger: true }]) {
+  it(`ignores a removed suggestion when the remaining namesake differs only by ${Object.keys(difference)[0]}`, async () => {
+    const remaining = { suggestionId: 'ada', label: 'Ada' };
+    const removed = { ...remaining, ...difference };
+    const el = await openWithItems([removed, remaining]);
+    const selected: number[] = [];
+    el.addEventListener('lr-mention-select', event => { selected.push(event.detail.index); });
+    el.addEventListener('click', () => { el.items = [remaining]; }, { capture: true, once: true });
+
+    rows(el)[0]!.click();
+    expect(selected).to.deep.equal([]);
+    expect(el.open).to.equal(true);
+    await el.updateComplete;
+    el.items = [removed, { ...remaining }];
+    rows(el)[0]!.click();
+    expect(selected).to.deep.equal([1]);
+  });
+}
+
+it('follows a reloaded namesake to its new source index, preserving identical occurrences in order', async () => {
+  const first = { suggestionId: 'ada', label: 'Ada', insertText: 'one' };
+  const second = { ...first, insertText: 'two' };
+  const el = await openWithItems([first, second, second]);
+  const selected: number[] = [];
+  el.addEventListener('lr-mention-select', event => { selected.push(event.detail.index); });
+  el.addEventListener('click', () => {
+    el.items = [{ ...second }, { ...second }, { ...first }];
+  }, { capture: true, once: true });
+  rows(el)[2]!.click();
+  expect(selected).to.deep.equal([1]);
+});
+
+it('keeps an identical occurrence distinct when filtering, and skips an ambiguous reload', async () => {
+  const item = { suggestionId: 'ada', label: 'Ada' };
+  const el = await openWithItems([item, item]);
+  const selected: number[] = [];
+  el.addEventListener('lr-mention-select', event => { selected.push(event.detail.index); });
+  el.items = [{ ...item }];
+  rows(el)[0]!.click();
+  expect(selected).to.deep.equal([]);
+
+  el.items = [item, item];
+  await el.updateComplete;
+  el.filter = candidate => candidate === el.items[1];
+  el.query = 'a';
+  rows(el)[0]!.click();
+  expect(selected).to.deep.equal([]);
+  rows(el)[1]!.click();
+  expect(selected).to.deep.equal([1]);
+});
+
 for (const reopen of [false, true]) {
   it(`reports no dismissal when a select listener closes the list${reopen ? ', and one for the next session' : ''}`, async () => {
     const el = await openWithItems();

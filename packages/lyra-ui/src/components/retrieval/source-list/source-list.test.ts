@@ -309,6 +309,28 @@ it('leaves a role alone that the author writes just before the list is removed',
   expect([first.getAttribute('role'), second.getAttribute('role')]).to.deep.equal(['group', null]);
 });
 
+for (const removed of ['list', 'items']) {
+  it(`keeps an explicit listitem write just before removing the ${removed}`, async () => {
+    const el = await fixture<LyraSourceList>(html`
+      <lr-source-list><div>One</div><div>Two</div><div>Three</div></lr-source-list>
+    `);
+    const items = [...el.children];
+    const roles = () => items.map((item) => item.getAttribute('role'));
+    expect(roles()).to.deep.equal(['listitem', 'listitem', 'listitem']);
+    items[0]!.setAttribute('role', 'group');
+    items[0]!.setAttribute('role', 'listitem');
+    items[1]!.setAttribute('role', 'listitem');
+    if (removed === 'list') {
+      el.remove();
+    } else {
+      const changed = oneEvent(el.shadowRoot!.querySelector('slot')!, 'slotchange');
+      el.replaceChildren();
+      await changed;
+    }
+    expect(roles()).to.deep.equal(['listitem', 'listitem', null]);
+  });
+}
+
 it('preserves native and author-defined interactive roles in the default slot', async () => {
   const el = (await fixture(html`
     <lr-source-list expanded>

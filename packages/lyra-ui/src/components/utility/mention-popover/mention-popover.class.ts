@@ -1308,12 +1308,25 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     const optionEl = (e.target as HTMLElement).closest('[part="option"]') as HTMLElement | null;
     const index = Number(optionEl?.dataset['index']);
     if (!Number.isInteger(index)) return;
-    // The items may have changed since this row was drawn: commit what the row shows, if it is still offered.
     const shown = this.renderedRows[index];
-    const same = (item: Readonly<LyraMentionItem> | undefined): boolean =>
-      item !== undefined && item.suggestionId === shown?.suggestionId && item.label === shown?.label;
+    if (!shown || shown.disabled) return;
     const rows = this.visibleItems;
-    const item = same(rows[index]) ? rows[index] : rows.find(same);
+    // Filtering retains the assigned snapshots, so only the exact occurrence can commit.
+    if (this.itemPositions.has(shown)) {
+      if (rows.includes(shown)) this.commit(shown);
+      return;
+    }
+
+    // A reload creates new snapshots. Match both what was shown and what would be inserted.
+    // Keep equal occurrences in order, skipping the click if their number changed.
+    const same = (item: LyraMentionItem): boolean =>
+      !item.disabled && item.suggestionId === shown.suggestionId && item.label === shown.label &&
+      item.description === shown.description && item.icon === shown.icon &&
+      item.insertText === shown.insertText && (item.replaceTrigger === true) === (shown.replaceTrigger === true);
+    const previous = this.renderedRows.filter(same);
+    const current = rows.filter(same);
+    if (previous.length !== current.length) return;
+    const item = current[previous.indexOf(shown)];
     if (item) this.commit(item);
   };
 

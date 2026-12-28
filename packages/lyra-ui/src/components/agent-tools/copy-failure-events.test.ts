@@ -37,8 +37,12 @@ for (const { name, template, button, events } of cases) {
   it(`${name} reports a failed copy to its ancestors as ${events.join(' then ')}`, async () => {
     const parent = await fixture<HTMLElement>(html`<div>${template}</div>`);
     const el = parent.querySelector(name)!;
-    const seen: string[] = [];
-    for (const type of ['lr-error', 'lr-copy-error']) parent.addEventListener(type, () => seen.push(type));
+    const captured: string[] = [];
+    const bubbled: string[] = [];
+    for (const type of ['lr-error', 'lr-copy-error']) {
+      parent.addEventListener(type, () => captured.push(type), true);
+      parent.addEventListener(type, () => bubbled.push(type));
+    }
     const control = el.shadowRoot!.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(button)!;
     // Some hosts register their copy control on first render, so it can upgrade after them.
     await waitUntil(() => control.localName === 'button' || control.shadowRoot?.querySelector('[part~="base"], button'));
@@ -48,6 +52,7 @@ for (const { name, template, button, events } of cases) {
       nativeButton(control).click();
       await failed;
     });
-    expect(seen).to.deep.equal(events);
+    expect(captured, 'capture').to.deep.equal(events);
+    expect(bubbled, 'bubble').to.deep.equal(events);
   });
 }

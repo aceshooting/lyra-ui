@@ -61,6 +61,25 @@ it('contains accessor-backed region geometry while retaining a later rendered hi
   expect(rectGetterCalls).to.equal(0);
 });
 
+it('paints the newer highlights assigned while reading a region rectangle', async () => {
+  const el = await fixture<LyraDocumentPreview>(html`
+    <lr-document-preview mime-type="image/png" src=${IMAGE_DATA_URI}></lr-document-preview>
+  `);
+  const anchor = { kind: 'region' as const, rect: { x: 10, y: 20, width: 15, height: 25 } };
+  const replacement = [{ id: 'new', anchor: { ...anchor, rect: { ...anchor.rect, x: 70 } } }];
+  const original = new Proxy(anchor, {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'rect') el.highlights = replacement;
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  el.highlights = [{ id: 'old', anchor: original }];
+  await el.updateComplete;
+  expect(el.highlights.map(({ id }) => id)).to.deep.equal(['new']);
+  const regions = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="region-highlight"]');
+  expect([...regions].map((region) => [region.dataset['id'], region.style.left])).to.deep.equal([['new', '70%']]);
+});
+
 it('retains the public anchor identity but copies rendered region geometry once', async () => {
   const anchor = { kind: 'region' as const, rect: { x: 10, y: 20, width: 30, height: 40 } };
   const el = await fixture<LyraDocumentPreview>(html`

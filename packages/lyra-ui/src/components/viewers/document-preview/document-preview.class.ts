@@ -385,9 +385,11 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   @property({ attribute: false })
   get highlights(): readonly LyraHighlight[] { return this.highlightsStore.read(); }
   set highlights(value: readonly LyraHighlight[]) {
-    if (this.highlightsStore.assign(this, 'highlights', value)) {
-      this._regionHighlights = this.projectRegionHighlights(this.highlights);
-    }
+    if (!this.highlightsStore.assign(this, 'highlights', value)) return;
+    const highlights = this.highlights;
+    const regions = this.projectRegionHighlights(highlights);
+    // Reading an anchor descriptor can synchronously assign a newer collection.
+    if (this.highlights === highlights) this._regionHighlights = regions;
   }
   /** Id of the region highlight drawn as active (image format only); `null` (the default) marks none. */
   @property({ attribute: 'active-highlight-id' }) activeHighlightId: string | null = null;
