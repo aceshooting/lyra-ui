@@ -213,13 +213,9 @@ export class SlottedOverlayController implements ReactiveController {
         if (tags.has(localNameOf(current)) && isOpenOverlay(current)) {
           this.#tracked.add(current);
         }
-        const children = childrenOf(current);
-        for (let index = children.length - 1; index >= 0; index--) pending.push(children[index]!);
-        const shadow = shadowRootOf(current);
-        if (shadow) {
-          for (let child = shadow.lastElementChild; child; child = child.previousElementSibling) {
-            pending.push(child);
-          }
+        // By index: a control named `previousElementSibling` shadows that member of its form.
+        for (const children of [childrenOf(current), shadowRootOf(current)?.children]) {
+          for (let index = (children?.length ?? 0) - 1; index >= 0; index--) pending.push(children![index]!);
         }
       }
       // The bounded scan stopped early: an overlay it never reached but tracked from its own

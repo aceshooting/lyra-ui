@@ -6,7 +6,7 @@ A page no longer freezes when a component works inside a `<form>` that has a con
 
 Such a control hides the form's own property. Opening a modal overlay, an anchored popup or a context menu, selecting text, scrolling a row into view, and radio groups, toggle groups, options, trees, tabs and details with such a form in their content could loop for ever.
 
-Controls named `children`, `inert`, `matches`, `hasAttribute`, `getAttribute`, `localName`, `shadowRoot`, `childNodes` or `querySelector` no longer cause errors either, in announcements, computed labels, keyboard handling and focus movement too: a modal overlay makes every other control of the form inert, and the form's controls stay reachable by keyboard. Before, no Lyra component worked directly inside a form with a control named `shadowRoot`.
+Controls named `children`, `inert`, `matches`, `hasAttribute`, `getAttribute`, `localName`, `shadowRoot`, `childNodes`, `querySelector` or `previousElementSibling` no longer cause errors either, in announcements, computed labels, keyboard handling and focus movement too: a modal overlay makes every other control of the form inert, and the form's controls stay reachable by keyboard. Before, no Lyra component worked directly inside a form with a control named `shadowRoot`.
 
 - `lr-flow-canvas` and `lr-knowledge-graph-explorer` show a message, with the part name `load-error`, when the code of an inner element cannot be loaded.
 - Server rendering: importing one component entry in Node also registers the elements it loads later in a browser. Before, for example `lr-agent-run` or `lr-table` alone rendered their inner elements empty, unless `ssr/all.js` was imported.

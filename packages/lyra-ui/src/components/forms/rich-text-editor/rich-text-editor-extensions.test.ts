@@ -706,14 +706,13 @@ describe('rich-text-extensions sanitization, span parsing, task-list and table e
     expect(el.applyFormat('table', { operation: 'delete-column' })).to.equal(true);
     expect(content(el).querySelector('table') === null).to.equal(true);
 
-    // delete-column on a ragged table drops rows that lose their only cell while keeping remaining rows.
+    // delete-column under a merged header shrinks the header and keeps its text.
     el.value = '<table><tbody><tr><th colspan="2">Span</th></tr><tr><td>Left</td><td>Right</td></tr></tbody></table>';
     await el.updateComplete;
     el.focus();
     await sendKeys({ press: 'Tab' });
     expect(el.applyFormat('table', { operation: 'delete-column' })).to.equal(true);
-    expect(content(el).querySelectorAll('tr').length).to.equal(1);
-    expect(el.value).to.include('Right');
+    expect(el.value).to.equal('<table><tbody><tr><th><p>Span</p></th></tr><tr><td><p>Right</p></td></tr></tbody></table>');
 
     // At 20 rows (MAX_TABLE_ROWS), add-row-after refuses.
     const twentyRows = Array.from({ length: 20 }, (_, i) => `<tr><td>R${i}</td></tr>`).join('');

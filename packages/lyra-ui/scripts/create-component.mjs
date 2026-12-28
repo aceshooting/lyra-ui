@@ -431,7 +431,7 @@ export async function scaffoldComponent({
       writes.set(entry.file, {
         ...entry,
         original: previous ? previous.original : entry.original,
-        conflicted: previous?.conflicted || Boolean(previous && previous.expected !== entry.original),
+        conflicted: entry.conflicted || previous?.conflicted || Boolean(previous && previous.expected !== entry.original),
       });
     }
   };
@@ -445,10 +445,15 @@ export async function scaffoldComponent({
   };
   const execute = async step => {
     const before = (stepOutputs[step.id] ?? []).map(file => ({ file, original: read(file) }));
+    // After a failure nothing tells the step's own output from a file saved by anybody else meanwhile,
+    // so rollback keeps what changed and reports it.
+    let conflicted = true;
     try {
-      return await runStep(step);
+      const result = await runStep(step);
+      conflicted = false;
+      return result;
     } finally {
-      recordWrites(before.map(entry => ({ ...entry, expected: read(entry.file) })));
+      recordWrites(before.map(entry => ({ ...entry, expected: read(entry.file), conflicted })));
     }
   };
   const authored = [

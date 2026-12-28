@@ -80,9 +80,11 @@ export class KnowledgeGraphOptionalChildren implements ReactiveController {
       return recurse();
     }
     const selector = `${tag('path-strip')}, ${tag('entity-card')}, ${tag('neighbor-list')}`;
-    const children = this.host.renderRoot?.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(selector);
+    const children = this.host.renderRoot?.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown>; hasUpdated?: boolean }>(selector);
     if (children && children.length > 0) {
-      await Promise.all(Array.from(children).flatMap((child) => (child.updateComplete ? [child.updateComplete] : [])));
+      // A child created while the explorer is detached first updates after the next connect.
+      await Promise.all(Array.from(children).flatMap((child) =>
+        (child.updateComplete && (child.hasUpdated || child.isConnected) ? [child.updateComplete] : [])));
     }
     return complete;
   }

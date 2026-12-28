@@ -207,17 +207,14 @@ function findAncestor(
   return null;
 }
 
-/** Context describing the active table, row, and cell enclosing the selection. */
+/** The active table and the place of the cell enclosing the selection (`cellIndex` counts the cells of
+ *  its row, which is not its column once cells are merged). */
 interface TableCellContext {
   readonly table: PMNode;
   readonly tablePos: number;
-  readonly tableDepth: number;
-  readonly row: PMNode;
-  readonly rowPos: number;
   readonly rowIndex: number;
-  readonly cell: PMNode;
   readonly cellPos: number;
-  readonly colIndex: number;
+  readonly cellIndex: number;
 }
 
 function getTableContext(state: EditorState, nodes: Record<string, NodeType>): TableCellContext | null {
@@ -227,19 +224,76 @@ function getTableContext(state: EditorState, nodes: Record<string, NodeType>): T
   const rowFound = findAncestor($from, [nodes['table_row']!]);
   const tableFound = findAncestor($from, [nodes['table']!]);
   if (!cellFound || !rowFound || !tableFound) return null;
-  const rowIndex = $from.index(tableFound.depth);
-  const colIndex = $from.index(rowFound.depth);
   return {
     table: tableFound.node,
     tablePos: tableFound.pos,
-    tableDepth: tableFound.depth,
-    row: rowFound.node,
-    rowPos: rowFound.pos,
-    rowIndex,
-    cell: cellFound.node,
+    rowIndex: $from.index(tableFound.depth),
     cellPos: cellFound.pos,
-    colIndex,
+    cellIndex: $from.index(rowFound.depth),
   };
+}
+
+/** Index into `GridCell.at` and `GridCell.span`. */
+const ROW = 0;
+const COLUMN = 1;
+
+/** A cell with the row and column it starts at and the number of rows and columns it covers. */
+interface GridCell {
+  readonly node: PMNode;
+  readonly at: [row: number, column: number];
+  readonly span: [rows: number, columns: number];
+}
+
+/** Places every cell as a browser does: in the first column that no cell from a row above covers. */
+function tableGrid(table: PMNode): GridCell[] {
+  const cells: GridCell[] = [];
+  const coveredUntil: number[] = [];
+  table.forEach((row, _offset, rowIndex) => {
+    let column = 0;
+    row.forEach((node) => {
+      while ((coveredUntil[column] ?? 0) > rowIndex) column++;
+      const rows = Math.min(parseTableSpan(node.attrs['rowspan']), table.childCount - rowIndex);
+      const columns = parseTableSpan(node.attrs['colspan']);
+      cells.push({ node, at: [rowIndex, column], span: [rows, columns] });
+      for (const end = column + columns; column < end; column++) {
+        coveredUntil[column] = Math.max(coveredUntil[column] ?? 0, rowIndex + rows);
+      }
+    });
+  });
+  return cells;
+}
+
+/** Inserts a row or column before `line`. A merged cell across it grows; the other `count` places get
+ *  a new cell. */
+function insertGridLine(
+  cells: GridCell[],
+  axis: typeof ROW | typeof COLUMN,
+  line: number,
+  count: number,
+  create: (index: number) => PMNode,
+): void {
+  const other = axis === ROW ? COLUMN : ROW;
+  const covered = new Set<number>();
+  for (const { at, span } of cells) {
+    if (at[axis] >= line) at[axis]++;
+    else if (at[axis] + span[axis] > line) {
+      span[axis]++;
+      for (let i = 0; i < span[other]; i++) covered.add(at[other] + i);
+    }
+  }
+  for (let index = 0; index < count; index++) {
+    if (covered.has(index)) continue;
+    cells.push({ node: create(index), at: axis === ROW ? [line, index] : [index, line], span: [1, 1] });
+  }
+}
+
+/** Removes a row or column. A merged cell that also covers another one shrinks and keeps its content. */
+function removeGridLine(cells: GridCell[], axis: typeof ROW | typeof COLUMN, line: number): GridCell[] {
+  return cells.filter(({ at, span }) => {
+    if (at[axis] > line) at[axis]--;
+    else if (at[axis] + span[axis] > line) return --span[axis] > 0;
+    return true;
+  });
 }
 
 /** Whether the selection is currently inside a `task_list`. */
@@ -488,6 +542,39 @@ function createInsertTableCommand(
   };
 }
 
+/** Replaces the active table with `cells` and puts the caret in the cell at `row` and `column`, or
+ *  deletes the table when no cell is left. */
+function replaceTable(
+  kit: ProseMirrorKit,
+  nodes: Record<string, NodeType>,
+  state: EditorState,
+  { table, tablePos }: TableCellContext,
+  cells: GridCell[],
+  row: number,
+  column: number,
+): Transaction {
+  const tableEnd = tablePos + table.nodeSize;
+  // ProseMirror fills an emptied document with a paragraph (its content is `block+`).
+  if (cells.length === 0) return state.tr.delete(tablePos, tableEnd).scrollIntoView();
+  // A row in which no cell starts cannot exist, so the cells reaching into it lose that row.
+  const started = new Set(cells.map(({ at }) => at[ROW]));
+  for (let index = table.childCount; index >= 0; index--) {
+    if (started.has(index)) continue;
+    cells = removeGridLine(cells, ROW, index);
+    if (index < row) row--;
+  }
+  const rows: GridCell[][] = [];
+  for (const cell of cells) (rows[cell.at[ROW]] ??= []).push(cell);
+  for (const entries of rows) entries.sort((a, b) => a.at[COLUMN] - b.at[COLUMN]);
+  const replacement = nodes['table']!.create(null, rows.map((entries) =>
+    nodes['table_row']!.create(null, entries.map(({ node, span: [rowspan, colspan] }) =>
+      node.type.create({ ...node.attrs, rowspan, colspan }, node.content)))));
+  const caretRow = Math.min(row, rows.length - 1);
+  const caretCell = rows[caretRow]!.filter(({ at }) => at[COLUMN] <= column).length - 1;
+  const tr = state.tr.replaceWith(tablePos, tableEnd, replacement);
+  return selectTableCell(kit, tr, tablePos, caretRow, caretCell).scrollIntoView();
+}
+
 /** Applies a structural table operation (`add-row-*`, `delete-row`, `add-column-*`, `delete-column`,
  *  `toggle-header-row`, `delete-table`, or `insert`). */
 export function createTableCommand(
@@ -505,83 +592,7 @@ export function createTableCommand(
     if (!ctx) return false;
 
     if (operation === 'delete-table') {
-      if (dispatch) {
-        // ProseMirror fills an emptied document with a paragraph (its content is `block+`).
-        dispatch(state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize).scrollIntoView());
-      }
-      return true;
-    }
-
-    if (operation === 'add-row-before' || operation === 'add-row-after') {
-      if (ctx.table.childCount >= MAX_TABLE_ROWS) return false;
-      if (dispatch) {
-        const newRow = createRow(schema, nodes, ctx.row.childCount, false);
-        const insertPos = operation === 'add-row-before' ? ctx.rowPos : ctx.rowPos + ctx.row.nodeSize;
-        const tr = state.tr.insert(insertPos, newRow);
-        const targetRow = operation === 'add-row-before' ? ctx.rowIndex : ctx.rowIndex + 1;
-        dispatch(selectTableCell(kit, tr, ctx.tablePos, targetRow, 0).scrollIntoView());
-      }
-      return true;
-    }
-
-    if (operation === 'delete-row') {
-      if (dispatch) {
-        if (ctx.table.childCount <= 1) {
-          const tr = state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize);
-          if (tr.doc.childCount === 0) tr.insert(0, nodes['paragraph']!.create());
-          dispatch(tr.scrollIntoView());
-        } else {
-          const tr = state.tr.delete(ctx.rowPos, ctx.rowPos + ctx.row.nodeSize);
-          dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.colIndex).scrollIntoView());
-        }
-      }
-      return true;
-    }
-
-    if (operation === 'add-column-before' || operation === 'add-column-after') {
-      if (ctx.row.childCount >= MAX_TABLE_COLUMNS) return false;
-      if (dispatch) {
-        const rows: PMNode[] = [];
-        ctx.table.forEach((rowNode) => {
-          const cells: PMNode[] = [];
-          const isHeaderRow = rowNode.childCount > 0 && rowNode.firstChild!.type === nodes['table_header'];
-          const insertAt = Math.min(
-            operation === 'add-column-before' ? ctx.colIndex : ctx.colIndex + 1,
-            rowNode.childCount,
-          );
-          rowNode.forEach((cellNode, _offset, idx) => {
-            if (idx === insertAt) cells.push(emptyCell(schema, nodes, isHeaderRow));
-            cells.push(cellNode);
-          });
-          if (insertAt >= rowNode.childCount) cells.push(emptyCell(schema, nodes, isHeaderRow));
-          rows.push(nodes['table_row']!.create(null, cells));
-        });
-        const replacement = nodes['table']!.create(null, rows);
-        const tr = state.tr.replaceWith(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize, replacement);
-        const targetCol = operation === 'add-column-before' ? ctx.colIndex : ctx.colIndex + 1;
-        dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, targetCol).scrollIntoView());
-      }
-      return true;
-    }
-
-    if (operation === 'delete-column') {
-      if (dispatch) {
-        const rows: PMNode[] = [];
-        ctx.table.forEach((rowNode) => {
-          const cells: PMNode[] = [];
-          rowNode.forEach((cellNode, _offset, idx) => {
-            if (idx !== ctx.colIndex) cells.push(cellNode);
-          });
-          if (cells.length > 0) rows.push(nodes['table_row']!.create(null, cells));
-        });
-        if (rows.length === 0) {
-          dispatch(state.tr.delete(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize).scrollIntoView());
-        } else {
-          const replacement = nodes['table']!.create(null, rows);
-          const tr = state.tr.replaceWith(ctx.tablePos, ctx.tablePos + ctx.table.nodeSize, replacement);
-          dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.colIndex).scrollIntoView());
-        }
-      }
+      dispatch?.(replaceTable(kit, nodes, state, ctx, [], 0, 0));
       return true;
     }
 
@@ -598,8 +609,43 @@ export function createTableCommand(
         const newRow = nodes['table_row']!.create(null, cells);
         const firstRowPos = ctx.tablePos + 1;
         const tr = state.tr.replaceWith(firstRowPos, firstRowPos + firstRow.nodeSize, newRow);
-        dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.colIndex).scrollIntoView());
+        dispatch(selectTableCell(kit, tr, ctx.tablePos, ctx.rowIndex, ctx.cellIndex).scrollIntoView());
       }
+      return true;
+    }
+
+    const cells = tableGrid(ctx.table);
+    const { at: [row, column], span: [rowspan, colspan] } =
+      cells.filter(({ at }) => at[ROW] === ctx.rowIndex)[ctx.cellIndex]!;
+    const rowCount = ctx.table.childCount;
+    const columnCount = cells.reduce((most, { at, span }) => Math.max(most, at[COLUMN] + span[COLUMN]), 0);
+
+    if (operation === 'add-row-before' || operation === 'add-row-after') {
+      if (rowCount >= MAX_TABLE_ROWS) return false;
+      if (dispatch) {
+        const line = operation === 'add-row-before' ? row : row + rowspan;
+        insertGridLine(cells, ROW, line, columnCount, () => emptyCell(schema, nodes, false));
+        dispatch(replaceTable(kit, nodes, state, ctx, cells, line, 0));
+      }
+      return true;
+    }
+
+    if (operation === 'add-column-before' || operation === 'add-column-after') {
+      if (columnCount >= MAX_TABLE_COLUMNS) return false;
+      if (dispatch) {
+        const line = operation === 'add-column-before' ? column : column + colspan;
+        insertGridLine(cells, COLUMN, line, rowCount, (index) =>
+          emptyCell(schema, nodes, ctx.table.child(index).firstChild!.type === nodes['table_header']));
+        dispatch(replaceTable(kit, nodes, state, ctx, cells, row, line));
+      }
+      return true;
+    }
+
+    if (operation === 'delete-row' || operation === 'delete-column') {
+      const kept = operation === 'delete-row'
+        ? removeGridLine(cells, ROW, row)
+        : removeGridLine(cells, COLUMN, column);
+      dispatch?.(replaceTable(kit, nodes, state, ctx, kept, row, column));
       return true;
     }
 

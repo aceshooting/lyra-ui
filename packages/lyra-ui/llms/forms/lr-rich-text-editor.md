@@ -37,7 +37,7 @@ a stored value.
 | `resize` | `'auto'` | `'auto'` grows with the content up to `--lr-rich-text-editor-max-block-size`; `'vertical'` adds a resize handle; `'none'` keeps the size. |
 | `actions` | `'heading bold italic underline link quote bulleted-list numbered-list code clear-formatting undo redo'` | Toolbar actions in display order. Also available: `strikethrough`, `code-block`, `horizontal-rule`, plus `task-list` (when `task-list` is set) and `table` (when `table` is set). When `actions` is at its default, setting `task-list` or `table` adds its toolbar button automatically. An empty list hides the toolbar. |
 | `task-list` | `false` | Opt-in semantic task lists (`<ul data-type="task-list"><li data-checked="true\|false">`), checkbox toggle, `[ ] ` / `[x] ` input rules, `Mod+Enter` item toggle, and `task-list` toolbar action. |
-| `table` | `false` | Opt-in semantic tables (`<table><tbody><tr><th>/<td>`), `Tab`/`Shift+Tab` cell navigation (appending a row at the last cell), and `table` insert/row/column/header/delete operations. |
+| `table` | `false` | Opt-in semantic tables (`<table><tbody><tr><th>/<td>`), `Tab`/`Shift+Tab` cell navigation (appending a row at the last cell), and `table` insert/row/column/header/delete operations. A merged cell across an added or deleted row or column grows or shrinks and keeps its text. |
 | `heading-levels` | `'2 3'` | Levels the heading action cycles through after a paragraph. |
 | `placeholder` | `''` | Shown while empty; the accessible-name fallback without a label. |
 | `readonly` | `false` | Content stays focusable, selectable and submitted; the toolbar hides and validation is barred. |

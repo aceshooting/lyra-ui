@@ -31,6 +31,7 @@
 - `prepareLyraSeriesData()` keeps the lowest and highest sample of a series when a total budget thins it, as long as the budget allows.
 - `lr-graph`: an arrow-key move that is still pending no longer takes the focus back from another control of the graph, such as the source search. A `revealSourceKey()` that waits for the source code yields to a later `sourcePageNumber` or `sourcePageSize`.
 - `lr-graph`: of several `revealSourceKey()` calls made while the source code loads, the last one wins, and a new `sourcePageSize` assigned meanwhile starts again at page 1.
+- `lr-knowledge-graph-explorer`: `updateComplete` settles while the element is detached, also when a path or details shown before are set again.
 - `lr-knowledge-graph-explorer`: details whose popover code arrives late do not open when a search has replaced their record.
 - `lr-knowledge-base`: a click on the actions of a row opens the menu also when its code is still loading, and a failed download is announced.
 - `lr-rag-answer`: when the focused citation or source disappears, keyboard focus moves to the same citation in the grounding summary, to its neighbor, or to the answer.

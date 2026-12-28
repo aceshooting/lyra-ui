@@ -88,6 +88,19 @@ it('reconciles an already-open anchored overlay inside an open shadow root of a 
   expect(host.overlay.open).to.equal(true);
 });
 
+it('finds an open overlay beside a shadow-root form whose controls shadow its sibling members', async () => {
+  const wrapper = document.createElement('div');
+  const form = document.createElement('form');
+  form.innerHTML = '<input name="previousElementSibling"><input name="previousElementSibling">';
+  const overlay = openOverlayElement();
+  wrapper.attachShadow({ mode: 'open' }).append(overlay, form);
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  host.append(wrapper);
+  await waitUntil(() => host.overlay.open, 'the overlay before the form is tracked');
+  overlay.remove();
+  await waitUntil(() => !host.overlay.open);
+});
+
 it('tracks newly slotted open overlays and releases moved or removed open overlays via slotchange', async () => {
   const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
   const overlay = document.createElement(tag('export-button'));

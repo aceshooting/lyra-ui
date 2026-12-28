@@ -111,4 +111,16 @@ it('settles an update while detached and loads the path after a reconnect', asyn
  parent.append(el);await el.updateComplete;
  expect(el.shadowRoot!.querySelector('lr-path-strip')!==null).to.equal(true);
 });
+
+it('settles an update while detached when the path and details code is already loaded', async () => {
+ const el=await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer .nodes=${[{id:'a',label:'A'}]}></lr-knowledge-graph-explorer>`);
+ el.path=path;el.selectedNodeId='a';await el.updateComplete;
+ el.path=[];el.selectedNodeId=null;await el.updateComplete;
+ const parent=el.parentNode!;el.remove();
+ el.path=path;el.selectedNodeId='a';
+ const settled=await Promise.race([el.updateComplete.then(()=>true),new Promise<boolean>(resolve=>setTimeout(resolve,1000,false))]);
+ expect(settled).to.equal(true);
+ parent.append(el);await el.updateComplete;
+ expect(el.shadowRoot!.querySelector('lr-path-strip')!.shadowRoot!.querySelectorAll('[part="node"]').length).to.equal(1);
+});
 });

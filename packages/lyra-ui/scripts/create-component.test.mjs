@@ -781,6 +781,20 @@ test('rollback keeps work saved next to the scaffold while its steps ran', async
   assert.equal(existsSync(generated), false, 'untouched scaffold files are still removed');
 });
 
+test('rollback keeps and reports a generated file that changed during the step that failed', async () => {
+  const packageDir = fixturePackage();
+  const manifest = join(packageDir, 'custom-elements.json');
+  await assert.rejects(scaffoldComponent({
+    packageDir, family: 'utility', name: 'status-panel',
+    runStep() {
+      writeFileSync(manifest, '{"modules":["concurrent"]}\n');
+      throw new Error('manifest failed');
+    },
+  }), /manifest failed; rollback preserved concurrent changes at .*custom-elements\.json/);
+  assert.equal(readFileSync(manifest, 'utf8'), '{"modules":["concurrent"]}\n');
+  assert.equal(existsSync(join(packageDir, 'src/components/utility/status-panel')), false);
+});
+
 test('a tag that only starts another documented tag is free', async () => {
   const packageDir = fixturePackage();
   write(join(packageDir, 'llms/utility/lr-existing.md'), '## `lr-existing`\n\n<lr-status-panel-group></lr-status-panel-group>\n');

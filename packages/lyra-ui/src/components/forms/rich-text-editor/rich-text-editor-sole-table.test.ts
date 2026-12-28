@@ -28,12 +28,44 @@ describe('lr-rich-text-editor whose only block is a table', () => {
     });
   }
 
-  for (const header of ['<th colspan="2">Span</th>', '<th>Short</th>']) {
+  for (const [header, left] of [['<th colspan="2">Span</th>', 'SpanRight'], ['<th>Short</th>', 'Right']] as const) {
     it(`keeps the other body column when deleting from ${header}`, async () => {
       const el = await mounted(`<table><tbody><tr>${header}</tr><tr><td>Left</td><td>Right</td></tr></tbody></table>`);
       expect(el.applyFormat('table', { operation: 'delete-column' })).to.equal(true);
-      expect(content(el).querySelector('table')?.textContent).to.equal('Right');
+      expect(content(el).querySelector('table')?.textContent).to.equal(left);
       expect(el.value).to.include('<td><p>Right</p></td>');
+    });
+  }
+
+  const GROUP = '<th colspan="2">Group</th><th>Third</th>|<td>A</td><td>B</td><td>C</td>';
+  const TALL = '<td rowspan="2">Tall</td><td>B</td>|<td>C</td>|<td>D</td><td>E</td>';
+  // `|` separates rows; `tabs` moves the caret from the first cell; `*` marks the caret afterwards.
+  for (const [operation, tabs, before, after] of [
+    ['delete-column', 1, GROUP, '<th colspan="2">*Group</th>|<td>A</td><td>B</td>'],
+    ['delete-column', 0, GROUP, '<th>*Group</th><th>Third</th>|<td>B</td><td>C</td>'],
+    ['delete-column', 3, GROUP, '<th>Group</th><th>Third</th>|<td>A</td><td>*C</td>'],
+    ['add-column-before', 1, GROUP, '<th colspan="2">Group</th><th>*</th><th>Third</th>|<td>A</td><td>B</td><td></td><td>C</td>'],
+    ['add-column-after', 2, GROUP, '<th colspan="3">Group</th><th>Third</th>|<td>A</td><td>*</td><td>B</td><td>C</td>'],
+    ['add-row-after', 0, GROUP, '<th colspan="2">Group</th><th>Third</th>|<td>*</td><td></td><td></td>|<td>A</td><td>B</td><td>C</td>'],
+    ['delete-column', 2, TALL, '<td>Tall</td>|<td>*D</td>'],
+    ['delete-column', 0, TALL, '<td>*B</td>|<td>C</td>|<td>E</td>'],
+    ['add-column-after', 2, TALL, '<td rowspan="2">Tall</td><td>B</td><td></td>|<td>C</td><td>*</td>|<td>D</td><td>E</td><td></td>'],
+    ['delete-row', 0, TALL, '<td>*Tall</td><td>C</td>|<td>D</td><td>E</td>'],
+    ['delete-row', 2, TALL, '<td>Tall</td><td>B</td>|<td>D</td><td>*E</td>'],
+    ['add-row-after', 1, TALL, '<td rowspan="3">Tall</td><td>B</td>|<td>*</td>|<td>C</td>|<td>D</td><td>E</td>'],
+    ['add-row-after', 0, TALL, '<td rowspan="2">Tall</td><td>B</td>|<td>C</td>|<td>*</td><td></td>|<td>D</td><td>E</td>'],
+    ['toggle-header-row', 1, TALL, '<th rowspan="2">Tall</th><th>*B</th>|<td>C</td>|<td>D</td><td>E</td>'],
+  ] as const) {
+    it(`${operation} keeps merged cells aligned: ${before}, cell ${tabs + 1}`, async () => {
+      const table = (rows: string): string =>
+        `<table><tbody>${rows.split('|').map((row) => `<tr>${row}</tr>`).join('')}</tbody></table>`;
+      const el = await mounted(table(before));
+      for (let step = 0; step < tabs; step++) await sendKeys({ press: 'Tab' });
+      expect(el.applyFormat('table', { operation })).to.equal(true);
+      const expected = table(after).replace(/(<t[dh][^>]*>)(.*?)(<\/t[dh]>)/g, '$1<p>$2</p>$3');
+      expect(el.value).to.equal(expected.replace('*', ''));
+      expect(el.insertContent('*')).to.equal(true);
+      expect(content(el).textContent).to.equal(expected.replace(/<[^>]*>/g, ''));
     });
   }
 
