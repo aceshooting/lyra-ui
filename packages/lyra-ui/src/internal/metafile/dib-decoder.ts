@@ -60,9 +60,13 @@ export function budgetedRasterPicture(
   bytes: Uint8Array,
   budget: MetafileBudget,
   declaredPixels = 0,
+  onSize?: (width: number, height: number) => void,
 ): RasterPicture | null {
   let pixels = 0;
-  const picture = rasterPicture(bytes, MAX_BITMAP_PIXELS, (count) => { pixels = count; });
+  const picture = rasterPicture(bytes, MAX_BITMAP_PIXELS, (width, height) => {
+    pixels = width * height;
+    onSize?.(width, height);
+  });
   if (!picture) return null;
   budget.bitmaps.spend();
   budget.pixels.spend(Math.max(declaredPixels, pixels));

@@ -254,6 +254,32 @@ it('submitFormImplicitly runs the same default-button steps without a keystroke'
   expect(crowdedSubmits()).to.equal(0);
 });
 
+it('counts an image button the form owns, wherever it stands, in tree order', async () => {
+  const image = (disabled: boolean): unknown => html`<input type="IMAGE" id="image" alt="Go" form="orders" ?disabled=${disabled} />`;
+  const button = html`<button type="submit" id="button">Go</button>`;
+  const cases: readonly (readonly [string, unknown, string | null])[] = [
+    ['first inside', html`<form id="orders"><input name="q" />${image(false)}${button}</form>`, 'image'],
+    ['disabled first', html`<form id="orders"><input name="q" />${image(true)}${button}</form>`, null],
+    ['first outside', html`${image(false)}<form id="orders"><input name="q" />${button}</form>`, 'image'],
+    ['last', html`<form id="orders"><input name="q" />${button}</form>${image(false)}`, 'button'],
+    ['alone', html`<form id="orders"><input name="q" /><input name="r" /></form>${image(false)}`, 'image'],
+    ['of another form', html`<form id="other">${image(false)}</form><form id="orders"><input name="q" />${button}</form>`, 'image'],
+    ['without this form', html`<form><input type="image" alt="Go" /></form><form id="orders"><input name="q" />${button}</form>`, 'button'],
+  ];
+  for (const [name, content, expected] of cases) {
+    const wrapper = await fixture<HTMLElement>(html`<div>${content}</div>`);
+    const form = wrapper.querySelector<HTMLFormElement>('#orders')!;
+    let submitter: string | null = null;
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitter = event.submitter?.id ?? 'none';
+    });
+    expect(submitFormImplicitly(form), name).to.equal(expected !== null);
+    expect(submitter, name).to.equal(expected);
+    wrapper.remove();
+  }
+});
+
 // -- submitOnEnter() ------------------------------------------------------
 
 it('submits through the native submit button, naming it as SubmitEvent.submitter', async () => {

@@ -160,3 +160,10 @@ describe('log-viewer-model properties', () => {
     );
   });
 });
+
+it('finds and marks a part of a Greek word that ends in a capital sigma', () => {
+  const matcher = compileLogMatcher('ΟΣ', false);
+  const record = normalizeLogEntry({ message: 'ΟΣΟ' }, 0)!;
+  expect(matchesLogRecord(record, new Set(), matcher)).to.equal(true);
+  expect(findTextMatches('ΟΣΟ', matcher)).to.deep.equal([{ start: 0, end: 2 }]);
+});

@@ -429,7 +429,7 @@ box no matter what tier or override is in play.
   serialized string cannot coexist; this is what lets either button serve as an `lr-menu` trigger.
 - Is form-associated (`static formAssociated = true` + `attachInternals()`), so it participates in
   an ancestor `<form>.elements` the same way `wa-button` does — a sibling text field's own
-  Enter-to-submit lookup (which scans `form.elements` for a `type === 'submit'` control) finds it.
+  Enter-to-submit lookup (which looks through the form's submit controls) finds it.
 - A `submit` listener can read the transient native submitter's `name`, `value`, and `form*` fields
   while it remains connected during synchronous `requestSubmit()` handling.
 

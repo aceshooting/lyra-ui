@@ -47,3 +47,12 @@ it('returns independent mutable span and lookup containers to public callers', (
   expect(repeated.spans.length).to.equal(500);
   expect(repeated.byId.has('9999')).to.equal(true);
 });
+
+it('reads the records of a frozen array again for every public call', () => {
+  const record:Record<string,unknown>={id:'a',startMs:0,name:'A',kind:'tool',status:'running'};
+  const values=Object.freeze([record]);
+  expect(normalizeLyraSpans(values).spans[0]!.status).to.equal('running');
+  Object.assign(record,{status:'success',endMs:100});
+  const finished=normalizeLyraSpans(values);
+  expect([finished.spans[0]!.status,finished.extentEndMs]).to.deep.equal(['success',100]);
+});

@@ -69,44 +69,48 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 export const OFFICE_ART_FBSE = 0xf007;
 const FBSE_HEADER_BYTES = 36;
 
-function pngPixels(bytes: Uint8Array): number {
-  if (bytes.length < 24 || PNG_SIGNATURE.some((byte, index) => bytes[index] !== byte)) return 0;
+type PictureSize = readonly [width: number, height: number];
+const NO_SIZE: PictureSize = [0, 0];
+
+function pngSize(bytes: Uint8Array): PictureSize {
+  if (bytes.length < 24 || PNG_SIGNATURE.some((byte, index) => bytes[index] !== byte)) return NO_SIZE;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return view.getUint32(16) * view.getUint32(20);
+  return [view.getUint32(16), view.getUint32(20)];
 }
 
-/** Pixels declared by the first JPEG frame header; every step moves past a marker. */
-function jpegPixels(bytes: Uint8Array): number {
-  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return 0;
+/** The size declared by the first JPEG frame header; every step moves past a marker. */
+function jpegSize(bytes: Uint8Array): PictureSize {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return NO_SIZE;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let offset = 2;
   for (let step = 0; step < MAX_JPEG_SEGMENTS && offset + 9 <= bytes.length; step += 1) {
-    if (bytes[offset] !== 0xff) return 0;
+    if (bytes[offset] !== 0xff) return NO_SIZE;
     const marker = bytes[offset + 1]!;
     if (marker === 0xff) {
       offset += 1;
       continue;
     }
     const frame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
-    if (frame) return view.getUint16(offset + 5) * view.getUint16(offset + 7);
+    if (frame) return [view.getUint16(offset + 7), view.getUint16(offset + 5)];
     const length = view.getUint16(offset + 2);
-    if (length < 2) return 0;
+    if (length < 2) return NO_SIZE;
     offset += 2 + length;
   }
-  return 0;
+  return NO_SIZE;
 }
 
 /** The bytes as a PNG or JPEG picture of a plausible size, by their own signature; `null` for anything else. */
 export function rasterPicture(
   bytes: Uint8Array,
   maxPixels = MAX_PICTURE_PIXELS,
-  onPixels?: (pixels: number) => void,
+  onSize?: (width: number, height: number) => void,
 ): RasterPicture | null {
   if (bytes.length === 0 || bytes.length > MAX_PICTURE_BYTES) return null;
   const png = bytes[0] === PNG_SIGNATURE[0];
-  const pixels = png ? pngPixels(bytes) : jpegPixels(bytes);
+  const [width, height] = png ? pngSize(bytes) : jpegSize(bytes);
+  const pixels = width * height;
   if (pixels <= 0 || pixels > maxPixels) return null;
-  onPixels?.(pixels);
+  onSize?.(width, height);
   return { mimeType: png ? 'image/png' : 'image/jpeg', bytes };
 }
 

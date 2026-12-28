@@ -11,6 +11,7 @@ import { tag } from '../../../internal/prefix.js';
 import { safeLinkHref, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteInteger } from '../../../internal/numbers.js';
+import { localNameOf, nodeTypeOf, querySelectorOf } from '../../../internal/safe-dom-read.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles } from './lightbox-item.styles.js';
@@ -136,9 +137,8 @@ export class LyraLightboxItem extends LyraElement {
    *  image inside the caption or play icon never stands in for it. */
   get thumbnailElement(): HTMLImageElement | null {
     for (const node of slotConsumerNodes(this)) {
-      if (node.nodeType !== 1) continue;
-      const element = node as Element;
-      const image = element.localName === 'img' ? element : element.querySelector('img');
+      if (nodeTypeOf(node) !== 1) continue;
+      const image = localNameOf(node) === 'img' ? node : querySelectorOf(node, 'img');
       if (image) return image as HTMLImageElement;
     }
     return null;

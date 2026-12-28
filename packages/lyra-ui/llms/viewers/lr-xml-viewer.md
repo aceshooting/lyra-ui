@@ -170,7 +170,9 @@ and emits the retained query.
 **Highlights:** host-supplied `highlights` are first-class here, not carried and ignored. Every entry
 whose anchor is a `node-path` this document resolves tints its element row — `[part='node']` gains
 `data-highlight` carrying the entry's `tone` (`accent` when omitted) — and adds a focusable
-`[part='highlight-action']` button that emits `lr-highlight-activate`. The button's accessible name
+`[part='highlight-action']` button that emits `lr-highlight-activate`. Entries on one element or on
+its attributes share the row: each keeps its own button, and the first one (the active entry when it
+is among them) gives the row its tone. The button's accessible name
 is the entry's own `label` when supplied, otherwise a localized "Highlight n of m". `activeHighlightId`
 adds `data-active-highlight` to the matching row. Entries are deduplicated by `id`; an entry whose
 anchor kind or path this document cannot resolve is dropped whole rather than painted at some
@@ -204,7 +206,8 @@ highlight's tone, `data-active-highlight`), `tag` (`data-match`), `attribute` (`
 pointing at one attribute value of a multi-attribute element stays identifiable in the rendered
 tree, rather than resolving indistinguishably from the bare element path),
 `attribute-name`, `attribute-value` (`data-match`), `attribute-more` (a localized `+N` count when an
-element has more than the 256 attributes rendered on its row), `text` (`data-match`), `comment`, `cdata`, `pi`,
+element has more than the 256 attributes rendered on its row; an anchor to one of the others shows it
+in the last place), `text` (`data-match`), `comment`, `cdata`, `pi`,
 `toggle` (an element's expand/collapse button on nodes with renderable children, named by the
 constant `xmlViewerToggleNode` string `Toggle {name}` while `aria-expanded` reports the state; its collapsed
 chevron mirrors under effective RTL direction), `highlight-action` (the focusable button a resolved

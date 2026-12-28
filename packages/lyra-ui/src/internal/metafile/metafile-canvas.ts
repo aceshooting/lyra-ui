@@ -176,8 +176,11 @@ interface PendingMask {
   readonly shapes: number;
 }
 
+/** Whole pixels of a bitmap, and where they begin and end as shares of the range that asked for them. */
+export interface Overlap { readonly start: number; readonly size: number; readonly before: number; readonly after: number }
+
 /** Overlap of a source range with the bitmap, as whole pixels and as shares of the range. */
-function overlap(start: number, size: number, limit: number): { start: number; size: number; before: number; after: number } | null {
+export function overlap(start: number, size: number, limit: number): Overlap | null {
   const low = Math.max(0, start);
   const high = Math.min(limit, start + size);
   if (high <= low) return null;

@@ -49,7 +49,7 @@ it('bounds XML highlight path resolution and restores independently activatable 
   expect(element.shadowRoot!.querySelector('[part="highlight-action"]')?.getAttribute('data-highlight-id')).to.equal('first');
   element.maxNodes = 10;
   await element.updateComplete;
-  expect(element.shadowRoot!.querySelectorAll('[part="highlight-action"]').length).to.equal(2);
+  expect(element.shadowRoot!.querySelectorAll('[part="highlight-action"]').length).to.equal(3);
   const button = element.shadowRoot!.querySelector<HTMLButtonElement>('[part="highlight-action"][data-highlight-id="root"]')!;
   const activated = oneEvent(element, 'lr-highlight-activate');
   button.click();

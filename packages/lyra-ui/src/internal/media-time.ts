@@ -36,8 +36,7 @@ export function withCurrentRate(rates: readonly number[], current: number): read
 /** The decimal places of seconds a step needs to stay distinguishable, from 0 to 3. */
 export function mediaTimeFractionDigits(step: number): number {
   const safe = finiteNumber(step, 1);
-  if (!(safe > 0) || safe >= 1) return 0;
-  return Math.min(3, decimalPlaces(safe));
+  return safe > 0 ? Math.min(3, decimalPlaces(safe)) : 0;
 }
 
 /** Formats a media position like {@link formatMediaTime} with `fractionDigits` (0 to 3) decimal

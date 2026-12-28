@@ -57,7 +57,7 @@ export interface XmlTreeSourceHooks {
   readonly emitSearchChange: () => void;
   readonly emitRenderError: (error: unknown) => void;
   readonly emitHighlightActivate: (highlightId: string) => void;
-  readonly resolveHighlights: () => Map<string, ResolvedXmlHighlight>;
+  readonly resolveHighlights: () => Map<string, readonly ResolvedXmlHighlight[]>;
   readonly highlightActionLabel: (highlight: LyraHighlight, index: number, total: number) => string;
   readonly renderAnchorLiveRegion: () => unknown;
   readonly announce: (message: string) => void;
@@ -74,7 +74,7 @@ export class XmlTreeSourceController implements ReactiveController {
   #sourceAnnouncement?: string;
   #searchController?: HierarchySourceSearchController;
   #copyController?: HierarchySourceCopyController;
-  #renderedHighlights = new Map<string, ResolvedXmlHighlight>();
+  #renderedHighlights = new Map<string, readonly ResolvedXmlHighlight[]>();
 
   constructor(
     private readonly host: XmlTreeSourceHost,
@@ -271,11 +271,13 @@ export class XmlTreeSourceController implements ReactiveController {
     const source = this.host.treeSource;
     const epoch = control.epoch;
     const key = node?.path ?? null;
+    // A provider chooses its keys, so a node named like the toolbar button needs an identity of its own.
+    const feedbackKey = node ? `node:${node.path}` : 'document';
     const projection = control.projection;
     const label = node
       ? this.hooks.localize('xmlViewerCopyNode', undefined, { name: node.name })
       : this.hooks.localize('xmlViewerCopyDocument');
-    return html`<button part="copy-button" type="button" aria-label=${this.hooks.copyButtonLabel(key ?? 'document', label)}
+    return html`<button part="copy-button" type="button" aria-label=${this.hooks.copyButtonLabel(feedbackKey, label)}
       @keydown=${stopActivationKey}
       @click=${(event: Event) => {
         event.stopPropagation();
@@ -292,10 +294,10 @@ export class XmlTreeSourceController implements ReactiveController {
             key,
             runtime.search.hierarchyCopyScope(node?.kind),
             this.hooks.effectiveMaxBytes(),
-            key ?? 'document',
+            feedbackKey,
           );
         }
-      }}>${this.hooks.copyButtonLabel(key ?? 'document', this.hooks.localize('copy'))}</button>`;
+      }}>${this.hooks.copyButtonLabel(feedbackKey, this.hooks.localize('copy'))}</button>`;
   }
 
   #renderSourceNode(node: LyraInspectionNode): TemplateResult {
@@ -303,7 +305,8 @@ export class XmlTreeSourceController implements ReactiveController {
     const search = this.sourceSearch;
     const match = Boolean(search?.isMatch(node.path));
     const active = Boolean(search?.isActive(node.path));
-    const highlight = this.#renderedHighlights.get(node.path);
+    const entries = this.#renderedHighlights.get(node.path);
+    const tint = entries?.[0]?.highlight;
     const source = this.host.treeSource;
     const epoch = control.epoch;
     const projection = control.projection;
@@ -319,13 +322,12 @@ export class XmlTreeSourceController implements ReactiveController {
             : 'text';
     return html`<span class="syntax" part=${part} ?data-match=${match} ?data-active-match=${active}
       ?data-active=${this.hooks.activePath() === node.path}
-      data-highlight=${highlight ? highlight.highlight.tone ?? 'accent' : nothing}
-      ?data-active-highlight=${Boolean(highlight) && highlight!.highlight.id === this.host.activeHighlightId}
+      data-highlight=${tint ? tint.tone ?? 'accent' : nothing}
+      ?data-active-highlight=${tint !== undefined && tint.id === this.host.activeHighlightId}
       >${node.kind === 'attribute'
         ? html`<span part="attribute-name">${node.name}</span>${node.value === undefined ? nothing : html`="<span part="attribute-value">${node.value}</span>"`}`
         : html`${node.name}${node.value === undefined ? nothing : html` <span class="value">${node.value}</span>`}`}</span>${this.#sourceCopyButton(node)}
-      ${highlight
-        ? html`<button type="button" part="highlight-action" aria-label=${this.hooks.highlightActionLabel(highlight.highlight, highlight.index, highlight.total)}
+      ${entries?.map(({ highlight, index, total }) => html`<button type="button" part="highlight-action" aria-label=${this.hooks.highlightActionLabel(highlight, index, total)}
             @keydown=${stopActivationKey}
             @click=${(event: Event) => {
               event.stopPropagation();
@@ -338,12 +340,11 @@ export class XmlTreeSourceController implements ReactiveController {
                 && epoch === control.epoch
                 && projection === control.projection
                 && highlights === this.host.highlights
-                && this.#renderedHighlights.get(node.path)?.highlight === highlight.highlight
+                && this.#renderedHighlights.get(node.path)?.some((entry) => entry.highlight === highlight)
               ) {
-                this.hooks.emitHighlightActivate(highlight.highlight.id);
+                this.hooks.emitHighlightActivate(highlight.id);
               }
-            }}>${normalizeLabel(highlight.highlight.label) ?? this.hooks.highlightActionLabel(highlight.highlight, highlight.index, highlight.total)}</button>`
-        : nothing}`;
+            }}>${normalizeLabel(highlight.label) ?? this.hooks.highlightActionLabel(highlight, index, total)}</button>`)}`;
   }
 
   render(): TemplateResult {

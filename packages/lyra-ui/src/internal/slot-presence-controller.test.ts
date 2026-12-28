@@ -674,3 +674,30 @@ for (const forwarded of [false, true]) {
     }
   });
 }
+
+it('follows the text inside a slotted element only for a slot whose text was asked about', async () => {
+  const label = document.createElement('span');
+  label.slot = 'label';
+  label.append(document.createElement('img'));
+  const hint = label.cloneNode(true) as HTMLElement;
+  hint.slot = 'hint';
+  const host = createHost(label, hint);
+  await host.updateComplete;
+  let updates = 0;
+  const update = host.requestUpdate.bind(host);
+  host.requestUpdate = (...args: Parameters<typeof update>) => { updates += 1; update(...args); };
+  hint.replaceChildren('Long hint');
+  await aTimeout(0);
+  expect(updates, 'nobody asked about the text yet').to.equal(0);
+
+  expect(host.slots.textless('label')).to.equal(true);
+  update();
+  await host.updateComplete;
+  await aTimeout(0);
+  updates = 0;
+  label.replaceChildren('Long label');
+  await waitUntil(() => !host.slots.textless('label'));
+  expect(updates).to.equal(1);
+  label.firstChild!.nodeValue = ' ';
+  await waitUntil(() => host.slots.textless('label'));
+});

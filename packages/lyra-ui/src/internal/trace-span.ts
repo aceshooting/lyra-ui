@@ -181,10 +181,10 @@ function projectLyraSpan(value: unknown): CanonicalLyraSpan | undefined {
   }
 }
 
-function canonicalLyraSpans(values: readonly unknown[]): readonly CanonicalLyraSpan[] {
+function canonicalLyraSpans(values: readonly unknown[], owned: boolean): readonly CanonicalLyraSpan[] {
   let cacheable = false;
   try {
-    cacheable = Object.isFrozen(values);
+    cacheable = Object.isFrozen(values) && owned;
   } catch {
     return [];
   }
@@ -257,13 +257,15 @@ const spanModels = new WeakMap<readonly CanonicalLyraSpan[], SpanModel>();
 /** One bounded, runtime-safe projection shared by every agent trace view. Invalid records and
  * later duplicate ids are omitted. The default remains 500 rows; an optional limit permits
  * 1..5000 rows. A resolved active span and its nearest ancestors reserve positions, with
- * remaining positions filled in input order. @internal */
+ * remaining positions filled in input order. A frozen `values` is read once; `owned: false` reads it
+ * every time, for a caller that can still change the records inside. @internal */
 export function projectLyraSpans(
   values: readonly unknown[],
   activeSpanId: string | null = null,
   limit: number = MAX_RENDERED_LYRA_SPANS,
+  owned = true,
 ): InternalLyraSpanProjection {
-  const canonical = canonicalLyraSpans(Array.isArray(values) ? values : []);
+  const canonical = canonicalLyraSpans(Array.isArray(values) ? values : [], owned);
   let model = spanModels.get(canonical);
   if (!model) {
     const length = canonical.length;
@@ -321,6 +323,6 @@ export function normalizeLyraSpans(
   activeSpanId: string | null = null,
   limit: number = MAX_RENDERED_LYRA_SPANS,
 ): LyraSpanProjection {
-  const projection = projectLyraSpans(values, activeSpanId, limit);
+  const projection = projectLyraSpans(values, activeSpanId, limit, false);
   return { ...projection, spans: [...projection.spans], byId: new Map(projection.byId) };
 }

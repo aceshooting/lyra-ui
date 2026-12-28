@@ -79,6 +79,8 @@ it('keeps large finite durations finite without overflowing fractional scaling',
 it('derives the fraction digits a step needs, capped at milliseconds', () => {
   expect(mediaTimeFractionDigits(1)).to.equal(0);
   expect(mediaTimeFractionDigits(5)).to.equal(0);
+  expect(mediaTimeFractionDigits(1.5)).to.equal(1);
+  expect(mediaTimeFractionDigits(2.0625)).to.equal(3);
   expect(mediaTimeFractionDigits(0.1)).to.equal(1);
   expect(mediaTimeFractionDigits(0.25)).to.equal(2);
   expect(mediaTimeFractionDigits(0.0001)).to.equal(3);

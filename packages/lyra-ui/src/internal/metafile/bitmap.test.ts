@@ -277,6 +277,40 @@ describe('EMF+ pictures', () => {
     expect(failureOf(() => view(longs(0x4025, 4, 0)))).to.equal('BinaryFormatError');
   });
 
+  it('shows the part of a bitmap that its source box selects', async () => {
+    const drawing = (object: Uint8Array, box: readonly number[], unit = 2): SVGSVGElement =>
+      emf(comment(plus(0x4008, 0x500, object), plus(0x401a, 0, concat(longs(0, unit), floats(...box, 10, 20, 30, 40)))));
+    for (const [box, viewBox, colors] of [
+      [[0, 1, 1, 1], '10 20 30 40', ['0000ff80']],
+      [[0, 0, 1, 1], '10 20 30 40', ['ff0000']],
+      [[-0.5, -0.5, 1, 2], '10 20 30 40', ['ff0000ff', '0000ff80']],
+      [[0, 1, 1, 2], '10 20 30 20', ['0000ff80']],
+    ] as const) {
+      const svg = drawing(raw, box);
+      expect([svg.getAttribute('viewBox'), await rows(images(svg)[0])], box.join(' ')).to.deep.equal([viewBox, colors]);
+    }
+    const file = concat(longs(0xdbc01002, 1, 0, 0, 0, 0, 1), TINY_PNG);
+    expect(images(drawing(file, [0, 0, 1, 1])).length).to.equal(1);
+    const refused = { 'half a pixel': [raw, [0, 0.5, 1, 1]], beside: [raw, [0, 2, 1, 1]], mirrored: [raw, [0, 2, 1, -2]], 'part of a file': [file, [0, 0, 0.5, 1]] } as const;
+    for (const [name, [object, box]] of Object.entries(refused)) {
+      expect(failureOf(() => drawing(object, box)), name).to.equal('BinaryFormatError');
+    }
+    expect(failureOf(() => drawing(raw, [0, 0, 1, 2], 3)), 'another unit').to.equal('BinaryFormatError');
+    const both = images(emf(comment(plus(0x4008, 0x500, raw), draw, plus(0x401a, 0, concat(longs(0, 2), floats(0, 1, 1, 1, 0, 0, 1, 1))), draw)));
+    expect(await Promise.all(both.map(rows)), 'one bitmap, two boxes')
+      .to.deep.equal([['ff0000ff', '0000ff80'], ['0000ff80'], ['ff0000ff', '0000ff80']]);
+  });
+
+  it('returns to the saved state that the record names', () => {
+    const view = (...records: Uint8Array[]): string | null => emf(comment(plus(0x4008, 0x500, raw), ...records, draw)).getAttribute('viewBox');
+    const [save, restore] = [0x4025, 0x4026].map((type) => (index: number) => plus(type, 0, longs(index))) as [(index: number) => Uint8Array, (index: number) => Uint8Array];
+    const shift = plus(0x402d, 0, floats(20, 0));
+    expect(view(save(1), shift, save(2), restore(1))).to.equal('10 20 30 40');
+    expect(view(save(1), shift, save(2), shift, restore(2))).to.equal('30 20 30 40');
+    expect(view(save(1), shift, save(2), restore(1), shift, restore(2)), 'a dropped state').to.equal('30 20 30 40');
+    expect(view(save(1), shift, restore(7)), 'an unknown state').to.equal('30 20 30 40');
+  });
+
   it('reads the uncompressed pixel layouts, and leaves out images it cannot trust', async () => {
     const image = (format: number, stride: number, width: number, height: number, ...bits: number[]): Uint8Array =>
       concat(longs(0xdbc01002, 1, width, height, stride, format, 0), bits);

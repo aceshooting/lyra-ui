@@ -603,7 +603,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/agent-tools/trace-tree/span.js`.
   `normalizeLyraSpans(values: readonly unknown[], activeSpanId?: string | null, limit?: number): LyraSpanProjection`
   The optional limit defaults to 500, is normalized to `1..5000`, and falls back to 500 for
-  non-finite input. Each call returns independent mutable `spans` and `byId` containers;
+  non-finite input. Each call reads the records again and returns independent mutable `spans` and `byId` containers;
   normalized span records remain immutable. Existing two-argument calls retain the 500-row default.
   Import: `@aceshooting/lyra-ui/components/agent-tools/trace-tree/span.js`.
   `normalizeLyraSpanStatus(value: unknown): LyraSpanStatus`

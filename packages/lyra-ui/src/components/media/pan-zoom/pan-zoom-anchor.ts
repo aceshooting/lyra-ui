@@ -1,4 +1,5 @@
 import { finiteRange } from '../../../internal/numbers.js';
+import { boundingRectOf } from '../../../internal/safe-dom-read.js';
 
 /** Physical CSS pixels from the viewport's inner top-left corner, including in RTL. */
 export interface LyraPanZoomPoint {
@@ -17,7 +18,7 @@ function paintedBox(viewport: HTMLElement) {
   const image = content.querySelector('img');
   const assigned = content.querySelector('slot')?.assignedElements({ flatten: true });
   const target = image ?? (assigned?.length === 1 ? assigned[0]! : content);
-  const box = target.getBoundingClientRect();
+  const box = boundingRectOf(target);
   if (!image || viewport.dataset['fit'] !== 'contain' || !image.naturalWidth || !image.naturalHeight) return box;
   // object-fit: contain paints the image inside its element's potentially letterboxed rectangle.
   const scale = Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);

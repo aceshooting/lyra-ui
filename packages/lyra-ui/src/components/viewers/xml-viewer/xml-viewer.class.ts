@@ -383,6 +383,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   private clearActiveTarget(): void {
     this.activePath = null;
     this.activeAttr = null;
+    this.extraAttr = null;
   }
 
   /** Readonly discriminated snapshot of the effective source authority. */
@@ -417,7 +418,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   @state() private activeSearchIndex = -1;
 
   private searchQuery = '';
-  private renderedHighlights = new Map<string, ResolvedXmlHighlight>();
+  /** The attribute an anchor names, while it lies past the rendered ones. It takes the last place on its row. */
+  private extraAttr: Attr | null = null;
+  private renderedHighlights = new Map<string, readonly ResolvedXmlHighlight[]>();
   private searchState: SearchState = EMPTY_SEARCH;
   private lastSearchLocale = '';
   private pendingSearchStateEvent = false;
@@ -523,7 +526,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (this.hasUpdated && (changed.has('xml') || srcAuthority)) this.resetCopyFeedback();
     if (srcAuthority) {
       if (changed.has('src')) this.clearActiveTarget();
-      this.pendingSearchStateEvent ||= this.resetSearchForSourceReplacement();
+      this.replaceSearchedSource();
     }
     const locale = this.effectiveLocale;
     if (this.lastSearchLocale && locale !== this.lastSearchLocale && this.xmlState.kind === 'loaded' && this.searchQuery !== '') {
@@ -610,7 +613,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     this.sourceHost.cancel();
     this.inlineLimits = { bytes: this.effectiveMaxBytes, nodes: this.effectiveMaxNodes };
     const generation = this.sourceHost.generation;
-    this.pendingSearchStateEvent ||= this.resetSearchForSourceReplacement();
+    this.replaceSearchedSource();
     try {
       this.setDoc(parseXmlDocument(raw, this.ownerDocument, this.effectiveMaxBytes, this.effectiveMaxNodes), generation);
     } catch (error) {
@@ -626,7 +629,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
 
   private async loadFromSrc(): Promise<void> {
     if (this.treeSource !== undefined || this._xml !== undefined) return;
-    this.pendingSearchStateEvent ||= this.resetSearchForSourceReplacement();
+    this.replaceSearchedSource();
     this.xmlState = this.src ? { kind: 'loading' } : { kind: 'idle' };
     await this.sourceHost.begin(this.src);
   }
@@ -638,6 +641,11 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     await yieldViewerTask(this.ownerDocument.defaultView, () => !this.sourceHost.isStale(token));
     if (this.sourceHost.isStale(token)) return;
     this.setDoc(parseXmlDocument(text, this.ownerDocument, this.effectiveMaxBytes, this.effectiveMaxNodes, true), token.generation);
+  }
+
+  /** Clears the search even while an earlier replacement still waits to report that it did. */
+  private replaceSearchedSource(): void {
+    if (this.resetSearchForSourceReplacement()) this.pendingSearchStateEvent = true;
   }
 
   private resetSearchForSourceReplacement(): boolean {
@@ -713,6 +721,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const pathKey = JSON.stringify(numericPath);
     this.activePath = pathKey;
     this.activeAttr = resolved.attr ? attrKey(pathKey, resolved.attr) : null;
+    const attr = resolved.attr ? resolved.element.getAttributeNode(resolved.attr) : null;
+    this.extraAttr = attr && [...resolved.element.attributes].indexOf(attr) >= MAX_RENDERED_ATTRIBUTES ? attr : null;
     const loadedState = this.xmlState;
     await this.updateComplete;
     if (!this.isConnected || this.xmlState !== loadedState || this.activePath !== pathKey) return false;
@@ -727,11 +737,13 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       }
     }
     if (!target) return false;
+    // The row of so many attributes can be longer than the view.
+    if (this.extraAttr) target = this.attributeElements.get(this.activeAttr!) ?? target;
     revealInOwnScroller(target, 'nearest', motionScrollBehavior(this), this.legacyVirtual.base);
     return true;
   }
 
-  private resolveHighlights(): Map<string, ResolvedXmlHighlight> {
+  private resolveHighlights(): Map<string, readonly ResolvedXmlHighlight[]> {
     return resolveXmlHighlights({
       sourceMode: this.treeSource !== undefined,
       root: this.xmlState.kind === 'loaded' ? this.xmlState.doc.documentElement : null,
@@ -975,7 +987,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const deps = [
       doc, this.searchState, this.expandedOverrides, this.expandDepth, this.copyable,
       this.copyFeedback.state, this.renderedHighlights, this.activeHighlightId, this.strings,
-      this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxRows, capped,
+      this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxRows, capped, this.extraAttr,
     ];
     if (this.treeMemo && deps.every((value, index) => value === this.treeMemo!.deps[index])) {
       return { template: this.treeMemo.template, virtualized: this.treeMemo.virtualized };
@@ -1000,7 +1012,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const limit = Math.min(attrCount, MAX_RENDERED_ATTRIBUTES);
     const rendered = new Array<TemplateResult>(limit);
     for (let index = 0; index < limit; index += 1) {
-      const a = el.attributes[index]!;
+      const a = index === limit - 1 && this.extraAttr?.ownerElement === el ? this.extraAttr : el.attributes[index]!;
       const key = attrKey(pathKey, a.name);
       let boundAttr: Element | undefined;
       rendered[index] = html` <span part="attribute"
@@ -1034,7 +1046,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const indentStyle: StyleInfo = { 'padding-inline-start': `calc(${Math.min(depth, MAX_VISUAL_DEPTH)} * var(--lr-space-l))` };
     const isMatch = this.searchState.matches.has(pathKey);
     const activeMatchKey = this.searchState.ordered[this.activeSearchIndex];
-    const highlight = this.renderedHighlights.get(pathKey);
+    const entries = this.renderedHighlights.get(pathKey);
+    const tint = entries?.[0]?.highlight;
     const toggleLabel = el.tagName;
     let boundNode: Element | undefined;
     return html`
@@ -1053,8 +1066,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
         ?data-active=${this.activePath === pathKey}
         ?data-match=${isMatch}
         ?data-active-match=${isMatch && pathKey === activeMatchKey}
-        data-highlight=${highlight ? (highlight.highlight.tone ?? 'accent') : nothing}
-        ?data-active-highlight=${Boolean(highlight) && highlight!.highlight.id === this.activeHighlightId}
+        data-highlight=${tint ? (tint.tone ?? 'accent') : nothing}
+        ?data-active-highlight=${tint !== undefined && tint.id === this.activeHighlightId}
       >
         ${hasChildren
           ? html`<button
@@ -1081,21 +1094,18 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
               pluralCount: childCount,
             })}</span>`
           : nothing}
-        ${highlight
-          ? html`<button
+        ${entries?.map(({ highlight, index, total }) => html`<button
               part="highlight-action"
               type="button"
-              data-highlight-id=${highlight.highlight.id}
-              aria-label=${this.highlightActionLabel(highlight.highlight, highlight.index, highlight.total)}
+              data-highlight-id=${highlight.id}
+              aria-label=${this.highlightActionLabel(highlight, index, total)}
               @click=${(e: Event) => {
                 e.stopPropagation();
-                this.emit('lr-highlight-activate', { highlightId: highlight.highlight.id });
+                this.emit('lr-highlight-activate', { highlightId: highlight.id });
               }}
             >
-              ${normalizeLabel(highlight.highlight.label)
-                ?? this.highlightActionLabel(highlight.highlight, highlight.index, highlight.total)}
-            </button>`
-          : nothing}
+              ${normalizeLabel(highlight.label) ?? this.highlightActionLabel(highlight, index, total)}
+            </button>`)}
         ${this.renderCopyButton(() => el, toggleLabel, pathKey)}
       </div>
     `;

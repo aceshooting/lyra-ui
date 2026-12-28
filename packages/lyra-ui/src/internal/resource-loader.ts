@@ -154,18 +154,8 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
   let output = new Uint8Array(Math.min(declared, MAX_DECLARED_PREALLOCATION));
   let total = 0;
   let chunkCount = 0;
-  // Set once the stream ended or was already cancelled, so `finally` cancels only an abandoned read.
+  // Set once the stream ended, so `finally` cancels only an abandoned read.
   let settled = false;
-  const rejectStream = async (message?: string): Promise<never> => {
-    settled = true;
-    try {
-      await reader.cancel();
-    } catch {
-      // The resource-limit failure remains authoritative even if an adversarial stream rejects
-      // cancellation too.
-    }
-    throw new LyraResourceLimitError(message);
-  };
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -175,10 +165,10 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
       }
       chunkCount += 1;
       if (chunkCount > MAX_RESOURCE_STREAM_CHUNKS) {
-        await rejectStream('The resource stream contains too many chunks.');
+        throw new LyraResourceLimitError('The resource stream contains too many chunks.');
       }
       const nextTotal = total + value.byteLength;
-      if (nextTotal > limit) await rejectStream();
+      if (nextTotal > limit) throw new LyraResourceLimitError();
 
       if (nextTotal > output.byteLength) {
         let capacity = output.byteLength || Math.min(limit, Math.max(1_024, value.byteLength));
@@ -195,8 +185,9 @@ export async function readResponseArrayBuffer(response: Response, maxBytes = DEF
       total = nextTotal;
     }
   } finally {
-    // Any abnormal exit (a failed read, a hostile chunk) still releases the connection; a caller's
-    // later body discard sees `bodyUsed` and cannot do it. Not awaited: a stalled cancel never hangs us.
+    // Any abnormal exit (a failed read, a hostile chunk, a passed limit) still releases the connection; a caller's
+    // later body discard sees `bodyUsed` and cannot do it. Not awaited: a cancel can wait
+    // for whoever reads a clone of this response.
     if (!settled) {
       try {
         void reader.cancel().catch(() => undefined);

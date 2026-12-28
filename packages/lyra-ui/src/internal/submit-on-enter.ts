@@ -20,7 +20,7 @@
  *   a selection, a consumer's own shortcut) already claimed the keystroke. Bubbling host and
  *   ancestor listeners can also veto before submission runs.
  * - **The submitter is resolved, not skipped.** The form's *default button* is the first submit
- *   control in `form.elements`; a submission that ignores it loses `SubmitEvent.submitter`, and
+ *   control the form owns, in tree order; a submission that ignores it loses `SubmitEvent.submitter`, and
  *   with it the button's own `name`/`value` entry and its `formaction`/`formmethod`/
  *   `formnovalidate` overrides. A native submitter goes through `form.requestSubmit(submitter)`;
  *   an `<lr-button>` is a form-associated custom element rather than a native submit button, so
@@ -49,9 +49,12 @@
 
 import {
   formElementsOf,
+  getRootNodeOf,
   isConnectedOf,
   localNameOf,
   namespaceOf,
+  nodeTypeOf,
+  querySelectorAllOf,
   requestFormSubmit,
 } from './safe-dom-read.js';
 
@@ -228,16 +231,33 @@ export function isImplicitSubmission(event: KeyboardEvent): boolean {
   return true;
 }
 
+/** The first image button `form` owns, also from outside it. `form.elements` leaves these buttons out. */
+function firstImageButton(form: HTMLFormElement): HTMLInputElement | null {
+  const root = getRootNodeOf(form);
+  const selector = 'input[type="image" i]';
+  // A form named `querySelectorAll` hides that method of its document, and a control that of its form.
+  const images = nodeTypeOf(root) === 9
+    ? Document.prototype.querySelectorAll.call(root, selector)
+    : nodeTypeOf(root) === 1 ? querySelectorAllOf(root, selector) : (root as DocumentFragment).querySelectorAll(selector);
+  for (const image of Array.from(images)) {
+    if ((image as HTMLInputElement).form === form) return image as HTMLInputElement;
+  }
+  return null;
+}
+
 /**
- * The form's default button: the first submit control in `form.elements` (tree order), native or
- * custom, whether or not it is disabled. `null` when the form has none.
+ * The form's default button: the first submit control it owns in tree order, native or custom,
+ * whether or not it is disabled. `null` when the form has none.
  * @internal
  */
 export function findDefaultButton(form: HTMLFormElement): HTMLElement | null {
+  const image = firstImageButton(form);
   for (const element of Array.from(formElementsOf(form))) {
-    if (isSubmitControl(element)) return element as HTMLElement;
+    if (!isSubmitControl(element)) continue;
+    const imageFirst = image && image.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return imageFirst ? image : element as HTMLElement;
   }
-  return null;
+  return image;
 }
 
 function resolveImplicitSubmitter(form: HTMLFormElement): HTMLElement | null | false {

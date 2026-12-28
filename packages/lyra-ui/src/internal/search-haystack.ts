@@ -1,6 +1,8 @@
 import { resolveIntlLocale } from './intl-cache.js';
 
 const COMBINING_MARKS = /\p{M}/gu;
+/** Lower-casing a capital sigma gives `ς` at the end of a word, so a part of a word would not match. */
+const FINAL_SIGMA = /ς/g;
 
 let lastRawLocale: string | undefined;
 let lastAsciiLowerSafe = true;
@@ -25,10 +27,10 @@ function isAscii(text: string): boolean {
 /**
  * Case-insensitive text for searches without a locale, such as logs and code names. All four Turkish
  * letters (`I`, `ı`, `İ`, `i`) read as `i`, so `istanbul` finds `İstanbul` and `info` still finds
- * `INFO`. The result keeps the length of `text`, so match offsets stay valid.
+ * `INFO`. Both small Greek sigmas read as `σ`. The result keeps the length of `text`, so match offsets stay valid.
  */
 export function foldCase(text: string): string {
-  return text.replace(/[İı]/g, 'i').toLowerCase();
+  return text.replace(/[İı]/g, 'i').toLowerCase().replace(FINAL_SIGMA, 'σ');
 }
 
 /** Locale-aware, accent-insensitive search text. */
@@ -39,7 +41,7 @@ export function foldSearchText(text: string, locale: string): string {
   if (ascii && lastAsciiLowerSafe) return text.toLowerCase();
   const intlLocale = resolveIntlLocale(locale);
   if (ascii) return text.toLocaleLowerCase(intlLocale);
-  return text.toLocaleLowerCase(intlLocale).normalize('NFKD').replace(COMBINING_MARKS, '');
+  return text.toLocaleLowerCase(intlLocale).normalize('NFKD').replace(COMBINING_MARKS, '').replace(FINAL_SIGMA, 'σ');
 }
 
 /**
@@ -50,7 +52,7 @@ export function foldSearchText(text: string, locale: string): string {
 export function foldCodeSearchText(text: string, locale: string): string {
   const local = foldSearchText(text, locale);
   if (local === '' || lastAsciiLowerSafe || !text.includes('I')) return local;
-  return `${local}\n${text.toLowerCase().normalize('NFKD').replace(COMBINING_MARKS, '')}`;
+  return `${local}\n${text.toLowerCase().normalize('NFKD').replace(COMBINING_MARKS, '').replace(FINAL_SIGMA, 'σ')}`;
 }
 
 /** Prepare the query once before scanning a folded corpus. */

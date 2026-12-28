@@ -189,15 +189,22 @@ export function computeXmlSearch(
   return { matches, tagMatches, attrMatches, textMatches, forceExpand, paths, ordered, matchCountExact };
 }
 
-/** Resolves `node-path` highlights for either source mode or a loaded XML document. */
+function addHighlight(byPath: Map<string, ResolvedXmlHighlight[]>, key: string, entry: ResolvedXmlHighlight): void {
+  const entries = byPath.get(key);
+  if (entries) entries.push(entry);
+  else byPath.set(key, [entry]);
+}
+
+/** Resolves `node-path` highlights for either source mode or a loaded XML document. A row lists every
+ *  highlight on it or on its attributes; the first one, the active one if it is there, tints the row. */
 export function resolveXmlHighlights(options: {
   readonly sourceMode: boolean;
   readonly root: Element | null;
   readonly highlights: readonly LyraHighlight[];
   readonly activeHighlightId: string | null;
   readonly maxNodes: number;
-}): Map<string, ResolvedXmlHighlight> {
-  const byPath = new Map<string, ResolvedXmlHighlight>();
+}): Map<string, readonly ResolvedXmlHighlight[]> {
+  const byPath = new Map<string, ResolvedXmlHighlight[]>();
   const candidates = prioritizedHighlightCandidates(options.highlights, options.activeHighlightId);
   if (options.sourceMode) {
     const admitted: Array<{ highlight: LyraHighlight; key: string }> = [];
@@ -207,7 +214,7 @@ export function resolveXmlHighlights(options: {
       if (admitted.length >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
     }
     admitted.forEach(({ highlight, key }, index) => {
-      if (!byPath.has(key)) byPath.set(key, { highlight, index, total: admitted.length });
+      addHighlight(byPath, key, { highlight, index, total: admitted.length });
     });
     return byPath;
   }
@@ -224,7 +231,7 @@ export function resolveXmlHighlights(options: {
     if (resolved.length >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
   }
   resolved.forEach(({ highlight, pathKey }, index) => {
-    if (!byPath.has(pathKey)) byPath.set(pathKey, { highlight, index, total: resolved.length });
+    addHighlight(byPath, pathKey, { highlight, index, total: resolved.length });
   });
   return byPath;
 }

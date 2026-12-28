@@ -186,3 +186,55 @@ it('a source node-path anchor on a detached host never builds a source controlle
   expect(internals.provider, 'no source controller is created for a detached host').to.equal(undefined);
   expect(projections).to.equal(0);
 });
+
+it('forgets a search made between two replacements of the document', async () => {
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${'<item/>'}></lr-xml-viewer>`);
+  expect(await el.search('item')).to.equal(1);
+  const reported: [string, number][] = [];
+  el.addEventListener('lr-search-change', (event) => reported.push([event.detail.query, event.detail.matchCount]));
+  el.xml = '<b/>';
+  void el.search('item');
+  el.xml = '<item/>';
+  await el.updateComplete;
+  expect(reported.at(-1)).to.deep.equal(['', 0]);
+  expect(el.shadowRoot!.querySelectorAll('[data-match], [data-active-match]').length).to.equal(0);
+});
+
+for (const virtual of [false, true]) {
+  it(`shows the attribute an anchor names past the rendered ones${virtual ? ' in virtual rows' : ''}`, async () => {
+    const attributes = Array.from({ length: 300 }, (_, index) => `a${index}="v"`).join(' ');
+    const xml = `<root><wide ${attributes}/>${virtual ? '<item/>'.repeat(400) : ''}</root>`;
+    const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer max-height=${virtual ? '200px' : ''} .xml=${xml}></lr-xml-viewer>`);
+    await el.updateComplete;
+    if (virtual) await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list [part~="node"]'), 'rows shown', { timeout: 5_000 });
+    const shown = (): string[] => [...el.shadowRoot!.querySelectorAll('[part="attribute"][data-active] [part="attribute-name"]')].map((name) => name.textContent ?? '');
+    for (const name of ['a299', 'a280', 'a5', 'a299', 'a255']) {
+      expect(await el.scrollToAnchor({ kind: 'node-path', path: [0, `@${name}`] }), name).to.equal(true);
+      expect(shown(), name).to.deep.equal([name]);
+      expect(el.shadowRoot!.querySelectorAll('[part="attribute"]').length, name).to.equal(256);
+    }
+    expect(await el.scrollToAnchor({ kind: 'node-path', path: [0] })).to.equal(true);
+    expect(shown()).to.deep.equal([]);
+  });
+}
+
+it('gives every highlight on one element its own action and tints the row for the active one', async () => {
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${'<r a="1" b="2"/>'}></lr-xml-viewer>`);
+  el.highlights = [
+    { id: 'a', tone: 'success', anchor: { kind: 'node-path', path: ['@a'] } },
+    { id: 'b', tone: 'danger', anchor: { kind: 'node-path', path: ['@b'] } },
+  ];
+  await el.updateComplete;
+  const activated: string[] = [];
+  el.addEventListener('lr-highlight-activate', (event) => activated.push(event.detail.highlightId));
+  const actions = (): HTMLButtonElement[] => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="highlight-action"]')];
+  const row = el.shadowRoot!.querySelector('[part="node"]')!;
+  expect(actions().map((action) => action.getAttribute('aria-label'))).to.deep.equal(['Highlight 1 of 2', 'Highlight 2 of 2']);
+  expect(row.getAttribute('data-highlight')).to.equal('success');
+  for (const action of actions()) action.click();
+  expect(activated).to.deep.equal(['a', 'b']);
+  el.activeHighlightId = 'b';
+  await el.updateComplete;
+  expect([row.getAttribute('data-highlight'), row.hasAttribute('data-active-highlight')]).to.deep.equal(['danger', true]);
+  expect(actions().length).to.equal(2);
+});

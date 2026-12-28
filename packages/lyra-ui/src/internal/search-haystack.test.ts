@@ -40,3 +40,15 @@ describe('search haystacks', () => {
     expect(foldCodeSearchText('', 'tr')).to.equal('');
   });
 });
+
+it('finds a part of a word that ends in a capital sigma, at the same offsets', () => {
+  for (const [name, fold] of Object.entries({
+    foldCase,
+    foldSearchText: (text: string) => foldSearchText(text, 'el'),
+    foldCodeSearchText: (text: string) => foldCodeSearchText(text, 'tr'),
+  })) {
+    expect(fold('ΟΣΟ').indexOf(fold('ΟΣ')), name).to.equal(0);
+    expect(fold('Ο ΝΟΜΟΣ ΤΟΥ').indexOf(fold('νομος')), name).to.equal(2);
+    expect(fold('ΝΟΜΟΣ').length, name).to.equal(5);
+  }
+});

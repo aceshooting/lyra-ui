@@ -7,6 +7,7 @@ import type { LyraMapAnchorSafeArea } from './map-anchor-options.js';
 import type { MapAnchorChildren, MapAnchorController } from './map-anchor-controller.js';
 import { MAP_ANCHOR_SEAM, type MapAnchorChild, type MapAnchorOwnerOperation } from './map-anchor-seam.js';
 import { tag } from '../../../internal/prefix.js';
+import { localNameOf, querySelectorAllOf } from '../../../internal/safe-dom-read.js';
 import type { MapAnchorAvoidance } from './map-anchor-avoid.js';
 import { loadMapAnchorRuntime } from './map-feature-loader.js';
 import { ownListLength } from './map-fit.js';
@@ -161,10 +162,10 @@ export class MapAnchorPlacement {
     const refresh = (node: Element): void => { (node as Partial<MapAnchorChild>)[MAP_ANCHOR_SEAM]?.('refresh'); };
     this.childSet.forEach(refresh);
     for (const node of (event.target as HTMLSlotElement).assignedElements({ flatten: true })) {
-      if (node.localName === tag('map-anchor') && !customElements.get(node.localName)) {
+      if (localNameOf(node) === tag('map-anchor') && !customElements.get(node.localName)) {
         if (DEV_DIAGNOSTICS) devWarnOnce('lyra-map-anchor-undefined', `<${this.host.localName}>: import @aceshooting/lyra-ui/components/${node.localName}.js to place <${node.localName}> children.`);
       }
-      refresh(node); node.querySelectorAll(tag('map-anchor')).forEach(refresh);
+      refresh(node); querySelectorAllOf(node, tag('map-anchor')).forEach(refresh);
     }
   };
 

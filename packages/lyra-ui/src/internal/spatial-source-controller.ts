@@ -388,7 +388,8 @@ export class SpatialSourceController {
     if (!global || !view) return undefined;
     if (this.viewport === null || spatialContains(view, point)) return this.viewport;
     const axis = (lo: number, hi: number, gLo: number, gHi: number, value: number): [number, number] | undefined => {
-      if (lo === hi) return [lo, hi];
+      // An axis that already shows the value stays as it is: moving it by nothing can round its ends.
+      if (lo === hi || (value >= lo && value <= hi && lo >= gLo && hi <= gHi)) return [lo, hi];
       const span = hi - lo;
       if (!Number.isFinite(span)) return undefined;
       let min = value < lo ? value : value > hi ? value - span : lo;

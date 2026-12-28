@@ -1,4 +1,5 @@
 import { finiteRange } from './numbers.js';
+import { attributeOf, localNameOf, nodeTypeOf } from './safe-dom-read.js';
 import { safeMediaSrcFor } from './safe-url.js';
 
 export const MIN_NATIVE_PLAYBACK_RATE = 0.0625;
@@ -137,12 +138,15 @@ export function cloneSafeMediaNodes(
 ): Array<HTMLSourceElement | HTMLTrackElement> {
   const clones: Array<HTMLSourceElement | HTMLTrackElement> = [];
   for (const node of nodes) {
-    if (node.nodeType !== 1) continue;
+    // Every child of the host arrives here, also a form whose controls hide its own DOM members.
+    if (nodeTypeOf(node) !== 1) continue;
+    const name = localNameOf(node);
+    if (name !== 'source' && name !== 'track') continue;
     const source = node as Element;
-    const url = safeMediaSrcFor(targetDocument, source.getAttribute('src'));
+    const url = safeMediaSrcFor(targetDocument, attributeOf(source, 'src'));
     if (!url) continue;
 
-    if (source.localName === 'source') {
+    if (name === 'source') {
       const clone = targetDocument.createElement('source');
       clone.setAttribute('src', url);
       for (const attribute of SOURCE_ATTRIBUTES) {
@@ -153,7 +157,6 @@ export function cloneSafeMediaNodes(
       continue;
     }
 
-    if (source.localName !== 'track') continue;
     // HTML's missing-value default for <track kind> is the subtitles state, so an omitted kind
     // means subtitles -- reading it as the empty string dropped the whole track and silently
     // lost captions for the common <track src srclang label> markup. An unrecognized value stays

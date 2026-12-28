@@ -25,6 +25,7 @@ import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { reserveOverlayOrder } from '../../../internal/overlay-order.js';
+import { nodeTypeOf } from '../../../internal/safe-dom-read.js';
 import {
   collectAutofocusElements,
   observeOverlayStack,
@@ -597,7 +598,7 @@ export class MapAnchorController {
   }
 
   #hasContent(): boolean {
-    return this.host.content()?.assignedNodes({ flatten: true }).some(node => node.nodeType === 1 || node.nodeType === 3 && !!node.textContent?.trim()) ?? false;
+    return this.host.content()?.assignedNodes({ flatten: true }).some(node => nodeTypeOf(node) === 1 || nodeTypeOf(node) === 3 && !!node.textContent?.trim()) ?? false;
   }
 
   /** Reads the arrow's height again, and places the panel, when a style changes its size. */

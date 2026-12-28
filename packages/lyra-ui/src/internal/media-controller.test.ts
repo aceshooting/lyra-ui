@@ -683,3 +683,11 @@ it('rejects with the global DOMException for a host without a window', async () 
   const error = await rejectNotSupported(host, 'nope').catch((reason: unknown) => reason);
   expect(error instanceof DOMException && error.name).to.equal('NotSupportedError');
 });
+
+it('takes the sources beside a form whose controls hide its DOM members', () => {
+  const nodes = document.createElement('div');
+  nodes.innerHTML = `<form>${['getAttribute', 'localName', 'nodeType'].map((name) => `<input name="${name}">`).join('')}</form>
+    <source src="/clip.mp4" type="video/mp4"><p src="/other.mp4"></p>`;
+  const clones = cloneSafeMediaNodes(nodes.childNodes, document);
+  expect(clones.map((clone) => [clone.localName, clone.getAttribute('type')])).to.deep.equal([['source', 'video/mp4']]);
+});

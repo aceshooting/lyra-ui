@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html } from '@open-wc/testing';
 import {
   decodeText,
   assertTableDimensions,
@@ -337,4 +337,18 @@ describe('resolveOwnerFetchTarget owner location', () => {
       element.remove();
     }
   });
+});
+
+it('reports a passed limit while a clone of the response is still unread', async () => {
+  const response = new Response(new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new Uint8Array(8)); },
+  }));
+  // Cancelling one branch waits for the other one.
+  const kept = response.clone();
+  const outcome = await Promise.race([
+    readResponseArrayBuffer(response, 4).then(() => 'read', (error: unknown) => (error as Error).name),
+    aTimeout(1_000).then(() => 'still waiting'),
+  ]);
+  await kept.body!.cancel();
+  expect(outcome).to.equal('LyraResourceLimitError');
 });

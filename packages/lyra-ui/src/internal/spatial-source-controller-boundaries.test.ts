@@ -139,6 +139,22 @@ describe('spatial provider boundaries', () => {
     } finally { test.cleanup(); }
   });
 
+  it('moves one axis when the ends of the other cannot be recomputed exactly', async () => {
+    const test = setup();
+    try {
+      // 0.1 - -1 + -1 is slightly more than 0.1.
+      const x = { minX: -1, maxX: 0.1 }, y = { minY: -1, maxY: 0.1 };
+      for (const [global, view, at, moved] of [
+        [{ ...x, minY: 0, maxY: 100 }, { ...x, minY: 20, maxY: 40 }, { x: 0, y: 90 }, { ...x, minY: 70, maxY: 90 }],
+        [{ ...y, minX: 0, maxX: 100 }, { ...y, minX: 20, maxX: 40 }, { x: 90, y: 0 }, { ...y, minX: 70, maxX: 90 }],
+      ] as const) {
+        test.control.bind({ ...source(), bounds: global }, view, 20, '');
+        await settled(test.control);
+        expect(test.control.panTo({ ...point, ...at })).to.deep.equal(moved);
+      }
+    } finally { test.cleanup(); }
+  });
+
   it('declines a pan whose finite endpoints cannot preserve a representable viewport span', async () => {
     const test = setup();
     try {
@@ -146,7 +162,7 @@ describe('spatial provider boundaries', () => {
       test.control.bind({ ...source(), bounds: global }, { ...global, minY: 20, maxY: 40 }, 20, '');
       await settled(test.control);
       expect(test.control.error).to.equal(false);
-      expect(test.control.panTo({ ...point, y: 5 })).to.equal(undefined);
+      expect(test.control.panTo({ ...point, y: 5 }), 'the wide axis need not move').to.deep.equal({ ...global, minY: 5, maxY: 25 });
       const fine = { minX: 0, maxX: 1, minY: 20, maxY: 40 };
       test.control.configure(fine, 20); await settled(test.control);
       expect(test.control.error).to.equal(false);

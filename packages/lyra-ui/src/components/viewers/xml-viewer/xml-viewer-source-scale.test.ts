@@ -1,6 +1,7 @@
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { withClipboard } from '../../../../test/clipboard.js';
 import type { LyraXmlViewer } from './xml-viewer.class.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -589,4 +590,38 @@ it('treats a non-string search query as empty in source and legacy modes', async
     }
     expect(details.every((detail) => detail.query === '' && detail.matchCount === 0), JSON.stringify(details)).to.equal(true);
   }
+});
+
+it('keeps two highlights on one provider row, and the copy feedback of a row named document, apart', async () => {
+  const { provider } = canonicalSource();
+  const project = provider.project;
+  provider.project = async (request) => {
+    const projection = await project(request);
+    const { rows } = projection;
+    if (!('itemAt' in rows)) return projection;
+    const rename = (index: number): string => (index === 1 ? 'document' : String(rows.keyAt(index)));
+    return { ...projection, rows: {
+      ...rows,
+      keyAt: rename,
+      itemAt: (index: number) => { const row = rows.itemAt(index); return { ...row, key: rename(index), value: { ...row.value, path: rename(index) } }; },
+    } };
+  };
+  provider.copy = async () => 'copied';
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable .strings=${strings} .treeSource=${provider} .highlights=${[
+    { id: 'one', anchor: { kind: 'node-path' as const, path: [] } }, { id: 'two', anchor: { kind: 'node-path' as const, path: [] } },
+  ]}></lr-xml-viewer>`);
+  await ready(el);
+  const activated: string[] = [];
+  el.addEventListener('lr-highlight-activate', (event) => { activated.push(event.detail.highlightId); });
+  for (const action of el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="highlight-action"]')) action.click();
+  expect(activated).to.deep.equal(['one', 'two']);
+
+  const button = (scope: string): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>(`${scope} [part="copy-button"]`)!;
+  const before = button('[part="toolbar"]').textContent;
+  await withClipboard({ writeText: () => Promise.resolve() }, async () => {
+    const rest = button('[data-source-key="document"]').textContent;
+    button('[data-source-key="document"]').click();
+    await waitUntil(() => button('[data-source-key="document"]').textContent !== rest);
+  });
+  expect(button('[part="toolbar"]').textContent).to.equal(before);
 });

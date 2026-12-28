@@ -25,6 +25,9 @@ import '../components/lr-toast-item.js';
 import '../components/lr-tool-result-dialog.js';
 import '../components/lr-transfer-manager.js';
 import '../components/lr-widget.js';
+import '../components/lr-lightbox-item.js';
+import '../components/lr-video.js';
+import { captureViewAnchor } from '../components/media/pan-zoom/pan-zoom-anchor.js';
 
 type Host = HTMLElement & { updateComplete: Promise<unknown> };
 
@@ -70,4 +73,47 @@ describe('components with a slotted form that has a control named getAttribute',
       }
     });
   }
+});
+
+describe('media components with a slotted form whose controls hide its DOM members', () => {
+  const form = (...names: string[]): HTMLFormElement => {
+    const element = document.createElement('form');
+    element.innerHTML = names.map((name) => `<input name="${name}">`).join('');
+    return element;
+  };
+
+  it('gives lr-video its source', async () => {
+    const video = document.createElement('lr-video') as Host & { src: string };
+    const controls = form('getAttribute');
+    controls.slot = 'controls-start';
+    video.append(controls);
+    video.src = 'data:video/mp4;base64,AAAA';
+    (await fixture<HTMLElement>('<div></div>')).append(video);
+    await video.updateComplete;
+    expect(video.shadowRoot!.querySelector('video')!.getAttribute('src')).to.equal('data:video/mp4;base64,AAAA');
+  });
+
+  it('finds the thumbnail of a lightbox item after the form', async () => {
+    const item = document.createElement('lr-lightbox-item') as Host & { thumbnailElement: HTMLImageElement | null };
+    const image = document.createElement('img');
+    image.alt = 'Harbor';
+    item.append(form('localName', 'querySelector'), image);
+    (await fixture<HTMLElement>('<div></div>')).append(item);
+    await item.updateComplete;
+    expect(item.thumbnailElement?.alt).to.equal('Harbor');
+  });
+
+  it('measures the content of a pan and zoom view', () => {
+    const viewport = document.createElement('div');
+    const content = form('getBoundingClientRect');
+    viewport.innerHTML = '<div part="content"><slot></slot></div>';
+    viewport.querySelector('slot')!.assignedElements = () => [content];
+    document.body.append(viewport, content);
+    try {
+      expect(Number.isFinite(captureViewAnchor(viewport, { x: 1, y: 1 })?.u)).to.equal(true);
+    } finally {
+      viewport.remove();
+      content.remove();
+    }
+  });
 });
