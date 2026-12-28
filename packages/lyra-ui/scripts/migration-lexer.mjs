@@ -2,6 +2,32 @@
 
 import { htmlCommentEnd } from './html-comments.mjs';
 
+export function lineStarts(text) {
+  const starts = [0];
+  for (let index = 0; index < text.length; index += 1) if (text[index] === '\n') starts.push(index + 1);
+  return starts;
+}
+
+export function locationAt(starts, offset) {
+  let low = 0;
+  let high = starts.length;
+  while (low + 1 < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (starts[middle] <= offset) low = middle;
+    else high = middle;
+  }
+  return { line: low + 1, column: offset - starts[low] + 1 };
+}
+
+/** Index newlines at the first diagnostic, then share the index across all rules for this text. */
+export function sourceLocator(text) {
+  let starts;
+  return (offset) => {
+    starts ??= lineStarts(text);
+    return locationAt(starts, offset);
+  };
+}
+
 /** Index just past a same-line quoted string starting at `start`, or -1 when it never closes. */
 function lineStringEnd(text, start) {
   for (let index = start + 1; index < text.length; index += 1) {

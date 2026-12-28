@@ -46,6 +46,26 @@ describe('per-swatch disabled', () => {
     expect(el.value).to.not.equal('#00ff00');
   });
 
+  it('waits for a newly enabled swatch to render before selecting it with an arrow key', async () => {
+    const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000"
+      .swatches=${withDisabled}></lr-color-picker>`);
+    const requests: string[] = [];
+    el.addEventListener('lr-change-request', (event) => requests.push(event.detail.value));
+    const first = parts(el, 'swatch')[0]!;
+    await focusByKeyboard(first);
+    el.swatches = withDisabled.map((entry) => ({ ...entry, disabled: false }));
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(requests).to.deep.equal([]);
+    expect(el.value).to.equal('#ff0000');
+    expect(el.shadowRoot!.activeElement === first).to.equal(true);
+
+    await el.updateComplete;
+    await sendKeys({ press: 'ArrowRight' });
+    expect(requests).to.deep.equal(['#00ff00']);
+    expect(el.value).to.equal('#00ff00');
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-index')).to.equal('1');
+  });
+
   it('leaves the other swatches pickable while one entry is disabled', async () => {
     const el = (await fixture(html`<lr-color-picker inline .swatches=${withDisabled}></lr-color-picker>`)) as LyraColorPicker;
     await el.updateComplete;

@@ -1,28 +1,12 @@
 // Source scanning, lexical ownership, and location-aware migration analysis.
 import path from 'node:path';
 import { invariant } from './migration-contract.mjs';
-import { codeCommentEnd, commentRanges, isQuote, quotedAttributeEnd, quotedEnd } from './migration-lexer.mjs';
+import { codeCommentEnd, commentRanges, isQuote, locationAt, quotedAttributeEnd, quotedEnd } from './migration-lexer.mjs';
 
+export { lineStarts, locationAt } from './migration-lexer.mjs';
 
 export function ecosystemForTag(tag) {
   return tag.startsWith('wa-') ? 'webawesome' : 'shoelace';
-}
-
-export function lineStarts(text) {
-  const starts = [0];
-  for (let index = 0; index < text.length; index += 1) if (text[index] === '\n') starts.push(index + 1);
-  return starts;
-}
-
-export function locationAt(starts, offset) {
-  let low = 0;
-  let high = starts.length;
-  while (low + 1 < high) {
-    const middle = Math.floor((low + high) / 2);
-    if (starts[middle] <= offset) low = middle;
-    else high = middle;
-  }
-  return { line: low + 1, column: offset - starts[low] + 1 };
 }
 
 export function reportEntry({

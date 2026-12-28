@@ -21,7 +21,7 @@
 // Report a site as reviewed with `lyra-migrate-reviewed: IMMUTABLE_COLLECTION_REVIEW:<property>` (or
 // `MAP_CENTER_REVIEW:center`) on the reported line or alone on the line above it.
 
-import { blankComments } from './migration-lexer.mjs';
+import { blankComments, sourceLocator } from './migration-lexer.mjs';
 
 export const IMMUTABLE_COLLECTION_RULE = 'immutable-collections';
 const IMMUTABLE_COLLECTION_CODE = 'IMMUTABLE_COLLECTION_REVIEW';
@@ -79,16 +79,6 @@ const ACKNOWLEDGEMENT = /lyra-migrate-reviewed:\s*([^\n]*)/g;
 const extensionOf = (file) => /\.([a-z0-9]+)$/i.exec(file)?.[1]?.toLowerCase() ?? '';
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function lineColumn(text, offset) {
-  let line = 1;
-  let lineStart = 0;
-  for (let index = text.indexOf('\n'); index !== -1 && index < offset; index = text.indexOf('\n', index + 1)) {
-    line += 1;
-    lineStart = index + 1;
-  }
-  return { line, column: offset - lineStart + 1 };
-}
-
 /** The components of the table that own `property` and are mentioned by `text`. */
 function owners(text, property, mentioned) {
   return IMMUTABLE_COLLECTION_PAIRS.filter((pair) => {
@@ -122,6 +112,7 @@ function analyzeImmutableCollections(source, { file = 'input' } = {}) {
   if (SKIPPED_EXTENSIONS.has(extensionOf(file))) return { warnings };
   // Commented-out code changes nothing. Acknowledgements and type mentions are read from the source.
   const text = blankComments(source, extensionOf(file));
+  const positionAt = sourceLocator(text);
   const mentioned = new Map();
   const reported = new Set();
   const warn = (offset, property, tags, message) => {
@@ -129,7 +120,7 @@ function analyzeImmutableCollections(source, { file = 'input' } = {}) {
     if (reported.has(key) || acknowledged(source, offset, property)) return;
     reported.add(key);
     warnings.push({
-      file, ...lineColumn(text, offset), rule: IMMUTABLE_COLLECTION_RULE,
+      file, ...positionAt(offset), rule: IMMUTABLE_COLLECTION_RULE,
       upstreamTag: tags.map((pair) => pair.tag).join(' '), upstreamMember: property,
       action: 'manual-review', target: 'new array', warningCode: IMMUTABLE_COLLECTION_CODE, message,
     });
@@ -167,7 +158,7 @@ function analyzeImmutableCollections(source, { file = 'input' } = {}) {
       `${name} is the array ${receiver}.${property} already holds and is changed in place before being assigned back; that assignment is ignored (${describe(tags, property)}). Copy it first (const ${name} = [...${receiver}.${property}]). ${acknowledgement(property)}`);
   }
 
-  analyzeMapCenter(source, text, file, warnings);
+  analyzeMapCenter(source, text, file, warnings, positionAt);
 
   warnings.sort((left, right) => left.line - right.line || left.column - right.column);
   return { warnings };
@@ -178,12 +169,12 @@ const CENTER_ASSIGNMENT = new RegExp(String.raw`(${RECEIVER})\.center\s*=(?!=)`,
 
 /** `<receiver>.center = …` in a file that names `lr-map`: a re-centre that is now a no-op when the
  *  assigned coordinates equal the last assigned ones. */
-function analyzeMapCenter(source, text, file, warnings) {
+function analyzeMapCenter(source, text, file, warnings, positionAt) {
   if (!MAP_MENTION.test(source)) return;
   for (const match of text.matchAll(CENTER_ASSIGNMENT)) {
     if (acknowledged(source, match.index, 'center', MAP_CENTER_CODE)) continue;
     warnings.push({
-      file, ...lineColumn(text, match.index), rule: IMMUTABLE_COLLECTION_RULE,
+      file, ...positionAt(match.index), rule: IMMUTABLE_COLLECTION_RULE,
       upstreamTag: 'lr-map', upstreamMember: 'center',
       action: 'manual-review', target: 'jumpTo()', warningCode: MAP_CENTER_CODE,
       message: `${match[1]}.center = … compares by value since Lyra 30: assigning the coordinates lr-map was last given moves nothing, so it no longer re-centres a map the user has panned. If this line re-centres, call ${match[1]}.jumpTo({ center }) (or flyTo()/easeTo()); an initial or changed centre needs no change. Acknowledge a reviewed site with lyra-migrate-reviewed: ${MAP_CENTER_CODE}:center.`,

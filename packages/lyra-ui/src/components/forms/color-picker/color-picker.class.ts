@@ -1080,12 +1080,15 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   private renderedSwatches: readonly ProjectedSwatch[] = EMPTY_COLOR_PICKER_SWATCHES;
 
-  /** The palette for a press on a rendered swatch: none while other colors wait for their render. */
+  /** Ignore presses until the rendered colors and availability match the current palette. */
   private pressableSwatches(): readonly ProjectedSwatch[] {
     const entries = this.normalizedSwatches();
     const rendered = this.renderedSwatches;
-    return entries.length === rendered.length && entries.every((entry, index) => entry.hexa === rendered[index]!.hexa)
-      ? entries : EMPTY_COLOR_PICKER_SWATCHES;
+    if (entries === rendered) return entries;
+    return entries.length === rendered.length && entries.every((entry, index) => {
+      const shown = rendered[index]!;
+      return entry.hexa === shown.hexa && isSwatchUnavailable(entry) === isSwatchUnavailable(shown);
+    }) ? entries : EMPTY_COLOR_PICKER_SWATCHES;
   }
 
   // -------------------------------------------------------------------------

@@ -104,6 +104,18 @@ test('the immutable-collections rule asks for a review of lr-map center assignme
   assert.equal(migrateImmutableCollections('<lr-map></lr-map>\nconst c = LyraMap; map.center = x;', { file: 'a.html' }).warnings.length, 1);
 });
 
+test('collection and theme warnings keep their columns across many lines and successive files', () => {
+  const positions = ({ warnings }) => warnings.map(({ line, column }) => [line, column]);
+  for (const size of [80, 2]) {
+    const script = 'let map: LyraMap;\r\n' + '  map.center = home;\r\n'.repeat(size);
+    const css = '.card { --lr-theme-space-m: 1rem; }\r\n'.repeat(size);
+    assert.deepEqual(positions(migrateImmutableCollections(script, { file: 'a.ts' })),
+      Array.from({ length: size }, (_, i) => [i + 2, 3]));
+    assert.deepEqual(positions(migrateThemeScopes(css, { file: 'a.css' })),
+      Array.from({ length: size }, (_, i) => [i + 1, 9]));
+  }
+});
+
 test('the immutable-collections table matches the identity collections the components enroll', () => {
   const componentsDir = path.join(path.dirname(scriptDir), 'src', 'components');
   const enrolled = new Map();

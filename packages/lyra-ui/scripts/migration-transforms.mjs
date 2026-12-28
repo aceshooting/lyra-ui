@@ -44,7 +44,7 @@ import {
   scanClassTokens,
   scanCssUrlImports,
 } from './migration-upstream-assets.mjs';
-import { quotedEnd } from './migration-lexer.mjs';
+import { blankRanges, quotedEnd } from './migration-lexer.mjs';
 import { lookupUpstreamToken, scanUpstreamTokenRoutes } from './migration-token-routes.mjs';
 
 const TRANSLATIONS_PACKAGE = '@aceshooting/lyra-translations';
@@ -349,7 +349,7 @@ const MEMBER_WRITE_REVIEWS = Object.freeze([
   },
 ]);
 
-function scanMemberWriteReviews(text, markupTokens, contract, ignored) {
+function scanMemberWriteReviews(text, markupTokens, contract, ignoredRanges) {
   return MEMBER_WRITE_REVIEWS.flatMap((review) => {
     const { upstreamTag, className, member } = review;
     if (!AUTO_CLASSIFICATIONS.has(contract.mappings.get(upstreamTag)?.classification)) return [];
@@ -359,9 +359,14 @@ function scanMemberWriteReviews(text, markupTokens, contract, ignored) {
       boundTagAttributes(text, token)
         .filter((attribute) => boundMemberName(attribute.rawName) === member && attribute.valueKind !== 'boolean')
         .map((attribute) => attribute.nameStart));
-    for (const match of text.matchAll(new RegExp(`\\.\\s*${member}\\s*=(?![=>])`, 'g'))) {
-      const inTag = openings.some((token) => match.index > token.start && match.index < token.end);
-      if (!inTag && !ignored(match.index)) offsets.push(match.index);
+    const script = blankRanges(text, ignoredRanges);
+    const bracket = `(?<=[\\w$)\\]!])\\s*\\[\\s*(['"\`])${member}\\1\\s*\\]`;
+    const write = new RegExp(`(?:\\.\\s*${member}|${bracket})\\s*=(?![=>])`, 'g');
+    // Quoted examples are reported too: an apostrophe in text and a handler attribute look the same as a string.
+    for (const match of script.matchAll(write)) {
+      const offset = match.index + match[0].search(/\S/);
+      const inTag = openings.some((token) => offset > token.start && offset < token.end);
+      if (!inTag) offsets.push(offset);
     }
     return offsets.map((offset) => ({ ...review, offset }));
   });
@@ -932,7 +937,7 @@ export function migrateText(original, contract, options = {}) {
   }
 
   for (const { offset, upstreamTag, member, target, message } of
-    scanMemberWriteReviews(original, markupTokens, contract, (offset) => insideRanges(offset, ignoredRanges))) {
+    scanMemberWriteReviews(original, markupTokens, contract, ignoredRanges)) {
     warn(offset, upstreamTag, member, 'BEHAVIOR_REVIEW_REQUIRED', target, message);
   }
 

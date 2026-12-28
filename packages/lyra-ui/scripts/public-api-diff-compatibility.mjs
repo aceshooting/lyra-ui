@@ -295,9 +295,10 @@ function dependencyTopologyBump(identity, baseline, current) {
     // Any edge that replaces a dropped one must lead to a declaration the baseline did not have;
     // re-pointing at an existing declaration, however it is spelled, is a rewiring.
     const beforeSet = new Set(beforeEdges.map(([reference, target]) => JSON.stringify([reference, translated(target)])));
-    const relocatedTargets = new Set(declarationOrigins.forward.values());
+    // Each comparison has its own correspondence. Only build this index if an edge was lost.
+    declarationOrigins.targets ??= new Set(declarationOrigins.forward.values());
     const rewired = afterEdges.some((edge) => !beforeSet.has(JSON.stringify(edge))
-      && (Object.hasOwn(baseline.dependencyTopology, edge[1]) || relocatedTargets.has(edge[1])));
+      && (Object.hasOwn(baseline.dependencyTopology, edge[1]) || declarationOrigins.targets.has(edge[1])));
     const afterPaths = new Set(afterEdges.map(([, target]) => declarationPathKey(target)));
     if (!rewired && lost.every(([, target]) => !afterPaths.has(declarationPathKey(target))
       && (isRetiredInternalDeclaration(target, baseline, current)

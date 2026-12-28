@@ -123,7 +123,7 @@ pub(crate) fn weather_forecast() -> Spec {
 pub(crate) fn weather_history() -> Spec {
     Spec {
         name: "get_weather_history",
-        description: "Historical weather from the Open-Meteo archive (keyless) for one date range in a single call. resolution day returns daily max/min temperature, precipitation and max wind (at most 92 days); week or month returns mean max/min temperature, total precipitation and highest wind per period (default month above 92 days).",
+        description: "Historical weather from the Open-Meteo archive (keyless) for one date range in a single call. For dates at most 92 days apart, day is the default and returns up to 93 daily rows including both dates (max/min temperature, precipitation and max wind). Longer ranges default to month. The week and month resolutions return mean max/min temperature, total precipitation and highest wind per period.",
         input_schema: schema(
             json!({
                 "places": places(),

@@ -296,7 +296,7 @@ pub(crate) async fn history(input: &Json, net: &Net) -> Result<Json, OpenDataErr
     )?;
     if resolution == "day" && span > 92 {
         return Err(OpenDataError::new(
-            "Daily resolution covers at most 92 days; use week or month.",
+            "Daily resolution requires dates at most 92 days apart (up to 93 daily rows). Use week or month.",
         ));
     }
     if resolution == "week" && span > 731 {

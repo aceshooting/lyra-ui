@@ -163,6 +163,23 @@ async fn weather_history_refuses_today_or_later() {
 }
 
 #[tokio::test]
+async fn weather_history_explains_the_daily_limit_before_fetching() {
+    let input = json!({
+        "places": ["Paris"], "start_date": "2025-01-01", "end_date": "2025-04-04", "resolution": "day"
+    });
+    let http = FakeHttp::new(router);
+    let result = run(Arc::clone(&http), "get_weather_history", input).await;
+    assert_eq!(
+        result,
+        Err(ToolError::Guided(
+            "Daily resolution requires dates at most 92 days apart (up to 93 daily rows). Use week or month."
+                .to_owned()
+        ))
+    );
+    assert_eq!(http.count(), 0);
+}
+
+#[tokio::test]
 async fn run_rechecks_the_input_patterns() {
     let cases = [
         (

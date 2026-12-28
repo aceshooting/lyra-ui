@@ -36,6 +36,30 @@ const giveValues = (boxes: LyraCheckbox[]): void => {
 };
 
 describe('lr-checkbox-group value assigned before its checkboxes have matching values', () => {
+  it('clears the last removed option immediately and applies the assignment to arriving options', async () => {
+    for (const requested of [[], ['b']]) {
+      const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="picks" required>
+        <lr-checkbox value="a">A</lr-checkbox>
+      </lr-checkbox-group></form>`);
+      const group = form.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+      const first = group.querySelector<LyraCheckbox>('lr-checkbox')!;
+      group.value = ['a'];
+      expect(new FormData(form).getAll('picks')).to.deep.equal(['a']);
+      first.remove();
+      group.value = requested;
+      expect(new FormData(form).getAll('picks')).to.deep.equal([]);
+      expect(group.value).to.deep.equal([]);
+      expect(group.validity.valueMissing).to.equal(true);
+
+      const second = document.createElement('lr-checkbox') as LyraCheckbox;
+      second.value = 'b';
+      group.append(first, second);
+      await settle(group);
+      expect(checkedValues(group)).to.deep.equal(requested);
+      expect(new FormData(form).getAll('picks')).to.deep.equal(requested);
+    }
+  });
+
   it('checks the matching boxes once their values arrive after the group value', async () => {
     const { form, group, boxes } = await valuelessGroup();
     group.value = ['b', 'c'];

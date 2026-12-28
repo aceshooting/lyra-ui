@@ -147,14 +147,20 @@ test('relocation cannot hide root-edge rewiring when the reachable set stays ide
         files: {
           'dist/public.d.ts': moved ? "export type { First, Second } from './shared.js';" : declarations,
           'dist/consumer.d.ts': `import type { ${rewired ? 'Second' : 'First'} as Value } from './public.js';
-            export declare function use(value: Value): void;`,
+            export declare function use(value: Value): void;
+            export declare function save(value: Value): void;`,
           ...(moved ? { 'dist/shared.d.ts': declarations } : {}),
         },
         packageFiles: ['dist/public.js', 'dist/consumer.js', ...(moved ? ['dist/shared.js'] : [])],
       },
     });
   };
-  const changes = diffPublicApi(fixture(false, false), fixture(true, true));
-  assert.ok(changes.some(({ id, bump }) =>
-    id === 'subpath-export:./consumer.js:use:dependencies' && bump === 'major'));
+  const baseline = fixture(false, false);
+  for (const rewired of [true, false, true]) {
+    const changes = diffPublicApi(baseline, fixture(true, rewired));
+    for (const name of ['use', 'save']) {
+      assert.equal(changes.some(({ id, bump }) =>
+        id === `subpath-export:./consumer.js:${name}:dependencies` && bump === 'major'), rewired);
+    }
+  }
 });

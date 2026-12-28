@@ -354,10 +354,8 @@ export class LyraCheckboxGroup extends FormAssociated(
     markVetoGuardWrite(this.toggleGuard);
     const projected = projectStringList(next, PUBLIC_COLLECTION_ENTRY_LIMIT);
     const requested = projected ? [...projected] : [];
-    // Children may not have upgraded yet -- a template binding runs before slotted content is
-    // assigned. Defer exactly like a form restore does, and let the slotchange pass apply it.
     this.pendingRestoreValues = undefined;
-    this.pendingValues = this.boxes.length > 0 && this.applyValues(requested) ? undefined : requested;
+    this.pendingValues = this.applyValues(requested) ? undefined : requested;
     noteWrite(this, 'value', () => { this.value = requested; });
   }
 
@@ -699,12 +697,18 @@ export class LyraCheckboxGroup extends FormAssociated(
 
   /** Checks exactly the children named by `values`, matching duplicates one-for-one, then re-syncs
    *  the owned value/validity. Shared by the `value` setter and by form restore. Returns whether
-   *  every entry of `values` found a child. */
+   *  options exist and every entry of `values` found a child. */
   private applyValues(values: readonly string[]): boolean {
+    const boxes = this.boxes;
+    if (boxes.length === 0) {
+      // Drop removed selections now, but keep even an explicit [] pending so it can clear
+      // prechecked options that arrive after a template binding.
+      if (this._checkedValues.length > 0) this.sync(boxes);
+      return false;
+    }
     const remaining = new Map<string, number>();
     for (const value of values) remaining.set(value, (remaining.get(value) ?? 0) + 1);
     let unmatched = values.length;
-    const boxes = this.boxes;
     this.suppressCheckboxSync = true;
     try {
       for (const box of boxes) {

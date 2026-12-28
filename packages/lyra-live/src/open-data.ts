@@ -261,7 +261,7 @@ async function weatherHistory(input: unknown, net: Net): Promise<unknown> {
   if (span < 0 || span > 3660) throw new OpenDataError('The date range must be ascending and at most ten years.');
   if (end >= isoDate(net.now())) throw new OpenDataError('end_date must be before today; use get_weather_forecast for recent and future days.');
   const resolution = oneOf(args['resolution'], 'resolution', ['day', 'week', 'month'] as const, span > 92 ? 'month' : 'day');
-  if (resolution === 'day' && span > 92) throw new OpenDataError('Daily resolution covers at most 92 days; use week or month.');
+  if (resolution === 'day' && span > 92) throw new OpenDataError('Daily resolution requires dates at most 92 days apart (up to 93 daily rows). Use week or month.');
   if (resolution === 'week' && span > 731) throw new OpenDataError('Weekly resolution covers at most two years; use month.');
   const keyName = resolution === 'day' ? 'daily' : resolution === 'week' ? 'weekly' : 'monthly';
   return {
@@ -488,7 +488,7 @@ export function openDataTools(o: OpenDataToolsOptions = {}): LiveTool[] {
       days: { type: 'integer', minimum: 1, maximum: 16, description: 'Forecast days including today; default 7.' },
       past_days: { type: 'integer', minimum: 0, maximum: 31, description: 'Recent past days to include; default 0.' },
     }, ['places']), weatherForecast),
-    make('get_weather_history', 'Historical weather from the Open-Meteo archive (keyless) for one date range in a single call. resolution day returns daily max/min temperature, precipitation and max wind (at most 92 days); week or month returns mean max/min temperature, total precipitation and highest wind per period (default month above 92 days).', schema({
+    make('get_weather_history', 'Historical weather from the Open-Meteo archive (keyless) for one date range in a single call. For dates at most 92 days apart, day is the default and returns up to 93 daily rows including both dates (max/min temperature, precipitation and max wind). Longer ranges default to month. The week and month resolutions return mean max/min temperature, total precipitation and highest wind per period.', schema({
       places,
       start_date: { type: 'string', maxLength: 10, pattern: DATE_PATTERN, description: 'YYYY-MM-DD' },
       end_date: { type: 'string', maxLength: 10, pattern: DATE_PATTERN, description: 'YYYY-MM-DD, before today.' },

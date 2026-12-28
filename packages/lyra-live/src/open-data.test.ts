@@ -76,6 +76,20 @@ test('weather history aggregates months and weeks and refuses today or later', a
   await assert.rejects(run(t, { places: ['Paris'], start_date: '2026-12-01', end_date: '2026-12-18' }), /before today/);
 });
 
+test('weather history includes both dates at the daily limit and defaults to month beyond it', async () => {
+  const time = Array.from({ length: 93 }, (_, i) => new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10));
+  const tool = tools(serve({ '/v1/archive': { daily: { time } } }))['get_weather_history'];
+  assert.ok(tool);
+  assert.match(tool.description, /at most 92 days apart/u);
+  assert.match(tool.description, /up to 93 daily rows/u);
+  const input = { places: ['Paris'], start_date: '2025-01-01', end_date: '2025-04-03' };
+  const daily = await run(tool, input) as { resolution: string; places: { daily: { date: string[] } }[] };
+  assert.equal(daily.resolution, 'day');
+  assert.deepEqual(daily.places[0]?.daily.date, time);
+  const longer = await run(tool, { ...input, end_date: '2025-04-04' }) as { resolution: string };
+  assert.equal(longer.resolution, 'month');
+});
+
 test('weather places are checked against the place pattern inside run', async () => {
   await assert.rejects(run(tools(router())['get_weather_forecast'], { places: ['<script>'] }), /invalid value/);
 });
@@ -268,7 +282,7 @@ test('arguments outside a tool\'s bounds are refused before any request', async 
     ['get_weather_forecast', { places: ['Paris'], days: 17 }, /integer from 1 to 16/u],
     ['get_weather_history', range('2025-1-1', '2025-02-01'), /YYYY-MM-DD/u],
     ['get_weather_history', range('2025-02-01', '2025-01-01'), /ascending/u],
-    ['get_weather_history', range('2025-01-01', '2025-12-31', 'day'), /at most 92 days/u],
+    ['get_weather_history', range('2025-01-01', '2025-04-04', 'day'), /at most 92 days apart.*93 daily rows/u],
     ['get_weather_history', range('2022-01-01', '2025-12-31', 'week'), /at most two years/u],
   ];
   for (const [name, input, message] of cases) await assert.rejects(run(all[name], input), message);

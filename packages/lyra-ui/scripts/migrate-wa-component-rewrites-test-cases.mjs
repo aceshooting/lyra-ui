@@ -863,3 +863,30 @@ test('a write of anchor on wa-popover is reported, because a virtual element bel
     assert.match(result.content, /lr-popover/, input);
   }
 });
+
+test('popover anchor reviews locate each static script assignment and leave its value alone', () => {
+  const checked = buildMigrationContract(checkedInventory, { compatibilityContext: checkedCompatibilityContext });
+  const input = [
+    "const popover = document.querySelector('wa-popover');",
+    'popover.anchor = button;',
+    'popover["anchor"] = point;',
+    "popover! [ 'anchor' ] = null;",
+    'popover[`anchor`] = point;',
+    "if (popover['anchor'] == null || popover['anchor'] === point) show();",
+    'popover[key] = point; popover[`anchor${suffix}`] = point;',
+    'popover["anchorId"] = id; popover["Anchor"] = point;',
+    '// popover["anchor"] = point;',
+  ].join('\n');
+  const result = migrateText(input, checked, { file: 'app.ts' });
+  const reviews = result.warnings.filter(({ target }) => target === 'virtualElement');
+  assert.deepEqual(reviews.map(({ line, column }) => [line, column]), [[2, 8], [3, 8], [4, 10], [5, 8]]);
+  assert.ok(reviews.every(({ upstreamMember, warningCode }) =>
+    upstreamMember === 'anchor' && warningCode === 'BEHAVIOR_REVIEW_REQUIRED'));
+  assert.equal(result.content, input.replace('wa-popover', 'lr-popover'));
+  for (const page of ["<wa-popover></wa-popover><p>Don't move</p><script>p.anchor = v;</script>", '<wa-popover></wa-popover><button onclick="p.anchor = v">Move</button>']) {
+    const { warnings } = migrateText(page, checked, { file: 'page.html' });
+    assert.equal(warnings.filter(({ target }) => target === 'virtualElement').length, 1, page);
+  }
+  const popup = migrateText(input.replace('wa-popover', 'wa-popup'), checked, { file: 'app.ts' });
+  assert.ok(!popup.warnings.some(({ target }) => target === 'virtualElement'));
+});

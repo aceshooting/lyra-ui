@@ -20,7 +20,7 @@
 
 import { THEME_SCOPE_VOCABULARY } from './theme-scope-vocabulary.generated.mjs';
 import { readDeclarations, splitTopLevel, stripCssComments } from './css-declarations.mjs';
-import { blankComments, closingBracket, quotedEnd } from './migration-lexer.mjs';
+import { blankComments, closingBracket, quotedEnd, sourceLocator } from './migration-lexer.mjs';
 
 export const THEME_SCOPE_RULE = 'theme-scopes';
 const THEME_SCOPE_MARKER = 'data-lr-theme-scope';
@@ -35,16 +35,6 @@ const CSS_EXTENSIONS = new Set(['css', 'scss', 'less', 'pcss', 'postcss']);
 const JSX_EXTENSIONS = new Set(['jsx', 'tsx']);
 
 const extensionOf = (file) => /\.([a-z0-9]+)$/i.exec(file)?.[1]?.toLowerCase() ?? '';
-
-function lineColumn(text, offset) {
-  let line = 1;
-  let lineStart = 0;
-  for (let index = text.indexOf('\n'); index !== -1 && index < offset; index = text.indexOf('\n', index + 1)) {
-    line += 1;
-    lineStart = index + 1;
-  }
-  return { line, column: offset - lineStart + 1 };
-}
 
 /** Every start tag, skipping quoted values and `${…}` / `{…}` expressions inside the tag. */
 function* startTags(text) {
@@ -235,12 +225,12 @@ export function isThemeScopeSelector(selector) {
   return /\.(?:light|dark)(?![\w-])/.test(subject) && LOOK_BOUNDARY.test(trimmed);
 }
 
-function cssReports(css, offset, text, file, warn) {
+function cssReports(css, offset, positionAt, warn) {
   for (const declaration of readDeclarationsWithOffsets(css)) {
     if (!declaration.selector || (!CONSUMED.has(declaration.property) && !OUTPUTS.has(declaration.property))) continue;
     const selectors = splitTopLevel(declaration.selector, ',').map((selector) => selector.trim()).filter((selector) => !selectorIsScope(selector));
     if (!selectors.length) continue;
-    const position = lineColumn(text, offset + declaration.offset);
+    const position = positionAt(offset + declaration.offset);
     if (CONSUMED.has(declaration.property)) {
       warn(position, {
         code: 'THEME_SCOPE_CSS_INPUT_REVIEW',
@@ -283,6 +273,7 @@ export function analyzeThemeScopes(source, { file = 'input' } = {}) {
   const extension = extensionOf(file);
   // Commented-out markup and code is neither marked nor reported; offsets stay those of the file.
   const text = CSS_EXTENSIONS.has(extension) ? stripCssComments(source) : blankComments(source, extension);
+  const positionAt = sourceLocator(text);
   const warnings = [];
   const marker = JSX_EXTENSIONS.has(extension) ? ` ${THEME_SCOPE_MARKER}=""` : ` ${THEME_SCOPE_MARKER}`;
   const warn = (position, { code, tag = null, member = null, target = null, message }) => warnings.push({
@@ -295,14 +286,14 @@ export function analyzeThemeScopes(source, { file = 'input' } = {}) {
   const theme = /@aceshooting\/lyra-ui\/(?:dist\/)?theme\.css/.exec(text);
   const tokensRoot = /@aceshooting\/lyra-ui\/(?:dist\/)?(?:styles\/)?tokens-root\.css/.exec(text);
   if (theme && tokensRoot) {
-    warn(lineColumn(text, tokensRoot.index), {
+    warn(positionAt(tokensRoot.index), {
       code: 'THEME_SCOPE_DOUBLE_LAYER_REVIEW',
       member: 'tokens-root.css',
       message: 'theme.css already carries the Lyra document token layer: remove the tokens-root.css import (it is the same layer alone, for pages without theme.css).',
     });
   }
   if (CSS_EXTENSIONS.has(extension)) {
-    cssReports(text, 0, text, file, warn);
+    cssReports(text, 0, positionAt, warn);
     return { insertions: [], warnings, marker };
   }
   if (!MARKUP_EXTENSIONS.has(extension) && extension !== '') return { insertions: [], warnings, marker };
@@ -317,7 +308,7 @@ export function analyzeThemeScopes(source, { file = 'input' } = {}) {
     const feeding = feedingIn(value);
     if (!inputs.length && !feeding.length) {
       if (/\.\.\.\s*[\w$.]+/.test(value)) {
-        warn(lineColumn(text, tag.start), {
+        warn(positionAt(tag.start), {
           code: 'THEME_SCOPE_DYNAMIC_INPUT_REVIEW',
           target: THEME_SCOPE_MARKER,
           message: `<${tag.tag}> spreads a style object; if it can carry a --lr-theme-* input the Lyra token layer consumes, mark the element with ${THEME_SCOPE_MARKER}.`,
@@ -330,7 +321,7 @@ export function analyzeThemeScopes(source, { file = 'input' } = {}) {
     if (names.has('data-lr-not-a-scope')) continue;
     if (tag.tag.toLowerCase() === 'html' || [...names].some((name) => SCOPE_ATTRIBUTES.has(name))
       || SCOPE_CLASS.test(bindingValue(tag.attributes, ['class', 'className']) ?? '')) continue;
-    const position = lineColumn(text, tag.start);
+    const position = positionAt(tag.start);
     const members = [...inputs, ...feeding];
     insertions.push({ offset: tag.attributesStart, change: {
       file, ...position, rule: THEME_SCOPE_RULE, upstreamTag: tag.tag, upstreamMember: members.join(' '),
@@ -351,7 +342,7 @@ export function analyzeThemeScopes(source, { file = 'input' } = {}) {
   }
   for (const match of text.matchAll(/\.setProperty\(\s*(['"`])(--lr-[a-z0-9-]+)\1/g)) {
     if (!CONSUMED.has(match[2]) && !FEEDING.has(match[2])) continue;
-    warn(lineColumn(text, match.index), {
+    warn(positionAt(match.index), {
       code: 'THEME_SCOPE_DYNAMIC_INPUT_REVIEW',
       member: match[2],
       target: THEME_SCOPE_MARKER,
@@ -362,11 +353,11 @@ export function analyzeThemeScopes(source, { file = 'input' } = {}) {
   }
   for (const match of text.matchAll(/\bcss`/g)) {
     const start = match.index + match[0].length;
-    cssReports(stripCssComments(text.slice(start, quotedEnd(text, start - 1) - 1)), start, text, file, warn);
+    cssReports(stripCssComments(text.slice(start, quotedEnd(text, start - 1) - 1)), start, positionAt, warn);
   }
   if (extension === 'html' || extension === 'htm' || extension === 'vue' || extension === 'svelte' || extension === 'astro') {
     for (const match of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
-      cssReports(stripCssComments(match[1]), match.index + match[0].indexOf('>') + 1, text, file, warn);
+      cssReports(stripCssComments(match[1]), match.index + match[0].indexOf('>') + 1, positionAt, warn);
     }
   }
 

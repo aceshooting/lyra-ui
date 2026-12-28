@@ -1064,7 +1064,7 @@ const DECISION_NOTES = new Map([
   ],
   [
     'wa-popover',
-    'A virtual element assigned to anchor belongs on virtualElement; the codemod reports each write of anchor.',
+    'Move virtual anchors to virtualElement. The codemod flags anchor bindings and direct assignments using dot or quoted bracket notation. Check computed keys and indirect assignments by hand.',
   ],
 ]);
 
