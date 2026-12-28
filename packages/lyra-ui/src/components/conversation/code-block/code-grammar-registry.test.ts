@@ -317,6 +317,25 @@ for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
       expect(el.getAttribute('aria-busy')).to.not.equal('true');
     });
 
+    it('loads a grammar that an ancestor replaces while it is moved', async () => {
+      class GrammarOwner extends HTMLElement {
+        left?: () => void;
+        disconnectedCallback(): void { this.left?.(); }
+      }
+      if (!customElements.get('test-grammar-owner')) customElements.define('test-grammar-owner', GrammarOwner);
+      let started = false;
+      registerCodeGrammar('zz-moved', () => { started = true; return new Promise<never>(() => {}); });
+      const { holder, el } = await place();
+      const owner = document.createElement('test-grammar-owner') as GrammarOwner;
+      holder.append(owner);
+      owner.append(el);
+      await waitUntil(() => started, 'the first loader started', SLOW);
+      owner.left = () => registerCodeGrammar('zz-moved', jsonGrammar);
+      owner.remove();
+      holder.append(owner);
+      await waitUntil(() => highlighted(el), 'the new grammar highlights', SLOW);
+    });
+
     it('keeps its highlighted lines when nothing changed', async () => {
       registerCodeGrammar('zz-moved', jsonGrammar);
       const { holder, el } = await place();

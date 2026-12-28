@@ -347,7 +347,12 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   protected readonly bodyId = nextId('code-block-body');
 
   protected resumedMove = false;
-  private readonly teardown = new DeferredTeardown(() => this.releaseHighlight());
+  private readonly teardown = new DeferredTeardown(() => {
+    this.stopGrammarSubscription?.();
+    this.stopGrammarSubscription = undefined;
+    this.grammarChangedInMove = false;
+    this.releaseHighlight();
+  });
   private readonly announcements = new AnnouncementSinkController(this);
 
   protected readonly interactions = new CodeBlockInteractionController({
@@ -376,34 +381,32 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     this.updateBrowserDerivedState(() => this.syncSlottedCode());
     this.resumedMove = this.teardown.cancel();
     this.stopGrammarSubscription ??= subscribeCodeGrammars((keys) => this.handleCodeGrammarChange(keys));
-    // No registration is reported between the two halves of a move.
-    if (this.resumedMove && this.grammarSource() !== this.grammarBeforeMove) this.reloadGrammar();
-    this.grammarBeforeMove = undefined;
+    if (this.grammarChangedInMove) this.reloadGrammar();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.stopGrammarSubscription?.();
-    this.stopGrammarSubscription = undefined;
-    this.grammarBeforeMove = this.grammarSource();
     this.teardown.schedule();
     this.interactions.disconnect();
     this.slottedObserver.clear();
     this.observedTemplates = [];
   }
 
+  /** Lasts until the teardown, so that a change in the middle of a move is noticed. */
   private stopGrammarSubscription?: () => void;
-  private grammarBeforeMove: unknown;
+  private grammarChangedInMove = false;
 
   /** A grammar was registered or removed in the library-level registry: re-highlight when it
    *  concerns this block's language. */
   private handleCodeGrammarChange(keys: ReadonlySet<string>): void {
-    if (!this.isConnected || !this.language) return;
+    if (!this.language) return;
     if (!keys.has(normalizeShikiLanguage(this.language)) && !keys.has(this.language)) return;
-    this.reloadGrammar();
+    if (this.isConnected) this.reloadGrammar();
+    else this.grammarChangedInMove = true;
   }
 
   private reloadGrammar(): void {
+    this.grammarChangedInMove = false;
     this.grammarUnavailable = false;
     this.reportedGrammarError = false;
     this.refreshRegisteredGrammar();
@@ -532,8 +535,6 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   protected beforeHighlightUpdate(_changed: PropertyValues): void {}
   protected abstract preSuppliedGrammar(): unknown;
-  /** The grammar or loader the current language is highlighted from, wherever it was supplied. */
-  protected grammarSource(): unknown { return this.preSuppliedGrammar(); }
   /** Whether the active language has an explicitly supplied grammar or loader. */
   protected hasPreSuppliedGrammar(): boolean { return Boolean(this.preSuppliedGrammar()); }
   protected abstract syncHighlight(): void;

@@ -358,15 +358,12 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
     return withRegisteredCodeGrammars(combineShikiLanguageSources(this.languages, this.languageLoaders));
   }
 
-  // Lazy loaders and registered grammars live only in the combined map, which is the element's
-  // own `languages` object when neither exists.
-  protected override grammarSource(): ShikiLanguageSource | undefined {
-    return codeBlockPreSuppliedGrammar(this.effectiveLanguages(), this.language ?? '');
-  }
-
   protected override hasPreSuppliedGrammar(): boolean {
     if (this.preSuppliedGrammar()) return true;
-    return this.effectiveLanguages() !== this.languages && Boolean(this.grammarSource());
+    // Lazy loaders and registered grammars live only in the combined map, which is the element's
+    // own `languages` object when neither exists.
+    const effective = this.effectiveLanguages();
+    return effective !== this.languages && Boolean(codeBlockPreSuppliedGrammar(effective, this.language ?? ''));
   }
 
   protected override refreshRegisteredGrammar(): void {
@@ -411,7 +408,7 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
       this.highlightedHtml = null;
       // Other languages may be registered while this one loads.
       const current = () => token === this.highlightToken && this.isConnected &&
-        this.grammarSource() === resolved.source;
+        codeBlockPreSuppliedGrammar(this.effectiveLanguages(), this.language ?? '') === resolved.source;
       void acquireMappedShikiHighlighter(languages, resolved.key, resolved.source, current).then((hl) => {
         if (hl === undefined || !current()) return;
         this.highlightedHtml = hl ? this.tokenize(hl, resolved.key) : null;
