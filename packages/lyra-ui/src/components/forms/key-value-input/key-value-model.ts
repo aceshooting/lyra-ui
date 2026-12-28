@@ -299,6 +299,7 @@ function parseUnquotedEnvValue(raw: string): string {
 export function parseEnvText(
   text: string,
   limit = MAX_SAFE_ENTRIES,
+  onTruncate?: (loss: CollectionTruncation) => void,
 ): readonly { readonly key: string; readonly value: string }[] {
   if (typeof text !== 'string' || text.length === 0) return [];
   const boundedLimit = Math.min(Math.max(1, Math.trunc(limit)), MAX_SAFE_ENTRIES);
@@ -310,7 +311,8 @@ export function parseEnvText(
   };
   const pairs: { readonly key: string; readonly value: string }[] = [];
 
-  for (let next = 0; next < source.length && pairs.length < boundedLimit;) {
+  let omitted = 0;
+  for (let next = 0; next < source.length;) {
     const end = lineEnd(next);
     const trimmed = source.slice(next, end).trimStart();
     next = end + 1;
@@ -338,9 +340,11 @@ export function parseEnvText(
     } else {
       value = parseUnquotedEnvValue(valuePart);
     }
-    pairs.push(Object.freeze({ key, value }));
+    if (pairs.length < boundedLimit) pairs.push(Object.freeze({ key, value }));
+    else omitted += 1;
   }
 
+  if (omitted > 0) onTruncate?.({ kept: 'oldest', retained: pairs.length, source: pairs.length + omitted });
   return Object.freeze(pairs);
 }
 
@@ -358,7 +362,8 @@ function parseJsonSerializedValue(
     }
     if (isPlainDataRecord(parsed)) {
       const rows: KeyValueRow[] = [];
-      for (const [key, rawVal] of Object.entries(parsed)) {
+      const members = Object.entries(parsed);
+      for (const [key, rawVal] of members) {
         if (rows.length >= boundedLimit) break;
         if (typeof rawVal === 'string') {
           rows.push(createKeyValueRow(nextId(), { key, value: rawVal }));
@@ -368,6 +373,7 @@ function parseJsonSerializedValue(
           rows.push(createKeyValueRow(nextId(), { key, value: String(rawVal) }));
         }
       }
+      if (rows.length < members.length) onTruncate?.({ kept: 'oldest', retained: rows.length, source: members.length });
       return rows.length === 0 ? EMPTY_ROWS : Object.freeze(rows);
     }
     return EMPTY_ROWS;
@@ -402,7 +408,7 @@ export function parseSerializedValue(
     if (fromJson !== null) return fromJson;
   }
 
-  const pairs = parseEnvText(boundedText, boundedLimit);
+  const pairs = parseEnvText(boundedText, boundedLimit, onTruncate);
   if (pairs.length === 0) return EMPTY_ROWS;
   return Object.freeze(pairs.map((pair) => createKeyValueRow(nextId(), pair)));
 }

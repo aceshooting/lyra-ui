@@ -293,6 +293,8 @@ export class VirtualListMeasurementsController<T> {
   rowKeys: VirtualListKey[] = [];
   /** Duplicate keys get distinct rows. Only the first matches `activeItemId`. */
   rowIdentities: string[] = [];
+  /** Raised when keyed array rows are replaced, and not when only their content changes. */
+  private sequenceVersion = 0;
   /** Parsed `rowHeight`: a positive pixel number, or `null` for `'auto'` (measured) mode. */
   fixedRowHeight: number | null = null;
   /** True when fixed-height array source has no `keyFunction` and no groups: O(1) arithmetic mode. */
@@ -467,6 +469,11 @@ export class VirtualListMeasurementsController<T> {
       if (identity != null) return identity;
     }
     return rowIdentity(domKeyToken(this.deps.keyOf(item as T, index)), index);
+  }
+
+  /** Names the end of the current rows; another sequence has another name, even with the same last row. */
+  sequenceEnd(count: number): string {
+    return `${this.sequenceVersion}:${this.deps.onHostIdentityAt(count - 1)}`;
   }
 
   rowHeightAt(index: number): number {
@@ -755,6 +762,7 @@ export class VirtualListMeasurementsController<T> {
       this.offsetIndex.reset([]);
       this.dirtyHeightIndices.clear();
     }
+    if (identities.some((identity, index) => identity !== this.rowIdentities[index])) this.sequenceVersion += 1;
     this.rowIdentities = identities;
     if (!reuse) this.keyOccurrences = occurrences;
     this.identitiesDirty = false;

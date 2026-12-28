@@ -1,9 +1,12 @@
 import { html, nothing, type PropertyValues } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { preventHeldPress } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
@@ -38,6 +41,11 @@ export interface LyraTodoListEventMap {
   'lr-toggle': CustomEvent<{ readonly expanded: boolean }>;
 }
 
+interface TodoRow {
+  readonly item: LyraTodoItem;
+  readonly key: string;
+}
+
 const priority = { urgent: 0, normal: 1, info: 2 };
 
 function severityOf(item: LyraTodoItem): LyraTodoSeverity {
@@ -47,6 +55,23 @@ function severityOf(item: LyraTodoItem): LyraTodoSeverity {
 /** A blank icon name or path draws nothing, so it renders no icon at all. */
 function iconText(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+/** One key per item, numbered in the caller's order so that sorting the rows does not change it. The
+ *  text tells items apart only where several share an action, so an item with an action of its own
+ *  may change its text. */
+function rowKeys(items: readonly LyraTodoItem[]): readonly string[] {
+  const identity = (item: LyraTodoItem) => String(item.action ?? item.href ?? item.text);
+  const uses = new Map<string, number>();
+  for (const item of items) uses.set(identity(item), (uses.get(identity(item)) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return items.map(item => {
+    const own = identity(item);
+    const key = uses.get(own)! > 1 ? JSON.stringify([own, item.text]) : own;
+    const occurrence = seen.get(key) ?? 0;
+    seen.set(key, occurrence + 1);
+    return `${occurrence}:${key}`;
+  });
 }
 
 function hasIcon(item: LyraTodoItem): boolean {
@@ -152,25 +177,27 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     return html`<li part="row" data-severity=${severity} ?data-done=${item.done === true}>
       ${href ? html`<a part="action" href=${href}>${content}</a>`
         : item.href === undefined && typeof action === 'string' && action.trim()
-          ? html`<button type="button" part="action" @click=${() => this.emit('lr-action', { action, item })}>${content}</button>`
+          ? html`<button type="button" part="action" @keydown=${preventHeldPress} @click=${() => this.emit('lr-action', { action, item })}>${content}</button>`
           : html`<span class="item">${content}</span>`}
     </li>`;
   }
 
   private itemsMemo?: {
     source: readonly LyraTodoItem[];
-    items: readonly LyraTodoItem[];
+    rows: readonly TodoRow[];
     remaining: number;
     hasIcons: boolean;
   };
 
-  private resolvedItems(): { items: readonly LyraTodoItem[]; remaining: number } {
+  private resolvedItems(): { rows: readonly TodoRow[]; remaining: number } {
     const source = Array.isArray(this.items) ? this.items : [];
     const memo = this.itemsMemo;
     if (memo && memo.source === source) return memo;
     const items = (source as readonly LyraTodoItem[])
-      .filter(item => item && typeof item.text === 'string' && item.text.trim())
-      .sort((a, b) => Number(a.done === true) - Number(b.done === true)
+      .filter(item => item && typeof item.text === 'string' && item.text.trim());
+    const keys = rowKeys(items);
+    const rows = items.map((item, index) => ({ item, key: keys[index]! }))
+      .sort(({ item: a }, { item: b }) => Number(a.done === true) - Number(b.done === true)
         || priority[severityOf(a)] - priority[severityOf(b)]);
     let remaining = 0;
     let hasIcons = false;
@@ -178,12 +205,23 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
       if (item.done !== true) remaining += 1;
       hasIcons ||= hasIcon(item);
     }
-    this.itemsMemo = { source, items, remaining, hasIcons };
+    this.itemsMemo = { source, rows, remaining, hasIcons };
     return this.itemsMemo;
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
     return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
+  /** Moving a row drops the focus of its action. Only a keyboard user is scrolled along with it. */
+  protected override update(changed: PropertyValues): void {
+    const focused = shadowFocusTarget(this) as HTMLElement | null;
+    const byKeyboard = focused?.matches(':focus-visible') === true;
+    const retainsFocus = captureFocusContinuity(this);
+    super.update(changed);
+    if (focused?.isConnected && shadowFocusTarget(this) !== focused && retainsFocus()) {
+      focused.focus({ preventScroll: !byKeyboard });
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -200,23 +238,23 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
   };
 
   override render() {
-    const { items, remaining } = this.resolvedItems();
+    const { rows, remaining } = this.resolvedItems();
     const truncation = publicCollectionTruncation(this, 'items');
     const limit = truncation ? html`<p part="limit">${this.localize('treeLimit', undefined, {
       count: this.formatLocaleNumber(truncation.retained),
     })}</p>` : nothing;
-    if (items.length === 0) {
+    if (rows.length === 0) {
       return html`<div part="base"><div part="empty"><slot name="empty">${this.localize('todoListEmpty')}</slot></div></div>${limit}`;
     }
     const summary = this.localize('todoListSummary', undefined, {
       remaining: this.formatLocaleNumber(remaining),
-      total: this.formatLocaleNumber(items.length),
+      total: this.formatLocaleNumber(rows.length),
     });
     // The host name labels the disclosure group, so the control keeps its visible counts as its name.
     return html`<details part="base" .open=${liveBooleanProperty(this.open)} aria-label=${ifDefined(normalizeLabel(hostAriaLabel(this)))}
       @toggle=${this.onToggle}>
       <summary part="summary">${summary}</summary>
-      <ol part="list" role="list">${items.map(item => this.renderItem(item))}</ol>
+      <ol part="list" role="list">${repeat(rows, row => row.key, ({ item }) => this.renderItem(item))}</ol>
     </details>${limit}`;
   }
 }

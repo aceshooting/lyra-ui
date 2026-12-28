@@ -194,9 +194,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   - **Focus (`'always'`).** Editors have no explicit `tabindex`: like row-expand toggles, they are
     ordinary Tab stops outside header/row/cell roving focus. Tab walks down the column; arrows
     navigate from the row stop but move the caret inside fields. Non-editable columns are unchanged.
-  - **Value binding.** Persistent text/number editors bind the `value` content attribute, not
+  - **Value binding.** Text/number editors of both modes bind the `value` content attribute, not
     `.value`, preserving native dirty-value semantics: new `rows` values update untouched editors
-    but cannot replace a typed draft. Persistent selects have no equivalent protection;
+    but cannot replace a typed draft. A double-click editor closes when its row is removed. Selects have no equivalent protection;
     refreshed rows re-apply their selection even over an uncommitted choice. `lr-cell-edit` is
     the only mutation channel; the table never mutates `row`.
   - **Keys (`'always'`).** Enter emits `lr-cell-edit` and keeps field focus. `change` commits in

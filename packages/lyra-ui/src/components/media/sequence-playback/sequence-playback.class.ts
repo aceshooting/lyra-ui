@@ -379,6 +379,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
       finiteRange(this.currentTimeMs, 0, 0, duration) >= duration;
     const restart = next && this.withoutLoop && duration <= 0 &&
       finiteCount(this.currentIndex, 0, this.maxIndex) === this.maxIndex;
+    const leavesOverview = next && this.beforeFirst && count > 0 && finiteCount(this.currentIndex, 0, this.maxIndex) === 0;
     if (restart) this.currentIndex = 0;
     // Like the index restart, the time restart is installed before `lr-play`, so its listeners see
     // the position playback will start from; its step and seek follow unless a listener moved it.
@@ -405,7 +406,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
       const resetTimeRevision = this.timeRevision;
       this.emit('lr-play');
       if (!current()) return;
-      if (restart && this.indexRevision === resetRevision && this.currentIndex === 0 && finiteCount(this.itemCount) === count) {
+      if ((restart || leavesOverview) && this.indexRevision === resetRevision && this.currentIndex === 0 && finiteCount(this.itemCount) === count) {
         this.emit('lr-sequence-step', { currentIndex: 0 });
       }
       const timeKept = (): boolean => this.timeRevision === resetTimeRevision && this.currentTimeMs === 0;

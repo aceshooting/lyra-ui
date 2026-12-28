@@ -914,3 +914,31 @@ describe('<lr-key-value-input>', () => {
     }
   });
 });
+
+it('reports entries cut from a JSON object or .env text given as value', async () => {
+  const count = 1_002;
+  const object = JSON.stringify(Object.fromEntries(Array.from({ length: count }, (_, i) => [`K${i}`, String(i)])));
+  const env = ['# note', ...Array.from({ length: count }, (_, i) => `export K${i}=${i}`), '', '# end = x'].join('\n');
+  const model = (text: string, limit?: number) => {
+    let loss: unknown;
+    let id = 0;
+    const rows = parseSerializedValue(text, 'json', () => `r${id++}`, limit, null, (report) => { loss = report; });
+    return [rows.length, loss];
+  };
+  for (const text of [object, env]) {
+    expect(model(text, 1_000)).to.deep.equal([1_000, { kept: 'oldest', retained: 1_000, source: count }]);
+    expect(model(text)).to.deep.equal([count, undefined]);
+  }
+  // An omitted quoted value over several lines is one entry, whatever its lines look like.
+  expect(model('A=1\nTEXT="one\nB=2\nC=3" # note\nD=4', 1)).to.deep.equal([1, { kept: 'oldest', retained: 1, source: 3 }]);
+  const form = await fixture<HTMLFormElement>(html`<form><lr-key-value-input name="settings"
+    .strings=${{ envListLimit: 'Kept {count}, omitted {omitted}' }}></lr-key-value-input></form>`);
+  const el = form.querySelector('lr-key-value-input')!;
+  const note = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent;
+  el.value = '{"A":"1","B":null}';
+  await el.updateComplete;
+  expect([form.checkValidity(), note()]).to.deep.equal([false, 'Kept 1, omitted 1']);
+  el.value = '{"A":"1","B":2,"C":true}';
+  await el.updateComplete;
+  expect([form.checkValidity(), note()]).to.deep.equal([true, undefined]);
+});

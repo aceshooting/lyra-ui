@@ -699,7 +699,9 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   commitFreeText(): void {
     const active = this.filteredEntries[this._activeIndex];
     const useActive = this._activeIndex >= 0 && Boolean(active) && active?.disabled !== true;
-    this.commitValue(useActive ? active!.id : this._query.trim(), useActive);
+    // An untouched field shows the label of its value, which is no draft.
+    const draft = this._query === this.labelFor(this._value) ? this._value : this._query.trim();
+    this.commitValue(useActive ? active!.id : draft, useActive);
   }
 
   /** A `disabled` row can never be committed -- by pointer or by keyboard -- and activating one

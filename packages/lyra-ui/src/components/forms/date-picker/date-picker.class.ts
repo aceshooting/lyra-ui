@@ -930,6 +930,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
         const from = this.selection.from;
         if (from)
           this.viewDate = localDate(from.getFullYear(), from.getMonth(), 1);
+        // The next Tab enters at the new selection, not at the day visited before.
+        if (!changed.has('focusedDate') && !activeElement?.matches('[part~="day"]')) this.focusedDate = '';
       }
     }
 

@@ -143,3 +143,18 @@ it('delegates an explicit frame seek to a bound clock and preserves programmatic
     clock.dispose();
   }
 });
+
+it('reports the first item when Play leaves the overview, in index and in time mode', async () => {
+  for (const duration of [0, 60_000]) {
+    const player = await fixture<LyraSequencePlayback>(html`
+      <lr-sequence-playback before-first item-count="4" interval-ms="60000" duration-ms=${duration}></lr-sequence-playback>
+    `);
+    const events: string[] = [];
+    for (const name of ['lr-play', 'lr-sequence-step']) player.addEventListener(name, () => events.push(`${name}:${player.currentIndex}`));
+    player.play();
+    player.pause();
+    player.play();
+    player.pause();
+    expect(events, `duration ${duration}`).to.deep.equal(['lr-play:0', 'lr-sequence-step:0', 'lr-play:0']);
+  }
+});

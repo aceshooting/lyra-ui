@@ -568,3 +568,45 @@ it('shows the exact-item key help below the source button only while it has keyb
     text: 'Use Left and Right Arrow to inspect adjacent items, Home and End for the first and last item, and Enter to activate the inspected item.',
   });
 });
+
+describe('sequence source refresh', () => {
+  const refreshed = (revision: number, length = 4): LyraSequenceSource<SequenceStripItem> => ({ revision, length, getItem: item,
+    findIndex: id => Number(id.slice(5)),
+    summarize: () => Array.from({ length: length / 2 }, (_, index) => (
+      { startIndex: index * 2, endIndex: index * 2 + 2, categoryCounts: { a: 2 }, markerCount: 0, enabledCount: 2 })),
+  });
+  const focused = (el: LyraSequenceStrip) => {
+    const active = el.shadowRoot!.activeElement as HTMLElement | null;
+    return active && [active.getAttribute('part'), active.dataset['rangeStart']];
+  };
+
+  for (const [name, selector, length, expected] of [
+    ['its range', '[data-range-start="2"]', 6, ['cell', '2']],
+    ['the last range of a shorter sequence', '[data-range-start="2"]', 2, ['cell', '0']],
+    ['the exact item button', '[part="source-exact"]', 4, ['source-exact', undefined]],
+    ['the strip once nothing is left', '[data-range-start="2"]', 0, ['base', undefined]],
+  ] as const) {
+    it(`returns focus to ${name}`, async () => {
+      const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip .source=${refreshed(1)}></lr-sequence-strip>`);
+      await ready(el);
+      await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>(selector)!);
+      el.source = refreshed(2, length);
+      await el.updateComplete;
+      await twoFrames();
+      await waitUntil(() => JSON.stringify(focused(el)) === JSON.stringify(expected), `focus on ${name}`);
+    });
+  }
+
+  it('leaves focus alone after it moved elsewhere during the refresh', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-sequence-strip .source=${refreshed(1)}></lr-sequence-strip><button>Other</button></div>`);
+    const el = wrapper.querySelector('lr-sequence-strip')!;
+    await ready(el);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[data-range-start="2"]')!);
+    el.source = refreshed(2);
+    const other = wrapper.querySelector('button')!;
+    other.focus();
+    await ready(el);
+    await twoFrames();
+    expect(document.activeElement === other).to.equal(true);
+  });
+});

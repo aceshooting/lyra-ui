@@ -255,6 +255,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private sourceSelection?: readonly unknown[];
   private sourceCursor?: number;
   private sourceFocusIntent = 0;
+  /** The focused range (its first index) or exact button that a refresh removes, until the new summary is there. */
+  private sourceFocus?: { readonly start?: number; readonly retained: () => boolean };
   private sequenceController?: SequenceStripSourceController;
   private sourceAnnouncements?: AnnouncementSinkController;
   private sourceStatusInitialized = false;
@@ -302,6 +304,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       this.sourceAnnouncements.setExclusiveChannel('polite');
     } else {
       this.sourceAnnouncements?.setExclusiveChannel(undefined);
+      this.sourceFocus = undefined;
     }
     this.invalidateSource(); this.requestUpdate('sourceVersion', null); this.requestUpdate('source', previous);
   }
@@ -338,6 +341,11 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
       this.sourceInputs = inputs; this.sourceSelection = undefined; this.sourceFocusIntent++;
       this.sourceCursor = undefined; this.hoverIndex = null; this.keyboardIndex = null;
+      const focused = shadowFocusTarget(this) as HTMLElement | null;
+      if (focused?.matches('[part="cell"], [part="source-exact"]')) {
+        const start = focused.dataset['rangeStart'];
+        this.sourceFocus = { ...(start === undefined ? {} : { start: Number(start) }), retained: captureFocusContinuity(this) };
+      }
       this.sourceController.configure(source);
     } catch {
       if (source === this.source && epoch === this.sourceEpoch) {
@@ -349,6 +357,19 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
         else { this.sourceMetadataFailed = true; this.sourceInputs = [this.source, this.effectiveLocale]; this.sourceController.fail(); }
       }
     }
+  }
+
+  private restoreSourceFocus({ start, retained }: NonNullable<LyraSequenceStrip['sourceFocus']>): void {
+    if (!retained()) return;
+    let selector = '[part="source-exact"]';
+    if (start !== undefined) {
+      const ranges = this.sequenceController?.snapshot?.ranges ?? [];
+      const owner = ranges.findIndex(range => start < range.endIndex);
+      const index = nearestEnabledIndex(owner < 0 ? ranges.length - 1 : owner, ranges.length, at => !ranges[at]!.enabledCount);
+      selector = `[part="cell"][data-index="${index}"]`;
+    }
+    const root = this.shadowRoot;
+    (root?.querySelector<HTMLElement>(selector) ?? root?.querySelector<HTMLElement>('[part="base"]'))?.focus();
   }
 
   /** Inspect an exact source index or stable ID and focus its control. Does not change selection
@@ -642,6 +663,11 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       // A failed module is known only after its fetch, so even the first render reports news.
       if ((this.sourceStatusInitialized || !controller) && status && status !== this.previousSourceStatus) this.sourceAnnouncements?.announcePolite(status);
       this.sourceStatusInitialized = true; this.previousSourceStatus = status;
+      const focus = this.sourceFocus;
+      if (focus && controller?.snapshot) {
+        this.sourceFocus = undefined;
+        this.scheduleAfterUpdate(() => this.restoreSourceFocus(focus), 'sequence-strip-source-focus');
+      }
       return;
     }
     const pending = this.pendingFocusTarget;
@@ -684,6 +710,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   override disconnectedCallback(): void {
     this.closeTooltip();
     this.invalidateSource(); this.sourceStatusInitialized = false; this.previousSourceStatus = '';
+    this.sourceFocus = undefined;
 
     this.focusRestoreGeneration++;
     this.pendingFocusTarget = undefined;

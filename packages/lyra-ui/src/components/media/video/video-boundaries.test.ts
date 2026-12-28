@@ -278,3 +278,25 @@ describe('lr-video boundaries', () => {
     }
   });
 });
+
+it('starts a new source at the position given with it, beyond the length of the old one', async () => {
+  const el = await fixture<LyraVideo>(html`<lr-video src="https://example.test/one.mp4"></lr-video>`);
+  let length = 60;
+  // A real element forgets its length when it loads another source.
+  Object.defineProperties(nativeVideo(el), {
+    duration: { configurable: true, get: () => length },
+    currentTime: { configurable: true, value: 0, writable: true },
+    load: { configurable: true, value: () => { length = Number.NaN; } },
+  });
+  nativeVideo(el).dispatchEvent(new Event('durationchange'));
+  await el.updateComplete;
+  expect(el.duration).to.equal(60);
+  Object.assign(el, { src: 'https://example.test/two.mp4', currentTime: 90 });
+  await el.updateComplete;
+  await aTimeout(0);
+  expect(el.currentTime).to.equal(90);
+  expect(el.getState().currentTime).to.equal(90);
+  el.src = 'https://example.test/three.mp4';
+  await el.updateComplete;
+  expect(el.currentTime).to.equal(0);
+});

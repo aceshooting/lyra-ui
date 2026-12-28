@@ -725,3 +725,20 @@ it('frames range interiors and hover previews in forced colors', async () => {
     await setForcedColors('none');
   }
 });
+
+it('moves the Tab stop to a value set by the application, unless a focused date comes with it', async () => {
+  const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2026-05-04"></lr-date-picker>`);
+  const stop = () => [...el.shadowRoot!.querySelectorAll('[part~="day"][tabindex="0"]')].map((day) => day.getAttribute('data-date'));
+  button(el, '[data-date="2026-05-10"]').click();
+  await settle(el);
+  expect([el.value, stop()]).to.deep.equal(['2026-05-10', ['2026-05-10']]);
+  button(el, '[data-date="2026-05-10"]').blur();
+  for (const value of ['2026-05-20', '2026-12-24']) {
+    el.value = value;
+    await settle(el);
+    expect(stop()).to.deep.equal([value]);
+  }
+  Object.assign(el, { value: '2026-12-26', focusedDate: '2026-12-28' });
+  await settle(el);
+  expect(stop()).to.deep.equal(['2026-12-28']);
+});

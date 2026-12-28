@@ -4,7 +4,6 @@ import { needsLocalizedNumberField } from '../../../internal/native-number-local
 import { tag } from '../../../internal/prefix.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
-import { live } from 'lit/directives/live.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
@@ -339,11 +338,10 @@ export class TableEditing<T> {
     }
   };
 
-  /** Separate templates preserve native dirty-value semantics. Persistent text and number
-   * inputs bind the value attribute, updating untouched fields while protecting drafts.
-   * Transient editors reassert the value property. Both select modes reassert option selection
-   * because selects lack the dirty-value flag. Editors keep their native tab stops. */
-  renderEditor(row: T, col: TableColumn<T>, rowKey: string, alwaysOn: boolean, errorId: string, rowName?: string): TemplateResult {
+  /** Text and number inputs bind the value attribute: a new row value updates an untouched field and
+   * never replaces a typed draft. Selects lack the dirty-value flag, so both select modes reassert
+   * option selection. Editors keep their native tab stops. */
+  renderEditor(row: T, col: TableColumn<T>, rowKey: string, errorId: string, rowName?: string): TemplateResult {
     const type = col.editType ?? 'text';
     const value = this.#editorValue(row, col);
     const column = columnName(col);
@@ -373,66 +371,35 @@ export class TableEditing<T> {
     const autocorrect = isText ? this.host.autoCorrect || nothing : nothing;
     const message = isText ? undefined : callbackLabel(() => col.editInvalid?.(row));
     if (!isText && needsLocalizedNumberField(this.actions.locale(), this.host.ownerDocument)) {
-      const editor = alwaysOn
-        ? html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
-            @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
-            @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
-            .strings=${this.host.strings} value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
-            step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
-            @input=${onInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
-            @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`
-        : html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
-            @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
-            @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
-            .strings=${this.host.strings} .value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
-            step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
-            @input=${onInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
-            @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`;
-      return editor;
+      return html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
+        @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
+        @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
+        .strings=${this.host.strings} value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
+        step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
+        @input=${onInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
+        @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`;
     }
-    const editor = alwaysOn
-      ? html`<input
-          part="cell-editor"
-          type=${type}
-          lang=${isText ? nothing : this.actions.locale()}
-          min=${isText ? nothing : col.editMin ?? nothing}
-          max=${isText ? nothing : col.editMax ?? nothing}
-          step=${isText ? nothing : col.editStep ?? nothing}
-          aria-invalid=${message ? 'true' : 'false'}
-          aria-describedby=${message ? errorId : nothing}
-          dir=${isText && value ? 'auto' : nothing}
-          value=${value}
-          aria-label=${label}
-          spellcheck=${spellcheck}
-          autocapitalize=${autocapitalize}
-          autocorrect=${autocorrect}
-          @input=${onInput}
-          @change=${onChange}
-          @focus=${this.relayEditorFocusEvent}
-          @blur=${this.relayEditorFocusEvent}
-          @keydown=${onKeyDown}
-        />`
-      : html`<input
-          part="cell-editor"
-          type=${type}
-          lang=${isText ? nothing : this.actions.locale()}
-          min=${isText ? nothing : col.editMin ?? nothing}
-          max=${isText ? nothing : col.editMax ?? nothing}
-          step=${isText ? nothing : col.editStep ?? nothing}
-          aria-invalid=${message ? 'true' : 'false'}
-          aria-describedby=${message ? errorId : nothing}
-          dir=${isText && value ? 'auto' : nothing}
-          .value=${live(value)}
-          aria-label=${label}
-          spellcheck=${spellcheck}
-          autocapitalize=${autocapitalize}
-          autocorrect=${autocorrect}
-          @input=${onInput}
-          @change=${onChange}
-          @focus=${this.relayEditorFocusEvent}
-          @blur=${this.relayEditorFocusEvent}
-          @keydown=${onKeyDown}
-        />`;
+    const editor = html`<input
+      part="cell-editor"
+      type=${type}
+      lang=${isText ? nothing : this.actions.locale()}
+      min=${isText ? nothing : col.editMin ?? nothing}
+      max=${isText ? nothing : col.editMax ?? nothing}
+      step=${isText ? nothing : col.editStep ?? nothing}
+      aria-invalid=${message ? 'true' : 'false'}
+      aria-describedby=${message ? errorId : nothing}
+      dir=${isText && value ? 'auto' : nothing}
+      value=${value}
+      aria-label=${label}
+      spellcheck=${spellcheck}
+      autocapitalize=${autocapitalize}
+      autocorrect=${autocorrect}
+      @input=${onInput}
+      @change=${onChange}
+      @focus=${this.relayEditorFocusEvent}
+      @blur=${this.relayEditorFocusEvent}
+      @keydown=${onKeyDown}
+    />`;
     return html`${editor}${message ? html`<span class="cell-editor-error" id=${errorId}>${message}</span>` : nothing}`;
   }
 

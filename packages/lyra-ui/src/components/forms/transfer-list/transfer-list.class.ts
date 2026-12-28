@@ -303,8 +303,8 @@ export class LyraTransferList extends FormAssociated(
   @state() private _selectedChecked: ReadonlySet<string> = EMPTY_CHECKED_SET;
   @state() private _availableActiveIndex = 0;
   @state() private _selectedActiveIndex = 0;
-  @state() private _availableAnchorIndex = -1;
-  @state() private _selectedAnchorIndex = -1;
+  @state() private _availableAnchor?: string;
+  @state() private _selectedAnchor?: string;
   @state() private _availableScrollTop = 0;
   @state() private _selectedScrollTop = 0;
   @state() private _availableViewportHeight = DEFAULT_VIEWPORT_HEIGHT;
@@ -340,8 +340,8 @@ export class LyraTransferList extends FormAssociated(
     this._catalog = normalizeTransferItems(next);
     this._availableChecked = this.pruneChecked(this._availableChecked, 'available');
     this._selectedChecked = this.pruneChecked(this._selectedChecked, 'selected');
-    this._availableAnchorIndex = -1;
-    this._selectedAnchorIndex = -1;
+    this._availableAnchor = undefined;
+    this._selectedAnchor = undefined;
     this.requestUpdate('items', old);
   }
 
@@ -532,6 +532,9 @@ export class LyraTransferList extends FormAssociated(
       if (this._selectedQuery) this.setPaneQuery('selected', '');
     }
     if (changed.has('value') || changed.has('items')) {
+      // The browser moves a list that shrank, and a list without virtual rows does not store it.
+      this._availableScrollTop = this.viewportElementFor('available')?.scrollTop ?? 0;
+      this._selectedScrollTop = this.viewportElementFor('selected')?.scrollTop ?? 0;
       this._availableChecked = this.pruneChecked(this._availableChecked, 'available');
       this._selectedChecked = this.pruneChecked(this._selectedChecked, 'selected');
     }
@@ -808,14 +811,14 @@ export class LyraTransferList extends FormAssociated(
         if (!movedSet.has(val)) remaining.add(val);
       }
       this._availableChecked = remaining.size === 0 ? EMPTY_CHECKED_SET : remaining;
-      this._availableAnchorIndex = -1;
+      this._availableAnchor = undefined;
     } else {
       const remaining = new Set<string>();
       for (const val of this._selectedChecked) {
         if (!movedSet.has(val)) remaining.add(val);
       }
       this._selectedChecked = remaining.size === 0 ? EMPTY_CHECKED_SET : remaining;
-      this._selectedAnchorIndex = -1;
+      this._selectedAnchor = undefined;
     }
 
     this.commitUserValue(nextValue, { direction, moved });
@@ -932,12 +935,12 @@ export class LyraTransferList extends FormAssociated(
     if (pane === 'available') {
       this._availableQuery = query;
       this._availableActiveIndex = 0;
-      this._availableAnchorIndex = -1;
+      this._availableAnchor = undefined;
       this._availableScrollTop = 0;
     } else {
       this._selectedQuery = query;
       this._selectedActiveIndex = 0;
-      this._selectedAnchorIndex = -1;
+      this._selectedAnchor = undefined;
       this._selectedScrollTop = 0;
     }
     const viewportEl = this.viewportElementFor(pane);
@@ -1027,6 +1030,12 @@ export class LyraTransferList extends FormAssociated(
     this.handleItemDoubleClick(pane, resolved.item, event);
   }
 
+  /** Position of the row a Shift selection starts from, or -1: rows above it may come and go. */
+  private anchorIndex(pane: TransferPaneId, visible: readonly NormalizedTransferItem[]): number {
+    const anchor = pane === 'available' ? this._availableAnchor : this._selectedAnchor;
+    return visible.findIndex((item) => item.value === anchor);
+  }
+
   private handleItemClick(
     pane: TransferPaneId,
     index: number,
@@ -1041,9 +1050,9 @@ export class LyraTransferList extends FormAssociated(
 
     if (this._readonly || item.disabled) return;
     const currentChecked = pane === 'available' ? this._availableChecked : this._selectedChecked;
-    const anchor = pane === 'available' ? this._availableAnchorIndex : this._selectedAnchorIndex;
+    const anchor = this.anchorIndex(pane, visible);
 
-    if (event.shiftKey && anchor >= 0 && anchor < visible.length) {
+    if (event.shiftKey && anchor >= 0) {
       const next = applyRangeSelection(visible, currentChecked, anchor, index);
       this.setPaneChecked(pane, next);
       return;
@@ -1053,8 +1062,8 @@ export class LyraTransferList extends FormAssociated(
     if (next.has(item.value)) next.delete(item.value);
     else next.add(item.value);
     this.setPaneChecked(pane, next.size === 0 ? EMPTY_CHECKED_SET : next);
-    if (pane === 'available') this._availableAnchorIndex = index;
-    else this._selectedAnchorIndex = index;
+    if (pane === 'available') this._availableAnchor = item.value;
+    else this._selectedAnchor = item.value;
   }
 
   private handleItemDoubleClick(
@@ -1126,8 +1135,8 @@ export class LyraTransferList extends FormAssociated(
       const item = visible[activeIndex];
       if (!item || item.disabled) return;
       const currentChecked = pane === 'available' ? this._availableChecked : this._selectedChecked;
-      const anchor = pane === 'available' ? this._availableAnchorIndex : this._selectedAnchorIndex;
-      if (event.shiftKey && anchor >= 0 && anchor < visible.length) {
+      const anchor = this.anchorIndex(pane, visible);
+      if (event.shiftKey && anchor >= 0) {
         this.setPaneChecked(pane, applyRangeSelection(visible, currentChecked, anchor, activeIndex));
         return;
       }
@@ -1135,8 +1144,8 @@ export class LyraTransferList extends FormAssociated(
       if (next.has(item.value)) next.delete(item.value);
       else next.add(item.value);
       this.setPaneChecked(pane, next.size === 0 ? EMPTY_CHECKED_SET : next);
-      if (pane === 'available') this._availableAnchorIndex = activeIndex;
-      else this._selectedAnchorIndex = activeIndex;
+      if (pane === 'available') this._availableAnchor = item.value;
+      else this._selectedAnchor = item.value;
       return;
     }
     if (event.key === 'Enter') {

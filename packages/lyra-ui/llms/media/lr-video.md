@@ -33,7 +33,7 @@ its token-driven hover and press feedback.
 `autoplay-muted`; skipped while the user prefers reduced motion), `autoplayOnVisible: boolean = false` (attribute `autoplay-on-visible`),
 `controls: 'none' | 'standard' | 'full' = 'standard'`, `currentTime: number = 0` (attribute
 `currentTime`; HTML exposes it as lowercase `currenttime`, with legacy `current-time` also
-accepted), `duration: number = 0` (live/read-only in normal use), `iconLibrary: string =
+accepted; set together with a new `src`, it is the start position of that source), `duration: number = 0` (live/read-only in normal use), `iconLibrary: string =
 'system'` (attribute `icon-library`), `loop: boolean = false`, `muted: boolean = false`,
 `readonly playing: boolean` (live state reflected as the `playing` attribute; drive it with `play()`
 and `pause()`, since assigning it throws in strict-mode code), `poster: string = ''`, `preload: 'auto'

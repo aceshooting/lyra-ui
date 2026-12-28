@@ -177,3 +177,34 @@ it('folds each measured row and group marker into the following offsets', async 
   }
   expect(el.indexAtOffset(el.offsetForIndex(7) + 1)).to.equal(7);
 });
+
+it('asks for more after a new list of the same or a smaller length, but not after an updated row', async () => {
+  let requests = 0;
+  const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:400px"
+    row-height="40" has-more .items=${[{ id: 1 }, { id: 2 }, { id: 3 }]} .keyFunction=${(item: unknown) => (item as { id: number }).id}
+    @lr-load-more=${() => { requests += 1; }} .renderItem=${() => text('row')}></lr-virtual-list>`);
+  await nextFrame();
+  expect(requests).to.equal(1);
+  for (const [ids, expected] of [[[1, 2, 3], 1], [[7, 8, 3], 2], [[8, 3], 3], [[4, 5], 4], [[6, 9], 5]] as const) {
+    el.items = ids.map((id) => ({ id }));
+    await el.updateComplete;
+    await nextFrame();
+    expect(requests, ids.join()).to.equal(expected);
+  }
+});
+
+it('measures the group headers that stay when an earlier one leaves', async () => {
+  const group = (startIndex: number) => ({ key: `g${startIndex}`, label: `Group ${startIndex}`, startIndex });
+  const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:1200px"
+    row-height="40" .items=${Array.from({ length: 20 }, (_, i) => i)} .groups=${[2, 5, 12].map(group)}
+    .keyFunction=${numberKey} .renderItem=${text}></lr-virtual-list>`);
+  await nextFrame();
+  el.groups = [5, 12].map(group);
+  await el.updateComplete;
+  await nextFrame();
+  for (const marker of el.shadowRoot!.querySelectorAll<HTMLElement>('[part="group"]')) {
+    marker.style.boxSizing = 'border-box';
+    marker.style.blockSize = '90px';
+  }
+  await waitUntil(() => Math.abs(el.offsetForIndex(12) - (12 * 40 + 2 * 90)) < 1, 'both headers are measured');
+});

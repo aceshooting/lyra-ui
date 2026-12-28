@@ -25,7 +25,7 @@ function stubVolume(video: LyraVideo, volume: number): void {
 }
 
 describe('lr-video-playlist boundaries', () => {
-  it('applies remembered preferences only to the current video when metadata loads', async () => {
+  it('carries the volume over at the switch and leaves it alone when metadata loads', async () => {
     const { el, videos: [a, b] } = await playlist();
     stubVolume(a!, 0.4);
     stubVolume(b!, 1);
@@ -37,7 +37,7 @@ describe('lr-video-playlist boundaries', () => {
     expect(native(a!).volume, 'an inactive video keeps its own volume').to.equal(0.9);
     native(b!).volume = 0.7;
     b!.dispatchEvent(new Event('loadedmetadata'));
-    expect(native(b!).volume, 'the current video takes the remembered volume').to.equal(0.4);
+    expect(native(b!).volume, 'the current video keeps what the viewer chose since').to.equal(0.7);
   });
 
   it('promotes the next video paused when the current one leaves before it ever played', async () => {
@@ -233,4 +233,31 @@ describe('lr-video-playlist boundaries', () => {
     await aTimeout(0);
     expect(el.isConnected).to.equal(false);
   });
+});
+
+it('keeps the mute, speed and caption choices of the viewer when metadata loads later', async () => {
+  const { el, videos: [a, b] } = await playlist();
+  const tracks = () => ['en', 'fr'].map(language => Object.assign(new EventTarget(), { kind: 'captions', label: language, language, mode: 'disabled', activeCues: null }));
+  const load = async (list: ReturnType<typeof tracks>) => {
+    Object.defineProperty(native(b!), 'textTracks', { configurable: true, value: { ...list, length: list.length } });
+    native(b!).dispatchEvent(new Event('loadedmetadata'));
+    await b!.updateComplete;
+    return list.map(track => track.mode);
+  };
+  const first = tracks();
+  first[0]!.mode = 'hidden';
+  Object.defineProperty(native(a!), 'textTracks', { configurable: true, value: { ...first, length: first.length } });
+  b!.controls = 'full';
+  el.controls = 'full';
+  el.goTo(1);
+  await settle(el);
+  b!.toggleMute();
+  b!.setPlaybackRate(1.5);
+  expect(await load(tracks()), 'the caption language carries over').to.deep.equal(['hidden', 'disabled']);
+  expect([native(b!).muted, b!.muted, native(b!).playbackRate]).to.deep.equal([true, true, 1.5]);
+
+  const captions = b!.shadowRoot!.querySelector<HTMLSelectElement>('[data-control="captions"]')!;
+  captions.value = '1';
+  captions.dispatchEvent(new Event('change'));
+  expect(await load(tracks()), 'the language chosen since').to.deep.equal(['disabled', 'hidden']);
 });

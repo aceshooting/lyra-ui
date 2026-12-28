@@ -217,3 +217,22 @@ describe('feedback panel Close button', () => {
     expect(getComputedStyle(query(el, 'close-button')).borderTopStyle).to.equal('solid');
   });
 });
+
+it('keeps an edited reason through a reverted clear when the labels change', async () => {
+  const single = (suffix: string) => ({ reasonSelection: 'single' as const, reasons: [{ id: 'a', label: `A${suffix}` }, { id: 'b', label: `B${suffix}` }] });
+  const el = await fixture<LyraMessageFeedback>(html`<lr-message-feedback rating="down" keep-comment
+    .reasonIds=${['a']} .detail=${single('')}></lr-message-feedback>`);
+  await press(el, 'down-button');
+  expect(selected(el)).to.deep.equal(['A']);
+  await choose(el, 'B');
+  await press(el, 'up-button');
+  const held = submissions(el, true);
+  await press(el, 'up-button');
+  expect(el.revertPendingSubmit(held[0]!.submissionId)).to.equal(true);
+  await el.updateComplete;
+  await press(el, 'down-button');
+  expect(selected(el)).to.deep.equal(['B']);
+  el.detail = single(' translated');
+  await el.updateComplete;
+  expect(selected(el)).to.deep.equal(['B translated']);
+});

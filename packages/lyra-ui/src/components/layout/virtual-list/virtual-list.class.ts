@@ -504,7 +504,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   protected visibleEnd = -1;
   #lastEmittedStart = -1;
   #lastEmittedEnd = -1;
-  #loadMoreArmed = true;
+  /** End of the rows asked for. */
+  #loadMoreEnd = '';
   #loadMoreItemCount = 0;
   protected pendingScrollCorrection?: {
     identity: string;
@@ -1720,15 +1721,11 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
 
   #maybeFireLoadMore(): void {
     const n = this.#itemCount;
-    if (n > this.#loadMoreItemCount) this.#loadMoreArmed = true;
+    const end = n > 0 && this.visibleEnd >= n - 1 ? this.#measurements.sequenceEnd(n) : '';
+    if (!end || n > this.#loadMoreItemCount) this.#loadMoreEnd = '';
     this.#loadMoreItemCount = n;
-    const nearBottom = n > 0 && this.visibleEnd >= n - 1;
-    if (!nearBottom) {
-      this.#loadMoreArmed = true;
-      return;
-    }
-    if (!this.hasMore || this.loading || !this.#loadMoreArmed) return;
-    this.#loadMoreArmed = false;
+    if (!end || !this.hasMore || this.loading || end === this.#loadMoreEnd) return;
+    this.#loadMoreEnd = end;
     this.emit('lr-load-more');
   }
 

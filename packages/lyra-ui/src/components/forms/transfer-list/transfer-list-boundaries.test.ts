@@ -246,3 +246,38 @@ describe('<lr-transfer-list> focus repair, virtualization, and boundary edges', 
     expect(el.value.length).to.equal(1);
   });
 });
+
+describe('<lr-transfer-list> rows that change under the user', () => {
+  const many = (count: number): LyraTransferItem[] => Array.from({ length: count }, (_, i) => ({ value: `v${i}`, label: `Item ${i}` }));
+
+  it('shows rows in the viewport after a long list shrank and grew again', async () => {
+    const el = await fixture<LyraTransferList>(html`<lr-transfer-list .items=${many(1_000)}></lr-transfer-list>`);
+    const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part~="available-pane"] [part="list-viewport"]')!;
+    viewport.scrollTop = 20_000;
+    await twoFrames();
+    el.items = many(40);
+    await el.updateComplete;
+    await twoFrames();
+    el.items = many(1_000);
+    await el.updateComplete;
+    await twoFrames();
+    const box = viewport.getBoundingClientRect();
+    const visible = [...viewport.querySelectorAll('[part="item"]')].filter((row) => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return bottom > box.top && top < box.bottom;
+    });
+    expect(visible.length).to.be.greaterThan(0);
+  });
+
+  it('starts a Shift selection at the chosen row after a row returned above it', async () => {
+    const el = await fixture<LyraTransferList>(html`<lr-transfer-list .items=${many(10)} .value=${['v1']}></lr-transfer-list>`);
+    const row = (value: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part~="available-list"] [data-value="${value}"]`)!;
+    row('v5').click();
+    el.value = [];
+    await el.updateComplete;
+    row('v8').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    await el.updateComplete;
+    const checked = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="available-list"] [aria-selected="true"]')];
+    expect(checked.map((item) => item.dataset['value'])).to.deep.equal(['v5', 'v6', 'v7', 'v8']);
+  });
+});

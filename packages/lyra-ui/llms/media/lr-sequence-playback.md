@@ -72,6 +72,8 @@ rate instead of keeping the rejected value.
   `lr-play` the same way, followed by the reset step when the item changed and
   `lr-sequence-seek { timeMs: 0 }`, unless a listener moved the position first. A reentrant pause, seek, restart, disconnect, binding attachment, or manual step retires
   the stale reset event. The next timer tick advances from the current index.
+  Starting from the `beforeFirst` overview at index zero also emits `lr-sequence-step
+  { currentIndex: 0 }` after `lr-play`.
 - `pause()` stops playback and is idempotent; `toggle()` pauses or starts with the same replay rules.
 - `next()` and `previous()` preserve playing/paused state, moving one item or doing nothing at the
   respective endpoint. They do not pause active playback.

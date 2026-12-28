@@ -477,3 +477,22 @@ for (const [title, label, placeholder, name] of [
     expect(el.shadowRoot!.querySelector<HTMLElement>('[part="form-control-label"]')!.hidden).to.equal(name !== null);
   });
 }
+
+for (const keys of [['Enter'], ['Escape', 'ArrowDown', 'Enter']]) {
+  it(`keeps the chosen id when ${keys.join(', ')} is pressed in an untouched field`, async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-model-select']>(html`<lr-model-select allow-custom value="a-1"
+      .catalog=${[{ id: 'a-1', label: 'Alpha (Maker)' }]}></lr-model-select>`);
+    const field = el.shadowRoot!.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    const changes: unknown[] = [];
+    el.addEventListener('lr-change', (event) => changes.push(event.detail));
+    field.focus();
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+    for (const key of keys) {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+      await el.updateComplete;
+    }
+    expect([el.value, el.open, changes.length]).to.deep.equal(['a-1', false, 0]);
+    expect(field.value).to.equal('Alpha (Maker)');
+  });
+}

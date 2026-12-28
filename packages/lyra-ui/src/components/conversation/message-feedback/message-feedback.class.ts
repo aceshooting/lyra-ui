@@ -149,6 +149,7 @@ interface PendingMessageFeedbackSubmission {
   readonly keepsPanel: boolean;
   readonly previousRating: MessageFeedbackValue;
   readonly previousReasonIds: readonly string[];
+  readonly previousReasonDraftDirty: boolean;
   readonly previousCommentDraft: string;
   readonly panelWasOpen: boolean;
   settlement?: PendingSubmissionSettlement;
@@ -749,6 +750,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     const previousRating = this.rating;
     const previousPanelOpen = this.panelOpen;
     const previousReasonIds = [...this.selectedReasonIds];
+    const previousReasonDraftDirty = this.reasonDraftDirty;
     const previousCommentDraft = this.commentDraft;
     if (this.rating === next) {
       if (this.panelOpen) {
@@ -768,6 +770,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
           previousRating,
           true,
           previousReasonIds,
+          previousReasonDraftDirty,
           previousCommentDraft,
         );
         return;
@@ -793,6 +796,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         previousRating,
         false,
         previousReasonIds,
+        previousReasonDraftDirty,
         previousCommentDraft,
       );
       return;
@@ -812,6 +816,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         previousRating,
         previousPanelOpen,
         previousReasonIds,
+        previousReasonDraftDirty,
         previousCommentDraft,
       );
     }
@@ -1059,6 +1064,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     }
     this.setRatingFromInteraction(transaction.previousRating);
     this.selectedReasonIds = [...transaction.previousReasonIds];
+    this.reasonDraftDirty = transaction.previousReasonDraftDirty;
     this.commentDraft = transaction.previousCommentDraft;
     this.panelOpen = transaction.panelWasOpen;
     this.scheduleSettlementFocus(
@@ -1085,6 +1091,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     previousRating: MessageFeedbackValue,
     panelWasOpen: boolean,
     previousReasonIds: readonly string[],
+    previousReasonDraftDirty: boolean,
     previousCommentDraft: string,
   ): void {
     if (this.submissionRequestDispatching) return;
@@ -1105,6 +1112,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         keepsPanel: detail.stage === 'rating' && this.panelOpen,
         previousRating,
         previousReasonIds: [...previousReasonIds],
+        previousReasonDraftDirty,
         previousCommentDraft,
         panelWasOpen,
       };
@@ -1134,6 +1142,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     const activeRating = this.rating;
     const panelWasOpen = this.panelOpen;
     const previousReasonIds = [...this.selectedReasonIds];
+    const previousReasonDraftDirty = this.reasonDraftDirty;
     const previousCommentDraft = this.commentDraft;
     this.submissionRequestDispatching = true;
     try {
@@ -1152,6 +1161,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         keepsPanel: false,
         previousRating: activeRating,
         previousReasonIds,
+        previousReasonDraftDirty,
         previousCommentDraft,
         panelWasOpen,
       };
@@ -1199,6 +1209,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       this.rating,
       true,
       reasonIds,
+      this.reasonDraftDirty,
       this.commentDraft,
     );
   };

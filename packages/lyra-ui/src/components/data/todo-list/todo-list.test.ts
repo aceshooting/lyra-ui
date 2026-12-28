@@ -5,7 +5,7 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import type { LyraTodoList } from './todo-list.class.js';
+import type { LyraTodoItem, LyraTodoList } from './todo-list.class.js';
 import '../../lr-todo-list.js';
 
 describe('lr-todo-list', () => {
@@ -310,4 +310,45 @@ describe('lr-todo-list', () => {
     expect(icon.locale).to.equal('fr');
     expect(icon.strings).to.deep.equal(strings);
   });
+});
+
+it('keeps focus on the chosen item when its action completes it', async () => {
+  const items: LyraTodoItem[] = [{ text: 'First', action: 'open' }, { text: 'Second', action: 'open' }, { text: 'Third', action: 'third' }];
+  const el = await fixture<LyraTodoList>(html`<lr-todo-list open .items=${items}></lr-todo-list>`);
+  const ran: string[] = [];
+  el.addEventListener('lr-action', ({ detail }) => {
+    ran.push(detail.item.text);
+    el.items = el.items.map(item => (item.text === detail.item.text ? { ...item, done: true } : item));
+  });
+  await focusByKeyboard(el.shadowRoot!.querySelector('button')!);
+  await sendKeys({ press: 'Enter' });
+  await el.updateComplete;
+  expect([...el.shadowRoot!.querySelectorAll('[part="text"]')].map(node => node.textContent)).to.deep.equal(['Second', 'Third', 'First']);
+  expect(el.shadowRoot!.activeElement?.querySelector('[part="text"]')?.textContent).to.equal('First');
+  await sendKeys({ press: 'Enter' });
+  expect(ran).to.deep.equal(['First', 'First']);
+
+  const third = el.shadowRoot!.querySelectorAll('button')[1]!;
+  await focusByKeyboard(third);
+  el.items = [{ text: 'Third, 2 left', action: 'third' }, { text: 'New', action: 'new', severity: 'urgent' }];
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.querySelector('[part="text"]')?.textContent, 'renamed').to.equal('Third, 2 left');
+});
+
+it('runs the same one of two equal looking items again, and only once while the key is held', async () => {
+  const items: LyraTodoItem[] = [1, 2].map(count => ({ text: 'Review', action: 'review', count }));
+  const el = await fixture<LyraTodoList>(html`<lr-todo-list open .items=${items}></lr-todo-list>`);
+  const ran: unknown[] = [];
+  el.addEventListener('lr-action', ({ detail }) => {
+    ran.push(detail.item.count);
+    el.items = el.items.map(item => (item.count === detail.item.count ? { ...item, done: true } : item));
+  });
+  await focusByKeyboard(el.shadowRoot!.querySelector('button')!);
+  await sendKeys({ down: 'Enter' });
+  await el.updateComplete;
+  await sendKeys({ down: 'Enter' });
+  await sendKeys({ up: 'Enter' });
+  expect(ran, 'held').to.deep.equal([1]);
+  await sendKeys({ press: 'Enter' });
+  expect(ran, 'pressed again').to.deep.equal([1, 1]);
 });

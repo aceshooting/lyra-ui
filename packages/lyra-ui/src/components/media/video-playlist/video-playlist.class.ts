@@ -704,7 +704,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
 
   private handleLoadedMetadata(video: LyraVideo): void {
     if (video !== this.activeVideo) return;
-    this.applyPreferences(video, this.preferences);
+    // Only the caption tracks are new. Volume, mute and speed may hold a later choice of the viewer.
+    video.applyMediaPreferences(video.captionPreference);
     this.requestUpdate();
   }
 

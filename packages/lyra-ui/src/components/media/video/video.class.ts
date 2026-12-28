@@ -747,13 +747,16 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     if (changed.has('muted')) this.mediaController.muted = this.muted;
     if (changed.has('autoplayMuted') && this.autoplayMuted && !this.muted) this.forceAutoplayMuted();
 
-    if (changed.has('currentTime') && !this.currentTimeFromMedia) {
-      const max = this.mediaController.duration > 0
+    const authoredTime = changed.has('currentTime') && !this.currentTimeFromMedia;
+    const replacesSource = changed.has('src') && this.hasUpdated;
+    if (authoredTime) {
+      // A position given with a new source belongs to that source, whose length is not known yet.
+      const max = !replacesSource && this.mediaController.duration > 0
         ? this.mediaController.duration
         : Number.POSITIVE_INFINITY;
       const next = finiteRange(this.currentTime, 0, 0, max);
       if (!Object.is(next, this.currentTime)) this.currentTime = next;
-      if (next !== this.mediaController.currentTime) {
+      if (!replacesSource && next !== this.mediaController.currentTime) {
         this.mediaController.currentTime = next;
         this.mediaSessionController.syncPositionState();
       }
@@ -768,10 +771,10 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       this.intrinsicRatio = undefined;
       this.visibilityPaused = false;
       this.posterVisible = true;
-      if (this.hasUpdated) {
+      if (replacesSource) {
         this.isPlaying = false;
         this.duration = 0;
-        this.currentTime = 0;
+        if (!authoredTime) this.currentTime = 0;
         this.mediaSessionController.handlePause();
         this.scheduleAfterUpdate(() => this.syncSources(), 'video-sources');
       }
@@ -948,8 +951,12 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     return this.mediaController.captureUserPreferences(native);
   }
 
+  /** @internal The caption track last chosen here or by a playlist, for tracks that load later. */
+  captionPreference: Readonly<NativeMediaPreferences> = {};
+
   /** @internal Applies playlist preferences through the controller and synchronizes host controls. */
   applyMediaPreferences(preferences: Readonly<NativeMediaPreferences>): void {
+    if (preferences.textTrack !== undefined) this.captionPreference = { textTrack: preferences.textTrack };
     this.mediaController.applyUserPreferences(preferences);
     const state = this.getState();
     this.volume = state.volume;
@@ -1325,6 +1332,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       // to paint the same captions a second time.
       track.mode = index === selected ? 'hidden' : 'disabled';
     });
+    this.captionPreference = { textTrack: this.captureMediaPreferences().textTrack ?? null };
     this.syncActiveCaption();
   };
 

@@ -260,19 +260,23 @@ export class VirtualListGroupsController {
       .slice(this.groupCountThrough(renderStart - 1), this.groupCountThrough(renderEnd))
       .filter((group) => group.label !== '')
       .map(
-        (group) => html`<div
+        (group) => {
+          let marker: Element | undefined;
+          return html`<div
             part="group"
             role="presentation"
             aria-hidden=${transparent ? nothing : 'true'}
             ${ref((element) => {
-              if (element) this.groupElements.set(group.startIndex, element as HTMLElement);
-              else this.groupElements.delete(group.startIndex);
+              if (element) this.groupElements.set(group.startIndex, (marker = element) as HTMLElement);
+              // Markers are reused by position: another one may have taken this index already.
+              else if (this.groupElements.get(group.startIndex) === marker) this.groupElements.delete(group.startIndex);
             })}
             data-group-index=${group.startIndex}
             style=${styleMap({
               transform: `translateY(${this.deps.physicalRowOffset(this.deps.groupTopAt(group.startIndex), anchor)}px)`,
             })}
-          >${this.groupLabel(group)}</div>`,
+          >${this.groupLabel(group)}</div>`;
+        },
       );
   }
 

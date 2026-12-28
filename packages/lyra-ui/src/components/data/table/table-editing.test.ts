@@ -689,24 +689,33 @@ describe("editTrigger: 'always'", () => {
     expect(after.value).to.equal('7');
   });
 
-  it('keeps re-asserting the source value in a double-click editor (unchanged property binding)', async () => {
-    const el = await alwaysTable([
-      {
-        key: 'name',
-        label: 'Name',
-        editTrigger: 'double-click',
-        editValue: (r) => r.name,
-        cell: (r) => r.name,
-      },
-    ]);
-    const cell = el.shadowRoot!.querySelector('[part="row"] [part="cell"]') as HTMLElement;
-    cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
-    await el.updateComplete;
-    const input = cell.querySelector('[part="cell-editor"]') as HTMLInputElement;
-    expect(input.value).to.equal('Alpha');
-    // A property binding, not an attribute one -- so no `value` content attribute is written.
-    expect(input.hasAttribute('value')).to.be.false;
-  });
+  for (const locale of ['en', 'ar-EG']) {
+    it(`keeps a draft in a double-click number editor while its row lives (${locale})`, async () => {
+      const el = await alwaysTable([{ key: 'score', label: 'Score', editTrigger: 'double-click', editType: 'number', cell: (r) => r.score }]);
+      el.locale = locale;
+      await el.updateComplete;
+      const cell = el.shadowRoot!.querySelector<HTMLElement>('[part="row"] [part="cell"]')!;
+      cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+      await el.updateComplete;
+      const editor = () => cell.querySelector<HTMLInputElement>('[part="cell-editor"]');
+      await waitUntil(() => editor()!.matches(':defined'));
+      const refresh = async (score: number) => {
+        el.rows = [{ ...rows[0]!, score }, rows[1]!];
+        await el.updateComplete;
+        return editor()!.value;
+      };
+      expect(await refresh(7), 'an untouched editor follows its row').to.equal('7');
+      const field = editor()!.shadowRoot?.querySelector('input') ?? editor()!;
+      await focusByKeyboard(field);
+      field.select();
+      await sendKeys({ type: '42' });
+      expect(await refresh(7), 'same value').to.equal('42');
+      expect(await refresh(8), 'new value').to.equal('42');
+      el.rows = [rows[1]!];
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="cell-editor"]') === null, 'a removed row closes it').to.equal(true);
+    });
+  }
 
   /** `"<encoded row key>/<column key>"` of the persistent editor that currently has focus, or
    *  `null` when focus is anywhere else. Deliberately a string, not the element itself: a failing
@@ -1494,4 +1503,19 @@ it('resyncs localized number editors and rejects a draft its validator names', a
   el.columns = el.columns.map((column) => ({ ...column, editInvalid: () => 'Bad score' }));
   await el.updateComplete;
   expect(el.checkEditorValidity()).to.equal(false);
+});
+
+it('keeps the text typed in a double-click editor when the table renders again', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table .columns=${editableColumns} .rows=${rows} .rowKey=${(r: Row) => r.id}></lr-table>`);
+  const cell = el.shadowRoot!.querySelector<HTMLElement>('[part="row"] [part="cell"]')!;
+  cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  const editor = cell.querySelector<HTMLInputElement>('[part="cell-editor"]')!;
+  editor.value = 'New name';
+  el.rows = rows.map((row) => ({ ...row }));
+  await el.updateComplete;
+  expect(cell.querySelector<HTMLInputElement>('[part="cell-editor"]')!.value).to.equal('New name');
+  const committed = oneEvent(el, 'lr-cell-edit');
+  editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  expect((await committed).detail.value).to.equal('New name');
 });

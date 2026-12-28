@@ -197,8 +197,8 @@ export function renderTableHost<T, K extends string | number>(
           renderedColumnWidth: (col) => deps.resize.renderedColumnWidth(col),
           renderEditSizer: (col) => deps.editing.renderSizer(col),
           renderResizeHandle: (col) => deps.resize.renderHandle(col),
-          renderEditor: (row, col, rowKey, alwaysOn, errorId, rowName) =>
-            deps.editing.renderEditor(row, col, rowKey, alwaysOn, errorId, rowName),
+          renderEditor: (row, col, rowKey, errorId, rowName) =>
+            deps.editing.renderEditor(row, col, rowKey, errorId, rowName),
           renderErrorRow,
           controlsReady: deps.controlsReady,
         });

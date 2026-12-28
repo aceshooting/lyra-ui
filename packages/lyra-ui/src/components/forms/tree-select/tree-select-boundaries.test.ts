@@ -335,3 +335,61 @@ it('disables the search field inside its popup with the control', async () => {
   await el.updateComplete;
   expect(search.disabled).to.equal(true);
 });
+
+describe('<lr-tree-select> active row while branches change', () => {
+  const REGIONS: readonly LyraTreeSelectNode[] = [{ id: 'eu', label: 'Europe', hasChildren: true }, { id: 'as', label: 'Asia' }];
+  const active = (el: LyraTreeSelect) => el.shadowRoot!.querySelector<HTMLElement>('[data-active]')?.dataset['nodeId'];
+  const row = (el: LyraTreeSelect, id: string) => el.shadowRoot!.querySelector<HTMLElement>(`[data-node-id="${id}"]`);
+  const toggle = (el: LyraTreeSelect, id: string) => row(el, id)!.querySelector<HTMLElement>('[part="toggle"]')!.click();
+
+  it('stays on its node when a branch above finishes loading, and focus follows it', async () => {
+    let finish!: (children: readonly LyraTreeSelectNode[]) => void;
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select .nodes=${REGIONS}
+      .loadChildren=${() => new Promise<readonly LyraTreeSelectNode[]>((resolve) => { finish = resolve; })}></lr-tree-select>`);
+    await el.show();
+    const press = async (key: string) => {
+      const target = el.shadowRoot!.activeElement!;
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+      await el.updateComplete;
+    };
+    row(el, 'eu')!.focus();
+    await press('ArrowRight');
+    await press('ArrowDown');
+    expect(active(el)).to.equal('as');
+    finish([{ id: 'fr', label: 'France' }]);
+    await waitUntil(() => row(el, 'fr') !== null);
+    expect(active(el)).to.equal('as');
+    expect((el.shadowRoot!.activeElement as HTMLElement).dataset['nodeId']).to.equal('as');
+    await press('Enter');
+    expect(el.value).to.equal('as');
+  });
+
+  it('moves to the branch that closes over the active row and closes an unloaded branch for new nodes', async () => {
+    let loads = 0;
+    const el = await fixture<LyraTreeSelect>(html`<lr-tree-select .nodes=${REGIONS} .loadChildren=${async () => {
+      loads += 1;
+      return [{ id: 'fr', label: 'France' }, { id: 'it', label: 'Italy' }];
+    }}></lr-tree-select>`);
+    await el.show();
+    toggle(el, 'eu');
+    await waitUntil(() => row(el, 'it') !== null);
+    const tree = el.shadowRoot!.querySelector('[part="tree"]')!;
+    for (const key of ['Home', 'ArrowDown', 'ArrowDown']) {
+      tree.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      await el.updateComplete;
+    }
+    expect(active(el)).to.equal('it');
+    toggle(el, 'eu');
+    await el.updateComplete;
+    expect(active(el)).to.equal('eu');
+    toggle(el, 'eu');
+    await el.updateComplete;
+    expect(row(el, 'eu')!.getAttribute('aria-expanded')).to.equal('true');
+    el.nodes = [...REGIONS];
+    await el.updateComplete;
+    expect(row(el, 'eu')!.getAttribute('aria-expanded')).to.equal('false');
+    toggle(el, 'eu');
+    await waitUntil(() => row(el, 'it') !== null);
+    expect(loads).to.equal(2);
+  });
+});

@@ -365,10 +365,18 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
   }
   set nodes(next: readonly LyraTreeSelectNode[]) {
     const previous = this._index.publicRoots;
-    this.lazyLoader.resetAll();
-    this._loadErrorNodeId = null;
-    this._index = normalizeTreeSelectNodes(next);
-    this._treeRevision += 1;
+    this.changeRows(() => {
+      this.lazyLoader.resetAll();
+      this._loadErrorNodeId = null;
+      this._index = normalizeTreeSelectNodes(next);
+      // Loaded children went with the old nodes: their branch closes, so that it can load again.
+      const expanded = [...this._expandedIds].filter((id) => {
+        const node = this._index.byId.get(id);
+        return !node?.hasChildren || node.children.length > 0;
+      });
+      if (expanded.length !== this._expandedIds.size) this._expandedIds = new Set(expanded);
+      this._treeRevision += 1;
+    });
     this.requestUpdate('nodes', previous);
   }
 
@@ -756,6 +764,8 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     const hadFocus = activeBefore !== null && composedContains(this, activeBefore);
     const wasInSearchClear = activeBefore?.getAttribute('part') === 'search-clear';
     super.update(changed);
+    // Rows are reused by position, so a focused one can now stand for another node.
+    if (changed.has('_activeIndex') && activeBefore?.matches('[part~="node"]')) this.focusActiveRowElement();
     if (hadFocus && !isLiveDisabled(this)) {
       const fallback = this._open && wasInSearchClear
         ? (this.searchInputElement ?? this.triggerElement)
@@ -1027,6 +1037,19 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     );
   }
 
+  /** Changes which rows are visible. The active mark stays on its node, or moves to the nearest
+   *  visible branch above a node that is gone. */
+  private changeRows(change: () => void): void {
+    const { rows } = this._open ? this.currentVisibleProjection() : NO_ROWS;
+    const { byId } = this._index;
+    let node = rows[Math.min(this._activeIndex, rows.length - 1)]?.node;
+    change();
+    if (!node) return;
+    const positions = new Map(this.currentVisibleProjection().rows.map((row, index) => [row.node.id, index]));
+    while (node && !positions.has(node.id)) node = node.parentId === null ? undefined : byId.get(node.parentId);
+    if (node) this._activeIndex = positions.get(node.id)!;
+  }
+
   private syncInitialActiveRow(): void {
     const { rows } = this.currentVisibleProjection();
     if (rows.length === 0) {
@@ -1107,7 +1130,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
 
     const next = new Set(this._expandedIds);
     next.add(node.id);
-    this._expandedIds = next;
+    this.changeRows(() => { this._expandedIds = next; });
     this.emit('lr-expand', Object.freeze({ id: node.id, node: node.snapshot }));
   }
 
@@ -1115,7 +1138,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     if (!this._expandedIds.has(node.id)) return;
     const next = new Set(this._expandedIds);
     next.delete(node.id);
-    this._expandedIds = next;
+    this.changeRows(() => { this._expandedIds = next; });
     this.emit('lr-collapse', Object.freeze({ id: node.id, node: node.snapshot }));
   }
 
@@ -1131,11 +1154,11 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
       },
       roots: () => this._index.publicRoots,
       onSuccess: index => {
-        this._index = index;
-        const nextExpanded = new Set(this._expandedIds);
-        nextExpanded.add(node.id);
-        this._expandedIds = nextExpanded;
-        this._treeRevision += 1;
+        this.changeRows(() => {
+          this._index = index;
+          this._expandedIds = new Set(this._expandedIds).add(node.id);
+          this._treeRevision += 1;
+        });
         const updatedNode = this._index.byId.get(node.id)!;
         this.emit('lr-expand', Object.freeze({ id: updatedNode.id, node: updatedNode.snapshot }));
       },

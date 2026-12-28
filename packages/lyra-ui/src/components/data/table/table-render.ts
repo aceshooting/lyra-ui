@@ -84,7 +84,7 @@ export interface TableRenderState<T> {
   readonly renderEditSizer: (col: TableColumn<T>) => unknown;
   readonly renderResizeHandle: (col: TableColumn<T>) => unknown;
   readonly renderEditor: (
-    row: T, col: TableColumn<T>, rowKey: string, alwaysOn: boolean, errorId: string, rowName?: string
+    row: T, col: TableColumn<T>, rowKey: string, errorId: string, rowName?: string
   ) => TemplateResult;
   readonly renderErrorRow: (colspan: number) => TemplateResult;
   readonly controlsReady: boolean;
@@ -264,7 +264,7 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
             // Bind flush because cellStyle may preserve whitespace.
             const label = meta.stackLabel ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
             const rawBody = editing
-              ? state.renderEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, multipleRows ? getRowName() : undefined)
+              ? state.renderEditor(row, col, token, `cell-error-${entryIndex}-${columnIndex}`, multipleRows ? getRowName() : undefined)
               : renderCellContent(col, row);
             const cellBody = editing || !hasBar ? rawBody : renderBarCell(rawBody, state.view.barShare(col, row, derived.barMaxima));
             // Wrapped in both layouts of a table that can stack, so a switch keeps the content and its focus.
