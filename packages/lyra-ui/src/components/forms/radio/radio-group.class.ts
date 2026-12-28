@@ -87,9 +87,10 @@ export type RadioGroupOrientation = LyraOrientation;
 // The two tags a group manages. `<lr-radio-button>` is a `LyraRadio` subclass, so every group
 // behaviour applies to it unchanged -- but discovery is by local name (an `instanceof` check would
 // force this module to import the subclass, and with it the button chrome, into every app that only
-// uses plain radios), so both names have to be listed. Computed rather than frozen at module scope
-// so the prefix stays the single source of truth.
-const RADIO_TAGS = (): string[] => [tag('radio'), tag('radio-button')];
+// uses plain radios), so both names have to be listed. Built once from the constant prefix, because
+// every ownership check of every radio reads them.
+const RADIO_TAGS: readonly string[] = [/* @__PURE__ */ tag('radio'), /* @__PURE__ */ tag('radio-button')];
+const RADIO_SELECTOR = /* @__PURE__ */ RADIO_TAGS.join(',');
 
 const RADIO_GROUP_ORIENTATION = literalSetConverter<RadioGroupOrientation>(
   ['horizontal', 'vertical'],
@@ -551,7 +552,7 @@ export class LyraRadioGroup extends FormAssociated(
   /** @internal Whether this group owns the radio through its default option slot and, when requested, can activate it. */
   ownsRadio(element: Element, requireAvailable = false): element is LyraRadio {
     return (
-      RADIO_TAGS().includes(element.localName) && this.radioGroupOwner(element) === this &&
+      RADIO_TAGS.includes(element.localName) && this.radioGroupOwner(element) === this &&
       (!requireAvailable || this.isRadioAvailable(element as LyraRadio))
     );
   }
@@ -564,7 +565,7 @@ export class LyraRadioGroup extends FormAssociated(
       querySelectorAll?: (selectors: string) => NodeListOf<Element>;
     }).querySelectorAll;
     if (typeof querySelectorAll !== 'function') return [];
-    return [...querySelectorAll.call(this, RADIO_TAGS().join(','))];
+    return [...querySelectorAll.call(this, RADIO_SELECTOR)];
   }
 
   private radios(): LyraRadio[] {

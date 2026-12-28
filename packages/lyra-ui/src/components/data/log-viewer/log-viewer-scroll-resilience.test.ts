@@ -127,37 +127,26 @@ describe('<lr-log-viewer> scroll resilience', () => {
   it('cancels a smooth jump-to-latest scroll on keyboard Home and PageUp without yanking back to the tail', async () => {
     const { el } = await mountViewer(wrappedEntries(2_500), { wrap: true, follow: true });
 
-    const viewport = await startSmoothMidFlight(el, 200, 'before Home');
-    await sendKeys({ press: 'Home' });
-    await waitForScrollIdle(viewport);
-    await settled(el);
-    const afterHome = viewport.scrollTop;
-    await twoFrames();
-    await twoFrames();
-
-    expect(el.follow, 'Home pauses follow').to.equal(false);
-    expect(tailDistance(el), 'Home is not yanked to tail').to.be.greaterThan(50_000);
-    expect(viewport.scrollTop, 'Home stays settled without drifting toward tail').to.be.closeTo(afterHome, 2);
-    expect(el.shadowRoot!.querySelector('[part="jump-to-latest"]') !== null, 'jump button returns after Home').to.equal(true);
-
-    await startSmoothMidFlight(el, 600, 'before PageUp');
-    // A busy page handles the key later, when the jump has come further.
     const entryNumber = (): number => numberOf(firstShown(el));
-    let entryAtKey = -1;
-    viewport.addEventListener('keydown', () => {
-      void el.updateComplete.then(() => { entryAtKey = entryNumber(); });
-    }, { once: true });
-    await sendKeys({ press: 'PageUp' });
-    await waitForScrollIdle(viewport);
-    await settled(el);
-    const afterPageUp = viewport.scrollTop;
-    await twoFrames();
-    await twoFrames();
+    for (const [key, minTop] of [['Home', 200], ['PageUp', 600]] as const) {
+      const viewport = await startSmoothMidFlight(el, minTop, `before ${key}`);
+      // A busy page handles the key later, when the jump has come further.
+      let entryAtKey = -1;
+      viewport.addEventListener('keydown', () => {
+        void el.updateComplete.then(() => { entryAtKey = entryNumber(); });
+      }, { once: true });
+      await sendKeys({ press: key });
+      await waitForScrollIdle(viewport);
+      await settled(el);
+      const rested = viewport.scrollTop;
+      await twoFrames();
+      await twoFrames();
 
-    expect(el.follow, 'PageUp pauses follow').to.equal(false);
-    expect(entryNumber(), 'PageUp shows older entries than at the key').to.be.lessThan(entryAtKey);
-    expect(viewport.scrollTop, 'PageUp stays settled without drifting toward tail').to.be.closeTo(afterPageUp, 2);
-    expect(el.shadowRoot!.querySelector('[part="jump-to-latest"]') !== null, 'jump button returns after PageUp').to.equal(true);
+      expect(el.follow, `${key} pauses follow`).to.equal(false);
+      expect(entryNumber(), `${key} shows older entries than at the key`).to.be.lessThan(entryAtKey);
+      expect(viewport.scrollTop, `${key} stays settled without drifting toward tail`).to.be.closeTo(rested, 2);
+      expect(el.shadowRoot!.querySelector('[part="jump-to-latest"]') !== null, `jump button returns after ${key}`).to.equal(true);
+    }
   });
 
   const readerInputs: Record<string, () => Event> = {
@@ -186,7 +175,7 @@ describe('<lr-log-viewer> scroll resilience', () => {
     new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init });
   const wheel = (deltaY: number, init: WheelEventInit = {}): WheelEvent =>
     new WheelEvent('wheel', { deltaY, bubbles: true, ...init });
-  it('pins a new entry at once after an input that scrolls nothing', async () => {
+  it('pins a new entry after an input that scrolls nothing', async () => {
     const { el } = await mountViewer(fixedEntries(500), { follow: true });
     const viewport = viewportOf(el);
     for (const input of [key('End'), key('ArrowDown'), key(' '), wheel(120)]) {
@@ -195,10 +184,159 @@ describe('<lr-log-viewer> scroll resilience', () => {
       viewport.scrollTop -= 10;
       await nextFrame();
       el.append(fixedEntries(1, 500));
-      await elementUpdated(el);
-      await elementUpdated(el);
-      expect(tailDistance(el)).to.be.lessThan(2);
+      await waitUntil(() => tailDistance(el) < 2, 'the new entry is shown');
     }
+  });
+
+  it('starts no jump that an input could end when there is no distance to go', async () => {
+    for (const count of [3, 500]) {
+      const { el } = await mountViewer(fixedEntries(count), { follow: true });
+      const viewport = viewportOf(el);
+      el.shadowRoot!.querySelector<HTMLElement>('[part~="follow-toggle"]')!.click();
+      await settled(el);
+      expect(el.follow).to.equal(false);
+      el.shadowRoot!.querySelector<HTMLElement>('[part="jump-to-latest"]')!.click();
+      viewport.dispatchEvent(readerInputs['a click']!());
+      await settled(el);
+      expect(el.follow, `${count} entries`).to.equal(true);
+    }
+  });
+
+  it('keeps an explicit return to the end made while an input ends the jump', async () => {
+    const { el } = await mountViewer(fixedEntries(2_500), { follow: true });
+    const viewport = await startSmoothMidFlight(el, 200, 'before the input');
+    viewport.dispatchEvent(readerInputs['Home']!());
+    el.scrollToLatest();
+    // The scroll event of the ended jump can come before the viewer has rendered.
+    viewport.dispatchEvent(new Event('scroll'));
+    await settled(el);
+    expect(el.follow).to.equal(true);
+    expect(tailDistance(el)).to.be.lessThan(2);
+  });
+
+  it('keeps its place when an input ends the jump of a hidden viewer', async () => {
+    const { wrapper, el } = await mountViewer(fixedEntries(2_500), { follow: true });
+    const viewport = await startSmoothMidFlight(el, 2_000, 'before hiding');
+    wrapper.style.display = 'none';
+    viewport.dispatchEvent(readerInputs['Home']!());
+    await el.updateComplete;
+    expect(rowOf(el, 'Entry 5') === undefined, 'the first rows are not mounted').to.equal(true);
+    wrapper.style.display = '';
+    await settled(el);
+    expect(viewport.scrollTop).to.be.greaterThan(1_000);
+    expect(el.follow).to.equal(false);
+  });
+
+  const streamInto = async (el: LyraLogViewer, from: number, during: () => Promise<void>): Promise<void> => {
+    let next = from;
+    const stream = setInterval(() => el.append(fixedEntries(1, next++)), 16);
+    try {
+      await during();
+    } finally {
+      clearInterval(stream);
+    }
+  };
+
+  for (const press of ['Home', 'PageUp']) {
+    it(`lets ${press} leave the end of a fast stream`, async () => {
+      const { el } = await mountViewer(fixedEntries(2_500), { follow: true });
+      const viewport = viewportOf(el);
+      viewport.focus({ preventScroll: true });
+      await streamInto(el, 2_500, async () => {
+        await sendKeys({ press });
+        await waitUntil(() => !el.follow, 'following ends', { timeout: 5_000 });
+        await waitForScrollIdle(viewport);
+      });
+      expect(numberOf(firstShown(el))).to.be.lessThan(press === 'Home' ? 1 : 2_490);
+    });
+  }
+
+  it('keeps following a fast stream through inputs that do not move the log', async () => {
+    const { el } = await mountViewer(fixedEntries(500), { follow: true });
+    const viewport = viewportOf(el);
+    let followed = 0;
+    await streamInto(el, 500, async () => {
+      for (let turn = 0; turn < 50; turn += 1) {
+        viewport.dispatchEvent(turn % 2 ? wheel(0) : key('Home'));
+        await nextFrame();
+        await nextFrame();
+        if (tailDistance(el) < 2) followed += 1;
+      }
+    });
+    expect(followed, 'inputs without end do not hold the end for good').to.be.greaterThan(0);
+    await waitUntil(() => tailDistance(el) < 2, 'the end is shown again');
+    expect(el.follow).to.equal(true);
+  });
+
+  const whileHeld: Record<string, (el: LyraLogViewer, wrapper: HTMLElement) => void | Promise<void>> = {
+    'taller entries are trimmed': () => {},
+    'a filter shortens the log': async (el) => {
+      el.query = 'line';
+      await elementUpdated(el);
+    },
+    'the viewer is hidden and shown': async (_el, wrapper) => {
+      wrapper.hidden = true;
+      await twoFrames();
+      wrapper.hidden = false;
+    },
+    'the viewer moves in the document': (el, wrapper) => wrapper.append(el),
+    'the viewport becomes smaller': (el) => {
+      viewportOf(el).style.blockSize = '180px';
+      viewportOf(el).scrollTop += 5;
+    },
+    'the reader scrolls up after the viewer was hidden': async (el, wrapper) => {
+      wrapper.hidden = true;
+      el.append(fixedEntries(1, 700));
+      await elementUpdated(el);
+      wrapper.hidden = false;
+      viewportOf(el).scrollTop -= 240;
+    },
+  };
+  for (const [name, change] of Object.entries(whileHeld)) {
+    const leaves = name.startsWith('the reader scrolls up');
+    it(`${leaves ? 'ends' : 'keeps'} following when, right after an input, ${name}`, async () => {
+      const { wrapper, el } = await mountViewer([...wrappedEntries(24).filter((_, index) => index % 3 === 0), ...fixedEntries(12, 600)], {
+        wrap: true,
+        follow: true,
+      });
+      // Every row is mounted, so the trimmed ones have their measured height.
+      el.maxEntries = 20;
+      await settled(el);
+      const viewport = viewportOf(el);
+      viewport.dispatchEvent(key('End'));
+      for (let from = 612; from < 620; from += 1) {
+        el.append(fixedEntries(1, from));
+        if (from === 614) await change(el, wrapper);
+        await nextFrame();
+      }
+      expect(el.follow).to.equal(!leaves);
+      if (leaves) return;
+      await waitUntil(() => tailDistance(el) < 2 && isShown(el, 'Entry 619'), 'the newest entry is shown');
+      expect(el.follow).to.equal(true);
+    });
+  }
+
+  it('waits with the end after an input, and not after an explicit return to it', async () => {
+    const { el } = await mountViewer(fixedEntries(500), { follow: true });
+    const viewport = viewportOf(el);
+    viewport.dispatchEvent(key('End'));
+    el.append(fixedEntries(5, 500));
+    await elementUpdated(el);
+    expect(tailDistance(el)).to.be.greaterThan(100);
+    // Towards the newer entries, and up again by less than what ends the following.
+    viewport.scrollTop += 5;
+    await nextFrame();
+    viewport.scrollTop -= 15;
+    await nextFrame();
+    expect(el.follow).to.equal(true);
+    await waitUntil(() => tailDistance(el) < 2, 'the end is shown again');
+
+    viewport.dispatchEvent(key('End'));
+    el.append(fixedEntries(5, 505));
+    await elementUpdated(el);
+    el.scrollToLatest();
+    await elementUpdated(el);
+    expect(tailDistance(el)).to.be.lessThan(2);
   });
 
   it('leaves the jump and the following alone for shortcuts of the browser', async () => {

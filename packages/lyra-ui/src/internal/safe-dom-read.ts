@@ -84,6 +84,9 @@ export const resetForm = /* @__PURE__ */ method<[], void>(formProto, 'reset');
 export const safeNodeType = (value: unknown): number | undefined => {
   if (typeof value !== 'object' || value === null) return undefined;
   try {
+    // Callers often ask about a list of nodes, for which the native read throws. Only this test
+    // spares it: reading `value.nodeType` would run getters and can take a real node for none.
+    if (Array.isArray(value)) return undefined;
     return nodeTypeOf(value as Node);
   } catch {
     return undefined;
