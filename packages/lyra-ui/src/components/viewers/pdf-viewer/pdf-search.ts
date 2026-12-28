@@ -145,6 +145,7 @@ export class PdfSearch {
     // All pages share half of the time, because the text of a page may never arrive. The other half is
     // for looking again, also at a page that became ready while the scan waited for another one.
     const scanUntil = Date.now() + this.pages.jumpTimeout() / 2;
+    const late: number[] = [];
     for (const pageNumber of order) {
       if (
         inspectedPages++ >= MAX_SEARCH_PAGES
@@ -180,6 +181,7 @@ export class PdfSearch {
         if (!current()) return false;
         pageIndex = this.text.mountedIndex(pageNumber) ?? pageIndex;
         found = pageIndex.index.resolve(anchor, workBudget) !== null;
+        if (!found && this.pages.textPending(pageNumber)) late.push(pageNumber);
       }
       if (found) {
         matchedPage = pageNumber;
@@ -187,6 +189,9 @@ export class PdfSearch {
       }
       if (pageIndex.scope.truncated) break;
     }
+    // A page left behind without its text can have it by now. It is nearer than any match found after it.
+    matchedPage = late.find((page) => !this.pages.textPending(page)
+      && this.text.mountedIndex(page)?.index.resolve(anchor, workBudget)) ?? matchedPage;
     if (matchedPage == null || !request.claim()) return false;
 
     const target = matchedPage;

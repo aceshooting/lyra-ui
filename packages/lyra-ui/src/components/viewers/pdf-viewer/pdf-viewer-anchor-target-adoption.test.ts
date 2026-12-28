@@ -301,6 +301,24 @@ describe("anchor-target adoption", () => {
     expect(el.page).to.equal(2);
   });
 
+  for (const [name, last] of [['the only match', 'Unrelated text.'], ['a match nearer than the one found', 'Repeated citation.']] as const) {
+    it(`looks again at a page left without its text, which is ${name}, when a slow page ends the search`, async () => {
+      const texts = Array.from({ length: 30 }, (_, index) => index === 1 ? 'Repeated citation.' : index === 29 ? last : 'Unrelated text.');
+      const { el, gate } = await heldSecondPage(texts, 'text', { anchorTimeoutMs: 1000 }, true);
+      Object.assign(el, { getPageText: async (page: number) => {
+        // wait-reason: reading the last page goes on past the time that the jump has
+        if (page === 30) await aTimeout(750);
+        return texts[page - 1]!;
+      } });
+      const jump = el.scrollToAnchor({ ...repeated, page: 1 });
+      // wait-reason: the text arrives after the shared wait, while the last page is being read
+      await aTimeout(650);
+      gate.resolve();
+      expect(await jump).to.equal(true);
+      expect(el.page).to.equal(2);
+    });
+  }
+
   it('stays where it is when the anchor is cleared while the text of its page is on its way', async () => {
     const { el, gate } = await heldSecondPage(['Unrelated text.', 'Repeated citation.'], 'text');
     el.anchor = repeated;
