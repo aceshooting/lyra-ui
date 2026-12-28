@@ -8,7 +8,7 @@ const SUPPORT = '@lit-labs/ssr-client/lit-element-hydrate-support.js';
 // All that this entry does is import the support, so the plugin resolves it to the support itself.
 const ENTRY = '@aceshooting/lyra-ui/hydration.js';
 const SUPPORT_PACKAGE = /^.*[\\/]@lit-labs[\\/]ssr-client[\\/]/;
-const LIT_ELEMENT = /[\\/]node_modules[\\/]lit-element[\\/](?:development[\\/])?lit-element\.js(?:\?.*)?$/;
+const LIT_ELEMENT = /[\\/]node_modules[\\/]lit-element[\\/](?:development[\\/])?lit-element\.js(?:\?|$)/;
 const PREFIX = '\0lyra-hydration/';
 
 /**
