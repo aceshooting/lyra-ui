@@ -248,7 +248,8 @@ none behave as before and stored views keep validating.
 - `accessibleName: { required: true, properties: ['label'], fromAncestor: ['panel'] }` accepts a
   node without its own name when its nearest `panel` ancestor is named, and `lr-gen-view` assigns that
   name to the node's first name property. Outside a named listed ancestor the usual `a11y.name` error
-  stands, and static export still needs the node's own name.
+  stands. Static export writes the inherited name into the node, so its mapping has to list that
+  property and the policy has to allow it; a name the policy withholds from the ancestor is not passed on.
 
 ## Live dashboard roles (opt-in overlay)
 

@@ -45,6 +45,13 @@ function clearReview() {
   pendingChange = undefined;
   changeReview.hidden = true;
 }
+/** History and conflicts belong to one dashboard and one reader. */
+function clearRecordPanels() {
+  element('history-panel').hidden = true;
+  element('revisions').replaceChildren();
+  element('conflict').hidden = true;
+  element('differences').textContent = '';
+}
 function readableDiff(before, after) {
   const differences = diffDashboardDefinitions(before, after);
   return differences.length ? differences.map(change => `${change.path}\nBefore: ${JSON.stringify(change.before)}\nAfter: ${JSON.stringify(change.after)}`).join('\n\n') : 'No content differences.';
@@ -86,6 +93,7 @@ function route() {
 }
 function show(record) {
   clearReview();
+  if (record.metadata.id !== id) clearRecordPanels();
   current = record;
   id = record.metadata.id;
   workspace.dataset.documentId = id;
@@ -129,7 +137,7 @@ async function run(work) {
       element('differences').textContent = error.differences.map(change => `${change.path}\nCurrent: ${JSON.stringify(change.before)}\nYour proposal: ${JSON.stringify(change.after)}`).join('\n\n');
       status('Conflict: your proposal has been preserved. Review both changes.', 'conflict');
     } else {
-      if (error?.error === 'denied') { replaceView(undefined); current = undefined; }
+      if (error?.error === 'denied') { replaceView(undefined); clearRecordPanels(); current = undefined; }
       status(error?.error === 'denied' ? 'Access denied by the host.' : 'The requested operation is unavailable.', error?.error ?? 'error');
     }
   } finally {
@@ -195,6 +203,7 @@ on('review', async () => {
   status('Latest draft loaded. Your proposal is retained; save only after reviewing both.');
 });
 on('history', async () => {
+  const documentId = id;
   const revisions = await request('history');
   element('revisions').replaceChildren();
   for (const revision of revisions) {
@@ -205,6 +214,7 @@ on('history', async () => {
     restore.textContent = `Restore revision ${revision.revision}`;
     restore.dataset.revision = String(revision.revision);
     restore.addEventListener('click', () => { void run(async () => {
+      if (current?.metadata.id !== documentId) return status('Another dashboard is open. Load its own history.', 'missing');
       show(await request('undo', { expectedRevision: current.metadata.revision, targetRevision: revision.revision }));
       mode.value = 'draft'; route(); status('Historical revision restored as a new draft.');
     }); });

@@ -387,6 +387,34 @@ describe('controlled generated dashboard composition', () => {
     } finally { dashboard.dispose(); }
   });
 
+  it('opens a detail from the current records when a refresh ends during the authorization', async () => {
+    let data: readonly DashboardExampleRow[] = records;
+    const registry = new HostQueryRegistry();
+    registry.register('records', { maxBytes: 5000, maxRows: 100, authorize: () => true, execute: async () => ({ data: data.map(row => ({ ...row })) }) });
+    let gate: ReturnType<typeof deferred<boolean>> | undefined;
+    const dashboard = await mounted({ registry, authorizeDrilldown: () => gate?.promise ?? true });
+    const during = async (next: readonly DashboardExampleRow[]): Promise<boolean> => {
+      gate = deferred<boolean>();
+      const opening = dashboard.drilldown('North');
+      await nextFrame();
+      data = next; await dashboard.refresh();
+      gate.resolve(true); gate = undefined;
+      return opening;
+    };
+    try {
+      await dashboard.refresh(); await loaded(dashboard);
+      expect(await during([{ c0: 'North', c1: 20 }, { c0: 'South', c1: 34 }])).to.equal(true);
+      expect(dashboard.detail.textContent).to.include('Value: 20');
+      data = [{ c0: 'North', c1: 21 }, { c0: 'South', c1: 34 }]; await dashboard.refresh();
+      expect(dashboard.detail.textContent).to.include('Value: 21');
+      expect(await dashboard.back()).to.equal(true);
+      expect(await during([{ c0: 'South', c1: 34 }])).to.equal(false);
+      expect(dashboard.detail.hidden).to.equal(true);
+      expect(dashboard.navigation.breadcrumbs.map(item => item.destination)).to.deep.equal(['overview']);
+      expect(await dashboard.drilldown('South')).to.equal(true);
+    } finally { dashboard.dispose(); }
+  });
+
   it('skips no-op layout saves, ignores setKeys after disposal and reports only changed table selections', async () => {
     const saved: unknown[] = [];
     const dashboard = await mounted({ persist: async next => { saved.push(next); return true; } });

@@ -752,7 +752,7 @@ function scopedCatalog(catalog: LyraGenCatalog, node: LyraGenNode, extra: readon
 /**
  * Prompt for a revision of an existing view: the model returns one `LyraGenPatch` for
  * `applyViewPatch()`. With `nodeId`, only that node's subtree and the catalog roles it uses are sent
- * and the patch is asked to stay inside it; the runtime still validates every operation.
+ * and the patch is asked to stay inside it; pass the same `nodeId` to `applyViewPatch()` to enforce that.
  */
 export function buildRefinementPrompt(catalog: LyraGenCatalog, view: LyraGenView, instruction: string, options: LyraGenRefinementPromptOptions = {}): string {
   if (typeof instruction !== 'string' || !instruction.trim()) throw new RangeError('A refinement needs a non-empty instruction.');

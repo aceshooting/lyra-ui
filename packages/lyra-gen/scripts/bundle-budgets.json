@@ -39,7 +39,7 @@
     "runtime": {
       "measured": {
         "eagerJsBytes": 74044,
-        "eagerJsGzipBytes": 24340,
+        "eagerJsGzipBytes": 24948,
         "lazyJsBytes": 0,
         "lazyJsGzipBytes": 0,
         "eagerCssBytes": 0,
@@ -50,7 +50,7 @@
       },
       "ceilings": {
         "eagerJsBytes": 75524,
-        "eagerJsGzipBytes": 24826,
+        "eagerJsGzipBytes": 24960,
         "lazyJsBytes": 0,
         "lazyJsGzipBytes": 0,
         "eagerCssBytes": 0,

@@ -109,6 +109,11 @@ export function mountLiveDashboard(root: HTMLElement, options: DashboardExampleO
     <output data-page>${options.labels.page({ requestedOffset: offset, shownOffset, limit: pageSize, stale: live.snapshot.stale })}</output>`, toolbar);
   root.append(breadcrumbs, overview, detail);
   overview.append(toolbar, status, layoutStatus, provenance, selected, queued, grid, valueSources);
+  /** The record's text and its sources always come from the same result. */
+  const paintDetail = () => {
+    const row = rows.find(record => record.c0 === detailRowId);
+    if (row) { detailTitle.textContent = options.labels.detail(row); detailValue.textContent = `${options.labels.value}: ${row.c1}`; }
+  };
   const paintSources = () => {
     const sources = options.sources;
     if (!sources) return;
@@ -170,7 +175,7 @@ export function mountLiveDashboard(root: HTMLElement, options: DashboardExampleO
     if (!checked.ok) { status.textContent = options.labels.status({ ...snapshot, status: 'error', stale: true, error: 'invalid-result' }); return; }
     const next = checked.value as unknown as readonly DashboardExampleRow[];
     if (new Set(next.map(row => row.c0)).size !== next.length) { status.textContent = options.labels.status({ ...snapshot, status: 'error', stale: true, error: 'invalid-result' }); return; }
-    rows = next; shownResult = snapshot.result; shownOffset = pageOffset; revision++; paintSources();
+    rows = next; shownResult = snapshot.result; shownOffset = pageOffset; revision++; paintDetail(); paintBreadcrumbs(); paintSources();
     binding.updatePanel('table', document('table')); binding.updatePanel('chart', document('chart'));
     await Promise.all([binding.panel('table')!.updateComplete, binding.panel('chart')!.updateComplete]);
     if (!disposed) controls();
@@ -190,10 +195,12 @@ export function mountLiveDashboard(root: HTMLElement, options: DashboardExampleO
     const parent = parentFrame();
     let allowed = false;
     try { allowed = await navigation.enter({ destination: `detail:${encodeURIComponent(id)}`, label: options.labels.detail(row), state: {}, scroll: { inline: 0, block: 0 } }, parent); } catch { allowed = false; }
-    if (!allowed || disposed || !rows.some(record => record.c0 === id)) { if (!disposed) layoutStatus.textContent = options.labels.navigationDenied; return false; }
+    // A refresh during the authorization may have replaced or removed the record.
+    const current = rows.find(record => record.c0 === id);
+    if (allowed && !disposed && !current) { await navigation.back(); allowed = false; }
+    if (!allowed || disposed || !current) { if (!disposed) layoutStatus.textContent = options.labels.navigationDenied; return false; }
     requestGeneration++; if (live.snapshot.status === 'loading') live.cancel(); returnFocus = focus; returnPanel = panelId;
-    detailRowId = row.c0; paintSources();
-    detailTitle.textContent = options.labels.detail(row); detailValue.textContent = `${options.labels.value}: ${row.c1}`;
+    detailRowId = id; paintDetail(); paintSources();
     overview.hidden = true; overview.inert = true; detail.hidden = false; paintBreadcrumbs(); detailTitle.focus({ preventScroll: true });
     return true;
   }

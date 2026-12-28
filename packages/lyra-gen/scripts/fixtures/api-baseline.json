@@ -269,6 +269,7 @@
         "LyraGenPartialView": "partial-view.d.ts#LyraGenPartialView",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
+        "LyraGenPatchOptions": "runtime.d.ts#LyraGenPatchOptions",
         "LyraGenPreloadFailure": "preload.d.ts#LyraGenPreloadFailure",
         "LyraGenPreloadResult": "preload.d.ts#LyraGenPreloadResult",
         "LyraGenProgressiveOptions": "partial-view.d.ts#LyraGenProgressiveOptions",
@@ -1247,6 +1248,7 @@
         "LyraGenPartialView": "partial-view.d.ts#LyraGenPartialView",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
+        "LyraGenPatchOptions": "runtime.d.ts#LyraGenPatchOptions",
         "LyraGenPreloadFailure": "preload.d.ts#LyraGenPreloadFailure",
         "LyraGenPreloadResult": "preload.d.ts#LyraGenPreloadResult",
         "LyraGenProgressiveOptions": "partial-view.d.ts#LyraGenProgressiveOptions",
@@ -1760,6 +1762,7 @@
         "findNode": "runtime.d.ts#findNode",
         "LyraGenPatch": "runtime.d.ts#LyraGenPatch",
         "LyraGenPatchOperation": "runtime.d.ts#LyraGenPatchOperation",
+        "LyraGenPatchOptions": "runtime.d.ts#LyraGenPatchOptions",
         "LyraGenSnapshot": "runtime.d.ts#LyraGenSnapshot",
         "LyraGenStateOwner": "runtime.d.ts#LyraGenStateOwner",
         "LyraGenSurfaceState": "runtime.d.ts#LyraGenSurfaceState",
@@ -4038,7 +4041,7 @@
       "profile": "supported"
     },
     "runtime.d.ts#applyViewPatch": {
-      "hash": "480cc5fca4d1bbbc221abde79ef489c4ee8ed5198e85448a5204c1035c17acc5",
+      "hash": "95d4a461f33263de4f8724f5b33be48bfd69b1622741083162b539800e7ba425",
       "profile": "supported"
     },
     "runtime.d.ts#createAction": {
@@ -4071,6 +4074,10 @@
     },
     "runtime.d.ts#LyraGenPatchOperation": {
       "hash": "1ed36229cc60d9b2741c00a683c057f7912e4e977321a2fc23b90c3b8ef77716",
+      "profile": "supported"
+    },
+    "runtime.d.ts#LyraGenPatchOptions": {
+      "hash": "a52c3ebd99e492aaed2ee29435719abf24785aac4a827b6988858e0fa11329d1",
       "profile": "supported"
     },
     "runtime.d.ts#LyraGenSnapshot": {

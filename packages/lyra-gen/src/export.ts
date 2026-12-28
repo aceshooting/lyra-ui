@@ -184,6 +184,9 @@ export function createCatalogExportPolicy(catalog: LyraGenCatalog, options: Cata
   };
 }
 
+/** Earlier names of properties a role always sets; a mapping written with one keeps its meaning. */
+const earlierNames: Readonly<Record<string, Readonly<Record<string, string>>>> = { 'lr-entity-card': { withoutFocus: 'withoutFocusButton' } };
+
 /** Produces a static runnable Lit module or standalone HTML document from individually approved public literals. */
 export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, policy: DashboardExportPolicy): LyraGenResult<DashboardTemplateExport> {
   const validated = validateView(view, catalog);
@@ -278,11 +281,14 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
     for (const [name, value] of Object.entries(shownProps)) {
       // The component always has these, so an export without them would not show the same thing.
       const added = !Object.hasOwn(effectiveProps, name);
-      if (added && !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'The component always sets this property, so the public mapping has to list it.');
+      const earlier = added && !approved.properties.includes(name) ? own(own(earlierNames, component.tag) ?? {}, name) : undefined;
+      // The policy is asked under the name its mapping lists.
+      const listed = earlier !== undefined && approved.properties.includes(earlier) ? earlier : name;
+      if (added && !approved.properties.includes(listed)) return error(`${path}/props/${name}`, 'The component always sets this property, so the public mapping has to list it.');
       const declared = Object.hasOwn(component.properties, name) || (added && component.hostProperties?.includes(name));
       const member = elementProperty(component, name);
-      if (![name, member].every(key => /^[a-zA-Z][a-zA-Z0-9]*$/.test(key) && !isForbiddenKey(key)) || !declared || !approved.properties.includes(name)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
-      if (referenceOrSecret(value) || !policy.allowProperty(node, name, value)) {
+      if (![name, member].every(key => /^[a-zA-Z][a-zA-Z0-9]*$/.test(key) && !isForbiddenKey(key)) || !declared || !approved.properties.includes(listed)) return error(`${path}/props/${name}`, 'Property is not a documented exportable member.');
+      if (referenceOrSecret(value) || !policy.allowProperty(node, listed, value)) {
         if (added) return error(`${path}/props/${name}`, 'The component always sets this property, so the export policy has to allow it.');
         diagnostics.push({ code: 'export.redacted', path: `${path}/props/${name}`, message: 'Property omitted by export policy.', severity: 'warning' });
         continue;

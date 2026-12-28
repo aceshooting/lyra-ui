@@ -13,6 +13,11 @@
 - **Breaking:** the A2UI v1.0 `toView()` fails while a binding in an action context has no value. Migration: send the data before you show the view.
 - Exports keep properties that count tokens, such as `maxTokens`. Names that hold a token, such as `githubToken`, are still left out.
 - **Breaking:** the dashboard store refuses a storage page of more than 10,000 records. Migration: return smaller pages with a `cursor`.
+- **Breaking:** the dashboard store refuses a storage page that is a class instance or has getters, and a `records` array with holes. Migration: `return { records: [...page.records], cursor: page.cursor }`.
+- `applyViewPatch()` takes an optional `nodeId` and then refuses, with `patch.scope`, a patch that changes anything outside that node. The refinement guide said this happened already; it needs the option.
+- `exportLyraTemplate()` still accepts a mapping that lists `withoutFocusButton` for `entity-card`; the property is now `withoutFocus`.
+- `lyra-gen init` writes nothing when one of its file names is taken by a broken link. It left some of its files behind.
+- The dashboard example shows a detail from the current records when a refresh ends first, and returns to the overview when the record is gone. The saved dashboard example clears the revision history when another dashboard opens.
 - The `gauge` and `sparkline` roles set the current names of the element properties, so they no longer cause deprecation warnings. Views keep `showThresholds` and `appearance`.
 - `exportLyraTemplate()` refuses a URL with a backslash, a tab or a line break, which could lead to another host.
 - `createModelContext()` fails for a context over the snapshot limits instead of returning no value.

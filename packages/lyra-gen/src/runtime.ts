@@ -99,8 +99,17 @@ const OPERATION_MEMBERS: Readonly<Record<string, readonly string[]>> = {
 /** A node an insert or move places under a parent, in operation order. */
 type Placement = Extract<LyraGenPatchOperation, { readonly op: 'insert' | 'move' }>;
 
+/** Options of `applyViewPatch()`. */
+export interface LyraGenPatchOptions extends LyraGenValidationOptions {
+  /**
+   * Refuse (`patch.scope`) a patch that changes anything but this node and its descendants. Pass the
+   * `nodeId` the host gave to `buildRefinementPrompt()`, never one taken from the model's answer.
+   */
+  readonly nodeId?: string;
+}
+
 /** Apply a single atomic revision. Untouched branches retain their object identities. */
-export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: LyraGenCatalog, options: LyraGenValidationOptions = {}): LyraGenValidationResult {
+export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: LyraGenCatalog, options: LyraGenPatchOptions = {}): LyraGenValidationResult {
   const current = validateCanonicalView(view, catalog, options);
   if (!current.ok) return current;
   // Only already-admitted immutable input can be shared with the next revision.
@@ -118,6 +127,13 @@ export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: 
     if (!index.has(node.id)) index.set(node.id, { node, parent });
     if (node.children) for (const child of node.children) pending.push([child, node]);
   }
+  const scope = options.nodeId;
+  const outsideScope = (id: unknown): boolean => {
+    if (scope === undefined || typeof id !== 'string' || !index.has(id)) return false;
+    for (let current: string | undefined = id; current !== undefined; current = index.get(current)?.parent?.id) if (current === scope) return false;
+    return true;
+  };
+  if (scope !== undefined && !index.has(scope)) return failure('patch.scope', 'The scope node is not in the view.');
   const targets = new Map<string, LyraGenTargetOperation>();
   const placements = new Map<string, Placement[]>();
   const insertedIds = new Set<string>();
@@ -127,6 +143,7 @@ export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: 
   for (const operation of safe.operations) {
     const members = object(operation) && typeof operation['op'] === 'string' && Object.hasOwn(OPERATION_MEMBERS, operation['op']) ? OPERATION_MEMBERS[operation['op']]! : undefined;
     if (!object(operation) || !members || Object.keys(operation).some(key => !members.includes(key))) return failure('patch.invalid', 'Invalid scoped operation.');
+    if (outsideScope(operation['nodeId']) || outsideScope(operation['parentId'])) return failure('patch.scope', 'The patch may change only the scope node and its descendants.');
     if (operation['op'] === 'insert' || operation['op'] === 'move') {
       const { parentId, before, after } = operation;
       if (typeof parentId !== 'string' || (before !== undefined && typeof before !== 'string') || (after !== undefined && typeof after !== 'string') || (before !== undefined && after !== undefined)) return failure('patch.invalid', 'Expected parentId, node (insert) or nodeId (move), and at most one sibling anchor.');
@@ -214,7 +231,10 @@ export function applyViewPatch(view: LyraGenView, patch: LyraGenPatch, catalog: 
   if (conflict) return failure('identity.conflict', 'Patch targets cannot overlap their ancestors.');
   const next: LyraGenView = Object.freeze({ ...view, root, revision: view.revision + 1 });
   // Markers already present in the base view stay; the patch itself can never add one (checked above).
-  return validatePatchedView(next, view, catalog, options);
+  const result = validatePatchedView(next, view, catalog, options);
+  // Isolation can replace a parent, for example when it loses a required child; that is a change outside the scope too.
+  if (result.isolated?.some(({ nodeId }) => outsideScope(nodeId) && index.get(nodeId)!.node.type !== LYRA_GEN_ISOLATED_TYPE)) return failure('patch.scope', 'The patch would isolate a node outside its scope.');
+  return result;
 }
 
 /** Node ids a revision added, changed or removed, each in document order. */

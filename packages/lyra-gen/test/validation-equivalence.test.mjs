@@ -138,6 +138,17 @@ if (process.env.LYRA_GEN_EQUIVALENCE_WRITE === '1') {
   writeFileSync(fixtureUrl, `${JSON.stringify(cases, null, 0).replace(/\],"/gu, '],\n"')}\n`);
   console.log(`wrote ${Object.keys(cases).length} cases`);
 } else {
+  test('the synthetic views have the stated size and take every panel role in turn', () => {
+    for (const size of [300, 500, 2000]) {
+      const nodes = [...walk(syntheticRoot(size))];
+      const count = type => nodes.filter(node => node.type === type).length;
+      assert.equal(nodes.length, size);
+      const counts = ['stat', 'gauge', 'chart', 'table', 'text'].map(count);
+      assert.ok(Math.min(...counts) > 0 && Math.max(...counts) - Math.min(...counts) <= 1, `${size}: ${counts}`);
+      assert.equal(nodes.find(node => node.id === 'x4')?.type, 'text', 'The replace workload targets a text node.');
+    }
+  });
+
   test('validation, patch and streaming results match the recorded fixture', () => {
     const expected = JSON.parse(readFileSync(fixtureUrl, 'utf8'));
     const actual = collect();

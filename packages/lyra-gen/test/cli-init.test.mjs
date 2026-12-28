@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,18 @@ test('init scaffolds a static starter whose canned view validates against its ow
     assert.equal(validateSchema(live.trend.datasets, catalog.components['series-chart'].properties.datasets).ok, true);
     const answer = await createMockQueryProvider(catalog, { seed: 1 })({ name: 'capacity', params: {} });
     assert.equal(validateSchema(answer, queries.capacity.result).ok, true);
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
+test('init writes nothing when a dangling link takes one of its names', { skip: process.platform === 'win32' }, async () => {
+  await mkdir(scratchRoot, { recursive: true });
+  const base = await mkdtemp(join(scratchRoot, 'init-'));
+  try {
+    await symlink('absent', join(base, 'queries.json'));
+    const result = run('init', base);
+    assert.notEqual(result.status, 0);
+    assert.equal(JSON.parse(result.stdout).diagnostics[0].code, 'init.exists');
+    assert.deepEqual(await readdir(base), ['queries.json']);
   } finally { await rm(base, { recursive: true, force: true }); }
 });
 

@@ -159,6 +159,27 @@ test('a role that always sets extra properties exports them, or says what the ho
   }
 });
 
+test('an entity-card mapping written with the earlier property name still exports', async () => {
+  const { dashboardCatalog } = await import('./catalog.js');
+  const overlay = dashboardCatalog();
+  const document: LyraGenView = { version: '1', catalog: { id: overlay.id, version: overlay.version }, surfaceId: 'card', revision: 0, root: overlay.components['entity-card']!.examples![0]! };
+  const run = (listed: readonly string[], denied?: string) => {
+    const asked: string[] = [];
+    const result = exportLyraTemplate(document, overlay, {
+      components: { 'entity-card': { tag: 'lr-entity-card', import: '@aceshooting/lyra-ui/components/lr-entity-card.js', properties: ['entity', 'communityLabel', 'headingLevel', ...listed] } },
+      allowText: () => true, allowProperty: (_node, name) => { asked.push(name); return name !== denied; },
+    });
+    return { result, asked };
+  };
+  for (const [listed, name] of [[['withoutFocusButton'], 'withoutFocusButton'], [['withoutFocus'], 'withoutFocus'], [['withoutFocus', 'withoutFocusButton'], 'withoutFocus']] as const) {
+    const { result, asked } = run(listed);
+    assert.ok(result.ok && result.value.code.includes('.withoutFocus=${true}'), JSON.stringify(result.diagnostics));
+    assert.deepEqual(asked.filter(item => item.startsWith('withoutFocus')), [name]);
+    assert.equal(run(listed, name).result.ok, false);
+  }
+  assert.equal(run([]).result.ok, false);
+});
+
 test('createCatalogExportPolicy exports full dashboard boards, panel spans, runnable Lit elements and all seven planning roles', async () => {
   const { dashboardCatalog } = await import('./catalog.js');
   const overlay = dashboardCatalog();

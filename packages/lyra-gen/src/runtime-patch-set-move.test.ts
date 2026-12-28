@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyViewPatch, diffViews, validateView, type LyraGenPatch } from './runtime.js';
+import { applyViewPatch, diffViews, validateView, type LyraGenPatch, type LyraGenPatchOptions } from './runtime.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import type { LyraGenCatalog, LyraGenNode, LyraGenView } from './types.js';
 
@@ -119,4 +119,39 @@ test('move refuses the root, cycles, unknown nodes, stale anchors and overlaps',
   assert.deepEqual(refused([{ op: 'move', nodeId: 'b', parentId: 'g' }, { op: 'insert', parentId: 'root', node: card('n'), after: 'b' }]), ['identity.conflict']);
   assert.deepEqual(refused([{ op: 'move', nodeId: 'a', parentId: 'root', after: 'b' }, { op: 'move', nodeId: 'b', parentId: 'g' }]), ['identity.conflict']);
   assert.deepEqual(refused([{ op: 'move', nodeId: 'a', parentId: 'root', after: 'b' }, { op: 'remove', nodeId: 'b' }]), ['identity.conflict']);
+});
+
+test('a trusted nodeId refuses every change outside that node and its descendants', () => {
+  const current = base();
+  const text = (id: string): LyraGenNode => ({ id, type: 'text', text: 'x' });
+  const run = (nodeId: string, operations: readonly unknown[], options: LyraGenPatchOptions = {}) => applyViewPatch(current, patch(operations), catalog, { nodeId, ...options });
+  const inside: readonly (readonly [string, readonly unknown[]])[] = [
+    ['a', [{ op: 'set', nodeId: 'a', prop: 'title', value: 'New' }, { op: 'remove', nodeId: 'a1' }, { op: 'insert', parentId: 'a', node: text('a2') }]],
+    ['a', [{ op: 'replace', nodeId: 'a', node: card('a') }]],
+    ['a', [{ op: 'remove', nodeId: 'a' }]],
+    ['g', [{ op: 'insert', parentId: 'c', node: text('c1') }]],
+    ['root', [{ op: 'move', nodeId: 'b', parentId: 'g' }]],
+  ];
+  for (const [nodeId, operations] of inside) assert.equal(run(nodeId, operations).ok, true, JSON.stringify(operations));
+  const outside: readonly (readonly [string, unknown])[] = [
+    ['a', { op: 'remove', nodeId: 'b' }],
+    ['a', { op: 'set', nodeId: 'root', prop: 'title', value: 'New' }],
+    ['a', { op: 'replace', nodeId: 'c', node: card('c') }],
+    ['a', { op: 'insert', parentId: 'root', node: card('d') }],
+    ['g', { op: 'move', nodeId: 'c', parentId: 'root' }],
+    ['g', { op: 'move', nodeId: 'b', parentId: 'g' }],
+    ['absent', { op: 'remove', nodeId: 'b' }],
+  ];
+  for (const [nodeId, operation] of outside) assert.deepEqual(codes(run(nodeId, [operation])), ['patch.scope'], JSON.stringify(operation));
+  assert.equal(applyViewPatch(current, patch([{ op: 'remove', nodeId: 'b' }]), catalog).ok, true, 'Without a nodeId the whole view is open.');
+});
+
+test('a trusted nodeId keeps isolation inside the scope', () => {
+  const strict: LyraGenCatalog = { ...catalog, components: { ...catalog.components, group: { ...catalog.components['group']!, minChildren: 1 } } };
+  const current = base();
+  const run = (operation: unknown, nodeId?: string) => applyViewPatch(current, patch([operation]), strict, { recovery: 'isolate', ...(nodeId ? { nodeId } : {}) });
+  const removal = { op: 'remove', nodeId: 'c' };
+  assert.deepEqual(run(removal).isolated?.map(entry => entry.nodeId), ['g']);
+  assert.deepEqual(codes(run(removal, 'c')), ['patch.scope']);
+  assert.deepEqual(run({ op: 'set', nodeId: 'c', prop: 'tone', value: 'shrill' }, 'c').isolated?.map(entry => entry.nodeId), ['c']);
 });

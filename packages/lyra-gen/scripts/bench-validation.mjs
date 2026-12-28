@@ -15,12 +15,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const makeView = (catalog, root) => ({ version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: 'bench', revision: 1, root });
 
-/** Rows of four mixed panels (stat, gauge with a live read, chart, table, text). */
+/** `nodes` nodes, the root included: rows of four panels that take turns (stat, gauge with a live read, chart, table, text). */
 export function syntheticRoot(nodes) {
   const rows = [];
-  let index = 0;
+  let index = 1; // the root
+  let panels = 0;
   const panel = () => {
-    const k = index++;
+    index++;
+    const k = panels++;
     switch (k % 5) {
       case 0: return { id: `s${k}`, type: 'stat', props: { label: `Metric ${k}`, value: String(k * 17), unit: 'EUR', deltaPercent: 1.5, goodDirection: 'up', variant: 'success' } };
       case 1: return { id: `g${k}`, type: 'gauge', props: { label: `Gauge ${k}`, value: k % 100, min: 0, max: 100, valueText: `${k % 100}%`, thresholds: [{ at: 0, variant: 'success' }, { at: 70, variant: 'warning' }, { at: 90, variant: 'danger' }] }, liveReads: { value: `/m/${k}` } };
@@ -95,6 +97,7 @@ async function runBench({ dist = new URL('../dist/', import.meta.url), runs = 15
     const patch = operations => ({ surfaceId: base.surfaceId, expectedRevision: base.revision, operations });
     const replace = patch([{ op: 'replace', nodeId: 'x4', node: { id: 'x4', type: 'text', text: 'changed' } }]);
     const inserts = patch(Array.from({ length: 100 }, (_, index) => ({ op: 'insert', parentId: `r${index}`, node: { id: `new${index}`, type: 'text', text: 'x' } })));
+    for (const operations of [replace, inserts]) if (!applyViewPatch(base, operations, catalog, limits).ok) throw new Error(`synthetic ${nodes} refuses a benchmark patch`);
     out[`${nodes} nodes: validate`] = median(() => validateView(input, catalog, limits), runs);
     out[`${nodes} nodes: re-validate validated value`] = median(() => validateView(base, catalog, limits), runs);
     out[`${nodes} nodes: patch 1 replace`] = median(() => applyViewPatch(base, replace, catalog, limits), runs);

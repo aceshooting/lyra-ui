@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdir, open, readdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { answerBlocksCatalog, dashboardCatalog, initialCatalog, liveDashboardCatalog, selectCatalogPreset } from '../dist/catalog.js';
@@ -146,7 +146,8 @@ async function init(directory) {
   const lyraUiPin = /^[\^~]?\d+\.\d+\.\d+$/u.test(uiRange) ? `@${uiRange}` : '';
   const existing = [];
   for (const name of INIT_FILES) {
-    try { await (await open(join(target, name), 'r')).close(); existing.push(name); } catch (error) { if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error; }
+    // Not followed: a dangling link is an occupied name too.
+    try { await lstat(join(target, name)); existing.push(name); } catch (error) { if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') throw error; }
   }
   if (existing.length) {
     emit({ ok: false, diagnostics: [{ code: 'init.exists', severity: 'error', path: '', message: `Refusing to overwrite: ${existing.join(', ')}` }] });

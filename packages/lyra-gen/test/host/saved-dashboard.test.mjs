@@ -102,6 +102,13 @@ test(`durable saved-dashboard host workflow in ${engine}`, { timeout: 120_000 },
     const published = await api(author, { operation: 'resolve', id }, 'fixture-viewer');
     assert.equal(published.body.definition.title, 'Author competing proposal', 'Undo creates a draft and does not republish.');
 
+    await click(author, 'history');
+    await author.locator('#title').getByRole('textbox').fill('Second dashboard');
+    await click(author, 'create');
+    assert.notEqual(await author.locator('#workspace').getAttribute('data-document-id'), id);
+    assert.equal(await author.locator('#history-panel').isVisible(), false);
+    assert.equal(await author.locator('#revisions li').count(), 0, 'The history of one dashboard cannot be restored into another.');
+
     const foreign = await context.newPage();
     await foreign.goto(`${host.origin}/?session=other-tenant&mode=published&id=${id}`);
     await ready(foreign, 'denied');

@@ -59,8 +59,11 @@ catalog description; see [catalog presets](catalog-presets.md#prompt-profiles-an
 `applyViewPatch()` using the `replace`, `remove`, `insert`, `set` and `move` operations, with the view's
 `surfaceId` and `revision` as `expectedRevision`. With `nodeId`, only that node's subtree and the
 catalog roles it uses (plus their required children and any `roles` you add) are sent, and the patch
-is asked to stay inside that node. The instruction is quoted as data. The runtime still validates
-every operation, so a patch that leaves the scope or breaks a bound is rejected like any other.
+is asked to stay inside that node. The instruction is quoted as data. The prompt only asks: pass the
+same `nodeId` to `applyViewPatch(view, patch, catalog, { nodeId })` to enforce it. A patch that changes
+a node outside that subtree is then refused with `patch.scope`; removing the node itself is allowed.
+Take the `nodeId` from your own request, never from the answer. Without it, a valid patch may change
+any node of the view.
 
 `applyViewPatch()` also accepts two narrower operations: `{"op":"set","nodeId","prop","value"}`
 assigns one property of an existing node (each property once per patch) and keeps its other members
@@ -75,6 +78,7 @@ import { buildRefinementPrompt } from '@aceshooting/lyra-gen/prompts.js';
 import { createAnthropicTool, createOpenAiTool, createAiSdkTool, estimatePromptTokens } from '@aceshooting/lyra-gen/provider-tools.js';
 
 const refine = buildRefinementPrompt(catalog, view, 'Show memory in GiB.', { nodeId: 'memory-panel', roles: ['gauge'] });
+// const patched = applyViewPatch(view, answer, catalog, { nodeId: 'memory-panel' });
 const anthropicTool = createAnthropicTool(catalog);          // { name, description, input_schema }
 const openAiTool = createOpenAiTool(catalog, { name: 'show_view' }); // { type: 'function', function: { name, description, parameters } }
 const sdkTool = createAiSdkTool(catalog);                    // { description, inputSchema }
