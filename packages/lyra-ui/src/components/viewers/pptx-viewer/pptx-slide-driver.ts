@@ -63,7 +63,9 @@ export class PptxSlideDriver {
     fail: (error: unknown) => void,
   ): Promise<boolean> {
     if (!request.claim()) return false;
-    const back = this.#target?.viewer === viewer ? this.#target.index : viewer.currentSlideIndex;
+    const last = this.#target;
+    // A target that failed was never shown, so the slide on screen counts instead.
+    const back = last?.viewer === viewer && (last.settled || this.#running.has(last)) ? last.index : viewer.currentSlideIndex;
     const target: SlideTarget = { viewer, request, index, back, fail, from: index, travel: 0, settled: false, disturbed: false };
     this.#target = target;
     await this.#go(target);

@@ -458,10 +458,26 @@ describe('lr-pptx-viewer: the newest request decides the slide', () => {
     });
   }
 
+  it('clearing a search does not go back to a match whose slide failed to open', async () => {
+    const held = await heldDeck();
+    held.hold(true);
+    const failed = held.el.search('needle');
+    held.calls.splice(0)[0]!.reject();
+    await failed;
+    void held.el.search('quote');
+    const [call] = held.calls.splice(0);
+    held.el.clearSearch();
+    done(call);
+    await nextFrame();
+    await settle(held);
+    expectSlide(held, START, 'after a failed match');
+  });
+
   it('reports no slide of a presentation that a state listener has replaced', async () => {
     const { el } = await heldDeck();
     const slides: number[] = [];
     el.addEventListener('lr-slide-change', (event) => slides.push(event.detail.index));
+    el.addEventListener('lr-page-change', (event) => slides.push(event.detail.page - 1));
     el.addEventListener('lr-page-viewer-state-change', () => { el.data = zipWithDeclaredSize(1); }, { once: true });
     void el.goToSlide(2);
     await el.updateComplete;

@@ -758,7 +758,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   /** Expands every ancestor of `path` and focuses its row. Resolves `false` when `path` isn't
    *  present in `nodes` (including a still-unloaded lazy descendant), or when the listing or
    *  source mode changes, the element disconnects, or its document changes before focus commits.
-   *  Concurrent reveals remain valid while their shared listing and owner remain current. */
+   *  Of several overlapping reveals the last one takes focus; an earlier one resolves `false` when a
+   *  later one ends it first. */
   async revealPath(path: string): Promise<boolean> {
     if (this.treeSource !== undefined) return this.revealSourceKey(path);
     const epoch = this.sourceModeEpoch;

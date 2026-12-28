@@ -645,6 +645,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if (
       changed.has('page')
       && this.phase === 'mounted'
+      && this.currentViewer()
       && changed.get('page') !== undefined
       && changed.get('page') !== this.page
       && this.page - 1 === this.currentSlideIndex

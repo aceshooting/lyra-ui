@@ -142,6 +142,9 @@ export class PdfSearch {
       remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits,
     };
     const current = (): boolean => this.#isCurrentAnchor(operation, doc, request);
+    // All pages share half of the time, because the text of a page may never arrive. The other half is
+    // for looking again, also at a page that became ready while the scan waited for another one.
+    const scanUntil = Date.now() + this.pages.jumpTimeout() / 2;
     for (const pageNumber of order) {
       if (
         inspectedPages++ >= MAX_SEARCH_PAGES
@@ -172,9 +175,8 @@ export class PdfSearch {
       if (!this.#isCurrentAnchor(operation, doc, request)) return false;
       let found = pageIndex.index.resolve(anchor, workBudget) !== null;
       if (!found && this.pages.textPending(pageNumber)) {
-        // The quote can still arrive with the text of this page, which comes before the others. Half of
-        // the time is left for them, because the text of a page may never arrive.
-        await this.#waitWhile(() => this.pages.textPending(pageNumber), current, this.pages.jumpTimeout() / 2);
+        // The quote can still arrive with the text of this page, which comes before the others.
+        await this.#waitWhile(() => this.pages.textPending(pageNumber), current, scanUntil);
         if (!current()) return false;
         pageIndex = this.text.mountedIndex(pageNumber) ?? pageIndex;
         found = pageIndex.index.resolve(anchor, workBudget) !== null;
@@ -191,7 +193,7 @@ export class PdfSearch {
     if (this.host.page !== target) this.navigate(target);
     await this.host.updateComplete;
     await this.#waitWhile(
-      () => !this.pages.canvases.has(target) || this.pages.textPending(target), current, this.pages.jumpTimeout(),
+      () => !this.pages.canvases.has(target) || this.pages.textPending(target), current, Date.now() + this.pages.jumpTimeout(),
     );
     if (!current() || !this.pages.canvases.has(target)) return false;
     await this.pages.heightsSettled();
@@ -205,8 +207,7 @@ export class PdfSearch {
   }
 
   /** Resolves once `pending` is false or the time is up, or when the jump is called off. */
-  async #waitWhile(pending: () => boolean, current: () => boolean, ms: number): Promise<void> {
-    const deadline = Date.now() + ms;
+  async #waitWhile(pending: () => boolean, current: () => boolean, deadline: number): Promise<void> {
     while (pending() && current() && Date.now() < deadline) {
       const view = this.host.ownerDocument.defaultView;
       if (!view) return;

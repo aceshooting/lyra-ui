@@ -228,14 +228,16 @@ describe("anchor-target adoption", () => {
     } finally { restore(); }
   });
 
-  /** A viewer that shows `texts`, with the text or the whole of page 2 held back until `gate` opens. */
-  async function heldSecondPage(texts: string[], held: 'text' | 'page', times = {}) {
+  /** A viewer that shows `texts`, with the text or the whole of page 2 held back until `gate` opens.
+   *  With `firstStuck` the text of page 1 never arrives. */
+  async function heldSecondPage(texts: string[], held: 'text' | 'page', times = {}, firstStuck = false) {
     const doc = fakeDocumentWithText(texts);
     const gate = deferred<void>();
     const { getPage } = doc;
     let gated = true;
     doc.getPage = async (pageNumber) => {
       const page = await getPage(pageNumber);
+      if (pageNumber === 1 && firstStuck) return { ...page, streamTextContent: () => new ReadableStream() };
       if (pageNumber !== 2 || !gated) return page;
       if (held === 'page') await gate.promise;
       return { ...page, streamTextContent: () => new ReadableStream({
@@ -254,7 +256,7 @@ describe("anchor-target adoption", () => {
       el.src = 'https://example.test/late-text.pdf';
       await waitFor(el, '[part="toolbar"]');
       const layers = () => [...listShadowRoot(el).querySelectorAll('[part="text-layer"]')];
-      await waitUntil(() => layers().length >= 2 && layers()[0]!.textContent!.trim(), 'the first page is ready');
+      await waitUntil(() => layers().length >= 2 && (firstStuck || layers()[0]!.textContent!.trim()), 'the first page is ready');
     } finally { restore(); }
     return { el, doc, gate, letNewRendersThrough: () => { gated = false; } };
   }
@@ -287,6 +289,16 @@ describe("anchor-target adoption", () => {
     expect(await el.scrollToAnchor(repeated)).to.equal(true);
     expect(el.page).to.equal(30);
     gate.resolve();
+  });
+
+  it('finds the only match when its text arrives after the wait for it, while another page never gives its text', async () => {
+    const { el, gate } = await heldSecondPage(['Unrelated text.', 'Repeated citation.'], 'text', { anchorTimeoutMs: 1000 }, true);
+    const jump = el.scrollToAnchor(repeated);
+    // wait-reason: the text arrives in the second half of the time that the jump has
+    await aTimeout(650);
+    gate.resolve();
+    expect(await jump).to.equal(true);
+    expect(el.page).to.equal(2);
   });
 
   it('stays where it is when the anchor is cleared while the text of its page is on its way', async () => {
