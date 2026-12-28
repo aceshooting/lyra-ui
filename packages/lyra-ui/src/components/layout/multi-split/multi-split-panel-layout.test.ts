@@ -46,8 +46,8 @@ describe('multi-split panel share arithmetic', () => {
     expect(sizes).to.deep.equal([0, 50, 50]);
   });
 
-  it('keeps finite shares when the remaining panels were all empty', () => {
-    expect(rebalancePanelSizes([0, 0, 100], 2)).to.deep.equal([0, 0]);
+  it('shares the space equally when the remaining panels were all empty', () => {
+    expect(rebalancePanelSizes([0, 0, 100], 2)).to.deep.equal([50, 50]);
     expect(rebalancePanelSizes([], 4)).to.deep.equal([25, 25, 25, 25]);
     expect(rebalancePanelSizes([50, 50], 0)).to.deep.equal([]);
   });

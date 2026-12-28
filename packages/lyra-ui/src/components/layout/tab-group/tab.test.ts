@@ -75,7 +75,8 @@ describe('lr-tab close affordance', () => {
       await tab.updateComplete;
       await group.updateComplete;
       const close = tab.shadowRoot!.querySelector<HTMLElement>('[part~="close-button"]')!;
-      const highlight = resolvedColorIn(tab.shadowRoot!, 'Highlight');
+      // The active tab is filled with Highlight itself, so its close button takes the reverse.
+      const highlight = resolvedColorIn(tab.shadowRoot!, 'HighlightText');
       await hoverUntilMatched(close, 'the pointer reaches the close affordance');
       await waitUntil(() => getComputedStyle(close).backgroundColor === highlight, 'hover paints the system highlight');
     } finally {

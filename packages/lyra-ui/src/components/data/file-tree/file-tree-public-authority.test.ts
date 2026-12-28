@@ -96,7 +96,7 @@ it('settles simultaneous reveals on disconnect and permits concurrent current re
   expect(document.activeElement === outside).to.equal(false);
 });
 
-it('completes concurrent sibling and same-path reveals through initially collapsed shared ancestors', async () => {
+it('follows the last of several concurrent reveals through initially collapsed shared ancestors', async () => {
   const element = await fixture<LyraFileTree>(html`<lr-file-tree .nodes=${[
     { path: 'src', kind: 'directory', children: [
       { path: 'src/deep', kind: 'directory', children: [{ path: 'src/deep/one.ts' }, { path: 'src/deep/two.ts' }] },
@@ -111,7 +111,7 @@ it('completes concurrent sibling and same-path reveals through initially collaps
     element.revealPath('src/deep/one.ts'),
     element.revealPath('src/deep/two.ts'),
     element.revealPath('src/deep/one.ts'),
-  ])).to.deep.equal([true, true, true]);
+  ])).to.deep.equal([false, false, true]);
   await tree.updateComplete;
   const branch = root.shadowRoot!.querySelector('lr-tree-item')!;
   expect(root.expanded).to.equal(true);

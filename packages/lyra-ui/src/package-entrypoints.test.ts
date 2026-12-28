@@ -316,7 +316,11 @@ it('keeps canonical component routes and closes duplicate nested registration ro
     types: './dist/components/lr-empty.d.ts',
     default: './dist/components/lr-empty.js',
   });
-  expect(manifest.exports['./components/overlays']).to.equal('./dist/components/overlays/index.js');
+  expect(manifest.exports['./components/overlays']).to.deep.equal({
+    types: './dist/components/overlays/index.d.ts',
+    node: './dist/ssr/family-overlays.js',
+    default: './dist/components/overlays/index.js',
+  });
   expect(manifest.exports['./ssr-loader.js']).to.equal(undefined);
   expect(manifest.exports['./hydration.js']).to.deep.equal({
     types: './dist/hydration.d.ts',

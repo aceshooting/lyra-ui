@@ -69,7 +69,9 @@ describe('a form with a field named like a member of its node', () => {
         expect(hasSlotContent(host)).to.equal(true);
         expect(nextNodeWithin(host, form, true)?.nodeValue).to.equal('text');
         expect(nextNodeWithin(host, form, false) === after).to.equal(true);
-        expect(findUnscopedThemeInputs(form).length).to.equal(1);
+        expect(findUnscopedThemeInputs(form).length, 'a marked theme scope').to.equal(0);
+        form.removeAttribute('data-lr-theme-scope');
+        expect(findUnscopedThemeInputs(form).length, 'without the marker').to.equal(1);
         expect(registryForRoot(form)).to.equal(customElements);
         setAnimation(form, 'test.form', null)();
         HTMLElement.prototype.focus.call(form);

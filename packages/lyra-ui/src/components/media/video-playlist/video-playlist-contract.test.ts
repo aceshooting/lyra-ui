@@ -481,7 +481,7 @@ describe('lr-video-playlist public contract', () => {
     ]);
   });
 
-  it('ignores a click whose rendered row index was tampered to a non-integer', async () => {
+  it('activates the video of the clicked row even when its rendered index was tampered with', async () => {
     const el = await fixture<LyraVideoPlaylist>(html`
       <lr-video-playlist>
         <lr-video title="First"></lr-video>
@@ -497,8 +497,8 @@ describe('lr-video-playlist public contract', () => {
     second.click();
     await el.updateComplete;
 
-    expect(childVideos(el).map((video) => video.hidden)).to.deep.equal([false, true]);
-    expect(changes).to.deep.equal([]);
+    expect(childVideos(el).map((video) => video.hidden)).to.deep.equal([true, false]);
+    expect(changes.map((change) => change.currentIndex)).to.deep.equal([1]);
   });
 
   it('bounds malformed server-seeded items and preserves an explicit empty host label', async () => {

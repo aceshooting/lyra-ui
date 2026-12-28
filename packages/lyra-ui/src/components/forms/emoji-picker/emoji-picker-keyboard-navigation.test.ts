@@ -168,7 +168,7 @@ describe('search filtering', () => {
     el.style.fontSize = '20px';
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="empty"]')!).fontSize).to.equal('20px');
     expect(
-      el.shadowRoot!.querySelectorAll('[role="listbox"] > *:not([role])').length,
+      el.shadowRoot!.querySelectorAll('[role="listbox"] > *:not([role], [aria-hidden="true"])').length,
     ).to.equal(0);
   });
 

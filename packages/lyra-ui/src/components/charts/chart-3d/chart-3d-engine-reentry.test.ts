@@ -71,8 +71,8 @@ describe('lr-chart-3d renderer lifecycle re-entry', () => {
   for (const [interrupted, expected] of [
     ['setStyle', ['mount', 'setStyle']],
     ['setData', ['mount', 'setStyle', 'setData']],
-    ['fit', ['mount', 'setStyle', 'setData', 'fit']],
-    ['resize', ['mount', 'setStyle', 'setData', 'fit', 'resize']],
+    ['resize', ['mount', 'setStyle', 'setData', 'resize']],
+    ['fit', ['mount', 'setStyle', 'setData', 'resize', 'fit']],
   ] as const) {
     it(`stops configuring and releases the renderer once when the element leaves during ${interrupted}`, async () => {
       const { el } = await mount();

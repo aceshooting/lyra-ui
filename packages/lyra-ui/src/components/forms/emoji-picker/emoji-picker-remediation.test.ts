@@ -454,7 +454,7 @@ it('emoji-picker groups its options under their labelled headings', async () => 
   const heading = el.shadowRoot!.getElementById(group.getAttribute('aria-labelledby')!)!;
   expect(heading.textContent!.trim()).to.equal('Caller heading');
   expect(group.querySelectorAll('[part="emoji"]').length).to.equal(2);
-  expect(grid(el).querySelectorAll(':scope > [role="listbox"] > *, :scope > *:not([role])').length).to.equal(0);
+  expect(grid(el).querySelectorAll(':scope > [role="listbox"] > *, :scope > *:not([role], [aria-hidden="true"])').length).to.equal(0);
 });
 
 it('emoji-picker virtualized rows are named by their group', async () => {

@@ -558,8 +558,8 @@ The declarative model — the same shape a renamed `wa-tree`/`sl-tree` subtree l
 - `lr-file-tree.revealPath(path)` resolves `false` without focusing an obsolete row when its
   listing or source mode changes, it disconnects, or its document changes during expansion.
   Cancellation settles without waiting for detached descendants to render. Of several
-  overlapping reveals the last one takes focus; an earlier one resolves `false` when a later one ends
-  it first.
+  overlapping reveals the one that reaches its row last keeps focus; one that is still moving there
+  when another arrives resolves `false`.
 - in the declarative model, appending a child while the parent is collapsed still registers: a
   `childList` MutationObserver assigns the `children` slot and requests an update, because
   `slotchange` alone cannot see a child added to a slot that is not currently rendered. Editing a

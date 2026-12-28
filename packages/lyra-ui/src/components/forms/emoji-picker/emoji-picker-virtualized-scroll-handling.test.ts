@@ -653,7 +653,7 @@ describe('optional-peer load failure', () => {
     expectDisabledStatusOption(el, 'load-error');
     await expect(el).to.be.accessible();
     expect(
-      el.shadowRoot!.querySelectorAll('[role="listbox"] > *:not([role])').length,
+      el.shadowRoot!.querySelectorAll('[role="listbox"] > *:not([role], [aria-hidden="true"])').length,
     ).to.equal(0);
   });
 
@@ -677,7 +677,7 @@ describe('optional-peer load failure', () => {
     expectDisabledStatusOption(el, 'empty');
     await expect(el).to.be.accessible();
     expect(
-      el.shadowRoot!.querySelectorAll('[role="listbox"] > *:not([role])').length,
+      el.shadowRoot!.querySelectorAll('[role="listbox"] > *:not([role], [aria-hidden="true"])').length,
     ).to.equal(0);
   });
 

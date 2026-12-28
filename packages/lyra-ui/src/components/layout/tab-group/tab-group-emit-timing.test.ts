@@ -155,12 +155,13 @@ it('skips the self-corrected show when the hide listener removes the replacement
   expect(shown).to.deep.equal([]);
 });
 
-it('ignores a stale segment button after the caller updates the value before rendering', async () => {
+it('activates a segment again after the caller moved the value away in the same task', async () => {
   const seg = await fixture<LyraSegmented>(html`<lr-segmented value="a"
     .items=${[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]}></lr-segmented>`);
   let activations = 0;
   seg.addEventListener('lr-activate', () => { activations++; });
   seg.value = 'b';
   seg.shadowRoot!.querySelector<HTMLElement>('[data-value="a"]')!.click();
-  expect(activations).to.equal(0);
+  expect(activations).to.equal(1);
+  expect(seg.value).to.equal('a');
 });

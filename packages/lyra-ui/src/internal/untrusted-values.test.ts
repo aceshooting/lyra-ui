@@ -137,12 +137,10 @@ it('finds no pickable parent or sibling outside the page content', async () => {
   expect(pickableSibling(detached, 1, none) === null).to.equal(true);
 });
 
-it('omits elevated segments too long to subdivide at an extreme zoom and reuses a larger buffer', () => {
+it('rejects elevated lines too long to subdivide at an extreme zoom and reuses a larger buffer', () => {
   const line = { id: 'route', coordinates: [[-170, 0, 10], [170, 0, 10], [170.0001, 0, 10]], terrain: [0, 0, 0], rgba: [1, 1, 1, 1], width: 2 } as unknown as ElevatedSceneLine;
   expect([...elevatedLineSamples(line, 2).segments].length).to.be.greaterThan(2);
-  const extreme = elevatedLineSamples(line, 22);
-  // Only the short second segment is left: one start per drawn piece, none for the omitted one.
-  expect(extreme.longitude[extreme.segments[0]!]).to.equal(170);
-  expect([...elevatedLineSamples(line, 2000).segments]).to.deep.equal([]);
-  expect(writeElevatedLineVertices(line, extreme, [], undefined, new Float32Array(64))).to.have.length(0);
+  expect(() => elevatedLineSamples(line, 22)).to.throw(RangeError);
+  expect(() => elevatedLineSamples(line, 2000)).to.throw(RangeError);
+  expect(writeElevatedLineVertices(line, elevatedLineSamples(line, 2), [], undefined, new Float32Array(64))).to.have.length(0);
 });

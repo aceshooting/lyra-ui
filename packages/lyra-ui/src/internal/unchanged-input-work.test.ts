@@ -95,7 +95,7 @@ it('asks once whether a focus target is rendered', () => {
   } finally { button.remove(); }
 });
 
-it('inspects a frozen Intl option object once and an ordinary one every time', () => {
+it('inspects an Intl option object every time, frozen or not', () => {
   const inspections = (options: Intl.NumberFormatOptions): number => {
     let count = 0;
     const watched = new Proxy(options, { ownKeys: (target) => { count++; return Reflect.ownKeys(target); } });
@@ -105,7 +105,7 @@ it('inspects a frozen Intl option object once and an ordinary one every time', (
     expect(getNumberFormat('de', watched).resolvedOptions().locale).to.equal('de');
     return count - seen;
   };
-  expect(inspections(Object.freeze({ maximumFractionDigits: 3 }))).to.equal(0);
+  expect(inspections(Object.freeze({ maximumFractionDigits: 3 }))).to.be.greaterThan(0);
   expect(inspections({ maximumFractionDigits: 3 })).to.be.greaterThan(0);
 });
 

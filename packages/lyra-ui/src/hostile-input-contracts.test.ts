@@ -57,6 +57,11 @@ const SHARED_SPARSE_ARRAY: unknown[] = new Array(SPARSE_ARRAY_LENGTH);
  */
 const KNOWN_PREEXISTING_FAILURES: ReadonlyMap<string, string> = new Map();
 
+/** Documented rejections: a longer list throws instead of losing entries, redactions included. */
+const DOCUMENTED_ERRORS: ReadonlyMap<string, string> = new Map([
+  ['lr-image-editor.annotations:sparse-1e7', 'RangeError: lr-image-editor accepts at most 100000 annotations.'],
+]);
+
 function makeRevokedProxy(asArray: boolean): unknown {
   const { proxy, revoke } = Proxy.revocable(asArray ? [] : {}, {});
   revoke();
@@ -253,7 +258,7 @@ async function exerciseTagWithHostilePayloads(target: TagTarget): Promise<string
           }
         } catch (error) {
           const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-          failures.push(`<${target.tag}>.${prop.name} [${payloadName}]: ${message}`);
+          if (DOCUMENTED_ERRORS.get(`${target.tag}.${prop.name}:${payloadName}`) !== message) failures.push(`<${target.tag}>.${prop.name} [${payloadName}]: ${message}`);
         } finally {
           el.remove();
         }

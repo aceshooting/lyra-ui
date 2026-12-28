@@ -201,6 +201,8 @@ it('maps a click on a row-sampled chart back to its original source row index/va
     el.labels = labels;
     el.datasets = [{ label: 'S', data }];
     (el as any).buildConfig();
+    // A click counts only on the data that was drawn.
+    (el as any).model.drawnData = (el as any).model.effectiveData();
 
     const sourceIndexes = (el as any).model.visualRows as number[];
     expect(sourceIndexes, 'row sampling must have activated for a 1001-row single series').to.be.an(

@@ -347,6 +347,7 @@ it('reports a passed limit while a clone of the response is still unread', async
   const kept = response.clone();
   const outcome = await Promise.race([
     readResponseArrayBuffer(response, 4).then(() => 'read', (error: unknown) => (error as Error).name),
+    // wait-reason: only a stalled cancellation gets this far
     aTimeout(1_000).then(() => 'still waiting'),
   ]);
   await kept.body!.cancel();
