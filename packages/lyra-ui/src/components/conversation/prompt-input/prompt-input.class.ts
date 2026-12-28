@@ -141,6 +141,7 @@ interface ActiveSuggestion {
   trigger: '@' | '/';
   start: number;
   query: string;
+  items: readonly LyraPromptSuggestion[];
 }
 
 export interface LyraPromptInputEventMap {
@@ -765,7 +766,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     const start = caret - match[2]!.length - 1;
     const items = match[1] === '@' ? this.mentionItems : this.commandItems;
     this.activeSuggestion = items.length
-      ? { trigger: match[1], start, query: match[2]! }
+      ? { trigger: match[1], start, query: match[2]!, items }
       : null;
   }
 
@@ -982,7 +983,13 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     if (this.disabled || this.readonly) return;
     const active = this.activeSuggestion;
     if (!active) return;
-    const occurrence = this.suggestions()[event.detail.index];
+    const items = this.suggestions();
+    // New suggestions that are not shown yet: what the user picked is no longer on offer.
+    if (items !== active.items) {
+      this.closeSuggestions();
+      return;
+    }
+    const occurrence = items[event.detail.index];
     if (!occurrence || occurrence.suggestionId !== event.detail.suggestionId)
       return;
     const item = occurrence as LyraPromptSuggestion;

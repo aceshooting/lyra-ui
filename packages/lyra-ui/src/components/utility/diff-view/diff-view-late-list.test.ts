@@ -37,3 +37,28 @@ it('updates its highlights before the virtual list has loaded', async () => {
     el.remove();
   }
 });
+
+it('shows its lines after a reconnect when the list failed to load while it was away', async () => {
+  const el = document.createElement('lr-diff-view');
+  let loads = 0;
+  let fail!: (reason: Error) => void;
+  (el as unknown as { loadVirtualList: () => Promise<unknown> }).loadVirtualList = () => {
+    loads++;
+    return new Promise((_, reject) => { fail = reject; });
+  };
+  el.maxHeight = '12rem';
+  el.newText = Array.from({ length: 300 }, (_, index) => `line ${index}`).join('\n');
+  document.body.append(el);
+  try {
+    await waitUntil(() => loads === 1 && el.shadowRoot?.querySelector('lr-virtual-list'), 'the list is asked for');
+    el.remove();
+    fail(new Error('offline'));
+    await new Promise((resolve) => { setTimeout(resolve); });
+    document.body.append(el);
+    await waitUntil(() => loads === 2, 'the list is asked for again');
+    fail(new Error('offline'));
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part~="line"]').length >= 300, 'the lines are shown');
+  } finally {
+    el.remove();
+  }
+});

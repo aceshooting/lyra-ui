@@ -277,7 +277,9 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   protected override checkedWritten(previous: boolean): void {
     void previous;
     markVetoGuardWrite(this.toggleGuard);
-    this.notifyOwningGroup();
+    // A new default, for example from the attribute of an arriving option, is not a choice.
+    const isDefault = (this as unknown as { settingDefaultChecked?: boolean }).settingDefaultChecked;
+    this.notifyOwningGroup(!isDefault);
   }
 
   protected override valueWritten(previous: string): void {
@@ -341,11 +343,11 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
 
   /** Keeps an owning aggregate's value/FormData/validity coherent in the same task as a direct
    * child property write. User events remain the group's separate public notification boundary. */
-  private notifyOwningGroup(): void {
+  private notifyOwningGroup(checkedWrite = false): void {
     const group = this.closest?.(tag('checkbox-group')) as (HTMLElement & {
-      notifyCheckboxStateChange?: (checkbox: LyraCheckbox) => void;
+      notifyCheckboxStateChange?: (checkbox: LyraCheckbox, checkedWrite: boolean) => void;
     }) | null;
-    group?.notifyCheckboxStateChange?.(this);
+    group?.notifyCheckboxStateChange?.(this, checkedWrite);
   }
 
   /** Lets an owning group raise the one request for this toggle. `undefined` means no group owns it. */

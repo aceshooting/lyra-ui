@@ -35,9 +35,8 @@ import {
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { styles } from './phone-input.styles.js';
 import {
-  digitsBefore,
+  caretAfterFormat,
   fallbackParse,
-  indexAfterDigits,
   normalizeCountry,
   normalizeCountryCatalog,
   normalizeParseResult,
@@ -627,16 +626,16 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     this.setAttribute('data-phone-status', parsed.status);
   }
 
-  /** Reassigns `input.value` to the just-reformatted `editableValue`, restoring the caret to the
-   *  same *digit* offset it held before reformatting -- assigning `.value` unconditionally moves
-   *  the caret to the end (native `<input>` behavior), which makes mid-string edits impossible
-   *  once an adapter reformats the text differently from what was typed. A no-op (no reassignment,
-   *  no selection change) when the reformat didn't actually change the string, which leaves the no-adapter path untouched. */
-  private syncFormattedValue(input: HTMLInputElement, digitsBeforeCaret: number | null): void {
-    if (input.value === this.editableValue) return;
+  /** Applies the text of `input` and shows it as formatted, with the caret beside the same digit.
+   *  Assigning `.value` moves the caret to the end, which would make edits inside the number
+   *  impossible. Text that needs no formatting is not written back. */
+  private commitTypedText(input: HTMLInputElement): void {
+    const { value: typed, selectionStart: caret } = input;
+    this.applyText(typed);
+    if (typed === this.editableValue) return;
     input.value = this.editableValue;
-    if (digitsBeforeCaret != null) {
-      const position = indexAfterDigits(this.editableValue, digitsBeforeCaret);
+    if (caret != null) {
+      const position = caretAfterFormat(typed, caret, this.editableValue);
       input.setSelectionRange(position, position);
     }
   }
@@ -840,13 +839,6 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     this.emit('lr-input', this.eventDetail);
   };
 
-  private commitTypedText(input: HTMLInputElement): void {
-    const caret = input.selectionStart;
-    const digitsBeforeCaret = caret == null ? null : digitsBefore(input.value, caret);
-    this.applyText(input.value);
-    this.syncFormattedValue(input, digitsBeforeCaret);
-  }
-
   private onChange = (event: Event): void => {
     if (isLiveDisabled(this) || this.readonly) {
       event.stopPropagation();
@@ -948,10 +940,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
     const input = this.inputElement;
     if (!input) return;
     setNativeRangeText(input, replacement, start, end, selectMode);
-    const caret = input.selectionStart;
-    const digitsBeforeCaret = caret == null ? null : digitsBefore(input.value, caret);
-    this.applyText(input.value);
-    this.syncFormattedValue(input, digitsBeforeCaret);
+    this.commitTypedText(input);
   }
 
   override formResetCallback(): void {

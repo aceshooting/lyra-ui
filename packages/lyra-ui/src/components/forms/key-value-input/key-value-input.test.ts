@@ -741,6 +741,13 @@ describe('<lr-key-value-input>', () => {
     expect(parseEnvText('A="unterminated')[0]?.value).to.equal('unterminated');
     expect(parseEnvText('=missing-key\n   =spaces\nVALID=ok#hash').map((p) => `${p.key}=${p.value}`)).to.deep.equal(['VALID=ok#hash']);
     expect(parseEnvText('K=' + 'v'.repeat(600_000)).length).to.equal(1);
+    for (const [text, expected] of [
+      ['TLS_KEY="-----BEGIN-----\r\nabc\r\nZg==\r\n-----END-----" # key\r\nPORT=80', [['TLS_KEY', '-----BEGIN-----\nabc\nZg==\n-----END-----'], ['PORT', '80']]],
+      ["A='one\ntwo'\nB=2", [['A', 'one\ntwo'], ['B', '2']]],
+      // Without a closing quote that ends its line, the value ends with the line.
+      ['A="one\nB=2', [['A', 'one'], ['B', '2']]],
+      ['A="one\nB="2"\nC=3', [['A', 'one'], ['B', '2'], ['C', '3']]],
+    ] as const) expect(parseEnvText(text).map(({ key, value }) => [key, value]), text).to.deep.equal(expected);
     expect(serializeKeyValueEntries([], 'json')).to.equal('');
 
     const rows = snapshotKeyValueEntries([{ key: 'A', value: '1' }, { key: 'B', value: '2' }], next);

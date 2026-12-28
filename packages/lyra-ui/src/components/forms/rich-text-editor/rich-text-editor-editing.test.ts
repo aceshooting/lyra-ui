@@ -224,6 +224,45 @@ describe('<lr-rich-text-editor> editing', () => {
     expect(el.value).to.equal('<p><em>y</em></p>');
   });
 
+  it('keeps lines written as separate blocks apart, in a value, a paste and an insertion', async () => {
+    const lines = '<div dir="ltr" onclick="x()">First <b>line</b></div><div><br></div><div>Second line</div>';
+    const shown = (el: LyraRichTextEditor): string[] => el.getText().split('\n').filter((line) => line.trim());
+    for (const options of ['none', 'task-list', 'table']) {
+      const el = await mounted(html`<lr-rich-text-editor ?task-list=${options === 'task-list'} ?table=${options === 'table'}
+        value=${lines}></lr-rich-text-editor>`);
+      const filtered: unknown[] = [];
+      el.addEventListener('lr-content-filtered', (event) => filtered.push(event));
+      expect(shown(el), options).to.deep.equal(['First line', 'Second line']);
+      expect(el.value).to.match(/^<p>First <strong>line<\/strong><\/p>.*<p>Second line<\/p>$/);
+      await selectAll(el);
+      expect(el.insertContent(lines, { as: 'html' })).to.equal(true);
+      expect(shown(el), options).to.deep.equal(['First line', 'Second line']);
+      if (syntheticClipboardSupported()) {
+        await selectAll(el);
+        paste(content(el), { 'text/html': lines, 'text/plain': 'First line\n\nSecond line' });
+        expect(shown(el), options).to.deep.equal(['First line', 'Second line']);
+      }
+      await new Promise((resolve) => { setTimeout(resolve); });
+      expect(filtered.length, 'nothing the user wrote was dropped').to.equal(0);
+    }
+    const plain = await mounted(html`<lr-rich-text-editor
+      value="<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table>"></lr-rich-text-editor>`);
+    expect(plain.value).to.equal('<p>A</p><p>B</p>');
+  });
+
+  it('inserts plain text with one paragraph per line, and with line breaks in code', async () => {
+    const el = await mounted(html`<lr-rich-text-editor value="<h2>a</h2>"></lr-rich-text-editor>`);
+    await selectAll(el);
+    expect(el.insertContent('one\r\ntwo\n\nthree')).to.equal(true);
+    expect(el.value).to.equal('<h2>one</h2><p>two</p><p>three</p>');
+    expect(el.insertContent('!')).to.equal(true);
+    expect(el.value, 'the caret is behind the text').to.equal('<h2>one</h2><p>two</p><p>three!</p>');
+    el.value = '<pre><code>a</code></pre>';
+    el.focus();
+    el.insertContent('one\r\ntwo');
+    expect(el.value).to.contain('one\ntwo').and.not.contain('\r');
+  });
+
   it('reports the selection and implements the caret protocol for completions', async () => {
     const el = await mounted(html`<lr-rich-text-editor value="<p>hello @jo</p>"></lr-rich-text-editor>`);
     const selections: unknown[] = [];

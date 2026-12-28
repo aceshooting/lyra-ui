@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { type LyraPhoneInput, type LyraPhoneNumberAdapter, loadLibphonenumberAdapter } from '../../lr-phone-input.js';
 import '../../lr-phone-input.js';
 import '../../lr-button.js';
@@ -394,8 +395,7 @@ it("lands the caret at the reformatted string's end when the reformat removes mo
 
   // All 12 digits are before the caret, but the adapter strips the 3-digit
   // calling-code prefix, so the reformatted string only has 9 digits left --
-  // `indexAfterDigits` runs out of digits to count and falls back to the
-  // string's end.
+  // no digit follows the caret and it stays at the end.
   input.value = '352621123456';
   input.setSelectionRange(12, 12);
   input.dispatchEvent(new InputEvent('input', { bubbles: true }));
@@ -647,3 +647,31 @@ it('fails closed on unknown discriminators and hostile parse-result getters', as
     expect(el.validity.typeMismatch).to.be.true;
   }
 });
+
+for (const [country, typed, e164] of [
+  ['DE', '30123456', '+4930123456'],
+  ['AT', '6641234567', '+436641234567'],
+  ['FR', '612345678', '+33612345678'],
+] as const) {
+  it(`keeps the order of the digits when a ${country} number is typed without its leading zero`, async function () {
+    this.timeout(30000);
+    const libphonenumber = await loadLibphonenumberAdapter(() => import('libphonenumber-js/min'));
+    const el = await fixture<LyraPhoneInput>(html`
+      <lr-phone-input label="Phone number" default-country=${country} .adapter=${libphonenumber}></lr-phone-input>
+    `);
+    const input = el.input!;
+    el.focus();
+    await sendKeys({ type: typed });
+    expect([el.value, input.value.replace(/\D/g, ''), input.selectionStart])
+      .to.deep.equal([e164, `0${typed}`, input.value.length]);
+    await sendKeys({ press: 'Backspace' });
+    expect(input.value.replace(/\D/g, '')).to.equal(`0${typed.slice(0, -1)}`);
+    el.setRangeText(typed, 0, input.value.length, 'end');
+    expect(input.selectionStart).to.equal(input.value.length);
+    // Before the last three digits.
+    input.value = typed;
+    input.setSelectionRange(typed.length - 3, typed.length - 3);
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    expect(input.value.slice(input.selectionStart!).replace(/\D/g, '')).to.equal(typed.slice(-3));
+  });
+}

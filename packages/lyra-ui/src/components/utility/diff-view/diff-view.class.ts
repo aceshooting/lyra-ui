@@ -1568,7 +1568,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
           : this.localize('copy')}</button>`
       : nothing}${this.highlightLimited && this.languageSnapshot
       ? html`<div part="limit" role="note">${this.localize('diffViewHighlightLimit')}</div>`
-      : nothing}${guard([this.layout, virtualize, this.legacyVirtual.unavailableFor(this.diffOps), this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
+      : nothing}${guard([this.layout, virtualize, this.legacyVirtual.unavailableFor(this.diffOps), this.legacyVirtual.retries, this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
       this.highlights, this.activeHighlightId, this.highlightedOldLines, this.highlightedNewLines,
       this.effectiveLocale, this.renderMessageLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.strings], () => this.layout === 'split' ? this.renderSplit(virtualize) : this.renderUnified(virtualize))}</div>${this.renderAnchorLiveRegion()}`;
   }

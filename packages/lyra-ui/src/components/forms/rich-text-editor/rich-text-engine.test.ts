@@ -119,6 +119,8 @@ describe('<lr-rich-text-editor> engine: keyboard and ingress', () => {
     if (keepsClipboardData()) {
       expect(paste(el, transferOf({ 'text/plain': 'a <b>' })).defaultPrevented).to.equal(true);
       expect(el.value).to.equal('<p>a &lt;b&gt;</p>');
+      paste(el, transferOf({ 'text/plain': '1\n2' }));
+      expect(el.value).to.equal('<p>a &lt;b&gt;1</p><p>2</p>');
     }
     content(el).dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
   });

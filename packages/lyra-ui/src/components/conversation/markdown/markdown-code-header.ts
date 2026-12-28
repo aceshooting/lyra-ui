@@ -141,7 +141,8 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     for (let i = settled; i < end; i++) {
       const previous = this.records[i];
       const current = i < nextLength ? records[i - settled] : undefined;
-      if (previous?.language !== current?.language || previous?.source !== current?.source) {
+      if (previous?.language !== current?.language || previous?.source !== current?.source ||
+          this.feedback.has(i) && previous?.original?.() !== current?.original?.()) {
         const hadFeedback = this.feedback.has(i);
         this.resetIndex(i);
         if (hadFeedback || previous?.language !== current?.language || previous === undefined || current === undefined) {

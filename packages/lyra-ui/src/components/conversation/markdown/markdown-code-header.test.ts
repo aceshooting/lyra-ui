@@ -866,3 +866,30 @@ it('copies an open fence with the tabs it was written with', async () => {
     }
   });
 });
+
+it('copies the tabs that a later edit put into an open fence, and takes back the copied state', async () => {
+  const el = await fixture<LyraMarkdown>(html`
+    <lr-markdown streaming streaming-render="progressive" code-block-header without-syntax-highlighting></lr-markdown>
+  `);
+  const writes: string[] = [];
+  await withClipboard({ writeText: async (text: string) => { writes.push(text); } }, async () => {
+    const button = (): HTMLButtonElement | null => el.shadowRoot!.querySelector('[part~="code-block-copy"]');
+    const copy = async (): Promise<void> => {
+      const copied = oneEvent(el, 'lr-copy');
+      button()!.click();
+      await copied;
+      await el.updateComplete;
+    };
+    el.content = 'Intro\n\n```make\nall:\n    echo hi\n';
+    await waitUntil(() => button());
+    await copy();
+    expect(button()!.getAttribute('part')).to.contain('success');
+    el.content = 'Intro\n\n```make\nall:\n\techo hi\n';
+    await el.updateComplete;
+    await new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
+    await el.updateComplete;
+    expect(button()!.getAttribute('part')).to.not.contain('success');
+    await copy();
+    expect(writes).to.deep.equal(['all:\n    echo hi', 'all:\n\techo hi']);
+  });
+});

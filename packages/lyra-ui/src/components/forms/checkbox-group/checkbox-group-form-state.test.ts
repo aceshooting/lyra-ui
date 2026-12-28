@@ -135,6 +135,36 @@ describe('form state restoration', () => {
     }
   });
 
+  it('submits an option that was added and checked earlier in the same task', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="topics">
+      <lr-checkbox value="a">A</lr-checkbox>
+    </lr-checkbox-group></form>`);
+    const group = form.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+    const added = document.createElement('lr-checkbox') as LyraCheckbox;
+    added.value = 'b';
+    group.querySelector<LyraCheckbox>('lr-checkbox')!.checked = true;
+    group.append(added);
+    added.checked = true;
+    expect(group.value).to.deep.equal(['a', 'b']);
+    expect(new FormData(form).getAll('topics')).to.deep.equal(['a', 'b']);
+  });
+
+  it('keeps an option that a group value checked right after it was added', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="topics">
+      <lr-checkbox value="a">A</lr-checkbox>
+    </lr-checkbox-group></form>`);
+    const group = form.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+    const first = group.querySelector<LyraCheckbox>('lr-checkbox')!;
+    const added = document.createElement('lr-checkbox') as LyraCheckbox;
+    added.value = 'b';
+    first.checked = true;
+    group.append(added);
+    group.value = ['a', 'b'];
+    first.checked = false;
+    expect(group.value).to.deep.equal(['b']);
+    expect(new FormData(form).getAll('topics')).to.deep.equal(['b']);
+  });
+
   it('clears to a safe empty selection for malformed non-FormData state', async () => {
     const group = (await fixture(html`
       <lr-checkbox-group name="topics">

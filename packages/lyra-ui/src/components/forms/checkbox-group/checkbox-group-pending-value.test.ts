@@ -96,6 +96,53 @@ describe('lr-checkbox-group value assigned before its checkboxes have matching v
     expect(checkedValues(group)).to.deep.equal(['a']);
   });
 
+  it('lets a checked write to an option that has just arrived win over the pending value', async () => {
+    const option = (value: string): LyraCheckbox => {
+      const box = document.createElement('lr-checkbox') as LyraCheckbox;
+      box.value = value;
+      return box;
+    };
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group></lr-checkbox-group>`);
+    group.value = ['b'];
+    const first = option('a');
+    group.append(first);
+    first.checked = true;
+    expect(checkedValues(group)).to.deep.equal(['a']);
+    await settle(group);
+    group.append(option('b'));
+    await settle(group);
+    expect(checkedValues(group)).to.deep.equal(['a']);
+    expect([...group.value]).to.deep.equal(['a']);
+  });
+
+  it('lets a write of the unchecked state an arriving option already has win as well', async () => {
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group></lr-checkbox-group>`);
+    group.value = ['b'];
+    const box = document.createElement('lr-checkbox') as LyraCheckbox;
+    box.value = 'b';
+    group.append(box);
+    box.checked = false;
+    await settle(group);
+    expect([box.checked, group.value.length]).to.deep.equal([false, 0]);
+    // The same for an option that comes back, with a state the group once gave it.
+    group.value = [];
+    box.remove();
+    await settle(group);
+    group.value = ['b'];
+    group.append(box);
+    box.checked = false;
+    await settle(group);
+    expect([box.checked, group.value.length], 'returned').to.deep.equal([false, 0]);
+  });
+
+  it('keeps the pending value over the defaults of arriving options', async () => {
+    const group = await fixture<LyraCheckboxGroup>(html`<lr-checkbox-group></lr-checkbox-group>`);
+    group.value = ['b'];
+    group.innerHTML = '<lr-checkbox value="a" checked>A</lr-checkbox><lr-checkbox value="b">B</lr-checkbox>';
+    await settle(group);
+    expect(checkedValues(group)).to.deep.equal(['b']);
+  });
+
   it('lets a newer assignment replace the pending one', async () => {
     const { group, boxes } = await valuelessGroup();
     group.value = ['b'];

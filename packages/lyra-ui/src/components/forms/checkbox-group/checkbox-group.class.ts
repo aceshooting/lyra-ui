@@ -446,9 +446,10 @@ export class LyraCheckboxGroup extends FormAssociated(
   private cachedBoxes?: LyraCheckbox[];
 
   /** The owned checkboxes, shared by the child-driven syncs of one task. An option that leaves the
-   *  document drops the list at once, other DOM changes with their mutation record. */
-  private syncBoxes(): LyraCheckbox[] {
-    if (!this.cachedBoxes) {
+   *  document drops the list at once, as does a write to an option the list does not have yet; other
+   *  DOM changes drop it with their mutation record. */
+  private syncBoxes(changed: LyraCheckbox): LyraCheckbox[] {
+    if (!this.cachedBoxes?.includes(changed)) {
       this.cachedBoxes = this.boxes;
       queueMicrotask(() => { this.cachedBoxes = undefined; });
     }
@@ -483,6 +484,8 @@ export class LyraCheckboxGroup extends FormAssociated(
   }
 
   private sync(boxes = this.boxes): void {
+    // Freshly read options may include some that the list of this task does not have.
+    if (boxes !== this.cachedBoxes) this.cachedBoxes = undefined;
     const next: string[] = [];
     const data = new FormData();
     // Children sharing a `value` (the default `'on'` makes that the easy mistake) produce
@@ -533,21 +536,22 @@ export class LyraCheckboxGroup extends FormAssociated(
   // isolated single-checkbox write outside such a loop still syncs immediately.
   private suppressCheckboxSync = false;
 
-  /** @internal Same-task child-to-owner state transaction; emits no user event. */
-  notifyCheckboxStateChange(checkbox: LyraCheckbox): void {
+  /** @internal Same-task child-to-owner state transaction; emits no user event. `checkedWrite`:
+   *  the application wrote `checked`, also with the value it had. */
+  notifyCheckboxStateChange(checkbox: LyraCheckbox, checkedWrite = false): void {
     if (this.suppressCheckboxSync || this.deferringHydrationSync) return;
     if (!this.isConnected || !this.ownsCheckbox(checkbox)) return;
     if (this.pendingValues !== undefined) {
       const applied = this.appliedOptionStates.get(checkbox);
       // A box gaining (or changing) its value may now carry a pending entry.
-      if (!applied || applied.value !== optionValue(checkbox)) {
+      if (!checkedWrite && (!applied || applied.value !== optionValue(checkbox))) {
         this.applyPendingValues();
         return;
       }
       // A direct `checked` write supersedes the pending assignment, like a user toggle does.
-      if (applied.checked !== checkbox.checked) this.pendingValues = undefined;
+      if (checkedWrite || applied?.checked !== checkbox.checked) this.pendingValues = undefined;
     }
-    this.sync(this.syncBoxes());
+    this.sync(this.syncBoxes(checkbox));
   }
 
   private isOwnedCheckbox(target: EventTarget | null): target is LyraCheckbox {

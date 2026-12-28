@@ -497,6 +497,17 @@ describe('rich-text-extensions sanitization, span parsing, task-list and table e
     await el.updateComplete;
     expect(el.value).to.equal('<ul data-type="task-list"><li data-checked="false"><p>trailing</p></li></ul>');
 
+    // Its links, formatting and line breaks stay as well.
+    el.value = '<p>see <a href="https://x.test/">the <strong>plan</strong></a><br>b</p>';
+    await el.updateComplete;
+    const paragraph = el.value;
+    expect(paragraph).to.contain('<a href="https://x.test/"').and.to.contain('<strong>plan</strong>').and.to.contain('<br>');
+    el.focus();
+    await sendKeys({ press: 'Home' });
+    await sendKeys({ type: '[ ] ' });
+    await el.updateComplete;
+    expect(el.value).to.equal(`<ul data-type="task-list"><li data-checked="false">${paragraph}</li></ul>`);
+
     // Input rule does not convert inside a heading or an existing bullet/task list.
     el.value = '<h2></h2>';
     await el.updateComplete;

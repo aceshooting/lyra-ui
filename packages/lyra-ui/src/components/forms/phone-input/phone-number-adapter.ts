@@ -153,27 +153,22 @@ function isDialLike(value: string): boolean {
   return compact.replace(/\D/g, '').length <= 15;
 }
 
-/** Digits (not the punctuation/spacing an adapter's formatting inserts) among
- *  `value`'s first `index` characters -- the caret-preservation unit that
- *  survives a reformat, since punctuation position moves but digit order
- *  never does. */
-export function digitsBefore(value: string, index: number): number {
-  return toAsciiDigits(value.slice(0, index)).replace(/\D/g, '').length;
-}
+const digitsOf = (value: string): string => toAsciiDigits(value).replace(/\D/g, '');
 
-/** Inverse of `digitsBefore()`: the index in `value` immediately after its
- *  `digitCount`-th digit, or the string's end once `value` doesn't contain
- *  that many digits (e.g. a reformat that removed a stray character). */
-export function indexAfterDigits(value: string, digitCount: number): number {
-  if (digitCount <= 0) return 0;
-  let count = 0;
-  for (let i = 0; i < value.length; i++) {
-    if (/\d/.test(value[i]!)) {
-      count++;
-      if (count === digitCount) return i + 1;
-    }
+/** The place in `formatted` for a caret that stood at `caret` in `typed`: beside the same digit, as
+ *  punctuation moves but digit order does not. The digits after the caret decide where they are
+ *  unchanged, because a formatter may add a leading zero or take a calling code away. */
+export function caretAfterFormat(typed: string, caret: number, formatted: string): number {
+  const before = digitsOf(typed.slice(0, caret)).length;
+  if (before === 0) return 0;
+  const after = digitsOf(typed.slice(caret));
+  const digits = digitsOf(formatted);
+  let left = digits.endsWith(after) ? digits.length - after.length : before;
+  if (left === 0) return 0;
+  for (let index = 0; index < formatted.length; index++) {
+    if (/\d/.test(formatted[index]!) && --left === 0) return index + 1;
   }
-  return value.length;
+  return formatted.length;
 }
 
 export function fallbackParse(input: string): LyraPhoneNumberParseResult {

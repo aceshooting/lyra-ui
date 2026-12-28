@@ -10,7 +10,7 @@ const ATTRS = ['href', 'src', 'alt', 'start', 'style', 'onclick', 'onerror', 'cl
 const VALUES = ['https://x.test/', 'http://x.test/', 'javascript:alert(1)', 'data:text/html,x', '/rel', 'mailto:a@b.test', 'blob:https://x.test/1', 'x" onload="y', '3', 'color:red', '0 0 ["heading",{"level":"script"}]'];
 
 const ALLOWED_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre', 'code', 'hr', 'br',
-  'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'a', 'img']);
+  'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'a', 'img', 'div']);
 const ALLOWED_ATTRS = new Set(['href', 'src', 'alt', 'start']);
 
 interface Tree { tag: string; attrs: [string, string][]; children: (Tree | string)[] }
@@ -60,6 +60,7 @@ describe('sanitizeRichTextHtml (properties)', () => {
       const { tags, attrs, urls } = inventory(output);
       expect(tags.filter((tag) => !ALLOWED_TAGS.has(tag) || (tag === 'img' && images === 'none'))).to.deep.equal([]);
       expect(attrs.filter((attr) => !ALLOWED_ATTRS.has(attr))).to.deep.equal([]);
+      expect(/<div[^>]/.test(output), 'a wrapper keeps no attribute').to.equal(false);
       expect(urls.filter((url) => /^\s*(?:javascript|data|blob|vbscript):/i.test(url))).to.deep.equal([]);
     }), propertyRuns());
   });

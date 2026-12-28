@@ -48,8 +48,24 @@ describe('sanitizeRichTextHtml', () => {
 
   it('unwraps layout wrappers and presentational attributes without reporting them', () => {
     const result = clean('<div class="x" style="font-weight:700"><span dir="ltr">a</span></div>');
-    expect(result.html).to.equal('a');
+    expect(result.html).to.equal('<div>a</div>');
     expect(result.removed).to.equal(0);
+  });
+
+  it('keeps every other block as a separate line, without its attributes, scripts or styles', () => {
+    const hostile = ' id="x" class="x" style="color:red" onclick="alert(1)" href="javascript:alert(1)" src="x" start="3" alt="x" data-type="task-list"';
+    for (const tag of ['address', 'article', 'dd', 'div', 'dt', 'figcaption', 'main', 'nav', 'section', 'summary']) {
+      const result = clean(`<${tag}${hostile}>One<script>alert(1)</script><style>p{}</style></${tag}><${tag}>Two</${tag}>`, 'remote');
+      expect(result.html, tag).to.equal('<div>One</div><div>Two</div>');
+    }
+    const table = clean(`<table${hostile}><tbody><tr${hostile}><td${hostile}>A</td><td>B</td></tr></tbody></table>`);
+    expect(table.html).to.equal('<div><div><div><div>A</div><div>B</div></div></div></div>');
+    expect(table.removed, 'a table is still reported').to.equal(5);
+    for (const [input, expected] of [
+      ['<pre><div>a</div><div>b</div>c</pre>', '<pre>a\nb\nc</pre>'],
+      ['<pre>a\n<div>b\n</div><div><div>c</div></div></pre>', '<pre>a\nb\nc</pre>'],
+      ['<pre><code><div>a</div></code><code><div>b</div></code></pre>', '<pre><code>a\n</code><code>b</code></pre>'],
+    ] as const) expect(clean(input).html).to.equal(expected);
   });
 
   it('strips data-pm-slice attributes including crafted context payloads', () => {

@@ -35,6 +35,10 @@ const MIRROR_CSS_PROPS = [
   'direction',
 ] as const;
 
+/** How much a transform enlarges a box; less than a pixel is only the rounding of the layout size. */
+const scaleOf = (visual: number, layout: number): number =>
+  Math.abs(visual - layout) < 1 ? 1 : visual / layout;
+
 /**
  * Measures exactly where `el`'s caret (`selectionStart`, or the text `index`) paints,
  * in viewport coordinates, via the classic "hidden mirror div + marker span"
@@ -45,7 +49,7 @@ const MIRROR_CSS_PROPS = [
  * inserted at the caret's text offset, its rect is measured relative to the
  * mirror's own rect (so the absolute off-screen position of the mirror
  * itself never matters), and that local offset is applied to `el`'s real
- * `getBoundingClientRect()` minus its current scroll offset. Returns `null`
+ * `getBoundingClientRect()` minus its current scroll offset, scaled as `el` is. Returns `null`
  * for a zero-size (e.g. `display: none`) control.
  */
 const caretMirrors = new WeakMap<CaretTextControl, { mirror: HTMLDivElement; prefix: Text; marker: HTMLSpanElement; suffix: Text }>();
@@ -105,19 +109,25 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
 
   let mirrorRect: DOMRect;
   let markerRect: DOMRect;
+  let mirrorScaleX: number;
+  let mirrorScaleY: number;
   try {
     mirrorRect = mirror.getBoundingClientRect();
     markerRect = marker.getClientRects()[0] ?? marker.getBoundingClientRect();
+    mirrorScaleX = scaleOf(mirrorRect.width, mirror.offsetWidth);
+    mirrorScaleY = scaleOf(mirrorRect.height, mirror.offsetHeight);
   } finally {
     mirror.remove();
   }
 
   const anchorX = computed.direction === 'rtl' ? markerRect.right : markerRect.left;
-  const lineHeight = parseFloat(computed.lineHeight) || markerRect.height || 16;
+  const lineHeight = parseFloat(computed.lineHeight) || markerRect.height / mirrorScaleY || 16;
+  const scaleX = scaleOf(elRect.width, el.offsetWidth);
+  const scaleY = scaleOf(elRect.height, el.offsetHeight);
   return new view.DOMRect(
-    elRect.left + (anchorX - mirrorRect.left) + scrollbarLeft - el.scrollLeft,
-    elRect.top + (markerRect.top - mirrorRect.top) - el.scrollTop,
+    elRect.left + ((anchorX - mirrorRect.left) / mirrorScaleX + scrollbarLeft - el.scrollLeft) * scaleX,
+    elRect.top + ((markerRect.top - mirrorRect.top) / mirrorScaleY - el.scrollTop) * scaleY,
     1,
-    lineHeight,
+    lineHeight * scaleY,
   );
 }

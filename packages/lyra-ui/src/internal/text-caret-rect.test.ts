@@ -62,6 +62,26 @@ describe('caretClientRect', () => {
     expect(atSpace!.left).to.be.greaterThan(atEnd!.left + 5);
   });
 
+  it('follows the scale of an enlarged panel, also while the text is scrolled', async () => {
+    const panel = await fixture<HTMLElement>(html`<div style="transform-origin: 0 0; inline-size: 300px"><textarea
+      style="inline-size: 240px; block-size: 50px; font: 14px/20px monospace; padding: 4px"></textarea></div>`);
+    const textarea = panel.querySelector('textarea')!;
+    textarea.value = `${'x'.repeat(20)}\nb\nc\nd\ne`;
+    textarea.scrollTop = 30;
+    const measure = (): number[] => {
+      const box = textarea.getBoundingClientRect();
+      const [start, end] = [caretClientRect(textarea, 0)!, caretClientRect(textarea, 20)!];
+      return [end.left - start.left, start.left - box.left, start.top - box.top, start.height];
+    };
+    const plain = measure();
+    panel.style.transform = 'scale(1.5, 2)';
+    const scaled = measure();
+    expect(plain[2]).to.be.below(0);
+    [1.5, 1.5, 2, 2].forEach((ratio, index) => {
+      expect(scaled[index]!, String(index)).to.be.closeTo(plain[index]! * ratio, 2);
+    });
+  });
+
   it('removes the offscreen mirror in finally even if measurement throws', async () => {
     const textarea = await fixture<HTMLTextAreaElement>(html`<textarea></textarea>`);
     textarea.style.width = '200px';

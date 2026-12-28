@@ -96,3 +96,21 @@ it('moves on from a translucent swatch while opacity is off', async () => {
     expect(el.value).to.equal(value);
   }
 });
+
+it('selects the enabled swatch when a disabled one differs from it only in opacity', async () => {
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline label="Accent" value="#0000ff" .swatches=${[
+    { color: '#0000ff', label: 'Blue' },
+    { color: '#ff000080', label: 'Tint', disabled: true },
+    { color: '#ff0000', label: 'Red' },
+  ]}></lr-color-picker>`);
+  const state = (name: string) => swatches(el).map((swatch) => swatch.getAttribute(name));
+  swatches(el)[0]!.focus();
+  swatches(el)[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  expect(state('aria-checked')).to.deep.equal(['false', 'false', 'true']);
+  expect(state('tabindex')).to.deep.equal(['-1', '-1', '0']);
+  expect(el.shadowRoot!.activeElement?.getAttribute('aria-label')).to.equal('Red');
+  el.swatches = [{ color: '#ff0000', label: 'Red', disabled: true }, { color: '#00f' }];
+  await el.updateComplete;
+  expect(state('aria-checked'), 'the only match, though disabled').to.deep.equal(['true', 'false']);
+});

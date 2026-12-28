@@ -154,6 +154,30 @@ it("invalidates a suggestion session when its public item collection changes", a
   expect(popover.open).to.be.false;
 });
 
+it("inserts nothing when the suggestions are replaced while one is picked", async () => {
+  const el = await fixture<LyraPromptInput>(html`
+    <lr-prompt-input .mentionItems=${[{ suggestionId: "ada", label: "Ada", insertText: "ada" }]}></lr-prompt-input>
+  `);
+  const composer = el.shadowRoot!.querySelector("lr-chat-composer") as LyraChatComposer;
+  composer.value = "@a";
+  await composer.updateComplete;
+  composer.setSelectionRange(2, 2);
+  composer.dispatchEvent(new CustomEvent("lr-input", { bubbles: true, composed: true, detail: { value: "@a" } }));
+  await el.updateComplete;
+  const popover = el.shadowRoot!.querySelector("lr-mention-popover") as LyraMentionPopover;
+  await popover.updateComplete;
+  const events: string[] = [];
+  for (const type of ["lr-input", "lr-mention-select"]) el.addEventListener(type, () => events.push(type));
+  el.addEventListener("click", () => {
+    el.mentionItems = [{ suggestionId: "ada", label: "Someone else", insertText: "other", disabled: true }];
+  }, { capture: true, once: true });
+  popover.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!.click();
+  expect([el.value, events]).to.deep.equal(["@a", []]);
+  await el.updateComplete;
+  await popover.updateComplete;
+  expect(popover.open).to.equal(false);
+});
+
 it("does not revive a stale suggestion session after disable and re-enable", async () => {
   const el = (await fixture(html`
     <lr-prompt-input

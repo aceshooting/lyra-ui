@@ -213,6 +213,20 @@ export function createRichTextEngine(
   const editableGuard = (command: Command): Command => (state, dispatch, view) =>
     settings.editable() ? command(state, dispatch, view) : false;
 
+  /** Inserts plain text as a paste does: one paragraph per line that is not empty, since a saved line break in the text
+   *  itself reads as a space. Code keeps its line breaks. */
+  const insertPlainText = (state: EditorState, text: string): Transaction => {
+    const { $from } = state.selection;
+    if ($from.parent.type.spec.code) return state.tr.insertText(text.replace(/\r\n?/g, '\n'));
+    const lines = text.split(/[\r\n]+/);
+    if (lines.length === 1) return state.tr.insertText(text);
+    const marks = state.storedMarks ?? $from.marks();
+    const doc = nodes['doc']!.create(null, lines.map((line) =>
+      nodes['paragraph']!.create(null, line ? schema.text(line, marks) : null)));
+    // Open at both ends, so the first and the last line join the text around the selection.
+    return state.tr.replaceSelection(doc.slice(1, doc.content.size - 1));
+  };
+
   const insertHardBreak: Command = (state, dispatch) => {
     dispatch?.(state.tr.replaceSelectionWith(nodes['hard_break']!.create()).scrollIntoView());
     return true;
@@ -299,7 +313,7 @@ export function createRichTextEngine(
               view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
               flushPendingFilter();
             } else if (text) {
-              view.dispatch(view.state.tr.insertText(text).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
+              view.dispatch(insertPlainText(view.state, text).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
             }
             return true;
           }
@@ -852,7 +866,7 @@ export function createRichTextEngine(
     },
     insert(content, as) {
       if (as === 'text') return run((state, dispatch) => {
-        dispatch?.(state.tr.insertText(content));
+        dispatch?.(insertPlainText(state, content));
         return true;
       });
       const result = sanitize(content);

@@ -256,24 +256,26 @@ export function serializeKeyValueEntries(
   return JSON.stringify(record);
 }
 
-function parseQuotedEnvValue(raw: string, quote: '"' | "'"): string {
-  let out = '';
+/** Reads the quoted value at the start of `raw`. `end` is the index after its closing quote, or -1. */
+function parseQuotedEnvValue(raw: string): { readonly value: string; readonly end: number } {
+  const quote = raw[0];
+  let value = '';
   for (let index = 1; index < raw.length; index += 1) {
     const ch = raw[index]!;
     if (quote === '"' && ch === '\\' && index + 1 < raw.length) {
       const next = raw[index + 1]!;
-      if (next === 'n') out += '\n';
-      else if (next === 'r') out += '\r';
-      else if (next === 't') out += '\t';
-      else if (next === '"' || next === '\\') out += next;
-      else out += `\\${next}`;
+      if (next === 'n') value += '\n';
+      else if (next === 'r') value += '\r';
+      else if (next === 't') value += '\t';
+      else if (next === '"' || next === '\\') value += next;
+      else value += `\\${next}`;
       index += 1;
       continue;
     }
-    if (ch === quote) return out;
-    out += ch;
+    if (ch === quote) return { value, end: index + 1 };
+    value += ch;
   }
-  return out;
+  return { value, end: -1 };
 }
 
 function parseUnquotedEnvValue(raw: string): string {
@@ -290,7 +292,9 @@ function parseUnquotedEnvValue(raw: string): string {
 /**
  * Parses `.env`-formatted text into key-value pairs.
  * Supports `#` comments, optional `export ` prefixes, double-quoted escapes (`\n`, `\r`, `\t`,
- * `\"`, `\\`), verbatim single quotes, and unquoted inline comments preceded by whitespace.
+ * `\"`, `\\`), verbatim single quotes, and unquoted inline comments preceded by whitespace. A quoted
+ * value may span lines when only whitespace or a comment follows its closing quote; otherwise it ends
+ * with its line.
  */
 export function parseEnvText(
   text: string,
@@ -299,12 +303,17 @@ export function parseEnvText(
   if (typeof text !== 'string' || text.length === 0) return [];
   const boundedLimit = Math.min(Math.max(1, Math.trunc(limit)), MAX_SAFE_ENTRIES);
   const boundedText = text.length > MAX_TEXT_LENGTH ? text.slice(0, MAX_TEXT_LENGTH) : text;
-  const lines = boundedText.split(/\r\n|\r|\n/);
+  const source = boundedText.replace(/\r\n?/g, '\n');
+  const lineEnd = (from: number): number => {
+    const end = source.indexOf('\n', from);
+    return end < 0 ? source.length : end;
+  };
   const pairs: { readonly key: string; readonly value: string }[] = [];
 
-  for (const rawLine of lines) {
-    if (pairs.length >= boundedLimit) break;
-    const trimmed = rawLine.trimStart();
+  for (let next = 0; next < source.length && pairs.length < boundedLimit;) {
+    const end = lineEnd(next);
+    const trimmed = source.slice(next, end).trimStart();
+    next = end + 1;
     if (trimmed.length === 0 || trimmed.startsWith('#')) continue;
     const withoutExport = trimmed.replace(/^export[\t ]+/, '');
     const equalsIndex = withoutExport.indexOf('=');
@@ -314,10 +323,18 @@ export function parseEnvText(
 
     const valuePart = withoutExport.slice(equalsIndex + 1).replace(/^[\t ]+/, '');
     let value: string;
-    if (valuePart.startsWith('"')) {
-      value = parseQuotedEnvValue(valuePart, '"');
-    } else if (valuePart.startsWith("'")) {
-      value = parseQuotedEnvValue(valuePart, "'");
+    if (/^["']/.test(valuePart)) {
+      const inLine = parseQuotedEnvValue(valuePart);
+      value = inLine.value;
+      if (inLine.end < 0) {
+        const start = end - valuePart.length;
+        const across = parseQuotedEnvValue(source.slice(start));
+        const close = start + across.end;
+        if (across.end >= 0 && /^\s*(?:#|$)/.test(source.slice(close, lineEnd(close)))) {
+          value = across.value;
+          next = lineEnd(close) + 1;
+        }
+      }
     } else {
       value = parseUnquotedEnvValue(valuePart);
     }

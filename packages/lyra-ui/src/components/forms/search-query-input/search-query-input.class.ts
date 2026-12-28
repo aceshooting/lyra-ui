@@ -388,6 +388,8 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   private _tokens: readonly LyraSearchQueryToken[] = EMPTY_TOKENS;
   private _committedTokens: readonly LyraSearchFacetToken[] = EMPTY_CHIPS;
   private internalValueSync = false;
+  /** The draft is text the user is still typing, which may differ from its part of `value`. */
+  private editingDraft = false;
   private lastCommittedValue = '';
   private repairingInternalFocus = false;
 
@@ -478,6 +480,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this._tokens = normalized;
     this._committedTokens = split.committed;
     this.draft = split.draft;
+    this.editingDraft = false;
     this.lastCommittedValue = serialized;
     this.writeValueInternally(serialized);
     this.requestUpdate('tokens', previous);
@@ -552,7 +555,8 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     super.requestUpdate(...args);
     if ((args[0] === 'maxTokens' || args[0] === 'facets') && super.value) {
-      this.syncFromExternalValue(super.value);
+      if (this.editingDraft && this.draft) this.rereadEditedQuery();
+      else this.syncFromExternalValue(super.value);
       this.commitFormValue(super.value);
     }
   }
@@ -681,6 +685,19 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     this._tokens = parsed;
     this._committedTokens = split.committed;
     this.draft = split.draft;
+    this.editingDraft = false;
+  }
+
+  /** Reads the chips again for a new `facets` or `max-tokens`. The unfinished text stays as typed. */
+  private rereadEditedQuery(): void {
+    const unchanged = this.lastCommittedValue === super.value;
+    const chips = splitTokensToChipsAndDraft(
+      parseSearchQuery(serializeSearchQuery(this._committedTokens), this._facets, this.resolvedMaxTokens),
+    );
+    this._committedTokens = chips.committed;
+    if (chips.draft) this.draft = `${chips.draft} ${this.draft}`;
+    this.recomputeTokensFromParts();
+    if (unchanged) this.lastCommittedValue = super.value;
   }
 
   /** Preserve the supplied text unless the token limit or the spelling of a facet key changes it. */
@@ -979,6 +996,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     if (isLiveDisabled(this) || this.readonly) return;
     const input = event.target as HTMLInputElement;
     this.draft = input.value;
+    this.editingDraft = true;
     const promoted = this.promoteDraftFacets(false);
     this.recomputeTokensFromParts();
     this.activeIndex = -1;
@@ -1145,6 +1163,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
         this.emitCommitChange();
       }
     }
+    this.editingDraft = false;
     this.closePopup(false);
     relayNativeEvent(this, event);
   };

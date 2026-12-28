@@ -173,9 +173,11 @@ export interface RenderSwatchesOptions {
 
 export function renderColorPickerSwatches(options: RenderSwatchesOptions): TemplateResult {
   const { entries, currentColor, opacity, disabled, readonly, locale, strings, localize, onKeyDown, onClick } = options;
-  const selected = entries.findIndex((entry) => swatchMatches(entry, currentColor, opacity));
-  const tabbable = selected >= 0 && !isSwatchUnavailable(entries[selected]!)
-    ? selected
+  const matches = (entry: ProjectedSwatch): boolean => swatchMatches(entry, currentColor, opacity);
+  const pickable = entries.findIndex((entry) => matches(entry) && !isSwatchUnavailable(entry));
+  const selected = pickable >= 0 ? pickable : entries.findIndex(matches);
+  const tabbable = pickable >= 0
+    ? pickable
     : entries.findIndex((entry) => !isSwatchUnavailable(entry));
   return html`<div
     part="swatches"

@@ -48,7 +48,10 @@ export function revealTextRange(range: Range): void {
     revealElement(element);
     return;
   }
-  const scrollers = scrollersAround(element);
+  // The text may start in a scroller that ends before the text does.
+  const { startContainer } = range;
+  const start = nodeTypeOf(startContainer) === Node.TEXT_NODE ? parentElementOf(startContainer) : null;
+  const scrollers = scrollersAround(start ?? element);
   // Revealing an element that shows only in part would move text that shows already.
   if (!isHidden(rect, scrollers) && isHidden(boundingRectOf(element), scrollers)) return;
   revealElement(element);

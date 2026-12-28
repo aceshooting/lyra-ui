@@ -5,6 +5,9 @@ import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities
 import type { ProseMirrorKit } from './prosemirror-loader.js';
 import {
   RICH_TEXT_MAX_HTML_LENGTH,
+  blockWrappers,
+  countReportedRemovals,
+  flattenBlockWrappers,
   richTextLinkSchemes,
   safeRichTextImageSrc,
   sanitizeRichTextHtml,
@@ -46,13 +49,6 @@ const FORBID_TAGS = [
   'iframe', 'object', 'embed', 'svg', 'math', 'template', 'link', 'base', 'meta',
 ];
 
-const UNREPORTED_ELEMENTS = new Set([
-  'body', 'html', 'head', 'meta', 'div', 'span', 'font', 'section', 'article', 'header', 'footer',
-  'main', 'aside', 'nav', 'figure', 'figcaption', 'small', 'big', 'sub', 'sup', 'mark', 'abbr', 'cite',
-  'q', 'dfn', 'time', 'label', 'center', 'o:p', '#comment',
-]);
-const UNREPORTED_ATTRIBUTE = /^(?:style|class|id|dir|lang|title|width|height|align|color|face|size|data-.*|aria-.*|role|start|type|target|rel|name)$/i;
-
 /** Parses a positive integer span (`colspan`/`rowspan`) within `[1, 20]`, defaulting to `1`. */
 export function parseTableSpan(raw: unknown): number {
   if (typeof raw === 'number') {
@@ -74,23 +70,6 @@ function clampDimension(raw: unknown, fallback: number, max: number): number {
   return Math.max(1, Math.min(max, count));
 }
 
-function countReportedRemovals(purify: HtmlSanitizer): number {
-  const removed = (purify as { removed?: unknown }).removed;
-  if (!Array.isArray(removed)) return 0;
-  let count = 0;
-  for (const entry of removed as unknown[]) {
-    if (typeof entry !== 'object' || entry === null) continue;
-    const record = entry as { element?: Node; attribute?: Attr | null };
-    if (record.attribute) {
-      if (!UNREPORTED_ATTRIBUTE.test(record.attribute.name)) count++;
-    } else if (record.element) {
-      const name = record.element.nodeName.toLowerCase();
-      if (record.element.nodeType === 1 && !UNREPORTED_ELEMENTS.has(name)) count++;
-    }
-  }
-  return count;
-}
-
 function extendedSanitizerConfig(
   images: RichTextImagePolicy,
   taskList: boolean,
@@ -99,6 +78,7 @@ function extendedSanitizerConfig(
   return {
     ALLOWED_TAGS: [
       ...BASE_BLOCK_TAGS,
+      ...blockWrappers(table),
       ...BASE_MARK_TAGS,
       ...(images === 'remote' ? ['img'] : []),
       ...(table ? TABLE_TAGS : []),
@@ -139,9 +119,10 @@ export function sanitizeRichTextHtmlExtended(
   if (typeof sanitized !== 'string') {
     throw new TypeError('The HTML sanitizer returned an unexpected result.');
   }
-  let removed = countReportedRemovals(purify);
+  const flat = flattenBlockWrappers(sanitized, options.document, table);
+  let removed = countReportedRemovals(purify, table) + flat.removed;
   const template = options.document.createElement('template');
-  template.innerHTML = sanitized;
+  template.innerHTML = flat.markup;
   const schemes = richTextLinkSchemes(options.linkSchemes);
 
   for (const anchor of [...template.content.querySelectorAll('a')]) {
@@ -452,10 +433,7 @@ export function createCheckedTaskInputRules(kit: ProseMirrorKit, nodes: Record<s
     const checked = match[1]?.toLowerCase() === 'x';
     const blockStart = $from.before();
     const blockEnd = $from.after();
-    const restText = state.doc.textBetween(end, $from.end());
-    const paragraph = restText
-      ? nodes['paragraph']!.create(null, state.schema.text(restText))
-      : nodes['paragraph']!.create();
+    const paragraph = nodes['paragraph']!.create(null, $from.parent.content.cut(end - $from.start()));
     const item = nodes['task_item']!.create({ checked }, paragraph);
     const list = nodes['task_list']!.create(null, item);
     const tr = state.tr.replaceWith(blockStart, blockEnd, list);

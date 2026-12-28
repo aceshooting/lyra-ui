@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-search-query-input.js';
 import type { LyraSearchQueryInput } from '../../lr-search-query-input.js';
@@ -160,6 +161,26 @@ it('keeps a control pristine, and an open edit uncommitted, when facets respell 
   await el.updateComplete;
   input.dispatchEvent(new FocusEvent('blur'));
   expect(changes).to.deep.equal(['STATUS:open']);
+});
+
+it('leaves unfinished text alone when new facets or a new limit arrive with every key', async () => {
+  const { el, submitted } = await mount(50);
+  const facets = () => [{ key: 'STATUS', label: 'Status', options: [{ value: 'open', label: 'Open' }] }];
+  const input = el.shadowRoot!.querySelector('input')!;
+  const chips = () => [...el.shadowRoot!.querySelectorAll('[part="token"]')].length;
+  let limit = 40;
+  el.addEventListener('lr-input', () => { el.facets = facets(); el.maxTokens = limit--; });
+  el.focus();
+  await sendKeys({ type: 'foo bar status:open' });
+  await el.updateComplete;
+  expect([input.value, chips(), submitted()]).to.deep.equal(['foo bar status:open', 0, 'foo bar STATUS:open']);
+  await sendKeys({ type: ' x' });
+  await el.updateComplete;
+  expect([input.value, chips(), submitted()]).to.deep.equal(['foo bar x', 1, 'STATUS:open foo bar x']);
+  // The chips follow the new names beside the unfinished text.
+  el.facets = [{ key: 'Status', label: 'Status' }];
+  await el.updateComplete;
+  expect([input.value, chips(), submitted()]).to.deep.equal(['foo bar x', 1, 'Status:open foo bar x']);
 });
 
 describe('text past max-tokens', () => {

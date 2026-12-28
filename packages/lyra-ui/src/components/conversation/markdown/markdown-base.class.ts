@@ -1285,9 +1285,10 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       const frame = framed ? `${this.ensureInstanceNonce()}:${index}` : undefined;
       const previous = shown && 'fence' in shown ? shown.fence : undefined;
       const follow = previous !== undefined && previous.frame === frame && previous.language === language;
-      if (follow && previous.text === text && this.provisionalCode.length === (framed ? 1 : 0)) return;
+      const same = follow && previous.text === text && this.provisionalCode.length === (framed ? 1 : 0);
       if (!follow && language) this.warmFenceLanguage(language);
-      this.setProvisional({ fence: { text, language, frame } },
+      // The same shown text may be written with other tabs, which a copy takes from the source.
+      this.setProvisional(same ? shown : { fence: { text, language, frame } },
         framed ? [{ language: sanitizeCodeLanguageLabel(language), source, ordinal: 0, original: session.openFenceSource(source) }] : [], follow);
       return;
     }

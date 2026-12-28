@@ -35,6 +35,14 @@ describe('revealTextRange', () => {
     expect(pre.scrollTop).to.equal(before);
   });
 
+  it('scrolls the element in which the text starts when it goes on after that element', async () => {
+    const el = await fixture<LyraInclude>(html`<lr-include><pre style="height: 100px; overflow: auto">${'line\n'.repeat(100)}Total due</pre>
+<p>today</p></lr-include>`);
+    const pre = el.querySelector('pre')!;
+    expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'due today' })).to.equal(true);
+    expectInside(lastWord(pre), pre.getBoundingClientRect());
+  });
+
   it('scrolls every scroller around the text, across a shadow root', async () => {
     const host = await fixture<HTMLElement>(html`<div><pre style="height: 200px; overflow: auto">${lines(100)}</pre></div>`);
     const pre = host.querySelector('pre')!;

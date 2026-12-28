@@ -20,6 +20,10 @@ const RICH_TEXT_DEFAULT_LINK_SCHEMES = 'https http mailto relative';
 const BLOCK_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre', 'hr', 'br'];
 // `b`, `i`, `del` and `strike` are common paste spellings the schema maps onto its own marks.
 const MARK_TAGS = ['strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'code', 'a'];
+// Other blocks. The editor has no node for them, but each starts a line of its own.
+const BLOCK_WRAPPERS = ['address', 'article', 'aside', 'center', 'dd', 'details', 'dialog', 'div', 'dl', 'dt', 'fieldset',
+  'figcaption', 'figure', 'footer', 'header', 'hgroup', 'legend', 'main', 'nav', 'section', 'summary'];
+const TABLE_WRAPPERS = ['table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td'];
 const ALLOWED_ATTR = ['href', 'start', 'src', 'alt'];
 
 // Wrappers whose removal only unwraps their content, and attributes that only carried presentation
@@ -31,10 +35,55 @@ const UNREPORTED_ELEMENTS = new Set([
 ]);
 const UNREPORTED_ATTRIBUTE = /^(?:style|class|id|dir|lang|title|width|height|align|color|face|size|data-.*|aria-.*|role|start|type|target|rel|name)$/i;
 
+/** Tags that pass DOMPurify only to become plain lines in {@link flattenBlockWrappers}. */
+export const blockWrappers = (table: boolean): readonly string[] =>
+  table ? BLOCK_WRAPPERS : [...BLOCK_WRAPPERS, ...TABLE_WRAPPERS];
+
+/** What stands beside `node` in `root`, also when an inline element around `node` ends between them. */
+function siblingWithin(root: Node, node: Node, side: 'previousSibling' | 'nextSibling'): Node | null {
+  let current = node;
+  while (!current[side] && current.parentNode !== root) current = current.parentNode!;
+  return current[side];
+}
+
+/**
+ * Turns every block the editor has no node for into a `<div>` without attributes, which the editor
+ * reads as a separate paragraph, and into a line of its own inside `<pre>`. `removed` counts the
+ * ones that are reported as filtered.
+ */
+export function flattenBlockWrappers(
+  sanitized: string,
+  document: Document,
+  table: boolean,
+): { readonly markup: string; readonly removed: number } {
+  const { content } = inertTemplate(document, sanitized);
+  const wrappers = [...content.querySelectorAll(blockWrappers(table).join())];
+  if (wrappers.length === 0) return { markup: sanitized, removed: 0 };
+  let removed = 0;
+  for (const wrapper of wrappers) {
+    if (!UNREPORTED_ELEMENTS.has(wrapper.localName)) removed++;
+    const pre = wrapper.closest('pre');
+    if (pre) {
+      const { textContent } = wrapper;
+      const previous = siblingWithin(pre, wrapper, 'previousSibling');
+      const next = siblingWithin(pre, wrapper, 'nextSibling');
+      if (previous && !previous.textContent!.endsWith('\n')) wrapper.before('\n');
+      if (next && textContent && !textContent.endsWith('\n') && !next.textContent!.startsWith('\n')) wrapper.after('\n');
+      while (wrapper.firstChild) wrapper.before(wrapper.firstChild);
+      wrapper.remove();
+    } else {
+      const line = content.ownerDocument.createElement('div');
+      while (wrapper.firstChild) line.append(wrapper.firstChild);
+      wrapper.replaceWith(line);
+    }
+  }
+  return { markup: richTextFragmentHtml(content), removed };
+}
+
 /** DOMPurify configuration for one image policy. */
 function richTextSanitizerConfig(images: RichTextImagePolicy): Record<string, unknown> {
   return {
-    ALLOWED_TAGS: [...BLOCK_TAGS, ...MARK_TAGS, ...(images === 'remote' ? ['img'] : [])],
+    ALLOWED_TAGS: [...BLOCK_TAGS, ...blockWrappers(false), ...MARK_TAGS, ...(images === 'remote' ? ['img'] : [])],
     ALLOWED_ATTR,
     FORBID_ATTR: ['style', 'srcset', 'srcdoc', 'formaction', 'action', 'xlink:href'],
     FORBID_TAGS: ['style', 'script', 'form', 'input', 'button', 'select', 'textarea', 'option', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'link', 'base', 'meta'],
@@ -93,15 +142,18 @@ function inertTemplate(document: Document, markup: string): HTMLTemplateElement 
   return template;
 }
 
-function countReportedRemovals(purify: HtmlSanitizer): number {
+/** What DOMPurify dropped and a user may miss. The attributes of a wrapper go with the wrapper. */
+export function countReportedRemovals(purify: HtmlSanitizer, table: boolean): number {
+  const wrappers = blockWrappers(table);
   const removed = (purify as { removed?: unknown }).removed;
   if (!Array.isArray(removed)) return 0;
   let count = 0;
   for (const entry of removed as unknown[]) {
     if (typeof entry !== 'object' || entry === null) continue;
-    const record = entry as { element?: Node; attribute?: Attr | null };
+    const record = entry as { element?: Node; attribute?: Attr | null; from?: Node };
     if (record.attribute) {
-      if (!UNREPORTED_ATTRIBUTE.test(record.attribute.name)) count++;
+      if (!UNREPORTED_ATTRIBUTE.test(record.attribute.name) &&
+          !wrappers.includes(record.from?.nodeName.toLowerCase() ?? '')) count++;
     } else if (record.element) {
       const name = record.element.nodeName.toLowerCase();
       if (record.element.nodeType === 1 && !UNREPORTED_ELEMENTS.has(name)) count++;
@@ -140,8 +192,9 @@ export function sanitizeRichTextHtml(
     // A sanitizer that does not return a string is not the DOMPurify this policy was written for.
     throw new TypeError('The HTML sanitizer returned an unexpected result.');
   }
-  let removed = countReportedRemovals(purify);
-  const template = inertTemplate(options.document, sanitized);
+  const flat = flattenBlockWrappers(sanitized, options.document, false);
+  let removed = countReportedRemovals(purify, false) + flat.removed;
+  const template = inertTemplate(options.document, flat.markup);
   const schemes = richTextLinkSchemes(options.linkSchemes);
   for (const anchor of [...template.content.querySelectorAll('a')]) {
     const href = anchor.getAttribute('href');

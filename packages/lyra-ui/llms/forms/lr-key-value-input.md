@@ -49,7 +49,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 ### Properties & attributes
 
 - `entries: readonly LyraKeyValueEntry[]` — Detached, frozen snapshot of all editable rows (including disabled, secret, readonly, and draft rows). Reassign a new array to replace rows. When an assignment is too large to keep whole, the control shows how many entries were kept and omitted and is invalid (`badInput`), so that an incomplete list is not submitted unnoticed. The first edit by the user accepts the entries that are shown and clears that error; the note stays until `entries` or `value` is assigned again or the form is reset.
-- `value: string` — Live serialized string of enabled non-empty-key entries synchronized synchronously with `ElementInternals` and `FormData`. Assigning a JSON object, JSON entry array, or `.env` string repopulates `entries`.
+- `value: string` — Live serialized string of enabled non-empty-key entries synchronized synchronously with `ElementInternals` and `FormData`. Assigning a JSON object, JSON entry array, or `.env` string repopulates `entries`. In `.env` text, also when pasted, a quoted value may span lines when nothing but a comment follows its closing quote.
 - `defaultValue: string` (attribute `value`, reflected) — Reset default for `form.reset()`.
 - `valueFormat: 'json' | 'env' = 'json'` (attribute `value-format`, reflected) — Serialization format for `value`. Invalid values normalize to `'json'`.
 - `allowDuplicates: boolean = false` (attribute `allow-duplicates`, reflected) — When `false`, duplicate non-empty keys among enabled rows render a localized inline `row-error` and raise `badInput` validity.
