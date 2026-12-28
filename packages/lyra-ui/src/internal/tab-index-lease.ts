@@ -1,9 +1,17 @@
+import { attributeOf } from './safe-dom-read.js';
+
 /** A temporary tabindex assignment that preserves later author writes. */
 export interface TabIndexLease {
   set(element: HTMLElement | undefined, value: 0 | -1): void;
   release(): void;
   hasAuthored(element: HTMLElement): boolean;
 }
+
+/** Writes past the controls of a `<form>`, which can be named like the methods used here. */
+const writeTabIndex = (element: HTMLElement, value: string | null): void => {
+  if (value === null) Element.prototype.removeAttribute.call(element, 'tabindex');
+  else Element.prototype.setAttribute.call(element, 'tabindex', value);
+};
 
 export function leaseTabIndex(): TabIndexLease {
   let element: HTMLElement | undefined;
@@ -12,10 +20,7 @@ export function leaseTabIndex(): TabIndexLease {
   let consumerOwns = false;
 
   const release = (): void => {
-    if (element && !consumerOwns && element.getAttribute('tabindex') === lastManaged) {
-      if (authored === null) element.removeAttribute('tabindex');
-      else element.setAttribute('tabindex', authored);
-    }
+    if (element && !consumerOwns && attributeOf(element, 'tabindex') === lastManaged) writeTabIndex(element, authored);
     element = undefined;
     authored = null;
     lastManaged = null;
@@ -27,15 +32,15 @@ export function leaseTabIndex(): TabIndexLease {
       if (element !== next) {
         release();
         element = next;
-        authored = next?.getAttribute('tabindex') ?? null;
+        authored = next ? attributeOf(next, 'tabindex') : null;
       }
       if (!next) return;
-      if (consumerOwns || (lastManaged !== null && next.getAttribute('tabindex') !== lastManaged)) {
+      if (consumerOwns || (lastManaged !== null && attributeOf(next, 'tabindex') !== lastManaged)) {
         consumerOwns = true;
         return;
       }
-      next.tabIndex = value;
-      lastManaged = next.getAttribute('tabindex');
+      lastManaged = String(value);
+      writeTabIndex(next, lastManaged);
     },
     release,
     hasAuthored(target) {

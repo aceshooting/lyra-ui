@@ -266,6 +266,31 @@ it('moves a form as the chat surface when its controls are named after DOM metho
   expect(document.activeElement === input).to.equal(true);
 });
 
+for (const place of ['connected', 'detached']) {
+  for (const surfaceTag of ['p', 'form']) {
+    it(`moves a ${surfaceTag} into a ${place} form whose controls are named after DOM members`, async () => {
+      const names = ['moveBefore', 'insertBefore', 'isConnected', 'ownerDocument', 'parentNode', 'nextSibling', 'focus'];
+      const fields = () => names.map(name => Object.assign(document.createElement('input'), { name }));
+      const host = await fixture<HTMLElement>(html`<div></div>`);
+      const surface = document.createElement(surfaceTag);
+      if (surfaceTag === 'form') surface.append(...fields());
+      surface.tabIndex = -1;
+      const target = document.createElement('form');
+      target.append(...fields());
+      host.append(surface);
+      if (place === 'connected') host.append(target);
+      HTMLElement.prototype.focus.call(surface);
+      expect(document.activeElement === surface).to.equal(true);
+      const first = target.firstElementChild;
+      moveChatSurface(surface, target, first);
+      expect(target.firstElementChild === surface && surface.nextElementSibling === first).to.equal(true);
+      expect(document.activeElement === surface).to.equal(place === 'connected');
+      moveChatSurface(surface, target, first);
+      expect(target.firstElementChild === surface).to.equal(true);
+    });
+  }
+}
+
 it('moves a chat surface with whatever move the browser offers, and leaves focus elsewhere alone', async () => {
   const host = await fixture<HTMLElement>(html`<div><div id="from"><p id="surface">Answer</p></div><div id="to"><i></i></div><button>Outside</button></div>`);
   const [surface, target, outside] = ['#surface', '#to', 'button'].map(selector => host.querySelector<HTMLElement>(selector)!) as [HTMLElement, HTMLElement, HTMLElement];

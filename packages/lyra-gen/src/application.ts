@@ -133,11 +133,13 @@ export class DashboardApplication {
   revoke(): void { this.#committed = ++this.#ticket; this.#loading = undefined; this.#route = undefined; this.#clear(); }
   dispose(): void { this.#disposed = true; this.revoke(); }
   #clear(): void {
-    this.#controller?.abort();
-    this.#controller = undefined;
+    // Detached before any host code runs: an abort listener may already start the next navigation.
+    const controller = this.#controller;
     const cleanup = this.#cleanup;
+    this.#controller = undefined;
     this.#cleanup = undefined;
     this.#current = undefined;
+    controller?.abort();
     try { cleanup?.(); } finally { this.#options.onChange?.(undefined); }
   }
 }

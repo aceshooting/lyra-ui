@@ -289,3 +289,45 @@ for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
     }
   });
 }
+
+for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
+  describe(`${tag} moved within one task`, function () {
+    this.timeout(40_000);
+    afterEach(cleanup);
+    const place = async () => {
+      const holder = await fixture<HTMLElement>(html`<div></div>`);
+      const el = Object.assign(document.createElement(tag), { code: '{"a": 1}', language: 'zz-moved' });
+      holder.append(el);
+      return { holder, el };
+    };
+
+    it('loads a grammar that was replaced during the move, and drops one that was removed', async () => {
+      let started = false;
+      registerCodeGrammar('zz-moved', () => { started = true; return new Promise<never>(() => {}); });
+      const { holder, el } = await place();
+      await waitUntil(() => started, 'the first loader started', SLOW);
+      el.remove();
+      registerCodeGrammar('zz-moved', jsonGrammar);
+      holder.append(el);
+      await waitUntil(() => highlighted(el), 'the new grammar highlights', SLOW);
+      el.remove();
+      unregisterCodeGrammar('zz-moved');
+      holder.append(el);
+      await waitUntil(() => !highlighted(el) && el.matches(':state(error)'), 'plain text without a grammar', SLOW);
+      expect(el.getAttribute('aria-busy')).to.not.equal('true');
+    });
+
+    it('keeps its highlighted lines when nothing changed', async () => {
+      registerCodeGrammar('zz-moved', jsonGrammar);
+      const { holder, el } = await place();
+      await waitUntil(() => highlighted(el), 'highlighted', SLOW);
+      const painted = el.shadowRoot!.querySelector('.shiki');
+      el.remove();
+      registerCodeGrammar('zz-late', jsonGrammar);
+      holder.append(el);
+      await el.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(el.shadowRoot!.querySelector('.shiki') === painted).to.equal(true);
+    });
+  });
+}

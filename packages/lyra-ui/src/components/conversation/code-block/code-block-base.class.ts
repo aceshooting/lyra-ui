@@ -197,7 +197,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   /** Contents of the templates being read: each is a tree of its own to the observer. */
   private observedTemplates: DocumentFragment[] = [];
   private readonly slottedObserver = new OwnedMutationObserver(this, (records) => {
-    if ((this.code ?? '') !== '' || records.every((record) => this.isNamedSlotMutation(record))) return;
+    if (records.every((record) => this.isNamedSlotMutation(record))) return;
     this.updateBrowserDerivedState(() => this.syncSlottedCode());
   });
   private withoutDedentValue = false;
@@ -284,7 +284,14 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   }
 
   private syncSlottedCode(): void {
-    if (!this.isConnected || (this.code ?? '') !== '') return;
+    if (!this.isConnected) return;
+    if ((this.code ?? '') !== '') {
+      // Nothing is read, so nothing is watched and no removed template is kept.
+      this.slottedObserver.clear();
+      this.observedTemplates = [];
+      return;
+    }
+    if (!this.slottedObserver.active) this.slottedObserver.observe(this, { ...SOURCE_CHANGES, attributeFilter: ['slot'] });
     const templates: DocumentFragment[] = [];
     const next = this.readSlottedCode(templates);
     for (const content of this.observedTemplates) {
@@ -366,16 +373,19 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.refreshTheme();
-    this.slottedObserver.observe(this, { ...SOURCE_CHANGES, attributeFilter: ['slot'] });
     this.updateBrowserDerivedState(() => this.syncSlottedCode());
     this.resumedMove = this.teardown.cancel();
     this.stopGrammarSubscription ??= subscribeCodeGrammars((keys) => this.handleCodeGrammarChange(keys));
+    // No registration is reported between the two halves of a move.
+    if (this.resumedMove && this.grammarSource() !== this.grammarBeforeMove) this.reloadGrammar();
+    this.grammarBeforeMove = undefined;
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.stopGrammarSubscription?.();
     this.stopGrammarSubscription = undefined;
+    this.grammarBeforeMove = this.grammarSource();
     this.teardown.schedule();
     this.interactions.disconnect();
     this.slottedObserver.clear();
@@ -383,12 +393,17 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   }
 
   private stopGrammarSubscription?: () => void;
+  private grammarBeforeMove: unknown;
 
   /** A grammar was registered or removed in the library-level registry: re-highlight when it
    *  concerns this block's language. */
   private handleCodeGrammarChange(keys: ReadonlySet<string>): void {
     if (!this.isConnected || !this.language) return;
     if (!keys.has(normalizeShikiLanguage(this.language)) && !keys.has(this.language)) return;
+    this.reloadGrammar();
+  }
+
+  private reloadGrammar(): void {
     this.grammarUnavailable = false;
     this.reportedGrammarError = false;
     this.refreshRegisteredGrammar();
@@ -448,9 +463,7 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     this.seedFirstRenderState(() => this.refreshTheme());
     this.restoreFocusedLineAfterUpdate = codeBlockLineHasFocus(this);
     const usesSlottedCode = (this.code ?? '') === '';
-    if (changed.has('code') && usesSlottedCode) {
-      this.updateBrowserDerivedState(() => this.syncSlottedCode());
-    }
+    if (changed.has('code')) this.updateBrowserDerivedState(() => this.syncSlottedCode());
     if (changed.has('code') || (usesSlottedCode && changed.has('slottedCode'))) {
       this.plainTemplate = undefined;
       this.plainKey = [];
@@ -519,6 +532,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   protected beforeHighlightUpdate(_changed: PropertyValues): void {}
   protected abstract preSuppliedGrammar(): unknown;
+  /** The grammar or loader the current language is highlighted from, wherever it was supplied. */
+  protected grammarSource(): unknown { return this.preSuppliedGrammar(); }
   /** Whether the active language has an explicitly supplied grammar or loader. */
   protected hasPreSuppliedGrammar(): boolean { return Boolean(this.preSuppliedGrammar()); }
   protected abstract syncHighlight(): void;

@@ -128,12 +128,17 @@ test('a host that disposes the application while its screen is taken down mounts
 });
 
 test('a navigation that the teardown of a refresh starts wins over the refresh', async () => {
-  for (const hook of ['onChange', 'cleanup']) {
+  for (const hook of ['abort', 'onChange', 'cleanup']) {
+    const signals: AbortSignal[] = [];
     let refreshing = false;
     let opened: Promise<string> | undefined;
     const open = (at: string): void => { if (refreshing && at === hook) { refreshing = false; opened = app.navigate({ documentId: 'b' }); } };
     const app: DashboardApplication = new DashboardApplication({ store: heldStore(), context: () => viewer,
-      mount: () => () => { open('cleanup'); }, onChange: shown => { if (!shown) open('onChange'); } });
+      mount: ({ signal }) => {
+        signals.push(signal);
+        signal.addEventListener('abort', () => { open('abort'); });
+        return () => { open('cleanup'); };
+      }, onChange: shown => { if (!shown) open('onChange'); } });
     assert.equal(await app.navigate({ documentId: 'a' }), 'mounted');
     refreshing = true;
     assert.equal(await app.refresh(), 'superseded', hook);
@@ -141,5 +146,6 @@ test('a navigation that the teardown of a refresh starts wins over the refresh',
     assert.equal(app.current?.metadata.id, 'b', hook);
     assert.equal(await app.refresh(), 'mounted', hook);
     app.dispose();
+    assert.deepEqual(signals.map(signal => signal.aborted), [true, true, true], hook);
   }
 });

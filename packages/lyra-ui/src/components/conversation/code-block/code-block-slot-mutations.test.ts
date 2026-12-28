@@ -54,3 +54,26 @@ for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
     await waitUntil(() => text() === '4two');
   });
 }
+
+for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
+  it(`${tag} releases a template while code is set, and follows its content again afterwards`, async () => {
+    const el = document.createElement(tag);
+    el.innerHTML = '<template>one</template>';
+    (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+    const text = (): string => el.shadowRoot!.querySelector('[part~="code"], code')?.textContent?.trim() ?? '';
+    const watched = (): number => (el as unknown as { slottedObserver: { observations: Map<Node, unknown> } }).slottedObserver.observations.size;
+    await waitUntil(() => text() === 'one');
+    expect(watched()).to.equal(2);
+    el.code = 'explicit';
+    await el.updateComplete;
+    el.querySelector('template')!.remove();
+    expect(watched()).to.equal(0);
+    el.innerHTML = '<template>two</template>';
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect([text(), watched()]).to.deep.equal(['explicit', 0]);
+    el.code = '';
+    await waitUntil(() => text() === 'two');
+    el.querySelector('template')!.content.textContent = 'three';
+    await waitUntil(() => text() === 'three');
+  });
+}

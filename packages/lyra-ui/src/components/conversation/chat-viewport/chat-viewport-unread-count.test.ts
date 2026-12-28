@@ -108,3 +108,17 @@ it('counts again when a row leaves or joins the transcript by its slot alone', a
   last.removeAttribute('slot');
   await waitUntil(() => pill() === '3 new messages');
 });
+
+it('keeps a single form row with fields named like the virtual list API in slotted mode', async () => {
+  const el = document.createElement('lr-chat-viewport');
+  el.style.blockSize = '60px';
+  const form = document.createElement('form');
+  form.style.cssText = 'display: block; block-size: 300px';
+  form.innerHTML = '<input name="scrollToIndex"><input name="scrollContainer"><input name="addEventListener">';
+  el.append(form);
+  (await fixture<HTMLElement>(html`<div></div>`)).append(el);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-virtual')).to.equal(false);
+  const scroller = el.shadowRoot!.querySelector('[part="scroll"]')!;
+  await waitUntil(() => scroller.scrollTop > 200, 'the end of the row is followed');
+});

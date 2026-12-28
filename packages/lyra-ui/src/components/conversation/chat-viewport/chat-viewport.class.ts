@@ -432,9 +432,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   private get virtualListEl(): LyraVirtualList | null {
     const messages = this.messageElements;
-    const only = messages[0];
-    return only && messages.length === 1 && 'scrollToIndex' in only && 'scrollContainer' in only
-      ? (only as unknown as LyraVirtualList)
+    const only = messages[0] as unknown as LyraVirtualList | undefined;
+    // A form shows its fields as members, so the name alone does not make a list.
+    return only && messages.length === 1 && typeof only.scrollToIndex === 'function' && 'scrollContainer' in only
+      ? only
       : null;
   }
 

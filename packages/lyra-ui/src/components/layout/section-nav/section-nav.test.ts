@@ -543,3 +543,31 @@ for (const attribute of ['hidden', 'inert']) {
     await waitUntil(() => count() === 1, 'the moved container is read again');
   });
 }
+
+for (const name of ['focus', 'scrollIntoView', 'tabIndex', 'getAttribute', 'setAttribute', 'removeAttribute', 'textContent']) {
+  for (const tabindex of [true, false]) {
+    it(`jumps to a form with a control named ${name}, ${tabindex ? 'with' : 'without'} a tabindex`, async () => {
+      const page = await fixture<HTMLElement>(html`<div><lr-section-nav for="topics" selector="form"></lr-section-nav>
+        <div id="topics" style="block-size: 100px; overflow: auto"><div style="block-size: 400px"></div>
+          <form id="survey" role="heading" aria-level="2" style="block-size: 300px"><input name=${name} aria-label="Field">Survey</form></div></div>`);
+      const form = page.querySelector('form')!;
+      if (tabindex) Element.prototype.setAttribute.call(form, 'tabindex', '-1');
+      const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+      await waitUntil(() => nav.shadowRoot!.querySelector('a') !== null, 'the form is linked');
+      nav.shadowRoot!.querySelector('a')!.click();
+      expect(document.activeElement?.id).to.equal('survey');
+      await waitUntil(() => page.querySelector('#topics')!.scrollTop > 300, 'the form is scrolled to');
+      nav.remove();
+      expect(Element.prototype.hasAttribute.call(form, 'tabindex')).to.equal(tabindex);
+    });
+  }
+}
+
+it('uses the focus and scrolling of a custom element destination', async () => {
+  const calls: string[] = [];
+  const page = await fixture<HTMLElement>(html`<div><lr-section-nav for="topics" selector="x-section-target"></lr-section-nav>
+    <div id="topics"><x-section-target id="own" aria-label="Own" tabindex="-1"></x-section-target></div></div>`);
+  Object.assign(page.querySelector('#own')!, { focus: () => calls.push('focus'), scrollIntoView: () => calls.push('scroll') });
+  page.querySelector('lr-section-nav')!.shadowRoot!.querySelector('a')!.click();
+  expect(calls).to.deep.equal(['focus', 'scroll']);
+});

@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { attributeOf, closestOf, getRootNodeOf, hasAttributeOf, matchesOf, parentElementOf, querySelectorAllOf, querySelectorOf } from '../../../internal/safe-dom-read.js';
+import { attributeOf, closestOf, getRootNodeOf, hasAttributeOf, matchesOf, memberOf, parentElementOf, querySelectorAllOf, querySelectorOf, scrollElementIntoView, textContentOf } from '../../../internal/safe-dom-read.js';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -218,7 +218,7 @@ export class LyraSectionNav extends LyraElement {
         if (!isHtmlElement(target) || target === this || closestOf(target, '[hidden],[inert]')) continue;
         const summary = matchesOf(target, 'details') ? target.querySelector(':scope > summary') : null;
         const heading = matchesOf(target, headings) ? target : querySelectorOf(summary ?? target, headings) ?? summary;
-        const label = attributeOf(target, 'aria-label')?.trim() || heading?.textContent?.trim();
+        const label = attributeOf(target, 'aria-label')?.trim() || (heading && textContentOf(heading)?.trim());
         if (!label) continue;
         let id = attributeOf(target, 'id');
         if (!id) {
@@ -288,9 +288,9 @@ export class LyraSectionNav extends LyraElement {
       }
     }
     this.focusLease.release();
-    if (!hasAttributeOf(target, 'tabindex') && target.tabIndex < 0) this.focusLease.set(target, -1);
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ behavior: motionScrollBehavior(this), block: 'start' });
+    if (!hasAttributeOf(target, 'tabindex') && memberOf(target, 'tabIndex') < 0) this.focusLease.set(target, -1);
+    memberOf(target, 'focus').call(target, { preventScroll: true });
+    scrollElementIntoView(target, { behavior: motionScrollBehavior(this), block: 'start' });
     this.scheduleMeasure();
   }
 

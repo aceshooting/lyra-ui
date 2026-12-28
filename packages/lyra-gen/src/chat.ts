@@ -443,12 +443,19 @@ export class LyraGenChatController {
 
 export function createChatStream(options: LyraGenChatOptions): LyraGenChatController { return new LyraGenChatController(options); }
 
+/** A member of a node. For a form it comes from the prototype, where no control can hide it. */
+function memberOf<T extends Node, K extends keyof T>(node: T, name: K): T[K] {
+  const form = Object.prototype.toString.call(node) === '[object HTMLFormElement]';
+  return Reflect.get(form ? Object.getPrototypeOf(node) as T : node, name, node) as T[K];
+}
+
 /** Move the existing host-owned shell, never reconstruct its generated view. This preserves
  * element identity; pending loads/approvals may cancel on browsers using disconnect/reconnect.
  * Browser focus, panel accessibility and transcript scroll still need composition qualification. */
 export function moveChatSurface(surface: HTMLElement, host: HTMLElement, before: Node | null = null): void {
-  if (surface.parentNode === host && surface.nextSibling === before) return;
-  let focused: Element | null = surface.ownerDocument.activeElement;
+  if (memberOf(surface, 'parentNode') === host && memberOf(surface, 'nextSibling') === before) return;
+  const surfaceDocument = memberOf(surface, 'ownerDocument');
+  let focused: Element | null = surfaceDocument.activeElement;
   while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
   let owner: Node | null = focused;
   let restore = false;
@@ -460,7 +467,10 @@ export function moveChatSurface(surface: HTMLElement, host: HTMLElement, before:
     owner = root.nodeType === 11 && 'host' in root ? (root as ShadowRoot).host : null;
   }
   const target = host as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
-  if (target.moveBefore && surface.isConnected && host.isConnected && surface.ownerDocument === host.ownerDocument) target.moveBefore(surface, before);
-  else host.insertBefore(surface, before);
-  if (restore && focused?.isConnected && typeof (focused as HTMLElement).focus === 'function') (focused as HTMLElement).focus({ preventScroll: true });
+  const move = memberOf(target, 'moveBefore');
+  if (move && memberOf(surface, 'isConnected') && memberOf(host, 'isConnected') && surfaceDocument === memberOf(host, 'ownerDocument')) move.call(host, surface, before);
+  else memberOf(host, 'insertBefore').call(host, surface, before);
+  if (!restore || !focused || !memberOf(focused, 'isConnected')) return;
+  const focus = memberOf(focused as HTMLElement, 'focus');
+  if (typeof focus === 'function') focus.call(focused, { preventScroll: true });
 }

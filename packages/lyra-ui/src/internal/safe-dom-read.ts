@@ -130,6 +130,11 @@ export const scrollElementIntoView = (element: Element, options: ScrollIntoViewO
   (typeof own === 'function' ? own : Element.prototype.scrollIntoView).call(element, options);
 };
 
+/** A member of an element that a custom element may override, such as `focus`. For a `<form>` it comes
+ *  from the prototype, where no control can shadow it. */
+export const memberOf = <K extends keyof HTMLElement>(element: HTMLElement, name: K): HTMLElement[K] =>
+  Reflect.get(localNameOf(element) === 'form' ? Object.getPrototypeOf(element) : element, name, element);
+
 /** The slot an element or text node is assigned to, read through the prototype getter so a
  *  `<form>` control named `assignedSlot` cannot shadow it. */
 export const assignedSlotOf = (node: Node): HTMLSlotElement | null => {
