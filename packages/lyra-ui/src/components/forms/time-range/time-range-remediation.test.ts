@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { centerOf } from '../../../../test/geometry.js';
 import type { LyraTimeRange } from '../../lr-time-range.js';
 import '../../lr-time-range.js';
 
@@ -118,7 +119,7 @@ it('time-range keeps a fractional min as the step grid anchor for keyboard and p
     stops.push(el.start);
   }
   expect(stops).to.deep.equal([1.5, 2.5, 3.5, 2.5, 1.5, 0.5]);
-  const rect = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect();
+  const rect = el.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!.getBoundingClientRect();
   handle.setPointerCapture = () => {};
   el.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!.dispatchEvent(new PointerEvent('pointerdown', {
     bubbles: true, pointerId: 61, pointerType: 'mouse', button: 0, clientX: rect.left + rect.width * (0.9 / 9.5),
@@ -159,7 +160,7 @@ it('time-range does not focus a handle when an input listener disables the contr
   const el = await fixture<LyraTimeRange>(html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`);
   for (const handle of el.shadowRoot!.querySelectorAll<HTMLElement>('[role="slider"]')) handle.setPointerCapture = () => {};
   el.addEventListener('lr-input', () => { el.disabled = true; }, { once: true });
-  const rect = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect();
+  const rect = el.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!.getBoundingClientRect();
   el.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!.dispatchEvent(new PointerEvent('pointerdown', {
     bubbles: true, pointerId: 71, pointerType: 'mouse', button: 0, clientX: rect.left + rect.width * 0.1,
   }));
@@ -239,8 +240,57 @@ for (const dir of ['ltr', 'rtl']) {
       }
       const ordered = [...centers].sort((a, b) => (name === 'start' ? a - b : b - a));
       expect(centers, name).to.deep.equal(ordered);
-      expect(Math.abs(centers[1]! - centers[0]!), `${name}: first step`).to.be.closeTo(3.06, 0.3);
+      const step = base.querySelector('[part="track"]')!.getBoundingClientRect().width / 100;
+      expect(Math.abs(centers[1]! - centers[0]!), `${name}: first step`).to.be.closeTo(step, 0.1);
       expect(centers[3], `${name}: middle`).to.be.closeTo(160, 0.5);
     }
   });
+
+  it(`time-range drags both handles along the painted interval and seeks on the same axis (${dir})`, async () => {
+    const el = await fixture<LyraTimeRange>(html`<lr-time-range dir=${dir}
+      style="inline-size: 320px; font-size: 20px; --lr-transition-interactive: none"></lr-time-range>`);
+    const part = (name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+    const base = part('base').getBoundingClientRect();
+    for (const [handleSize, hitSize] of [['', ''], ['1rem', 'calc(2em + 2px)'], ['2.5em', '2rem']] as const) {
+      el.style.setProperty('--lr-time-range-handle-size', handleSize);
+      el.style.setProperty('--lr-time-range-hit-size', hitSize);
+      el.start = 0;
+      el.end = 100;
+      await el.updateComplete;
+      const start = part('handle-start');
+      const hit = parseFloat(getComputedStyle(start, '::before').width);
+      const inset = Math.max(start.getBoundingClientRect().width, hit) / 2;
+      const first = centerOf(start)[0];
+      const last = centerOf(part('handle-end'))[0];
+      for (const [name, endpoint, step] of [['start', first, 1], ['end', last, 99]] as const) {
+        const handle = part(`handle-${name}`);
+        handle.setPointerCapture = () => {};
+        handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 81, clientX: endpoint }));
+        const next = Math.round(first + (last - first) * step / 100);
+        window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 81, clientX: next }));
+        await el.updateComplete;
+        expect(el[name]).to.equal(step);
+        expect(Math.min(endpoint - base.left, base.right - endpoint)).to.be.closeTo(inset, 0.1);
+        expect(centerOf(handle)[0]).to.be.closeTo(next, 0.6);
+        const fill = part('range').getBoundingClientRect();
+        expect(endpoint < base.left + base.width / 2 ? fill.left : fill.right).to.be.closeTo(next, 0.6);
+        window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 81, clientX: endpoint }));
+        window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 81 }));
+        expect(el[name]).to.equal(name === 'start' ? 0 : 100);
+      }
+      const quarter = first + (last - first) / 4;
+      part('track').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 82, clientX: quarter }));
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 82 }));
+      expect(el.start).to.equal(25);
+    }
+  });
 }
+
+it('time-range collapses the axis at the center when the hit target is wider than its base', async () => {
+  const el = await fixture<LyraTimeRange>(html`<lr-time-range style="inline-size: 20px"></lr-time-range>`);
+  const center = centerOf(el)[0];
+  for (const handle of el.shadowRoot!.querySelectorAll('[role="slider"]')) {
+    expect(centerOf(handle)[0]).to.be.closeTo(center, 0.1);
+  }
+  expect(el.shadowRoot!.querySelector('[part="range"]')!.getBoundingClientRect().width).to.equal(0);
+});

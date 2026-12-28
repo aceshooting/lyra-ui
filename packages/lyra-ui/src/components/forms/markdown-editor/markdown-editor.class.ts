@@ -774,7 +774,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     const start = ta.selectionStart;
     const end = ta.selectionEnd;
     const text = ta.value.slice(start, end);
-    const key = `${start}:${end}:${ta.value.length}:${text}`;
+    const key = `${start}:${end}:${text}`;
     if (key === this.lastSelection) return;
     this.lastSelection = key;
     this.emit('lr-selection-change', { start, end, text });

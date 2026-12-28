@@ -4,7 +4,7 @@ import '../../lr-time-range.js';
 import type { LyraTimeRange } from '../../lr-time-range.js';
 
 describe("click-to-seek on the track", () => {
-  /** Pins `[part="base"]` to a 200px-wide box at x=0 and neutralizes pointer capture, exactly as
+  /** Pins `[part="track"]` to a 200px-wide box at x=0 and neutralizes pointer capture, exactly as
    *  the drag tests above do, so a pointerdown's clientX maps to a known ratio. */
   function pinTrack(el: LyraTimeRange): HTMLElement {
     const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
@@ -282,7 +282,7 @@ describe("click-to-seek on the track", () => {
       new PointerEvent("pointermove", { pointerId: 3, clientX: 140 })
     );
     expect(el.end).to.equal(70);
-    expect(base.getBoundingClientRect().width).to.equal(200);
+    expect(base.querySelector('[part="track"]')!.getBoundingClientRect().width).to.equal(200);
   });
 
   it('refuses a track click that would start a second drag from a different window while one is already active', async () => {

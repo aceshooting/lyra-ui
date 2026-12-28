@@ -86,6 +86,23 @@ describe('tree changes during an operation', () => {
     });
   }
 
+  for (const [form, count] of [['nested', 3], ['windowed', 600]] as const) {
+    it(`distinguishes a new focus choice from automatic focus repair when a ${form} tree removes the original row`, async () => {
+      for (const redirect of [false, true]) {
+        const data = flat(count);
+        const tree = await mount(data);
+        expect(windowed(tree)).to.equal(form === 'windowed');
+        await focusByKeyboard(item(tree, 'n0')!);
+        tree.data = data.slice(1);
+        const revealed = tree.revealNode('n2');
+        // Choose the same row that would otherwise receive fallback focus, before the refresh runs.
+        if (redirect) item(tree, 'n1')!.click();
+        expect(await revealed).to.equal(!redirect);
+        expect((document.activeElement as LyraTreeItem).nodeId).to.equal(redirect ? 'n1' : 'n2');
+      }
+    });
+  }
+
   it('reveals a node of a source by its key', async () => {
     const tree = await mount([], { treeSource: rowsSource() });
     await waitUntil(() => sourceRows(tree) === 3);

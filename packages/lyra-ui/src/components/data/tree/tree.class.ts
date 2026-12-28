@@ -967,6 +967,9 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
           : focusedId != null && this.findItem(this.data, focusedId)
             ? focusedId
             : this.activeId;
+      // Follow automatic focus repair only if the refresh displaced the reveal's own starting row.
+      const reveal = this.bulkHostView?.latestReveal;
+      if (reveal?.originId === focusedId) reveal.originId = this.pendingFocusId;
     }
     // Even generated rows can become inert through the DOM. Resolve against live elements and
     // consume the pending mutation in this update.

@@ -120,7 +120,7 @@ describe('<lr-markdown-editor> boundaries', () => {
     const el = await fixture<LyraMarkdownEditor>(html`<lr-markdown-editor value="hello world"></lr-markdown-editor>`);
     const texts: string[] = [];
     el.addEventListener('lr-selection-change', (event) => { texts.push(event.detail.text); });
-    for (const value of ['hello world', 'other world']) {
+    for (const value of ['hello world', 'hello world!', 'other world!']) {
       el.value = value;
       el.setSelectionRange(0, 5);
       el.input!.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }));

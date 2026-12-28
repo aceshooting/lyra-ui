@@ -17,11 +17,11 @@ export function timeRangeFixture(step?: number): Promise<LyraTimeRange> {
 /** Synthetic drags use a 200px track and cannot capture a real pointer. */
 export function stubTimeRangePointerGeometry(base: HTMLElement, ...handles: HTMLElement[]): void {
   for (const handle of handles) handle.setPointerCapture = () => {};
-  base.getBoundingClientRect = () => new DOMRect(0, 0, 200, 0);
+  base.querySelector('[part="track"]')!.getBoundingClientRect = () => new DOMRect(0, 0, 200, 0);
 }
 
 export function stubZeroWidthTrack(base: HTMLElement): void {
-  base.getBoundingClientRect = () => new DOMRect();
+  base.querySelector('[part="track"]')!.getBoundingClientRect = () => new DOMRect();
 }
 
 export function beginChangedStartDrag(el: LyraTimeRange, pointerId: number): void {

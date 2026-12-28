@@ -14,9 +14,12 @@ const identity = value => digest(stable(value));
 const require = (condition, message) => { if (!condition) throw new TypeError(message); };
 const fileDigest = async file => digest(await readFile(file));
 
-export function profileBrowserResolution() {
+export function profileBrowserResolution(sdkVersion) {
   // Installed consumers resolve package imports without contributor-only source aliases.
-  return { tsconfigRaw: { compilerOptions: {} }, conditions: ['browser', 'production'], define: { 'process.env.NODE_ENV': '"production"' } };
+  return {
+    tsconfigRaw: { compilerOptions: {} }, conditions: ['browser', 'production'],
+    define: { 'process.env.NODE_ENV': '"production"', __AI_SDK_VERSION__: JSON.stringify(sdkVersion) },
+  };
 }
 
 export function profileInputKey(file, workingDirectory = here, repositoryRoot = root) {
@@ -130,8 +133,7 @@ export async function prepareProfileHost({ fixtureDirectory = new URL('./profile
   try {
     const build = await buildTools.esbuild.build({ absWorkingDir: here, entryPoints: [fileURLToPath(new URL('main.js', fixtureDirectory))], bundle: true,
       splitting: true, format: 'esm', platform: 'browser', target: 'es2022', outdir: join(scratch, 'assets'), minify: true, sourcemap: false,
-      define: { __AI_SDK_VERSION__: JSON.stringify(aiMetadata.version) },
-      metafile: true, logLevel: 'silent', ...profileBrowserResolution(),
+      metafile: true, logLevel: 'silent', ...profileBrowserResolution(aiMetadata.version),
       plugins: [buildTools.plugin, sdkPlugin], external: buildTools.optionalPeers.flatMap(peer => [peer, `${peer}/*`]) });
     const inputs = {}, assets = new Map();
     for (const file of Object.keys(build.metafile.inputs).sort()) inputs[profileInputKey(file)] = await fileDigest(resolve(here, file));

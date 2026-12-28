@@ -48,6 +48,7 @@ export const styles: CSSResultGroup = [
   }
   /* On the parts too, so a token set through ::part() counts there. */
   :host,
+  [part~="base"],
   [part~="track"],
   [part~="range"],
   [part^="handle"] {
@@ -121,24 +122,33 @@ export const styles: CSSResultGroup = [
     position: relative;
     inline-size: 100%;
     block-size: var(--lr-time-range-base-size, var(--_lr-time-range-base-size));
-    display: flex;
-    align-items: center;
+    /* One containing block for every percentage. Keep the full base clickable and
+       collapse the track at its midpoint if even one handle cannot fit. */
+    --_lr-time-range-inset: min(50%, max(var(--_lr-time-range-hit), var(--_lr-time-range-handle)) / 2);
+    display: grid;
+    grid-template-columns: var(--_lr-time-range-inset) 1fr var(--_lr-time-range-inset);
+    overflow-x: clip;
+  }
+  [part="track"],
+  [part="range"],
+  [part^="handle"] {
+    position: absolute;
+    grid-column: 2 / 3;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
   }
   [part="track"] {
-    position: absolute;
     inset-inline: 0;
     block-size: var(--_lr-time-range-track);
     border-radius: var(--lr-size-2px);
     background: var(--lr-time-range-track-bg, var(--lr-color-border));
   }
   [part="range"] {
-    position: absolute;
     block-size: var(--_lr-time-range-track);
     border-radius: var(--lr-size-2px);
     background: var(--lr-time-range-range-bg, var(--lr-color-brand));
   }
   [part^="handle"] {
-    position: absolute;
     inline-size: var(--_lr-time-range-handle);
     block-size: var(--_lr-time-range-handle);
     border-radius: 50%;
@@ -147,39 +157,21 @@ export const styles: CSSResultGroup = [
       var(--lr-time-range-handle-border-color, var(--lr-color-surface));
     /* Resting chrome, not an overlay: a knob riding on its own track, matching lr-slider's thumb. */
     box-shadow: var(--lr-shadow-s);
-    /* Shifted by the same share of its own size as its place on the track: flush with the edge at both
-       ends, centered in the middle, and always moving in the direction of the value. */
-    transform: translateX(calc(-1 * var(--_lr-time-range-at)));
+    margin-inline-start: calc(var(--_lr-time-range-handle) / -2);
     cursor: grab;
     touch-action: none;
     transition: var(--_lr-motion-animation, var(--lr-transition-interactive));
   }
-  /* inset-inline-start starts at the physical right edge under :dir(rtl), so the shift flips sign. */
-  :host(:dir(rtl)) [part^="handle"] {
-    transform: translateX(var(--_lr-time-range-at));
-  }
-  /* The dot's base size is var(--lr-size-14px), literal only at the default m tier; elsewhere it
-     scales with --lr-time-range-size-scale, 7px at 2xs to 19.6px at xl -- always well under the
-     var(--lr-size-24px) touch-target minimum, despite touch-action: none advertising a touch drag.
-     So a transparent ::before widens the hit area instead of the handle box, floored at 24px via
-     max() below: the drag area never shrinks with the dot at small tiers, and only grows past 24px
-     once the scaled 28px base overtakes the floor (m and up). Purely additive -- onPointerMove
-     (time-range.class.ts) measures only [part="base"]'s rect and e.clientX/e.clientY, never the handle's
-     own, and a pointerdown inside the ::before still reports e.target as the real handle, since
-     pseudo-elements have no event target. */
+  /* Center the transparent hit area on the dot, including at the two ends of the track. */
   [part^="handle"]::before {
     content: "";
     position: absolute;
     inset-block-start: 50%;
-    /* The same share again, so the hit area never leaves the control. */
-    inset-inline-start: var(--_lr-time-range-at);
+    inset-inline-start: calc(50% - var(--_lr-time-range-hit) / 2);
     inline-size: var(--_lr-time-range-hit);
     block-size: var(--_lr-time-range-hit);
-    transform: translate(calc(-1 * var(--_lr-time-range-at)), -50%);
+    transform: translateY(-50%);
     border-radius: 50%;
-  }
-  :host(:dir(rtl)) [part^="handle"]::before {
-    transform: translate(var(--_lr-time-range-at), -50%);
   }
   [part^="handle"]:focus-visible {
     ${focusRing}

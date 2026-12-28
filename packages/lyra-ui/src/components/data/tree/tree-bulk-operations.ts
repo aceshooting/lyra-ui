@@ -1,5 +1,4 @@
-import { activeFocusFromHost, captureFocusContinuity } from '../../../internal/active-element.js';
-import { composedContains } from '../../../internal/composed-tree.js';
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { inheritedPreference, preferenceMediaMatches } from '../../../internal/preferences.js';
 import { TREE_ATTACHED_ITEM } from '../../../internal/tree-attached-item.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
@@ -46,6 +45,7 @@ export interface TreeBulkHost {
   bulkCollapseGeneration: number;
   readonly connectionGeneration: number;
   activeCollapse?: ActiveTreeCollapse;
+  latestReveal?: { originId: string | null };
   syncRequested: boolean;
   activeId: string | null;
   setSelectionSyncPending(value: boolean): void;
@@ -77,9 +77,6 @@ function emitTreeBulkToggle(host: TreeBulkHost, expanded: boolean, changed: Read
   }
 }
 
-/** The call that each tree follows; a newer one ends the older. */
-const latestReveal = /* @__PURE__ */ new WeakMap<HTMLElement, symbol>();
-
 /** Opens the ancestors of data node `id`, scrolls its row into view, and focuses it. */
 export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promise<boolean> {
   if (host.treeSource !== undefined) return host.revealSourceKey(id);
@@ -105,20 +102,14 @@ export async function revealTreeDataNode(host: TreeBulkHost, id: string): Promis
     });
     if (!find(data)) return false;
   }
-  const call = Symbol();
-  latestReveal.set(host.element, call);
   host.window?.cancelFocus();
   const unmoved = captureFocusContinuity(host.element);
-  const originId = host.deepFocusedNode()?.nodeId;
-  // New data can replace the focused row's item, or take the row out and focus another one. Any other
-  // row that has focus by now was chosen after this call.
-  const keepsFocus = (): boolean => unmoved() || (originId !== undefined && (
-    host.deepFocusedNode()?.nodeId === originId ||
-    (!host[TREE_ATTACHED_ITEM](originId) && composedContains(host.element, activeFocusFromHost(host.element)))));
+  const call = { originId: host.deepFocusedNode()?.nodeId ?? null };
+  host.latestReveal = call;
   await host.updateComplete;
   const current = (): boolean =>
-    latestReveal.get(host.element) === call &&
-    keepsFocus() &&
+    host.latestReveal === call &&
+    (unmoved() || (call.originId !== null && host.deepFocusedNode()?.nodeId === call.originId)) &&
     host.element.isConnected &&
     host.element.ownerDocument === owner &&
     host.treeSource === undefined &&

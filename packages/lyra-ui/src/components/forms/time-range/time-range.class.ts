@@ -861,8 +861,13 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     const base = this.renderRoot.querySelector('[part="base"]') as HTMLElement | null;
     if (!base || base.ownerDocument.defaultView !== captureTarget.ownerDocument.defaultView) return undefined;
     return this.dragController.begin(e, {
-      handle, changed: false, captureTarget, rect: measured ?? base.getBoundingClientRect(), rtl: this.effectiveDirection === 'rtl',
+      handle, changed: false, captureTarget, rect: measured ?? this.trackRect(), rtl: this.effectiveDirection === 'rtl',
     });
+  }
+
+  /** The track spans the handle centers. Snapshot it once per gesture after CSS resolves the insets. */
+  private trackRect(): DOMRect {
+    return this.renderRoot.querySelector('[part="track"]')!.getBoundingClientRect();
   }
 
   /** Domain value at a pointer position, using the same mirrored ratio `onPointerMove` uses so a
@@ -895,8 +900,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       this.renderRoot.querySelectorAll('[part="handle-start"],[part="handle-end"]'),
     ) as HTMLElement[];
     if (handles.length === 0 || handles.includes(e.target as HTMLElement)) return;
-    // Bound on the rendered base, which always holds both handles.
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const rect = this.trackRect();
     if (rect.width === 0) return;
     const target = this.valueAtPointer(e.clientX, rect, this.effectiveDirection === 'rtl');
     const handle = this.nearestHandle(target);
@@ -1060,7 +1064,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           aria-valuemax=${startBounds.max}
           aria-valuenow=${startValue ?? nothing}
           aria-valuetext=${startValueText ?? nothing}
-          style=${styleMap({ 'inset-inline-start': `${startPct}%`, '--_lr-time-range-at': `${startPct}%` })}
+          style=${styleMap({ 'inset-inline-start': `${startPct}%` })}
           @pointerdown=${(e: PointerEvent) => this.onPointerDown('start', e)}
           @keydown=${(e: KeyboardEvent) => this.onKeyDown('start', e)}
           @keyup=${(e: KeyboardEvent) => this.onKeyUp(e)}
@@ -1078,7 +1082,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           aria-valuemax=${endBounds.max}
           aria-valuenow=${endValue ?? nothing}
           aria-valuetext=${endValueText ?? nothing}
-          style=${styleMap({ 'inset-inline-start': `${endPct}%`, '--_lr-time-range-at': `${endPct}%` })}
+          style=${styleMap({ 'inset-inline-start': `${endPct}%` })}
           @pointerdown=${(e: PointerEvent) => this.onPointerDown('end', e)}
           @keydown=${(e: KeyboardEvent) => this.onKeyDown('end', e)}
           @keyup=${(e: KeyboardEvent) => this.onKeyUp(e)}
