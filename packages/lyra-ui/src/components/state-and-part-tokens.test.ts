@@ -259,6 +259,18 @@ describe('forced colors', () => {
     });
   }
 
+  it('the skip link of lr-page shows hover while it has the keyboard focus', async () => {
+    const host = await mount(html`<lr-page></lr-page>`);
+    const link = query(host.shadowRoot!, '[part~="skip-to-content"]');
+    link.style.transition = 'none';
+    await focusByKeyboard(link);
+    const read = (): string[] => [getComputedStyle(link).backgroundColor, getComputedStyle(link).color];
+    expect(read()[0]).to.not.equal(system('Highlight'));
+    await hoverUntilMatched(link, 'the pointer is on the link');
+    expect(read()).to.deep.equal([system('Highlight'), system('HighlightText')]);
+    expect(getComputedStyle(link).outlineStyle, 'the focus ring stays').to.not.equal('none');
+  });
+
   it('the close affordance of the active lr-tab differs from the tab fill', async () => {
     const tab = await mount(html`<lr-tab active closable>One</lr-tab>`);
     const close = query(tab.shadowRoot!, '[part~="close-button"]');
@@ -318,8 +330,8 @@ describe('icon button colors hold through hover and press', () => {
     }
   });
 
-  it('lr-copy-button: a color set on its base part', async () => {
-    const wrapper = await fixture<HTMLElement>(html`<div><style>lr-copy-button::part(base) { --lr-icon-button-color: ${GREEN}; }</style>
+  for (const part of ['base', 'base-control']) it(`lr-copy-button: a color set on its ${part} part`, async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><style>lr-copy-button::part(${part}) { --lr-icon-button-color: ${GREEN}; }</style>
       <lr-copy-button value="x"></lr-copy-button></div>`);
     const copy = query(wrapper, 'lr-copy-button') as Mounted;
     await copy.updateComplete;

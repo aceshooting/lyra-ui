@@ -158,7 +158,7 @@ export function createBuilderModel(contracts) {
         const input = command.value;
         if (input.kind === 'look') { next.look = look(input.value); next.runtime = true; delete next.storedLook; }
         else if (input.kind === 'tokens') next.groups.imported = tokens(input.value);
-        else if (input.kind === 'preferences') next.preferences = preferences(input.value);
+        else if (input.kind === 'preferences') return reduce(draft, { type: 'preferences', value: input.value });
         else if (input.kind === 'style-record') {
           next = { ...createDraft({ looks: [{ id: 'lyra', tokens: {} }] }), preferences: draft.preferences, revision: next.revision };
           next.look = look(input.look);

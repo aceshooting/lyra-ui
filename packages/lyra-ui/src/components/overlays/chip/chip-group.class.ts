@@ -688,14 +688,16 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     });
   };
 
-  /** The chips this group owns while a selection mode is active: valued, in the assigned slot. */
+  /** The chips this group owns while a selection mode is active: valued, in the assigned slot. In
+   *  `multiple` a blank value cannot be part of `value`, so its chip is not one of them. */
   private managedChips(
     children = this.assignedChildren(),
   ): (Element & { value?: string; selected: boolean; toggleable: boolean })[] {
     if (this.selection === 'none') return [];
     return children.filter(
       (child): child is Element & { value?: string; selected: boolean; toggleable: boolean } =>
-        'toggleable' in child && 'selected' in child && typeof (child as { value?: unknown }).value === 'string',
+        'toggleable' in child && 'selected' in child && typeof (child as { value?: unknown }).value === 'string' &&
+        (this.selection === 'single' || (child as unknown as { value: string }).value.trim() !== ''),
     );
   }
 

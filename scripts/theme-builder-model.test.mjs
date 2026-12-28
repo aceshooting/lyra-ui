@@ -62,8 +62,12 @@ test('a record from exportLyraStyle keeps its style options and opacity', () => 
   const composed = api.compose(draft);
   for (const [key, value] of Object.entries(painted)) assert.equal(composed[key], value, key);
   assert.equal(composed.contrast, undefined, 'preferences paint contrast and motion');
-  const changed = api.reduce(draft, { type: 'preferences', value: { contrast: 'system', motion: 'reduce' } });
-  assert.deepEqual(JSON.parse(api.exportDraft(changed, 'style-record').text), { ...record, contrast: 'system' });
+  const value = { contrast: 'system', motion: 'reduce' };
+  for (const command of [{ type: 'preferences', value }, { type: 'import', value: parse(value, 'preferences').value }]) {
+    const changed = api.reduce(draft, command);
+    assert.deepEqual(changed.preferences, value, command.type);
+    assert.deepEqual(JSON.parse(api.exportDraft(changed, 'style-record').text), { ...record, contrast: 'system' }, command.type);
+  }
   assert.equal(api.reduce(draft, { type: 'reset' }).options, undefined);
   for (const fields of [{ contrast: 'less' }, { motion: null }, { shape: 'oval' }, { chartPalette: 'x' }, { surfaceOpacity: 2 }, { surfaceOpacity: '0.5' }, { surfaceOpacity: null }]) {
     assert.equal(parse({ version: 2, ...fields }, 'style-record').ok, false, JSON.stringify(fields));

@@ -144,6 +144,38 @@ describe('canvas color resolution', () => {
     }
   });
 
+  it('needs no probe for tokens that hold literal colors, in any draw', async () => {
+    const scope = await fixture<HTMLElement>(html`<div style="--a: #0E006E; --b: var(--missing, rgb(4, 5, 6)); --c: light-dark(red, blue)"></div>`);
+    const root = scope.attachShadow({ mode: 'open' });
+    const cache = new ChartTokenCache(scope);
+    const draw = (...colors: string[]): string[] => {
+      cache.beginThemeDraw();
+      const resolved = colors.map((color) => cache.resolve(color, 'transparent'));
+      cache.rememberTheme();
+      return resolved;
+    };
+    const probes = await countProbes(root, async () => {
+      for (let index = 0; index < 2; index += 1) expect(draw('var(--a)', 'var( --b )')).to.deep.equal(['rgb(14, 0, 110)', 'rgb(4, 5, 6)']);
+      scope.style.setProperty('--a', '#fff');
+      expect(draw('var(--a)')).to.deep.equal(['rgb(255, 255, 255)']);
+    });
+    expect(probes).to.equal(0);
+    expect(draw('var(--c)', 'var(--missing)')).to.deep.equal(['rgb(255, 0, 0)', 'transparent']);
+    expect(draw('var(--missing, var(--c))', 'var(--missing, var(--missing))')).to.deep.equal(['rgb(255, 0, 0)', 'transparent']);
+
+    const series = Array.from({ length: 8 }, (_, index) => index + 1);
+    for (const index of series) scope.style.setProperty(`--lr-color-chart-${index}`, `#00000${index}`);
+    scope.style.setProperty('--lr-chart-color-2', '#ffffff');
+    const palette = series.map((index) => `var(--lr-chart-color-${index}, var(--lr-color-chart-${index}))`);
+    const expected = series.map((index) => index === 2 ? 'rgb(255, 255, 255)' : `rgb(0, 0, ${index})`);
+    for (const time of ['first', 'second']) {
+      const seriesProbes = await countProbes(root, async () => {
+        expect(draw(...palette), `${time} draw`).to.deep.equal(expected);
+      });
+      expect(seriesProbes, `${time} draw of the default series colors`).to.equal(0);
+    }
+  });
+
   it('automatically refreshes array series, point and segment colors when their inherited variables change', async () => {
     const host = await fixture<HTMLElement>(html`<div style="--series-tint: rgb(10, 20, 30); --point-tint: rgb(40, 50, 60); --segment-tint: rgb(70, 80, 90)">
       <lr-line-chart without-animation without-legend .labels=${['A', 'B']}

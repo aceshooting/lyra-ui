@@ -769,6 +769,6 @@ describe('<lr-element-picker> in a closed shadow root', () => {
     root.querySelector('#first')!.dispatchEvent(click);
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true });
     root.querySelector('#first')!.dispatchEvent(escape);
-    expect([events, click.defaultPrevented]).to.deep.equal([[], false]);
+    expect([events, click.defaultPrevented, escape.defaultPrevented]).to.deep.equal([[], false, false]);
   });
 });

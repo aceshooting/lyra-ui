@@ -253,9 +253,17 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
   @property({ attribute: 'selected-key', reflect: true, converter: declaredDefaultConverter('') })
   selectedKey = '';
 
-  /** Active search filter string highlighting matching people or roles. */
+  /** Active search filter string highlighting matching people or roles.
+   *  @default '' */
   @property({ converter: declaredDefaultConverter('') })
-  query = '';
+  get query(): string {
+    return this._query;
+  }
+  set query(value: string) {
+    if (value !== this._query) this.searchClosed = new Set();
+    this._query = value;
+  }
+  private _query = '';
 
   /** Initial expanded depth when `collapsedKeys` is not explicitly set (e.g. `1` keeps roots expanded and collapses level 1+). */
   @property({ attribute: 'default-expanded-depth', converter: blankNumberConverter(undefined) })
@@ -522,8 +530,6 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
     const clampedZoom = this.safeZoom;
     if (clampedZoom !== this.zoom) this.zoom = clampedZoom;
-
-    if (changed.has('query') && this.searchClosed.size > 0) this.searchClosed = new Set();
 
     const model = this.model;
     if (changed.has('nodes') || changed.has('defaultExpandedDepth') || changed.has('maxNodes') || changed.has('maxDepth')) {

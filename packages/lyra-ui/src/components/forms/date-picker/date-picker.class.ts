@@ -1124,7 +1124,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     };
   }
 
-  /** Clear the selection (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */
+  /** Clear the selection (`input`, `lr-input`, `change`, `lr-change`, `lr-clear`); inert while blank,
+   *  disabled or readonly. */
   clear(): void {
     if (!this.value || this.disabled || this.readonly) return;
     this._appliedPreset = undefined;

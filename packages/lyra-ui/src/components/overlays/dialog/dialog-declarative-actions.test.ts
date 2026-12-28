@@ -265,7 +265,32 @@ describe('declarative dialog and drawer actions', () => {
     expect(root.querySelector<LyraDialog>('#the-dialog')!.open, 'a cancelled click does nothing').to.equal(false);
   });
 
-  it('installs one document listener for every overlay and removes it with the last one', async () => {
+  it('acts on the element of the latest dispatch when one click event is dispatched twice', async () => {
+    const page = await fixture<HTMLElement>(html`<div><div></div><button data-dialog="open outer">Open</button>
+      <lr-dialog id="outer" label="Outer" style=${FAST}></lr-dialog></div>`);
+    const root = page.firstElementChild!.attachShadow({ mode: 'closed' });
+    root.innerHTML = `<button data-dialog="open inner">Open</button><lr-dialog id="inner" label="Inner" style="${FAST}"></lr-dialog>`;
+    const inner = root.querySelector<LyraDialog>('#inner')!;
+    const outer = page.querySelector<LyraDialog>('#outer')!;
+    await Promise.all([inner.updateComplete, outer.updateComplete]);
+    const click = new MouseEvent('click', { bubbles: true, composed: true });
+    root.querySelector('button')!.dispatchEvent(click);
+    expect([inner.open, outer.open]).to.deep.equal([true, false]);
+    inner.open = false;
+    await inner.updateComplete;
+    page.querySelector('button')!.dispatchEvent(click);
+    expect([inner.open, outer.open]).to.deep.equal([false, true]);
+    outer.open = false;
+    await outer.updateComplete;
+    page.firstElementChild!.addEventListener('click', (event) => event.stopPropagation());
+    const stopped = new MouseEvent('click', { bubbles: true, composed: true });
+    root.querySelector('button')!.dispatchEvent(stopped);
+    expect([inner.open, outer.open], 'stopped before the document').to.deep.equal([false, false]);
+    page.querySelector('button')!.dispatchEvent(stopped);
+    expect([inner.open, outer.open]).to.deep.equal([false, true]);
+  });
+
+  it('installs one document listener per phase for every overlay and removes both with the last one', async () => {
     const added: EventListenerOrEventListenerObject[] = [];
     const removed: EventListenerOrEventListenerObject[] = [];
     const originalAdd = document.addEventListener;
@@ -282,15 +307,15 @@ describe('declarative dialog and drawer actions', () => {
       const dialog = document.createElement('lr-dialog');
       const drawer = document.createElement('lr-drawer');
       document.body.append(dialog, drawer);
-      expect(added.length, 'one shared listener for both overlays').to.equal(1);
+      expect(added.length, 'one shared listener per phase for both overlays').to.equal(2);
       // A synchronous reparent keeps the registration without reinstalling the listener.
       document.body.append(dialog);
       dialog.remove();
-      expect(added.length, 'no reinstall').to.equal(1);
+      expect(added.length, 'no reinstall').to.equal(2);
       expect(removed.length, 'still installed while the drawer is connected').to.equal(0);
       drawer.remove();
-      expect(removed.length, 'removed with the last overlay').to.equal(1);
-      expect(removed[0] === added[0], 'the same listener is removed').to.equal(true);
+      expect(removed.length, 'removed with the last overlay').to.equal(2);
+      expect(added.every((listener) => removed.includes(listener)), 'the same listeners are removed').to.equal(true);
     } finally {
       document.addEventListener = originalAdd;
       document.removeEventListener = originalRemove;

@@ -82,6 +82,19 @@ describe('lr-org-chart branches closed during a search', () => {
     }
   });
 
+  it('stay closed when collapseAll() follows a new query in the same task', async () => {
+    el.query = '';
+    el.expandAll();
+    await el.updateComplete;
+    el.query = 'Bob';
+    el.collapseAll();
+    await el.updateComplete;
+    expect([cards(el), [...el.collapsedKeys]]).to.deep.equal([1, ['a']]);
+    el.query = 'bo';
+    await el.updateComplete;
+    expect(cards(el), 'a new query shows its match').to.equal(2);
+  });
+
   it('open with the * key before its events, whose listener has the last word', async () => {
     el.query = '';
     await el.updateComplete;

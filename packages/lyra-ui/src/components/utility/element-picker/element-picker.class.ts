@@ -97,8 +97,18 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  /** Whether picking is in progress. Picking and cancelling set it back to `false`. */
-  @property({ type: Boolean, reflect: true }) active = false;
+  /** Whether picking is in progress. Picking and cancelling set it back to `false`.
+   *  @default false */
+  @property({ type: Boolean, reflect: true })
+  get active(): boolean {
+    return this._active;
+  }
+  set active(value: boolean) {
+    this._active = value;
+    // Ended at once: until the next update the picker would still take the keys and presses of the page.
+    if (!value) this.stopSession();
+  }
+  private _active = false;
 
   /**
    * A selector list. Matching elements, and everything in their composed subtrees, are ignored by
@@ -143,10 +153,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has('active') && this.isConnected) {
-      if (this.active) this.startSession(this.hasUpdated);
-      else this.stopSession();
-    }
+    if (changed.has('active') && this.active && this.isConnected) this.startSession(this.hasUpdated);
     if (changed.has('exclude') && this.highlighted && this.isExcluded(this.highlighted)) {
       this.highlighted = null;
       this.highlightedLabel = '';
@@ -267,8 +274,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   /** A dialog above the picker takes the page's input; a tooltip, menu or other popup does not. */
   private ownsInput(): boolean {
-    // The session ends only in the next update after `active` was turned off.
-    if (!this.active || !this.overlay?.isActive()) return false;
+    if (!this.overlay?.isActive()) return false;
     if (this.overlay.isTopmost()) return true;
     let entries: readonly OverlayStackEntrySnapshot[] = [];
     observeOverlayStack(this.ownerDocument, (snapshot) => { entries = snapshot.entries; })();
@@ -386,15 +392,13 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     this.announce(this.localize('elementPickerPicked', undefined, { label }));
     // Ending the session before dispatch lets a listener start a new one by setting `active`.
     this.active = false;
-    this.stopSession();
     this.emit('lr-element-pick', { element, rect, label });
   }
 
   private cancelPicking(): void {
-    if (!this.active || !this.session) return;
+    if (!this.session) return;
     this.announce(this.localize('elementPickerCancelled'));
     this.active = false;
-    this.stopSession();
     this.emit('lr-element-pick-cancel', null);
   }
 

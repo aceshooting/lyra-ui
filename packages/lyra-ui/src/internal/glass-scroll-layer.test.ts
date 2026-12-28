@@ -2,6 +2,8 @@ import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { css } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import { GlassScrollLayer } from './glass-scroll-layer.js';
+import { applyLyraStyleScope } from '../theme/theme.js';
+import '../components/lr-app-rail.js';
 
 class LazyGlassFixture extends LyraElement {
   static override properties = { visible: { type: Boolean } };
@@ -171,6 +173,20 @@ describe('lazy glass scroll measurements', () => {
     late.style.removeProperty('display');
     const layer = late.querySelector<HTMLElement>('.glass-scroll-layer')!;
     await waitUntil(() => layer.style.getPropertyValue('--_lr-glass-viewport-width') === '160px', 'the display is measured');
+  });
+
+  it('measures a solid surface once a style scope around it, also outside its shadow root, turns to glass', async () => {
+    const scope = await fixture<HTMLElement>(html`<div><div></div><lr-app-rail></lr-app-rail></div>`);
+    scope.firstElementChild!.attachShadow({ mode: 'open' }).innerHTML = '<lr-app-rail></lr-app-rail>';
+    const rails = [scope.querySelector('lr-app-rail')!, scope.firstElementChild!.shadowRoot!.querySelector('lr-app-rail')!];
+    await Promise.all(rails.map((rail) => rail.updateComplete));
+    applyLyraStyleScope(scope, { surface: 'solid' });
+    for (let i = 0; i < 3; i++) await nextFrame();
+    const widths = (): string[] => rails.map((rail) =>
+      rail.shadowRoot!.querySelector<HTMLElement>('.glass-scroll-layer')!.style.getPropertyValue('--_lr-glass-viewport-width'));
+    expect(widths()).to.deep.equal(['', '']);
+    applyLyraStyleScope(scope, { surface: 'glass' });
+    await waitUntil(() => widths().every((width) => parseFloat(width) > 0), 'both rails are measured');
   });
 
   it('coalesces repeated hostUpdated() measurements into one layout pass', async () => {

@@ -11,6 +11,16 @@ const HEX_OPAQUE = /^#([\da-f]{3}|[\da-f]{6})$/i;
 // then reports as invalid.
 const RGB_INTEGER = /^rgb\(\s*(\d{1,3})(?:\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})|\s+(\d{1,3})\s+(\d{1,3}))\s*\)$/i;
 
+// `var(--a)`, or variables that are each other's only fallback: `var(--a, var(--b))`.
+const VARIABLE_CHAIN = /^(?:var\(\s*--[\w-]+\s*,\s*)*var\(\s*--[\w-]+(?:\s*\))+$/i;
+
+/** The names in a chain of variables, outermost first; `undefined` for any other text. */
+function variableChain(color: string): string[] | undefined {
+  if (!VARIABLE_CHAIN.test(color)) return undefined;
+  const names = color.match(/--[\w-]+/g)!;
+  return color.split(')').length - 1 === names.length ? names : undefined;
+}
+
 /** The computed form of an opaque hex or integer `rgb()` literal, which needs no DOM probe:
  *  neither the theme nor forced colors (the probe opts out of them) can change it. */
 function opaqueLiteralColor(color: string): string | undefined {
@@ -37,7 +47,15 @@ export function resolveCanvasColor(scope: Element, color: string, fallback: stri
   if (!view || typeof view.getComputedStyle !== 'function') return fallback;
 
   const normalized = color.trim().toLowerCase();
-  const literal = opaqueLiteralColor(normalized);
+  // Reading the value of a variable costs far less than a probe, and most tokens hold a literal.
+  const variables = variableChain(color.trim());
+  let text = normalized;
+  if (variables) {
+    const style = view.getComputedStyle(scope);
+    text = '';
+    for (const name of variables) if ((text = style.getPropertyValue(name).trim().toLowerCase())) break;
+  }
+  const literal = opaqueLiteralColor(text);
   if (literal) return literal;
   if (normalized === 'currentcolor' || normalized === 'inherit' || normalized === 'unset') {
     return view.getComputedStyle(scope).color || fallback;

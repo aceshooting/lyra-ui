@@ -386,6 +386,13 @@ export class ChartLifecycleController {
     // The point belongs to the latest data, also while that waits for the next frame.
     this.#canvasRuntime?.canvasRenderer.flushPreparedUpdate();
     const ready = this.getPreparedController();
+    if (ready && this.#model.dirty && typeof ref !== 'string') {
+      // The update of data assigned just now may also leave it waiting for the next frame.
+      return this.#host.updateComplete.then(() => {
+        this.#canvasRuntime?.canvasRenderer.flushPreparedUpdate();
+        return ready.revealSourcePoint(ref);
+      });
+    }
     if (ready) return ready.revealSourcePoint(ref);
     return loadChartPreparedRuntime().then(() => {
       if (!this.#host.isConnected) return false;

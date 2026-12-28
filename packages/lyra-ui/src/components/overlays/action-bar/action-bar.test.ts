@@ -1105,3 +1105,12 @@ for (const [when, expected] of [['lr-clear-request', ['lr-hide', 'lr-close']], [
     expect(events).to.deep.equal(expected);
   });
 }
+
+it('reports no clear when an lr-close listener moved the bar to another document', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const el = await fixture<LyraActionBar>(html`<lr-action-bar open count="2"><button>Delete</button></lr-action-bar>`);
+  let clears = 0;
+  el.addEventListener('lr-clear', () => { clears += 1; });
+  el.addEventListener('lr-close', () => frame.contentDocument!.body.append(el), { once: true });
+  expect([el.clear(), clears]).to.deep.equal([false, 0]);
+});

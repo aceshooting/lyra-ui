@@ -34,7 +34,8 @@ Generation is deterministic and produces:
   holds the scope vocabulary and a content hash declared as the layer's sentinel,
   `specialist-tokens.generated.ts` the specialist palettes, and
   `host-preference-tokens.generated.ts` the preference arms with their derived sets, which
-  `host-preference-tokens.ts` adopts on a component only while such a preference is active.
+  `host-preference-tokens.ts` adopts on the components of a document once such a preference is active
+  there. They stay adopted afterwards, also on new components; their media queries decide when they apply.
   `scripts/document-token-layer.mjs` holds the pure builder;
   it fails generation when a layer output reads a host-declared token (make it host-local) or a name
   the layer neither declares nor allows.

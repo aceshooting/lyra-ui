@@ -15,9 +15,9 @@ import {
  *   nearest such overlay in the composed event path, so a nested overlay consumes its own action.
  *
  * Overlays register themselves while connected, so lookups never depend on a tag name and a
- * renamed or scoped definition behaves like the default one. One delegated `click` listener is
- * installed per document when its first overlay connects and removed when its last one
- * disconnects. The shadow root of an overlay gets one that only notes the event path: a document
+ * renamed or scoped definition behaves like the default one. One delegated `click` listener
+ * per phase is installed per document when its first overlay connects and removed when its last
+ * one disconnects. The shadow root of an overlay gets one that only notes the event path: a document
  * does not see into a closed root. A click, not a pointer event, is observed, so keyboard activation of a native or
  * custom button triggers the action too.
  */
@@ -117,9 +117,15 @@ function runAction(path: readonly EventTarget[], kind: DeclarativeOverlayKind): 
 }
 
 function onDocumentClick(event: Event): void {
-  if (event.defaultPrevented) return;
   const path = innerPaths.get(event) ?? event.composedPath();
+  if (event.defaultPrevented) return;
   for (const kind of KINDS) runAction(path, kind);
+}
+
+/** Starts every dispatch afresh: the same event may have been dispatched before, on another
+ *  element, and stopped on its way to the document. */
+function forgetInnerPath(event: Event): void {
+  innerPaths.delete(event);
 }
 
 function noteInnerPath(event: Event): void {
@@ -127,9 +133,14 @@ function noteInnerPath(event: Event): void {
   if (path.length > (innerPaths.get(event)?.length ?? 0)) innerPaths.set(event, path);
 }
 
-function retainClickListener(node: Node, listener: (event: Event) => void): () => void {
+function retainClickListener(
+  node: Node, listener: (event: Event) => void, captureListener?: (event: Event) => void,
+): () => void {
   const count = registrations.get(node) ?? 0;
-  if (count === 0) node.addEventListener('click', listener);
+  if (count === 0) {
+    node.addEventListener('click', listener);
+    if (captureListener) node.addEventListener('click', captureListener, true);
+  }
   registrations.set(node, count + 1);
   return () => {
     const remaining = registrations.get(node)! - 1;
@@ -139,6 +150,7 @@ function retainClickListener(node: Node, listener: (event: Event) => void): () =
     }
     registrations.delete(node);
     node.removeEventListener('click', listener);
+    if (captureListener) node.removeEventListener('click', captureListener, true);
   };
 }
 
@@ -154,7 +166,7 @@ export function registerDeclarativeOverlay(
   const doc = host.ownerDocument;
   targets.set(host, target);
   const root = host.getRootNode();
-  const releaseDocument = retainClickListener(doc, onDocumentClick);
+  const releaseDocument = retainClickListener(doc, onDocumentClick, forgetInnerPath);
   const releaseRoot = root.nodeType === 11 ? retainClickListener(root, noteInnerPath) : undefined;
   let released = false;
   return () => {

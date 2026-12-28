@@ -60,8 +60,8 @@ Four surfaces deliberately keep their own lifecycle instead of the four-event sh
 `lr-command-palette` opens through `show()`/`hide()` or `open` and emits `lr-show`,
 `lr-close-request`, a non-cancelable `lr-hide`, `lr-close`, and `lr-after-show` /
 `lr-after-hide` once rendered (the veto is `lr-close-request`); `lr-tour` follows
-`start()`/`end()` with a cancelable `lr-show`, `lr-tour-start`, a cancelable `lr-close-request` and
-`lr-tour-end`, and an `open` write routes through them; `lr-mention-popover` reports dismissal as `lr-mention-close` and a
+`start()`/`end()` with a cancelable `lr-show`, `lr-tour-start`, a cancelable
+`lr-tour-step-change-request` before each change of step, a cancelable `lr-close-request` and `lr-tour-end`, and an `open` write routes through them; `lr-mention-popover` reports dismissal as `lr-mention-close` and a
 commit as `lr-mention-select`; `lr-toast-item` shows itself once connected (usually created by
 `toast()` or an `<lr-toast>` region's `create()`), so it has no `show()` or `open`, and emits
 `lr-show`, `lr-after-show`, `lr-hide`, `lr-close-request`, `lr-close` and `lr-after-hide` itself.
@@ -109,7 +109,7 @@ trigger scrolls out of its scroller is hidden until the trigger returns. An over
 trapped keeps the z-index layering above. Overlays opened inside `lr-pan-zoom` content align with their trigger and render
 at UI scale with either strategy. The full-viewport modal surfaces that are not anchored overlays
 (`lr-command-palette`, `lr-lightbox`, the tool approval/result/select dialogs, a fullscreen
-`lr-widget`, the `lr-responsive-panel` overlay and `lr-tour`'s spotlight) are promoted too; a tour step with `interactiveTarget` only when it is trapped.
+`lr-widget`, the `lr-responsive-panel` overlay and `lr-tour`'s spotlight) are promoted too; a tour step with `interactiveTarget` only when it is trapped or the tour has `top-layer`.
 
 An ancestor that is only a **stacking context** does not trap an overlay, so it is not promoted: a
 popover inside a `position: fixed` (or `sticky`) header with `z-index: 1000` still paints beneath a

@@ -413,7 +413,15 @@ export const styles = css`
       border-inline: var(--lr-border-width-thin) solid CanvasText;
     }
   }
-  ${forcedColorsInteractiveOutline('[part~="skip-to-content"], [part~="navigation-toggle"]')}
+  /* The skip link takes the pointer only while it has the focus ring, so its fill shows the hover. */
+  @media (forced-colors: active) {
+    [part~="skip-to-content"]:hover {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+  ${forcedColorsInteractiveOutline('[part~="navigation-toggle"]')}
 
   ::slotted(*) {
     min-inline-size: 0;

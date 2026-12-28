@@ -579,7 +579,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     ) {
       return false;
     }
-    if (!this.requestOpen(false, reason)) return false;
+    if (!this.requestOpen(false, reason) || this.ownerDocument !== startDocument) return false;
     this.emit('lr-clear', detail);
     this.announcements.announcePolite(this.localize('actionBarSelectionCleared'));
     this.lastAnnouncedCount = 0;

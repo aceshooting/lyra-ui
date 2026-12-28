@@ -111,8 +111,8 @@ export const Appearance: Story = {
 
 /** `size` runs the library-wide six-step ladder. Web Awesome's and Shoelace's
  *  `small`/`medium`/`large` are accepted as exact synonyms of `s`/`m`/`l`, so a migrated pager
- *  needs no attribute rewrite. Every control still clears the shared 40px hit-area floor at the
- *  smallest tiers -- only the type scale tightens. */
+ *  needs no attribute rewrite. Every control keeps the shared hit-area floor at the smallest tiers
+ *  (`--lr-icon-button-size`: 2.25rem, or 2.75rem on touch screens) -- only the type scale tightens. */
 export const Sizes: Story = {
   render: () => html`
     <div style="display: grid; gap: 0.75rem; justify-items: start;">

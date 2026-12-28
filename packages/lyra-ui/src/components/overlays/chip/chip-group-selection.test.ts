@@ -138,3 +138,15 @@ it('names no "all" chip with an all-value of spaces', async () => {
   await Promise.all(chips(group).map((chip) => chip.updateComplete));
   expect(pressed(group)).to.deep.equal([]);
 });
+
+it('takes no blank value into a multiple selection', async () => {
+  const group = await fixture<LyraChipGroup>(html`<lr-chip-group selection="multiple"><lr-chip value="">Blank</lr-chip><lr-chip value="a">A</lr-chip></lr-chip-group>`);
+  await Promise.all(chips(group).map((chip) => chip.updateComplete));
+  const changes: unknown[] = [];
+  group.addEventListener('lr-change', (event) => changes.push((event as CustomEvent<{ value: unknown }>).detail.value));
+  for (const chip of chips(group)) {
+    (chip.shadowRoot!.querySelector<HTMLElement>('button') ?? chip).click();
+    await chip.updateComplete;
+  }
+  expect([changes, group.value, pressed(group)]).to.deep.equal([[['a']], ['a'], ['a']]);
+});

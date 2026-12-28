@@ -23,7 +23,8 @@ export const styles = css`
      token (base base-error) while the feedback state is showing. */
   [part~='base'] {
     --_lr-icon-button-color-default: var(--lr-color-text-quiet);
-    --_lr-icon-button-color-hover-default: var(--lr-icon-button-color, var(--lr-color-text));
+    --_lr-icon-button-color-hover-default: initial;
+    --_lr-icon-button-color-hover-base: var(--lr-color-text);
   }
   /* Select the shared ladder only when requested. The scope input is re-resolved by the composed
      icon button's own token layer, including its coarse-pointer floor. Leave the public radius

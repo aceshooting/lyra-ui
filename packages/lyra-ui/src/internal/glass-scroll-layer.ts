@@ -1,5 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import { requestLayoutPass } from './layout-pass.js';
+import { getRootNodeOf, shadowRootHostOf } from './safe-dom-read.js';
 
 /** Keeps a decorative sticky layer aligned with its public scrollport without measuring on scroll. */
 export class GlassScrollLayer implements ReactiveController {
@@ -7,8 +9,8 @@ export class GlassScrollLayer implements ReactiveController {
   #surface?: HTMLElement;
   #layer?: HTMLElement;
   #scrollAttached = false;
-  /** The window whose style changes are followed while the surface paints no glass. */
-  #solidView?: Window;
+  /** Stops following the style changes that can turn a surface without glass into one with it. */
+  #releaseSolid?: () => void;
   /** What the last measurement read, in the terms a resize delivery can be compared with. */
   #measured?: readonly number[];
 
@@ -68,7 +70,7 @@ export class GlassScrollLayer implements ReactiveController {
   }
 
   #detachActiveTracking(): void {
-    this.#releaseSolidView();
+    this.#releaseSolid?.();
     this.#observer?.disconnect();
     this.#observer = undefined;
     if (this.#scrollAttached && this.#surface) {
@@ -77,9 +79,26 @@ export class GlassScrollLayer implements ReactiveController {
     }
   }
 
-  #releaseSolidView(): void {
-    this.#solidView?.removeEventListener('lr-style-change', this.#handleStyleChange);
-    this.#solidView = undefined;
+  /** Switching to glass neither renders the host nor resizes the surface. The page style announces it
+   *  with an event, a style scope around the host only by its attribute. */
+  #followSolid(view: Window & typeof globalThis): void {
+    if (this.#releaseSolid) return;
+    this.#detachActiveTracking();
+    view.addEventListener('lr-style-change', this.#handleStyleChange);
+    const releases = [() => view.removeEventListener('lr-style-change', this.#handleStyleChange)];
+    for (let node: Element | null = this.#host; node;) {
+      const root = getRootNodeOf(node);
+      const release = subscribeInheritedAttributes(root, view.MutationObserver, {
+        attributes: ['data-lr-surface'],
+        changed: () => { this.#scheduleMeasure(); return false; },
+      });
+      if (release) releases.push(release);
+      node = shadowRootHostOf(root);
+    }
+    this.#releaseSolid = () => {
+      this.#releaseSolid = undefined;
+      for (const release of releases) release();
+    };
   }
 
   #observe(surface: HTMLElement, view: Window & typeof globalThis): void {
@@ -130,13 +149,10 @@ export class GlassScrollLayer implements ReactiveController {
       styles.getPropertyValue('--_lr-surface-enabled').trim() === '0' ||
       styles.getPropertyValue('--_lr-surface-content').trim() === 'none'
     ) {
-      this.#detachActiveTracking();
-      // Switching to glass neither renders the host nor resizes the surface.
-      this.#solidView = view;
-      view.addEventListener('lr-style-change', this.#handleStyleChange);
+      this.#followSolid(view);
       return undefined;
     }
-    this.#releaseSolidView();
+    this.#releaseSolid?.();
     if (!this.#scrollAttached) {
       surface.addEventListener('scroll', this.#handleScroll, { passive: true });
       this.#scrollAttached = true;
