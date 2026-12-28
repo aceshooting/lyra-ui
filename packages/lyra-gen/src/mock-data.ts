@@ -82,8 +82,8 @@ function sampleKey(index: number, min: number, max: number): string {
 /** Values a list key of this schema can take, in a fixed order; not all of them are valid. */
 function* keyCandidates(schema: LyraGenSchema): Generator<JsonPrimitive> {
   const shape = schema as unknown as Record<string, unknown>;
-  if (Array.isArray(shape['anyOf'])) for (const variant of shape['anyOf'] as readonly LyraGenSchema[]) yield* keyCandidates(variant);
-  else if (Array.isArray(shape['enum'])) yield* shape['enum'] as readonly JsonPrimitive[];
+  if (Array.isArray(shape['enum'])) yield* shape['enum'] as readonly JsonPrimitive[];
+  else if (Array.isArray(shape['anyOf'])) for (const variant of shape['anyOf'] as readonly LyraGenSchema[]) yield* keyCandidates(variant);
   else if (shape['type'] === 'number' || shape['type'] === 'integer') {
     const low = Math.ceil(finite(shape['minimum'], 0));
     for (let index = 0; index < MAX_ITEMS; index++) yield low + index;
@@ -134,7 +134,8 @@ function sample(schema: LyraGenSchema | undefined, random: () => number, options
       const extra = shape['additionalProperties'];
       if (isPlain(extra)) {
         const names = isPlain(shape['propertyNames']) ? shape['propertyNames'] : {};
-        const minName = Math.max(1, Math.trunc(finite(names['minLength'], 1)));
+        // The empty name is used only where no other one fits.
+        const minName = Math.max(names['maxLength'] === 0 ? 0 : 1, Math.trunc(finite(names['minLength'], 0)));
         const maxName = Math.max(minName, Math.trunc(finite(names['maxLength'], 8)));
         const needed = Math.min(finite(shape['maxProperties'], 16), Math.max(0, Math.trunc(finite(shape['minProperties'], 0))));
         for (let index = 0; Object.keys(out).length < needed && index < 10_000; index++) {

@@ -156,20 +156,33 @@ export function isFileLike(value: unknown, realm?: FileRealm): value is File {
   }
 }
 
-/** Leaves out the typeless file that stands for each dropped folder. File items and files come in the
- *  same order, which tells it from a loose file of the same name. Where the two lists do not match,
- *  one empty file of that name goes. Without an empty one, a file of any size goes when there are more
- *  files than items: a folder has a size on some systems. */
+/** Leaves out the typeless file that stands for each dropped folder. The file an item returns settles it
+ *  where the list holds that same object. Otherwise the order tells a folder from a loose file of the same
+ *  name. Where the two lists do not match, one empty file of that name goes. Without an empty one, a file of
+ *  any size goes when there are more files than items, for a folder has a size on some systems, unless it
+ *  can be a loose file. */
 function withoutFolderFiles(
-  files: File[], list: FileList | undefined, folders: readonly FileSystemEntry[], indexes: readonly number[], fileItems: number,
+  files: File[], list: FileList | undefined, folders: readonly FileSystemEntry[], indexes: readonly number[],
+  folderItems: readonly DataTransferItem[], looseItems: readonly DataTransferItem[], fileItems: number,
 ): File[] {
   if (folders.length === 0) return files;
-  const standIns = new Set<File>();
-  const anySize = (list?.length ?? 0) > fileItems;
-  folders.forEach(({ name }, index) => {
-    const matches = (file: File | undefined): file is File => file?.name === name && !file.type && !standIns.has(file);
+  const listed = new Set(files);
+  const known = folderItems.map((item) => item.getAsFile?.());
+  const loose = new Set(looseItems.map((item) => item.getAsFile?.()));
+  const standIns = new Set(known.filter((file): file is File => file != null && listed.has(file)));
+  const moreFiles = (list?.length ?? 0) > fileItems;
+  const canStandFor = (name: string, file: File | undefined): file is File => file?.name === name && !file.type && !loose.has(file);
+  // Files of a name beyond the folders of that name are loose ones, and nothing tells which they are.
+  const names = folders.map((folder) => folder.name);
+  const surplus = new Map<string, number>();
+  for (const name of names) surplus.set(name, (surplus.get(name) ?? 0) - 1);
+  for (const file of files) if (canStandFor(file.name, file)) surplus.set(file.name, (surplus.get(file.name) ?? 0) + 1);
+  names.forEach((name, index) => {
+    const own = known[index];
+    if (own && standIns.has(own)) return;
+    const matches = (file: File | undefined): file is File => canStandFor(name, file) && !standIns.has(file);
     const placed = list?.length === fileItems ? list[indexes[index]!] : undefined;
-    const standIn = matches(placed) ? placed : files.find((file) => file.size === 0 && matches(file)) ?? (anySize ? files.find(matches) : undefined);
+    const standIn = matches(placed) ? placed : files.find((file) => file.size === 0 && matches(file)) ?? (moreFiles && surplus.get(name)! <= 0 ? files.find(matches) : undefined);
     if (standIn) standIns.add(standIn);
   });
   return files.filter((file) => !standIns.has(file));
@@ -298,6 +311,8 @@ export class DropSessionController implements ReactiveController {
     const files = readFileList(e.dataTransfer?.files, e.view ?? (e.currentTarget as Node | null)?.ownerDocument?.defaultView);
     const folders: FileSystemEntry[] = [];
     const folderFileIndexes: number[] = [];
+    const folderItems: DataTransferItem[] = [];
+    const looseItems: DataTransferItem[] = [];
     let fileItems = 0;
     const items = e.dataTransfer?.items;
     // Inspect at most one item beyond the traversal budget. Besides avoiding an unbounded spread,
@@ -311,11 +326,12 @@ export class DropSessionController implements ReactiveController {
       if (entry?.isDirectory) {
         folders.push(entry);
         folderFileIndexes.push(fileItems);
-      }
+        folderItems.push(item!);
+      } else if (item?.kind === 'file') looseItems.push(item);
       if (item?.kind === 'file') fileItems++;
     }
     const overLimit = (items?.length ?? 0) > MAX_DROPPED_FOLDER_ENTRIES;
-    return { token, files: withoutFolderFiles(files, e.dataTransfer?.files, folders, folderFileIndexes, fileItems), folders, overLimit };
+    return { token, files: withoutFolderFiles(files, e.dataTransfer?.files, folders, folderFileIndexes, folderItems, looseItems, fileItems), folders, overLimit };
   }
 
   /** Whether `token` (from {@link beginDrop}) is still the live session: no reset/disable/

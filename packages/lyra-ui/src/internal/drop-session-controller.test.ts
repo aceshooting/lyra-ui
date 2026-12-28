@@ -628,22 +628,32 @@ it('beginDrop leaves out the file of a folder, not a loose file of the same name
   const folder = { isDirectory: true, name: 'folder' };
   const directoryItem = { kind: 'file', webkitGetAsEntry: () => folder };
   const looseItem = { kind: 'file', webkitGetAsEntry: () => null };
+  const itemOf = (file: File, entry: object | null = null) => ({ kind: 'file', webkitGetAsEntry: () => entry, getAsFile: () => file });
   const loose = new File(['report'], 'folder');
+  const [other, last] = [new File(['x'], 'other'), new File(['x'], 'last')];
   const empty = new File([], 'folder');
   // A folder has a size on some systems.
   const sized = new File(['4096'], 'folder');
   for (const [files, items, kept] of [
-    [[empty, loose], [directoryItem, looseItem], loose],
-    [[loose, empty], [looseItem, directoryItem], loose],
-    [[sized, loose], [directoryItem, looseItem], loose],
-    [[loose, empty], [directoryItem], loose],
-    [[loose], [directoryItem, looseItem], loose],
+    [[empty, loose], [directoryItem, looseItem], [loose]],
+    [[loose, empty], [looseItem, directoryItem], [loose]],
+    [[sized, loose], [directoryItem, looseItem], [loose]],
+    [[loose, empty], [directoryItem], [loose]],
+    [[loose, sized], [directoryItem], [loose, sized]],
+    // The file that an item returns settles what the order and the names leave open.
+    [[loose, sized], [itemOf(sized, folder)], [loose]],
+    [[sized, loose], [itemOf(sized, folder)], [loose]],
+    [[loose, sized], [itemOf(new File(['4096'], 'folder'), folder)], [loose, sized]],
+    [[loose, other, last], [directoryItem, itemOf(loose)], [loose, other, last]],
+    [[other, loose, last], [itemOf(loose), directoryItem], [other, loose, last]],
+    [[loose, sized, other, last], [directoryItem, itemOf(loose)], [loose, other, last]],
+    [[loose], [directoryItem, looseItem], [loose]],
   ] as const) {
     const controller = new DropSessionController(controllerHost(), {
       isDisabled: () => false, previewRejects: () => false, onStateChange: () => {},
     });
     const result = controller.beginDrop(fakeDragEvent({ files, items } as unknown as DataTransfer).event)!;
-    expect(result.files.length === 1 && result.files[0] === kept).to.equal(true);
+    expect(result.files.length === kept.length && kept.every((file, index) => file === result.files[index])).to.equal(true);
     expect(result.folders.length).to.equal(1);
   }
 });

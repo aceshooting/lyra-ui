@@ -703,6 +703,24 @@ it('reports a dropped folder only as a rejection while not multiple', async () =
   expect(detail.rejected.map((entry) => entry.reason)).to.deep.equal(['directory']);
 });
 
+it('takes the one loose file beside a folder of the same name while not multiple', async () => {
+  const loose = new File(['report'], 'folder');
+  const sized = new File(['4096'], 'folder');
+  for (const files of [[loose, sized], [sized, loose]]) {
+    const el = await fixture<LyraDropZone>(html`<lr-drop-zone>Drop files</lr-drop-zone>`);
+    const event = new DragEvent('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: {
+      files,
+      items: [{ kind: 'file', webkitGetAsEntry: () => ({ isDirectory: true, name: 'folder' }), getAsFile: () => sized }],
+    } });
+    const result = oneEvent(el, 'lr-files');
+    base(el).dispatchEvent(event);
+    const detail = (await result).detail as LyraDropZoneFilesDetail;
+    expect(detail.files.length === 1 && detail.files[0] === loose).to.equal(true);
+    expect(detail.rejected.map((entry) => entry.reason)).to.deep.equal(['directory']);
+  }
+});
+
 it('leaves a drop on a nested lr-file-input to that input and still ends its own drag session', async () => {
   const zone = await fixture<LyraDropZone>(html`
     <lr-drop-zone multiple><lr-file-input multiple></lr-file-input></lr-drop-zone>

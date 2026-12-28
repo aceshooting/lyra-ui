@@ -157,8 +157,11 @@ test('samples follow unusual but legal schemas: empty text, reversed bounds, nul
   assert.match(String(result({ type: 'string', pattern: 'a' })), /^[a-z ]+$/u);
   assert.equal(result({ type: 'date' }), null);
   assert.deepEqual(result({ type: 'object', additionalProperties: { type: 'null' }, propertyNames: { maxLength: 2 }, minProperties: 2, maxProperties: 4 }), { k0: null, k1: null });
-  for (const [minLength, maxLength, count] of [[1, 1, 12], [1, 1, 63], [6, 8, 12], [2, 2, 20]] as const) {
-    const keys = Object.keys(result({ type: 'object', additionalProperties: { type: 'null' }, propertyNames: { minLength, maxLength }, minProperties: count, maxProperties: count }) as object);
+  for (const [minLength, maxLength, count] of [[0, 0, 1], [1, 1, 12], [1, 1, 63], [6, 8, 12], [2, 2, 20]] as const) {
+    const schema = { type: 'object', properties: {}, additionalProperties: { type: 'null' }, propertyNames: { minLength, maxLength }, minProperties: count, maxProperties: count } as LyraGenSchema;
+    const map = result(schema)!;
+    assert.ok(valid(schema, map), `names of ${minLength} to ${maxLength}`);
+    const keys = Object.keys(map);
     assert.equal(keys.length, count);
     assert.ok(keys.every(key => key.length >= minLength && key.length <= maxLength), keys.join());
   }
@@ -178,7 +181,7 @@ test('live data is built at the root, in lists and for unknown roles without los
 test('list keys fit the properties that show them and stay distinct', () => {
   const own = createCatalog({ id: 'keys', version: '1', components: {
     stack: { tag: 'div', properties: {}, children: true },
-    row: { tag: 'span', properties: { rank: { type: 'integer', minimum: 5, maximum: 6 }, code: { type: 'string', maxLength: 3 }, share: { type: 'integer', minimum: 0, maximum: 500 }, band: { type: 'integer', minimum: 100, maximum: 103 }, tone: { type: 'string', enum: ['up', 'down'] } } },
+    row: { tag: 'span', properties: { rank: { type: 'integer', minimum: 5, maximum: 6 }, code: { type: 'string', maxLength: 3 }, share: { type: 'integer', minimum: 0, maximum: 500 }, band: { type: 'integer', minimum: 100, maximum: 103 }, step: { anyOf: [{ type: 'integer' }], enum: [100, 101, 102, 103] }, tone: { type: 'string', enum: ['up', 'down'] } } },
   } });
   const keys = (...properties: string[]): unknown[] => {
     const root = { id: 'root', type: 'stack', repeat: { items: '/rows', key: '/id', max: 4 }, children: [{ id: 'row', type: 'row', itemReads: Object.fromEntries(properties.map(property => [property, '/id'])) }] } as LyraGenNode;
@@ -188,5 +191,5 @@ test('list keys fit the properties that show them and stay distinct', () => {
   };
   for (const property of ['rank', 'code', 'tone']) { const found = keys(property); assert.equal(new Set(found).size, found.length); assert.ok(found.length >= 2, property); }
   assert.deepEqual(new Set(keys('rank')), new Set([5, 6]));
-  assert.deepEqual(keys('share', 'band'), [100, 101, 102, 103], 'the range that both properties accept');
+  for (const second of ['band', 'step']) assert.deepEqual(keys('share', second), [100, 101, 102, 103], 'the range that both properties accept');
 });
