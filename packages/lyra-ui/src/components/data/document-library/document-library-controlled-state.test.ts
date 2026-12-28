@@ -9,11 +9,53 @@ import type {
   LyraDocumentLibrary,
   LibraryDocument,
 } from '../../lr-document-library.js';
+import type { LyraTable } from '../../lr-table.js';
 import { docs, findCheckbox } from '../../../../test/document-library-fixtures.js';
 
 expectLocaleFallback('de-DE', ['documentLibraryClearSelection', 'documentLibraryFreshnessColumn', 'documentLibraryLabel', 'documentLibraryNameColumn', 'documentLibraryNoMatchesHeading', 'documentLibraryOwnerColumn', 'documentLibrarySearchPlaceholder', 'documentLibrarySelectAll', 'documentLibrarySelectColumn', 'documentLibrarySelectDocument', 'documentLibrarySelectedCount', 'documentLibraryTagsColumn', 'documentLibraryTypeColumn', 'documentLibraryUpdatedColumn', 'documentLibraryVersionColumn', 'fieldRequired', 'fileTypeFile', 'next', 'paginationLabel', 'paginationPage', 'previous', 'tableFilterLabel', 'tableFilterPlaceholder']);
 
 describe("v9 controlled and immutable contracts", () => {
+  const pageResetCases: {
+    name: string;
+    update: (library: LyraDocumentLibrary) => void;
+    firstId: string;
+  }[] = [
+    { name: 'search query', update: (library) => { library.query = 'included'; }, firstId: 'd0' },
+    { name: 'tag filter', update: (library) => { library.tagFilter = ['included']; }, firstId: 'd0' },
+    { name: 'custom filter', update: (library) => { library.filter = (doc) => doc.owner === 'Included'; }, firstId: 'd0' },
+    { name: 'sort column', update: (library) => { library.sortKey = 'owner'; }, firstId: 'd110' },
+    { name: 'sort direction', update: (library) => { library.sortDir = 'desc'; }, firstId: 'd119' },
+  ];
+
+  for (const { name, update, firstId } of pageResetCases) {
+    it(`returns to the first local page when the ${name} changes`, async () => {
+      const documents = Array.from({ length: 120 }, (_, index) => ({
+        id: `d${index}`,
+        name: `Document ${String(index).padStart(3, '0')}`,
+        owner: index < 110 ? 'Included' : 'Excluded',
+        tags: index < 110 ? ['included'] : [],
+      }));
+      const el = await fixture<LyraDocumentLibrary>(
+        html`<lr-document-library query="document" .documents=${documents}></lr-document-library>`,
+      );
+      const table = el.shadowRoot!.querySelector<LyraTable<LibraryDocument>>('lr-table')!;
+      await table.updateComplete;
+      const pager = table.shadowRoot!.querySelector('lr-pagination')!;
+      const jump = pager.shadowRoot!.querySelector<HTMLInputElement>('[part="page-input"]')!;
+      jump.value = '2';
+      jump.dispatchEvent(new Event('change'));
+      await table.updateComplete;
+      expect(table.page).to.equal(2);
+      expect(table.pageRows[0]?.id).to.equal('d100');
+
+      update(el);
+      await el.updateComplete;
+      await table.updateComplete;
+      expect(table.page).to.equal(1);
+      expect(table.pageRows[0]?.id).to.equal(firstId);
+    });
+  }
+
   it("snapshots readonly collection inputs at assignment time", async () => {
     const inputDate = new Date("2026-01-02T00:00:00.000Z");
     const inputDocumentTags = ["stable"];

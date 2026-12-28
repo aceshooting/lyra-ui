@@ -181,6 +181,42 @@ describe('heatmap canvas controlled selection', () => {
     expect(activations).to.deep.equal([{ row: 0, col: 2, value: 3 }]);
   });
 
+  it('retains the canvas keyboard coordinate while it exists and remains interactive', async () => {
+    const element = await matrix(3);
+    const { activations } = observe(element);
+    await focusByKeyboard(canvas(element));
+    await sendKeys({ press: 'ArrowRight' });
+    await sendKeys({ press: 'ArrowRight' });
+    element.data = { kind: 'matrix', rowLabels: ['R0'], colLabels: ['C0', 'C1', 'C2'], values: [[4, 5, 6]] };
+    await element.updateComplete;
+    await sendKeys({ press: 'Enter' });
+    expect(activations).to.deep.equal([{ row: 0, col: 1, value: 5 }]);
+
+    element.cellInteractive = (_, value) => value < 6;
+    await element.updateComplete;
+    await sendKeys({ press: 'Enter' });
+    expect(activations).to.deep.equal([{ row: 0, col: 1, value: 5 }, { row: 0, col: 1, value: 5 }]);
+
+    element.data = { kind: 'matrix', rowLabels: ['R0'], colLabels: ['C0'], values: [[4]] };
+    await element.updateComplete;
+    await sendKeys({ press: 'Enter' });
+    expect(activations).to.have.length(2);
+  });
+
+  it('retains the canvas keyboard date when an earlier calendar week is added', async () => {
+    const days = [{ date: '2026-01-11', value: 1 }, { date: '2026-01-18', value: 2 }];
+    const element = await fixture<LyraHeatmap>(html`<lr-heatmap without-legend
+      .data=${{ kind: 'calendar', days }}></lr-heatmap>`);
+    const { activations } = observe(element);
+    await focusByKeyboard(canvas(element));
+    await sendKeys({ press: 'ArrowRight' });
+    await sendKeys({ press: 'ArrowRight' });
+    element.data = { kind: 'calendar', days: [{ date: '2026-01-04', value: 3 }, ...days] };
+    await element.updateComplete;
+    await sendKeys({ press: 'Enter' });
+    expect(activations).to.deep.equal([{ date: '2026-01-18', value: 2 }]);
+  });
+
   it('anchors a first Shift+End at the reached cell before extending within its row', async () => {
     const element = await matrix(3, 2);
     const { selections } = observe(element);

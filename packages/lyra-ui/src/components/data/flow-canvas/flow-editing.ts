@@ -5,7 +5,7 @@ import { moveFlowEdges, type DragEdgeRef } from './flow-drag-edges.js';
 import { nextId } from '../../../internal/a11y.js';
 import { armClickSuppression, consumeSuppressedClick, isCaptureHandover, isDragDistance, isReleasedMouse, releasePointer } from '../../../internal/pointer-capture.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
-import { attributeOf, safeNodeType } from '../../../internal/safe-dom-read.js';
+import { attributeOf, getRootNodeOf, safeNodeType, shadowRootHostOf } from '../../../internal/safe-dom-read.js';
 import { isHtmlElement, isElementNode } from '../../../internal/dom-guards.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
 import { composedParentElement } from '../../../internal/active-element.js';
@@ -307,10 +307,16 @@ export class FlowEditing {
     this.startConnectGesture(nodeId, handleId, e);
   };
 
-  private startConnectGesture(nodeId: string, handleId: string, { pointerId, clientX, clientY }: PointerEvent): void {
+  private startConnectGesture(nodeId: string, handleId: string, press: PointerEvent): void {
     if (this.#hasSource) return;
     const sourceNode = this.model.nodeOf(nodeId);
     if (!sourceNode || sourceNode.disabled) return;
+    const { pointerId, clientX, clientY } = press;
+    // Touch implicitly captures the pressed descendant, hiding the actual drop target.
+    if (press.pointerType === 'touch' || press.pointerType === 'pen') {
+      const pressed = press.composedPath()[0];
+      if (isElementNode(pressed)) releasePointer(pressed, pointerId);
+    }
     const startPt = flowHandlePoint(this.options.resolve(sourceNode), 'output', handleId, this.host.orientation);
     const state = {
       pointerId,
@@ -338,15 +344,50 @@ export class FlowEditing {
         this.cancelConnect();
       };
       view.addEventListener('keydown', onKeyDown, true);
-      const stopListening = listenUntilPointerEnd(view, event => {
-        if (event.pointerId !== pointerId) return;
-        if (event.type === 'pointerup') this.onConnectPointerUp(event);
-        else this.cancelConnect();
-      }, {
+      // Window capture sees only the outer closed host. Let the innermost matching root
+      // resolve a release, falling back to host bubble for a release on the host itself.
+      const roots: ShadowRoot[] = [];
+      for (let node: Element | null = this.host; node; ) {
+        const root = getRootNodeOf(node);
+        node = shadowRootHostOf(root);
+        if (node && (root as ShadowRoot).mode === 'closed') roots.push(root as ShadowRoot);
+      }
+      let deferredCancel: number | undefined;
+      const onEnd = (event: Event): void => {
+        const pointer = event as PointerEvent;
+        if (pointer.pointerId !== pointerId) return;
+        if (event.type !== 'pointerup' || (event.currentTarget === view && deferredCancel !== undefined)) {
+          this.cancelConnect();
+          return;
+        }
+        for (const root of roots) {
+          if (event.currentTarget === root || event.currentTarget === root.host) break;
+          if (!event.composedPath().includes(root.host)) continue;
+          // If propagation stops before root capture, retire the gesture after dispatch.
+          // A microtask can run between listeners of a native pointer event.
+          deferredCancel ??= view.setTimeout(() => {
+            if (this.#connection === state) this.cancelConnect();
+          }, 0);
+          return;
+        }
+        this.onConnectPointerUp(pointer);
+      };
+      for (const root of roots) {
+        root.addEventListener('pointerup', onEnd, true);
+        root.host.addEventListener('pointerup', onEnd);
+      }
+      // A move bubbles past the local root before window hides its path.
+      let localMove: Event | undefined;
+      const moveInside = (event: Event): void => {
+        localMove = event;
+        this.#moveConnect(event);
+      };
+      roots[0]?.addEventListener('pointermove', moveInside);
+      const stopListening = listenUntilPointerEnd(view, onEnd, {
         capture: 'end',
         lostCapture: true,
         extra: {
-          pointermove: this.#moveConnect,
+          pointermove: event => { if (event !== localMove) this.#moveConnect(event); },
           // An uncaptured gesture never sees its pointerup once the window loses focus (or the
           // user abandons it with Escape), so either one ends it instead of leaving a stuck line.
           blur: (event) => { if (event.target === this.camera.view) this.cancelConnect(); },
@@ -354,6 +395,12 @@ export class FlowEditing {
       });
       this.#stopConnect = () => {
         view.removeEventListener('keydown', onKeyDown, true);
+        if (deferredCancel !== undefined) view.clearTimeout(deferredCancel);
+        roots[0]?.removeEventListener('pointermove', moveInside);
+        for (const root of roots) {
+          root.removeEventListener('pointerup', onEnd, true);
+          root.host.removeEventListener('pointerup', onEnd);
+        }
         stopListening();
       };
     }
@@ -400,7 +447,9 @@ export class FlowEditing {
       return;
     }
     const handleEl = this.#handleIn(path, 'input');
-    this.options.connect(state.sourceId, targetNodeId, state.sourceHandle, (handleEl && attributeOf(handleEl, 'data-handle-id')) ?? 'in');
+    const targetHandle = (handleEl && attributeOf(handleEl, 'data-handle-id')) ??
+      this.model.nodeOf(targetNodeId)?.inputs?.[0]?.id ?? 'in';
+    this.options.connect(state.sourceId, targetNodeId, state.sourceHandle, targetHandle);
   };
 
   /** Ends the gesture without committing -- pointercancel/lostpointercapture mean the pointer

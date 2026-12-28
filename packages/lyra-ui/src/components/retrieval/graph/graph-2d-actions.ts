@@ -4,6 +4,10 @@ import type { EdgeDetail, GraphHost, GraphMessages, GraphSceneCore, GraphViewpor
 
 const EXPAND_KEY_INTERVAL_MS = 500;
 
+export type GraphHover =
+  | { kind: 'node'; id: string }
+  | { kind: 'link'; id: string; detail: EdgeDetail };
+
 export interface Graph2dActionsOptions {
   activeItem(): number;
   activateItem(index: number): void;
@@ -49,10 +53,8 @@ export class Graph2dActions {
   #lastKeyActivateNodeId: string | null = null;
   #lastKeyActivateTime = 0;
   #graphFocusGeneration = 0;
-  canvasHover?:
-    | { kind: 'node'; id: string }
-    | { kind: 'link'; id: string; detail: EdgeDetail };
-  svgHoverNodeId?: string;
+  canvasHover?: GraphHover;
+  svgHover?: GraphHover;
   svgCursorItems: (HTMLElement | SVGElement)[] = [];
 
   focusIsElsewhere(): boolean {
@@ -62,22 +64,22 @@ export class Graph2dActions {
   onNodeEnter(node: SimNode, e: MouseEvent): void {
     if (this.#viewport.isDragging || this.#viewport.isPanning || this.#viewport.isCameraTweening) return;
     const painted = paintedPart(e);
-    if (staysOnItem(painted, e) && this.svgHoverNodeId === node.id) return;
     painted.setAttribute('data-hovered', '');
-    this.svgHoverNodeId = node.id;
+    if (this.svgHover?.kind === 'node' && this.svgHover.id === node.id) return;
+    this.svgHover = { kind: 'node', id: node.id };
     this.#messages.emit('lr-node-enter', { nodeId: node.id });
   }
 
   onNodeLeave(node: SimNode, e: MouseEvent): void {
     const painted = paintedPart(e);
-    if (this.svgHoverNodeId !== node.id || staysOnItem(painted, e)) return;
+    if (this.svgHover?.kind !== 'node' || this.svgHover.id !== node.id || staysOnItem(painted, e)) return;
     painted.removeAttribute('data-hovered');
-    this.svgHoverNodeId = undefined;
+    this.svgHover = undefined;
     this.#messages.emit('lr-node-leave', { nodeId: node.id });
   }
 
   retireSvgHover(): void {
-    this.svgHoverNodeId = undefined;
+    this.svgHover = undefined;
     for (const element of this.#host.renderRoot.querySelectorAll('[data-hovered]')) element.removeAttribute('data-hovered');
   }
 
@@ -89,16 +91,21 @@ export class Graph2dActions {
   onLinkEnter(link: SimLink, e: MouseEvent): void {
     if (this.#viewport.isDragging || this.#viewport.isPanning || this.#viewport.isCameraTweening) return;
     const painted = paintedPart(e);
-    if (staysOnItem(painted, e) && painted.hasAttribute('data-hovered')) return;
+    const id = this.#scene.linkKey(link);
     painted.setAttribute('data-hovered', '');
-    this.#options.emitEdgeHover('enter', this.#options.linkHoverDetail(link));
+    if (this.svgHover?.kind === 'link' && this.svgHover.id === id) return;
+    const detail = this.#options.linkHoverDetail(link);
+    this.svgHover = { kind: 'link', id, detail };
+    this.#options.emitEdgeHover('enter', detail);
   }
 
   onLinkLeave(link: SimLink, e: MouseEvent): void {
     const painted = paintedPart(e);
-    if (!painted.hasAttribute('data-hovered') || staysOnItem(painted, e)) return;
+    const hover = this.svgHover;
+    if (hover?.kind !== 'link' || hover.id !== this.#scene.linkKey(link) || staysOnItem(painted, e)) return;
     painted.removeAttribute('data-hovered');
-    this.#options.emitEdgeHover('leave', this.#options.linkHoverDetail(link));
+    this.svgHover = undefined;
+    this.#options.emitEdgeHover('leave', hover.detail);
   }
 
   onGraphItemFocus(index: number): void {

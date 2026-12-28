@@ -4,6 +4,22 @@ import '../../lr-data-grid.js';
 import { type Person, columns, rows, dataGrid, delay, header, sinkTexts } from '../../../../test/data-grid.js';
 
 
+it('requests the initial page before the data source supplies its total', async () => {
+  const requests: number[] = [];
+  const element = await dataGrid(html`
+    <lr-data-grid label="Server people" paginate page="3" page-size="1" .columns=${columns}
+      .dataSource=${async ({ page, offset }: { page: number; offset: number }) => {
+        requests.push(page);
+        return { rows: rows.slice(offset, offset + 1), total: rows.length };
+      }}></lr-data-grid>
+  `);
+  await waitUntil(() => element.total === rows.length, 'no server page');
+  await element.updateComplete;
+  expect(requests).to.deep.equal([3]);
+  expect(element.page).to.equal(3);
+  expect(element.data.map(row => row.id)).to.deep.equal([3]);
+});
+
 it('emits both supported request events with immutable server paging details', async () => {
   const element = await dataGrid(html`
     <lr-data-grid

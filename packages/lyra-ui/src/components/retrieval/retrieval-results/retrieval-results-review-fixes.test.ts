@@ -319,6 +319,66 @@ describe('review fixes', () => {
 });
 
 describe('lr-retrieval-results controlled rows and forwarding', () => {
+  it('renders the results assigned by a selection pruning listener', async () => {
+    const el = await fixture<LyraRetrievalResults>(html`
+      <lr-retrieval-results .chunks=${chunks} .selectedChunkIds=${['c1', 'c2']}></lr-retrieval-results>
+    `);
+    const first = inspectorFor(el, 'c2')!;
+    await first.updateComplete;
+    first.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!.click();
+    await el.updateComplete;
+    await first.updateComplete;
+    expect(isExpanded(first)).to.equal(true);
+
+    const selections: string[][] = [];
+    el.addEventListener('lr-selection-change', event => {
+      selections.push([...event.detail.selectedChunkIds]);
+      el.chunks = [];
+    });
+    el.chunks = [chunks[1]!];
+    await el.updateComplete;
+    expect(selections).to.deep.equal([['c2']]);
+    expect(el.selectedChunkIds).to.deep.equal([]);
+    expect(el.chunks.length).to.equal(0);
+    expect(flatRows(el).length).to.equal(0);
+    expect(el.shadowRoot!.querySelectorAll('[part="empty"]').length).to.equal(1);
+
+    el.chunks = [chunks[1]!];
+    await el.updateComplete;
+    const restored = inspectorFor(el, 'c2')!;
+    await restored.updateComplete;
+    expect(isExpanded(restored)).to.equal(false);
+    expect(el.selectedChunkIds).to.deep.equal([]);
+    expect(el.shadowRoot!.querySelector<LyraCheckbox>('[part="select"]')!.checked).to.equal(false);
+    expect(selections).to.deep.equal([['c2']]);
+  });
+
+  for (const change of ['removed', 'replaced']) {
+    it(`ignores selection, open and expansion from a ${change} row before render`, async () => {
+      const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .chunks=${chunks}></lr-retrieval-results>`);
+      const box = el.shadowRoot!.querySelector<LyraCheckbox>('[part="select"][data-chunk-id="c1"]')!;
+      const inspector = inspectorFor(el, 'c1')!;
+      await inspector.updateComplete;
+      const events: string[] = [];
+      el.addEventListener('lr-selection-change', event => events.push(event.type));
+      el.addEventListener('lr-chunk-open', event => events.push(event.type));
+
+      el.chunks = change === 'removed' ? chunks.slice(1) : [{ ...chunks[0]!, text: 'Replacement' }];
+      box.click();
+      inspector.shadowRoot!.querySelector<HTMLElement>('[part="open-button"]')!.click();
+      inspector.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!.click();
+      await el.updateComplete;
+      expect(events).to.deep.equal([]);
+      expect(el.selectedChunkIds).to.deep.equal([]);
+      if (change === 'replaced') {
+        const current = inspectorFor(el, 'c1')!;
+        await current.updateComplete;
+        expect(isExpanded(current)).to.equal(false);
+        expect(box.checked).to.equal(false);
+      }
+    });
+  }
+
   it('returns a row checkbox to the controlled state when a host refuses the toggle', async () => {
     const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results .chunks=${chunks}></lr-retrieval-results>`);
     el.addEventListener('lr-selection-change', () => { el.selectedChunkIds = []; });

@@ -5,6 +5,8 @@ import { tag } from '../../../internal/prefix.js';
 import type { PropertyValues } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
+import { preventHeldPress } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { installDeprecatedAliases, type LyraDeprecatedAliases } from '../../../internal/deprecated-aliases.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -438,15 +440,16 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
                     <span part="version-next-glyph" aria-hidden="true">${chevronIcon()}</span>
                   </button>
                   ${!isLatest && !this.withoutRestore
-                    ? html`<button
+                    ? keyed(currentVersion!.id, html`<button
                         part="restore-button"
                         data-agent-action="neutral"
                         type="button"
                         ?disabled=${this.disabled}
+                        @keydown=${preventHeldPress}
                         @click=${() => this.onRestore(currentVersion!.id)}
                       >
                         ${this.localize('artifactPanelRestore')}
-                      </button>`
+                      </button>`)
                     : nothing}
                 </div>
               `

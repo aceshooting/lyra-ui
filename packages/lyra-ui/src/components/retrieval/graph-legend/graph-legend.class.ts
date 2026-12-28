@@ -1,7 +1,9 @@
 import { collectionSupport, observeOwnedCollectionWrites } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { html, nothing, svg, type TemplateResult } from 'lit';
+import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -177,6 +179,14 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     if (name === 'role' && oldValue !== value) this.requestUpdate();
   }
 
+  protected override update(changed: PropertyValues<this>): void {
+    // Moving a keyed button can blur it. Only the same surviving button may regain focus.
+    const focused = changed.has('types') ? shadowFocusTarget(this)?.closest('button') : null;
+    super.update(changed);
+    if (focused?.isConnected && shadowFocusTarget(this) !== focused && mayRestoreHostFocus(this, focused))
+      focused.focus({ preventScroll: true });
+  }
+
   private toggle(type: LyraNodeTypeStyle): void {
     if (this.withoutInteraction) return;
     const { types, hiddenTypes: previous } = this;
@@ -240,7 +250,7 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
         part="base"
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
-      >${types.map((type, index) => {
+      >${repeat(types, (type) => type.id, (type, index) => {
           const visible = !hiddenTypes.has(type.id);
           // The graph's own live palette, so a theme switch repaints both alike.
           const color = sanitizeCssColor(type.color) ?? `var(--lr-graph-cat-${(index % 8) + 1})`;

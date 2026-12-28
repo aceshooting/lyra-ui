@@ -4,7 +4,7 @@ import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { canonicalIdentityList } from '../retrieval-identity.js';
 import { hasD3Force } from './graph-loader.js';
-import { Graph2dActions } from './graph-2d-actions.js';
+import { Graph2dActions, type GraphHover } from './graph-2d-actions.js';
 import { Graph2dCamera } from './graph-2d-camera.js';
 import type { GraphActions } from './graph-actions.js';
 import type { GraphCanvasSurface } from './graph-canvas-surface.js';
@@ -60,6 +60,7 @@ export function createGraph2dReconciler(
 
 /** Handles 2D graph `willUpdate`/`updated` structural diffing, hover eviction, roving cursor repair, and force retuning. */
 export class Graph2dReconciler {
+  #presetFitted = false;
   #svgCursorElement?: HTMLElement | SVGElement;
   #pendingGraphItemFocus: number | 'base' | undefined;
   #repairGraphItemFocus?: number;
@@ -116,21 +117,20 @@ export class Graph2dReconciler {
           '<lr-graph>: renderer="svg" draws every node and link as DOM; use renderer="canvas" above about 1,000 of them.',
         );
       }
-      const hovered = this.actions.svgHoverNodeId;
-      if (hovered != null && !this.scene.simNodeById.has(hovered)) {
-        this.actions.svgHoverNodeId = undefined;
-        this.messages.emit('lr-node-leave', { nodeId: hovered });
+      this.scene.navigableLinksCache = undefined;
+      const removed = (hover: GraphHover) => hover.kind === 'node'
+        ? !this.scene.simNodeById.has(hover.id)
+        : !this.scene.navigableLinks().some((link) => this.scene.linkKey(link) === hover.id);
+      const hovered = this.actions.svgHover;
+      if (hovered && removed(hovered)) {
+        this.actions.retireSvgHover();
+        if (hovered.kind === 'node') this.messages.emit('lr-node-leave', { nodeId: hovered.id });
+        else this.actions.emitEdgeHover('leave', hovered.detail);
       }
-      const hover = this.actions.canvasHover;
-      if (
-        hover?.kind === 'node'
-          ? !this.scene.simNodeById.has(hover.id)
-          : hover?.kind === 'link' && !this.scene.simLinks.some((link) => this.scene.linkKey(link) === hover.id)
-      ) {
+      if (this.actions.canvasHover && removed(this.actions.canvasHover)) {
         this.canvasSurface.updateCanvasTooltip(undefined, 0, 0);
         this.canvasSurface.updateCanvasHover(undefined);
       }
-      this.scene.navigableLinksCache = undefined;
     }
 
     if (graphItemsChanged) {
@@ -182,6 +182,7 @@ export class Graph2dReconciler {
         this.scene.reheatSimulation(0.3);
       }
     }
+    const previousSurface = this.viewport.zoomedEl;
     this.svgSurface.applyInteractions(changed);
     if (this.host.renderer === 'svg') {
       if (!cursorOnly) {
@@ -198,9 +199,9 @@ export class Graph2dReconciler {
     }
     if (this.host.renderer === 'canvas' && cursorOnly) this.canvasSurface.scheduleCanvasDraw();
     else this.canvasSurface.applyCanvasInteractions(changed, paintUpdate);
-    if (this.scene.pendingPresetFit && this.viewport.zoomedEl && this.viewport.zoomBehavior) {
-      this.scene.pendingPresetFit = false;
-      this.viewport.fitImmediate2d({
+    if (this.host.layout !== 'preset' || previousSurface !== this.viewport.zoomedEl) this.#presetFitted = false;
+    if (this.host.layout === 'preset' && !this.#presetFitted && this.scene.simNodes.length) {
+      this.#presetFitted = this.viewport.fitImmediate2d({
         simNodes: this.scene.simNodes,
         nodeRadius: (node) => this.scene.nodeRadius(node as SimNode),
         visibleCommunityHulls: () => this.scene.visibleCommunities().map((entry) => this.scene.communityHull(entry.members)),

@@ -38,6 +38,12 @@ export function isRepeatedActivationKey(event: KeyboardEvent): boolean {
   return event.repeat === true;
 }
 
+/** Keydown listener for a button that decides something: a held Enter or Space presses it once, and
+ *  does not go on to press a button that takes the focus meanwhile. */
+export function preventHeldPress(event: KeyboardEvent): void {
+  if (isRepeatedActivationKey(event) && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+}
+
 /** One guard for a one-shot Enter/Space/Arrow activation: composition and browser or system
  *  shortcuts (see `shouldIgnoreNavigationKey`) plus auto-repeat, so a held key activates once. */
 export function shouldIgnoreActivationKey(event: KeyboardEvent): boolean {

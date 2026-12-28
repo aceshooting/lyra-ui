@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-graph-legend.js';
@@ -9,6 +10,38 @@ const labels = (el: LyraGraphLegend): string[] =>
   [...el.shadowRoot!.querySelectorAll('[part="label"]')].map((label) => label.textContent ?? '');
 
 describe('graph-legend hardening', () => {
+  it('does not toggle a replacement type when a press ends over the new row', async () => {
+    const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend .types=${[{ id: 'a', label: 'East' }]}></lr-graph-legend>`);
+    const first = el.shadowRoot!.querySelector('button')!;
+    let requests = 0;
+    el.addEventListener('lr-visibility-change-request', () => requests++);
+    try {
+      await hoverUntilMatched(first, 'the pointer did not reach East');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => first.matches(':active'), 'East was not pressed');
+      el.types = [{ id: 'b', label: 'West' }];
+      await el.updateComplete;
+      await sendMouse({ type: 'up' });
+      expect(requests).to.equal(0);
+      expect(el.hiddenTypes).to.deep.equal([]);
+      el.shadowRoot!.querySelector('button')!.click();
+      expect(el.hiddenTypes).to.deep.equal(['b']);
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('keeps keyboard focus on the same type when the legend reorders', async () => {
+    const types = [{ id: 'a', label: 'East' }, { id: 'b', label: 'West' }];
+    const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend .types=${types}></lr-graph-legend>`);
+    const first = el.shadowRoot!.querySelector('button')!;
+    await focusByKeyboard(first);
+    el.types = [...types].reverse();
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.textContent?.trim()).to.equal('East');
+    expect(el.shadowRoot!.activeElement === first).to.equal(true);
+  });
+
   it('lets a later valid type keep an id an earlier unlabeled entry used', async () => {
     const el = await fixture<LyraGraphLegend>(html`<lr-graph-legend .types=${[
       { id: 'person', label: '   ' },

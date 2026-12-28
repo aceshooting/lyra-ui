@@ -59,7 +59,7 @@ describe('lr-change-review', () => {
     button.click();
     expect(calls).to.equal(0);
     await el.updateComplete;
-    button.click();
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-decision="keep"]')!.click();
     expect(calls).to.equal(1);
   });
 

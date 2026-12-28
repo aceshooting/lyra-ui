@@ -10,6 +10,7 @@ Feed the returned events into `reduceAgentStreamEvents()`; bind the resulting me
 | `REASONING_MESSAGE_START`, `REASONING_MESSAGE_CONTENT`, `REASONING_MESSAGE_END` | Assistant message containing a `reasoning` part; deltas append, end completes it |
 | `ACTIVITY_SNAPSHOT` | Complete `data` part named by `activityType`, under `messageId`, with part ID `${messageId}:activity` |
 | `ACTIVITY_DELTA` | Updated activity part with the same ID; `patch` applies to the cached content |
+| `TOOL_CALL_RESULT` | Tool invocation with the result from `content`, or from `result` when there is no `content` |
 | `CUSTOM` | Complete named `data` part only when the host supplies a target |
 
 Activity content must be an object. `replace: false` ignores a snapshot when its message ID
@@ -50,7 +51,10 @@ generic adapter error; thrown details do not become user-facing messages.
 `stream_limit_exceeded` and preserves the previous activity. `reset()`, `RUN_STARTED`,
 `RUN_FINISHED`, and `RUN_ERROR` clear retained identities and activity baselines. A
 `MESSAGES_SNAPSHOT` replaces those baselines and maps reasoning/activity history into the same
-part shapes. Like the neutral runtime's snapshot event, it replaces the complete message list;
+part shapes. `developer` messages get the role `system`. The calls of an assistant message become
+`tool-call` parts; a tool message becomes the result or error of the call with the same ID, and is
+left out without one. A call without a result has the status `pending`. Text entries of content with
+several parts become text parts; other entries are left out. Like the neutral runtime's snapshot event, it replaces the complete message list;
 hosts must include every message they want to retain. It does not implement AG-UI's role-specific
 preservation rule for an omitted reasoning or activity role.
 

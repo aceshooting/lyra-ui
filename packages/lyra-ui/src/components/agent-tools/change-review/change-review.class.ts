@@ -4,10 +4,12 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { bdi } from '../../../internal/bidi.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { preventHeldPress } from '../../../internal/key-guards.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -101,10 +103,14 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
 
   constructor() {
     super();
-    repairControlFocusOnUpdate(this, () => [
+    repairControlFocusOnUpdate(this, (control) => [
+      // A replaced or removed change: its file, not a decision about a change nobody has read.
+      control.isConnected || this.readonly ? null : [...this.renderRoot.querySelectorAll<HTMLElement>('[part="file"]')]
+        .find((file) => file.dataset['fileId'] === this.focusedDecisionFileId)
+        ?.querySelector<HTMLElement>(':scope > summary[part="file-header"]'),
       ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
       this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
-    ]);
+    ], { siblings: false });
   }
 
   protected static override collectionSupport = collectionSupport;
@@ -138,6 +144,9 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   /** The file header focused before an update, with its file id and position. */
   private focusedHeader?: { control: HTMLElement; fileId: string; index: number };
 
+  /** The file of the decision button focused before an update. */
+  private focusedDecisionFileId?: string | undefined;
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.focusedHeader = undefined;
@@ -146,6 +155,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const active = shadowFocusTarget(this);
+    this.focusedDecisionFileId = active?.closest<HTMLElement>('[part="file"]')?.dataset['fileId'];
     const file = isHtmlElement(active) && active.matches('summary[part="file-header"]')
       ? active.closest<HTMLElement>('[part="file"]')
       : null;
@@ -212,15 +222,15 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
       )}</span></div>
       <lr-diff-view .strings=${this.strings} .oldText=${typeof hunk.before === 'string' ? hunk.before : ''}
         .newText=${typeof hunk.after === 'string' ? hunk.after : ''} layout="unified"></lr-diff-view>
-      ${this.readonly ? nothing : html`<div part="actions">
-        ${(['keep', 'discard'] as const).map((next) => {
+      ${this.readonly ? nothing : html`<div part="actions" @keydown=${preventHeldPress}>
+        ${keyed(hunk.before, html`${keyed(hunk.after, (['keep', 'discard'] as const).map((next) => {
           const action = this.localize(next === 'keep' ? 'changeReviewKeep' : 'changeReviewDiscard');
           const context = this.localize(next === 'keep' ? 'changeReviewKeepHunk' : 'changeReviewDiscardHunk', undefined, { label });
           return html`<button part="decision" data-agent-action="neutral" type="button"
             data-decision=${next} aria-pressed=${decision === next ? 'true' : 'false'}
             aria-label=${contextualActionName(action, context)}
             ?disabled=${this.disabled} @click=${() => this.decide(file, hunk, next)}>${action}</button>`;
-        })}
+        }))}`)}
       </div>`}
     </section>`;
   }

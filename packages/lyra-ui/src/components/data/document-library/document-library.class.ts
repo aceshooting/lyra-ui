@@ -19,6 +19,7 @@ import { createRetryForwarder } from '../../../internal/retry-forwarder.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import type {
+  LyraTable,
   TableSortCommitDetail,
   TableSortDirection,
   TableSortRequestDetail,
@@ -707,6 +708,13 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
       ) {
         this.tagFilter = normalized;
       }
+    }
+    if (this.hasUpdated && (
+      changed.has('query') || changed.has('tagFilter') || changed.has('filter') ||
+      changed.has('sortKey') || changed.has('sortDir')
+    )) {
+      const table = this.renderRoot.querySelector<LyraTable>('[part="table"]');
+      if (table) table.page = 1;
     }
   }
 

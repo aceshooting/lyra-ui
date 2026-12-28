@@ -559,7 +559,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   }
 
   private currentSourceRow(chunk: RetrievalChunk): boolean {
-    return !(this.sourceMode || this.sourceRowKeys.has(chunk)) || (this.sourceMode && !this.sourceBlocked && this.sourceRows.includes(chunk));
+    if (this.sourceMode) return !this.sourceBlocked && this.sourceRows.includes(chunk);
+    if (this.canonicalSource !== this.chunks) this.canonicalChunks();
+    return this.canonicalById.get(chunk.id) === chunk;
   }
 
   private invalidateSourceLifecycle(): void {
@@ -817,6 +819,15 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.sourceFocusRetains = this.deepActiveElement() ? captureFocusContinuity(this) : undefined;
       this.acceptSourcePage(); this.syncSourceSelection(); this.syncSourceActive(); return;
     }
+    if (changed.has('chunks') || changed.has('selectedChunkIds')) {
+      const pruned = this.pruneSelection();
+      if (pruned && this.hasUpdated && changed.has('chunks')) {
+        // A listener can replace the rows. Normalize its response once, before grouping and rendering.
+        const chunks = this.chunks;
+        this.reportSelection(pruned);
+        if (!this.sourceMode && this.chunks !== chunks) this.pruneSelection();
+      }
+    }
     const refresh = this.explicitRefresh;
     this.explicitRefresh = false;
     const groupingLocaleSignature =
@@ -839,30 +850,8 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.processedChunksCache = this.computeProcessedChunks();
     }
     if (changed.has('chunks')) {
-      const present = new Set(this.processedChunks.chunks.map((chunk) => chunk.id));
-      const kept = this.expandedChunkIds.filter((id) => present.has(id));
+      const kept = this.expandedChunkIds.filter(id => this.canonicalById.has(id));
       if (kept.length !== this.expandedChunkIds.length) this.expandedChunkIds = kept;
-    }
-    if (changed.has('chunks') || changed.has('selectedChunkIds')) {
-      const normalized = this.normalizedSelectedChunkIds();
-      // A non-array selection normalizes to the empty one.
-      const current = this.selectedIdList;
-      if (
-        current !== this.selectedChunkIds ||
-        normalized.length !== current.length ||
-        normalized.some((id, index) => id !== current[index])
-      ) {
-        // A `chunks` reassignment dropping previously-selected ids is a self-mutation of public
-        // state (`selectedChunkIds`), not just an internal cache repair -- without `lr-selection-change`, a
-        // host's own external copy of `selectedChunkIds` silently diverges with no way to resync.
-        // Skipped on `selectedChunkIds` alone (an explicit controlled write already reflects the
-        // caller's own intent) and on the very first update (nothing to resync yet).
-        const shouldAnnounce = this.hasUpdated && changed.has('chunks');
-        writeNormalizedOwnedCollection(this, 'selectedChunkIds', () => {
-          this.selectedChunkIds = normalized;
-        });
-        if (shouldAnnounce) this.reportSelection(normalized);
-      }
     }
     if (
       !changed.has('chunks') &&
@@ -1085,6 +1074,20 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.canonicalOrder = new Map(this.canonicalCache.map((chunk, index) => [chunk.id, index]));
     }
     return this.canonicalCache;
+  }
+
+  private pruneSelection(): string[] | undefined {
+    const normalized = this.normalizedSelectedChunkIds();
+    const current = this.selectedIdList;
+    if (
+      current === this.selectedChunkIds &&
+      normalized.length === current.length &&
+      normalized.every((id, index) => id === current[index])
+    ) return undefined;
+    writeNormalizedOwnedCollection(this, 'selectedChunkIds', () => {
+      this.selectedChunkIds = normalized;
+    });
+    return normalized;
   }
 
   private normalizedSelectedChunkIds(): string[] {
@@ -1314,7 +1317,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
           data-chunk-id=${chunk.id}
           exportparts="chunk:chunk, chunk-current:chunk-current, score:chunk-score, score-current:chunk-score-current, score-bar:chunk-score-bar, score-fill:chunk-score-fill, score-fill-success:chunk-score-fill-success, score-fill-warning:chunk-score-fill-warning, score-fill-danger:chunk-score-fill-danger, open-button:chunk-open-button, title:chunk-title, text:chunk-text, text-clamped:chunk-text-clamped, toggle:chunk-toggle"
           .chunks=${this.rowChunksFor(chunk)}
-          .expandedChunkIds=${this.expandedChunkIds}
+          .expandedChunkIds=${live(this.expandedChunkIds)}
           .thresholds=${this.thresholds}
           size=${this.presentation === 'compact' ? 's' : 'm'}
           .activeChunkId=${this.activeChunkId}

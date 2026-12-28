@@ -54,6 +54,19 @@ it('respects an authored role set immediately after connection', async () => {
   expect(el.getAttribute('role')).to.equal('meter');
 });
 
+it('keeps an authored role that matches the generated role at the time of the write', async () => {
+  const el = await fixture<LyraGauge>(html`<lr-gauge min="0" max="0"></lr-gauge>`);
+  expect(el.getAttribute('role')).to.equal('img');
+  el.setAttribute('role', 'img');
+  el.max = 100;
+  el.value = 50;
+  await el.updateComplete;
+  expect(el.getAttribute('role')).to.equal('img');
+  el.removeAttribute('role');
+  await el.updateComplete;
+  expect(el.getAttribute('role')).to.equal('meter');
+});
+
 it('keeps generating its role and name after hydrating its own server-rendered attributes', async () => {
   const container = (await fixture(html`<div></div>`)) as HTMLDivElement & { setHTMLUnsafe(value: string): void };
   container.setHTMLUnsafe('<lr-gauge value="50" label="CPU" role="meter" aria-label="CPU" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100"><template shadowrootmode="open"></template></lr-gauge>');

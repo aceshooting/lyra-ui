@@ -209,7 +209,6 @@ export interface GraphSceneCore {
   lastPositionById: Map<string, { x: number; y: number }>;
   lastPositionRefs: { x: number; y: number }[];
   layoutRevision: number;
-  pendingPresetFit: boolean;
   boundNodeEls: WeakSet<Element>;
   edgeLabelWidthCache: Map<string, number>;
   edgeLabelMeasureCanvas?: HTMLCanvasElement;

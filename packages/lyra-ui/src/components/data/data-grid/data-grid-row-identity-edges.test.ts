@@ -30,6 +30,19 @@ describe('lr-data-grid row identity', () => {
     expect(grid.data.map(row => row.size)).to.deep.equal(['b', 'a', 'a']);
   });
 
+  it('keeps function-keyed rows distinct when a patch precedes the next page render', async () => {
+    const grid = await dataGrid<Item>(html`<lr-data-grid label="Parts" paginate page-size="1" .columns=${columns}
+      .rowKey=${(row: Item) => row.id} .data=${[item(1), item(2)]}></lr-data-grid>`);
+    expect(names(grid)).to.deep.equal(['Item 1']);
+    grid.page = 2;
+    expect(grid.updateCells([{ rowKey: 2, columnId: 'name', value: 'Renamed' }])).to.equal(1);
+    await grid.updateComplete;
+    expect(names(grid)).to.deep.equal(['Renamed']);
+    grid.page = 1;
+    await grid.updateComplete;
+    expect(names(grid)).to.deep.equal(['Item 1']);
+  });
+
   it('patches cells of tree and grouped rows', async () => {
     const tree = await dataGrid<Item>(html`<lr-data-grid label="Tree" row-key="id" child-rows="parts" .columns=${columns}
       .expandedKeys=${[1]} .data=${[item(1, { parts: [item(11)] }), item(2)]}></lr-data-grid>`);

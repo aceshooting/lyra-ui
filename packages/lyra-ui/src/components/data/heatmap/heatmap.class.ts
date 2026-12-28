@@ -788,7 +788,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     value: string | null
   ): void {
     super.attributeChangedCallback(name, oldValue, value);
-    if (oldValue === value || this.syncingGeneratedSemantics) return;
+    if (this.syncingGeneratedSemantics) return;
     if (name === 'role') this.authorRole = value;
     if (name === 'aria-label') this.authorAriaLabel = value;
   }
@@ -893,8 +893,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const visibleWeeks = this.layout.visibleCalendarWeeks();
     this.windowChanged = visibleWeeks !== this.cells.calendar.weekCount &&
       (this.layout.calendarWindowEnabled || wasWindowed);
-    const focusedDate = this.windowChanged && !calendarDataChanged &&
-      this.focusedCell && 'week' in this.focusedCell ? this.focusedCell.date : undefined;
     const accessibleModeChanged =
       changed.has('accessibleCells') && this.hasUpdated;
     // Changing signedness can change cellInteractive results for absent or negative cells.
@@ -913,23 +911,26 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const accessibleFocusSnapshot = this.navigation.snapshot(
       collectionChanged || accessibleModeChanged, activeRenderedControl, activeAccessibleCell,
     );
-    if (collectionChanged) {
-      // Clear stale cursors and announcements in this render. A new firstDayOfWeek moves dates,
-      // and even a values-only refresh can make cellInteractive exclude a cell that Enter or
-      // Space would otherwise still activate.
-      this.focusedCell = null;
-      this.hoverCell = null;
-      this.liveText = '';
-    }
     if (calendarDataChanged || this.windowChanged) {
       this.cells.setCalendarWindow(visibleWeeks, locale);
     }
-    if (focusedDate && !activeAccessibleCell) {
-      const index = this.cells.dates.indexOf(focusedDate);
-      if (index >= 0) {
-        this.focusedCell = this.cells.calendarPos(Math.floor(index / 7), index % 7);
-        this.liveText = this.resolveCellText(this.focusedCell);
+    if (collectionChanged) {
+      // Calendar dates can move between slots. A retained cell must also pass the new predicate.
+      const previous = changed.has('matrixSource') ? null : this.focusedCell;
+      let next: CellPos | null = null;
+      if (previous && !activeAccessibleCell) {
+        if ('week' in previous && this.cells.mode === 'calendar' &&
+          (!this.accessibleCells || (this.windowChanged && !calendarDataChanged))) {
+          const index = this.cells.dates.indexOf(previous.date);
+          if (index >= 0) next = this.cells.calendarPos(Math.floor(index / 7), index % 7);
+        } else if ('row' in previous && !this.accessibleCells && this.cells.mode === 'matrix' &&
+          previous.row < this.cells.matrix.rowLabels.length && previous.col < this.cells.matrix.colLabels.length) {
+          next = previous;
+        }
       }
+      this.focusedCell = next && this.cells.interactive(next) ? next : null;
+      this.hoverCell = null;
+      this.liveText = this.focusedCell ? this.resolveCellText(this.focusedCell) : '';
     }
     // Only the legend reads this gradient. Clear it when the legend disappears.
     if (changed.has('colorSteps') || changed.has('withoutLegend') || !this.hasUpdated) this.syncColorStepsGradient();

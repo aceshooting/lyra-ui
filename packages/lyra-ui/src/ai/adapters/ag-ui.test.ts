@@ -39,6 +39,53 @@ it('buffers streamed tool arguments until they form JSON', () => {
   expect(state.tools[0]?.result).to.deep.equal({ hits: 3 });
 });
 
+it('reads the content of a tool result before the second name result', () => {
+  const push = (extra: Record<string, unknown>) =>
+    new AgUiStreamAdapter().push({ type: 'TOOL_CALL_RESULT', messageId: 'm', toolCallId: 'call', ...extra })[0];
+  expect(push({ content: '{"a":1}' })).to.deep.nested.include({ 'invocation.status': 'success', 'invocation.result': '{"a":1}' });
+  const content = [{ type: 'text', text: 'one' }];
+  expect(push({ content, result: 'other' })).to.deep.nested.include({ 'invocation.result': content });
+});
+
+it('maps roles, text entries and tool calls of a message snapshot', () => {
+  const call = (id: string, args = '{}') => ({ id, type: 'function', function: { name: 'search', arguments: args } });
+  const events = new AgUiStreamAdapter().push({ type: 'MESSAGES_SNAPSHOT', messages: [
+    { id: 'd', role: 'developer', content: 'Hidden rules' },
+    { id: 'u', role: 'user', content: [
+      { type: 'text', text: 'Look' },
+      { type: 'image', source: { type: 'url', value: 'https://example.test/a.png' } },
+      { type: 'text', text: 'here' },
+    ] },
+    { id: 'a', role: 'assistant', content: 'Searching', toolCalls: [call('c1', '{"q":"x"}'), call('c2'), call('c3', '{')] },
+    { id: 't1', role: 'tool', toolCallId: 'c1', content: '{"hits":3}' },
+    { id: 't2', role: 'tool', toolCallId: 'c2', content: '', error: 'e'.repeat(9_000) },
+    { id: 't3', role: 'tool', toolCallId: 'unknown', content: 'raw' },
+  ] });
+  const state = reduceAgentStreamEvents(createAgentStreamState(), events);
+  expect(state.error ?? null).to.equal(null);
+  expect(state.messages.map(({ id, role }) => [id, role])).to.deep.equal([['d', 'system'], ['u', 'user'], ['a', 'assistant']]);
+  expect(state.messages[1]?.parts?.map((part) => part.type === 'text' && part.text)).to.deep.equal(['Look', 'here']);
+  const [text, ...calls] = state.messages[2]?.parts ?? [];
+  expect(text).to.include({ type: 'text', text: 'Searching' });
+  expect(calls.map((part) => part.type === 'tool-call' && part.invocation)).to.deep.equal([
+    { id: 'c1', name: 'search', args: { q: 'x' }, status: 'success', result: '{"hits":3}' },
+    { id: 'c2', name: 'search', args: {}, status: 'error', result: '', error: 'e'.repeat(8_192) },
+    { id: 'c3', name: 'search', args: {}, status: 'pending' },
+  ]);
+});
+
+it('skips malformed tool calls of a message snapshot', () => {
+  const events = new AgUiStreamAdapter().push({ type: 'MESSAGES_SNAPSHOT', messages: [
+    { id: 'a', role: 'assistant', toolCalls: [null, { id: '' }, { id: 'c1' }] },
+    { id: 'b', role: 'assistant', toolCalls: 'none' },
+    { id: 't', role: 'tool', content: 'no call' },
+  ] });
+  const { messages } = reduceAgentStreamEvents(createAgentStreamState(), events);
+  expect(messages.map(({ parts }) => parts?.map((part) => part.type === 'tool-call' && part.invocation))).to.deep.equal([
+    [{ id: 'c1', name: 'tool', args: {}, status: 'pending' }], [],
+  ]);
+});
+
 it('maps state snapshots and JSON-patch deltas', () => {
   const adapter = new AgUiStreamAdapter();
   const events = [

@@ -463,6 +463,79 @@ describe('lr-flow-canvas gesture outcomes', () => {
     expect(connects.details).to.deep.equal([{ source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'in' }]);
   });
 
+  it('uses the first configured input on a body drop and preserves a directly hit input', async () => {
+    const inputs = [{ id: 'left' }, { id: 'right' }];
+    const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas connectable
+      .nodes=${[pair[0]!, { ...pair[1]!, inputs }]}></lr-flow-canvas>`);
+    const connects = countEvents(el, 'lr-connect');
+    const output = addHandle(el, 'a', 'output', 'out');
+    const press = { pointerId: 96, bubbles: true, composed: true };
+    for (const target of [wrapper(el, 'b'), addHandle(el, 'b', 'input', 'right')]) {
+      output.dispatchEvent(new PointerEvent('pointerdown', press));
+      target.dispatchEvent(new PointerEvent('pointerup', press));
+    }
+    expect(connects.details).to.deep.equal([
+      { source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'left' },
+      { source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'right' },
+    ]);
+  });
+
+  it('tracks connection targets inside a closed shadow root and cancels outside it', async () => {
+    const app = await fixture<HTMLElement>(html`<div></div>`);
+    const panel = app.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'));
+    const el = document.createElement('lr-flow-canvas');
+    el.connectable = true;
+    el.nodes = pair;
+    panel.attachShadow({ mode: 'closed' }).append(el);
+    await el.updateComplete;
+    const connects = countEvents(el, 'lr-connect');
+    const output = addHandle(el, 'a', 'output', 'out');
+    const input = addHandle(el, 'b', 'input', 'in');
+    const press = { pointerId: 97, pointerType: 'mouse', bubbles: true, composed: true };
+    output.dispatchEvent(new PointerEvent('pointerdown', press));
+    output.dispatchEvent(new PointerEvent('pointermove', { ...press, buttons: 1 }));
+    expect(wrapper(el, 'a').hasAttribute('data-connect-invalid')).to.equal(true);
+    input.dispatchEvent(new PointerEvent('pointerup', press));
+    expect(connects.details).to.deep.equal([{ source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'in' }]);
+    for (const outside of [panel, app, document.body]) {
+      output.dispatchEvent(new PointerEvent('pointerdown', press));
+      outside.dispatchEvent(new PointerEvent('pointerup', press));
+      input.dispatchEvent(new PointerEvent('pointerup', press));
+      expect(connects.count).to.equal(1);
+    }
+    app.addEventListener('pointerup', event => event.stopPropagation(), { capture: true, once: true });
+    output.dispatchEvent(new PointerEvent('pointerdown', press));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="connection-line"]') !== null).to.equal(true);
+    input.dispatchEvent(new PointerEvent('pointerup', press));
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="connection-line"]') === null);
+    input.dispatchEvent(new PointerEvent('pointerup', press));
+    expect(connects.count).to.equal(1);
+  });
+
+  it('releases implicit touch capture on the pressed child so a drag can reach another input', async () => {
+    const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas connectable .nodes=${pair}></lr-flow-canvas>`);
+    const connects = countEvents(el, 'lr-connect');
+    const child = addHandle(el, 'a', 'output', 'out').appendChild(document.createElement('span'));
+    const input = addHandle(el, 'b', 'input', 'in');
+    const press = { pointerId: 98, pointerType: 'touch', isPrimary: true, bubbles: true, composed: true };
+    // Synthetic touch events lack implicit capture. Route each event to the child until released.
+    let captured = false;
+    child.hasPointerCapture = id => captured && id === press.pointerId;
+    child.releasePointerCapture = id => { if (id === press.pointerId) captured = false; };
+    for (const end of ['pointercancel', 'pointerup']) {
+      captured = true;
+      child.dispatchEvent(new PointerEvent('pointerdown', press));
+      (captured ? child : input).dispatchEvent(new PointerEvent('pointermove', { ...press, buttons: 1 }));
+      (captured ? child : input).dispatchEvent(new PointerEvent(end, press));
+      if (end === 'pointercancel') {
+        input.dispatchEvent(new PointerEvent('pointerup', press));
+        expect(connects.count).to.equal(0);
+      }
+    }
+    expect(connects.details).to.deep.equal([{ source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'in' }]);
+  });
+
   it('starts no connection from an output handle that carries no handle id', async () => {
     const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas connectable style="width:600px;height:300px"
       .nodes=${pair}></lr-flow-canvas>`);

@@ -41,6 +41,21 @@ function exactButton(el: LyraHeatmap, row: number, column: number): HTMLButtonEl
   return button;
 }
 
+it('keeps reasserted host semantics when switching from plain data to a matrix source', async () => {
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap label="Activity" .data=${{
+    kind: 'matrix', rowLabels: ['Row'], colLabels: ['Column'], values: [[1]],
+  }}></lr-heatmap>`);
+  const label = el.getAttribute('aria-label')!;
+  expect(label).to.contain('Activity');
+  expect(el.getAttribute('role')).to.equal('group');
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', label);
+  el.matrixSource = matrixSource(1, 1).source;
+  await el.updateComplete;
+  expect(el.getAttribute('role')).to.equal('group');
+  expect(el.getAttribute('aria-label')).to.equal(label);
+});
+
 for (const phase of ['initial update', 'viewport query'] as const) {
   for (const retirement of ['replacement', 'disconnect', 'new reveal'] as const) {
     it(`cancels an exact reveal after ${retirement} during its ${phase} and allows current navigation`, async () => {

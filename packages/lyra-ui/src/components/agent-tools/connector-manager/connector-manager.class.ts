@@ -3,6 +3,8 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { keyed } from 'lit/directives/keyed.js';
+import { preventHeldPress } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
@@ -324,7 +326,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
         <div part="connector-controls">
           <span part="status" tabindex="-1" data-status=${connector.status}>${this.localize(STATUS_LABEL_KEY[connector.status])}</span>
           ${action
-            ? html`<lr-button
+            ? keyed(action, html`<lr-button
                 .strings=${this.strings}
                 part="action"
                 variant="neutral"
@@ -333,8 +335,9 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
                 exportparts="base:action-base, label:action-label"
                 aria-label=${contextualActionName(actionText, this.localize(ACTION_ACCESSIBLE_LABEL_KEY[action], undefined, { name: connectorName(connector) }))}
                 ?disabled=${this.disabled}
+                @keydown=${preventHeldPress}
                 @click=${() => this.requestAction(connector, action)}
-              >${actionText}</lr-button>`
+              >${actionText}</lr-button>`)
             : nothing}
         </div>
       </div>

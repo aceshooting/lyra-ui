@@ -8,7 +8,7 @@ import {
   type AgentStreamLimits,
 } from '../runtime.js';
 import { applyCheckedSharedStatePatch } from '../shared-state-patch.js';
-import type { ChatMessage, ChatMessageRole, ToolInvocation } from '../types.js';
+import type { ChatMessage, ChatMessageRole, MessagePart, ToolInvocation } from '../types.js';
 import { positiveInteger } from '../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../internal/object-guards.js';
 import {
@@ -128,6 +128,7 @@ function safeType(value: unknown): string | undefined {
 }
 
 function role(value: unknown): ChatMessageRole {
+  if (value === 'developer') return 'system';
   return value === 'user' || value === 'system' ? value : 'assistant';
 }
 
@@ -143,10 +144,71 @@ function objectArgs(text: string, limits: Readonly<AgUiAdapterLimits>): Record<s
   }
 }
 
-function snapshotMessage(value: unknown, index: number): SnapshotMessageEntry | null {
-  if (!isSafeNonArrayObject(value)) return null;
+/** What a tool returned: `content` in the protocol, `result` as a second name. */
+function toolResult(source: Record<string, unknown>): Pick<ToolInvocation, 'result'> {
+  const key = ['content', 'result'].find((name) => Object.hasOwn(source, name));
+  return key ? { result: source[key] } : {};
+}
+
+/** The outcome of each tool call that a snapshot answers with a message of its own. */
+function snapshotToolOutcomes(messages: readonly unknown[]): Map<string, Partial<ToolInvocation>> {
+  const outcomes = new Map<string, Partial<ToolInvocation>>();
+  for (const message of messages) {
+    if (!isSafeNonArrayObject(message) || message['role'] !== 'tool' || typeof message['toolCallId'] !== 'string') continue;
+    const error = message['error'];
+    outcomes.set(message['toolCallId'], {
+      ...toolResult(message),
+      ...(typeof error === 'string' && error
+        // A longer one would make the reducer refuse the whole snapshot.
+        ? { status: 'error', error: error.slice(0, DEFAULT_AGENT_STREAM_LIMITS.maxStatusMessageCharacters) }
+        : { status: 'success' }),
+    });
+  }
+  return outcomes;
+}
+
+function snapshotToolCalls(
+  value: unknown,
+  messageId: string,
+  outcomes: ReadonlyMap<string, Partial<ToolInvocation>>,
+  limits: Readonly<AgUiAdapterLimits>,
+): MessagePart[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((call: unknown): MessagePart[] => {
+    if (!isSafeNonArrayObject(call) || typeof call['id'] !== 'string' || !call['id']) return [];
+    const details = isSafeNonArrayObject(call['function']) ? call['function'] : {};
+    return [{
+      id: `${messageId}:tool:${call['id']}`,
+      type: 'tool-call',
+      state: 'complete',
+      invocation: {
+        id: call['id'],
+        name: typeof details['name'] === 'string' && details['name'] ? details['name'] : 'tool',
+        args: typeof details['arguments'] === 'string' ? objectArgs(details['arguments'], limits) ?? {} : {},
+        // A snapshot does not say whether a call without a result still runs.
+        status: 'pending',
+        ...outcomes.get(call['id']),
+      },
+    }];
+  });
+}
+
+/** The texts of a message: its content, or the text entries of content with several parts. */
+function snapshotTexts(content: unknown): string[] {
+  const entries: unknown[] = Array.isArray(content) ? content : [{ type: 'text', text: content }];
+  return entries.flatMap((entry) => isSafeNonArrayObject(entry) && entry['type'] === 'text'
+    && typeof entry['text'] === 'string' && entry['text'] ? [entry['text']] : []);
+}
+
+function snapshotMessage(
+  value: unknown,
+  index: number,
+  outcomes: ReadonlyMap<string, Partial<ToolInvocation>>,
+  limits: Readonly<AgUiAdapterLimits>,
+): SnapshotMessageEntry | null {
+  // A tool message is the outcome of a call, which is shown with that call.
+  if (!isSafeNonArrayObject(value) || value['role'] === 'tool') return null;
   const id = typeof value['id'] === 'string' && value['id'] ? value['id'] : `snapshot-${index}`;
-  const content = typeof value['content'] === 'string' ? value['content'] : '';
   if (value['role'] === 'activity') {
     if (typeof value['activityType'] !== 'string' || !value['activityType'] || !isSafeNonArrayObject(value['content'])) {
       return null;
@@ -168,7 +230,12 @@ function snapshotMessage(value: unknown, index: number): SnapshotMessageEntry | 
       id,
       role: role(value['role']),
       status: 'sent',
-      parts: content ? [{ id: `${id}:${partType}`, type: partType, text: content, state: 'complete' }] : [],
+      parts: [
+        ...snapshotTexts(value['content']).map((text, position): MessagePart => ({
+          id: position ? `${id}:${partType}:${position}` : `${id}:${partType}`, type: partType, text, state: 'complete',
+        })),
+        ...snapshotToolCalls(value['toolCalls'], id, outcomes, limits),
+      ],
     },
   };
 }
@@ -461,7 +528,7 @@ export class AgUiStreamAdapter {
         if (typeof source['toolCallId'] !== 'string' || !source['toolCallId']) return [];
         const invocation = {
           ...this.toolInvocation(source['toolCallId'], 'success'),
-          ...(Object.hasOwn(source, 'result') ? { result: source['result'] } : {}),
+          ...toolResult(source),
         };
         this.tools.delete(source['toolCallId']);
         return [this.emit({ type: 'tool-upsert', invocation }, eventId)];
@@ -530,8 +597,10 @@ export class AgUiStreamAdapter {
       }
       case 'MESSAGES_SNAPSHOT': {
         if (source['messages'] !== undefined && !Array.isArray(source['messages'])) return [];
-        const entries = (source['messages'] ?? [])
-          .map(snapshotMessage)
+        const records = source['messages'] ?? [];
+        const outcomes = snapshotToolOutcomes(records);
+        const entries = records
+          .map((record, index) => snapshotMessage(record, index, outcomes, this.limits))
           .filter((entry): entry is SnapshotMessageEntry => entry !== null);
         if (entries.length > this.limits.maxBufferedMessages) {
           return this.failure('Buffered message count exceeds the configured adapter limit.', 'stream_limit_exceeded');

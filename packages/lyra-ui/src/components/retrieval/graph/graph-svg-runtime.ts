@@ -1,4 +1,5 @@
 import { html, nothing, svg, type TemplateResult, type PropertyValues } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { nextId } from '../../../internal/a11y.js';
 import { hullPathD, hullCentroidX, hullTopY } from './graph-hull.js';
@@ -94,7 +95,7 @@ export class GraphSvgRuntime {
       // container fit.
       this.viewport.syncHostResizeObserver();
       this.actions.canvasHover = undefined;
-      this.actions.svgHoverNodeId = undefined;
+      this.actions.svgHover = undefined;
       this.viewport.zoomedEl = svgEl;
       // Both elements render unconditionally with the SVG.
       this.gEl = this.host.renderRoot.querySelector('g') as SVGGElement;
@@ -208,7 +209,7 @@ export class GraphSvgRuntime {
                 // camera tween the way that pan gesture would.
                 (event.sourceEvent as Event | undefined)?.stopPropagation();
                 this.viewport.cancelCameraTween();
-                if (!event.active) this.scene.simulation?.alphaTarget(0.3).restart();
+                if (!event.active) this.scene.startForceDrag();
                 const n = this.scene.simNodeById.get(id);
                 if (n) {
                   n.fx = n.x;
@@ -217,16 +218,14 @@ export class GraphSvgRuntime {
               })
               .on('drag', (event) => {
                 const n = this.scene.simNodeById.get(id);
-                if (n) {
-                  n.fx = event.x;
-                  n.fy = event.y;
-                }
+                if (n) this.scene.moveForceDrag(n, event.x, event.y);
               })
               .on('end', (event) => {
                 this.viewport.isDragging = false;
                 if (!event.active) this.scene.simulation?.alphaTarget(0);
                 const n = this.scene.simNodeById.get(id);
                 if (n) {
+                  this.scene.flushForceDrag(n);
                   n.fx = null;
                   n.fy = null;
                 }
@@ -479,7 +478,7 @@ export class GraphSvgRuntime {
               )}</text>
               </g>`;
             })}
-            ${this.scene.simLinks.map((l) => {
+            ${repeat(this.scene.simLinks, (link) => this.scene.linkKey(link), (l) => {
               const navigableIndex = navigableIndexByLink.get(l) ?? -1;
               const interactive = navigableIndex >= 0;
               const itemIndex = interactive
@@ -599,7 +598,7 @@ export class GraphSvgRuntime {
                 y2=${target.y ?? 0}
               ></line>`;
             })}
-            ${this.scene.simNodes.map((n, nodeIndex) => {
+            ${repeat(this.scene.simNodes, (node) => node.id, (n, nodeIndex) => {
               const shape = this.scene.nodeShape(n);
               const fill = this.scene.nodeFill(n);
               const itemIndex = nodeIndex;

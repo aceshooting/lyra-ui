@@ -1,9 +1,11 @@
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { preventHeldPress, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { html, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { iconFrame, spinnerIcon } from '../../../internal/icons.js';
 import { styles } from './checkpoint.styles.js';
@@ -144,10 +146,16 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
     });
   }
 
-  private onRestoreClick = (): void => {
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this);
+  }
+
+  private onRestoreClick(renderedId: string): void {
     if (this.withoutRestore || this.restoring || this.confirming) return;
     if (this.withoutRestoreConfirmation) {
-      this.fireRestore();
+      // The press meant the checkpoint on screen, not one assigned since the last render.
+      if (renderedId === this.checkpointId) this.fireRestore();
       return;
     }
     const retainsFocus = captureFocusContinuity(this);
@@ -158,7 +166,7 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
       if (generation !== this.focusGeneration || !this.isConnected || !this.confirming || !retainsFocus()) return;
       (this.renderRoot.querySelector('[part="confirm-button"]') as HTMLButtonElement | null)?.focus();
     });
-  };
+  }
 
   private revertToRestore(refocus: boolean): void {
     if (!this.confirming) return;
@@ -211,6 +219,8 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
   };
 
   private onConfirmGroupKeyDown = (e: KeyboardEvent): void => {
+    // The key that opened the question must not answer it too.
+    preventHeldPress(e);
     if (shouldIgnoreNavigationKey(e)) return;
     if (e.key === 'Escape' && this.confirming) {
       e.preventDefault();
@@ -265,6 +275,7 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
   }
 
   override render(): TemplateResult {
+    const { checkpointId } = this;
     const label = this.computedLabel;
     const authored = this.getAttribute('aria-label');
     const ariaLabel = authored === '' ? '' : normalizeLabel(authored) ?? label;
@@ -298,17 +309,18 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
                       @click=${this.onCancelClick}
                     >${this.localize('cancel')}</button>
                   </span>`
-              : html`<button
+              : keyed(checkpointId, html`<button
                     part="restore-button"
                     type="button"
                     aria-label=${this.restoring
                       ? nothing
                       : this.localize('checkpointRestoreWithContext', undefined, { label })}
                     aria-disabled=${this.restoring ? 'true' : 'false'}
-                    @click=${this.onRestoreClick}
+                    @keydown=${preventHeldPress}
+                    @click=${() => this.onRestoreClick(checkpointId)}
                   >${this.restoring
                       ? html`<span class="restore-spinner" aria-hidden="true">${spinnerIcon()}</span>`
-                      : nothing}${this.restoring ? this.localize('checkpointRestoring') : this.localize('checkpointRestore')}</button>`
+                      : nothing}${this.restoring ? this.localize('checkpointRestoring') : this.localize('checkpointRestore')}</button>`)
             : nothing}
         </div>
         <span part="line" aria-hidden="true"></span>

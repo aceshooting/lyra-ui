@@ -60,7 +60,6 @@ const SCENE_OWN_KEYS: ReadonlySet<PropertyKey> = new Set([
   'lastPositionById',
   'lastPositionRefs',
   'layoutRevision',
-  'pendingPresetFit',
   'boundNodeEls',
   'edgeLabelWidthCache',
   'edgeLabelMeasureCanvas',
@@ -117,7 +116,6 @@ export class GraphScene implements GraphSceneCore {
   lastPositionById = new Map<string, { x: number; y: number }>();
   lastPositionRefs: { x: number; y: number }[] = [];
   layoutRevision = 0;
-  pendingPresetFit = false;
   boundNodeEls = new WeakSet<Element>();
   edgeLabelWidthCache = new Map<string, number>();
   edgeLabelMeasureCanvas?: HTMLCanvasElement;
@@ -177,7 +175,6 @@ export class GraphScene implements GraphSceneCore {
     this.boundNodeEls = new WeakSet();
     this.edgeLabelMeasureCanvas = undefined;
     this.edgeLabelMeasureCtx = undefined;
-    this.pendingPresetFit = false;
   }
 
   // Safe pre-load defaults for queries that can run before 2D settles.

@@ -616,6 +616,9 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
         this.emit('lr-selection-change-request', detail, init),
       guard: this.selectionGuard,
       commit: () => {
+        // A request listener can refresh the sources without writing the selection.
+        const leaves = this.sourceModel.leafIdSet;
+        if (next.some(id => !leaves.has(id))) return;
         committed = true;
         this.selectedSourceIds = next;
         this.reportSelection(next);
@@ -696,10 +699,11 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     if (shouldIgnoreNavigationKey(e)) return;
     const rows = this.visibleRows();
     if (rows.length === 0) return;
-    const currentIndex = Math.max(
-      0,
-      rows.findIndex((r) => r.entry.id === this.activeId)
-    );
+    // A queued focus move can put activeId ahead of the row that received the key.
+    const activating = e.key === 'Enter' || e.key === ' ';
+    const origin = activating && isHtmlElement(e.target) ? e.target.getAttribute('data-source-id') : null;
+    const index = rows.findIndex(row => row.entry.id === (origin ?? this.activeId));
+    const currentIndex = Math.max(0, index);
     const current = rows[currentIndex]!;
     const rtl = this.effectiveDirection === 'rtl';
     const expandKey = rtl ? 'ArrowLeft' : 'ArrowRight';
@@ -754,7 +758,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       case 'Enter':
       case ' ':
         e.preventDefault();
-        if (!e.repeat && !this.readonly) this.toggleEntry(current.entry);
+        if (index >= 0 && !e.repeat && !this.readonly) this.toggleEntry(current.entry);
         break;
       default:
         return;
@@ -774,6 +778,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       <div
         part="item"
         role="treeitem"
+        data-source-id=${row.entry.id}
         tabindex=${active ? '0' : '-1'}
         aria-checked=${state}
         aria-expanded=${row.hasChildren

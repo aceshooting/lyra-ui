@@ -4,6 +4,8 @@
 
 - `lr-confirm-bar`, `lr-tool-approval-dialog` and `lr-tool-timeline`: an answer counts only for the proposal that was on screen. When the tool name, heading, key or arguments change, the question starts over with new buttons, and focus moves from the old button to Deny. A decision is no longer taken over for a proposal that replaced the shown one, also when a `waitUntil()` promise settles later.
 - `lr-agent-question`, `lr-permission-grant`, `lr-compare-panel` and `lr-browser-frame`: a press on a question, permission, pair or controller that the page has just replaced does nothing until the new one is shown.
+- A mouse press or held key that began on one subject no longer answers the next one when the page replaces it meanwhile. This holds for `lr-permission-grant`, `lr-agent-question`, `lr-change-review`, `lr-compare-panel`, `lr-browser-frame`, `lr-artifact-panel` (restore), `lr-connector-manager` and `lr-checkpoint`. Focus moves to Deny in `lr-permission-grant`, to Decline in `lr-agent-question` and to the file header in `lr-change-review`; elsewhere it stays on the same choice.
+- `lr-confirm-bar`, `lr-tool-approval-dialog` and `lr-checkpoint`: a held Enter answers one question only, not also the one that appears next.
 - `lr-agent-question`: in a scoped registry without `lr-tool-param-form` it shows its notice and no longer updates without end. A `value` or `status` assigned without a change no longer counts for a later `request-id`.
 - `lr-context-inspector`: the text for the copy button is joined only when somebody copies.
 - `lr-approval-queue`: when the collection limits leave requests out, it shows and announces how many are shown, and no longer says that the queue is empty.

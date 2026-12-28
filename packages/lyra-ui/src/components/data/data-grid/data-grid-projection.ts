@@ -346,7 +346,8 @@ export class DataGridProjection<Row> {
   }
 
   get safePage(): number {
-    return this.indeterminatePage
+    // A data source supplies the upper bound with its first response.
+    return this.indeterminatePage || (this.host.dataSource !== null && this.safeTotal === -1)
       ? finiteInteger(this.host.page, 1, 1)
       : finiteInteger(this.host.page, 1, 1, Math.max(1, this.host.pageCount));
   }
@@ -1234,7 +1235,7 @@ export class DataGridProjection<Row> {
           }
         }
         const displayMemo = this.pipelineMemo.get('display');
-        if (displayMemo) {
+        if (displayMemo?.inputs[0] === slice) {
           const item = (displayMemo.value as DisplayItem<Row>[])[position];
           if (item?.kind === 'row') {
             item.row = nextRow;

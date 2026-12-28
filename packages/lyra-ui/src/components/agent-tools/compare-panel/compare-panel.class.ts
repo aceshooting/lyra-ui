@@ -3,6 +3,8 @@ import { tag } from '../../../internal/prefix.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
+import { preventHeldPress } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -87,10 +89,15 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
 
   constructor() {
     super();
-    repairControlFocusOnUpdate(this, () => [
-      ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
-      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
-    ]);
+    repairControlFocusOnUpdate(this, (control) => {
+      const votes = [...this.renderRoot.querySelectorAll<HTMLElement>('button')];
+      return [
+        // The next pair keeps the place of the reader among the choices.
+        votes.find((vote) => vote.dataset['vote'] === control.dataset['vote']),
+        ...votes,
+        this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+      ];
+    }, { siblings: false });
     trackScrollRegions(this, () => [
       this.paneAEl ? { el: this.paneAEl, role: false } : null,
       this.paneBEl ? { el: this.paneBEl, role: false } : null,
@@ -269,6 +276,7 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     return html`<button
       part="vote-button"
       type="button"
+      data-vote=${choice}
       ?disabled=${this.disabled}
       aria-pressed=${this.vote === choice ? 'true' : 'false'}
       ?data-selected=${this.vote === choice}
@@ -340,11 +348,11 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
             <slot name="b"></slot>
           </div>
         </div>
-        <div part="vote-bar" role="group" aria-label=${this.localize('compareVoteLabel')}>
-          ${this.voteButton('a', this.localize('compareVoteBetter', undefined, { label: labelAText }))}
+        <div part="vote-bar" role="group" aria-label=${this.localize('compareVoteLabel')} @keydown=${preventHeldPress}>
+          ${keyed(this.itemId, html`${this.voteButton('a', this.localize('compareVoteBetter', undefined, { label: labelAText }))}
           ${this.voteButton('b', this.localize('compareVoteBetter', undefined, { label: labelBText }))}
           ${this.voteButton('tie', this.localize('compareVoteTie'))}
-          ${this.voteButton('both-bad', this.localize('compareVoteBothBad'))}
+          ${this.voteButton('both-bad', this.localize('compareVoteBothBad'))}`)}
         </div>
       </div>
       <lr-live-region part="live-region" mode="polite"></lr-live-region>

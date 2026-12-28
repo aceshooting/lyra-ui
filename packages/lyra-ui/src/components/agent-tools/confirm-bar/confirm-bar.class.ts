@@ -35,7 +35,7 @@ import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { preventHeldPress, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { ApprovalArguments } from '../approval-arguments.js';
 import { approvalArgumentsStyles } from '../approval-arguments.styles.js';
@@ -739,6 +739,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
                   ?loading=${this.pendingAction === 'approve'}
                   ?disabled=${this.disabled || this.approveDisabled || this.argumentsHidden || this.pendingAction === 'deny'}
                   exportparts="base:approve-button-base, button:approve-button-base, label:approve-button-label, start:approve-button-start, end:approve-button-end, spinner:approve-button-spinner"
+                  @keydown=${preventHeldPress}
                   @click=${() => this.decide('approved')}
                 >${this.localize('approve')}</lr-button>`)
         }</div

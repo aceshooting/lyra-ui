@@ -8,6 +8,8 @@ import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { keyed } from 'lit/directives/keyed.js';
+import { preventHeldPress } from '../../../internal/key-guards.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
@@ -53,7 +55,8 @@ const QUESTION_STATUS = literalSetConverter<AgentQuestionStatus>(['pending', 'su
  * Input updates `value` and emits a draft event. A response immediately sets `status` to
  * `submitted` to prevent duplicate sends; the host may restore `pending` after a rejected send.
  * Changing `requestId` resets the draft/status unless the respective property is explicitly
- * reassigned in that update. Responses for stale rendered request identities are ignored.
+ * reassigned in that update. When `requestId`, `requester` or `message` changes, a press begun on the
+ * old question answers nothing, and focus on a response button or the status moves to Decline.
  * Only schema-declared fields are returned; hidden extra draft keys are never submitted.
  * Collections are clone-owned snapshots; replace the object to update.
  *
@@ -210,8 +213,11 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     this.valueAssignedInCommit = false;
     this.statusAssignedInCommit = false;
 
-    this.restoreActionFocus = changed.get('status') === 'submitted' && this.status === 'pending' &&
-      shadowFocusTarget(this)?.getAttribute('part') === 'status';
+    this.questionReplaced = this.hasUpdated && ['requestId', 'requester', 'message'].some((name) => changed.has(name));
+    if (this.questionReplaced) this.questionRevision += 1;
+    const focused = shadowFocusTarget(this)?.getAttribute('part');
+    this.restoreActionFocus = this.status === 'pending' &&
+      ((changed.get('status') === 'submitted' && focused === 'status') || (this.questionReplaced && focused === 'action'));
     this.submittedFocusAnchor = changed.get('status') === 'pending' && this.status === 'submitted' && !changed.has('requestId')
       ? captureComposedFocusRepair(this, this)?.activeElement ?? null
       : null;
@@ -223,6 +229,9 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   }
 
   private restoreActionFocus = false;
+  /** Another question gets new buttons, so a press begun on the old ones ends nowhere. */
+  private questionRevision = 0;
+  private questionReplaced = false;
   private submittedFocusAnchor: Element | null = null;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private isMounting = true;
@@ -264,7 +273,9 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
       this.formLoadFailed = false;
     }
     if (this.restoreActionFocus) {
-      restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLButtonElement>('button[part="action"]:enabled'));
+      // The same question returns to its first response. An unread one starts at Decline, the safe answer.
+      const response = this.questionReplaced ? '[data-action="decline"]' : '';
+      restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLButtonElement>(`button[part="action"]${response}:enabled`));
     }
     const anchor = this.submittedFocusAnchor;
     this.submittedFocusAnchor = null;
@@ -346,9 +357,9 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
         : html`<p part="error">${this.localize('agentQuestionUnsupported')}</p>`}
       ${this.formLoadFailed && this.schemaKind === 'fields'
         ? html`<p part="error">${this.localize('agentQuestionFormLoadFailed')}</p>` : nothing}
-      <div part="actions">${(['accept', 'decline', 'cancel'] as const).map((action) => html`<button
+      <div part="actions" @keydown=${preventHeldPress}>${keyed(this.questionRevision, (['accept', 'decline', 'cancel'] as const).map((action) => html`<button
         part="action" type="button" data-action=${action} data-agent-action=${action === 'accept' ? 'brand' : 'neutral'} ?disabled=${this.inactive || (action === 'accept' && (this.schemaKind === 'unsupported' || this.formLoadFailed))}
-        @click=${() => this.respond(action, question)}>${this.localize(action === 'accept' ? 'agentQuestionAccept' : action === 'decline' ? 'agentQuestionDecline' : 'cancel')}</button>`)}</div>
+        @click=${() => this.respond(action, question)}>${this.localize(action === 'accept' ? 'agentQuestionAccept' : action === 'decline' ? 'agentQuestionDecline' : 'cancel')}</button>`))}</div>
       ${this.status === 'submitted' ? html`<p part="status" tabindex="-1">${this.localize('agentQuestionSubmitted')}</p>` : nothing}
     </div>`;
   }

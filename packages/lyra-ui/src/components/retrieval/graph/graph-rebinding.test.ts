@@ -1,7 +1,7 @@
-import { graphWork } from '../../../../test/graph-test-support.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraGraph } from '../../lr-graph.js';
-import { asTestGraph, type GraphSimulationNode } from '../../../../test/graph-test-support.js';
+import { asTestGraph, graphWork, type GraphSimulationNode } from '../../../../test/graph-test-support.js';
 
 const nodeTypes = [
   { id: 'person', label: 'Person' },
@@ -37,6 +37,105 @@ function liveNode(graph: LyraGraph, id: string): GraphSimulationNode {
 }
 
 describe('lr-graph rebinding and rebuilds', () => {
+  it('keeps the preset viewport across data and filter changes after the initial fit', async () => {
+    const graph = await forceGraph('canvas');
+    graph.layout = 'preset';
+    graph.nodes = nodes.map((node, i) => ({ ...node, x: 1000 + i * 900, y: 2000 }));
+    await graph.updateComplete;
+    const { viewport } = graphWork(graph);
+    expect(viewport.canvasCamera.k).to.be.lessThan(1);
+    await graph.focusNode('a', { zoom: 2 });
+    const camera = { ...viewport.canvasCamera };
+    expect(camera.k).to.equal(2);
+    graph.edges = [];
+    await graph.updateComplete;
+    expect(viewport.canvasCamera).to.deep.equal(camera);
+    graph.nodes = [...graph.nodes, { id: 'c', x: 3000, y: 2000 }];
+    await graph.updateComplete;
+    expect(viewport.canvasCamera).to.deep.equal(camera);
+    graph.hiddenTypes = ['place'];
+    await graph.updateComplete;
+    expect(viewport.canvasCamera).to.deep.equal(camera);
+  });
+
+  for (const kind of ['node', 'link'] as const) {
+    it(`keeps SVG ${kind} hover on the same item on reorder and ends it on removal`, async () => {
+      const graph = await forceGraph('svg');
+      graph.edges = [...edges, { id: 'ba', source: 'b', target: 'a' }];
+      await graph.updateComplete;
+      const parts = () => graph.shadowRoot!.querySelectorAll(`[part="${kind}"]`);
+      const first = parts()[0]!;
+      const leaves: string[] = [];
+      graph.addEventListener('lr-node-leave', e => leaves.push(e.detail.nodeId));
+      graph.addEventListener('lr-edge-leave', e => leaves.push(e.detail.edgeId!));
+      first.dispatchEvent(new MouseEvent('mouseenter'));
+      graph.nodes = [...nodes].reverse();
+      graph.edges = [...graph.edges].reverse();
+      await graph.updateComplete;
+      expect([...parts()].map(el => el.hasAttribute('data-hovered'))).to.deep.equal([false, true]);
+      expect(leaves).to.deep.equal([]);
+      first.dispatchEvent(new MouseEvent('mouseleave'));
+      const id = kind === 'node' ? 'a' : 'ab';
+      expect(leaves).to.deep.equal([id]);
+      first.dispatchEvent(new MouseEvent('mouseenter'));
+      graph.hiddenTypes = ['person'];
+      await graph.updateComplete;
+      expect(first.hasAttribute('data-hovered')).to.equal(false);
+      expect(leaves).to.deep.equal([id, id]);
+    });
+  }
+
+  it('ends SVG edge hover when an edge loses its hit area and allows hover again on restore', async () => {
+    const graph = await forceGraph('svg');
+    const link = () => graph.shadowRoot!.querySelector('[part="link"]')!;
+    const events: string[] = [];
+    graph.addEventListener('lr-edge-enter', e => events.push(`enter ${e.detail.edgeId}`));
+    graph.addEventListener('lr-edge-leave', e => events.push(`leave ${e.detail.edgeId}`));
+    link().dispatchEvent(new MouseEvent('mouseenter'));
+    graph.edges = [{ ...edges[0]!, width: 0 }];
+    await graph.updateComplete;
+    expect(link().hasAttribute('data-hovered')).to.equal(false);
+    expect(events).to.deep.equal(['enter ab', 'leave ab']);
+    graph.edges = edges;
+    await graph.updateComplete;
+    link().dispatchEvent(new MouseEvent('mouseenter'));
+    expect(events).to.deep.equal(['enter ab', 'leave ab', 'enter ab']);
+  });
+
+  for (const [title, quick] of [
+    ['paints a dragged SVG node while a large force layout is settled', false],
+    ['retains a large SVG drag released before the next tick', true],
+  ] as const) {
+    it(title, async () => {
+      expectDevWarning('lr-graph-svg-scale');
+      const graph = await forceGraph('svg');
+      graph.nodes = [...nodes, ...Array.from({ length: 1498 }, (_, i) => ({ id: String(i) }))];
+      await graph.updateComplete;
+      const { scene } = graphWork(graph);
+      scene.stopLargeForceLoop();
+      scene.simulation!.alpha(0);
+      const element = graph.shadowRoot!.querySelector('[part="node"]')!;
+      const before = element.getAttribute('cx');
+      const mouse = (type: string, clientX: number) => new MouseEvent(type, {
+        bubbles: true, cancelable: true, view: window, clientX, clientY: 100,
+      });
+      let target: number | null | undefined;
+      element.dispatchEvent(mouse('mousedown', 100));
+      try {
+        window.dispatchEvent(mouse('mousemove', 150));
+        target = liveNode(graph, 'a').fx;
+        expect(target).to.be.a('number');
+        expect(String(target)).to.not.equal(before);
+        if (!quick) await waitUntil(() => element.getAttribute('cx') === String(target), 'node follows the pointer before release');
+      } finally {
+        window.dispatchEvent(mouse('mouseup', 150));
+      }
+      expect(element.getAttribute('cx')).to.equal(String(target));
+      expect(graph.getNodePosition('a')?.x).to.equal(target);
+      expect(liveNode(graph, 'a').fx).to.equal(null);
+    });
+  }
+
   it('keeps the running layout when hiddenTypes is re-bound with the same ids', async () => {
     const graph = await forceGraph('svg');
     graph.hiddenTypes = ['place'];

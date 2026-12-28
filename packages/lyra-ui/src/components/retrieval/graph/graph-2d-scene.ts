@@ -266,6 +266,39 @@ export class Graph2dScene {
     });
   }
 
+  startForceDrag(): void {
+    const sim = this.simulation;
+    if (!sim) return;
+    if (this.options.nodes().length < LARGE_FORCE_NODE_THRESHOLD) {
+      sim.alphaTarget(0.3).restart();
+      return;
+    }
+    if (this.#settlesAtOnce()) return;
+    // Manual ticks need heat to start again after the layout has cooled.
+    if (sim.alpha() <= sim.alphaMin()) sim.alpha(0.3);
+    sim.alphaTarget(0.3);
+    this.resumeLargeForceLoop();
+  }
+
+  moveForceDrag(node: SimNode, x: number, y: number): void {
+    node.fx = x;
+    node.fy = y;
+    // Settled large layouts have neither a D3 tick listener nor a running frame loop.
+    if (this.options.nodes().length >= LARGE_FORCE_NODE_THRESHOLD && this.#settlesAtOnce()) {
+      this.flushForceDrag(node);
+    }
+  }
+
+  /** A release can arrive before the next simulation tick applies the pinned position. */
+  flushForceDrag(node: SimNode): void {
+    if (!this.host.isConnected || node.fx == null || node.fy == null) return;
+    if (node.x === node.fx && node.y === node.fy) return;
+    node.x = node.fx;
+    node.y = node.fy;
+    node.vx = node.vy = 0;
+    this.options.onTick();
+  }
+
   /** Seeded and reduced-motion layouts settle at once instead of animating. */
   #settlesAtOnce(): boolean {
     return this.core.safeSeed != null || prefersReducedMotion(this.host);
@@ -318,7 +351,6 @@ export class Graph2dScene {
     this.core.boundNodeEls = new WeakSet();
     this.core.edgeLabelMeasureCanvas = undefined;
     this.core.edgeLabelMeasureCtx = undefined;
-    this.core.pendingPresetFit = false;
   }
 
   rebuildSimulation(): void {
@@ -326,7 +358,6 @@ export class Graph2dScene {
     this.forceTickFrame.cancel();
     this.simulation?.stop();
     this.core.boundNodeEls = new WeakSet();
-    this.core.pendingPresetFit = false;
 
     const liveIds = new Set(this.core.catalogModel.nodes.map((n) => n.id));
     for (const id of this.core.lastPositionById.keys()) {
@@ -593,7 +624,6 @@ export class Graph2dScene {
       this.core.lastPositionRefs[i] = ref;
     }
     this.core.layoutRevision += 1;
-    this.core.pendingPresetFit = nodes.length > 0;
     this.announceHiddenNodeCount(nodes.length);
   }
 

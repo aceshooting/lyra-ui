@@ -548,7 +548,7 @@ export class LyraGauge extends LyraElement {
       this.requestUpdate();
       return;
     }
-    if (name !== 'role' || oldValue === value || this.#syncingGeneratedRole) return;
+    if (name !== 'role' || this.#syncingGeneratedRole) return;
     // Upgrade can deliver the server role before connection. A client root created by
     // connectedCallback, however, says nothing about who wrote the role.
     if (!this.hasUpdated && this.hydratingServerShadow !== false && this.shadowRoot &&

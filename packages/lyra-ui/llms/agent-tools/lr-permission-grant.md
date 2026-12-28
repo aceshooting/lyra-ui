@@ -15,8 +15,9 @@ Set `--lr-decision-legend-font-size` to size the panel legend. Positive and nega
 `lr-permission-grant` presents one host-defined permission request using its `requestId`, optional
 visible `label`, `description`, and caller-supplied `scope`. Its controlled `status` is `'pending'`,
 `'approved'` (alias `'granted'`), or `'denied'`; unknown values read as `'pending'`. Only a pending
-request displays actions; once settled, focus on a decision button moves to the `status` text. The
-buttons emit
+request displays actions; once settled, focus on a decision button moves to the `status` text. When
+`requestId`, `label`, `description` or `scope` changes, the request gets new buttons: a press begun on
+the old ones decides nothing, and focus on one of them moves to Deny. The buttons emit
 `lr-permission-decision` with `{ requestId, decision }`, where decision is `'allow-once'`,
 `'allow-session'`, or `'deny'`. A missing/blank identity and `disabled` state gate every action.
 The host must validate the displayed scope, authorize the operation, persist any decision, and

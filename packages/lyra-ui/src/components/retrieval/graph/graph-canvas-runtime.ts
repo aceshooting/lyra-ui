@@ -804,11 +804,7 @@ export class GraphCanvasRuntime {
       capturePointer(this.#canvasEl!, e.pointerId);
       hit.node.fx = hit.node.x;
       hit.node.fy = hit.node.y;
-      if (this.scene.simulation) {
-        this.scene.simulation.alphaTarget(0.3);
-        if (this.scene.simNodes.length >= 1500) this.scene.resumeLargeForceLoop();
-        else this.scene.simulation.restart();
-      }
+      this.scene.startForceDrag();
     }
   };
 
@@ -869,8 +865,8 @@ export class GraphCanvasRuntime {
     const node = this.canvasDragNode && this.scene.simNodeById.get(this.canvasDragNode.id);
     if (!node) return;
     const point = this.#canvasLayoutPoint(pending.x, pending.y);
-    node.fx = (point.x - this.viewport.canvasCamera.x) / this.viewport.canvasCamera.k;
-    node.fy = (point.y - this.viewport.canvasCamera.y) / this.viewport.canvasCamera.k;
+    const { x, y, k } = this.viewport.canvasCamera;
+    this.scene.moveForceDrag(node, (point.x - x) / k, (point.y - y) / k);
     this.#bitmapCache.invalidate();
     this.markCanvasCameraDirty();
   }
@@ -1083,8 +1079,8 @@ export class GraphCanvasRuntime {
     if (this.host.renderer !== 'canvas' || !this.#canvasEl) return;
     if (this.#canvasEl !== this.viewport.zoomedEl) {
       this.viewport.zoomedEl = this.#canvasEl;
-      // Any SVG surface this replaces took its hovered node with it.
-      this.actions.svgHoverNodeId = undefined;
+      // Any SVG surface this replaces took its hovered item with it.
+      this.actions.svgHover = undefined;
       this.setUpCanvasSurface();
     }
     const bounds = this.viewport.effectiveZoomBounds;

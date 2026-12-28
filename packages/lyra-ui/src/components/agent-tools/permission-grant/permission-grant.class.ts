@@ -1,6 +1,8 @@
 export type {} from '../../forms/button/button.class.js';
+import type { LyraButton } from '../../forms/button/button.class.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -8,6 +10,7 @@ import { literalSetConverter, declaredDefaultConverter, optionalStringConverter 
 import { styles } from './permission-grant.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { preventHeldPress } from '../../../internal/key-guards.js';
 import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -41,7 +44,8 @@ const DECISION_LABEL_KEY: Record<PermissionGrantDecision, string> = {
  * allow-once, allow-for-session, and deny request events. The host validates the visible scope,
  * authorizes the action, and persists any decision. This component has no network or persistence
  * behavior and does not infer permission from the request text.
- * When the host settles the request, focus on a decision button moves to the `status` text.
+ * When the host settles the request, focus on a decision button moves to the `status` text. When it
+ * replaces the request, a press begun on the old one decides nothing and focus moves to Deny.
  *
  * @customElement lr-permission-grant
  * @event lr-permission-decision - A permission decision was requested. `detail: { requestId,
@@ -121,20 +125,28 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
 
   private dispatchingDecision = false;
   private moveDecisionFocusToStatus = false;
+  /** Another request gets new buttons, so a press begun on the old ones ends nowhere. */
+  private requestRevision = 0;
+  private restartFocus = false;
 
   @query('[part="status"]') private statusEl?: HTMLElement;
 
   override disconnectedCallback(): void {
     this.moveDecisionFocusToStatus = false;
+    this.restartFocus = false;
     super.disconnectedCallback();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     // Move focus off a decision button when the actions unmount or become disabled.
-    this.moveDecisionFocusToStatus =
-      Boolean(shadowFocusTarget(this)?.matches('[part~="decision"]')) &&
+    const focused = Boolean(shadowFocusTarget(this)?.matches('[part~="decision"]'));
+    this.moveDecisionFocusToStatus = focused &&
       (this.status !== 'pending' || this.disabled || this.identifiedRequestId === null);
+    if (this.hasUpdated && ['requestId', 'scope', 'label', 'description'].some((name) => changed.has(name))) {
+      this.requestRevision += 1;
+      this.restartFocus = focused && !this.moveDecisionFocusToStatus;
+    }
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -142,6 +154,18 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
     const shouldMoveFocus = this.moveDecisionFocusToStatus;
     this.moveDecisionFocusToStatus = false;
     if (shouldMoveFocus) focusFirstAvailable([this.statusEl]);
+    if (this.restartFocus) {
+      this.restartFocus = false;
+      void this.focusReplacedRequest();
+    }
+  }
+
+  /** The focused button belonged to the replaced request. Deny, the safe answer, takes the focus. */
+  private async focusReplacedRequest(): Promise<void> {
+    const deny = this.renderRoot.querySelector<LyraButton>('[data-decision="deny"]');
+    this.statusEl?.focus();
+    await deny?.updateComplete;
+    if (this.isConnected && shadowFocusTarget(this) === this.statusEl) focusFirstAvailable([deny, this.statusEl]);
   }
 
   private get identifiedRequestId(): string | null {
@@ -195,8 +219,8 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
         </div>
         <p part="status" tabindex="-1" data-status=${status}>${statusLabel}</p>
         ${pending
-          ? html`<div part="actions">
-              ${(['allow-once', 'allow-session', 'deny'] as const).map((decision) => html`
+          ? html`<div part="actions" @keydown=${preventHeldPress}>
+              ${keyed(this.requestRevision, (['allow-once', 'allow-session', 'deny'] as const).map((decision) => html`
                 <lr-button
                   .strings=${this.strings}
                   part="decision"
@@ -210,7 +234,7 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
                     if (requestId !== null) this.requestDecision(requestId, rendered, decision);
                   }}
                 >${this.localize(DECISION_LABEL_KEY[decision])}</lr-button>
-              `)}
+              `))}
             </div>`
           : nothing}
       </div>

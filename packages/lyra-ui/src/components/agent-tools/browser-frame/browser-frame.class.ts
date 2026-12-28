@@ -3,6 +3,9 @@ import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { keyed } from 'lit/directives/keyed.js';
+import { preventHeldPress } from '../../../internal/key-guards.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -186,6 +189,11 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private announcedPhase?: LyraStreamPhase;
 
+  constructor() {
+    super();
+    repairControlFocusOnUpdate(this);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     // Use the current status at connect time as the silent baseline so connected phase writes
@@ -338,11 +346,11 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
           <slot name="actions" part="actions"></slot>
           ${!this.withoutControls
             ? html`
-                <button part="take-over-button" data-agent-action="neutral" type="button" @click=${() => this.onTakeOver(controller)}>
+                ${keyed(controller, html`<button part="take-over-button" data-agent-action="neutral" type="button" @keydown=${preventHeldPress} @click=${() => this.onTakeOver(controller)}>
                   ${this.controller === 'user'
                     ? this.localize('browserFrameHandBack')
                     : this.localize('browserFrameTakeOver')}
-                </button>
+                </button>`)}
                 <button part="stop-button" data-agent-action="neutral" type="button" @click=${() => this.emit('lr-stop')}>
                   ${this.localize('browserFrameStop')}
                 </button>

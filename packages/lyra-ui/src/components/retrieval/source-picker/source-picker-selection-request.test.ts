@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-source-picker.js';
 import type { LyraSourcePicker, LyraSourceEntry } from '../../lr-source-picker.js';
 
@@ -14,6 +15,45 @@ const selectAll = (el: LyraSourcePicker): HTMLElement & { checked: boolean; upda
   el.shadowRoot!.querySelector('lr-checkbox[part="select-all-control"]')!;
 
 describe('source-picker selection request', () => {
+  for (const key of ['Enter', ' ']) {
+    it(`ignores ${key === ' ' ? 'Space' : key} from a removed row and restores focus`, async () => {
+      const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${sources}></lr-source-picker>`);
+      const removed = row(el, 'doc2');
+      await focusByKeyboard(removed);
+      const events: string[] = [];
+      el.addEventListener('lr-selection-change-request', event => events.push(event.type));
+      el.addEventListener('lr-selection-change', event => events.push(event.type));
+
+      // Space also covers a pending move whose destination survives the refresh.
+      if (key === ' ') removed.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      el.sources = sources.slice(0, 1);
+      removed.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      await el.updateComplete;
+      expect(events).to.deep.equal([]);
+      expect(el.selectedSourceIds).to.deep.equal([]);
+      expect(el.shadowRoot!.activeElement === row(el, 'doc1')).to.equal(true);
+    });
+  }
+
+  for (const action of ['row', 'select-all']) {
+    it(`drops a ${action} proposal when a request listener removes a proposed leaf`, async () => {
+      const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${sources}></lr-source-picker>`);
+      const events: string[] = [];
+      el.addEventListener('lr-selection-change-request', event => {
+        events.push(event.type);
+        el.sources = sources.slice(1);
+      });
+      el.addEventListener('lr-selection-change', event => events.push(event.type));
+
+      (action === 'row' ? row(el, 'doc1') : selectAll(el)).click();
+      await el.updateComplete;
+      await selectAll(el).updateComplete;
+      expect(events).to.deep.equal(['lr-selection-change-request']);
+      expect(el.selectedSourceIds).to.deep.equal([]);
+      expect(selectAll(el).checked).to.equal(false);
+    });
+  }
+
   it('lets a listener veto or resolve a row or select-all toggle before it commits', async () => {
     const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${sources}></lr-source-picker>`);
     const log: string[] = [];
