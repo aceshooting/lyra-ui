@@ -5,7 +5,7 @@ import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { defineLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraKnowledgeBase } from './knowledge-base.class.js';
 
-it('opens the row menu that was clicked before its code arrived, and announces a failed download', async () => {
+it('shows and announces a failed row menu download, then clears the notice when the requested menu opens', async () => {
   let attempts = 0;
   let settle!: { resolve(): void; reject(error: Error): void };
   defineLazyChildren('knowledge-base', {
@@ -31,12 +31,15 @@ it('opens the row menu that was clicked before its code arrived, and announces a
     settle.reject(new Error('offline'));
     await waitUntil(() => sinkTexts('assertive').some((text) => text !== ''), 'the announcement');
     expect(dropdowns()[0]!.matches(':defined')).to.equal(false);
+    const notice = () => element.shadowRoot!.querySelector('[part="load-error"]')?.textContent;
+    expect(notice()).to.equal(sinkTexts('assertive')[0]);
 
     trigger(0).click();
     trigger(1).click();
     await waitUntil(() => attempts === 2, 'the next click asks again');
     settle.resolve();
     await waitUntil(() => dropdowns()[1]!.open === true, 'the last clicked menu');
+    expect(notice()).to.equal(undefined);
     expect(dropdowns()[0]!.open).to.equal(false);
     expect(dropdowns()[1]!.querySelectorAll('lr-menu-item').length).to.equal(3);
   });

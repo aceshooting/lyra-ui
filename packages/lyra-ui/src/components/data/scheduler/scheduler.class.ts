@@ -60,6 +60,7 @@ import {
   schedulerCreateSpan,
   schedulerGapRows,
   schedulerPointAt,
+  schedulerProposalTimes,
   schedulerTimedDayIndexes,
   segmentsByDay,
   type LyraSchedulerChangeDetail,
@@ -123,8 +124,10 @@ export interface LyraSchedulerEventMap {
  * events are positioned by wall-clock time in `timeZone` (empty: the runtime's zone). A wall time
  * skipped by a daylight-saving change resolves to the change itself (the first later instant) and
  * a repeated one to its earlier instant, so a later wall time never maps to an earlier instant; the
- * slot grid marks skipped slots `aria-disabled` and steps over them, and every request ends at least
- * one slot after it starts; the grid's tab stop moves to the nearest slot that was not skipped. Parts of an event outside the visible hours are not drawn.
+ * slot grid marks skipped slots `aria-disabled` and steps over them. Its tab stop moves to the nearest
+ * slot that was not skipped. Creating or resizing a timed event requires at least one slot. Moving
+ * a shorter event keeps its length. When clocks turn back and the end reads no later than the
+ * start, moves use elapsed time. Parts of an event outside the visible hours are not drawn.
  *
  * Overlapping timed events sit side by side: each overlap cluster is split into as many columns
  * as it has concurrent events, and an event widens into following columns no overlapping event
@@ -497,12 +500,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       if (this.displayItemsMemo?.items !== items) {
         this.displayItemsMemo = {
           items,
-          entries: buildSchedulerDisplayItems(items, this.pending, undefined, this.offset, ''),
+          entries: buildSchedulerDisplayItems(items, this.pending, undefined, this.offset, '', this.slotMinutes),
         };
       }
       return this.displayItemsMemo.entries;
     }
-    return buildSchedulerDisplayItems(items, this.pending, this.preview, this.offset, this.localize('schedulerNewEvent'));
+    return buildSchedulerDisplayItems(items, this.pending, this.preview, this.offset, this.localize('schedulerNewEvent'), this.slotMinutes);
   }
 
   private layoutMemo?: { key: readonly unknown[]; result: SchedulerLayoutResult; itemsByKey: Map<string, SchedulerItem> };
@@ -567,10 +570,11 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         this.clockReady = true;
       });
     }
-    if (changed.has('events') || changed.has('view') || changed.has('viewDate') || changed.has('timeZone')) {
+    const viewChanged = changed.has('view') || changed.has('viewDate') || changed.has('timeZone');
+    if (viewChanged || changed.has('events')) {
       if (this.pending.length) this.pending = [];
-      if (!changed.has('events') && this.preview) this.cancelPreview(false);
-      else if (changed.has('events')) this.rebindProposal();
+      if (viewChanged) this.cancelPreview(false);
+      else this.rebindProposal();
     }
     if (changed.has('viewDate') || changed.has('view')) this.activeDay = undefined;
     if (changed.has('editable') && !this.editable) {
@@ -755,11 +759,10 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   /** Emits the cancelable request for a proposal; unless prevented, keeps it drawn as pending. */
   private requestChange(proposal: SchedulerProposal): void {
     const offset = this.offset;
-    const toDate = (value: number, allDay: boolean) => new Date(allDay ? wallToInstant(value * DAY_MS, offset) : wallToInstant(value, offset));
-    const start = toDate(proposal.start, proposal.allDay);
-    const civilEnd = toDate(proposal.end, proposal.allDay);
-    // A timed slot must advance across a skipped hour. An all-day interval ends at local midnight.
-    const end = proposal.allDay ? civilEnd : new Date(Math.max(civilEnd.getTime(), start.getTime() + this.slotMinutes * MINUTE_MS));
+    const times = schedulerProposalTimes(proposal, offset, this.slotMinutes);
+    const toDate = (value: number) => new Date(proposal.allDay ? wallToInstant(value * DAY_MS, offset) : value);
+    const start = toDate(times.start);
+    const end = toDate(times.end);
     // Proposals may start from a pending placement; the detail reports the host's own current
     // record, and a proposal whose event has left the data is abandoned instead of requested.
     const item = proposal.item ? this.currentItem(proposal.item) : undefined;
@@ -770,7 +773,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const days = proposal.allDay ? { startDay: dayToIso(proposal.start), endDay: dayToIso(proposal.end) } : {};
     const commit = () => {
       this.pending = [...this.pending.filter(entry => !item || entry.item?.source !== item.source), proposal];
-      const time = this.itemTime({ ...(item ?? ({} as SchedulerItem)), allDay: proposal.allDay, start: proposal.allDay ? proposal.start : start.getTime(), end: proposal.allDay ? proposal.end : end.getTime() }, true);
+      const time = this.itemTime({ ...(item ?? ({} as SchedulerItem)), allDay: proposal.allDay, ...times }, true);
       this.announcements.announcePolite(proposal.kind === 'create'
         ? this.localize('schedulerCreated', undefined, { time })
         : this.localize(proposal.kind === 'move' ? 'schedulerMoved' : 'schedulerResized', undefined, { title: item!.title, time }));
@@ -799,7 +802,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   private timedDayIndexes(start: number, end: number, days: readonly number[]): number[] {
-    return schedulerTimedDayIndexes(start, end, days, this.range, this.slotMinutes);
+    return schedulerTimedDayIndexes(start, end, days, this.range);
   }
 
   private proposalOf(item: SchedulerItem, kind: SchedulerChangeKind): SchedulerProposal {
@@ -946,8 +949,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     }
     event.preventDefault();
     this.preview = { ...preview, start, end, focusDay };
-    const offset = this.offset;
-    const shown: SchedulerItem = { ...item, allDay: preview.allDay, start: preview.allDay ? start : wallToInstant(start, offset), end: preview.allDay ? end : wallToInstant(end, offset) };
+    const shown = { ...item, ...schedulerProposalTimes(this.preview, this.offset, this.slotMinutes) };
     this.announcements.announcePolite(this.itemTime(shown, true));
     this.focusEvent(item.key, focusDay);
   }

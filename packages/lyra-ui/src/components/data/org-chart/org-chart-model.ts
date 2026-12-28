@@ -261,6 +261,9 @@ export function normalizeOrgChartModel(
   const collect = (items: readonly unknown[], nestedParentId: string | null): void => {
     for (let i = 0; i < items.length; i += 1) {
       if (scanned >= maxScan) {
+        // Count the remaining entries in this list without reading past the scan budget.
+        sourceCount += items.length - i;
+        limitReached = true;
         truncated = true;
         return;
       }
@@ -413,6 +416,7 @@ export function normalizeOrgChartModel(
 
     if (orderedChildrenRaw.length > 0) {
       if (depth + 1 >= maxDepth) {
+        limitReached = true;
         truncated = true;
       } else {
         for (let i = 0; i < orderedChildrenRaw.length; i += 1) {

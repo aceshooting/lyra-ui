@@ -18,7 +18,7 @@ import { property } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { tag } from '../../../internal/prefix.js';
 import { firstByRetrievalIdentity } from '../retrieval-identity.js';
@@ -767,17 +767,15 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     super.updated(changed);
     ensureLazyChildren(this, 'knowledge-base', true);
     const sources = this.sourceMode ? this.sourceRows : this.normalizedSources;
-    if (
-      sources.length > 0 &&
-      (!customElements.get(tag('badge')) || !customElements.get(tag('dropdown')))
-    ) {
+    if (sources.length > 0) {
       const table = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(tag('table'));
       if (table) {
         trackLazyChildLoad(
           this,
           Promise.resolve(table.updateComplete).then(() => {
-            const tableRoot = table.shadowRoot;
-            return tableRoot ? loadLazyChildren('knowledge-base', tableRoot) : undefined;
+            if (this.isConnected && table.isConnected && table.shadowRoot) {
+              ensureLazyChildren(this, 'knowledge-base', true, table.shadowRoot);
+            }
           }),
         );
       }
@@ -810,13 +808,15 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     // Defined is not enough: a menu listens to its button only from its first update on.
     if (dropdown.hasUpdated) return;
     const wanted = (): boolean => request === this.actionMenuRequest && dropdown.isConnected && current();
+    const retry = hasMissingLazyChildren(this);
     const load = loadLazyChildren('knowledge-base', dropdown.parentNode);
     // Only this cell: the row's other elements load on their own and must not hold the menu up.
     if (load) trackLazyChildLoad(this, load);
     await load;
     if (!wanted()) return;
     if (!dropdown.matches(':defined')) {
-      this.statusAnnouncements.announceAssertive(this.localize('agentQuestionFormLoadFailed'));
+      // The table-root load announces the first failure. A click retries even while the notice shows.
+      if (retry) this.statusAnnouncements.announceAssertive(this.localize('agentQuestionFormLoadFailed'));
       return;
     }
     await dropdown.updateComplete;

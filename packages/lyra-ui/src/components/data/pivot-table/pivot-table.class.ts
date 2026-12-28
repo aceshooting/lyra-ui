@@ -46,6 +46,7 @@ import {
   columnHeaderText,
   pivotArrayEntries,
   pivotMatrix,
+  PIVOT_MAX_AXIS_FIELDS,
   PIVOT_MAX_CONFIG_ENTRIES,
   PIVOT_MAX_RECORDS,
   sortPivotModel,
@@ -1198,6 +1199,12 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
         insert(measures, measure);
         moved = { zone, id: `v:${measure.id}` };
       } else if (chip.zone === 'fields') return;
+    }
+    // Check the resulting lists so a full zone still permits reordering without losing a field.
+    if (rows.length > PIVOT_MAX_AXIS_FIELDS || columns.length > PIVOT_MAX_AXIS_FIELDS ||
+      measures.length > PIVOT_MAX_CONFIG_ENTRIES) {
+      this.announcements.announcePolite(this.localize('pivotTableChangeNotApplied', undefined, { field: chip.label }));
+      return;
     }
     if (sameStrings(rows, model.rowFields.map((field) => field.id)) && sameStrings(columns, model.columnFields.map((field) => field.id)) &&
       measures.length === model.configuredMeasures.length &&

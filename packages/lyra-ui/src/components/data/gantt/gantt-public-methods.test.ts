@@ -1,4 +1,4 @@
-import { expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { RESOURCES, TASKS, bar, mountGantt, root, rowIds } from '../../../../test/gantt-fixtures.js';
@@ -14,6 +14,51 @@ const series = (count: number): GanttTask[] => Array.from({ length: count }, (_,
 }));
 
 describe('<lr-gantt> public methods', () => {
+  it('uses the live scroll offsets when a hidden, filtered chart is shown again', async () => {
+    const tasks = series(200);
+    const el = await mountGantt(html`<lr-gantt time-zone="UTC" .tasks=${tasks}></lr-gantt>`);
+    const firstTick = () => root(el).querySelector('[part="tick"]')!.textContent;
+    const start = firstTick();
+    body(el).scrollTo({ top: 5000, left: 2500 });
+    await waitUntil(() => bar(el, 't1') === null && firstTick() !== start);
+    el.style.display = 'none';
+    el.tasks = [];
+    await el.updateComplete;
+    el.tasks = tasks;
+    await el.updateComplete;
+    el.style.display = '';
+    await waitUntil(() => bar(el, 't1') !== null && firstTick() === start);
+    expect([body(el).scrollTop, body(el).scrollLeft]).to.deep.equal([0, 0]);
+  });
+
+  it('honors commands sent with the new tasks before the next render', async () => {
+    const el = await mountGantt();
+    for (const id of ['collapse', 'expand', 'jump']) {
+      el.tasks = [
+        { id, title: 'Group', collapsed: id !== 'collapse' },
+        { id: 'target', title: 'Target', parent: id, start: '2026-03-03', end: '2026-03-06' },
+      ];
+      if (id === 'collapse') el.collapseAll();
+      else if (id === 'expand') el.expandAll();
+      else el.scrollToTask('target');
+      await settle(el);
+      expect(rowIds(el), id).to.deep.equal(id === 'collapse' ? ['Group'] : ['Group', 'Target']);
+    }
+  });
+
+  it('centers explicit date and task jumps before the first measurement frame', async () => {
+    const tasks = [{ id: 'initial', title: 'Initial', start: '2026-03-01' }, { id: 'target', title: 'Target', start: '2026-07-01' }];
+    for (const method of ['date', 'task']) {
+      const el = await fixture<LyraGantt>(html`<lr-gantt time-zone="UTC" scale="week" style="inline-size: 30rem"
+        range-start="2026-01-01" range-end="2026-12-31" selected-key="initial" .tasks=${tasks}></lr-gantt>`);
+      const settled = oneEvent(el, 'lr-range-change');
+      if (method === 'date') el.scrollToDate('2026-07-01', { align: 'center' });
+      else el.scrollToTask('target');
+      const { start, end } = (await settled).detail;
+      expect(Math.abs((start.getTime() + end.getTime()) / 2 - Date.UTC(2026, 6, 1)), method).to.be.lessThan(DAY);
+    }
+  });
+
   it('collapses and expands every parent', async () => {
     const el = await mountGantt();
     el.collapseAll();

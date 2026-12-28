@@ -453,8 +453,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private pendingFocusRepair?: { readonly element: HTMLElement; readonly kind: 'grid' | 'splitter'; readonly barId?: string };
   /** Scale-step anchor: the wall time kept at a viewport position across the next render. */
   private zoomAnchor?: { wall: number; offsetPx: number };
-  /** Ids seen by the last `tasks` assignment, so new parents take their record's `collapsed`. */
-  private knownParents = new Set<string>();
+  /** The model whose parent defaults have already been applied. */
+  private parentModel?: GanttModel;
 
   constructor() {
     super();
@@ -513,6 +513,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   // ---- public methods ------------------------------------------------------------------------
 
+  private prepareJump(): void {
+    this.didInitialScroll = true;
+    if (!this.viewport.unitPx && this.isConnected) this.measure();
+  }
+
   private scrollToWall(wall: number, align: 'start' | 'center' = 'start'): void {
     if (!isValidWall(wall)) return;
     const chart = Math.max(0, this.viewport.inline - this.tablePx());
@@ -526,6 +531,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const time = parseEventTime(value, this.offset);
     if (!time) return;
     this.scrollTaskToken += 1; // A task jump still waiting for its update does not override this one.
+    this.prepareJump();
     const wall = time.kind === 'day' ? time.day * DAY_MS : wallOf(time.instant, this.offset);
     this.scrollToWall(wall, options.align ?? 'start');
   }
@@ -537,6 +543,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const model = this.model;
     const node = model.nodes.get(targetId);
     if (!node) return;
+    this.syncParents(model);
     const ancestors = ancestorsOf(model, node.id);
     if (ancestors.some(ancestor => this.collapsedIds.has(ancestor))) {
       const next = new Set(this.collapsedIds);
@@ -554,10 +561,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         : rows.findIndex(row => !('node' in row) && row.tasks.some(entry => entry.node.id === fresh.id));
       const body = this.body;
       if (!body || index < 0) return;
-      const row = rows[index]!;
-      const lane = 'node' in row ? 0 : row.tasks.find(entry => entry.node.id === fresh.id)!.lane;
+      this.prepareJump();
       const rowPx = this.rowPx();
-      const top = this.rowOffset(index) + lane * rowPx;
+      const top = this.rowOffset(index, fresh.id);
       // The sticky header covers the first two rows of the viewport.
       if (top < body.scrollTop || top + rowPx > body.scrollTop + this.viewport.block - 2 * rowPx) body.scrollTo({ top: Math.max(0, top - rowPx) });
       if (fresh.start !== undefined) this.scrollToWall(this.placementOf(fresh).start, 'center');
@@ -567,13 +573,15 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   /** Expands every parent row. */
   expandAll(): void {
     if (isServer || !this.hasUpdated) return;
+    this.parentModel = this.model;
     this.collapsedIds = new Set();
   }
 
   /** Collapses every parent row. */
   collapseAll(): void {
     if (isServer || !this.hasUpdated) return;
-    this.collapsedIds = new Set([...this.model.nodes.values()].filter(node => node.children.length).map(node => node.id));
+    this.parentModel = this.model;
+    this.collapsedIds = new Set([...this.parentModel.nodes.values()].filter(node => node.children.length).map(node => node.id));
     this.cursor = { row: 0, col: this.cursor.col };
     this.cursorKey = undefined;
   }
@@ -586,6 +594,18 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private readonly modelOf = createInputMemo((tasks: readonly unknown[], zone: string): GanttModel =>
     normalizeTasks(Array.isArray(tasks) ? tasks : [], this.offsetOf(zone)));
   private get model(): GanttModel { return this.modelOf(this.tasks as readonly unknown[], this.timeZone); }
+
+  private syncParents(model: GanttModel): void {
+    if (model === this.parentModel) return;
+    const collapsed = new Set<string>();
+    for (const node of model.nodes.values()) {
+      if (!node.children.length) continue;
+      const known = this.parentModel?.nodes.get(node.id)?.children.length;
+      if (known ? this.collapsedIds.has(node.id) : node.collapsed) collapsed.add(node.id);
+    }
+    this.parentModel = model;
+    this.collapsedIds = collapsed;
+  }
 
   private readonly edgesOf = createInputMemo(indexDependencies);
   private get edges(): { edges: GanttEdge[]; byTask: Map<string, GanttEdge[]> } {
@@ -699,6 +719,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const next = { block: body.clientHeight, inline: body.clientWidth, hostInline, remPx, unitPx: probe('unit'), rowPx: probe('row'), tablePx: probe('table') };
     const current = this.viewport;
     if (Object.entries(next).some(([key, value]) => current[key as keyof typeof current] !== value)) this.viewport = next;
+    if (next.inline && next.block) this.syncScroll(body);
     if (!this.didInitialScroll && next.inline > 0) this.initialScroll();
   }
 
@@ -738,15 +759,13 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (now !== undefined && now >= origin && now < end) this.scrollToWall(now, 'center');
   }
 
+  private syncScroll(body: HTMLElement | null): void {
+    this.chartScrollTop = body?.scrollTop ?? 0;
+    this.chartScrollLeft = body ? this.readInlineScroll(body) : 0;
+  }
+
   private onScroll(): void {
-    this.scrollFrame.schedule(() => {
-      const body = this.body;
-      if (!body) return;
-      const top = body.scrollTop;
-      const left = this.readInlineScroll(body);
-      if (top !== this.chartScrollTop) this.chartScrollTop = top;
-      if (left !== this.chartScrollLeft) this.chartScrollLeft = left;
-    });
+    this.scrollFrame.schedule(() => this.syncScroll(this.body));
     this.rangeTimer.schedule(RANGE_IDLE_MS, () => this.emitRange());
   }
 
@@ -808,15 +827,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         this.reRootedWarned = model;
         devWarnOnce('lr-gantt:depth', `lr-gantt: ${model.reRooted} task(s) nested deeper than 32 levels were attached at level 32.`);
       }
-      const collapsed = new Set<string>();
-      const nextKnownParents = new Set<string>();
-      for (const node of model.nodes.values()) {
-        if (!node.children.length) continue;
-        nextKnownParents.add(node.id);
-        if (this.knownParents.has(node.id) ? this.collapsedIds.has(node.id) : node.collapsed) collapsed.add(node.id);
-      }
-      this.knownParents = nextKnownParents;
-      this.collapsedIds = collapsed;
+      this.syncParents(model);
+      if (!model.nodes.size) this.syncScroll(null);
       const from = this.preview && displayPlacement(this.preview.node, this.pending);
       if (this.pending.size) this.pending = new Map();
       this.rebindProposal(from);
@@ -1021,7 +1033,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.moveCursor(cursor);
     this.scheduleAfterUpdate(() => {
       if (!keepFocus()) return;
-      this.ensureRowVisible(cursor.row);
+      this.ensureRowVisible(cursor.row, cursor.bar);
       this.cursorElement()?.focus({ preventScroll: false });
     }, 'gantt-focus');
   }
@@ -1037,15 +1049,17 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     return null;
   }
 
-  private rowOffset(index: number): number {
+  private rowOffset(index: number, bar?: string): number {
     if (this.view === 'tasks') return index * this.rowPx();
-    return this.resourceRowList.slice(0, index).reduce((sum, row) => sum + row.lanes, 0) * this.rowPx();
+    const rows = this.resourceRowList;
+    const lane = bar === undefined ? 0 : rows[index]?.tasks.find(entry => entry.node.id === bar)?.lane ?? 0;
+    return rows.slice(0, index).reduce((sum, row) => sum + row.lanes, lane) * this.rowPx();
   }
 
-  private ensureRowVisible(index: number): void {
+  private ensureRowVisible(index: number, bar?: string): void {
     const body = this.body;
     if (!body) return;
-    const top = this.rowOffset(index);
+    const top = this.rowOffset(index, bar);
     const header = this.rowPx() * 2;
     if (top < body.scrollTop) body.scrollTo({ top });
     else if (top + this.rowPx() > body.scrollTop + body.clientHeight - header) body.scrollTo({ top: top + this.rowPx() * 3 - body.clientHeight });
@@ -1190,7 +1204,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       this.scheduleAfterUpdate(() => {
         const target = this.barElement(node.id);
         if (!target) return;
-        this.ensureRowVisible(targetRowIndex);
+        this.ensureRowVisible(targetRowIndex, node.id);
         if (shadowFocusTarget(this) !== target && keepFocus()) target.focus({ preventScroll: false });
       }, 'gantt-focus');
     }

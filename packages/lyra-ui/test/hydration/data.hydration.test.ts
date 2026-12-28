@@ -3,6 +3,7 @@ import { expect, oneEvent } from '@open-wc/testing';
 
 interface PaginationHost extends HTMLElement {
   page: number;
+  pageSize: number;
   total: number;
   updateComplete: Promise<boolean>;
 }
@@ -37,6 +38,21 @@ describe('hydrated data', () => {
     await pagination.updateComplete;
     expect(pagination.page).to.equal(4);
     expect(pagination.shadowRoot!.querySelector('[part~="page-current"]')!.textContent!.trim()).to.equal('4');
+  });
+
+  it('lr-pagination keeps an offset in control unless the page was explicitly supplied', async () => {
+    for (const [template, expected] of [
+      [html`<lr-pagination total="200" page-size="10" offset="80"></lr-pagination>`, 5],
+      [html`<lr-pagination total="200" page-size="10" .offset=${80}></lr-pagination>`, 5],
+      [html`<lr-pagination total="200" page-size="10" offset="80" page="9"></lr-pagination>`, 9],
+    ] as const) {
+      const pager = await ssrFixture<PaginationHost>(template);
+      expect(pager.page).to.equal(9);
+      pager.pageSize = 20;
+      await pager.updateComplete;
+      expect(pager.page).to.equal(expected);
+      expect(pager.shadowRoot!.querySelector('[part~="page-current"]')!.textContent!.trim()).to.equal(String(expected));
+    }
   });
 
   it('lr-timeline hydrates nested lr-timeline-item hosts without replacing their server trees', async () => {

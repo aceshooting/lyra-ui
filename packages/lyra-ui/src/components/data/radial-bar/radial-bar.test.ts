@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import type { LyraRadialBar, LyraRadialBarSegment } from './radial-bar.class.js';
@@ -25,6 +26,31 @@ function text(node: Element | null | undefined): string {
 expectLocaleFallback('de-DE', ['chart', 'radialBarSegment']);
 
 describe('<lr-radial-bar>', () => {
+  it('discloses omitted segments even when no retained segment can be drawn', async () => {
+    const el = await fixture<LyraRadialBar>(html`<lr-radial-bar></lr-radial-bar>`);
+    const late = new Array<LyraRadialBarSegment>(10_001);
+    const notice = () => el.shadowRoot!.querySelector('[role="note"]');
+    late[10_000] = { label: 'Omitted', value: 2 };
+    await captureDevWarnings(async () => {
+      const populated = late.slice();
+      populated[0] = { label: 'Shown', value: 1 };
+      el.segments = populated;
+      await el.updateComplete;
+      expect(parts(el, 'arc').length).to.equal(1);
+      expect(text(notice())).to.contain('Some chart data was omitted');
+
+      el.strings = { chartInputLimit: 'CUSTOM_LIMIT' };
+      el.segments = late;
+      await el.updateComplete;
+      expect(parts(el, 'empty').length).to.equal(1);
+      expect(text(notice())).to.equal('CUSTOM_LIMIT');
+    });
+
+    el.segments = BROWSERS;
+    await el.updateComplete;
+    expect(notice() === null).to.equal(true);
+  });
+
   it('formats legend values and maxima through valueFormatter, falling back when it throws', async () => {
     const formatter = (value: number) => {
       if (value === 150) throw new Error('formatter failed');

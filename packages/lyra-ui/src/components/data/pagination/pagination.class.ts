@@ -6,7 +6,7 @@ import { needsLocalizedNumberField } from '../../../internal/native-number-local
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
@@ -558,7 +558,10 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     this.seedFirstRenderState(() => {
       this.browserNumberLocale = true;
     });
+    const generatedPage = isServer && !this.pageWritten;
     this.applyOffset(changed);
+    if (generatedPage) this.setAttribute('data-generated-page', String(this.page));
+    else if (this.hydratingRender) this.removeAttribute('data-generated-page');
     setCustomState(this.internals, 'disabled', this.disabled);
     if (changed.has('page') || changed.has('pageSize') || changed.has('total')) {
       this.draftPage = this.hasPages ? String(this.currentPage) : '';
@@ -590,6 +593,14 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       this.sink.announcePolite(this.liveText);
     }
     this.initialized = true;
+  }
+
+  override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    // Only the initial server reflection is implicit. A later write of the same page still wins.
+    if (name === 'page' && oldValue === null && !this.hasUpdated && this.shadowRoot) {
+      if (value === this.getAttribute('data-generated-page')) this.pageWritten = false;
+    }
   }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {

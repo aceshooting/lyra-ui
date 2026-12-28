@@ -811,6 +811,17 @@ describe('<lr-org-chart>', () => {
     expect(el.dataTruncated).to.equal(true);
     expect(getCard(el, 'd1') !== null).to.equal(true);
     expect(getCard(el, 'd2') === null).to.equal(true);
+    const limit = el.shadowRoot!.querySelector('[part="limit"]')!;
+    expect(limit?.textContent?.trim()).to.equal('Showing the first 2 of 3 nodes.');
+    const tree = el.shadowRoot!.querySelector('[role="tree"]')!;
+    expect(tree.getAttribute('aria-describedby')).to.equal(limit.id);
+    el.strings = { orgChartLimit: '{count}/{total}' };
+    await el.updateComplete;
+    expect(limit.textContent?.trim()).to.equal('2/3');
+    el.maxDepth = 3;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="limit"]').length).to.equal(0);
+    expect(tree.hasAttribute('aria-describedby')).to.equal(false);
 
     // Blank / non-finite numeric attributes preserve defaults safely.
     el.setAttribute('zoom', '');
@@ -945,6 +956,7 @@ describe('<lr-org-chart>', () => {
     const onlyInvalid = normalizeOrgChartModel([null, { id: '  ', name: '' }], null, 10, 10);
     expect(onlyInvalid.roots.length).to.equal(0);
     expect(onlyInvalid.truncated).to.equal(true);
+    expect(onlyInvalid.limitReached).to.equal(false);
 
     // Scan ceiling, circular object reference, blank name falling back to id, and blank secondaryManagerIds.
     const selfLoopObj: { id: string; name?: string; secondaryManagerIds?: string[]; children?: unknown[] } = {
@@ -966,6 +978,8 @@ describe('<lr-org-chart>', () => {
     );
     expect(scanCapped.ordered.length).to.equal(2);
     expect(scanCapped.truncated).to.equal(true);
+    expect(scanCapped.limitReached).to.equal(true);
+    expect(scanCapped.sourceCount).to.equal(3);
 
     // Dotted link on a depth-truncated candidate is safely skipped.
     const depthSkipped = normalizeOrgChartModel(

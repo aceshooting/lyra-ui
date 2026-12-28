@@ -71,17 +71,14 @@ export class HeatmapSelection {
     private readonly actions: SelectionActions,
   ) {}
 
-  /** Whether `selectedCell` refers to the given grid position, in whichever mode is active --
-   *  `row`/`col` equality in matrix mode, resolved-date equality in calendar mode (looking the
-   *  position's actual date up via `calendarCellAt()`, the same way the annotation ring resolves
-   *  `ann.date` against `cells`). Shared by the live-region announcement, which needs to know
-   *  whether the just-announced cell *is* the selection. */
+  /** Single calendar selection follows the painted record. Only multiple selection includes gaps. */
   contains(pos: CellPos): boolean {
     if (this.host.multiple) return this.current.has(cellKey(pos));
     if (!this.host.selectedCell) return false;
     if ('week' in pos) {
       if (this.host.selectedCell.date == null) return false;
-      return this.cells.calendarCellAt(pos).date === this.host.selectedCell.date;
+      const match = this.cells.byDate.get(this.host.selectedCell.date);
+      return match?.week === pos.week && match.weekday === pos.weekday;
     }
     return (
       this.host.selectedCell.row === pos.row && this.host.selectedCell.col === pos.col

@@ -103,6 +103,8 @@ null on the others.
 These related changes are easy to miss:
 
 - `lr-task-select` and `lr-task-toggle` on `lr-gantt` and `lr-event-select` on `lr-scheduler` keep their names.
+- `lr-event-move-request` preserves an event shorter than one slot. Use the supplied `start` and `end`
+  when saving a move. If your application requires a full slot, validate the duration before accepting it.
 - `lr-tool-approval-dialog` still sends `lr-approve-request` and `lr-deny-request`.
 - A checkbox or toggle inside its group no longer asks by itself; the group sends one `lr-change-request`.
 - On `lr-input`, writing `value` in an `lr-change-request` listener now cancels the change, even if you write

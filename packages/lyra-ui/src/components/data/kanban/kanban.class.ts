@@ -125,10 +125,10 @@ const samePlacement = (a: LyraKanbanPlacement, b: LyraKanbanPlacement): boolean 
  * lanes, left and right across columns), Space or Enter drops it, Escape on any card, focusing
  * another card, or leaving the board returns it. A disabled card announces that it cannot move. Every step is announced through the shared polite live region. Pointer: drag a card
  * with the primary button; releasing drops it, and an interrupted gesture returns it. A moving card
- * also returns when the host disables it or the board, or truncates `cards`; its preview index
- * follows a target cell that shrinks, and a move into a column or lane the host removed is never
- * committed. Touch input
- * scrolls by default; set `touch-action: none` on `::part(card)` to drag by touch instead.
+ * also returns when the host disables it or the board, or a board collection is truncated. Its
+ * preview index follows a target cell that shrinks, and a move into a column or lane the host
+ * removed is never committed. Touch input scrolls by default. Set `touch-action: none` on
+ * `::part(card)` to drag by touch instead.
  *
  * A column whose `limit` is a whole number at or above zero shows its count against that limit;
  * once its cards (across every lane) exceed it, the column exposes `column-over-limit` and
@@ -139,7 +139,8 @@ const samePlacement = (a: LyraKanbanPlacement, b: LyraKanbanPlacement): boolean 
  * (capped by `--lr-kanban-cell-max-block-size`), only the cards near its viewport are in the DOM,
  * and every card carries `aria-setsize`/`aria-posinset`. The moving card, or else the tab stop, is
  * also rendered at its own offset when it lies outside that window, so the board keeps one tab stop.
- * Dragging does not auto-scroll. While `cards` is truncated at the collection limit, no card moves.
+ * Dragging does not auto-scroll. If the collection limit cuts off columns, lanes or cards, the
+ * board shows a notice and no card moves.
  * A board has at most 10,000 cells (columns times lanes): it shows the leading lanes that fit, with a
  * notice, and no card moves.
  *
@@ -162,7 +163,7 @@ const samePlacement = (a: LyraKanbanPlacement, b: LyraKanbanPlacement): boolean 
  * @csspart card-label - The default card label.
  * @csspart card-description - The default card description.
  * @csspart empty - The empty-cell text.
- * @csspart limit - The notice shown when the card collection limit or the cell limit was reached.
+ * @csspart limit - The notice shown when a collection limit or the cell limit was reached.
  * @event lr-card-move-request - Cancelable. `detail: { card, from, to, overLimit }`; `from`/`to` are
  *   `{ column, lane, index }` (`lane` is `null` without lanes). Fired before a move is applied.
  * @event lr-card-move - `detail` as above. Fired after the board assigned the moved `cards` array.
@@ -457,20 +458,27 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     return placed ? cardLabel(placed.card) : id;
   }
 
-  /** Whether `id` may be picked up. A board whose `cards` were truncated at the collection limit
-   *  refuses every move: a commit would otherwise drop the entries past the limit. So does a board
-   *  that leaves lanes out, because its column counts miss the cards of those lanes. */
+  /** A cell limit can shorten the retained lanes further. Report only the tighter limit. */
+  private get limitCounts(): (number | undefined)[] {
+    return [
+      publicCollectionTruncation(this, 'columns')?.retained,
+      this.model.lanesTruncated ? this.model.lanes.length : publicCollectionTruncation(this, 'lanes')?.retained,
+      publicCollectionTruncation(this, 'cards')?.retained,
+    ];
+  }
+
+  /** Moving on an incomplete board could use partial column counts or discard omitted cards. */
   private canGrab(id: string): boolean {
     const placed = this.model.placements.get(id);
     return !this.disabled && placed !== undefined && placed.card.disabled !== true &&
-      !publicCollectionTruncation(this, 'cards') && !this.model.lanesTruncated;
+      !this.limitCounts.some((count) => count !== undefined);
   }
 
   /**
    * Brings a held card in line with the current properties, which a host may change at any time,
    * even between a key press and the next render. A card that left the board, or whose preview cell
    * is gone, is dropped from the hand silently; a card that can no longer be picked up (it or the
-   * board became disabled, or `cards` is now truncated) returns to its origin with an announcement.
+   * board became disabled, or a collection is now truncated) returns to its origin with an announcement.
    * Otherwise the origin follows the card's committed spot and the preview index is clamped to the
    * target cell. Returns the grab still in progress, or `null`.
    */
@@ -901,11 +909,11 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
         if (!key) continue;
         const height = entry.contentBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
         if (!Number.isFinite(height) || height <= 0) continue;
-        if (this.cellHeights.get(key) === height) continue;
+        // A list can come back at the same height but at a different scroll position.
+        const top = el.scrollTop;
+        if (this.cellHeights.get(key) === height && this.cellScroll.get(key)?.top === top) continue;
         this.cellHeights.set(key, height);
-        const scroll = this.cellScroll.get(key);
-        if (scroll) this.cellScroll.set(key, { top: scroll.top, height });
-        else this.cellScroll.set(key, { top: 0, height });
+        this.cellScroll.set(key, { top, height });
         const cards = this.shownCells.get(key) ?? [];
         const next = this.viewportWindow(key, cards.length);
         const rendered = this.renderedWindows.get(key);
@@ -988,8 +996,9 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   private viewportWindow(key: string, count: number): { start: number; end: number } {
     const stride = this.stride > 0 ? this.stride : DEFAULT_STRIDE;
     const scroll = this.cellScroll.get(key);
-    const top = scroll?.top ?? 0;
     const height = scroll && scroll.height > 0 ? scroll.height : stride * 8;
+    // Filtering can shorten a list before the browser reports its clamped scroll position.
+    const top = Math.max(0, Math.min(scroll?.top ?? 0, count * stride - height));
     return {
       start: Math.min(count, Math.max(0, Math.floor(top / stride) - OVERSCAN)),
       end: Math.min(count, Math.ceil((top + height) / stride) + OVERSCAN),
@@ -1099,7 +1108,6 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   override render(): TemplateResult {
     const model = this.model;
     const name = resolveAccessibleName(this, this.label);
-    const truncation = publicCollectionTruncation(this, 'cards');
     const tabStop = this.tabStopId();
     return html`<div part="base" role=${name === undefined ? nothing : 'group'} aria-label=${name ?? nothing}
       @keydown=${this.onKeyDown} @focusin=${this.onFocusIn} @focusout=${this.onFocusOut}
@@ -1129,12 +1137,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
           </div>`;
         })}
       </div>
-      ${model.lanesTruncated ? html`<p part="limit" role="note">${this.localize('treeLimit', undefined, {
-        count: this.formatLocaleNumber(model.lanes.length),
-      })}</p>` : nothing}
-      ${truncation ? html`<p part="limit" role="note">${this.localize('treeLimit', undefined, {
-        count: this.formatLocaleNumber(truncation.retained),
-      })}</p>` : nothing}
+      ${this.limitCounts.map((count) => count === undefined ? nothing : html`
+        <p part="limit" role="note">${this.localize('treeLimit', undefined, {
+          count: this.formatLocaleNumber(count),
+        })}</p>`)}
     </div>`;
   }
 }

@@ -96,6 +96,7 @@ export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, 
   if (!['mean', 'min', 'max'].includes(h.matrixReducer)) { h.cells.rebuildBoundedDecorations(); controller.fail(); return; }
   if (changed.has('matrixReducer') && controller.error) h.sourceNeedsConfigure = true;
   configureSource(h);
+  if (controller.error) h.sourceTooltip = null;
   if (h.sourceSelectedCellsInput !== h.selectedCells || h.sourceSelectedCellsEpoch !== controller.requests.epoch) {
     h.sourceSelectedCellsInput = h.selectedCells; h.sourceSelectedCellsEpoch = controller.requests.epoch;
     h.sourceSelectedKeys.clear();
@@ -432,13 +433,13 @@ export function paintSource(h: HeatmapSourceHost): void {
   const viewport = controller.viewport;
   const canvas = h.shadowRoot?.querySelector<HTMLCanvasElement>('canvas');
   if (!canvas) return;
-  if (!viewport) {
-    // An empty matrix has no overview: the picture of the previous source goes, and so does its export.
+  if (!viewport || controller.error) {
+    // Empty and failed requests must clear the previous overview and its export.
     if (canvas.style.width) h.painter.sizeCanvas(canvas, h.sourceWidth, h.sourceWidth);
     h.canvasHasContent = false;
     return;
   }
-  if (controller.loading || controller.error) return;
+  if (controller.loading) return;
   const source = h.matrixSource!, epoch = controller.requests.epoch;
   const width = h.sourceWidth, ctx = h.painter.sizeCanvas(canvas, width, width);
   const cs = h.ownerDocument.defaultView?.getComputedStyle(h);
@@ -573,7 +574,7 @@ function renderSourceView(h: HeatmapSourceHost, messages: HeatmapSourceMessages,
     <p id="source-help">${messages.keyboardHelp()}</p>
     ${description ? html`<p id="description" part="description" class="sr-only">${description}</p>` : nothing}
     ${controller.error ? h.renderSourceError() : nothing}
-    ${viewport ? html`<div class="source-axes" aria-hidden="true"><span>${number(viewport.columnStart + 1)}</span><span>${number(viewport.columnStart + Math.floor((viewport.columnEnd - viewport.columnStart - 1) / 2) + 1)}</span><span>${number(viewport.columnEnd)}</span></div>` : nothing}
+    ${viewport && !controller.error ? html`<div class="source-axes" aria-hidden="true"><span>${number(viewport.columnStart + 1)}</span><span>${number(viewport.columnStart + Math.floor((viewport.columnEnd - viewport.columnStart - 1) / 2) + 1)}</span><span>${number(viewport.columnEnd)}</span></div>` : nothing}
     <canvas part="canvas" ?data-source-entry=${!h.accessibleCells} tabindex=${h.accessibleCells ? '-1' : '0'} role=${h.accessibleCells ? nothing : 'application'}
       aria-hidden=${h.accessibleCells ? 'true' : nothing} aria-label=${h.accessibleCells ? nothing : authoredName ?? summary}
       @click=${(e: MouseEvent) => sourceClick(h, e)} @mousemove=${(e: MouseEvent) => sourceHover(h, e)} @mouseleave=${() => { h.sourceTooltip = null; }} @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}></canvas>

@@ -83,6 +83,12 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  [role='note'] {
+    inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  [role='note'],
   [part='empty'] {
     margin: 0;
     font-size: var(--lr-font-size-sm);

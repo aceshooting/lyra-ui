@@ -84,6 +84,20 @@ describe('lr-kanban review regressions', () => {
     expect(root(el).querySelectorAll('[data-card-id][tabindex="0"]').length).to.equal(1);
   });
 
+  it('renders the clamped end of a scrolled list on the first update after filtering', async () => {
+    const el = await board(html`<lr-kanban .columns=${columns} .cards=${many(300)}></lr-kanban>`);
+    const list = card(el, 'n0')!.parentElement!;
+    list.scrollTop = list.scrollHeight;
+    list.dispatchEvent(new Event('scroll'));
+    await el.updateComplete;
+    expect(card(el, 'n299') !== undefined).to.equal(true);
+    for (const count of [50, 200, 110]) {
+      el.cards = many(count);
+      await el.updateComplete;
+      expect(card(el, `n${count - 1}`) !== undefined, `last of ${count}`).to.equal(true);
+    }
+  });
+
   it('ends a press released outside the board before it became a drag', async () => {
     const el = await board();
     const source = card(el, 'a')!;
@@ -266,6 +280,29 @@ describe('lr-kanban review regressions', () => {
     expect(requested).to.equal(false);
     expect(card(el, 'n0')!.hasAttribute('data-grabbed')).to.equal(false);
   });
+
+  for (const property of ['columns', 'lanes'] as const) {
+    it(`discloses truncated ${property} and prevents moves until the full board returns`, async () => {
+      const first = { id: 'todo', label: 'To do' };
+      const el = await board(html`<lr-kanban .columns=${[first]} .lanes=${[first]}
+        .cards=${[{ id: 'a', column: 'todo', lane: 'todo', label: 'A' }]}></lr-kanban>`);
+      // Repeated ids keep the rendered board small while the final distinct entry falls past the limit.
+      expectDevWarning(collectionTruncationWarningKey('lr-kanban', property));
+      el[property] = [...Array.from({ length: 10_000 }, () => first), { id: 'later', label: 'Later' }];
+      await el.updateComplete;
+      expect(root(el).querySelector('[part="limit"][role="note"]')?.textContent).to.equal('Only the first 10,000 items are shown.');
+      await focusByKeyboard(card(el, 'a')!);
+      await sendKeys({ press: 'Space' });
+      await el.updateComplete;
+      expect(card(el, 'a')!.hasAttribute('data-grabbed')).to.equal(false);
+      el[property] = [first];
+      await el.updateComplete;
+      expect(root(el).querySelectorAll('[part="limit"]').length).to.equal(0);
+      await sendKeys({ press: 'Space' });
+      await el.updateComplete;
+      expect(card(el, 'a')!.hasAttribute('data-grabbed')).to.equal(true);
+    });
+  }
 
   it('refreshes the origin when the cards change during a pick-up', async () => {
     const el = await board();

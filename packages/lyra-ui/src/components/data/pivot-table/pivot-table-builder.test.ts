@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraPivotConfigDetail, LyraPivotTable, LyraPivotField, LyraPivotMeasure } from './pivot-table.class.js';
+import { PIVOT_MAX_AXIS_FIELDS } from './pivot-table-model.js';
 import '../../lr-pivot-table.js';
 import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
@@ -117,6 +118,33 @@ describe('lr-pivot-table builder', () => {
     expect(chipLabels(el, 'fields')).to.deep.equal(['City', 'Revenue']);
     await waitUntil(() => lastAnnouncement() === 'City removed from Rows.');
     expect(requests.length).to.equal(4);
+  });
+
+  it('keeps a field in its original zone when the destination is full but allows reordering there', async () => {
+    const el = await builder();
+    const extra = Array.from({ length: PIVOT_MAX_AXIS_FIELDS - 2 }, (_, i) => ({ id: `f${i}` }));
+    el.fields = [...fields, ...extra];
+    const rows = ['region', 'city', ...extra.map((field) => field.id)];
+    el.rows = rows;
+    await el.updateComplete;
+    const events: string[] = [];
+    for (const name of ['lr-pivot-config-request', 'lr-pivot-config-change'] as const) {
+      el.addEventListener(name, () => events.push(name));
+    }
+    await focusByKeyboard(chip(el, 'columns', 'Year'));
+    await sendKeys({ press: 'Control+ArrowUp' });
+    await el.updateComplete;
+    expect(events).to.deep.equal([]);
+    expect(el.columns).to.deep.equal(['year']);
+    expect(el.rows).to.deep.equal(rows);
+    expect(focusedChip(el)).to.equal('Year');
+    await waitUntil(() => lastAnnouncement() === 'The change to Year was not applied.');
+
+    await focusByKeyboard(chip(el, 'rows', 'City'));
+    await sendKeys({ press: 'Control+ArrowLeft' });
+    await el.updateComplete;
+    expect(el.rows).to.deep.equal(['city', 'region', ...rows.slice(2)]);
+    expect(events).to.deep.equal(['lr-pivot-config-request', 'lr-pivot-config-change']);
   });
 
   it('turns a dimension into a measure and back, and changes its aggregation', async () => {

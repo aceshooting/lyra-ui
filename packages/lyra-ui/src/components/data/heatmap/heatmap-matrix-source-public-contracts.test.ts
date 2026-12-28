@@ -293,6 +293,25 @@ it('clears aggregate hover outside the source viewport without selecting or read
   expect(selections).to.deep.equal([]);
 });
 
+it('clears a painted overview and its tooltip when the exact cell read fails', async () => {
+  const { source } = matrixSource(1, 1);
+  source.getCell = () => { throw new Error('Cell unavailable'); };
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .matrixSource=${source}></lr-heatmap>`);
+  await sourceReady(el);
+  const root = el.shadowRoot!;
+  const canvas = root.querySelector('canvas')!, bounds = canvas.getBoundingClientRect();
+  const alpha = () => canvas.getContext('2d')!.getImageData(10, 10, 1, 1).data[3];
+  const point = { clientX: bounds.left + 10, clientY: bounds.top + 10 };
+  canvas.dispatchEvent(new MouseEvent('mousemove', point));
+  await el.updateComplete;
+  expect(alpha()).to.be.greaterThan(0);
+  expect(Boolean(root.querySelector('[part="tooltip"]')?.textContent)).to.equal(true);
+  canvas.dispatchEvent(new MouseEvent('click', point));
+  await waitUntil(() => root.querySelector('[part="source-error"]') !== null);
+  expect(alpha()).to.equal(0);
+  expect(root.querySelectorAll('.source-axes, [part="tooltip"]').length).to.equal(0);
+});
+
 it('ignores hover and clicks while source tiles are pending or failed, then accepts a working source', async () => {
   const { source, reads } = matrixSource(1, 1);
   let reject!: (error: Error) => void;

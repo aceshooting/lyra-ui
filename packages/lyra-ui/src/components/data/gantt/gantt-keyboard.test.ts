@@ -17,6 +17,27 @@ async function press(el: Gantt, key: string) {
 const firstStop = (el: Gantt) => root(el).querySelector<HTMLElement>('[data-grid] [tabindex="0"]')!;
 
 describe('<lr-gantt> keyboard', () => {
+  it('keeps visible lanes in place and reveals the destination lane of a reassigned bar', async () => {
+    const span = { start: '2026-03-02', end: '2026-03-05' };
+    const tasks = Array.from({ length: 30 }, (_, i) => ({ id: `b${i}`, title: `Bar ${i}`, resourceId: 'ben', ...span }));
+    tasks.push({ id: 'move', title: 'Move', resourceId: 'ana', ...span });
+    const el = await mountGantt(html`<lr-gantt view="resources" editable time-zone="UTC" style="block-size: 18rem"
+      .tasks=${tasks} .resources=${RESOURCES}></lr-gantt>`);
+    const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+    el.scrollToTask('b14');
+    await waitUntil(() => body.scrollTop > 100);
+    await focusByKeyboard(bar(el, 'b14')!);
+    const top = body.scrollTop;
+    await press(el, 'ArrowDown');
+    expect(active(el)?.dataset['bar']).to.equal('b15');
+    expect(body.scrollTop).to.equal(top);
+    await focusByKeyboard(bar(el, 'move')!);
+    await press(el, ' ');
+    await press(el, 'ArrowDown');
+    expect(activeRow(el)).to.equal('1');
+    expect(bar(el, 'move')!.getBoundingClientRect().bottom).to.be.at.most(body.getBoundingClientRect().bottom + 1);
+  });
+
   it('keeps one tab stop and moves between rows and cells', async () => {
     const el = await mountGantt();
     expect(root(el).querySelectorAll('[data-grid] [tabindex="0"]')).to.have.length(1);

@@ -436,6 +436,57 @@ it('gives a short event its own length, and one slot only to an event without a 
   expect(eventButton(el, 'id:e0').querySelector('[part="event-time"]')!.textContent!.replace(/\s/gu, ' ')).to.equal('11:00 – 11:10 AM');
 });
 
+it('keeps short and repeated-hour spans through pick-up, refresh and move', async () => {
+  for (const [timeZone, date, end, minutes] of [
+    ['UTC', '2026-10-20T09:10Z', '2026-10-20T09:20Z', 10],
+    ['Europe/Paris', '2026-10-25T02:50+02:00', '2026-10-25T02:35+01:00', 45],
+  ] as const) {
+    const event = { id: 'call', title: 'Call', date, end };
+    const el = await mount({ editable: true, timeZone, viewDate: '2026-10-20', dayStartHour: timeZone === 'UTC' ? 9 : 0, events: [event] });
+    await pickUp(el, 'id:call');
+    const duration = () => Number(eventButton(el, 'id:call').style.getPropertyValue('--_lr-scheduler-length')) * 30;
+    expect(duration()).to.be.closeTo(minutes, 0.001);
+    if (timeZone === 'UTC') {
+      // The entire 08:40–08:50 span would fall before the first visible hour.
+      await sendKeys({ press: 'ArrowUp' });
+      await el.updateComplete;
+      expect(active(el)?.['eventKey']).to.equal('id:call');
+    }
+    // Keep the Paris move across the clock change: 02:20 CEST to 02:05 CET.
+    await sendKeys({ press: timeZone === 'UTC' ? 'ArrowLeft' : 'ArrowUp' });
+    el.events = [{ ...event }];
+    await el.updateComplete;
+    await waitUntil(() => active(el)?.['eventKey'] === 'id:call');
+    expect(duration()).to.be.closeTo(minutes, 0.001);
+    const moved = oneEvent(el, 'lr-event-move-request');
+    await sendKeys({ press: 'Enter' });
+    const { detail } = await moved as CustomEvent<SchedulerChangeDetail>;
+    expect(detail.start.getTime()).to.equal(Date.parse(date) - (timeZone === 'UTC' ? DAY_MS : 30 * 60_000));
+    expect(detail.end.getTime() - detail.start.getTime()).to.equal(minutes * 60_000);
+  }
+});
+
+it('abandons a press or drag when its view changes, even alongside fresh data', async () => {
+  for (const change of [{ viewDate: '2026-03-18' }, { view: 'day' }, { timeZone: 'Europe/Paris' }]) {
+    const el = await mount({ editable: true });
+    const seen = requests(el);
+    const body = root(el).querySelector('[part="body"]')!;
+    pointer(eventButton(el, 'id:thu'), 'pointerdown', ...columnPoint(el, 3, 14.25));
+    if ('timeZone' in change) {
+      pointer(body, 'pointermove', ...columnPoint(el, 4, 14.25));
+      await el.updateComplete;
+      expect(grabbed(el, 'id:thu')).to.equal(true);
+      el.events = EVENTS.map(event => ({ ...event }));
+    }
+    Object.assign(el, change);
+    await el.updateComplete;
+    const target = columnPoint(el, 0, 15.25);
+    pointer(body, 'pointermove', ...target);
+    pointer(body, 'pointerup', ...target);
+    expect(seen).to.deep.equal([]);
+  }
+});
+
 it('forgets a press on an event when editing is turned off before the release', async () => {
   const el = await mount({ editable: true });
   const at = columnPoint(el, 3, 14.25);

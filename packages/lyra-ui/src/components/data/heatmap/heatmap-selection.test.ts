@@ -241,6 +241,24 @@ describe('lr-heatmap selection across modes and input devices', () => {
     expect(details[2]!.selectedCells.length).to.equal(3);
   });
 
+  it('keeps a calendar gap interactive without reporting a single selection for an absent record', async () => {
+    const date = '2026-09-08';
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap accessible-cells .selectedCell=${{ date }}
+      .data=${{ kind: 'calendar', days: [{ date: '2026-09-07', value: 1 }, { date: '2026-09-09', value: 2 }] }}
+    ></lr-heatmap>`);
+    const gap = el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-cell-identity="${date}"]`)!;
+    expect(gap.getAttribute('aria-selected')).to.equal('false');
+    expect(el.getAttribute('aria-label')).not.to.contain('Selected:');
+    const activations: unknown[] = [];
+    el.addEventListener('lr-cell-activate', event => { activations.push(event.detail); });
+    gap.click();
+    expect(activations).to.deep.equal([{ date, value: -1 }]);
+    el.selectedCell = { date: '2026-09-09' };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[aria-selected="true"]')?.getAttribute('data-cell-identity')).to.equal('2026-09-09');
+    expect(el.getAttribute('aria-label')).to.contain('Selected:');
+  });
+
   it('uses calendar date identity for selected gaps and week-column toggles', async () => {
     const el = await fixture<LyraHeatmap>(html`<lr-heatmap multiple accessible-cells
       .data=${{ kind: 'calendar', days: [{ date: '2026-09-07', value: 1 }, { date: '2026-09-09', value: 2 }] }}

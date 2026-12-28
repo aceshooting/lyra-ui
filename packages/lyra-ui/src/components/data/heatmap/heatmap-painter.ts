@@ -127,7 +127,6 @@ interface PaintHost extends HTMLElement {
   readonly scale: HeatmapScale;
   readonly cellColor?: (pos: CellPos, value: number) => string | undefined;
   readonly accessibleCells: boolean;
-  readonly multiple: boolean;
   readonly rowLabelWidth?: number | 'auto';
   readonly colLabelHeight?: number | 'auto';
   requestUpdate(): void;
@@ -925,8 +924,7 @@ export class HeatmapPainter {
       const date = this.cells.calendarDateAt(week, weekday);
       if (state === 'annotation') {
         if (!this.cells.byDate.has(date) || !this.cells.annotatedDates.has(date)) return;
-      } else if ((!this.host.multiple && !this.cells.byDate.has(date)) ||
-        !this.selection.contains({ week, weekday, date })) return;
+      } else if (!this.selection.contains({ week, weekday, date })) return;
     }
     const x = this.layout.columnXFor(week);
     const y = this.layout.rowYFor(weekday);

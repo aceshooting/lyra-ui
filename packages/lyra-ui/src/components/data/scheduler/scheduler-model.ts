@@ -213,6 +213,25 @@ export function segmentsByDay<T extends { readonly dayIndex: number }>(segments:
   return byDay;
 }
 
+/** Resolve timed proposals consistently for the preview, announcement and request. */
+export function schedulerProposalTimes(
+  { start, end, allDay, kind, item }: SchedulerProposal,
+  offset: ZoneOffset,
+  slotMinutes: number,
+): { start: number; end: number } {
+  if (allDay) return { start, end };
+  const instant = wallToInstant(start, offset);
+  const span = end - start;
+  const slot = slotMinutes * MINUTE_MS;
+  // Short moves and the repeated-hour fallback in timedWallEnd carry their own duration.
+  if (kind === 'move' && span > 0 && (span < slot ||
+    (item && item.end - item.start === span && wallOf(item.end, offset) <= wallOf(item.start, offset)))) {
+    return { start: instant, end: instant + span };
+  }
+  // Even a slot across a skipped hour must advance.
+  return { start: instant, end: Math.max(wallToInstant(end, offset), instant + slot) };
+}
+
 /** Items with pending and previewed proposals applied, plus proposed new events. */
 export function buildSchedulerDisplayItems(
   items: readonly SchedulerItem[],
@@ -220,6 +239,7 @@ export function buildSchedulerDisplayItems(
   preview: SchedulerProposal | undefined,
   offset: ZoneOffset,
   newEventTitle: string,
+  slotMinutes: number,
 ): { item: SchedulerItem; preview: boolean; pending: boolean }[] {
   if (pending.length === 0 && !preview) {
     return items.map(item => ({ item, preview: false, pending: false }));
@@ -242,8 +262,7 @@ export function buildSchedulerDisplayItems(
     color: base?.color,
     textColor: base?.textColor,
     allDay: proposal.allDay,
-    start: proposal.allDay ? proposal.start : wallToInstant(proposal.start, offset),
-    end: proposal.allDay ? proposal.end : wallToInstant(proposal.end, offset),
+    ...schedulerProposalTimes(proposal, offset, slotMinutes),
     order: base?.order ?? Number.MAX_SAFE_INTEGER,
   });
   const result = items.map(item => {
@@ -255,6 +274,12 @@ export function buildSchedulerDisplayItems(
   created.forEach(({ proposal, preview: isPreview }, index) =>
     result.push({ item: toItem(undefined, proposal, `new:${index}`), preview: isPreview, pending: !isPreview }));
   return result;
+}
+
+/** When clocks turn back and the end reads no later than the start, draw the elapsed time. */
+function timedWallEnd(item: SchedulerItem, start: number, offset: ZoneOffset, slotMinutes: number): number {
+  const end = wallOf(item.end, offset);
+  return end > start ? end : start + (item.end - item.start || slotMinutes * MINUTE_MS);
 }
 
 export function computeSchedulerLayout(
@@ -270,7 +295,6 @@ export function computeSchedulerLayout(
   const lastDay = days[dayCount - 1]!;
   const firstWall = firstDay * DAY_MS;
   const afterLastWall = (lastDay + 1) * DAY_MS;
-  const slotSpan = slotMinutes * MINUTE_MS;
   const rangeStartMs = rangeStart * MINUTE_MS;
   const rangeEndMs = rangeEnd * MINUTE_MS;
   const visible: {
@@ -292,9 +316,7 @@ export function computeSchedulerLayout(
       continue;
     }
     const wallStart = wallOf(item.start, offset);
-    const rawEnd = wallOf(item.end, offset);
-    // Clocks set back can put the end before the start; the event keeps its length then.
-    const wallEnd = rawEnd > wallStart ? rawEnd : wallStart + (item.end - item.start || slotSpan);
+    const wallEnd = timedWallEnd(item, wallStart, offset, slotMinutes);
     if (wallEnd > firstWall && wallStart < afterLastWall &&
       days.some(day => wallEnd > day * DAY_MS + rangeStartMs && wallStart < day * DAY_MS + rangeEndMs)) {
       visible.push({ item, preview: entry.preview, pending: entry.pending, first: wallStart / DAY_MS, wallStart, wallEnd });
@@ -441,14 +463,12 @@ export function schedulerTimedDayIndexes(
   end: number,
   days: readonly number[],
   range: readonly [number, number],
-  slotMinutes: number,
 ): number[] {
   const [rangeStart, rangeEnd] = range;
-  const wallEnd = Math.max(end, start + slotMinutes * MINUTE_MS);
   const indexes: number[] = [];
   days.forEach((day, index) => {
     const base = day * DAY_MS;
-    if (Math.min((wallEnd - base) / MINUTE_MS, rangeEnd) > Math.max((start - base) / MINUTE_MS, rangeStart)) indexes.push(index);
+    if (Math.min((end - base) / MINUTE_MS, rangeEnd) > Math.max((start - base) / MINUTE_MS, rangeStart)) indexes.push(index);
   });
   return indexes;
 }
@@ -462,7 +482,7 @@ export function proposalOfSchedulerItem(
 ): SchedulerProposal {
   if (item.allDay) return { kind, item, allDay: true, start: item.start, end: item.end };
   const start = wallOf(item.start, offset);
-  return { kind, item, allDay: false, start, end: Math.max(wallOf(item.end, offset), start + slotMinutes * MINUTE_MS) };
+  return { kind, item, allDay: false, start, end: timedWallEnd(item, start, offset, slotMinutes) };
 }
 
 /** Carries the user's change in `preview` over to `next`, the refreshed placement of the same event.
@@ -477,13 +497,16 @@ export function rebaseSchedulerPreview(
 ): SchedulerPreview | undefined {
   if (preview.allDay !== next.allDay) return undefined;
   const { origin = previous } = preview;
-  const start = next.start + preview.start - origin.start;
-  const end = Math.max(next.end + preview.end - origin.end, start + (next.allDay ? 1 : slotMinutes * MINUTE_MS));
+  const shift = preview.start - origin.start;
+  const start = next.start + shift;
+  // A keyboard pick-up can include a resize as well as a move.
+  const endShift = preview.end - origin.end;
+  const end = endShift === shift ? next.end + shift : Math.max(next.end + endShift, start + (next.allDay ? 1 : slotMinutes * MINUTE_MS));
   const rebased = { ...preview, item: next.item, start, end };
   if (!preview.grabbed) return rebased;
   const shown = next.allDay
     ? days.flatMap((day, index) => day >= start && day < end ? [index] : [])
-    : schedulerTimedDayIndexes(start, end, days, range, slotMinutes);
+    : schedulerTimedDayIndexes(start, end, days, range);
   if (!shown.length) return undefined;
   const focusDay = shown.includes(preview.focusDay!) ? preview.focusDay! : shown[0]!;
   return { ...rebased, origin: { start: next.start, end: next.end }, focusDay };

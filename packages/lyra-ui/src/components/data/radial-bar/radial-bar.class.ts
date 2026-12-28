@@ -8,7 +8,7 @@ import { srOnly } from '../../../internal/a11y.styles.js';
 import { bdi } from '../../../internal/bidi.js';
 import { resolveLocalizedSlots } from '../../../internal/localization-runtime-parts.js';
 import { chartPaletteColor, formatCallerChartValue } from '../../../internal/chart-number-format.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -18,7 +18,7 @@ import type { LyraVariant } from '../../../internal/variants.js';
 import { styles } from './radial-bar.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData, LYRA_DEFAULT_radialBarSegment } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_chart, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_noData, LYRA_DEFAULT_radialBarSegment } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -70,7 +70,8 @@ function positive(value: unknown): number | null {
  * in the accessibility tree but is visually hidden.
  *
  * `segments` is an owned collection: each assignment is detached into a frozen snapshot of at most
- * the first 10,000 entries. Entries that are not records, or have no string `label`, are skipped.
+ * the first 10,000 entries and 50,000 values. A localized notice discloses truncation.
+ * Entries that are not records, or have no string `label`, are skipped.
  * An empty chart renders the localized no-data text in `[part="empty"]`.
  *
  * @customElement lr-radial-bar
@@ -94,6 +95,7 @@ export class LyraRadialBar extends LyraElement {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     chart: LYRA_DEFAULT_chart,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartValueLabel: LYRA_DEFAULT_chartValueLabel,
     noData: LYRA_DEFAULT_noData,
     radialBarSegment: LYRA_DEFAULT_radialBarSegment,
@@ -233,12 +235,16 @@ export class LyraRadialBar extends LyraElement {
 
   override render(): TemplateResult {
     const segments = this.resolveSegments();
+    const limitNotice = publicCollectionTruncation(this, 'segments') !== undefined
+      ? html`<p role="note">${this.localize('chartInputLimit')}</p>`
+      : nothing;
     if (segments.length === 0) {
-      return html`<div part="base"><p part="empty">${this.localize('noData')}</p></div>`;
+      return html`<div part="base">${limitNotice}<p part="empty">${this.localize('noData')}</p></div>`;
     }
     const name = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart');
     const locale = this.effectiveLocale;
     return html`<div part="base">
+      ${limitNotice}
       <svg part="chart" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${this.renderRings(segments)}</svg>
       <ul part="legend" role="list" aria-label=${name || nothing} class=${this.withLegend ? '' : 'sr-only'}>
         ${segments.map(

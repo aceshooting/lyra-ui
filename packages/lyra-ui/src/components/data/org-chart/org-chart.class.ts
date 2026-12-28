@@ -125,7 +125,7 @@ const DEFAULT_VIEWPORT_HEIGHT = 480;
  * @csspart fit-button - Fit-to-view icon button.
  * @csspart expand-all - Expand-all button.
  * @csspart collapse-all - Collapse-all button.
- * @csspart limit - Localized notice shown when input exceeded `maxNodes`.
+ * @csspart limit - Localized notice when `maxNodes`, `maxDepth`, or an input limit omits nodes.
  * @csspart viewport - Interactive pan/zoom viewport frame.
  * @csspart canvas - Transformed coordinate layer holding connectors and cards.
  * @csspart tree - Semantic `role="tree"` container holding visible cards.
@@ -1606,7 +1606,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       <div part="base">
         ${this.renderToolbar(hasNodes)}
         ${model.limitReached || this.omittedNodes > 0
-          ? html`<p part="limit">
+          ? html`<p id="org-chart-limit" part="limit">
               ${this.localize('orgChartLimit', undefined, {
                 count: this.formatLocaleNumber(model.ordered.length),
                 total: this.formatLocaleNumber(model.sourceCount + this.omittedNodes),
