@@ -12,33 +12,20 @@ import {
   stubSuccessfulCapture,
   stubDeferredCapture,
   stubControlledCaptures,
+  stubMicrophone,
   trigger,
 } from '../../../../test/push-to-talk-fixtures.js';
 
 function stubDeniedCapture(): () => void {
-  const original = navigator.mediaDevices.getUserMedia;
-  const originalMediaRecorder = window.MediaRecorder;
-  navigator.mediaDevices.getUserMedia = (async () => {
+  return stubMicrophone(async () => {
     throw new DOMException("denied", "NotAllowedError");
-  }) as typeof navigator.mediaDevices.getUserMedia;
-  window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
-  return () => {
-    navigator.mediaDevices.getUserMedia = original;
-    window.MediaRecorder = originalMediaRecorder;
-  };
+  });
 }
 
 function stubErroringCapture(): () => void {
-  const original = navigator.mediaDevices.getUserMedia;
-  const originalMediaRecorder = window.MediaRecorder;
-  navigator.mediaDevices.getUserMedia = (async () => {
+  return stubMicrophone(async () => {
     throw new Error("device busy");
-  }) as typeof navigator.mediaDevices.getUserMedia;
-  window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
-  return () => {
-    navigator.mediaDevices.getUserMedia = original;
-    window.MediaRecorder = originalMediaRecorder;
-  };
+  });
 }
 
 function status(el: LyraPushToTalk): string {
@@ -549,19 +536,15 @@ it('stops a detached pending stream without delivering a stale terminal event', 
 });
 
 it("stops the granted stream when MediaRecorder construction fails", async () => {
-  const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-  const originalMediaRecorder = window.MediaRecorder;
   const stream = new FakeStream();
-  navigator.mediaDevices.getUserMedia = (async () =>
-    stream as unknown as MediaStream) as typeof navigator.mediaDevices.getUserMedia;
-  window.MediaRecorder = class {
+  const restore = stubMicrophone(async () => stream, class {
     static isTypeSupported(): boolean {
       return true;
     }
     constructor() {
       throw new Error("recorder construction failed");
     }
-  } as unknown as typeof MediaRecorder;
+  });
   try {
     const el = (await fixture(
       html`<lr-push-to-talk></lr-push-to-talk>`
@@ -571,27 +554,22 @@ it("stops the granted stream when MediaRecorder construction fails", async () =>
     expect(stream.getTracks()[0]?.stopped).to.be.true;
     expect(el.stream === null).to.equal(true);
   } finally {
-    navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-    window.MediaRecorder = originalMediaRecorder;
+    restore();
   }
 });
 
 it("stops the granted stream and reports an error when MediaRecorder.start fails", async () => {
-  const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-  const originalMediaRecorder = window.MediaRecorder;
   const stream = new FakeStream();
   let errors = 0;
   let starts = 0;
   let stops = 0;
   let receivedError: Error | undefined;
   const startError = new Error("recorder start failed");
-  navigator.mediaDevices.getUserMedia = (async () =>
-    stream as unknown as MediaStream) as typeof navigator.mediaDevices.getUserMedia;
-  window.MediaRecorder = class extends FakeMediaRecorder {
+  const restore = stubMicrophone(async () => stream, class extends FakeMediaRecorder {
     override start(): void {
       throw startError;
     }
-  } as unknown as typeof MediaRecorder;
+  });
   try {
     const el = (await fixture(
       html`<lr-push-to-talk></lr-push-to-talk>`
@@ -612,8 +590,7 @@ it("stops the granted stream and reports an error when MediaRecorder.start fails
     expect(starts).to.equal(0);
     expect(stops).to.equal(0);
   } finally {
-    navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-    window.MediaRecorder = originalMediaRecorder;
+    restore();
   }
 });
 
@@ -659,14 +636,11 @@ it("handles an asynchronous MediaRecorder failure exactly once and ignores late 
 });
 
 it("keeps deviceId as the sole microphone-device authority", async () => {
-  const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-  const originalMediaRecorder = window.MediaRecorder;
   let requested: MediaStreamConstraints | undefined;
-  navigator.mediaDevices.getUserMedia = (async (constraints) => {
+  const restore = stubMicrophone(async (constraints) => {
     requested = constraints;
-    return new FakeStream() as unknown as MediaStream;
-  }) as typeof navigator.mediaDevices.getUserMedia;
-  window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
+    return new FakeStream();
+  });
   try {
     const el = (await fixture(
       html`<lr-push-to-talk device-id="canonical"></lr-push-to-talk>`
@@ -685,8 +659,7 @@ it("keeps deviceId as the sole microphone-device authority", async () => {
     });
     el.cancel();
   } finally {
-    navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-    window.MediaRecorder = originalMediaRecorder;
+    restore();
   }
 });
 

@@ -1,25 +1,23 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import '../../lr-push-to-talk.js';
 import type { LyraPushToTalk } from '../../lr-push-to-talk.js';
+import { stubMicrophone } from '../../../../test/push-to-talk-fixtures.js';
 
 describe('explicit pending microphone cancellation', () => {
   for (const outcome of ['grant', 'deny'] as const) {
     it(`retires a permission request before its later ${outcome} without recording or reporting an error`, async () => {
-      const original = navigator.mediaDevices.getUserMedia;
-      const recorderDescriptor = Object.getOwnPropertyDescriptor(window, 'MediaRecorder');
       let recorderConstructions = 0;
-      // Cancellation must retire permission ownership before constructing any recorder.
-      Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: class {
-        constructor() { recorderConstructions += 1; throw new Error('Retired permission constructed a recorder'); }
-      } });
       let grant: (stream: MediaStream) => void = () => {};
       let deny: (error: DOMException) => void = () => {};
       let requests = 0;
       let stopped = 0;
-      navigator.mediaDevices.getUserMedia = () => {
+      // Cancellation must retire permission ownership before constructing any recorder.
+      const restore = stubMicrophone(() => {
         requests += 1;
         return new Promise<MediaStream>((resolve, reject) => { grant = resolve; deny = reject; });
-      };
+      }, class {
+        constructor() { recorderConstructions += 1; throw new Error('Retired permission constructed a recorder'); }
+      });
       try {
         const element = await fixture<LyraPushToTalk>(html`<lr-push-to-talk></lr-push-to-talk>`);
         let starts = 0;
@@ -49,9 +47,7 @@ describe('explicit pending microphone cancellation', () => {
         element.cancel();
         expect(cancellations).to.equal(1);
       } finally {
-        navigator.mediaDevices.getUserMedia = original;
-        if (recorderDescriptor) Object.defineProperty(window, 'MediaRecorder', recorderDescriptor);
-        else Reflect.deleteProperty(window, 'MediaRecorder');
+        restore();
       }
     });
   }

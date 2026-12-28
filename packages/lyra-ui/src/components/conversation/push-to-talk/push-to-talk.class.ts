@@ -418,6 +418,10 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     const intent = this.queuedIntent;
     this.queuedIntent = undefined;
     if (!intent || !this.isLiveIntent(intent)) return;
+    if (intent.source === 'pointer' && !this.focusPressedTrigger()) {
+      this.clearIntent(intent);
+      return;
+    }
     void this.startForIntent(intent);
   }
 
@@ -945,22 +949,25 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
   }
 
   // -- Pointer (hold mode) ----------------------------------------------
+  /** Moves focus to the trigger, which hears Escape. Returns false when a focus handler retired or
+   * superseded the press, or moved the focus on. */
+  private focusPressedTrigger(): boolean {
+    const button = this.trigger;
+    const { holdGesture, lifecycleGeneration, intentSequence } = this;
+    button?.focus({ preventScroll: true });
+    return !!button && button.isConnected && !button.disabled && this.shadowRoot?.activeElement === button &&
+      !this.disabled && this.mode === 'hold' && this.holdGesture === holdGesture &&
+      this.lifecycleGeneration === lifecycleGeneration && this.intentSequence === intentSequence;
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
     if (this.mode !== 'hold' || this.disabled || e.button !== 0 || this.holdGesture) return;
     e.preventDefault();
-    // Preventing the compatibility mousedown also suppresses its focus transfer. Keep
-    // Escape on the trigger, and let focus handlers retire or supersede this press.
-    // A press that waits for the recorder of the previous document takes no focus: it has to
+    // Preventing the compatibility mousedown also suppresses its focus transfer. A press that waits
+    // for the recorder of the previous document takes the focus when it starts: until then it has to
     // outlive another move of the element, which would blur the trigger and end the hold.
+    if ((!this.activeCapture || this.isCurrentRealm(this.activeCapture.owner)) && !this.focusPressedTrigger()) return;
     const button = e.currentTarget as HTMLButtonElement;
-    if (!this.activeCapture || this.isCurrentRealm(this.activeCapture.owner)) {
-      const generation = this.lifecycleGeneration;
-      const sequence = this.intentSequence;
-      button.focus({ preventScroll: true });
-      if (this.disabled || this.mode !== 'hold' || this.holdGesture || !button.isConnected ||
-          button.disabled || this.shadowRoot?.activeElement !== button ||
-          generation !== this.lifecycleGeneration || sequence !== this.intentSequence) return;
-    }
     const intent = this.createIntent('hold', {
       source: 'pointer',
       pointerId: e.pointerId,

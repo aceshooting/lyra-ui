@@ -1,6 +1,7 @@
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import '../../lr-push-to-talk.js';
 import type { LyraPushToTalk } from '../../lr-push-to-talk.js';
+import { stubMicrophone } from '../../../../test/push-to-talk-fixtures.js';
 
 class CaptureTrack {
   stopCalls = 0;
@@ -43,21 +44,15 @@ class ImmediateMediaRecorder {
 }
 
 function stubCapture(): { restore: () => void; requestCount: () => number; stream: CaptureStream } {
-  const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-  const originalMediaRecorder = window.MediaRecorder;
   const stream = new CaptureStream();
   let requests = 0;
-  navigator.mediaDevices.getUserMedia = (async () => {
+  const restore = stubMicrophone(async () => {
     requests++;
-    return stream as unknown as MediaStream;
-  }) as typeof navigator.mediaDevices.getUserMedia;
-  window.MediaRecorder = ImmediateMediaRecorder as unknown as typeof MediaRecorder;
+    return stream;
+  }, ImmediateMediaRecorder);
 
   return {
-    restore: () => {
-      navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-      window.MediaRecorder = originalMediaRecorder;
-    },
+    restore,
     requestCount: () => requests,
     stream,
   };

@@ -14,6 +14,7 @@ import {
   stubSuccessfulCapture,
   stubDeferredCapture,
   stubControlledCaptures,
+  stubMicrophone,
   trigger,
 } from '../../../../test/push-to-talk-fixtures.js';
 
@@ -397,14 +398,7 @@ describe("hold mode", () => {
   });
 
   it("pointercancel suppresses a later rejected permission request as cancellation, not an error", async () => {
-    const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-    const originalMediaRecorder = window.MediaRecorder;
-    let rejectPermission!: (error: unknown) => void;
-    navigator.mediaDevices.getUserMedia = (() =>
-      new Promise<MediaStream>((_resolve, reject) => {
-        rejectPermission = reject;
-      })) as typeof navigator.mediaDevices.getUserMedia;
-    window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
+    const capture = stubControlledCaptures();
     try {
       const el = (await fixture(
         html`<lr-push-to-talk></lr-push-to-talk>`
@@ -420,22 +414,16 @@ describe("hold mode", () => {
         new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 })
       );
       const canceled = oneEvent(el, "lr-record-cancel");
-      rejectPermission(new Error("permission prompt dismissed"));
+      capture.reject(0, new Error("permission prompt dismissed"));
       await canceled;
       expect(el.state).to.equal("idle");
     } finally {
-      navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-      window.MediaRecorder = originalMediaRecorder;
+      capture.restore();
     }
   });
 
   it("coalesces repeated releases while the recorder stop event is still pending", async () => {
-    const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-    const originalMediaRecorder = window.MediaRecorder;
-    navigator.mediaDevices.getUserMedia = (async () =>
-      new FakeStream() as unknown as MediaStream) as typeof navigator.mediaDevices.getUserMedia;
-    window.MediaRecorder =
-      DelayedStopMediaRecorder as unknown as typeof MediaRecorder;
+    const restore = stubMicrophone(async () => new FakeStream(), DelayedStopMediaRecorder);
     try {
       const el = (await fixture(
         html`<lr-push-to-talk></lr-push-to-talk>`
@@ -452,8 +440,7 @@ describe("hold mode", () => {
       expect(DelayedStopMediaRecorder.last?.stopCalls).to.equal(1);
       expect(el.state).to.equal("idle");
     } finally {
-      navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-      window.MediaRecorder = originalMediaRecorder;
+      restore();
       DelayedStopMediaRecorder.last = undefined;
     }
   });
@@ -682,14 +669,11 @@ describe("recording-state cssprop escape hatch", () => {
 describe('keyboard hold release suppression after early end', () => {
   for (const interruption of ['escape', 'max-duration', 'mode-switch'] as const) {
     it(`does not start a second take on Space release after ${interruption}`, async () => {
-      const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
-      const originalMediaRecorder = window.MediaRecorder;
       let getUserMediaCalls = 0;
-      navigator.mediaDevices.getUserMedia = (async () => {
+      const restore = stubMicrophone(async () => {
         getUserMediaCalls += 1;
-        return new FakeStream() as unknown as MediaStream;
-      }) as typeof navigator.mediaDevices.getUserMedia;
-      window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
+        return new FakeStream();
+      });
       let el: LyraPushToTalk | undefined;
       try {
         el = await fixture<LyraPushToTalk>(
@@ -732,8 +716,7 @@ describe('keyboard hold release suppression after early end', () => {
         expect(el.state).to.equal('idle');
       } finally {
         el?.remove();
-        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
-        window.MediaRecorder = originalMediaRecorder;
+        restore();
       }
     });
   }

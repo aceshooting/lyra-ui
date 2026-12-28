@@ -92,21 +92,33 @@ export class FakeAudioContext {
   }
 }
 
-export function stubSuccessfulCapture(): () => void {
+/** Replaces the microphone and the recorder of `owner` until the returned function restores them. */
+export function stubMicrophone(
+  getUserMedia: (constraints?: MediaStreamConstraints) => Promise<unknown>,
+  recorder: unknown = FakeMediaRecorder,
+  owner: Window = window,
+): () => void {
   // Retain the same MediaDevices wrapper through teardown. Losing it between
   // pointer commands can leave WebKit calling the native method instead.
-  const devices = navigator.mediaDevices;
+  const devices = owner.navigator.mediaDevices;
   const originalGetUserMedia = devices.getUserMedia;
-  const originalMediaRecorder = window.MediaRecorder;
+  const runtime = owner as unknown as { MediaRecorder: unknown };
+  const originalMediaRecorder = runtime.MediaRecorder;
+  devices.getUserMedia = getUserMedia as typeof devices.getUserMedia;
+  runtime.MediaRecorder = recorder;
+  return () => {
+    devices.getUserMedia = originalGetUserMedia;
+    runtime.MediaRecorder = originalMediaRecorder;
+  };
+}
+
+export function stubSuccessfulCapture(): () => void {
+  const restore = stubMicrophone(async () => new FakeStream());
   const originalAudioContext = window.AudioContext;
-  devices.getUserMedia = (async () =>
-    new FakeStream() as unknown as MediaStream) as typeof devices.getUserMedia;
-  window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
   (window as unknown as { AudioContext: unknown }).AudioContext =
     FakeAudioContext;
   return () => {
-    devices.getUserMedia = originalGetUserMedia;
-    window.MediaRecorder = originalMediaRecorder;
+    restore();
     (window as unknown as { AudioContext: unknown }).AudioContext =
       originalAudioContext;
   };
@@ -119,24 +131,12 @@ export function stubDeferredCapture(): {
   resolve: () => void;
   stream: FakeStream;
 } {
-  const devices = navigator.mediaDevices;
-  const original = devices.getUserMedia;
-  const originalMediaRecorder = window.MediaRecorder;
   const stream = new FakeStream();
   let resolveFn: () => void = () => {};
-  devices.getUserMedia = (() =>
-    new Promise<MediaStream>((resolve) => {
-      resolveFn = () => resolve(stream as unknown as MediaStream);
-    })) as typeof devices.getUserMedia;
-  window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
-  return {
-    restore: () => {
-      devices.getUserMedia = original;
-      window.MediaRecorder = originalMediaRecorder;
-    },
-    resolve: () => resolveFn(),
-    stream,
-  };
+  const restore = stubMicrophone(() => new Promise((resolve) => {
+    resolveFn = () => resolve(stream);
+  }));
+  return { restore, resolve: () => resolveFn(), stream };
 }
 
 /** A queue of browser-owned permission promises. Keeping every stream visible lets the lifecycle
@@ -148,28 +148,18 @@ export function stubControlledCaptures(owner: Window = window): {
   reject: (index: number, error: Error) => void;
   streamAt: (index: number) => FakeStream;
 } {
-  const devices = owner.navigator.mediaDevices;
-  const originalGetUserMedia = devices.getUserMedia;
-  const runtime = owner as unknown as { MediaRecorder: typeof MediaRecorder };
-  const originalMediaRecorder = runtime.MediaRecorder;
   const requests: Array<{
     stream: FakeStream;
-    resolve: (stream: MediaStream) => void;
+    resolve: (stream: FakeStream) => void;
     reject: (error: Error) => void;
   }> = [];
-  devices.getUserMedia = (() =>
-    new Promise<MediaStream>((resolve, reject) => {
-      const stream = new FakeStream();
-      requests.push({ stream, resolve, reject });
-    })) as typeof devices.getUserMedia;
-  runtime.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
+  const restore = stubMicrophone(() => new Promise<FakeStream>((resolve, reject) => {
+    requests.push({ stream: new FakeStream(), resolve, reject });
+  }), FakeMediaRecorder, owner);
   return {
-    restore: () => {
-      devices.getUserMedia = originalGetUserMedia;
-      runtime.MediaRecorder = originalMediaRecorder;
-    },
+    restore,
     requestCount: () => requests.length,
-    resolve: (index: number) => requests[index]!.resolve(requests[index]!.stream as unknown as MediaStream),
+    resolve: (index: number) => requests[index]!.resolve(requests[index]!.stream),
     reject: (index: number, error: Error) => requests[index]!.reject(error),
     streamAt: (index: number) => requests[index]!.stream,
   };

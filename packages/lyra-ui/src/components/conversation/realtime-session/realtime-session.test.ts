@@ -6,6 +6,7 @@ import { collectionTruncationWarningKey } from '../../../internal/collection-sna
 import type { LyraPushToTalk } from '../../lr-push-to-talk.js';
 import '../../lr-realtime-session.js';
 import type { LyraRealtimeSession, LyraRealtimeSessionEventMap } from '../../lr-realtime-session.js';
+import { stubMicrophone } from '../../../../test/push-to-talk-fixtures.js';
 
 async function settleTranscript(el: LyraRealtimeSession): Promise<void> {
   const feed = el.shadowRoot!.querySelector('lr-transcript-feed')!;
@@ -496,18 +497,15 @@ it('uses break-word, not anywhere, on the status text', async () => {
 });
 
 it('cancels a take in progress when withoutCapture hides the capture', async () => {
-  const media = navigator.mediaDevices.getUserMedia;
-  const Recorder = window.MediaRecorder;
   const Context = window.AudioContext;
-  navigator.mediaDevices.getUserMedia = (async () => ({ getTracks: () => [{ stop() {} }] })) as unknown as typeof media;
-  window.MediaRecorder = class {
+  const restore = stubMicrophone(async () => ({ getTracks: () => [{ stop() {} }] }), class {
     static isTypeSupported(): boolean { return false; }
     state = 'inactive';
     mimeType = '';
     onstop: (() => void) | null = null;
     start(): void { this.state = 'recording'; }
     stop(): void { this.state = 'inactive'; this.onstop?.(); }
-  } as unknown as typeof MediaRecorder;
+  });
   window.AudioContext = class {
     state = 'running';
     createMediaStreamSource() { return { connect() {} }; }
@@ -526,8 +524,7 @@ it('cancels a take in progress when withoutCapture hides the capture', async () 
     await waitUntil(() => cancelled, 'the session host never heard the take end');
     expect(capture.state).to.equal('idle');
   } finally {
-    navigator.mediaDevices.getUserMedia = media;
-    window.MediaRecorder = Recorder;
+    restore();
     window.AudioContext = Context;
   }
 });

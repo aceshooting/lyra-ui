@@ -165,6 +165,56 @@ describe('push-to-talk coverage', () => {
     }
   });
 
+  for (const redirect of [false, true]) {
+    it(`gives a press queued behind an old-realm take the focus when it starts${redirect ? ', and drops it when a handler moves the focus on' : ', so Escape cancels it'}`, async () => {
+      const mainCapture = stubCaptures(DelayedRecorder);
+      const iframe = document.createElement('iframe');
+      document.body.append(iframe);
+      const frameDocument = iframe.contentDocument!;
+      const frameCapture = stubCaptures(DelayedRecorder, iframe.contentWindow!);
+      const field = frameDocument.body.appendChild(frameDocument.createElement('input'));
+      let el: LyraPushToTalk | undefined;
+      try {
+        el = await fixture<LyraPushToTalk>(html`<lr-push-to-talk></lr-push-to-talk>`);
+        const firstStarted = oneEvent(el, 'lr-record-start');
+        trigger(el).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 301 }));
+        await el.updateComplete;
+        mainCapture.resolve(0);
+        await firstStarted;
+
+        const events: string[] = [];
+        for (const name of ['lr-record-start', 'lr-record-cancel', 'lr-record-stop']) el.addEventListener(name, () => events.push(name));
+        frameDocument.body.append(frameDocument.adoptNode(el));
+        field.focus();
+        const focused = oneEvent(trigger(el), 'focus');
+        if (redirect) trigger(el).addEventListener('focus', () => field.focus(), { once: true });
+        trigger(el).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 302 }));
+        expect(frameDocument.activeElement === field, 'the waiting press leaves the focus').to.equal(true);
+        await focused;
+        if (redirect) {
+          expect(frameDocument.activeElement === field).to.equal(true);
+          expect(frameCapture.requestCount()).to.equal(0);
+          expect(el.state).to.equal('idle');
+          return;
+        }
+        await waitUntil(() => frameCapture.requestCount() === 1);
+        const started = oneEvent(el, 'lr-record-start');
+        frameCapture.resolve(0);
+        await started;
+        const target = el.shadowRoot!.activeElement ?? frameDocument.activeElement!;
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+        trigger(el).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 302 }));
+        await waitUntil(() => el!.state === 'idle');
+        expect(events).to.deep.equal(['lr-record-start', 'lr-record-cancel']);
+      } finally {
+        el?.remove();
+        mainCapture.restore();
+        frameCapture.restore();
+        iframe.remove();
+      }
+    });
+  }
+
   it('reports one error and stops its tracks when the recorder fails and then throws from start()', async () => {
     const capture = stubCaptures(ErrorThenThrowRecorder);
     let el: LyraPushToTalk | undefined;

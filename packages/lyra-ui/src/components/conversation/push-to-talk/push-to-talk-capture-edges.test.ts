@@ -1,6 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-push-to-talk.js';
 import type { LyraPushToTalk } from '../../lr-push-to-talk.js';
+import { stubMicrophone } from '../../../../test/push-to-talk-fixtures.js';
 
 /** Records until told otherwise: `stop()` is acknowledged, and `finish()` delivers its stop event. */
 class ManualRecorder {
@@ -31,27 +32,20 @@ class FailingStopRecorder extends ManualRecorder {
 
 describe('lr-push-to-talk capture edges', () => {
   const runtime = window as unknown as { MediaRecorder: unknown };
-  let recorder: unknown;
-  let getUserMedia: typeof navigator.mediaDevices.getUserMedia;
+  let restore: () => void;
   let permissions = 0;
   let stoppedTracks = 0;
 
   beforeEach(() => {
-    recorder = runtime.MediaRecorder;
-    getUserMedia = navigator.mediaDevices.getUserMedia;
     permissions = 0;
     stoppedTracks = 0;
     ManualRecorder.instances = [];
-    runtime.MediaRecorder = ManualRecorder;
-    navigator.mediaDevices.getUserMedia = (async () => {
+    restore = stubMicrophone(async () => {
       permissions += 1;
-      return { getTracks: () => [{ stop: () => { stoppedTracks += 1; } }] } as unknown as MediaStream;
-    }) as typeof getUserMedia;
+      return { getTracks: () => [{ stop: () => { stoppedTracks += 1; } }] };
+    }, ManualRecorder);
   });
-  afterEach(() => {
-    runtime.MediaRecorder = recorder;
-    navigator.mediaDevices.getUserMedia = getUserMedia;
-  });
+  afterEach(() => restore());
 
   const trigger = (el: LyraPushToTalk): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
   const key = (el: LyraPushToTalk, type: 'keydown' | 'keyup', name: string): KeyboardEvent => {
