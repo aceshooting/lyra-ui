@@ -20,6 +20,10 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
+// Built in, so that the documentation loads nothing from another site.
+const VALLEY_PICTURE =
+  'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22400%22%20height=%22200%22%20viewBox=%220%200%2090%2060%22%20preserveAspectRatio=%22xMidYMid%20slice%22%3E%3Cpath%20fill=%22%23bfdbfe%22%20d=%22M0%200h90v60H0z%22/%3E%3Cpath%20fill=%22%2364748b%22%20d=%22M0%2034%2022%2010l16%2020L56%208l34%2028v24H0z%22/%3E%3Cpath%20fill=%22%2315803d%22%20d=%22M0%2040q24-10%2044%202%2022-10%2046%200v18H0z%22/%3E%3Cpath%20fill=%22%2338bdf8%22%20d=%22M42%2038q-6%208%204%2012t-6%2010h16q8-7-2-11t-6-11z%22/%3E%3C/svg%3E';
+
 export const Outlined: Story = {
   render: () => html`
     <lr-card style="max-inline-size:20rem;">
@@ -210,7 +214,7 @@ export const WithAllSlots: Story = {
     <lr-card style="max-inline-size:20rem;">
       <img
         slot="media"
-        src="https://picsum.photos/seed/lr-card/400/200"
+        src=${VALLEY_PICTURE}
         alt=""
         style="inline-size:100%; display:block;"
       />

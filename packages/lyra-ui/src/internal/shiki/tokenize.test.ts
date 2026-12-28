@@ -83,7 +83,15 @@ describe('highlightToHtml', () => {
     const transformer = { name: 'mark' };
     expect(highlightToHtml(highlighter, 'a', 'x')).to.equal('<pre></pre>');
     expect(highlightToHtml(highlighter, 'a', 'x', [transformer])).to.equal('<pre></pre>');
-    expect(highlighter.calls.map((options) => Object.keys(options))).to.deep.equal([['lang', 'themes'], ['lang', 'themes', 'transformers']]);
+    expect(highlighter.calls.map((options) => Object.keys(options))).to.deep.equal([['lang', 'themes', 'tokenizeTimeLimit'], ['lang', 'themes', 'tokenizeTimeLimit', 'transformers']]);
     expect((highlighter.calls[1]!['transformers'] as unknown[])[0] === transformer).to.equal(true);
+  });
+
+  it("runs only a short piece of source without Shiki's time limit, and prepares a grammar once for longer code", () => {
+    const lengths: number[] = [];
+    const highlighter = fakeHighlighter((code) => { lengths.push(code.length); return '<pre></pre>'; });
+    for (const [length, language] of [[20, 'x'], [900, 'x'], [900, 'x'], [300, 'y'], [900, 'y']] as const) highlightToHtml(highlighter, 'a'.repeat(length), language);
+    expect(lengths).to.deep.equal([20, 500, 900, 900, 300, 900]);
+    expect(highlighter.calls.map((options) => options['tokenizeTimeLimit'])).to.deep.equal([0, 0, undefined, undefined, 0, undefined]);
   });
 });

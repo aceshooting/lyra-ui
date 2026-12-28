@@ -7,6 +7,13 @@ import {
 } from './core.js';
 
 /**
+ * Shiki stops a line after 500 ms, which bounds hostile input. The first use of a grammar also compiles
+ * it and can take longer, which would leave that code plain, so this much source runs without the limit.
+ */
+const UNLIMITED_CODE_UNITS = 500;
+const preparedLanguages = new WeakMap<ShikiHighlighter, Set<string>>();
+
+/**
  * Highlights `code` as dual-theme markup. Returns `null` past {@link SHIKI_SOURCE_MAX_CODE_UNITS},
  * for a non-string result, or when the grammar or highlighter throws, so callers fall back to
  * plain text instead of a blank surface.
@@ -20,9 +27,21 @@ export function highlightToHtml(
 ): string | null {
   if (code.length > SHIKI_SOURCE_MAX_CODE_UNITS) return null;
   try {
-    const markup = highlighter.codeToHtml(code, transformers
-      ? { lang: language, themes: SHIKI_THEMES, transformers: [...transformers], ...options }
-      : { lang: language, themes: SHIKI_THEMES, ...options });
+    const base = { lang: language, themes: SHIKI_THEMES };
+    const unlimited = { ...base, tokenizeTimeLimit: 0 };
+    const short = code.length <= UNLIMITED_CODE_UNITS;
+    let prepared = preparedLanguages.get(highlighter);
+    if (!prepared) preparedLanguages.set(highlighter, prepared = new Set());
+    if (!short && !prepared.has(language)) {
+      highlighter.codeToHtml(code.slice(0, UNLIMITED_CODE_UNITS), unlimited);
+    }
+    // Streamed code that grows past the limit has prepared its grammar already.
+    if (code.length > UNLIMITED_CODE_UNITS / 2) prepared.add(language);
+    const markup = highlighter.codeToHtml(code, {
+      ...(short ? unlimited : base),
+      ...(transformers && { transformers: [...transformers] }),
+      ...options,
+    });
     return typeof markup === 'string' ? markup : null;
   } catch {
     return null;

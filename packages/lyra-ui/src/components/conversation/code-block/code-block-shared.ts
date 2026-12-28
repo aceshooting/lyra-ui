@@ -485,6 +485,17 @@ interface CodeBlockTokenizeOptions
   lang: string;
 }
 
+/** Whether brackets, also those in strings and comments, nest deeper than in any real code. The scopes of every token list all levels around it,
+ *  so such a source could block the page for seconds; it keeps its colours but gets no scopes. */
+function nestsTooDeeply(code: string): boolean {
+  let depth = 0;
+  for (const [bracket] of code.matchAll(/[()[\]{}]/g)) {
+    if (!'([{'.includes(bracket)) depth = Math.max(0, depth - 1);
+    else if (++depth > 200) return true;
+  }
+  return false;
+}
+
 /**
  * The `codeToHtml()` call both components make once their own loader has produced a highlighter.
  * `hl` is deliberately typed as the fine-grained `ShikiHighlighterCore` -- it and
@@ -507,7 +518,7 @@ export function tokenizeCodeBlock(
     options.code,
     options.lang,
     [codeBlockLineTransformer(options), codeBlockTokenTransformer()],
-    { includeExplanation: 'scopeName' },
+    nestsTooDeeply(options.code) ? {} : { includeExplanation: 'scopeName' },
   );
 }
 

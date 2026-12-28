@@ -19,6 +19,10 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
+// Built in, so that the documentation loads nothing from another site.
+const VALLEY_PICTURE =
+  'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22900%22%20height=%22600%22%20viewBox=%220%200%2090%2060%22%20preserveAspectRatio=%22xMidYMid%20slice%22%3E%3Cpath%20fill=%22%23bfdbfe%22%20d=%22M0%200h90v60H0z%22/%3E%3Cpath%20fill=%22%2364748b%22%20d=%22M0%2034%2022%2010l16%2020L56%208l34%2028v24H0z%22/%3E%3Cpath%20fill=%22%2315803d%22%20d=%22M0%2040q24-10%2044%202%2022-10%2046%200v18H0z%22/%3E%3Cpath%20fill=%22%2338bdf8%22%20d=%22M42%2038q-6%208%204%2012t-6%2010h16q8-7-2-11t-6-11z%22/%3E%3C/svg%3E';
+
 // A same-origin data: URL stands in for a real backend endpoint so these
 // stories work with zero server setup; <lr-document-preview> only cares
 // that `src` is fetchable, not where it's hosted.
@@ -73,9 +77,9 @@ export const ZoomableImage: Story = {
   render: () => html`
     <lr-document-preview
       style="max-width: 20rem;"
-      src="https://picsum.photos/id/1015/900/600"
-      mime-type="image/jpeg"
-      filename="river-valley.jpg"
+      src=${VALLEY_PICTURE}
+      mime-type="image/svg+xml"
+      filename="river-valley.svg"
       alt="A river running through a mountain valley"
       zoomable
     ></lr-document-preview>
@@ -305,7 +309,7 @@ export const ThemedActiveRegion: Story = {
     <lr-document-preview
       style="--lr-document-preview-active-border-color: ${storyColor('success')};"
       mime-type="image/png"
-      src="https://picsum.photos/id/1015/900/600"
+      src=${VALLEY_PICTURE}
       filename="river.png"
       .highlights=${[
         { id: 'h1', anchor: { kind: 'region', rect: { x: 10, y: 15, width: 30, height: 30 } }, label: 'Active region' },

@@ -208,7 +208,8 @@ still loading), `:state(error)` (no grammar exists for the current `language`; p
 `--tag-color`, `--selector-color`, `--inserted-color` and `--deleted-color` recolor highlighted
 tokens of that category in both the light and dark themes. Each is unset by default, which keeps
 the Shiki theme's own token color. Tokens are classified from their TextMate scopes; the plain-text
-fallback has no tokens to recolor.
+fallback has no tokens to recolor, and code with brackets nested more than 200 deep keeps the theme's
+colors.
 
 ```css
 lr-code-block { --keyword-color: var(--lr-color-brand); --string-color: var(--lr-color-success); }
@@ -318,7 +319,11 @@ one deliberate exception to every other color being a `--lr-*` token.
 
 **Known gotchas:**
 
-- The default JavaScript highlighting engine needs no extra Content-Security-Policy source. The opt-in
+- The default JavaScript highlighting engine needs no extra Content-Security-Policy source. Without a
+  grammar map, `agda`, `emacs-lisp` and `verse` load Shiki's own WebAssembly engine the first time one
+  of them is shown, because the JavaScript engine cannot run them, colors them incompletely or takes
+  seconds to start; that needs `'wasm-unsafe-eval'` in `script-src`, and without it their code stays
+  plain text. The opt-in
   `createShikiOnigurumaEngine()` fetches `onig.wasm` from the package's own location (add that
   origin to `connect-src`) and compiles it, which needs `'wasm-unsafe-eval'` in `script-src`.
 - The copy button is on by default; hide it with the `without-copy` presence attribute

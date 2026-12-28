@@ -51,6 +51,10 @@ These named interfaces and helper signatures are available to typed integrations
   `setShikiCoreEngine(engine: ShikiEngineOption): void`
   Selects the regex-scanning engine for every `HighlighterCore` built after the call. Each distinct
   active engine gets its own cached core per `languages` object; two engines never share one.
+  The shared highlighter behind automatic language loading in `lr-code-block`, `lr-markdown` and
+  `lr-code-editor` uses the engine selected when it is first needed, and Shiki's own WebAssembly
+  engine if that one cannot load. An engine you select also runs `agda`, `emacs-lisp` and `verse`,
+  which otherwise use Shiki's WebAssembly engine.
   `'javascript'` is the default and requires no binary asset. A factory
   is called on first use per distinct `languages` object and may return its engine synchronously
   or via a promise. Custom grammars unsupported by the JavaScript engine use the existing plain-text

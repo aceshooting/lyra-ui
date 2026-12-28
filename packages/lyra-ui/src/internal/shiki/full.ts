@@ -1,7 +1,9 @@
 import {
   SHIKI_DARK_THEME,
   SHIKI_LIGHT_THEME,
+  hasCustomShikiEngine,
   isShikiHighlighter,
+  loadShikiEngine,
   normalizeShikiLanguage,
   type ShikiHighlighter,
   type ShikiLanguageInput,
@@ -11,6 +13,12 @@ import { createOptionalPeerLoader, hasPeerMethods, resolveOptionalPeerCapability
 type ShikiModuleLoader = () => Promise<unknown>;
 let shikiModuleLoaderForTesting: ShikiModuleLoader | undefined;
 const bundledByHighlighter = new WeakMap<ShikiHighlighter, object>();
+
+/** Bundled grammars the JavaScript engine cannot run (`verse`), colours incompletely (`agda`) or
+ *  compiles for up to several seconds (`emacs-lisp`). */
+const DEFAULT_ENGINE_LANGUAGES = /* @__PURE__ */ new Set(['agda', 'elisp', 'emacs-lisp', 'verse']);
+/** Loads them into one second highlighter with Shiki's default engine, which `hl` then uses for them. */
+const defaultEngineLoaders = new WeakMap<ShikiHighlighter, (lang: string) => Promise<void>>();
 
 const FULL_HIGHLIGHTER_WARNING_KEY = 'lyra-code-block-shiki-unavailable';
 const FULL_HIGHLIGHTER_WARNING =
@@ -35,14 +43,52 @@ function isShikiModule(candidate: unknown): candidate is ShikiModule {
   return hasPeerMethods(candidate, 'createHighlighter');
 }
 
+function defaultEngineLoader(hl: ShikiHighlighter, create: () => Promise<unknown>): (lang: string) => Promise<void> {
+  const languages = new Set<string>();
+  let shared: ReturnType<typeof createShared> | undefined;
+  let loading = 0;
+  const createShared = async (): Promise<ShikiHighlighter & { dispose?(): void }> => {
+    const own = await create();
+    if (!isShikiHighlighter(own)) throw new TypeError('Expected a Shiki highlighter.');
+    return own;
+  };
+  const delegateTo = (own: ShikiHighlighter): void => {
+    const { codeToHtml, getLoadedLanguages } = hl;
+    hl.codeToHtml = (code, options) => languages.has(options['lang'] as string) ? own.codeToHtml(code, options) : codeToHtml.call(hl, code, options);
+    hl.getLoadedLanguages = () => [...getLoadedLanguages.call(hl), ...languages];
+  };
+  return async (lang) => {
+    const current = (shared ??= createShared());
+    loading += 1;
+    try {
+      const own = await current;
+      await own.loadLanguage(lang);
+      if (languages.size === 0) delegateTo(own);
+      languages.add(lang);
+    } catch (error) {
+      if (languages.size === 0 && loading === 1) {
+        shared = undefined;
+        void current.then((own) => own.dispose?.(), () => {});
+      }
+      throw error;
+    } finally {
+      loading -= 1;
+    }
+  };
+}
+
 const highlighter = /* @__PURE__ */ createOptionalPeerLoader<ShikiHighlighter>({
   cache: 'generation',
   async load() {
-    const mod = await (shikiModuleLoaderForTesting?.() ?? import('shiki'));
+    const custom = hasCustomShikiEngine();
+    const [mod, engine] = await Promise.all([shikiModuleLoaderForTesting?.() ?? import('shiki'), loadShikiEngine()]);
     const peer = resolveOptionalPeerCapability(mod, isShikiModule);
     if (!peer) return null;
-    const instance = await peer.createHighlighter({ themes: [SHIKI_LIGHT_THEME, SHIKI_DARK_THEME], langs: [] });
+    const options = { themes: [SHIKI_LIGHT_THEME, SHIKI_DARK_THEME], langs: [] };
+    // Without an engine of its own, Shiki uses its WebAssembly one.
+    const instance = await peer.createHighlighter(engine ? { ...options, engine } : options);
     if (!isShikiHighlighter(instance)) return null;
+    if (engine && !custom) defaultEngineLoaders.set(instance, defaultEngineLoader(instance, () => peer.createHighlighter(options)));
     if (peer.bundledLanguages && typeof peer.bundledLanguages === 'object') {
       bundledByHighlighter.set(instance, peer.bundledLanguages);
     }
@@ -94,7 +140,14 @@ export async function loadShikiLanguage(
     : undefined;
   const isBuiltinCustom = !explicitCustom && BUILTIN_CUSTOM_LANGUAGE_NAMES.has(normalizedLanguage);
   if (!explicitCustom && !isBuiltinCustom && bundled && !Object.hasOwn(bundled, normalizedLanguage)) return false;
+  const loadWithDefaultEngine = !explicitCustom && DEFAULT_ENGINE_LANGUAGES.has(normalizedLanguage)
+    ? defaultEngineLoaders.get(hl)
+    : undefined;
   try {
+    if (loadWithDefaultEngine) {
+      await loadWithDefaultEngine(normalizedLanguage);
+      return true;
+    }
     const grammar = explicitCustom ?? (isBuiltinCustom
       ? (await import('./greycat-language.js')).GREYCAT_LANGUAGE
       : normalizedLanguage);

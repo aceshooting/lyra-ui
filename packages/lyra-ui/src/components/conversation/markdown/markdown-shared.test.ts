@@ -267,6 +267,15 @@ describe('Markdown rendering edge guards', () => {
     expect(highlighted).to.equal('<pre><code>x</code></pre>\n');
   });
 
+  it('highlights a fence whose grammar is slow to prepare without a time limit', () => {
+    const limits: unknown[] = [];
+    tokenizeMarkdownHighlight(
+      { codeToHtml: (_code: string, options: Record<string, unknown>) => { limits.push(options['tokenizeTimeLimit']); return ''; } } as never,
+      { key: 'cpp', lang: 'C++', code: 'int a;' },
+    );
+    expect(limits).to.deep.equal([0]);
+  });
+
   it('preserves style attributes written inside highlighted code text nodes', () => {
     const highlighted = tokenizeMarkdownHighlight(
       {

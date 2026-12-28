@@ -137,9 +137,18 @@ export type ShikiEngineOption = 'javascript' | ShikiRegexEngineFactory;
  *  entry is itself built with `forgiving` semantics). Use an explicit Oniguruma factory for
  *  custom grammars requiring its regex behavior. */
 function javascriptEngineFactory(): Promise<ShikiRegexEngine> {
-  return import('shiki/engine/javascript').then(
-    ({ createJavaScriptRegexEngine }) => createJavaScriptRegexEngine() as unknown as ShikiRegexEngine,
-  );
+  // WebKit compiles the `v`-flag patterns Shiki prefers there several times slower than the ES2018 ones.
+  const preferES2018 = globalThis.CSS?.supports?.('-webkit-backdrop-filter', 'none');
+  return import('shiki/engine/javascript').then(({ createJavaScriptRegexEngine, defaultJavaScriptRegexConstructor: compile }) => {
+    const regexConstructor = (pattern: string): RegExp => {
+      try {
+        return compile(pattern, { target: 'ES2018' });
+      } catch {
+        return compile(pattern); // Some patterns of haskell, julia and others exist only with the `v` flag.
+      }
+    };
+    return createJavaScriptRegexEngine(preferES2018 ? { regexConstructor } : {}) as unknown as ShikiRegexEngine;
+  });
 }
 
 const shikiCoreRegistryKey = Symbol.for('@aceshooting/lyra-ui.shiki-core.v1');
@@ -148,6 +157,8 @@ type ShikiHighlighterCoreLoader = (
 ) => Promise<ShikiHighlighterCore | null>;
 interface ShikiCoreState {
   engineFactory: ShikiRegexEngineFactory;
+  /** Set while the application's own engine factory is selected. */
+  customEngine?: boolean;
   readonly highlighterCores: WeakMap<
     Record<string, ShikiLanguageInput>,
     Map<ShikiRegexEngineFactory, Promise<ShikiHighlighterCore | null>>
@@ -194,11 +205,25 @@ export function setShikiCoreEngine(engine: ShikiEngineOption): void {
     throw new TypeError('Expected the javascript preset or a regex engine factory.');
   }
   shikiCoreState.engineFactory = engine === 'javascript' ? javascriptEngineFactory : engine;
+  shikiCoreState.customEngine = engine !== 'javascript';
+}
+
+export function hasCustomShikiEngine(): boolean {
+  return shikiCoreState.customEngine === true;
+}
+
+/** The selected engine for a highlighter that can do without it: `undefined` when it cannot load. */
+export async function loadShikiEngine(): Promise<ShikiRegexEngine | undefined> {
+  try {
+    return await shikiCoreState.engineFactory();
+  } catch {
+    return undefined;
+  }
 }
 
 /** @internal Test-only reset back to the built-in JavaScript default. */
 export function __resetShikiCoreEngineForTesting(): void {
-  shikiCoreState.engineFactory = javascriptEngineFactory;
+  setShikiCoreEngine('javascript');
 }
 
 /** Exact, bounded comparison of immutable grammar data; unusual inputs keep identity-only reuse. */

@@ -73,7 +73,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-radio-group` · lr-radio-group.js · `stable` since `4.0.0` · ~66 KiB gzip — a labeled, keyboard-navigable group of radios.
 - `lr-checkbox-group` · lr-checkbox-group.js · `stable` since `4.0.0` · ~64 KiB gzip — a form-associated group of `<lr-checkbox>` elements.
 - `lr-token-input` · lr-token-input.js · `stable` since `4.0.0` · ~69 KiB gzip — an editable, form-associated list of removable tokens.
-- `lr-code-editor` · lr-code-editor.js · `stable` since `4.0.0` · ~77 KiB gzip — dependency-free multiline code editing surface with optional line numbers.
+- `lr-code-editor` · lr-code-editor.js · `stable` since `4.0.0` · ~78 KiB gzip — dependency-free multiline code editing surface with optional line numbers.
 - `lr-color-picker` · lr-color-picker.js · `stable` since `4.0.0` · ~95 KiB gzip — a form-associated colour picker: a compact swatch trigger that opens a popover with a saturation/brightness grid, a hue slider, an...
 - `lr-emoji-picker` · lr-emoji-picker.js · `stable` since `4.0.0` · ~73 KiB gzip — a searchable, keyboard-navigable, form-associated emoji picker.
 - `lr-rubric-form` · lr-rubric-form.js · `stable` since `4.0.0` · ~170 KiB gzip — a configurable annotation rubric (LangSmith annotation-queue style): score, category, and freeform-comment keys with a submit-and-next...
@@ -88,7 +88,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-period-picker` · lr-period-picker.js · `experimental` since `34.0.0` · ~152 KiB gzip — a dashboard period navigator: previous and next buttons around a trigger that names the current period (`‹ November 2026 ›`).
 - `lr-recurrence-input` · lr-recurrence-input.js · `experimental` since `35.0.0` · ~72 KiB gzip — Edits a five-field cron expression and submits the original text as its form value.
 - `lr-duration-input` · lr-duration-input.js · `experimental` since `35.0.0` · ~62 KiB gzip — Edits elapsed time in hours, minutes and optional seconds.
-- `lr-markdown-editor` · lr-markdown-editor.js · `experimental` since `36.2.0` · ~141 KiB gzip — a lightweight, form-associated Markdown editor between `<lr-textarea>` and a full document editor.
+- `lr-markdown-editor` · lr-markdown-editor.js · `experimental` since `36.2.0` · ~142 KiB gzip — a lightweight, form-associated Markdown editor between `<lr-textarea>` and a full document editor.
 - `lr-rich-text-editor` · lr-rich-text-editor.js · `experimental` since `37.0.0` · ~104 KiB gzip — a form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment for comments, descriptions and short documents.
 - `lr-tree-select` · lr-tree-select.js · `experimental` since `38.3.0` · ~109 KiB gzip — a form-associated hierarchical tree selector supporting single and multiple selection, optional descendant/ancestor cascade with...
 - `lr-search-query-input` · lr-search-query-input.js · `experimental` since `38.3.0` · ~109 KiB gzip — a form-associated tokenized facet search query bar supporting structured `facet:op:value` chips (such as `status:open`, `-level:debug`...
@@ -183,7 +183,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-accordion-item` · lr-accordion-item.js · `stable` since `4.0.0` · ~45 KiB gzip — an accessible expandable section for `<lr-accordion>`.
 - `lr-breadcrumb` · lr-breadcrumb.js · `stable` since `4.0.0` · ~38 KiB gzip — a responsive navigation trail.
 - `lr-breadcrumb-item` · lr-breadcrumb-item.js · `stable` since `4.0.0` · ~36 KiB gzip — one link, button, or current-page label in a breadcrumb.
-- `lr-dashboard-grid` · lr-dashboard-grid.js · `stable` since `4.1.0` · ~203 KiB gzip — a responsive, keyboard-accessible widget grid: positions `layout` entries (`LyraDashboardCell`: `x`/`y`/`w`/`h` grid units + a widget...
+- `lr-dashboard-grid` · lr-dashboard-grid.js · `stable` since `4.1.0` · ~204 KiB gzip — a responsive, keyboard-accessible widget grid: positions `layout` entries (`LyraDashboardCell`: `x`/`y`/`w`/`h` grid units + a widget...
 - `lr-drilldown-panel` · lr-drilldown-panel.js · `stable` since `4.1.0` · ~186 KiB gzip — a controlled navigation and category shell for related evidence, documents, entities, and host-rendered agent runs.
 - `lr-filter-bar` · lr-filter-bar.js · `stable` since `4.1.0` · ~288 KiB gzip — a row of dashboard filters, each declared by the host (`filters`) rather than invented by this component: every filter composes an...
 - `lr-page` · lr-page.js · `stable` since `8.0.0` · ~70 KiB gzip — a semantic application/page shell that derives its mobile or desktop presentation from its own allocated inline size.
@@ -232,7 +232,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-live-region` · lr-live-region.js · `stable` since `4.0.0` · ~37 KiB gzip — a visually-hidden ARIA live region that throttles and coalesces announcements instead of relaying every call verbatim.
 - `lr-poll-status` · lr-poll-status.js · `stable` since `4.0.0` · ~42 KiB gzip — a "next scheduled refresh" countdown with a built-in pause control: a ticking `M:SS` display counting down to the next scheduled action...
 - `lr-mention-popover` · lr-mention-popover.js · `stable` since `4.0.0` · ~73 KiB gzip — a caret-anchored, keyboard-navigable popover for `@`-mention and `/`-slash-command autocomplete inside a plain-text...
-- `lr-diff-view` · lr-diff-view.js · `stable` since `4.0.0` · ~93 KiB gzip — a real two-string line diff (Hirschberg LCS alignment), rendered as interleaved unified-diff output -- not diff-flavored syntax...
+- `lr-diff-view` · lr-diff-view.js · `stable` since `4.0.0` · ~94 KiB gzip — a real two-string line diff (Hirschberg LCS alignment), rendered as interleaved unified-diff output -- not diff-flavored syntax...
 - `lr-icon` · lr-icon.js · `stable` since `4.0.0` · ~53 KiB gzip — an SVG icon primitive.
 - `lr-visually-hidden` · lr-visually-hidden.js · `stable` since `8.0.0` · ~33 KiB gzip — hides its content from sight while leaving it in the accessibility tree, so screen readers still announce it.
 - `lr-divider` · lr-divider.js · `stable` since `4.0.0` · ~43 KiB gzip — a themeable semantic separator.
@@ -326,24 +326,24 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-model-viewer` · lr-model-viewer.js · `stable` since `30.0.0` · ~58 KiB gzip — Bounded static 3D model and point-cloud viewer with a persistent text alternative.
 - `lr-docx-editor` · @aceshooting/lyra-docs/docx/editor · `experimental` since `0.1.0` — Experimental DOCX editing surface.
 - `lr-xlsx-editor` · @aceshooting/lyra-docs/xlsx/editor · `experimental` since `unreleased` — Experimental spreadsheet editor for `.xlsx`, `.xlsm`, `.xltx` and `.xltm` files.
-- `lr-openapi-viewer` · lr-openapi-viewer.js · `experimental` since `35.0.0` · ~186 KiB gzip — OpenAPI 3 JSON reference with searchable operations grouped by their first tag.
+- `lr-openapi-viewer` · lr-openapi-viewer.js · `experimental` since `35.0.0` · ~187 KiB gzip — OpenAPI 3 JSON reference with searchable operations grouped by their first tag.
 - `lr-diagram-viewer` · lr-diagram-viewer.js · `experimental` since `38.3.0` · ~64 KiB gzip — sanitized diagram viewer for Mermaid-style flowcharts and sequence diagrams with live light/dark/accent token sync, pan/zoom toolbar...
 
 ## Conversation & chat UI — `components/conversation/` (35)
 
 - `lr-markdown` · lr-markdown.js · `stable` since `4.0.0` · ~106 KiB gzip — sanitized Markdown-to-HTML rendering (GFM tables, fenced code blocks, links, blockquotes) built on the optional peer dependencies...
-- `lr-markdown-core` · lr-markdown-core.js · `stable` since `4.0.0` · ~104 KiB gzip — a build-lean variant of `<lr-markdown>` for a consumer whose `languages` map already covers every language it will ever render.
+- `lr-markdown-core` · lr-markdown-core.js · `stable` since `4.0.0` · ~105 KiB gzip — a build-lean variant of `<lr-markdown>` for a consumer whose `languages` map already covers every language it will ever render.
 - `lr-chat-message` · lr-chat-message.js · `stable` since `4.0.0` · ~45 KiB gzip — a role-based message bubble *shell* for a chat/ agent conversation surface.
 - `lr-typing-indicator` · lr-typing-indicator.js · `stable` since `4.0.0` · ~38 KiB gzip — a purely presentational "assistant is responding" presence cue.
 - `lr-chat-composer` · lr-chat-composer.js · `stable` since `4.0.0` · ~65 KiB gzip — the message input for a chat/agent conversation surface: an auto-resizing textarea plus a send/stop button.
 - `lr-stream-status` · lr-stream-status.js · `stable` since `4.0.0` · ~64 KiB gzip — a compact status indicator for a single streaming connection (SSE, WebSocket, long-poll, …), with built-in heartbeat-aware stall detection.
 - `lr-conversation-item` · lr-conversation-item.js · `stable` since `4.0.0` · ~46 KiB gzip — a selectable row representing one chat session in a history sidebar list.
 - `lr-model-select` · lr-model-select.js · `stable` since `4.0.0` · ~101 KiB gzip — a provider/model picker that renders as a closed dropdown when a fixed `catalog` is available, or as a filterable free-text combobox when...
-- `lr-streaming-text` · lr-streaming-text.js · `stable` since `4.0.0` · ~110 KiB gzip — a token-coalescing incremental text renderer for streaming assistant output, with an optional blinking cursor and auto-detected Markdown...
+- `lr-streaming-text` · lr-streaming-text.js · `stable` since `4.0.0` · ~111 KiB gzip — a token-coalescing incremental text renderer for streaming assistant output, with an optional blinking cursor and auto-detected Markdown...
 - `lr-streaming-text-core` · lr-streaming-text-core.js · `stable` since `16.0.0` · ~109 KiB gzip — a build-lean `<lr-streaming-text>` variant for a consumer whose `languages` and `languageLoaders` maps cover the fenced-code languages it...
 - `lr-generation-metrics` · lr-generation-metrics.js · `stable` since `9.0.0` · ~37 KiB gzip — a compact, ticking status readout shown alongside an in-progress AI response: elapsed time, token count, and token-throughput, plus a...
-- `lr-code-block` · lr-code-block.js · `stable` since `4.0.0` · ~82 KiB gzip — fenced code display with optional lazy syntax highlighting and a copy button.
-- `lr-code-block-core` · lr-code-block-core.js · `stable` since `4.0.0` · ~80 KiB gzip — a build-lean variant of `<lr-code-block>` for a consumer whose `languages` map already covers every language it will ever render.
+- `lr-code-block` · lr-code-block.js · `stable` since `4.0.0` · ~83 KiB gzip — fenced code display with optional lazy syntax highlighting and a copy button.
+- `lr-code-block-core` · lr-code-block-core.js · `stable` since `4.0.0` · ~81 KiB gzip — a build-lean variant of `<lr-code-block>` for a consumer whose `languages` map already covers every language it will ever render.
 - `lr-model-settings-panel` · lr-model-settings-panel.js · `stable` since `4.0.0` · ~120 KiB gzip — a fixed composition of `<lr-model-select>` and `<lr-slider>` into one agent-configuration card: pick a provider's model, then tune its...
 - `lr-audio-visualizer` · lr-audio-visualizer.js · `stable` since `4.0.0` · ~42 KiB gzip — a presentational, canvas-drawn voice-activity visualization.
 - `lr-branch-picker` · lr-branch-picker.js · `stable` since `4.0.0` · ~42 KiB gzip — the "‹ Version 2 of 5 ›" navigator across regenerated/edited variants of one message.
@@ -360,7 +360,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-widget-renderer` · lr-widget-renderer.js · `stable` since `4.0.0` · ~164 KiB gzip — renders an agent-streamed declarative JSON widget tree through an allowlisted `type -> lyra tag` registry (see `registry.ts`/`resolve.ts`...
 - `lr-voice-picker` · lr-voice-picker.js · `stable` since `4.0.0` · ~104 KiB gzip — a TTS voice selector over a host-supplied `catalog`, mirroring `lr-model-select`'s closed-dropdown/free-text-combobox dual mode...
 - `lr-agent-workspace` · lr-agent-workspace.js · `stable` since `4.2.0` · ~440 KiB gzip — a responsive, controlled shell for an AI conversation and its supporting agent state.
-- `lr-message-parts` · lr-message-parts.js · `stable` since `7.0.0` · ~290 KiB gzip — renders ordered, interleavable provider-neutral AI message parts.
+- `lr-message-parts` · lr-message-parts.js · `stable` since `7.0.0` · ~291 KiB gzip — renders ordered, interleavable provider-neutral AI message parts.
 - `lr-prompt-input` · lr-prompt-input.js · `stable` since `7.0.0` · ~237 KiB gzip — a composed AI prompt surface combining the chat composer with attachments, model and voice selection, retrieval sources, mentions, slash...
 - `lr-prompt-queue` · lr-prompt-queue.js · `stable` since `7.0.0` · ~90 KiB gzip — a controlled queue of follow-up prompts that can be edited, reordered, removed, or sent immediately while another agent turn is active.
 - `lr-selection-toolbar` · lr-selection-toolbar.js · `stable` since `7.0.0` · ~84 KiB gzip — a nonmodal action toolbar positioned above selected text.

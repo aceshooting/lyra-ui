@@ -33,7 +33,8 @@ import { isUnsafeSvgPresentationValue, SVG_URL_PRESENTATION_ATTRIBUTES } from '.
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { safeLinkHref, safeLinkHrefWithin, safeMediaSrcFor, type UrlOwner } from '../../../internal/safe-url.js';
-import { normalizeShikiLanguage, SHIKI_THEMES, type ShikiHighlighter, type ShikiTransformer } from '../../../internal/shiki/core.js';
+import { normalizeShikiLanguage, type ShikiHighlighter, type ShikiTransformer } from '../../../internal/shiki/core.js';
+import { highlightToHtml } from '../../../internal/shiki/tokenize.js';
 import {
   loadMarkdownDeps,
   getMarkdownDepsIfLoaded,
@@ -1145,19 +1146,8 @@ export function tokenizeMarkdownHighlight(
   hl: ShikiHighlighter,
   pending: PendingHighlight,
 ): string | null {
-  if (pending.code.length > MARKDOWN_HIGHLIGHT_SOURCE_MAX) return null;
-  try {
-    const highlighted = hl.codeToHtml(pending.code, {
-      lang: normalizeShikiLanguage(pending.lang),
-      themes: SHIKI_THEMES,
-      transformers: [markdownCodeTransformer(pending.lang)],
-    });
-    return typeof highlighted === 'string' ? `${encodeMarkdownHighlightStyles(highlighted)}\n` : null;
-  } catch {
-    // Tokenization failed for a reason other than an unrecognized grammar (each variant's loader
-    // reports that itself) -- same effect either way: permanent plain fallback for this block.
-    return null;
-  }
+  const highlighted = highlightToHtml(hl, pending.code, normalizeShikiLanguage(pending.lang), [markdownCodeTransformer(pending.lang)]);
+  return highlighted === null ? null : `${encodeMarkdownHighlightStyles(highlighted)}\n`;
 }
 
 // -- the render pipeline ------------------------------------------------------------------------

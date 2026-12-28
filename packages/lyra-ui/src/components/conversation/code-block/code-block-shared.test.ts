@@ -960,6 +960,20 @@ describe('tokenizeCodeBlock source ceiling', () => {
     expect(tokenizeCodeBlock(highlighter, { ...options, code: 'x'.repeat(SHIKI_SOURCE_MAX_CODE_UNITS + 1) })).to.equal(null);
     expect(calls).to.equal(0);
     expect(tokenizeCodeBlock(highlighter, { ...options, code: 'x'.repeat(SHIKI_SOURCE_MAX_CODE_UNITS) })).to.equal('<pre></pre>');
-    expect(calls).to.equal(1);
+    expect(calls, 'the grammar is prepared once, then the source is highlighted').to.equal(2);
+  });
+
+  it('asks for token scopes unless brackets nest more than 200 deep', () => {
+    const asked = (code: string): boolean => {
+      let result = false;
+      tokenizeCodeBlock({
+        codeToHtml: (_code, given) => { result = 'includeExplanation' in given; return ''; },
+        getLoadedLanguages: () => [],
+        loadLanguage: async () => {},
+      }, { ...options, code });
+      return result;
+    };
+    expect(['([{'.repeat(66), '()'.repeat(300), '}'.repeat(300) + '{'.repeat(200)].map(asked)).to.deep.equal([true, true, true]);
+    expect(['['.repeat(201), '([{\n'.repeat(67)].map(asked)).to.deep.equal([false, false]);
   });
 });

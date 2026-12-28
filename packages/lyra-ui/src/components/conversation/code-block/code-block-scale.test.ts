@@ -149,8 +149,8 @@ for (const tag of ['lr-code-block', 'lr-code-block-core'] as const) {
     expect(calls).equal(0);
     el.code = 'x'.repeat(8192);
     seam.tokenize({ codeToHtml() { calls++; return ''; } }, 'json');
-    expect(calls).equal(1);
-    recordScaleMeasurement(tag, 'n=8193 highlight admission', { calls: calls - 1 });
+    expect(calls, 'one call prepares the grammar, one highlights').equal(2);
+    recordScaleMeasurement(tag, 'n=8193 highlight admission', { calls: calls - 2 });
   });
 }
 it('full code block resolves only a requested lazy grammar', async () => {

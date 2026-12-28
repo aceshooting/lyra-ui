@@ -54,8 +54,8 @@ An existing platform collection is never replaced, and plain Node remains unchan
 
 `installHappyDomShims()` also calls `installHappyDomResponseBytesShim()`, which adds
 `Response.prototype.bytes()` (read through `arrayBuffer()`) where Happy DOM 21 lacks it. Shiki's
-inlined Oniguruma engine, which `lr-code-block` loads on demand, calls `bytes()` as it imports, so
-without it each highlighter load leaves an unhandled rejection. It is a no-op where `bytes()`
+inlined Oniguruma engine, which `lr-code-block` loads for a few languages, calls `bytes()` as it
+imports, so without it that load leaves an unhandled rejection. It is a no-op where `bytes()`
 exists, takes an optional prototype, and returns a function that removes the method again.
 
 When Happy DOM lacks the HTML `dir="ltr"`/`dir="rtl"` presentational hints,

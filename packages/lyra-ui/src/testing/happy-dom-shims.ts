@@ -444,8 +444,8 @@ interface BytesBody {
 /**
  * Adds `Response.prototype.bytes()` where the environment lacks it (Happy DOM 21), reading
  * through the prototype's own `arrayBuffer()`. Shiki's inlined Oniguruma engine, which
- * `lr-code-block` loads on demand, calls `new Response(...).bytes()` as its module evaluates, so
- * without it every highlighter load leaves an unhandled rejection. No-op wherever `bytes()`
+ * `lr-code-block` loads for a few languages, calls `new Response(...).bytes()` as its module
+ * evaluates, so without it that load leaves an unhandled rejection. No-op wherever `bytes()`
  * already exists (every current browser and Node) or there is no `Response`; returns a function
  * that removes the method again. `proto` defaults to the global `Response.prototype`.
  */
