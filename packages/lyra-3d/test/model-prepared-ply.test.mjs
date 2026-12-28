@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ColorManagement } from 'three';
 import { parseModel } from '../dist/model/model-parsers.js';
+import { prepareModel } from '../dist/model/model-preparation.js';
+import { snapshotModelInput } from '../dist/model/model-admission-policy.js';
 import { createPreparedPly } from '../dist/model/parsers/prepared-ply.js';
 import { plyFixture, isolatedInput, allocationServices, drainBounded, assertReferenceDescriptor } from './fixtures/model-prepared-binary.mjs';
 
@@ -116,5 +118,13 @@ test('prepared PLY completes final float and index tokens without trailing white
         assert.throws(() => work.step({ bytes: quota, scalars: quota, records: quota }), /no longer active/);
       }
     } finally { parsed.dispose(); }
+  }
+});
+
+test('a model loads whatever types its coordinates have, one by one or mixed', async () => {
+  for (const types of [['float', 'double', 'double'], ['double', 'float', 'float'], ['int', 'float', 'float'], ['float', 'float', 'uint'], ['uchar', 'float', 'short'], ['int', 'int', 'int']]) {
+    const fixture = plyFixture({ properties: types.map((type, axis) => [type, 'xyz'[axis]]), vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 2]] });
+    const parsed = await prepareModel(snapshotModelInput(fixture.input.input.bytes, 'ply'), {}, { worker: () => undefined });
+    try { assert.deepEqual(parsed.bounds.max.toArray(), [1, 1, 2], types.join()); } finally { parsed.dispose(); }
   }
 });

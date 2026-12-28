@@ -224,7 +224,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       previous = current; current = candidate; committed = true;
       if (viewport && !candidate.points) viewport.world.add(parsed.object);
       if (fitOnLoad && (!previous || refreshing) && !authoredCamera && viewport) fit();
-      paint(); completed?.(); if (previous && previous !== candidate) release(previous);
+      paint(); viewport?.invalidate(true); completed?.(); if (previous && previous !== candidate) release(previous);
     } catch (error) {
       const superseded = Boolean(refreshing && (disposed || current !== refreshing));
       if (committed) current = previous === candidate ? undefined : previous;

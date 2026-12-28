@@ -590,8 +590,9 @@ trailing `$` means an exact id; plain text, not a regex) plus their dependencies
 `--fail-fast` stops scheduling at the first failure. On hosts of 48 or more cores coverage shards
 run four pages each and Firefox's platform suite six shards (`CI_LOCAL_COVERAGE_PAGES`,
 `CI_LOCAL_FIREFOX_SHARDS`), so shard numbers differ from CI's there. It needs the Playwright
-browsers plus Chrome and Edge, as `ci.yml`'s platform matrix does; it is not a substitute for the
-release workflows.
+browsers plus Chrome and Edge, as `ci.yml`'s platform matrix does. The Rust server
+job (`rust:server`) needs cargo; without it the run prints `NOT CHECKED: rust:server` at the start
+and the end, and only CI covers it. The pool is not a substitute for the release workflows.
 
 ## Full local test sweep: `scripts/test.sh`
 

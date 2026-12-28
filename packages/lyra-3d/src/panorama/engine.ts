@@ -78,11 +78,13 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
   let lastYaw = Number.NaN, lastPitch = Number.NaN, lastFov = Number.NaN, lastWidth = -1, lastHeight = -1;
   const stopVideo = () => { generation++; watcher?.dispose(); watcher = undefined; };
   const fail = () => { if (failed || disposed) return; failed = true; stopVideo(); if (sphere) sphere.visible = false; if (hotspots) hotspots.visible = false; if (picks) picks.visible = false; host?.lost('error', 'Panorama media is no longer available'); };
+  /** An adaptive stream changes the size of its video at every quality step; an image keeps its size. */
+  const intact = ({ input, media }: Admitted) => { const now = inspect(input.source); return now.kind === 'video' || now.width === media.width && now.height === media.height; };
   const positionOf = (item: number) => data && Number.isInteger(item) && item >= 0 && item < data.angles.length / 2 ? panoramaPoint(data.angles[item * 2]!, Math.max(-Math.PI / 2, Math.min(Math.PI / 2, data.angles[item * 2 + 1]!))) : null;
   const frame = () => {
     if (!viewport || disposed || failed) return;
     if (data && (data.media.kind !== 'video' || (data.media.element as HTMLVideoElement).readyState >= 2)) {
-      try { const current = inspect(data.input.source); if (current.width !== data.media.width || current.height !== data.media.height) { fail(); return; } }
+      try { if (!intact(data)) { fail(); return; } }
       catch { fail(); return; }
     }
     const fovChanged = camera.fieldOfView !== lastFov;
@@ -149,7 +151,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
     const owner = presenting && typeof presenting.addEventListener === 'function' ? presenting : video.ownerDocument;
     watcher = watchPanoramaVideo(video, owner, () => {
       if (token !== generation || disposed || failed) return;
-      try { const next = inspect(current.input.source); if (next.width !== current.media.width || next.height !== current.media.height) { fail(); return; } if (texture) texture.needsUpdate = true; viewport?.invalidate(); } catch { fail(); }
+      try { if (!intact(current)) { fail(); return; } if (texture) texture.needsUpdate = true; viewport?.invalidate(); } catch { fail(); }
     });
     watcher.setVisible(visible);
   };
@@ -221,7 +223,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       for (let i = 0; i < count; i++) nextPicks.setColorAt(i, scratchColor.setRGB(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!));
       viewport.scene.add(nextSphere); viewport.world.add(nextHotspots); viewport.pickWorld.add(nextPicks);
       texture = nextTexture; sphere = nextSphere; hotspots = nextHotspots; picks = nextPicks; hotspotPoints = nextPoints;
-      matricesDirty = true; colorsDirty = true; dirtyColorRows = null; frame(); startVideo(); viewport.invalidate();
+      matricesDirty = true; colorsDirty = true; dirtyColorRows = null; frame(); startVideo(); viewport.invalidate(true);
     } catch (error) {
       if (!sphere && !texture && !hotspots && !picks) {
         try { disposeAll(created); } catch { /* Preserve the build failure. */ }

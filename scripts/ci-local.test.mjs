@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createWriteStream, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -87,6 +87,24 @@ test('--only without a matching job fails instead of passing an empty run', () =
     assert.equal(result.status, 2, `${args}: ${result.stdout}${result.stderr}`);
     assert.match(result.stderr, /--only names no job/u);
   }
+});
+
+test('the Rust server job runs where cargo is, and its absence is said', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'ci-local-cargo-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const list = (only) => spawnSync(process.execPath, [fileURLToPath(new URL('ci-local.mjs', import.meta.url)), '--list', '--only', only],
+    { encoding: 'utf8', env: { ...process.env, PATH: directory } });
+  const without = list('rust:');
+  assert.equal(without.status, 0, without.stderr);
+  assert.match(without.stdout, /rust:assets/u);
+  assert.doesNotMatch(without.stdout, /rust:server/u);
+  assert.match(without.stderr, /NOT CHECKED: rust:server .*cargo is not installed/u);
+  assert.equal(list('rust:server$').status, 2, 'asked for alone, it cannot pass');
+  assert.doesNotMatch(list('docs:build').stderr, /rust/u, 'a selection without it says nothing');
+  writeFileSync(join(directory, 'cargo'), '#!/bin/sh\n', { mode: 0o755 });
+  const found = list('rust:');
+  assert.match(found.stdout, /rust:server/u);
+  assert.equal(found.stderr, '');
 });
 
 test('the catalogue is a valid graph that schedules every lint inventory command', async () => {

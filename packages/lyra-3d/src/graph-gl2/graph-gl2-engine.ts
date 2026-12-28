@@ -382,7 +382,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
   let needsDraw = false;
   let needsLabelDraw = false;
   let pendingCameraNotify = false;
-  let lastHoverReported: number | null = null;
+  /** `undefined` once new data made the reported index meaningless. */
+  let lastHoverReported: number | null | undefined = null;
   let pendingHoverCoords: { x: number; y: number } | null = null;
   /** The last pointer position over the canvas, in client coordinates. */
   let hoverPointer: { x: number; y: number } | null = null;
@@ -1497,6 +1498,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         loopRows: new Float32Array(),
         hasDashTable: false,
       };
+      if (lastHoverReported !== null) lastHoverReported = undefined;
       restartHover();
       clearLabelSettle();
       cameraInteracting = false;

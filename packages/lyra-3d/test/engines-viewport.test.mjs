@@ -245,3 +245,36 @@ test('the model engine picks drawables by ray, relays hover and camera moves and
   assert.equal(calls.camera.length, 1);
   engine.dispose();
 });
+
+test('a pointer that rests while the data changes is looked up again', async (t) => {
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'warn', () => {});
+  const positions = new Float32Array([-60, 0, 0, 60, 0, 0]), noEdges = { source: new Uint32Array(), target: new Uint32Array() };
+  for (const [name, create, data] of [
+    ['points', createPointsEngine, { positions }],
+    ['graph', () => recordingGraphEngine().engine, { nodeCount: 2, positions, ...noEdges }],
+  ]) {
+    const browser = installFakeBrowser({ context2d: true });
+    const engine = create(), { calls, host } = hostRecorder();
+    try {
+      engine.setData(data, 1);
+      await engine.mount(browser.container, host);
+      engine.resize(400, 300);
+      const { canvas, gl } = browser;
+      gl.pixel = idPixel(1); move(canvas, 200, 150); browser.flushFrames();
+      engine.setData(data, 2); browser.flushFrames(); browser.flushFrames();
+      assert.deepEqual(calls.hover, [1, 1], `${name}: the same index is another item`);
+      gl.pixel = idPixel(0); engine.setData(data, 3); browser.flushFrames();
+      gl.pixel = idPixel(1); engine.resize(500, 300); browser.flushFrames();
+      assert.deepEqual(calls.hover, [1, 1, 0, 1], `${name}: data, then size`);
+      if (engine.setPins) {
+        gl.pixel = idPixel(0); engine.setPins({ indices: new Uint32Array([0]), positions: new Float32Array(3), pinned: new Uint8Array([1]) }); browser.flushFrames();
+        assert.equal(calls.hover.at(-1), 0, 'pins');
+      }
+      canvas.dispatchEvent(pointerEvent('pointerleave'));
+      const count = calls.hover.length;
+      gl.pixel = idPixel(1); engine.setData(data, 4); engine.resize(400, 300); browser.flushFrames();
+      assert.equal(calls.hover.length, count, `${name}: a pointer that left asks nothing`);
+    } finally { engine.dispose(); browser.restore(); }
+  }
+});

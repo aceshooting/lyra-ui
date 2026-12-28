@@ -314,12 +314,15 @@ function browserEnv(browser, pages, extra = {}) {
   return { WTR_BROWSER: browser, WTR_STRICT_CONSOLE: '1', WTR_CONCURRENCY: String(pages), ...extra };
 }
 
+const RUST_SERVER_JOB = 'rust:server';
+
 /** Builds the complete job list (before workspace and port wiring). */
 export async function ciJobs({
   coveragePages = 1,
   firefoxShards = 2,
   platformPages = 2,
   includeLint = true,
+  cargo = true,
 } = {}) {
   const jobs = [];
   const add = (job) => jobs.push({ workspace: 'main', needs: [], mutex: [], env: {}, cores: 1, ...job });
@@ -438,6 +441,23 @@ export async function ciJobs({
     add({ id: `gen-check:${check}`, cost: 30, cores: 2, needs: built, command: `pnpm --filter @aceshooting/lyra-gen check:${check}` });
   }
   add({ id: 'live-check:bundles', cost: 30, cores: 2, needs: built, command: 'pnpm --filter @aceshooting/lyra-live check:bundles' });
+  // The Rust server: its embedded assets need only Node; the crate needs cargo with CI's toolchain
+  // (plain cargo without rustup ignores the variable).
+  add({ id: 'rust:assets', cost: 10, needs: built, command: 'node packages/lyra-live/server-rust/scripts/generate-assets.mjs --check' });
+  if (cargo) {
+    const toolchain = /RUST_TOOLCHAIN: (\S+)/u.exec(readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8'))?.[1];
+    if (!toolchain) throw new Error('ci.yml names no RUST_TOOLCHAIN for the Rust server job');
+    add({ id: RUST_SERVER_JOB, cost: 400, cores: 4, needs: built, env: { RUSTUP_TOOLCHAIN: toolchain, CARGO_BUILD_JOBS: '4', CARGO_TERM_COLOR: 'never' },
+      command: [
+        'set -euo pipefail',
+        'cd packages/lyra-live/server-rust',
+        'cargo fmt --check',
+        'cargo clippy --locked --all-targets --all-features -- -D warnings',
+        'cargo test --locked',
+        'cargo build --locked --release',
+        'scripts/check-binary.sh',
+      ].join('\n') });
+  }
   add({ id: 'gen-profile', cost: 40, cores: 2, needs: built, command: 'pnpm test:gen-profile' });
   add({ id: 'dead-code', cost: 60, cores: 2, needs: built, command: 'pnpm run check:dead-code' });
   add({ id: 'public-api', cost: 130, cores: 2, needs: built,
@@ -633,7 +653,12 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
   const firefoxShards = Number(environment.CI_LOCAL_FIREFOX_SHARDS) || (bigHost ? 6 : 2);
   const platformPages = bigHost ? 4 : 2;
   const idleSeconds = Number(environment.CI_LOCAL_IDLE_SECONDS) || DEFAULT_IDLE_SECONDS;
-  const jobs = validateJobs(selectJobs(await ciJobs({ coveragePages, firefoxShards, platformPages }), options.only));
+  const cargo = spawnSync('cargo', ['--version'], { env: environment }).status === 0;
+  const leftOut = !cargo && (!options.only || options.only.test(RUST_SERVER_JOB))
+    ? `ci-local: NOT CHECKED: ${RUST_SERVER_JOB} (format, lints, tests and release binary of the Rust server), because cargo is not installed. CI runs it.`
+    : undefined;
+  if (leftOut) console.error(leftOut);
+  const jobs = validateJobs(selectJobs(await ciJobs({ coveragePages, firefoxShards, platformPages, cargo }), options.only));
   if (jobs.length === 0) {
     console.error('ci-local: --only names no job; run with --list to see the job ids.');
     return 2;
@@ -838,6 +863,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
   console.log(`\nci-local: ${formatClock(elapsed())} wall, ${jobs.length - failures.length - skipped.length}/${jobs.length} passed`);
   for (const failure of failures) console.log(`  FAIL ${failure.id}: ${failure.reason} (${failure.log})`);
   if (skipped.length > 0) console.log(`  not run: ${skipped.join(', ')}`);
+  if (leftOut) console.log(leftOut);
   return failures.length > 0 || skipped.length > 0 ? 1 : 0;
 }
 

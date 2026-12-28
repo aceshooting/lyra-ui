@@ -1306,6 +1306,9 @@ test('a pointer that rests while the scene changes is looked up in the new scene
     answer = 1 - answer; item = answer; change(); frames();
     assert.equal(hovers.at(-1), answer, `${name}, settled`);
   }
+  // New data gives the index a new meaning, so the same index is reported again.
+  hovers.length = 0; changes.data(); frames(); frames();
+  assert.deepEqual(hovers, [answer]);
   item = -1; engine.setData({ nodeCount: 0, source: new Uint32Array(), target: new Uint32Array() }, revision += 1); frames();
   assert.equal(hovers.at(-1), null, 'an item that is gone is not hovered');
   engine.setData(data, revision += 1);

@@ -59,7 +59,7 @@ test('double-precision PLY channels are admitted only where the plan declares 8-
   assert.equal(attributes.position.array.constructor, Float64Array);
   assert.equal(attributes.uv.array.constructor, Float64Array);
   assert.equal(validate(descriptor, admitted), descriptor);
-  await rejects(plyBytes(), 'ply', (d, a) => { a.plan.elements[0].properties.find(property => property.name === 'u').scalar = { kind: 'float', bytes: 4 }; });
+  await rejects(plyBytes(), 'ply', (d, a) => { for (const property of a.plan.elements[0].properties) if (['u', 'v'].includes(property.name)) property.scalar = { kind: 'float', bytes: 4 }; });
   await rejects(plyBytes(), 'ply', d => { d.geometries[0].attributes.normal = { ...d.geometries[0].attributes.position, array: new Float64Array(d.geometries[0].attributes.position.array) }; });
   await rejects(plyBytes(), 'ply', d => { d.geometries[0].attributes.color.colorConversion.output = 'f32'; });
   await rejects(plyBytes(), 'ply', d => { d.geometries[0].attributes.color.normalized = false; });

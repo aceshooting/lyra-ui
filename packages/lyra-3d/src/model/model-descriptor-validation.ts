@@ -4,6 +4,7 @@ import { MODEL_LIMITS as LIMIT } from './limits.js';
 import { modelAdmissionCheck as check } from './model-admission-policy.js';
 import type { AdmittedModelInput, ModelAttributeDescriptor, ModelDescriptor, ModelNumericArray } from './model-prepared-types.js';
 import { createModelGeneratorWork, modelWorkBatch, type ModelWorkGenerator } from './model-work-generator.js';
+import { plyAttributes } from './parsers/ply-attributes.js';
 
 function record(value: unknown): Record<string, unknown> { check(value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)); return value as Record<string, unknown>; }
 function ownValue(value: object, key: string): unknown { const descriptor = Object.getOwnPropertyDescriptor(value, key); check(descriptor !== undefined && descriptor.enumerable === true && Object.hasOwn(descriptor, 'value')); return descriptor.value; }
@@ -95,9 +96,7 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
       if (typedArrayTag(parsed.array) === 'Float64Array' && !parsed.colorConversion) {
         check(admitted.plan.format === 'ply');
         const properties = admitted.plan.elements.find(element => element.name === 'vertex')!.properties;
-        const component = key === 'position' ? 'x' : key === 'normal' ? 'nx' : key === 'uv' ? properties.some(property => property.name === 's') ? 's' : 'u' : '';
-        const property = properties.find(property => property.name === component);
-        check(property?.kind === 'scalar' && property.scalar.kind === 'float' && property.scalar.bytes === 8);
+        check(plyAttributes(properties.flatMap(property => property.kind === 'scalar' ? [property] : [])).some(({ name, kind }) => name === key && kind === 'f64'));
       }
     }
     check(found); positions.push(found);

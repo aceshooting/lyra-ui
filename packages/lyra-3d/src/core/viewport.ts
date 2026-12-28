@@ -243,9 +243,10 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     let frame = 0;
     let glowWork: object | undefined;
     let hoverPoint: { x: number; y: number } | undefined;
-    /** The last pointer position over the canvas, re-picked after a restored context. */
+    /** The last pointer position over the canvas, re-picked after a restored context, new content or a new size. */
     let pointer: { x: number; y: number } | undefined;
-    let hovered: number | null = null;
+    /** The item last reported; `undefined` once new content made its index meaningless. */
+    let hovered: number | null | undefined = null;
     let suppressContextMenu = false;
 
     const stopInteraction = (preservePointer = false) => {
@@ -422,8 +423,12 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       render(time);
       if (!disposed && !cell.lost && frame === 0) frame = scheduleFrame(tick);
     };
-    function invalidate(): void {
+    function invalidate(contentChanged?: boolean): void {
       if (disposed || cell.lost) return;
+      if (contentChanged === true && pointer) {
+        if (hovered !== null) hovered = undefined;
+        if (!cell.gesture) hoverPoint = pointer;
+      }
       cell.pendingRender = true;
       if (frame === 0) frame = scheduleFrame(tick);
     }
@@ -655,7 +660,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         await pending; finishRestore(active, work);
       },
       resize(nextWidth, nextHeight) {
-        const wasAllocated = glowAllocated();
+        const wasAllocated = glowAllocated(), { width: previousWidth, height: previousHeight } = cell;
         if (Number.isFinite(nextWidth)) { cell.allocatedWidth = Math.max(0, Math.round(nextWidth)); cell.width = Math.max(1, cell.allocatedWidth); }
         if (Number.isFinite(nextHeight)) { cell.allocatedHeight = Math.max(0, Math.round(nextHeight)); cell.height = Math.max(1, cell.allocatedHeight); }
         if (!disposed && !cell.lost) renderOperation(() => {
@@ -666,6 +671,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
           const pending = syncGlow(), active = cell.glowGeneration, work = glowWork;
           void pending.then(() => finishRestore(active, work), () => {});
         }
+        if (pointer && !cell.gesture && (cell.width !== previousWidth || cell.height !== previousHeight)) hoverPoint = pointer;
         invalidate();
       },
       invalidate,

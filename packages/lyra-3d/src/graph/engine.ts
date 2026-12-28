@@ -304,7 +304,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     current.pickWorld.add(...prepared.legacy.filter((_, index) => index % 2 === 1), ...(prepared.nodes ? [prepared.nodes.pick] : []), ...(prepared.edges ? [prepared.edges.pick] : []), ...prepared.staging.pickWorld.children);
     if (prepared.composite?.customPick) { prepared.composite.customPick.renderOrder = 1; current.pickWorld.add(prepared.composite.customPick); }
     if (prepared.staging.scene.children.length) current.scene.add(...prepared.staging.scene.children);
-    current.invalidate();
+    current.invalidate(true);
     disposeAll([() => previous.composite?.dispose(), () => previous.nodes?.dispose(), () => previous.edges?.dispose(), () => previous.decorations?.dispose(),
       () => previous.ordinary?.dispose()]);
   };
@@ -696,7 +696,8 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     pick: (x, y) => viewport?.pickAt(x, y) ?? null,
     project(item) { const point = positionOf(item); return point ? viewport?.project(point) ?? null : null; },
     positionOf,
-    setPins,
+    // A dragged node pins through the inner function and stays under the pointer.
+    setPins(update) { setPins(update); viewport?.invalidate(true); },
     setAppearance,
     setNodeMeshes(meshes) {
       if (disposed) return;

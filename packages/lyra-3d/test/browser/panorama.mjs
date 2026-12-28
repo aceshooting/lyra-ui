@@ -425,6 +425,33 @@ export const panoramaCases = {
         changed, maxDelta, transitions, warmup, startup, draws: draws.trace, lost: [...record.calls.lost], currentTime: video.currentTime, native: nativeVideoState(video) };
     } finally { draws?.stop(); if (!record) { releaseVideo(video); fixture.container.remove(); } }
   },
+  async 'panorama-native-video-size-change'() {
+    // A captured canvas changes the size of its video as an adaptive stream does: without a new load.
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    const paint = (width, height, color) => { if (canvas.width !== width) { canvas.width = width; canvas.height = height; } ctx.fillStyle = color; ctx.fillRect(0, 0, width, height); };
+    let args = [256, 128, '#0000ff']; paint(...args);
+    const container = createContainer(), video = document.createElement('video'), stream = canvas.captureStream(30);
+    const painter = setInterval(() => paint(...args), 40);
+    const stop = () => { clearInterval(painter); for (const track of stream.getTracks()) track.stop(); video.pause(); video.srcObject = null; video.remove(); };
+    video.muted = true; video.playsInline = true; video.srcObject = stream;
+    video.style.cssText = `position:absolute;left:${WIDTH + 8}px;top:0;width:160px;height:80px`; container.append(video);
+    let record, draws;
+    try {
+      await video.play();
+      await until(() => video.readyState >= 2 && video.videoWidth === 256, () => `The first size did not arrive: ${JSON.stringify(nativeVideoState(video))}`);
+      record = await mount({ kind: 'video', video }, {}, container); record.releases.push(stop);
+      draws = observeNativeDraws(record, video);
+      const shows = (color) => draws.latest && colorMatches(centerPixels(record, draws.latest.pixels), color, 50);
+      const state = (step) => () => `${step}: ${JSON.stringify({ lost: record.calls.lost, center: draws.latest && centerPixels(record, draws.latest.pixels), native: nativeVideoState(video) })}`;
+      await until(() => shows([0, 0, 255]), state('The first size was not drawn'));
+      for (const [width, height, color, expected] of [[512, 256, '#ff0000', [255, 0, 0]], [128, 64, '#00ff00', [0, 255, 0]]]) {
+        args = [width, height, color];
+        await until(() => video.videoWidth === width, state(`Size ${width} did not arrive`));
+        await until(() => shows(expected), state(`Size ${width} was not drawn`));
+      }
+      return { passed: record.calls.lost.length === 0, lost: [...record.calls.lost] };
+    } finally { draws?.stop(); if (!record) { stop(); container.remove(); } }
+  },
   async 'panorama-native-video-observation-ownership'() {
     let fixture;
     try { fixture = await videoFixture(); }

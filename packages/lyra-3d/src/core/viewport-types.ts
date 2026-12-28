@@ -54,8 +54,11 @@ export interface Lyra3dViewport {
   /** Enables a lazily loaded static halo. False releases its render targets. */
   setGlow(enabled: boolean): Promise<void>;
   resize(width: number, height: number): void;
-  /** Schedules one render on the next animation frame. */
-  invalidate(): void;
+  /**
+   * Schedules one render on the next animation frame. After `true` (new content) that render also
+   * reports the item under a resting pointer again, even if it has the same index as before.
+   */
+  invalidate(contentChanged?: boolean): void;
   /** Runs `callback` before every render; returns an unsubscribe function. */
   onFrame(callback: (time: number) => void): () => void;
   /** The item at a CSS-pixel point in {@link Lyra3dViewport.pickScene}, rendered now. */

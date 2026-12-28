@@ -179,6 +179,28 @@ test('failed replacement preserves revision and hotspots; disposal during render
   assert.equal(retired, 1);
 });
 
+test('a playing video may change its size, but not beyond the supported range', async () => {
+  const { viewport, host, events } = harness();
+  const video = new Video(); video.ownerDocument = new OwnerDocument();
+  const engine = createPanoramaEngine({ viewport: () => viewport, probe() {}, inspectMedia(input) {
+    if (input.video.videoWidth > 8192) throw new RangeError('Panorama media dimensions exceed the supported range');
+    return { kind: 'video', element: input.video, width: input.video.videoWidth, height: input.video.videoHeight };
+  } });
+  const present = () => { const [[id, callback]] = video.frames; video.frames.delete(id); callback(); };
+  engine.setData({ source: { kind: 'video', video }, hotspotAngles: new Float32Array([0, 0]) }, 0);
+  await engine.mount({}, host);
+  const texture = viewport.scene.children[0].material.uniforms.panorama.value;
+  for (const [width, height] of [[1920, 960], [3840, 1920], [640, 320]]) {
+    const version = texture.version;
+    video.videoWidth = width; video.videoHeight = height; present(); viewport.tick(0);
+    assert.ok(texture.version > version, `${width} is uploaded`);
+    assert.deepEqual(events, []); assert.equal(engine.pick(320, 240), 0); assert.equal(video.frames.size, 1);
+  }
+  video.videoWidth = 16384; present();
+  assert.deepEqual(events, ['lost']); assert.equal(video.frames.size, 0);
+  engine.dispose();
+});
+
 test('retained image dimension drift fails once and preserves caller media ownership', async () => {
   let dimensions = 400, closed = 0, lost = 0;
   const original = harness();

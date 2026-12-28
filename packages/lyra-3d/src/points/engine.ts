@@ -375,7 +375,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
       if (nextRevision <= revision) throw new RangeError('Points revision must increase');
       closeNativeDraw();
       data = admitted; revision = nextRevision; profileEpoch++;
-      try { camera = constrain(viewport?.orbit ?? camera); viewport?.setOrbit(camera); build(); }
+      try { camera = constrain(viewport?.orbit ?? camera); viewport?.setOrbit(camera); build(); viewport?.invalidate(true); }
       finally { cancelPendingLabels(); }
       exitNative();
     },
