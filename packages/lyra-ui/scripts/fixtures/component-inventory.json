@@ -158942,13 +158942,17 @@
             "name": "blur",
             "type": "FocusEvent",
             "cancelable": "never",
-            "constructor": "FocusEvent"
+            "constructor": "FocusEvent",
+            "bubbles": true,
+            "composed": true
           },
           {
             "name": "focus",
             "type": "FocusEvent",
             "cancelable": "never",
-            "constructor": "FocusEvent"
+            "constructor": "FocusEvent",
+            "bubbles": true,
+            "composed": true
           },
           {
             "name": "lr-change",

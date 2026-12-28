@@ -37,7 +37,8 @@ submits the value unchanged; removing and adding the element again starts a new 
 set). An empty document is `''`. Every `value` write, paste, drop
 and `insertContent(..., { as: 'html' })` is sanitized, parsed into the content model and serialized
 again, so `editor.value = x; editor.value === x` does not always hold (`<b>` becomes `<strong>`, an
-`h1` outside `heading-levels` moves to the nearest offered level). A write that changes the content
+`h1` outside `heading-levels` moves to the nearest offered level, and a `<div>` or another block outside
+this list becomes a paragraph). A write that changes the content
 clears undo history; writing the current value back keeps the caret, selection and history, so a
 controlled binding may echo every `input`. Neither fires `input` or `change`. The view gives each block
 `dir="auto"`; the value does not, so render it with `dir="auto"` or `unicode-bidi: plaintext` per block. Render the value through a
@@ -99,7 +100,7 @@ when it failed closed or the editor was disconnected first (reconnecting starts 
 **Events:** `input` and `change` (native-style; `change` on blur after an edit) with the
 `lr-input`/`lr-change` aliases (`detail: { value }`), `lr-invalid`, `lr-selection-change`
 (`detail: { text, empty, active }`), `lr-paste` (`detail: { text, html, files }`; cancel it to insert
-the content yourself with `insertContent()`), `lr-content-filtered` (`detail: { source, removed }`,
+the content yourself with `insertContent()`, which makes a paragraph of each line of plain text that is not empty), `lr-content-filtered` (`detail: { source, removed }`,
 `source` is `'paste'`, `'drop'`, `'value'` or `'insert'`; for a paste, drop or insertion it fires before
 that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `focus` and `blur`.

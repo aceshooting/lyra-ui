@@ -4632,6 +4632,9 @@ Import each rendered element's granular registration.
   (legacy `on:lr-change={…}`). Earlier React uses `ref.addEventListener('lr-change', …)`.
 - [Lit form handlers](./llms/shared/events-and-types.md#reading-a-control-in-a-lit-event-handler) use
   `getLyraEventTarget(event, LyraInput)` to narrow delegated native and Lyra events.
+- **Vue** additionally needs `isCustomElement` in its compiler options, otherwise each tag logs
+  "Failed to resolve component" and `v-model` does nothing. With Vite:
+  `vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('lr-') } } })`.
 - **Angular** additionally needs `CUSTOM_ELEMENTS_SCHEMA` in the module/component that uses the tags.
 - In-DOM templates lower-case attribute names; camelCase property names only survive in framework
   templates and JS, never in hand-written HTML attributes.
@@ -18974,7 +18977,8 @@ submits the value unchanged; removing and adding the element again starts a new 
 set). An empty document is `''`. Every `value` write, paste, drop
 and `insertContent(..., { as: 'html' })` is sanitized, parsed into the content model and serialized
 again, so `editor.value = x; editor.value === x` does not always hold (`<b>` becomes `<strong>`, an
-`h1` outside `heading-levels` moves to the nearest offered level). A write that changes the content
+`h1` outside `heading-levels` moves to the nearest offered level, and a `<div>` or another block outside
+this list becomes a paragraph). A write that changes the content
 clears undo history; writing the current value back keeps the caret, selection and history, so a
 controlled binding may echo every `input`. Neither fires `input` or `change`. The view gives each block
 `dir="auto"`; the value does not, so render it with `dir="auto"` or `unicode-bidi: plaintext` per block. Render the value through a
@@ -19036,7 +19040,7 @@ when it failed closed or the editor was disconnected first (reconnecting starts 
 **Events:** `input` and `change` (native-style; `change` on blur after an edit) with the
 `lr-input`/`lr-change` aliases (`detail: { value }`), `lr-invalid`, `lr-selection-change`
 (`detail: { text, empty, active }`), `lr-paste` (`detail: { text, html, files }`; cancel it to insert
-the content yourself with `insertContent()`), `lr-content-filtered` (`detail: { source, removed }`,
+the content yourself with `insertContent()`, which makes a paragraph of each line of plain text that is not empty), `lr-content-filtered` (`detail: { source, removed }`,
 `source` is `'paste'`, `'drop'`, `'value'` or `'insert'`; for a paste, drop or insertion it fires before
 that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `focus` and `blur`.
@@ -19131,7 +19135,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 - `appearance: 'accent' | 'filled' | 'outlined' | 'filled-outlined' | 'plain'` — trigger visual treatment. Default `'outlined'`.
 - `pill: boolean` — pill-shaped trigger corners. Default `false`.
 - `readonly: boolean` — prevent interactive changes while keeping the trigger focusable. Default `false`.
-- `loadChildren?: (node: LyraTreeSelectNode) => Promise<readonly LyraTreeSelectNode[]>` — async loader invoked when expanding a branch with `hasChildren: true`. Malformed entries are skipped. If none are valid, the branch finishes loading as an empty leaf. Distinct IDs may share a value. A load that would exceed 10,000 total nodes or depth 32 (roots at depth 0), or reuse an ID already in the tree, leaves existing options intact and shows the retry action. Reassigning the same loader keeps pending loads active.
+- `loadChildren?: (node: LyraTreeSelectNode) => Promise<readonly LyraTreeSelectNode[]>` — async loader invoked when expanding a branch with `hasChildren: true`. Malformed entries are skipped. If none are valid, the branch finishes loading as an empty leaf. Distinct IDs may share a value. A load that would exceed 10,000 total nodes or depth 32 (roots at depth 0), or reuse an ID already in the tree, leaves existing options intact and shows the retry action. Reassigning the same loader keeps pending loads active. New `nodes` drop loaded children; their branches close and load again when opened.
 - `name`, `required`, `disabled`, `custom-error` / `customError`, `label`, `hint`, `error-text` / `errorText`, `accessibleLabel` (`aria-label`, default `null`), `label-display` / `labelDisplay` (`'visible' | 'hidden'`, default `'visible'`), `label-placement` / `labelPlacement` (`'top' | 'start'`, default `'top'`).
 
 ### Methods
@@ -19385,7 +19389,7 @@ Inputs use native first-strong text direction when populated and inherit host di
 ### Properties & attributes
 
 - `entries: readonly LyraKeyValueEntry[]` — Detached, frozen snapshot of all editable rows (including disabled, secret, readonly, and draft rows). Reassign a new array to replace rows. When an assignment is too large to keep whole, the control shows how many entries were kept and omitted and is invalid (`badInput`), so that an incomplete list is not submitted unnoticed. The first edit by the user accepts the entries that are shown and clears that error; the note stays until `entries` or `value` is assigned again or the form is reset.
-- `value: string` — Live serialized string of enabled non-empty-key entries synchronized synchronously with `ElementInternals` and `FormData`. Assigning a JSON object, JSON entry array, or `.env` string repopulates `entries`.
+- `value: string` — Live serialized string of enabled non-empty-key entries synchronized synchronously with `ElementInternals` and `FormData`. Assigning a JSON object, JSON entry array, or `.env` string repopulates `entries`. In `.env` text, also when pasted, a quoted value may span lines when nothing but a comment follows its closing quote. When entries are cut at the limit, or an object member is not a string, number or boolean, the `limit` note tells how many are missing and the control stays invalid until the first edit or a new assignment.
 - `defaultValue: string` (attribute `value`, reflected) — Reset default for `form.reset()`.
 - `valueFormat: 'json' | 'env' = 'json'` (attribute `value-format`, reflected) — Serialization format for `value`. Invalid values normalize to `'json'`.
 - `allowDuplicates: boolean = false` (attribute `allow-duplicates`, reflected) — When `false`, duplicate non-empty keys among enabled rows render a localized inline `row-error` and raise `badInput` validity.
@@ -20946,9 +20950,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   - **Focus (`'always'`).** Editors have no explicit `tabindex`: like row-expand toggles, they are
     ordinary Tab stops outside header/row/cell roving focus. Tab walks down the column; arrows
     navigate from the row stop but move the caret inside fields. Non-editable columns are unchanged.
-  - **Value binding.** Persistent text/number editors bind the `value` content attribute, not
+  - **Value binding.** Text/number editors of both modes bind the `value` content attribute, not
     `.value`, preserving native dirty-value semantics: new `rows` values update untouched editors
-    but cannot replace a typed draft. Persistent selects have no equivalent protection;
+    but cannot replace a typed draft. A double-click editor closes when its row is removed. Selects have no equivalent protection;
     refreshed rows re-apply their selection even over an uncommitted choice. `lr-cell-edit` is
     the only mutation channel; the table never mutates `row`.
   - **Keys (`'always'`).** Enter emits `lr-cell-edit` and keeps field focus. `change` commits in
@@ -30373,7 +30377,8 @@ unchanged. It is not emitted when a consumer assigns `position` or `positionInPi
 position after each keyboard step or on pointer release after a changed drag. `lr-reset` carries
 `{ position, positionInPixels }` after an accepted divider reset. Pointer cancellation
 and rejected steps do not settle, and neither does a step whose `lr-resize` or `lr-reposition`
-listener moves the divider elsewhere: that position is not stored under `storage-key`. `lr-split-panel-stack-change` (`detail: { stacked }`) fires when
+listener moves the divider elsewhere, or a drag in which the application moves the divider while it refuses a
+step: that position is not stored under `storage-key`. `lr-split-panel-stack-change` (`detail: { stacked }`) fires when
 `stackBreakpoint` stacks or unstacks the panes after the first render. All events bubble and are composed; filter nested resize events
 with `event.target === event.currentTarget`. Direct property assignments stay silent.
 
@@ -32842,7 +32847,9 @@ math, and any row element can be recycled or removed on the next update.
 
 **Events:** `lr-load-more` (no detail — fired once per approach to the bottom of the list while
 `has-more` is true and `loading` is false; does not refire on every scroll tick while still near the
-bottom. Moving away from the bottom or appending a page re-arms the event. A short page that leaves
+bottom. Moving away from the bottom, appending a page or replacing keyed rows with others
+re-arms the event; new content under the same keys does not. An indexed source is compared by its length and
+last key only, so change one of them when its rows are replaced. A short page that leaves
 the end in view can therefore trigger the next request), `lr-visible-range-change` (`detail: LyraVirtualListRange`, the
 current visible, non-overscanned item index range — fired only when it actually changes; it was
 spelled `lr-visible-range-changed` before 10.0.0, the only past-tense `-changed` spelling among 58
@@ -38241,8 +38248,8 @@ Four surfaces deliberately keep their own lifecycle instead of the four-event sh
 `lr-command-palette` opens through `show()`/`hide()` or `open` and emits `lr-show`,
 `lr-close-request`, a non-cancelable `lr-hide`, `lr-close`, and `lr-after-show` /
 `lr-after-hide` once rendered (the veto is `lr-close-request`); `lr-tour` follows
-`start()`/`end()` with a cancelable `lr-show`, `lr-tour-start`, a cancelable `lr-close-request` and
-`lr-tour-end`, and an `open` write routes through them; `lr-mention-popover` reports dismissal as `lr-mention-close` and a
+`start()`/`end()` with a cancelable `lr-show`, `lr-tour-start`, a cancelable
+`lr-tour-step-change-request` before each change of step, a cancelable `lr-close-request` and `lr-tour-end`, and an `open` write routes through them; `lr-mention-popover` reports dismissal as `lr-mention-close` and a
 commit as `lr-mention-select`; `lr-toast-item` shows itself once connected (usually created by
 `toast()` or an `<lr-toast>` region's `create()`), so it has no `show()` or `open`, and emits
 `lr-show`, `lr-after-show`, `lr-hide`, `lr-close-request`, `lr-close` and `lr-after-hide` itself.
@@ -38290,7 +38297,8 @@ trigger scrolls out of its scroller is hidden until the trigger returns. An over
 trapped keeps the z-index layering above. Overlays opened inside `lr-pan-zoom` content align with their trigger and render
 at UI scale with either strategy. The full-viewport modal surfaces that are not anchored overlays
 (`lr-command-palette`, `lr-lightbox`, the tool approval/result/select dialogs, a fullscreen
-`lr-widget`, the `lr-responsive-panel` overlay and `lr-tour`'s spotlight) are promoted too; a tour step with `interactiveTarget` only when it is trapped.
+`lr-widget`, the `lr-responsive-panel` overlay and `lr-tour`'s spotlight) are promoted too; a tour step with
+`interactiveTarget` only when it is trapped, its target is itself in the top layer, or the tour has `top-layer`.
 
 An ancestor that is only a **stacking context** does not trap an overlay, so it is not promoted: a
 popover inside a `position: fixed` (or `sticky`) header with `z-index: 1000` still paints beneath a
@@ -42188,8 +42196,8 @@ uses `em` units.
 
 **CSS custom properties:** `--lr-help-icon-size` (default `var(--lr-size-1em)`),
 `--lr-help-max-inline-size` (default `var(--lr-size-20rem)`), and `--lr-help-trigger-size`
-(default: inherited `--lr-icon-button-size-scope` or `var(--lr-size-2-25rem)`, and at least 2.75rem on
-touch screens — sizes the trigger
+(default: inherited `--lr-icon-button-size-scope`, else `--lr-theme-icon-button-size`, else
+`var(--lr-size-2-25rem)`, and at least 2.75rem on touch screens — sizes the trigger
 hit box without clobbering an ancestor `--lr-icon-button-size-scope`); the trigger also reads every
 `--lr-icon-button-*` token.
 
@@ -46464,6 +46472,8 @@ rate instead of keeping the rejected value.
   `lr-play` the same way, followed by the reset step when the item changed and
   `lr-sequence-seek { timeMs: 0 }`, unless a listener moved the position first. A reentrant pause, seek, restart, disconnect, binding attachment, or manual step retires
   the stale reset event. The next timer tick advances from the current index.
+  Starting from the `beforeFirst` overview at index zero also emits `lr-sequence-step
+  { currentIndex: 0 }` after `lr-play`.
 - `pause()` stops playback and is idempotent; `toggle()` pauses or starts with the same replay rules.
 - `next()` and `previous()` preserve playing/paused state, moving one item or doing nothing at the
   respective endpoint. They do not pause active playback.
@@ -52342,7 +52352,9 @@ even when they were assigned in the same task; `resetZoom()` keeps the pan posit
 Promise<boolean>` resolves a canonical finite, positive, in-bounds `region` anchor (or unique
 highlight id) after the image loads, scrolls its rendered target into the pan/zoom viewport, and
 reports true only when the target visibly intersects that viewport. Malformed/out-of-range regions
-report false. Replacing `src` retires a navigation still retrying against the previous image (it
+report false. In a multi-page TIFF, a region with a `page` (counted from 1) first opens that page, and a
+page that does not exist reports false; a highlight with a `page` shows only on that page, one without on every
+page. Any other image ignores `page`. Replacing `src` retires a navigation still retrying against the previous image (it
 resolves false without `lr-anchor-result`); a request made after the new `src` was assigned, or a
 declarative `anchor` assigned in the same update, targets the new image. Embedded zoom controls
 receive this element's `.strings` overrides. An unfinished annotation draft is discarded when the
@@ -52352,7 +52364,7 @@ panorama renderer takes over the image.
 zoom }`), `lr-rotation-change` (`detail: { rotation }`) and `lr-fit-change` (`detail: { fit }`),
 which also fire for programmatic changes, `lr-annotatable-change` (`detail: { annotatable }`, the
 annotate toggle only), `lr-highlight-activate` (`detail: { highlightId }`), `lr-annotation-create` (`detail: { anchor }`, kind
-`'region'`), `lr-anchor-result` (`detail: { found }`), and `lr-render-error` (`detail: { error
+`'region'`, with `page` in a multi-page TIFF), `lr-anchor-result` (`detail: { found }`), and `lr-render-error` (`detail: { error
 }`).
 With the optional panorama, `lr-panorama-camera-change` (`detail: { camera }`, after a user gesture or
 keyboard change), `lr-panorama-hotspot-select` (`detail: { hotspot, id, index }`) and
@@ -52859,7 +52871,7 @@ its token-driven hover and press feedback.
 `autoplay-muted`; skipped while the user prefers reduced motion), `autoplayOnVisible: boolean = false` (attribute `autoplay-on-visible`),
 `controls: 'none' | 'standard' | 'full' = 'standard'`, `currentTime: number = 0` (attribute
 `currentTime`; HTML exposes it as lowercase `currenttime`, with legacy `current-time` also
-accepted), `duration: number = 0` (live/read-only in normal use), `iconLibrary: string =
+accepted; set together with a new `src`, it is the start position of that source), `duration: number = 0` (live/read-only in normal use), `iconLibrary: string =
 'system'` (attribute `icon-library`), `loop: boolean = false`, `muted: boolean = false`,
 `readonly playing: boolean` (live state reflected as the `playing` attribute; drive it with `play()`
 and `pause()`, since assigning it throws in strict-mode code), `poster: string = ''`, `preload: 'auto'
@@ -59671,8 +59683,8 @@ passive and cannot be activated.
 
 The three shared text-viewer events bubble and compose and are non-cancelable.
 
-**CSS parts:** `base`, `headers`, `from-label`, `from`, `to-label`, `to` (ends with a localized `+N`
-when recipients exceed the 10,000-position ceiling), `subject-label`, `subject`,
+**CSS parts:** `base`, `headers`, `from-label`, `from`, `to-label`, `to` (the To and Cc addresses;
+ends with a localized `+N` when recipients exceed the 10,000-position ceiling), `subject-label`, `subject`,
 `date-label`, `date`, `body`, `body-html`, `body-text`, `attachments`, `attachments-label`,
 `attachment-list`, `attachment-item`, `attachment-button` (an attachment's open button, inside its
 `attachment-item`), `attachment-name` (an attachment's filename, inside `attachment-button`),
@@ -61149,8 +61161,11 @@ peer, falling back to a built-in `.xlsx`/`.xlsm` reader on the optional `fflate`
 when SheetJS cannot load, or reads a host-owned `dataSource`. Multiple worksheets render through a
 `<lr-tab-group>` switcher, and body rows use `<lr-virtual-list>`.
 
-Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
-its header row included, resolving the target sheet from the anchor's own `sheet` field (falling
+Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's cells, 1-based, with
+its header row included. In a loaded file, references count as in the workbook: `B6` is the cell the
+workbook calls B6, also when the table starts at A2 or C5. A range that does not reach the used
+range of the sheet is not found and marks nothing. In `workbook` and `dataSource` input, `A1` is the first cell of the
+supplied rows. The target sheet comes from the anchor's own `sheet` field (falling
 back to a `Sheet!`-prefixed `range`, then the active sheet); `scrollToAnchor()` switches
 `<lr-tab-group>`'s active tab first when needed, then scrolls the addressed row/column into view.
 `highlights` paint as `part="cell-highlight"` cells, each with a focusable
@@ -63071,6 +63086,7 @@ These named interfaces and helper signatures are available to typed integrations
     text?: string;
     from?: PostalAddressApi;
     to?: PostalAddressApi[];
+    cc?: PostalAddressApi[];
     subject?: string;
     date?: string;
     attachments?: PostalAttachmentApi[];
@@ -63290,7 +63306,8 @@ promise, `open()`, `openUrl()`, `save()` and `exportBytes()`. `snapshot()` retur
 `null` while no workbook is open. `can()` returns `{ enabled, reason }`, and `close()` returns nothing.
 `open()` and `openUrl()` keep the current workbook with its unsaved changes until the new one has been
 read completely; a file that is refused or canceled changes nothing, and an edit in or after
-`lr-before-open` refuses the new file with `stale-revision`. `setCells()` changes all given cells or none; a
+`lr-before-open` refuses the new file with `stale-revision`. `save()` and `exportBytes()` leave
+out text in a field that still has focus, and edits made while a save runs are kept but not part of it. `setCells()` changes all given cells or none; a
 string is always text, so write a formula as `{ formula: 'SUM(A1:A3)' }` and a date as
 `{ date: '2026-01-31' }`. `lr-open-request`, `lr-before-open` and `lr-cell-edit-request` are
 cancelable. `createXlsxSession()` from `@aceshooting/lyra-docs/xlsx` has the same editing without a
@@ -63430,7 +63447,7 @@ entry points lazily when an operation is expanded (with cycle protection and bou
 a pointer to an array stays a literal reference. External references remain text. When
 `info.description` is present, it renders safely in `[part="overview"]` via lazily registered
 `<lr-markdown-core>` (sanitized Markdown with plain-text fallback). `.strings` forwards to composed
-`<lr-json-schema-viewer>`, `<lr-code-block-core>`, and `<lr-markdown-core>` children. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the text body accepts `maxBodyLength`. The viewer displays the HTTP status, up to 64 response headers and up to `maxResponseBytes` of response text, never as markup. Longer text is cut with a note. A binary, cut or attached answer can be downloaded while it is no larger than 25 MiB (or `maxResponseBytes`, when higher). A `text/event-stream` answer is shown as it arrives until the limit; **Cancel** stops it and keeps the text. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
+`<lr-json-schema-viewer>`, `<lr-code-block-core>`, and `<lr-markdown-core>` children. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the text body accepts `maxBodyLength`, as does each text or JSON field of a form body. An option that the document offers is sent in full. The viewer displays the HTTP status, up to 64 response headers and up to `maxResponseBytes` of response text, never as markup. Longer text is cut with a note. A binary, cut or attached answer can be downloaded while it is no larger than 25 MiB (or `maxResponseBytes`, when higher). A `text/event-stream` answer is shown as it arrives until the limit; **Cancel** stops it and keeps the text. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
 
 ```js
 viewer.operationFetcher = ({ method, path, signal }) => {
@@ -75632,7 +75649,8 @@ If submission disables the focused response button, focus moves to the visible s
 The message is skipped during ordinary Tab navigation. A response handler can move focus to
 another control and retain it.
 Changing `requestId` resets draft and status, preserving explicit same-update property assignments.
-Stale rendered request actions are ignored. This request interaction is not outer-form-associated;
+When `requestId`, `requester` or `message` changes, a press begun on the old question answers nothing,
+and focus on a response button or the submitted message moves to Decline. This request interaction is not outer-form-associated;
 the composed parameter form owns field validation. Collection values and emitted details are owned.
 
 **Heading and rebinding:** `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`); an empty `label` renders no heading. Re-binding the same `schema` or `value` object does not discard the typed draft; assign a new object to replace it.
@@ -75757,8 +75775,9 @@ Set `--lr-decision-legend-font-size` to size the panel legend. Positive and nega
 `lr-permission-grant` presents one host-defined permission request using its `requestId`, optional
 visible `label`, `description`, and caller-supplied `scope`. Its controlled `status` is `'pending'`,
 `'approved'` (alias `'granted'`), or `'denied'`; unknown values read as `'pending'`. Only a pending
-request displays actions; once settled, focus on a decision button moves to the `status` text. The
-buttons emit
+request displays actions; once settled, focus on a decision button moves to the `status` text. When
+`requestId`, `label`, `description` or `scope` changes, the request gets new buttons: a press begun on
+the old ones decides nothing, and focus on one of them moves to Deny. The buttons emit
 `lr-permission-decision` with `{ requestId, decision }`, where decision is `'allow-once'`,
 `'allow-session'`, or `'deny'`. A missing/blank identity and `disabled` state gate every action.
 The host must validate the displayed scope, authorize the operation, persist any decision, and

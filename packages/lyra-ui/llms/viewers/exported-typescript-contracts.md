@@ -352,6 +352,7 @@ These named interfaces and helper signatures are available to typed integrations
     text?: string;
     from?: PostalAddressApi;
     to?: PostalAddressApi[];
+    cc?: PostalAddressApi[];
     subject?: string;
     date?: string;
     attachments?: PostalAttachmentApi[];

@@ -3551,7 +3551,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "keyboard",
           "reducedMotion",
           "visual",
           "forcedColors",
@@ -3600,9 +3599,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/artifact-panel/artifact-panel-disabled.test.ts",
+              "test": "restores once while Enter is held",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -3708,7 +3712,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
         "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -4566,8 +4569,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/audio-waveform/audio-waveform-external-media.test.ts",
-              "test": "supports writable duration and current-time with blank-attribute safety, clamping, and empty-notice rules",
+              "file": "src/components/media/audio-waveform/audio-waveform-batched-writes.test.ts",
+              "test": "${start}() starts the clip set just before it, not the ${playing ? 'playing' : 'paused'} one it replaces",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -12249,6 +12252,7 @@
           "src/components/conversation/chat-viewport/chat-viewport-boundaries.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-follow-focus.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-input-boundaries.test.ts",
+          "src/components/conversation/chat-viewport/chat-viewport-late-list.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-layout-reads.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-layout-tokens.test.ts",
           "src/components/conversation/chat-viewport/chat-viewport-million-scale.test.ts",
@@ -12805,7 +12809,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/checkpoint/checkpoint.class.ts",
-              "line": 158,
+              "line": 166,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -16346,7 +16350,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "keyboard",
           "rtl",
           "visual",
           "forcedColors",
@@ -16377,9 +16380,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/compare-panel/compare-panel-immediate-disabled.test.ts",
+              "test": "votes once while Enter is held",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -16485,7 +16493,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-local rendered RTL assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -25972,7 +25979,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/email-viewer/email-loader.ts",
-              "line": 40,
+              "line": 41,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32381,7 +32388,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/graph/graph-2d-actions.ts",
-              "line": 116,
+              "line": 123,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37507,7 +37514,7 @@
           "evidence": [
             {
               "file": "src/components/data/kanban/kanban.class.ts",
-              "line": 567,
+              "line": 579,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40727,7 +40734,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1232,
+              "line": 1231,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44829,7 +44836,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 974,
+              "line": 966,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50579,7 +50586,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer-annotations.test.ts",
-              "line": 236,
+              "line": 237,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -50681,7 +50688,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-annotations-controller.ts",
-              "line": 410,
+              "line": 416,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51366,8 +51373,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/phone-input/phone-input-remediation.test.ts",
-              "test": "clears a finished composition at the next keystroke so an unchanged edit still reports lr-input",
+              "file": "src/components/forms/phone-input/phone-input-libphonenumber.test.ts",
+              "test": "keeps the order of the digits when a ${country} number is typed without its leading zero",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -54176,7 +54183,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 833,
+              "line": 834,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59503,7 +59510,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-results/retrieval-results.class.ts",
-              "line": 765,
+              "line": 767,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62643,7 +62650,7 @@
           "evidence": [
             {
               "file": "src/components/media/sequence-playback/sequence-playback.class.ts",
-              "line": 401,
+              "line": 402,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62879,7 +62886,7 @@
           "evidence": [
             {
               "file": "src/components/data/sequence-strip/sequence-strip.class.ts",
-              "line": 656,
+              "line": 682,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64283,7 +64290,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 684,
+              "line": 687,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65084,7 +65091,7 @@
           "evidence": [
             {
               "file": "src/components/layout/split-panel/split-panel.class.ts",
-              "line": 648,
+              "line": 649,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

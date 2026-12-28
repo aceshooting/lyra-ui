@@ -43,7 +43,8 @@ promise, `open()`, `openUrl()`, `save()` and `exportBytes()`. `snapshot()` retur
 `null` while no workbook is open. `can()` returns `{ enabled, reason }`, and `close()` returns nothing.
 `open()` and `openUrl()` keep the current workbook with its unsaved changes until the new one has been
 read completely; a file that is refused or canceled changes nothing, and an edit in or after
-`lr-before-open` refuses the new file with `stale-revision`. `setCells()` changes all given cells or none; a
+`lr-before-open` refuses the new file with `stale-revision`. `save()` and `exportBytes()` leave
+out text in a field that still has focus, and edits made while a save runs are kept but not part of it. `setCells()` changes all given cells or none; a
 string is always text, so write a formula as `{ formula: 'SUM(A1:A3)' }` and a date as
 `{ date: '2026-01-31' }`. `lr-open-request`, `lr-before-open` and `lr-cell-edit-request` are
 cancelable. `createXlsxSession()` from `@aceshooting/lyra-docs/xlsx` has the same editing without a

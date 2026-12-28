@@ -100,6 +100,7 @@ review removed names before running the migrated application.
 | `MODULE_NAMESPACE_REVIEW` | A namespace, dynamic import or CommonJS module access whose exported bindings need review. |
 | `RENAME_CONFLICT_REVIEW` | The element already binds the new name, or the same receiver already listens to it with the same handler. |
 | `UNUSED_ACKNOWLEDGEMENT` | An acknowledgement comment matches no report. |
+| `FILE_ENCODING_REVIEW` | The file is not UTF-8 and stays unchanged. Convert it to UTF-8, then run the tool again. |
 
 After reviewing a site, add a comment containing `lyra-migrate-reviewed: CODE:name` (for example
 `DETAIL_SHAPE_REVIEW:lr-close`) on the reported line, alone on the line above it, or directly before
@@ -837,6 +838,7 @@ review removed names before running the migrated application.
 | `MODULE_NAMESPACE_REVIEW` | A namespace, dynamic import or CommonJS module access whose exported bindings need review. |
 | `RENAME_CONFLICT_REVIEW` | The element already binds the new name, or the same receiver already listens to it with the same handler. |
 | `UNUSED_ACKNOWLEDGEMENT` | An acknowledgement comment matches no report. |
+| `FILE_ENCODING_REVIEW` | The file is not UTF-8 and stays unchanged. Convert it to UTF-8, then run the tool again. |
 
 After reviewing a site, add a comment containing `lyra-migrate-reviewed: CODE:name` (for example
 `DETAIL_SHAPE_REVIEW:lr-close`) on the reported line, alone on the line above it, or directly before
@@ -1559,6 +1561,7 @@ review removed names before running the migrated application.
 | `MODULE_NAMESPACE_REVIEW` | A namespace, dynamic import or CommonJS module access whose exported bindings need review. |
 | `RENAME_CONFLICT_REVIEW` | The element already binds the new name, or the same receiver already listens to it with the same handler. |
 | `UNUSED_ACKNOWLEDGEMENT` | An acknowledgement comment matches no report. |
+| `FILE_ENCODING_REVIEW` | The file is not UTF-8 and stays unchanged. Convert it to UTF-8, then run the tool again. |
 
 After reviewing a site, add a comment containing `lyra-migrate-reviewed: CODE:name` (for example
 `DETAIL_SHAPE_REVIEW:lr-close`) on the reported line, alone on the line above it, or directly before
@@ -1640,6 +1643,7 @@ an alias keeps working meanwhile, a removed event or export does not.
 | `MODULE_NAMESPACE_REVIEW` | A namespace, dynamic import or CommonJS module access whose exported bindings need review. |
 | `RENAME_CONFLICT_REVIEW` | The element already binds the new name, or the same receiver already listens to it with the same handler. |
 | `UNUSED_ACKNOWLEDGEMENT` | An acknowledgement comment matches no report. |
+| `FILE_ENCODING_REVIEW` | The file is not UTF-8 and stays unchanged. Convert it to UTF-8, then run the tool again. |
 
 After reviewing a site, add a comment containing `lyra-migrate-reviewed: CODE:name` (for example
 `DETAIL_SHAPE_REVIEW:lr-close`) on the reported line, alone on the line above it, or directly before
@@ -1738,6 +1742,7 @@ an alias keeps working meanwhile, a removed event or export does not.
 | `MODULE_NAMESPACE_REVIEW` | A namespace, dynamic import or CommonJS module access whose exported bindings need review. |
 | `RENAME_CONFLICT_REVIEW` | The element already binds the new name, or the same receiver already listens to it with the same handler. |
 | `UNUSED_ACKNOWLEDGEMENT` | An acknowledgement comment matches no report. |
+| `FILE_ENCODING_REVIEW` | The file is not UTF-8 and stays unchanged. Convert it to UTF-8, then run the tool again. |
 
 After reviewing a site, add a comment containing `lyra-migrate-reviewed: CODE:name` (for example
 `DETAIL_SHAPE_REVIEW:lr-close`) on the reported line, alone on the line above it, or directly before
@@ -1937,6 +1942,7 @@ an alias keeps working meanwhile, a removed event or export does not.
 | `MODULE_NAMESPACE_REVIEW` | A namespace, dynamic import or CommonJS module access whose exported bindings need review. |
 | `RENAME_CONFLICT_REVIEW` | The element already binds the new name, or the same receiver already listens to it with the same handler. |
 | `UNUSED_ACKNOWLEDGEMENT` | An acknowledgement comment matches no report. |
+| `FILE_ENCODING_REVIEW` | The file is not UTF-8 and stays unchanged. Convert it to UTF-8, then run the tool again. |
 
 After reviewing a site, add a comment containing `lyra-migrate-reviewed: CODE:name` (for example
 `DETAIL_SHAPE_REVIEW:lr-close`) on the reported line, alone on the line above it, or directly before
@@ -2002,6 +2008,7 @@ an alias keeps working meanwhile, a removed event or export does not.
 | `MODULE_NAMESPACE_REVIEW` | A namespace, dynamic import or CommonJS module access whose exported bindings need review. |
 | `RENAME_CONFLICT_REVIEW` | The element already binds the new name, or the same receiver already listens to it with the same handler. |
 | `UNUSED_ACKNOWLEDGEMENT` | An acknowledgement comment matches no report. |
+| `FILE_ENCODING_REVIEW` | The file is not UTF-8 and stays unchanged. Convert it to UTF-8, then run the tool again. |
 
 After reviewing a site, add a comment containing `lyra-migrate-reviewed: CODE:name` (for example
 `DETAIL_SHAPE_REVIEW:lr-close`) on the reported line, alone on the line above it, or directly before

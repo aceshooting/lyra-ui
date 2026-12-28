@@ -115,6 +115,8 @@ These related changes are easy to miss:
   Await `updateComplete` before you read `open`.
 - In `lr-confirm-bar` and `lr-tool-approval-dialog`, Approve is disabled until the arguments are visible. Let your tests
   wait for them. Arguments that cannot be shown as text can never be approved.
+- `lr-permission-grant`, `lr-agent-question` and `lr-change-review` render new buttons when the request, question or
+  change is replaced. Focus moves to Deny, Decline or the file header. Query the buttons again after such an update.
 - `lr-action-bar` fires `lr-show` before it opens and `lr-tour` now fires it too, and both can be canceled. Read
   `open` in `lr-after-show`, and check `event.target` in an `lr-show` listener for the whole page.
 - An `lr-chip-group` that manages the selection stops the `lr-change` of its chips. Listen for the event of the group.
@@ -537,6 +539,10 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`getOutline()` of `lr-pdf-viewer`** gives an empty list for an outline that cannot be read, where it rejected before.
   Show your fallback for an empty list too.
 - **`lr-spreadsheet-viewer`** shows its load error for `.xls` files that hold SYLK, DIF, RTF or dBASE data.
+- **Cell references in `lr-spreadsheet-viewer`** now count as in the workbook when a file is loaded from `src`: `B6` is the
+  workbook's B6. Before, they counted from the first used cell. If you moved stored `cell-range` anchors to match a sheet
+  that does not start at A1, store the workbook's own reference: for a table at C5, `A1` becomes `C5`. References into `workbook` and
+  `dataSource` input still count from their first row.
 - **Changing a limit** such as `max-rows` on the CSV, spreadsheet, dataset, contact and calendar viewers no longer
   downloads a file again that was read to its end. To reload it, assign a different `src`.
 - **`lr-animated-image`** loads again on every assignment of `src`, also of the same address. Assign it only when you want that.
@@ -555,6 +561,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   Sizes follow the same rule: `width` and `height` of `lr-graph` and `lr-knowledge-graph-explorer`, `height` and `max-height`
   of `lr-mcp-app`, `gap` and `row-height` of `lr-dashboard-grid`, `thumb-width` of `lr-page-rail` and the two breakpoints of
   `lr-multi-split`. A removed `gap` reads 8.
+- **AG-UI message snapshots**: `AgUiStreamAdapter` gives `developer` messages the role `system`, no longer `assistant`. Tool
+  messages are no longer in the list: read them from the `tool-call` part of the assistant message, in
+  `part.invocation.result` or `.error`. If you filter by role or removed these messages yourself, update that code.
 - **`click()` before the first render** is applied once the component has rendered; before, many components
   ignored it. Remove a second `click()` that you added to repeat the lost one, because both now count.
   A `click()` on a disabled `lr-tab` no longer sends a click event.

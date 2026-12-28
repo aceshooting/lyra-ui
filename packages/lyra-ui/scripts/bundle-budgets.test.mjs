@@ -487,7 +487,7 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
   // limits and visitor input of fields the server rendered (native-input-probe, server-control-gate);
   // masks of lr-input from the first key on (input-mask); descriptions that survive hydration
   // (host-description); and a visible notice when a later part fails to load (load-notice).
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 104.5625 * 1024);
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 104.8125 * 1024);
   assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40 * 1024);
   // Every element also carries: properties a page sets before the element is defined, focus inside a closed
   // shadow root (active-element), and working on when a later part fails to load (lyra-element-chunk-fallback).
@@ -504,9 +504,9 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
 
 // Marginal initial routes over the same five-component shell, measured with code splitting.
 for (const [component, measurement, reviewedCeiling] of [
-  ['combobox', 61_444, 61_504],
-  ['popover', 27_860, 27_904],
-  ['select', 50_679, 50_688],
+  ['combobox', 61_679, 61_696],
+  ['popover', 28_043, 28_096],
+  ['select', 50_876, 50_880],
 ]) {
   test(`${component} retains its reviewed initial-route ceiling`, () => {
     const entry = `dist/components/lr-${component}.js`;
@@ -521,7 +521,7 @@ for (const [component, measurement, reviewedCeiling] of [
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 55_762, 55_808],
-  ['dist/components/lr-select.js', 123_669, 123_712],
+  ['dist/components/lr-select.js', 124_098, 124_160],
   ['dist/components/lr-input.js', 79_978, 80_000],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
