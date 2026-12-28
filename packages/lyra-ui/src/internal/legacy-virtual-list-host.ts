@@ -64,7 +64,7 @@ export class LegacyVirtualListHost implements ReactiveController {
   #window?: PageWindow;
   /** One request for its module; a failed one is repeated after a reconnect or a new `with-windowing`. */
   #windowModule?: Promise<typeof import('./page-window.js')>;
-  /** Rises when a reconnect allows a failed load again, for a host that caches its rendered rows. */
+  /** Rises with each failed load, for a host that caches its rendered rows: it can show other content by then. */
   retries = 0;
   /** The load of the list element ended while the host was away. */
   #owesUpdate = false;
@@ -81,7 +81,6 @@ export class LegacyVirtualListHost implements ReactiveController {
     if (!this.#window) this.#windowModule = undefined;
     if (!this.#page && !this.#owesUpdate && !this.#failed) return;
     // A list element that failed to load is asked for once more.
-    if (this.#failed) this.retries++;
     this.#failed = undefined;
     this.#owesUpdate = false;
     this.host.requestUpdate();
@@ -135,6 +134,7 @@ export class LegacyVirtualListHost implements ReactiveController {
     }, () => {
       if (this.#load === load) this.#load = undefined;
       this.#failed = { content };
+      this.retries++;
       this.#refresh();
     });
     this.#load = load;

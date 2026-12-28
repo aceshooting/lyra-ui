@@ -161,8 +161,8 @@ Awesome documents, so migrated markup keeps working:
   `aria-disabled="true"` or inert action does nothing, and so does a click whose default was already
   prevented.
 - Dialogs register themselves, so a dialog defined under another tag name works the same. One
-  delegated document listener serves every dialog and drawer; it is installed when the first one
-  connects and removed when the last one disconnects.
+  delegated document listener per phase serves every dialog and drawer; both are installed when the
+  first one connects and removed when the last one disconnects.
 - `<lr-drawer>` uses `data-drawer` instead; `data-dialog` never addresses a drawer.
 
 The open sequence is `lr-show` → `lr-initial-focus` (when focus would move) → `lr-after-show`; the

@@ -8,7 +8,7 @@ import {
   type AgentStreamLimits,
 } from '../runtime.js';
 import { applyCheckedSharedStatePatch } from '../shared-state-patch.js';
-import type { ChatMessage, ChatMessageRole, MessagePart, ToolInvocation } from '../types.js';
+import type { ChatMessage, ChatMessageRole, MessagePart, ToolCallMessagePart, ToolInvocation } from '../types.js';
 import { positiveInteger } from '../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../internal/object-guards.js';
 import {
@@ -84,6 +84,11 @@ interface ActivityBuffer {
   activityType: string;
   content: Record<string, unknown>;
   bytes: number;
+}
+
+interface SnapshotCall {
+  messageId: string;
+  part: ToolCallMessagePart;
 }
 
 type MessageKind = 'text' | 'reasoning' | 'activity' | 'custom';
@@ -270,6 +275,8 @@ export class AgUiStreamAdapter {
   ]);
 
   private readonly tools = new Map<string, ToolBuffer>();
+  /** The calls of the last message snapshot, whose results can still arrive as events. */
+  private readonly snapshotCalls = new Map<string, SnapshotCall>();
   private readonly messages = new Map<string, MessageKind>();
   private readonly activities = new Map<string, ActivityBuffer>();
   private activityBytes = 0;
@@ -297,6 +304,7 @@ export class AgUiStreamAdapter {
 
   private clearBuffers(): void {
     this.tools.clear();
+    this.snapshotCalls.clear();
     this.messages.clear();
     this.activities.clear();
     this.activityBytes = 0;
@@ -371,11 +379,11 @@ export class AgUiStreamAdapter {
   }
 
   private toolInvocation(toolCallId: string, status: ToolInvocation['status']): ToolInvocation {
-    const buffer = this.tools.get(toolCallId);
+    const known = this.tools.get(toolCallId) ?? this.snapshotCalls.get(toolCallId)?.part.invocation;
     return {
       id: toolCallId,
-      name: buffer?.name ?? 'tool',
-      args: buffer ? cloneOwnedValue(buffer.args) : {},
+      name: known?.name ?? 'tool',
+      args: known ? cloneOwnedValue(known.args) : {},
       status,
     };
   }
@@ -498,7 +506,8 @@ export class AgUiStreamAdapter {
           if (this.tools.size >= this.limits.maxBufferedTools) {
             return this.failure('Buffered tool count exceeds the configured adapter limit.', 'stream_limit_exceeded');
           }
-          buffer = { name: 'tool', argsText: '', argsBytes: 0, args: {} };
+          const { name, args } = this.toolInvocation(source['toolCallId'], 'running');
+          buffer = { name, argsText: '', argsBytes: 0, args };
         }
         const deltaBytes = utf8ByteLength(source['delta']);
         if (deltaBytes > this.limits.maxToolArgumentBytes - buffer.argsBytes) {
@@ -531,7 +540,17 @@ export class AgUiStreamAdapter {
           ...toolResult(source),
         };
         this.tools.delete(source['toolCallId']);
-        return [this.emit({ type: 'tool-upsert', invocation }, eventId)];
+        const output = [this.emit({ type: 'tool-upsert', invocation }, eventId)];
+        const shown = this.snapshotCalls.get(source['toolCallId']);
+        if (shown) {
+          output.push(this.emit({
+            type: 'message-part-upsert',
+            messageId: shown.messageId,
+            role: 'assistant',
+            part: { ...shown.part, invocation: cloneOwnedValue(invocation) },
+          }, eventId, 'message'));
+        }
+        return output;
       }
       case 'STATE_SNAPSHOT':
         return Object.hasOwn(source, 'snapshot')
@@ -629,6 +648,15 @@ export class AgUiStreamAdapter {
         }
         this.messages.clear();
         this.activities.clear();
+        this.snapshotCalls.clear();
+        for (const { id: messageId, parts } of messages) {
+          for (const part of parts ?? []) {
+            if (part.type !== 'tool-call') continue;
+            // The snapshot replaces what the live events of this call have said so far.
+            this.tools.delete(part.invocation.id);
+            this.snapshotCalls.set(part.invocation.id, { messageId, part: cloneOwnedValue(part) });
+          }
+        }
         for (const [id, kind] of kinds) this.messages.set(id, kind);
         for (const [id, activity] of activities) this.activities.set(id, activity);
         this.activityBytes = bytes;

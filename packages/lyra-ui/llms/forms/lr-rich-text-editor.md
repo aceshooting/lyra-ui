@@ -84,7 +84,7 @@ when it failed closed or the editor was disconnected first (reconnecting starts 
 **Events:** `input` and `change` (native-style; `change` on blur after an edit) with the
 `lr-input`/`lr-change` aliases (`detail: { value }`), `lr-invalid`, `lr-selection-change`
 (`detail: { text, empty, active }`), `lr-paste` (`detail: { text, html, files }`; cancel it to insert
-the content yourself with `insertContent()`, which makes a paragraph of each line of plain text that is not empty), `lr-content-filtered` (`detail: { source, removed }`,
+the content yourself with `insertContent()`, which splits plain text into paragraphs at its line breaks; several line breaks in a row count as one, and the first line keeps the kind of block it is inserted into, such as a heading; code keeps every line break), `lr-content-filtered` (`detail: { source, removed }`,
 `source` is `'paste'`, `'drop'`, `'value'` or `'insert'`; for a paste, drop or insertion it fires before
 that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `focus` and `blur`.

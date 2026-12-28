@@ -189,6 +189,22 @@ describe('lazy glass scroll measurements', () => {
     await waitUntil(() => widths().every((width) => parseFloat(width) > 0), 'both rails are measured');
   });
 
+  it('measures a solid surface once the wrapper of its slot turns to glass', async () => {
+    const page = await fixture<HTMLElement>(html`<div><lr-app-rail></lr-app-rail></div>`);
+    const root = page.attachShadow({ mode: 'open' });
+    root.innerHTML = '<div><slot></slot></div>';
+    const wrapper = root.querySelector<HTMLElement>('div')!;
+    applyLyraStyleScope(wrapper, { surface: 'solid' });
+    const rail = page.querySelector('lr-app-rail')!;
+    await rail.updateComplete;
+    for (let i = 0; i < 3; i++) await nextFrame();
+    const width = (): string =>
+      rail.shadowRoot!.querySelector<HTMLElement>('.glass-scroll-layer')!.style.getPropertyValue('--_lr-glass-viewport-width');
+    expect(width()).to.equal('');
+    applyLyraStyleScope(wrapper, { surface: 'glass' });
+    await waitUntil(() => parseFloat(width()) > 0, 'the rail is measured');
+  });
+
   it('coalesces repeated hostUpdated() measurements into one layout pass', async () => {
     const host = await fixture<LazyGlassFixture>(html`<test-lazy-glass-layer visible></test-lazy-glass-layer>`);
     for (let i = 0; i < 2; i++) await nextFrame();

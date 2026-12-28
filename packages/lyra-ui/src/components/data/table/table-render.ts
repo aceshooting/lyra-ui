@@ -240,7 +240,7 @@ function renderTableBodyRows<T>(host: TableRenderHost<T>, state: TableRenderStat
                       onClick: state.onExpandToggleClick,
                     })
                   : nothing}</td>`
-            : nothing}${columnMeta.map((meta, columnIndex) => {
+            : nothing}${repeat(columnMeta, (meta) => meta.col.key, (meta, columnIndex) => {
             const { col, alwaysOn, doubleClickEditable } = meta;
             const heatShare = hasHeat ? state.view.heatShare(col, row, derived.heatDomain) : null;
             const cellStyle = meta.hasCellStyle ? sanitizeCellStyle(readCellStyle(col, row)) : undefined;

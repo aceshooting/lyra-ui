@@ -1,9 +1,10 @@
 import { expect, html, waitUntil } from '@open-wc/testing';
 import { TASKS, mountGantt, root } from '../../../../test/gantt-fixtures.js';
 import type { LyraGantt } from './gantt.class.js';
+import { zoneOffsetReader } from '../../../internal/calendar-event-time.js';
 import { MAX_WALL_MS, type GanttEdge, type GanttModel, type GanttNode } from './gantt-model.js';
 import { formatGanttDependencyText } from './gantt-render.js';
-import { ganttTimeline, rangeText, visibleSpan, wallText } from './gantt-timeline.js';
+import { ganttTimeline, rangeText, todayDelay, visibleSpan, wallText } from './gantt-timeline.js';
 
 const DAY = 86_400_000;
 const empty: GanttModel = { nodes: new Map(), roots: [], reRooted: 0 };
@@ -177,6 +178,18 @@ describe('<lr-gantt> today line in a chart that stays open', () => {
       if (scale === 'day') expect(at(el)).to.equal(1);
     });
   }
+
+  it('waits real time for a range that starts after the clocks change, and shows the line until its time is past the end', () => {
+    const range = (scale: 'hour' | 'day', from: string, to: string) =>
+      ({ origin: Date.parse(from), end: Date.parse(to), units: 1, scale, firstDay: 0 });
+    Date.now = () => Date.parse('2026-03-08T06:59:30Z');
+    expect(todayDelay(range('hour', '2026-03-08T03:00Z', '2026-03-08T11:00Z'), zoneOffsetReader('America/New_York'))).to.equal(30_050);
+    const day = range('day', '2026-03-10T00:00Z', '2026-03-10T12:07Z');
+    Date.now = () => Date.parse('2026-03-10T12:08:00Z');
+    expect(todayDelay(day, () => 0), 'the line shows 12:00').to.equal(7 * 60_000 + 50);
+    Date.now = () => Date.parse('2026-03-10T12:15:00Z');
+    expect(todayDelay(day, () => 0)).to.equal(undefined);
+  });
 
   it('reads the clock again for the Today button and after a reconnect', async () => {
     startAt('2026-03-03T12:00:00Z');

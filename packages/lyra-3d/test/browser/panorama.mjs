@@ -11,7 +11,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const skip = (reason) => ({ passed: false, skipped: reason });
 async function until(predicate, message, timeout = 10000) {
   const deadline = performance.now() + timeout;
-  while (!predicate()) { if (performance.now() >= deadline) throw new Error(typeof message === 'function' ? message() : message); await wait(20); }
+  while (!predicate()) { if (performance.now() >= deadline) throw Object.assign(new Error(typeof message === 'function' ? message() : message), { timedOut: true }); await wait(20); }
 }
 function nativeVideoState(video) {
   const rect = video.getBoundingClientRect(); const style = getComputedStyle(video);
@@ -450,7 +450,7 @@ export const panoramaCases = {
         catch (error) {
           // WebKit on Linux sometimes delivers only the first frame of a captured canvas: then no size change arrives to follow.
           const playing = !video.paused && !video.ended && !video.error && video.readyState >= 2 && stream.getVideoTracks()[0]?.readyState === 'live';
-          if (!/AppleWebKit(?!.*Chrom)/u.test(navigator.userAgent) || !playing || width !== 512 || video.videoWidth !== 256 || video.videoHeight !== 128) throw error;
+          if (!error.timedOut || !/AppleWebKit(?!.*Chrom)/u.test(navigator.userAgent) || !playing || width !== 512 || video.videoWidth !== 256 || video.videoHeight !== 128) throw error;
           return { passed: record.calls.lost.length === 0 && shows([0, 0, 255]), sizeChange: 'unqualified', lost: [...record.calls.lost] };
         }
         await until(() => shows(expected), state(`Size ${width} was not drawn`));

@@ -54,22 +54,31 @@ struct Place {
     longitude: f64,
 }
 
-/// Common and former country names the geocoder does not use, with the country code. The Node server
-/// has the same two tables.
+/// Common, former and easily confused country names, with the country code in upper case, which
+/// matches nothing but a country: "SD" is Sudan here, and "sd" from a question also South Dakota. The
+/// Node server has the same two tables.
 const COUNTRY_NAMES: &[(&str, &str)] = &[
-    ("uk", "gb"),
-    ("great britain", "gb"),
-    ("usa", "us"),
-    ("united states of america", "us"),
-    ("uae", "ae"),
-    ("holland", "nl"),
-    ("turkey", "tr"),
-    ("czech republic", "cz"),
-    ("burma", "mm"),
-    ("swaziland", "sz"),
-    ("cape verde", "cv"),
-    ("cote d'ivoire", "ci"),
-    ("côte d'ivoire", "ci"),
+    ("uk", "GB"),
+    ("great britain", "GB"),
+    ("usa", "US"),
+    ("united states of america", "US"),
+    ("uae", "AE"),
+    ("holland", "NL"),
+    ("turkey", "TR"),
+    ("czech republic", "CZ"),
+    ("burma", "MM"),
+    ("swaziland", "SZ"),
+    ("cape verde", "CV"),
+    ("cote d'ivoire", "CI"),
+    ("côte d'ivoire", "CI"),
+    ("republic of the congo", "CG"),
+    ("republic of congo", "CG"),
+    ("democratic republic of the congo", "CD"),
+    ("republic of korea", "KR"),
+    ("republic of ireland", "IE"),
+    ("republic of the sudan", "SD"),
+    ("republic of sudan", "SD"),
+    ("republic of georgia", "GE"),
 ];
 const US_STATES: &str = "al alabama,ak alaska,az arizona,ar arkansas,ca california,co colorado,\
     ct connecticut,de delaware,dc district of columbia,fl florida,ga georgia,hi hawaii,id idaho,\
@@ -80,15 +89,30 @@ const US_STATES: &str = "al alabama,ak alaska,az arizona,ar arkansas,ca californ
     sc south carolina,sd south dakota,tn tennessee,tx texas,ut utah,vt vermont,va virginia,\
     wa washington,wv west virginia,wi wisconsin,wy wyoming";
 
-/// A region name in lower case, without dots and a leading "the" or "republic of".
-fn plain_region(name: &str) -> String {
+/// A region name in lower case, without dots and a leading "the".
+fn region_name(name: &str) -> String {
     let name = name.to_lowercase().replace('.', "");
-    ["the ", "republic of ", "the "]
-        .iter()
-        .fold(name.as_str(), |rest, lead| {
-            rest.strip_prefix(lead).unwrap_or(rest)
+    name.strip_prefix("the ").unwrap_or(&name).to_owned()
+}
+
+/// The same without a leading "republic of" too.
+fn plain_region(name: &str) -> String {
+    let name = region_name(name);
+    name.strip_prefix("republic of ")
+        .map_or(name.as_str(), |rest| {
+            rest.strip_prefix("the ").unwrap_or(rest)
         })
         .to_owned()
+}
+
+/// The country code of a listed name, or the plain name. The full name goes first: the Republic of
+/// the Congo is not the other Congo.
+fn qualifier_of(part: &str) -> String {
+    let plain = plain_region(part);
+    [region_name(part).as_str(), &plain]
+        .iter()
+        .find_map(|name| COUNTRY_NAMES.iter().find(|(listed, _)| listed == name))
+        .map_or_else(|| plain.clone(), |(_, code)| (*code).to_owned())
 }
 
 /// Whether `field` has `words` as whole words. "New Mexico" is not in Mexico, nor "West Virginia"
@@ -108,7 +132,7 @@ fn has_words(field: &str, words: &str) -> bool {
 fn lies_in(place: &Map<String, Json>, qualifier: &str, step: u8) -> bool {
     let field = |key: &str| plain_region(place.get(key).and_then(Json::as_str).unwrap_or(""));
     let (country, code, region) = (field("country"), field("country_code"), field("admin1"));
-    if [country.as_str(), &code, &region].contains(&qualifier) {
+    if [country.as_str(), &code, &region, &code.to_uppercase()].contains(&qualifier) {
         return true;
     }
     if step > 0
@@ -143,13 +167,7 @@ async fn geocode(query: &str, net: &Net) -> Result<Place, OpenDataError> {
     let qualifiers: Vec<String> = parts
         .iter()
         .skip(1)
-        .map(|part| {
-            let part = plain_region(part);
-            COUNTRY_NAMES
-                .iter()
-                .find(|(name, _)| *name == part)
-                .map_or(part, |(_, code)| (*code).to_owned())
-        })
+        .map(|part| qualifier_of(part))
         .collect();
     let url = format!(
         "https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name={}",

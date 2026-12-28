@@ -494,3 +494,31 @@ it('tolerates releasePointerCapture rejecting an already-released capture', asyn
     await resetMouse();
   }
 });
+
+it('does not save a drag under the storage key of the view that replaced the dragged one', async () => {
+  const stored = (name: string): string => `lr-split-panel:${name}:position`;
+  const saved = JSON.stringify({ version: 1, primary: null, value: 30 });
+  localStorage.setItem(stored('drag-view-b'), saved);
+  try {
+    for (const moveAgain of [false, true]) {
+      const element = await fixture<LyraSplitPanel>(html`
+        <lr-split-panel storage-key="drag-view-a" style="inline-size:400px;block-size:100px"></lr-split-panel>
+      `);
+      const handle = divider(element);
+      handle.setPointerCapture = () => {};
+      const rect = handle.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      pointer(handle, 'pointerdown', 48, x);
+      pointer(window, 'pointermove', 48, x + 40);
+      element.storageKey = 'drag-view-b';
+      await element.updateComplete;
+      if (moveAgain) pointer(window, 'pointermove', 48, x + 60);
+      pointer(window, 'pointerup', 48, x + 60);
+      expect(localStorage.getItem(stored('drag-view-b'))).to.equal(saved);
+      expect(localStorage.getItem(stored('drag-view-a'))).to.equal(null);
+      expect(handle.hasAttribute('data-dragging')).to.equal(false);
+    }
+  } finally {
+    for (const name of ['drag-view-a', 'drag-view-b']) localStorage.removeItem(stored(name));
+  }
+});

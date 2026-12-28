@@ -1,4 +1,4 @@
-import { expect, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { headerFixture, hitBelongsTo, pointOverSibling } from '../../../../test/top-layer-header.js';
 import '../../lr-tour.js';
 import type { LyraTour, LyraTourStep } from '../../lr-tour.js';
@@ -30,6 +30,25 @@ async function mount(topLayer: boolean) {
 }
 
 describe('top-layer on lr-tour', () => {
+  for (const inside of [true, false]) {
+    it(`${inside ? 'promotes an interactive step for a target inside' : 'does not promote an interactive step for'} an open popover`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <div id="tour-popover" popover="manual"><button>Settings</button></div>
+        <lr-tour style=${NO_MOTION}></lr-tour>
+      </div>`);
+      const target = wrapper.querySelector<HTMLElement>('#tour-popover')!;
+      target.showPopover();
+      const tour = wrapper.querySelector('lr-tour') as LyraTour;
+      tour.steps = [{ stepId: 'settings', target: inside ? target.querySelector('button')! : target, heading: 'Settings', interactiveTarget: true }];
+      tour.start();
+      await tour.updateComplete;
+      const popover = tour.shadowRoot!.querySelector<HTMLElement>('[part="popover"]')!;
+      await waitUntil(() => popover.style.left !== '', 'the step popover is placed');
+      expect(tour.matches(':popover-open')).to.equal(inside);
+      tour.end();
+    });
+  }
+
   it('defaults off: an interactive step stays beneath a higher sibling', async () => {
     const { tour, sibling, popover } = await mount(false);
     expect(tour.topLayer).to.equal(false);

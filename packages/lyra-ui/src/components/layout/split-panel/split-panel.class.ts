@@ -109,6 +109,7 @@ interface DragState {
   size: number;
   /** Visual pixels per layout pixel along the drag axis when the gesture started. */
   scale: number;
+  storageKey: string | undefined;
   /** The position of the last accepted move, while it is the one to settle. */
   accepted?: LyraSplitPanelRepositionDetail | undefined;
 }
@@ -1165,6 +1166,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       primary: this.primary,
       size: this.availableSize,
       scale: this.axisScale,
+      storageKey: this.storageFullKey,
     };
     this.dividerElement?.setAttribute('data-dragging', '');
   }
@@ -1177,6 +1179,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       isRtl(this) !== drag.rtl ||
       this.effectiveOrientation !== drag.orientation ||
       this.primary !== drag.primary ||
+      this.storageFullKey !== drag.storageKey ||
       !nearlyEqual(this.availableSize, drag.size)
     ) {
       this.stopDragging();
@@ -1202,6 +1205,8 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       // The application can also move the divider while it refuses a step.
       nearlyEqual(this.position, drag.accepted.position) &&
       nearlyEqual(this.positionInPixels, drag.accepted.positionInPixels) &&
+      // Another key is another view, whose own position the drag must not replace.
+      this.storageFullKey === drag.storageKey &&
       this.effectiveOrientation === drag.orientation && this.primary === drag.primary &&
       isRtl(this) === drag.rtl &&
       nearlyEqual(this.availableSize, drag.size) &&

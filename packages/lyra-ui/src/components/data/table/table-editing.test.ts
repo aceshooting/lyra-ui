@@ -1519,3 +1519,36 @@ it('keeps the text typed in a double-click editor when the table renders again',
   editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   expect((await committed).detail.value).to.equal('New name');
 });
+
+for (const key of ['name', 'city'] as const) {
+  it(`keeps a typed draft, its focus and its commit in the ${key} column when the columns swap`, async () => {
+    const swapped: TableColumn<Row>[] = [
+      { key: 'name', label: 'Name', cell: (row) => row.name, editTrigger: 'double-click' },
+      { key: 'city', label: 'City', cell: () => 'Rome', editTrigger: 'always', editValue: () => 'Rome' },
+    ];
+    const el = await fixture<LyraTable<Row>>(html`<lr-table .columns=${swapped} .rows=${rows} .rowKey=${(r: Row) => r.id}></lr-table>`);
+    const edits: string[][] = [];
+    el.addEventListener('lr-cell-edit', (event) => {
+      const { columnKey, value } = (event as CustomEvent<{ columnKey: string; value: string }>).detail;
+      edits.push([columnKey, value]);
+    });
+    const editor = () => el.shadowRoot!.querySelector<HTMLInputElement>(`[part="row"] [data-col-key="${key}"] [part="cell-editor"]`);
+    const focused = (): boolean => el.shadowRoot!.activeElement === editor();
+    if (key === 'name') {
+      el.shadowRoot!.querySelector('[part="row"] [part="cell"]')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+      await el.updateComplete;
+      await waitUntil(focused, 'the editor has focus');
+    } else await focusByKeyboard(editor()!);
+    editor()!.select();
+    await sendKeys({ type: 'New text' });
+    el.columns = [...swapped].reverse();
+    await el.updateComplete;
+    // Chromium reports the change when the field moves, which commits it at once.
+    if (edits.length === 0 || key === 'city') {
+      expect([editor()?.value, focused()]).to.deep.equal(['New text', true]);
+      await sendKeys({ press: 'Enter' });
+    }
+    expect(edits[0]).to.deep.equal([key, 'New text']);
+    expect(edits.every(([column]) => column === key)).to.equal(true);
+  });
+}

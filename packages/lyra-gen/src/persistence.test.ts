@@ -641,6 +641,15 @@ test('legacy opens a dashboard stored in an older shape of a role, and only when
     assert.deepEqual((await store.read(owner, id)).definition.view.root.props, { span: 2 });
     await store.publish(owner, id, 1);
     assert.deepEqual((await host.session(owner, { catalog: next }).read(owner, id)).definition.view.root.props, { span: 2 });
+
+    const old = host.session(owner, { catalog: wide }), draft = { ...saved, view: { ...saved.view, root: { ...saved.view.root, props: { wide: true } } } };
+    const other = (await old.create(owner, draft)).metadata.id;
+    await old.publish(owner, other, 1);
+    await old.update(owner, other, 2, { ...draft, title: 'Edited' });
+    // Without `legacy` nothing old can be opened, so there is nothing to go back to.
+    await assert.rejects(host.session(owner, { catalog: next }).rollback(owner, other, 3, 2), { code: 'invalid' });
+    assert.deepEqual((await store.rollback(owner, other, 3, 2)).definition.view.root.props, { span: 2 });
+    assert.deepEqual((await host.session(owner, { catalog: next }).read(owner, other)).definition.view.root.props, { span: 2 });
   } finally { host.cleanup(); }
 });
 

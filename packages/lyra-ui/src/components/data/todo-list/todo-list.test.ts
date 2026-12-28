@@ -352,3 +352,48 @@ it('runs the same one of two equal looking items again, and only once while the 
   await sendKeys({ press: 'Enter' });
   expect(ran, 'pressed again').to.deep.equal([1, 1]);
 });
+
+it('runs the item that was pressed when a refresh reorders two equal looking ones', async () => {
+  const items: LyraTodoItem[] = [1, 2].map(count => ({ text: 'Review', action: 'review', count }));
+  const el = await fixture<LyraTodoList>(html`<lr-todo-list open .items=${items}></lr-todo-list>`);
+  const ran: unknown[] = [];
+  el.addEventListener('lr-action', ({ detail }) => ran.push(detail.item.count));
+  await focusByKeyboard(el.shadowRoot!.querySelector('button')!);
+  await sendKeys({ down: 'Space' });
+  el.items = [...items].reverse();
+  await el.updateComplete;
+  await sendKeys({ up: 'Space' });
+  // An engine may also drop the press when the button moves, but it never runs the other item.
+  expect(ran.filter(count => count !== 1)).to.deep.equal([]);
+  await sendKeys({ press: 'Enter' });
+  expect(ran.at(-1)).to.equal(1);
+});
+
+it('keeps focus on an item when another one with the same command arrives or leaves', async () => {
+  const first: LyraTodoItem = { text: 'First', action: 'open' };
+  const el = await fixture<LyraTodoList>(html`<lr-todo-list open .items=${[first]}></lr-todo-list>`);
+  const button = el.shadowRoot!.querySelector('button')!;
+  await focusByKeyboard(button);
+  for (const items of [[first, { text: 'Second', action: 'open' }], [{ ...first }]]) {
+    el.items = items;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === button, `${items.length} items`).to.equal(true);
+  }
+});
+
+it('drops a press when an update leaves open which of two items it meant', async () => {
+  const items = (count: number): LyraTodoItem[] => ['calendar', 'check'].map(icon => ({ text: 'Review', action: 'review', icon, count }));
+  const el = await fixture<LyraTodoList>(html`<lr-todo-list open .items=${items(1)}></lr-todo-list>`);
+  const ran: unknown[] = [];
+  el.addEventListener('lr-action', ({ detail }) => ran.push(detail.item.icon));
+  const button = el.shadowRoot!.querySelector('button')!;
+  await focusByKeyboard(button);
+  await sendKeys({ down: 'Space' });
+  el.items = items(2).reverse();
+  await el.updateComplete;
+  await sendKeys({ up: 'Space' });
+  expect(ran).to.deep.equal([]);
+  expect(el.shadowRoot!.activeElement === button, 'the focus stays').to.equal(true);
+  await sendKeys({ press: 'Space' });
+  expect(ran, 'a new press').to.deep.equal(['check']);
+});

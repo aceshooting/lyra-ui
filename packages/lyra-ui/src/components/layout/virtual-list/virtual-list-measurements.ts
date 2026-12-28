@@ -762,7 +762,10 @@ export class VirtualListMeasurementsController<T> {
       this.offsetIndex.reset([]);
       this.dirtyHeightIndices.clear();
     }
-    if (identities.some((identity, index) => identity !== this.rowIdentities[index])) this.sequenceVersion += 1;
+    // A list that kept no identities until now has nothing to compare its rows with.
+    if (!wasUniformUnkeyed && identities.some((identity, index) => identity !== this.rowIdentities[index])) {
+      this.sequenceVersion += 1;
+    }
     this.rowIdentities = identities;
     if (!reuse) this.keyOccurrences = occurrences;
     this.identitiesDirty = false;

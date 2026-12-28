@@ -206,7 +206,7 @@ in the public stress suite.
    because parts, headings and code blocks appear during streaming, not at its end; `plain` keeps the
    text form.
 3. **Lean first load.** Implemented: the five-component kit (button, input, dialog, checkbox, badge)
-   dropped from about 111 to 96 KiB of gzipped JavaScript, and `bundle-initial-budgets.json` keeps a
+   dropped from about 109 to 105 KiB of gzipped JavaScript, and `bundle-initial-budgets.json` keeps a
    ceiling for the kit and for one button. The accessible-text engine left the kit, and the ARIA
    relationship bridge loads with the first described host, which waits for it before it renders.
    The token fallback stays ([section 1](#1-base-layer-token-sheet-and-runtime-restructuring)).

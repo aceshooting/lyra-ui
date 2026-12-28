@@ -525,7 +525,10 @@ export function renderGanttFrame(params: GanttFrameRenderParams): TemplateResult
             params.tasksView && !params.withoutDependencies && rowWin.endExclusive > rowWin.start
               ? renderDependencies(timeline, rowWin, params.taskRowsEntry, params.byTask, params.pending, params.preview) : nothing)}
           ${params.tasksView
-            ? repeatWindow(mounted, at => rowKey(rows[at]), at => params.renderTaskRow(rows[at] as GanttRow, at, cursor, columns))
+            // A new entry in each gap keeps a row past it in place while the window moves.
+            ? repeatWindow(mounted.flatMap((at, index) => index && at - mounted[index - 1]! > 1 ? [-1, at] : [at]),
+              at => at < 0 ? Symbol() : rowKey(rows[at]),
+              at => at < 0 ? nothing : params.renderTaskRow(rows[at] as GanttRow, at, cursor, columns))
             : repeat(mounted, at => rowKey(rows[at]), at => params.renderResourceRow(rows[at] as GanttResourceRow, at, cursor, tops[at]!, span))}
         </div>
       </div>

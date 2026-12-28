@@ -893,3 +893,51 @@ it('copies the tabs that a later edit put into an open fence, and takes back the
     expect(writes).to.deep.equal(['all:\n    echo hi', 'all:\n\techo hi']);
   });
 });
+
+for (const [recipe, copied] of [['    echo hi', false], ['\techo hi', true]] as const) {
+  it(`${copied ? 'keeps' : 'drops'} the copied state when the stream ends with ${copied ? 'the same' : 'another'} indentation`, async () => {
+    const el = await fixture<LyraMarkdown>(html`
+      <lr-markdown streaming streaming-render="progressive" code-block-header without-syntax-highlighting></lr-markdown>
+    `);
+    let finish!: () => void;
+    let copies = 0;
+    el.addEventListener('lr-copy', () => { copies++; });
+    await withClipboard({ writeText: () => new Promise<void>((resolve) => { finish = resolve; }) }, async () => {
+      el.content = 'Intro\n\n```make\nall:\n\techo hi\n';
+      await waitUntil(() => copyButtons(el).length === 1);
+      copyButtons(el)[0]!.click();
+      el.content = `Intro\n\n\`\`\`make\nall:\n${recipe}\n\`\`\`\n`;
+      el.streaming = false;
+      await el.updateComplete;
+      await waitUntil(() => copyButtons(el).length === 1);
+      finish();
+      await aTimeout(0);
+      await el.updateComplete;
+      expect([copies, copyButtons(el)[0]!.part.contains('code-block-copy-success')]).to.deep.equal([copied ? 1 : 0, copied]);
+    });
+  });
+}
+
+it('keeps the focus on the copy button of the same block when another block arrives above it', async () => {
+  const fence = (code: string) => `\`\`\`sh\n${code}\n\`\`\``;
+  const { el } = await mountHeader('lr-markdown', [fence('one'), fence('two')].join('\n\n'));
+  copyButtons(el)[1]!.focus();
+  const focused = (): number => copyButtons(el).findIndex((button) => button === el.shadowRoot!.activeElement);
+  el.content = [fence('zero'), fence('one'), fence('two')].join('\n\n');
+  await waitUntil(() => copyButtons(el).length === 3);
+  await el.updateComplete;
+  expect(focused(), 'moved').to.equal(2);
+  el.content = [fence('zero'), fence('one'), fence('two, edited')].join('\n\n');
+  await waitUntil(() => el.shadowRoot!.textContent!.includes('edited'));
+  await el.updateComplete;
+  expect(focused(), 'edited').to.equal(2);
+  // Two blocks with the same code: the other one is not where the edited block went.
+  el.content = [fence('same'), fence('same')].join('\n\n');
+  await waitUntil(() => copyButtons(el).length === 2);
+  await el.updateComplete;
+  copyButtons(el)[1]!.focus();
+  el.content = [fence('same'), fence('same, changed')].join('\n\n');
+  await waitUntil(() => el.shadowRoot!.textContent!.includes('changed'));
+  await el.updateComplete;
+  expect(focused(), 'one of two equal blocks edited').to.equal(1);
+});

@@ -23,6 +23,7 @@ interface Case {
   type: string;
   props: Record<string, unknown>;
   next: Record<string, unknown>;
+  note?: string;
 }
 
 const review = (after: string) => ({ files: [{ id: 'file', path: 'a.ts', hunks: [{ id: 'hunk', before: 'old', after }] }] });
@@ -35,6 +36,8 @@ const cases: readonly Case[] = [
     props: { requestId: 'a', message: 'One?' }, next: { requestId: 'b', message: 'Two?' } },
   { tag: 'lr-change-review', press: '[data-decision="keep"]', focus: '[part="file-header"]', type: 'lr-change-decision-request',
     props: review('new'), next: review('odd') },
+  { tag: 'lr-change-review', press: '[data-decision="keep"]', focus: '[part="file-header"]', type: 'lr-change-decision-request',
+    props: review('new'), next: { files: [{ ...review('new').files[0]!, id: 'other' }] }, note: 'another file' },
   { tag: 'lr-compare-panel', press: '[part="vote-button"]:nth-of-type(2)', focus: '[part="vote-button"]:nth-of-type(2)', type: 'lr-vote-request',
     props: { itemId: 'a' }, next: { itemId: 'b' } },
   { tag: 'lr-browser-frame', press: '[part="take-over-button"]', focus: '[part="take-over-button"]', type: 'lr-take-over',
@@ -73,7 +76,8 @@ describe('a press on a subject the host replaces', () => {
   afterEach(async () => { await resetMouse(); });
 
   for (const row of [...cases, ...approvals]) {
-    it(`${row.tag}: a mouse press begun on the old subject decides nothing about the new one`, async () => {
+    const name = row.note ? `${row.tag} (${row.note})` : row.tag;
+    it(`${name}: a mouse press begun on the old subject decides nothing about the new one`, async () => {
       const el = await mount(row);
       let heard = 0;
       el.addEventListener(row.type, () => { heard += 1; });
@@ -90,14 +94,14 @@ describe('a press on a subject the host replaces', () => {
       expect(heard, 'a new press').to.equal(1);
     });
 
-    it(`${row.tag}: focus follows the replaced subject`, async () => {
+    it(`${name}: focus follows the replaced subject`, async () => {
       const el = await mount(row);
       await focusPress(el, row);
       Object.assign(el, row.next);
       await waitUntil(() => !el.isUpdatePending && focused(el, row.focus), 'the focus reaches the new control');
     });
 
-    it(`${row.tag}: a held Enter answers once when a listener assigns the next subject`, async () => {
+    it(`${name}: a held Enter answers once when a listener assigns the next subject`, async () => {
       const el = await mount(row);
       const heard: Record<string, unknown>[] = [];
       for (const type of new Set([row.type, 'lr-deny-request'])) {
@@ -160,6 +164,26 @@ describe('a press on a subject the host replaces', () => {
       await el.updateComplete;
       expect(find(el, row.press) === before, row.tag).to.equal(true);
     }
+  });
+
+  it('lr-confirm-bar: a held Escape denies only the proposal it was pressed on', async () => {
+    const el = await mount({ ...approvals[0]!, props: { ...approvals[0]!.props, escapeDenies: true } });
+    let denied = 0;
+    el.addEventListener('lr-deny-request', () => {
+      denied += 1;
+      if (denied === 1) Object.assign(el, { decision: null, ...approvals[0]!.next });
+    });
+    await focusByKeyboard(find(el, '[part="deny-button"]'));
+    try {
+      await sendKeys({ down: 'Escape' });
+      await waitUntil(() => denied === 1 && !el.isUpdatePending && focused(el, '[part="deny-button"]'), 'the next proposal has the focus');
+      await sendKeys({ down: 'Escape' });
+    } finally {
+      await sendKeys({ up: 'Escape' });
+    }
+    expect(denied, 'the held key').to.equal(1);
+    await sendKeys({ press: 'Escape' });
+    expect(denied, 'a new press').to.equal(2);
   });
 
   it('lr-checkpoint: the held Enter that opens the question does not confirm it', async () => {

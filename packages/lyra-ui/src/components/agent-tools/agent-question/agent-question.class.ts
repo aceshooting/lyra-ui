@@ -216,6 +216,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     this.questionReplaced = this.hasUpdated && ['requestId', 'requester', 'message'].some((name) => changed.has(name));
     if (this.questionReplaced) this.questionRevision += 1;
     const focused = shadowFocusTarget(this)?.getAttribute('part');
+    this.questionUnread = this.questionReplaced || (this.questionUnread && focused === 'status');
     this.restoreActionFocus = this.status === 'pending' &&
       ((changed.get('status') === 'submitted' && focused === 'status') || (this.questionReplaced && focused === 'action'));
     this.submittedFocusAnchor = changed.get('status') === 'pending' && this.status === 'submitted' && !changed.has('requestId')
@@ -232,6 +233,8 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   /** Another question gets new buttons, so a press begun on the old ones ends nowhere. */
   private questionRevision = 0;
   private questionReplaced = false;
+  /** Replaced while the focus is on the submitted message, which it has not left since. */
+  private questionUnread = false;
   private submittedFocusAnchor: Element | null = null;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private isMounting = true;
@@ -274,7 +277,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     }
     if (this.restoreActionFocus) {
       // The same question returns to its first response. An unread one starts at Decline, the safe answer.
-      const response = this.questionReplaced ? '[data-action="decline"]' : '';
+      const response = this.questionUnread ? '[data-action="decline"]' : '';
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLButtonElement>(`button[part="action"]${response}:enabled`));
     }
     const anchor = this.submittedFocusAnchor;

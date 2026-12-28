@@ -54,3 +54,21 @@ for (const [max, start] of [[100, 150], [500, 600], [500, 199]] as const) {
     expect(el.follow).to.equal(false);
   });
 }
+
+it('stays in a long last entry when the next one makes the feed virtual', async () => {
+  const all = entries(201).map((entry, i) => (i === 199 ? { ...entry, text: `Long ${'wide '.repeat(400)}` } : entry));
+  const el = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed style="display: block; inline-size: 320px; block-size: 300px"
+    .follow=${false} .entries=${all.slice(0, 200)}></lr-transcript-feed>`);
+  const settle = async (): Promise<void> => { for (let i = 0; i < 4; i += 1) await nextFrame(); };
+  const long = (): HTMLElement | undefined =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="log"] [part~="entry"]')].find(row => row.textContent!.includes('Long'));
+  await settle();
+  expect(long()!.offsetHeight).to.be.greaterThan(700);
+  base(el).scrollTop += long()!.getBoundingClientRect().top - base(el).getBoundingClientRect().top + 300;
+  await settle();
+  const top = long()!.getBoundingClientRect().top;
+  el.entries = all;
+  await settle();
+  expect(long() === undefined, 'the entry is mounted').to.equal(false);
+  expect(long()!.getBoundingClientRect().top).to.be.closeTo(top, 4);
+});

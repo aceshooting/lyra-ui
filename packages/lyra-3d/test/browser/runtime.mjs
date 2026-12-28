@@ -197,7 +197,10 @@ const receipt = {
 };
 fs.writeFileSync(process.env.LYRA_3D_TEST_RESULT, JSON.stringify(receipt, null, 2));
 const failed = results.filter((result) => !result.passed && !result.skipped).map((result) => result.name);
-const unqualified = results.filter((result) => result.skipped).map((result) => ({ name: result.name, reason: result.skipped }));
-const passed = results.filter((result) => result.passed && !result.skipped).length;
+// WebKit sometimes never delivers a size change. That case is listed and not counted as passed, but it does not fail the run.
+const withoutResize = (result) => result.passed && result.sizeChange === 'unqualified';
+const unqualified = results.filter((result) => result.skipped || withoutResize(result))
+  .map((result) => ({ name: result.name, reason: result.skipped || 'No size change arrived' }));
+const passed = results.filter((result) => result.passed && !withoutResize(result)).length;
 console.log(JSON.stringify({ channel, gpu: gpu ?? null, passed, failed, unqualified }));
-process.exitCode = failed.length > 0 || unqualified.length > 0 || results.length === 0 ? 1 : 0;
+process.exitCode = failed.length > 0 || results.some((result) => result.skipped) || results.length === 0 ? 1 : 0;

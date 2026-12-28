@@ -236,3 +236,37 @@ it('keeps an edited reason through a reverted clear when the labels change', asy
   await el.updateComplete;
   expect(selected(el)).to.deep.equal(['B translated']);
 });
+
+describe('new reason labels while the panel is away', () => {
+  const labelled = (suffix: string) => ({ reasons: ['a', 'b'].map((id) => ({ id, label: `${id}${suffix}` })) });
+  const mount = () => fixture<LyraMessageFeedback>(html`<lr-message-feedback rating="down" keep-comment
+    .reasonIds=${['a']} .detail=${labelled('')} .detailByRating=${{ up: {} }}></lr-message-feedback>`);
+
+  it('keep the edited reasons that the other rating does not offer', async () => {
+    const el = await mount();
+    await press(el, 'down-button');
+    await choose(el, 'a');
+    await choose(el, 'b');
+    await press(el, 'up-button');
+    el.detail = labelled(' new');
+    await el.updateComplete;
+    el.detailByRating = { up: {} };
+    await el.updateComplete;
+    await press(el, 'down-button');
+    expect(selected(el)).to.deep.equal(['b new']);
+  });
+
+  it('do not bring back the saved reasons of a removed rating', async () => {
+    const el = await mount();
+    await press(el, 'down-button');
+    await press(el, 'down-button');
+    expect(el.rating).to.equal(null);
+    el.detail = labelled(' new');
+    await el.updateComplete;
+    await press(el, 'down-button');
+    expect(selected(el)).to.deep.equal([]);
+    el.reasonIds = ['b'];
+    await el.updateComplete;
+    expect(selected(el), 'a new saved answer').to.deep.equal(['b new']);
+  });
+});

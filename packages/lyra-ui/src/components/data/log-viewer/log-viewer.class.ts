@@ -851,9 +851,13 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private rebuildFilterState(fromCurrentFiltered = false): void {
     const selected = this.filteredAt(this.selectedIndex);
+    const focused = this.filteredAt(this.focusedIndex);
     this.rebuildFilteredOnly(fromCurrentFiltered);
     // The selection stays on its entry, and ends when the filter hides that entry.
     this.selectedIndex = selected ? this.filteredRecords.indexOf(selected) : -1;
+    // The tab stop stays on its entry too, also while that is outside the rendered rows.
+    const focusedIndex = focused ? this.filteredRecords.indexOf(focused) : -1;
+    if (focusedIndex >= 0) this.focusedIndex = focusedIndex;
     this.syncRows();
     this.syncedFilterDataVersion = this.dataVersion;
     const count = this.filteredCount;
@@ -1185,9 +1189,10 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private readonly onListFocusIn = (event: FocusEvent): void => {
     const target = event.target;
     if (!isElementNode(target)) return;
-    const row = target.closest<HTMLElement>('[part~="row"]');
-    if (!row) return;
-    const index = Number(row.dataset['rowIndex']);
+    // The Copy button stands beside its row.
+    const control = target.closest<HTMLElement>('[data-row-index]');
+    if (!control) return;
+    const index = Number(control.dataset['rowIndex']);
     if (Number.isInteger(index) && index >= 0 && index < this.filteredCount) {
       this.focusedIndex = index;
     }

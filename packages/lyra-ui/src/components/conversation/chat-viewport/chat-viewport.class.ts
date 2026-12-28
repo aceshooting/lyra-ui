@@ -1380,6 +1380,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       void owner.customElements.whenDefined(localNameOf(only)).then(() => {
         this.messageElementsCache = null;
         if (!this.isConnected || !this.virtualListEl) return;
+        // Without its rows the list had no opening position yet.
+        this.landed = false;
         this.armObservers();
         this.requestUpdate();
       }, () => {});

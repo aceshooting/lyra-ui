@@ -130,3 +130,17 @@ it('does not carry an assignment that changed nothing over to a later request', 
   await el.updateComplete;
   expect(el.value, 'assigned together with the request').to.deep.equal(value);
 });
+
+it('gives the focus to Decline when a question that arrived as submitted can be answered', async () => {
+  for (const next of [{ requestId: 'b', status: 'submitted' }, { message: 'Two?' }] as const) {
+    const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="a" message="One?" status="submitted"></lr-agent-question>`);
+    const status = el.shadowRoot!.querySelector<HTMLElement>('[part="status"]')!;
+    await focusByKeyboard(status);
+    Object.assign(el, next);
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === status, 'still submitted').to.equal(true);
+    el.status = 'pending';
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('data-action')).to.equal('decline');
+  }
+});

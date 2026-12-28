@@ -43,7 +43,7 @@ export interface LyraTodoListEventMap {
 
 interface TodoRow {
   readonly item: LyraTodoItem;
-  readonly key: string;
+  readonly key: number;
 }
 
 const priority = { urgent: 0, normal: 1, info: 2 };
@@ -57,20 +57,69 @@ function iconText(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
-/** One key per item, numbered in the caller's order so that sorting the rows does not change it. The
- *  text tells items apart only where several share an action, so an item with an action of its own
- *  may change its text. */
-function rowKeys(items: readonly LyraTodoItem[]): readonly string[] {
-  const identity = (item: LyraTodoItem) => String(item.action ?? item.href ?? item.text);
-  const uses = new Map<string, number>();
-  for (const item of items) uses.set(identity(item), (uses.get(identity(item)) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  return items.map(item => {
-    const own = identity(item);
-    const key = uses.get(own)! > 1 ? JSON.stringify([own, item.text]) : own;
-    const occurrence = seen.get(key) ?? 0;
-    seen.set(key, occurrence + 1);
-    return `${occurrence}:${key}`;
+const commandOf = (item: LyraTodoItem): string => String(item.action ?? item.href ?? item.text);
+
+/** What two rows can have in common, from everything they say down to their command and text. */
+const LIKENESS: readonly ((item: LyraTodoItem) => string)[] = [
+  item => JSON.stringify(Object.entries(item).map(([name, value]) => [name, typeof value === 'object' ? '' : String(value)])),
+  item => JSON.stringify([commandOf(item), item.text, item.count]),
+  item => JSON.stringify([commandOf(item), item.text]),
+];
+
+/** The commands that only one of the items has. */
+function soleCommands(items: readonly LyraTodoItem[]): ReadonlySet<string> {
+  const sole = new Set<string>();
+  const seen = new Set<string>();
+  for (const command of items.map(commandOf)) {
+    if (seen.has(command)) sole.delete(command);
+    else sole.add(command);
+    seen.add(command);
+  }
+  return sole;
+}
+
+/** Gives each item the row that showed it before, so that its button keeps the focus and a press begun
+ *  on it. The most alike go first. An item with a command of its own may change its text. */
+function keyRows(items: readonly LyraTodoItem[], previous: readonly TodoRow[], nextKey: () => number): readonly TodoRow[] {
+  const keys = new Array<number | undefined>(items.length);
+  let left = previous;
+  const match = (likeness: (item: LyraTodoItem) => string, mayMatch: (text: string) => boolean): void => {
+    if (left.length === 0) return;
+    const rows = new Map<string, TodoRow[]>();
+    for (const row of left) {
+      const text = likeness(row.item);
+      const alike = rows.get(text);
+      if (alike) alike.push(row);
+      else rows.set(text, [row]);
+    }
+    const used = new Map<string, number>();
+    const taken = new Set<TodoRow>();
+    for (const [index, item] of items.entries()) {
+      if (keys[index] !== undefined) continue;
+      const text = likeness(item);
+      const position = used.get(text) ?? 0;
+      const row = rows.get(text)?.[position];
+      if (!row || !mayMatch(text)) continue;
+      used.set(text, position + 1);
+      taken.add(row);
+      keys[index] = row.key;
+    }
+    left = left.filter(row => !taken.has(row));
+  };
+  for (const likeness of LIKENESS) match(likeness, () => true);
+  if (left.length > 0) {
+    const [before, after] = [soleCommands(previous.map(row => row.item)), soleCommands(items)];
+    match(commandOf, command => before.has(command) && after.has(command));
+  }
+  return items.map((item, index) => ({ item, key: keys[index] ?? nextKey() }));
+}
+
+/** Whether one item before and one after an update must be the same: all it says, its command and text,
+ *  or its command alone occur once in both. */
+function isCertain(item: LyraTodoItem, lists: readonly (readonly LyraTodoItem[])[]): boolean {
+  return [LIKENESS[0]!, LIKENESS[2]!, commandOf].some(likeness => {
+    const text = likeness(item);
+    return lists.every(list => list.filter(other => likeness(other) === text).length === 1);
   });
 }
 
@@ -159,7 +208,21 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
   /** Whether the disclosure is open. */
   @property({ type: Boolean, reflect: true }) open = false;
 
-  private renderItem(item: LyraTodoItem) {
+  /** The row where a press began, or `null` once an update left open which item it meant. */
+  private pressedKey: number | null | undefined;
+
+  private onActionKeyDown(event: KeyboardEvent, key: number): void {
+    preventHeldPress(event);
+    if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) this.pressedKey = key;
+  }
+
+  private runAction(action: string, item: LyraTodoItem): void {
+    const dropped = this.pressedKey === null;
+    this.pressedKey = undefined;
+    if (!dropped) this.emit('lr-action', { action, item });
+  }
+
+  private renderItem({ item, key }: TodoRow) {
     const severity = severityOf(item);
     const severityLabel = severity === 'urgent' ? this.localize('todoListUrgent')
       : severity === 'info' ? this.localize('todoListInfo') : this.localize('todoListNormal');
@@ -177,13 +240,17 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     return html`<li part="row" data-severity=${severity} ?data-done=${item.done === true}>
       ${href ? html`<a part="action" href=${href}>${content}</a>`
         : item.href === undefined && typeof action === 'string' && action.trim()
-          ? html`<button type="button" part="action" @keydown=${preventHeldPress} @click=${() => this.emit('lr-action', { action, item })}>${content}</button>`
+          ? html`<button type="button" part="action" @pointerdown=${() => { this.pressedKey = key; }}
+            @keydown=${(event: KeyboardEvent) => this.onActionKeyDown(event, key)} @click=${() => this.runAction(action, item)}>${content}</button>`
           : html`<span class="item">${content}</span>`}
     </li>`;
   }
 
+  private lastKey = 0;
   private itemsMemo?: {
     source: readonly LyraTodoItem[];
+    /** In the order of the caller, then in the order shown. */
+    keyed: readonly TodoRow[];
     rows: readonly TodoRow[];
     remaining: number;
     hasIcons: boolean;
@@ -195,8 +262,10 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     if (memo && memo.source === source) return memo;
     const items = (source as readonly LyraTodoItem[])
       .filter(item => item && typeof item.text === 'string' && item.text.trim());
-    const keys = rowKeys(items);
-    const rows = items.map((item, index) => ({ item, key: keys[index]! }))
+    const keyed = keyRows(items, memo?.keyed ?? [], () => ++this.lastKey);
+    const pressed = keyed.find(row => row.key === this.pressedKey);
+    if (pressed && memo && !isCertain(pressed.item, [items, memo.keyed.map(row => row.item)])) this.pressedKey = null;
+    const rows = [...keyed]
       .sort(({ item: a }, { item: b }) => Number(a.done === true) - Number(b.done === true)
         || priority[severityOf(a)] - priority[severityOf(b)]);
     let remaining = 0;
@@ -205,7 +274,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
       if (item.done !== true) remaining += 1;
       hasIcons ||= hasIcon(item);
     }
-    this.itemsMemo = { source, rows, remaining, hasIcons };
+    this.itemsMemo = { source, keyed, rows, remaining, hasIcons };
     return this.itemsMemo;
   }
 
@@ -254,7 +323,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     return html`<details part="base" .open=${liveBooleanProperty(this.open)} aria-label=${ifDefined(normalizeLabel(hostAriaLabel(this)))}
       @toggle=${this.onToggle}>
       <summary part="summary">${summary}</summary>
-      <ol part="list" role="list">${repeat(rows, row => row.key, ({ item }) => this.renderItem(item))}</ol>
+      <ol part="list" role="list">${repeat(rows, row => row.key, row => this.renderItem(row))}</ol>
     </details>${limit}`;
   }
 }

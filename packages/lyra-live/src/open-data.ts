@@ -160,10 +160,15 @@ const WMO: Readonly<Record<number, string>> = {
   77: 'snow grains', 80: 'showers', 81: 'showers', 82: 'heavy showers', 85: 'snow showers', 86: 'snow showers', 95: 'thunderstorm', 96: 'thunderstorm', 99: 'thunderstorm',
 };
 
-/** Common and former country names the geocoder does not use, with the country code. The Rust server has the same two tables. */
+/**
+ * Common, former and easily confused country names, with the country code in upper case, which matches
+ * nothing but a country: "SD" is Sudan here, and "sd" from a question also South Dakota. The Rust server has the same two tables.
+ */
 const COUNTRY_NAMES: ReadonlyMap<string, string> = new Map([
-  ['uk', 'gb'], ['great britain', 'gb'], ['usa', 'us'], ['united states of america', 'us'], ['uae', 'ae'], ['holland', 'nl'], ['turkey', 'tr'],
-  ['czech republic', 'cz'], ['burma', 'mm'], ['swaziland', 'sz'], ['cape verde', 'cv'], ["cote d'ivoire", 'ci'], ["côte d'ivoire", 'ci'],
+  ['uk', 'GB'], ['great britain', 'GB'], ['usa', 'US'], ['united states of america', 'US'], ['uae', 'AE'], ['holland', 'NL'], ['turkey', 'TR'],
+  ['czech republic', 'CZ'], ['burma', 'MM'], ['swaziland', 'SZ'], ['cape verde', 'CV'], ["cote d'ivoire", 'CI'], ["côte d'ivoire", 'CI'],
+  ['republic of the congo', 'CG'], ['republic of congo', 'CG'], ['democratic republic of the congo', 'CD'], ['republic of korea', 'KR'],
+  ['republic of ireland', 'IE'], ['republic of the sudan', 'SD'], ['republic of sudan', 'SD'], ['republic of georgia', 'GE'],
 ]);
 const US_STATES: ReadonlyMap<string, string> = new Map((
   'al alabama,ak alaska,az arizona,ar arkansas,ca california,co colorado,ct connecticut,de delaware,dc district of columbia,fl florida,ga georgia,'
@@ -173,9 +178,12 @@ const US_STATES: ReadonlyMap<string, string> = new Map((
   + 'tn tennessee,tx texas,ut utah,vt vermont,va virginia,wa washington,wv west virginia,wi wisconsin,wy wyoming'
 ).split(',').map(state => [state.slice(0, 2), state.slice(3)]));
 
-/** A region name in lower case, without dots and a leading "the" or "republic of". */
-const plainRegion = (value: unknown): string =>
-  typeof value === 'string' ? value.toLowerCase().replaceAll('.', '').replace(/^(?:the )?(?:republic of )?(?:the )?/u, '') : '';
+/** A region name in lower case, without dots and a leading "the". */
+const regionName = (value: unknown): string => (typeof value === 'string' ? value.toLowerCase().replaceAll('.', '').replace(/^the /u, '') : '');
+/** The same without a leading "republic of" too. */
+const plainRegion = (value: unknown): string => regionName(value).replace(/^republic of (?:the )?/u, '');
+/** The country code of a listed name, or the plain name. The full name goes first: the Republic of the Congo is not the other Congo. */
+const qualifierOf = (part: string): string => COUNTRY_NAMES.get(regionName(part)) ?? COUNTRY_NAMES.get(plainRegion(part)) ?? plainRegion(part);
 
 /** Whether `field` has `words` as whole words. "New Mexico" is not in Mexico, nor "West Virginia" in Virginia. */
 function hasWords(field: string, words: string): boolean {
@@ -188,7 +196,7 @@ function liesIn(place: Obj, qualifier: string, step: number): boolean {
   const country = plainRegion(place['country']);
   const code = plainRegion(place['country_code']);
   const region = plainRegion(place['admin1']);
-  if ([country, code, region].includes(qualifier)) return true;
+  if ([country, code, region, code.toUpperCase()].includes(qualifier)) return true;
   if (step > 0 && code === 'us' && region !== '' && US_STATES.get(qualifier) === region) return true;
   // Two letters are a code, never a word such as the "de" of a region name.
   return step > 1 && qualifier.length > 2 && [country, region].some(field => hasWords(field, qualifier));
@@ -198,7 +206,7 @@ const placeName = (place: Obj, keys: readonly string[]): string => keys.map(key 
 
 async function geocode(query: string, net: Net): Promise<{ name: string; latitude: number; longitude: number }> {
   const [name, ...rest] = query.split(',').map(part => part.trim()).filter(Boolean);
-  const qualifiers = rest.map(plainRegion).map(part => COUNTRY_NAMES.get(part) ?? part);
+  const qualifiers = rest.map(qualifierOf);
   const url = `https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=${encodeURIComponent(name ?? query)}`;
   const body = child(await getJson(net, url));
   const results = Array.isArray(body['results']) ? (body['results'] as unknown[]).map(child) : [];

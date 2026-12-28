@@ -541,26 +541,31 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   }
 
   /** The mounted rows from the first visible one on, before an update moves them. */
-  private readingRows(base: HTMLElement): { id: string; y: number }[] {
+  private readingRows(base: HTMLElement): { id: string; y: number; stride: number }[] {
     const finals = this.partitionMemo?.finals ?? [];
     const edge = base.getBoundingClientRect().top;
     const mounted = [...this.mountedRows];
+    const log = this.renderRoot.querySelector('[part="log"]');
+    // An empty feed renders no log.
+    if (!log) return [];
+    const scale = (base.getBoundingClientRect().height / base.offsetHeight) || 1;
+    const rowGap = Number.parseFloat(getComputedStyle(log).rowGap) || 0;
     const first = mounted.findIndex((row) => row.getBoundingClientRect().bottom > edge);
     // Past the last row the reader is in the interim area, which moves with that row.
     const start = first < 0 ? Math.max(0, mounted.length - 1) : first;
     return mounted.slice(start).flatMap((row, offset) => {
       const entry = finals[this.lastWindowStart + start + offset];
-      return entry ? [{ id: entry.id, y: this.contentTop(base, row) }] : [];
+      return entry ? [{ id: entry.id, y: this.contentTop(base, row), stride: row.getBoundingClientRect().height / scale + rowGap }] : [];
     });
   }
 
   /** Rows leave at the front once the window is full. Finds the reader's row among the new ones. */
   private holdReadingRow(
     base: HTMLElement,
-    rows: readonly { id: string; y: number }[],
+    rows: readonly { id: string; y: number; stride: number }[],
     finals: readonly LyraTranscriptEntry[],
   ): void {
-    for (const [position, { id, y }] of rows.entries()) {
+    for (const { id, y, stride } of rows) {
       const index = finals.findIndex((entry) => entry.id === id);
       if (index < 0) continue;
       if (finals.length <= TRANSCRIPT_VIRTUAL_THRESHOLD) {
@@ -568,8 +573,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
         return;
       }
       // An estimate shorter than the part already read would make the next measurement take a later row.
-      const next = rows[position + 1];
-      if (next) this.rowOffsets.set(index, next.y - y);
+      this.rowOffsets.set(index, stride);
       const logTop = this.contentTop(base, this.renderRoot.querySelector('[part="log"]')!);
       const scrollTop = Math.max(0, base.scrollTop + this.rowOffsets.offsetOf(index) - (y - logTop));
       this.readingHold = { index: -1, y: logTop, scrollTop };

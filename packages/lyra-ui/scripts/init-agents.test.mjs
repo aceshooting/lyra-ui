@@ -178,7 +178,6 @@ describe('init-agents agent selection', () => {
       const dry = await run(project, pkg, ['--agents', 'claude', '--dry-run']);
       assert.match(dry.text, new RegExp(String.raw`unchanged\s+\S*[.]claude/skills/lyra-ui \(same directory`, 'u'), link);
       assert.equal(existsSync(path.join(project, '.agents/skills/lyra-ui')), false, link);
-      mkdirSync(path.join(project, link, '..', to), { recursive: true });
       for (let index = 0; index < 2; index += 1) {
         const result = await run(project, pkg, ['--agents', 'claude']);
         assert.equal(result.code, 0, result.text);

@@ -38,8 +38,8 @@ When the tour ends, focus returns to the element that held it when the tour star
   steps in the browser top layer (default modal steps always are), so the backdrop, spotlight and
   popover paint above a sibling surface stacked higher than a `z-index`ed fixed or sticky header,
   toolbar or rail the host sits in. Unset, an interactive step is promoted only when an ancestor
-  traps the host or its target is itself in the top layer, so overlays the live target opens stay
-  above the tour; with it set, such an overlay needs its own `top-layer`. Applies live while open;
+  traps the host or its target has an open popover or modal dialog as an ancestor, so overlays the
+  live target opens stay above the tour; with it set, such an overlay needs its own `top-layer`. Applies live while open;
   without Popover API support the tour keeps its ordinary `z-index`.
 - `aria-label` (a plain host attribute, not a public JS property) — names **every** step's dialog,
   overriding each step's own `heading` as the `aria-labelledby` source

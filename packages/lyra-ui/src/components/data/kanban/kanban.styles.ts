@@ -103,7 +103,9 @@ export const styles = css`
   [part='cards'] > .spacer {
     display: block;
   }
-  [part='cards'].windowed > [part~='card'] + [part~='card'] {
+  /* The spacer between the kept card and the window counts one gap less than there are. */
+  [part='cards'].windowed > [part~='card'] + [part~='card'],
+  [part='cards'].windowed > [part~='card'] + .spacer + [part~='card'] {
     margin-block-start: var(--lr-kanban-gap, var(--lr-space-s));
   }
   [part='cards'].large > [part~='card']:not([data-grabbed]),

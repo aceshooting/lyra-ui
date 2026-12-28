@@ -208,3 +208,15 @@ it('measures the group headers that stay when an earlier one leaves', async () =
   }
   await waitUntil(() => Math.abs(el.offsetForIndex(12) - (12 * 40 + 2 * 90)) < 1, 'both headers are measured');
 });
+
+it('does not ask for more again when rows without keys get a group header', async () => {
+  let requests = 0;
+  const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:400px"
+    row-height="40" has-more .items=${[1, 2]} .renderItem=${text} @lr-load-more=${() => { requests += 1; }}></lr-virtual-list>`);
+  await nextFrame();
+  expect(requests).to.equal(1);
+  el.groups = [{ key: 'all', label: 'All', startIndex: 0 }];
+  await el.updateComplete;
+  await nextFrame();
+  expect(requests).to.equal(1);
+});

@@ -105,9 +105,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
     super();
     repairControlFocusOnUpdate(this, (control) => [
       // A replaced or removed change: its file, not a decision about a change nobody has read.
-      control.isConnected || this.readonly ? null : [...this.renderRoot.querySelectorAll<HTMLElement>('[part="file"]')]
-        .find((file) => file.dataset['fileId'] === this.focusedDecisionFileId)
-        ?.querySelector<HTMLElement>(':scope > summary[part="file-header"]'),
+      control.isConnected || this.readonly ? null : this.focusedDecisionFileHeader(),
       ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
       this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
     ], { siblings: false });
@@ -144,8 +142,16 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   /** The file header focused before an update, with its file id and position. */
   private focusedHeader?: { control: HTMLElement; fileId: string; index: number };
 
-  /** The file of the decision button focused before an update. */
-  private focusedDecisionFileId?: string | undefined;
+  /** The file of the decision button focused before an update, and its position. */
+  private focusedDecisionFile?: { readonly id: string | undefined; readonly index: number };
+
+  /** The header of that file, or of the one that took its place. */
+  private focusedDecisionFileHeader(): HTMLElement | null | undefined {
+    const files = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="file"]')];
+    const decided = this.focusedDecisionFile;
+    const file = files.find((candidate) => candidate.dataset['fileId'] === decided?.id) ?? files[decided?.index ?? 0] ?? files.at(-1);
+    return file?.querySelector<HTMLElement>(':scope > summary[part="file-header"]');
+  }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -155,7 +161,10 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const active = shadowFocusTarget(this);
-    this.focusedDecisionFileId = active?.closest<HTMLElement>('[part="file"]')?.dataset['fileId'];
+    const decided = active?.closest<HTMLElement>('[part="file"]');
+    this.focusedDecisionFile = decided
+      ? { id: decided.dataset['fileId'], index: [...this.renderRoot.querySelectorAll('[part="file"]')].indexOf(decided) }
+      : undefined;
     const file = isHtmlElement(active) && active.matches('summary[part="file-header"]')
       ? active.closest<HTMLElement>('[part="file"]')
       : null;

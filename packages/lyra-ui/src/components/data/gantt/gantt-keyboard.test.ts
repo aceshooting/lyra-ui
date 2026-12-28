@@ -155,6 +155,44 @@ describe('<lr-gantt> keyboard', () => {
     expect(root(el).querySelectorAll('[data-grid] [tabindex="0"]')).to.have.length(1);
   });
 
+  it('leaves the focused last row in place while the window scrolls up past it', async () => {
+    const tasks = Array.from({ length: 300 }, (_, index) => ({ id: `t${index}`, title: `Task ${index}`, start: '2026-03-02', end: '2026-03-04' }));
+    const el = await mountGantt(html`<lr-gantt time-zone="UTC" .tasks=${tasks}></lr-gantt>`);
+    const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+    const row = (index: number) => root(el).querySelector<HTMLElement>(`[data-row="${index}"]`);
+    const scrollTo = async (top: number, ready: () => boolean): Promise<void> => {
+      body.scrollTop = top;
+      await waitUntil(ready, 'the window follows the scroll offset', { timeout: 3000 });
+      await el.updateComplete;
+    };
+    await scrollTo(body.scrollHeight, () => row(299) !== null);
+    await focusByKeyboard(row(299)!.querySelector<HTMLElement>('[role="rowheader"]')!);
+    await el.updateComplete;
+    const last = row(299)!;
+    const bottom = body.scrollTop;
+    let removed: Node[] = [];
+    const collect = (records: MutationRecord[]): void => { removed.push(...records.flatMap(record => [...record.removedNodes])); };
+    const moves = new MutationObserver(collect);
+    moves.observe(last.parentElement!, { childList: true });
+    let top = bottom;
+    // One jump that leaves part of the window in place.
+    while (row(298) !== null) {
+      await scrollTo(bottom, () => row(298) !== null);
+      moves.takeRecords();
+      removed = [];
+      top -= last.offsetHeight;
+      body.scrollTop = top;
+      for (let frame = 0; frame < 2; frame += 1) await new Promise(resolve => requestAnimationFrame(resolve));
+      await el.updateComplete;
+    }
+    expect(row(290) !== null, 'the windows overlap').to.equal(true);
+    collect(moves.takeRecords());
+    expect(removed.length, 'the window moved').to.be.greaterThan(0);
+    expect(removed.includes(last), 'the row moved').to.equal(false);
+    expect([activeRow(el), body.scrollTop]).to.deep.equal(['299', top]);
+    moves.disconnect();
+  });
+
   it('zooms with + and - inside the grid', async () => {
     const el = await mountGantt();
     await focusByKeyboard(firstStop(el));

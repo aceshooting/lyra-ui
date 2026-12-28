@@ -69,6 +69,9 @@ describe('lr-kanban review regressions', () => {
     expect(visible.length).to.be.greaterThan(3);
     expect(card(el, 'n0') !== undefined).to.equal(true);
     expect(focusedId(el)).to.equal('n0');
+    const [, first, second] = [...list.querySelectorAll<HTMLElement>('[data-card-id]')];
+    expect(getComputedStyle(first!).marginBlockStart, 'the gap after the kept card counts')
+      .to.equal(getComputedStyle(second!).marginBlockStart);
   });
 
   it('keeps a tab stop rendered after an unfocused windowed cell scrolls', async () => {

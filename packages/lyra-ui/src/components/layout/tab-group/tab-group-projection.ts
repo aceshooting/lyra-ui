@@ -131,7 +131,9 @@ export class TabGroupProjectionController {
   private observedProjectedSources: ReadonlySet<Element> = new Set();
   private readonly labelIds = new Set<string>();
   private readonly labelTargets = new Set<Element>();
-  private stopLabelObservation?: InheritedAttributeRelease;
+  /** The open shadow roots that the labels take text from. */
+  private readonly labelRoots = new Set<ShadowRoot>();
+  private readonly labelObservations = new Map<Node, InheritedAttributeRelease>();
   /** Every authored tab `panel` and panel `name`, read with the last child model. */
   private authoredNames: ReadonlySet<string> = new Set();
 
@@ -242,8 +244,7 @@ export class TabGroupProjectionController {
   }
 
   onDisconnected(): void {
-    this.stopLabelObservation?.();
-    this.stopLabelObservation = undefined;
+    this.releaseLabelRoots();
     this.labelTargets.clear();
     this.resetProjectionReconciliation();
     this.mutationObserver.clear();
@@ -253,8 +254,7 @@ export class TabGroupProjectionController {
   }
 
   onAdopted(): void {
-    this.stopLabelObservation?.();
-    this.stopLabelObservation = undefined;
+    this.releaseLabelRoots();
     this.labelTargets.clear();
     this.mutationObserver.clear();
     this.releaseProjectedSourceObserver();
@@ -316,6 +316,7 @@ export class TabGroupProjectionController {
     const wasPending = this._projectionPending;
     this.labelIds.clear();
     this.labelTargets.clear();
+    this.labelRoots.clear();
     const next = this.readElementModel(children, projectedSlots);
     this.observeLabelReferences();
     this.syncProjectedSlots(projectedSlots);
@@ -578,9 +579,10 @@ export class TabGroupProjectionController {
     input: Iterable<Node>,
     options: Parameters<typeof composedAccessibilityTextResult>[1],
   ): string {
-    const { text, labelReferenceIds, referencedElements } = composedAccessibilityTextResult(input, options);
+    const { text, labelReferenceIds, referencedElements, traversedShadowRoots } = composedAccessibilityTextResult(input, options);
     for (const id of labelReferenceIds) this.labelIds.add(id);
     for (const element of referencedElements) this.labelTargets.add(element);
+    for (const root of traversedShadowRoots) this.labelRoots.add(root);
     return text;
   }
 
@@ -677,51 +679,39 @@ export class TabGroupProjectionController {
     this.projectedSourceSnapshots.clear();
   }
 
+  private releaseLabelRoots(kept?: ReadonlySet<Node>): void {
+    for (const [root, release] of this.labelObservations) {
+      if (kept?.has(root)) continue;
+      this.labelObservations.delete(root);
+      release();
+    }
+  }
+
   private observeLabelReferences(): void {
-    if (!this.labelIds.size) {
-      this.stopLabelObservation?.();
-      this.stopLabelObservation = undefined;
-    } else if (!this.stopLabelObservation) {
-      this.stopLabelObservation = subscribeInheritedAttributes(
-        this.host.getRootNode(),
-        this.host.ownerDocument.defaultView?.MutationObserver,
-        {
-          // Everything that can change the text a referenced label contributes, including an
-          // image's alt, an inert or closed branch and a nested label reference.
-          attributes: [
-            'id',
-            'alt',
-            'aria-label',
-            'aria-labelledby',
-            'aria-hidden',
-            'hidden',
-            'inert',
-            'open',
-            'class',
-            'style',
-          ],
-          characterData: true,
-          childList: true,
-          changed: (records) => {
-            const textChanged = records.some((record) => {
-              for (const target of this.labelTargets) if (target.contains(record.target)) return true;
-              return false;
-            });
-            if (
-              textChanged ||
-              labelReferenceRecordsMatter(
-                records,
-                this.labelIds,
-                this.labelTargets,
-                this.host.getRootNode(),
-              )
-            ) {
-              this.excludedUnnamedDescriptors.clear();
-              this.deps.onSyncTabs();
-            }
-          },
+    const scope = this.host.getRootNode();
+    const roots = new Set<Node>(this.labelRoots);
+    if (this.labelIds.size) roots.add(scope);
+    this.releaseLabelRoots(roots);
+    for (const root of roots) {
+      if (this.labelObservations.has(root)) continue;
+      const release = subscribeInheritedAttributes(root, this.host.ownerDocument.defaultView?.MutationObserver, {
+        // Everything that can change the text a referenced label contributes, including an
+        // image's alt, an inert or closed branch and a nested label reference.
+        attributes: ['id', 'alt', 'aria-label', 'aria-labelledby', 'aria-hidden', 'hidden', 'inert', 'open', 'class', 'style'],
+        characterData: true,
+        childList: true,
+        changed: (records) => {
+          const textChanged = this.labelRoots.has(root as ShadowRoot) || records.some((record) => {
+            for (const target of this.labelTargets) if (target.contains(record.target)) return true;
+            return false;
+          });
+          if (textChanged || labelReferenceRecordsMatter(records, this.labelIds, this.labelTargets, scope)) {
+            this.excludedUnnamedDescriptors.clear();
+            this.deps.onSyncTabs();
+          }
         },
-      );
+      });
+      if (release) this.labelObservations.set(root, release);
     }
   }
 

@@ -199,6 +199,7 @@
 ["Washington, D.C.",38.89511],
 ["Dallas, TX",32.78306],
 ["Dallas, GA",33.92371],
+["Dallas, SD",43.23611],
 ["Atlanta, GA",33.749],
 ["Atlanta, Georgia",33.749],
 ["Istanbul, Turkey",41.01384],
@@ -214,6 +215,8 @@
 ["London, CA, USA",36.47606],
 ["Seoul, Korea",37.566],
 ["Kinshasa, Congo",-4.32758],
+["Kinshasa, Democratic Republic of the Congo",-4.32758],
+["Seoul, The Republic of Korea",37.566],
 ["Yangon, Burma",16.80528],
 ["Abidjan, Côte d'Ivoire",5.35444],
 ["Mbabane, Swaziland",-26.31667],
@@ -222,11 +225,15 @@
 ["Wheeling, West Virginia",40.06396]
 ],
 "refused": [
+["Atlanta, Republic of Georgia","No place found for \"Atlanta, Republic of Georgia\". Found: Atlanta, Georgia, United States; Atlanta, Michigan, United States; Atlanta, Texas, United States; Atlanta, Illinois, United States; Atlanta, Indiana, United States."],
+["Dallas, Republic of Sudan","No place found for \"Dallas, Republic of Sudan\". Found: Dallas, Texas, United States; Dallas, Oregon, United States; Dallas, Georgia, United States; Dallas, North Carolina, United States; Dallas, Pennsylvania, United States."],
+["Dallas, Republic of the Sudan","No place found for \"Dallas, Republic of the Sudan\". Found: Dallas, Texas, United States; Dallas, Oregon, United States; Dallas, Georgia, United States; Dallas, North Carolina, United States; Dallas, Pennsylvania, United States."],
 ["London, France","No place found for \"London, France\". Found: London, England, United Kingdom; London, Ontario, Canada; London, Ohio, United States; London, Kentucky, United States; London, Arkansas, United States."],
 ["Istanbul, Greece","No place found for \"Istanbul, Greece\". Found: Istanbul, Istanbul, Republic of Türkiye; İstanbulboğazı, Ordu, Republic of Türkiye; Istanbul Airport, Istanbul, Republic of Türkiye; Istanbul Old Town, Istanbul, Republic of Türkiye; Istanbul Atatürk Airport, Istanbul, Republic of Türkiye."],
 ["Abidjan, Nigeria","No place found for \"Abidjan, Nigeria\". Found: Abidjan, Abidjan Autonomous District, Ivory Coast; Abidjan, Niamey, Niger."],
 ["Albuquerque, Mexico","No place found for \"Albuquerque, Mexico\". Found: Albuquerque, New Mexico, United States; Alburquerque, Central Visayas, Philippines; Albuquerque, Huambo Province, Angola; Albuquerque, Pará, Brazil; Albuquerque, Ceará, Brazil."],
-["Praia, DE","No place found for \"Praia, DE\". Found: Praia, Praia Municipality, Cabo Verde; Praia Grande, São Paulo, Brazil; Praya, Azores, Portugal; Praia, Veneto, Italy; Praia, Inhambane Province, Mozambique."]
+["Praia, DE","No place found for \"Praia, DE\". Found: Praia, Praia Municipality, Cabo Verde; Praia Grande, São Paulo, Brazil; Praya, Azores, Portugal; Praia, Veneto, Italy; Praia, Inhambane Province, Mozambique."],
+["Kinshasa, Republic of the Congo","No place found for \"Kinshasa, Republic of the Congo\". Found: Kinshasa, Kinshasa City, Democratic Republic of Congo; Kinshasa Nongo, Bas-Congo Province, Democratic Republic of Congo; Kinshasa N'Dolo Airport, Kinshasa City, Democratic Republic of Congo."]
 ],
 "states": {"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","DC":"District of Columbia","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming"}
 }

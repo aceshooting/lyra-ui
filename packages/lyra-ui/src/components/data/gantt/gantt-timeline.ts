@@ -1,6 +1,6 @@
 import { html, nothing, svg, type TemplateResult } from 'lit';
 import { dateTimeFormat, localeWeekend } from '../../../internal/calendar-core.js';
-import { DAY_MS, dayOfWeek, parseEventTime, wallOf, type ZoneOffset } from '../../../internal/calendar-event-time.js';
+import { DAY_MS, dayOfWeek, parseEventTime, wallOf, wallToInstant, type ZoneOffset } from '../../../internal/calendar-event-time.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { RowWindow } from '../../../internal/row-window.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -97,11 +97,11 @@ export function todayTime(unit: TimeScaleUnit): number {
 /** Milliseconds until the today line moves or enters the timeline, or nothing once it is past the end. */
 export function todayDelay({ origin, end, scale }: GanttTimeline, offset: ZoneOffset): number | undefined {
   const now = Date.now();
-  const wall = wallOf(now, offset);
-  if (wall >= end) return undefined;
+  // The line stays until the time it shows is past the end.
+  if (wallOf(todayTime(scale), offset) >= end) return undefined;
   const step = todayStep(scale);
   // A longer delay than a timer can hold would fire at once.
-  return Math.min(Math.max(step - (now % step), origin - wall), 20 * DAY_MS) + 50;
+  return Math.min(Math.max(step - (now % step), wallToInstant(origin, offset) - now), 20 * DAY_MS) + 50;
 }
 
 /** Visible wall span of the chart. */

@@ -895,6 +895,38 @@ test('the references of a copied formula follow it, and those of a cut formula s
   assert.deepEqual(move('cut', at(1, 2), at(9, 2)), ['A1+$B$1']);
 });
 
+test('a copied formula follows its cell after changed line ends and after a copy that failed', async () => {
+  const session = await openSession(workbook({ sheets: [row(1, formula('C1', 'A1', 1)) + row(2, formula('C2', 'A2', 2))] })), h = makeCellsHarness(session);
+  const { onClipboardEvent, onGridActivate } = h.cells as unknown as { onClipboardEvent(event: ClipboardEvent): void; onGridActivate(event: KeyboardEvent): void };
+  const select = (startRow: number, endRow = startRow) => { h.cells.selectRange({ sheet: 0, startRow, startColumn: 2, endRow, endColumn: 2 }); };
+  const paste = (at: number, text: string, endRow = at) => {
+    select(at);
+    onClipboardEvent(clipboardEvent('paste', { 'text/plain': text }, [h.grid]));
+    const read = session.readCells({ sheet: 0, startRow: at, startColumn: 2, endRow, endColumn: 2 });
+    assert.ok(read.ok);
+    return read.value.cells.map(({ value }) => value);
+  };
+  select(0, 1);
+  const taken = clipboardEvent('copy', {}, [h.grid]);
+  onClipboardEvent(taken);
+  assert.deepEqual(paste(2, taken.store.get('text/plain')!.replaceAll('\r\n', '\n'), 3), [{ formula: 'A3' }, { formula: 'A4' }]);
+
+  assert.ok(session.setCells([{ sheet: 0, row: 1, column: 2, value: { formula: 'A1' } }]).ok);
+  const cell = {
+    getAttribute: (name: string) => (name === 'role' ? 'gridcell' : name === 'aria-colindex' ? '4' : null),
+    closest: () => ({ getAttribute: () => '2' }),
+  };
+  const copy = async (from: number, ok: boolean) => {
+    select(from);
+    h.setClipboardOk(ok);
+    onGridActivate({ type: 'keydown', key: 'c', ctrlKey: true, preventDefault() {}, stopPropagation() {}, composedPath: () => [cell, h.grid] } as unknown as KeyboardEvent);
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+  };
+  await copy(0, true);
+  await copy(1, false);
+  assert.deepEqual(paste(3, '=A1'), [{ formula: 'A4' }]);
+});
+
 test('the view grows past hidden rows and columns, and only within the limits', async () => {
   const session = await openSession(workbook({ sheets: [{
     before: '<cols><col min="27" max="28" width="9" hidden="1"/></cols>', rows: row(1, number('A1', 1)) + '<row r="101" hidden="1"/>',

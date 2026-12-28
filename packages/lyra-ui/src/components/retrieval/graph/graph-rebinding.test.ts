@@ -151,6 +151,25 @@ describe('lr-graph rebinding and rebuilds', () => {
     expect(internals.scene.simulation === simulation, 'a real change rebuilds').to.equal(false);
   });
 
+  it('draws SVG nodes where a restored layout puts them after they were moved', async () => {
+    const graph = await forceGraph('svg');
+    const saved = nodes.map((node, i) => ({ ...node, x: 50 + i * 100, y: 60 }));
+    const drawn = () => [...graph.shadowRoot!.querySelectorAll('[part="node"]')].map((el) => Number(el.getAttribute('cx')));
+    graph.layout = 'preset';
+    graph.nodes = saved;
+    await graph.updateComplete;
+    expect(drawn()).to.deep.equal([50, 150]);
+    // A drag or a tick writes to the elements only.
+    const { scene, svgSurface } = graphWork(graph);
+    scene.simNodes[0]!.x = 300;
+    svgSurface.tick();
+    expect(drawn()).to.deep.equal([300, 150]);
+    graph.nodes = saved.map((node) => ({ ...node }));
+    await graph.updateComplete;
+    expect(graph.getNodePosition('a')?.x).to.equal(50);
+    expect(drawn()).to.deep.equal([50, 150]);
+  });
+
   it('closes the hover of a node that a rebuild removes, in both renderers', async () => {
     for (const renderer of ['svg', 'canvas'] as const) {
       const graph = await forceGraph(renderer);

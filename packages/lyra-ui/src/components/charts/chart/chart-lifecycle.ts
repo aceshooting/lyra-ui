@@ -381,8 +381,10 @@ export class ChartLifecycleController {
     this.#preparedRuntimeLoad = pending;
   }
 
-  revealSourcePoint(ref: LyraSeriesPointRef | string): Promise<boolean> {
+  revealSourcePoint(source: LyraSeriesPointRef | string): Promise<boolean> {
     if (!this.#host.isConnected) return Promise.resolve(false);
+    // The caller may reuse its object before the point is looked up.
+    const ref = typeof source === 'string' ? source : { ...source };
     // The point belongs to the latest data, also while that waits for the next frame.
     this.#canvasRuntime?.canvasRenderer.flushPreparedUpdate();
     const ready = this.getPreparedController();

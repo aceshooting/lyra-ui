@@ -118,3 +118,13 @@ describe('lr-org-chart branches closed during a search', () => {
     expect([cards(chart), chart.collapsedKeys.length]).to.deep.equal([2, 1]);
   });
 });
+
+for (const [method, collapsed, shown] of [['collapseAll', false, 1], ['expandAll', true, 2]] as const) {
+  it(`keeps ${method}() called right after the first people arrive`, async () => {
+    const chart = await fixture<LyraOrgChart>(html`<lr-org-chart label="Team"></lr-org-chart>`);
+    chart.nodes = [{ id: 'a', name: 'Ada', collapsed }, { id: 'b', parentId: 'a', name: 'Bob' }];
+    chart[method]();
+    await chart.updateComplete;
+    expect(cards(chart)).to.equal(shown);
+  });
+}

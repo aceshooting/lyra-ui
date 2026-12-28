@@ -402,3 +402,27 @@ describe('<lr-log-viewer> measured rows', () => {
     }
   });
 });
+
+describe('<lr-log-viewer> focus outside the rendered rows', () => {
+  const focusedEntry = (el: LyraLogViewer): string | undefined =>
+    /^Entry \d+/.exec(el.shadowRoot!.activeElement?.closest('[part~="entry"]')?.querySelector('[part="message"]')?.textContent ?? '')?.[0];
+
+  for (const part of ['row', 'copy-button']) {
+    it(`stays on the ${part} of its entry while it is scrolled away and earlier entries are filtered out`, async () => {
+      const el = await mount(entries(600));
+      const viewport = viewportOf(el);
+      viewport.scrollTop = viewport.scrollHeight * 0.85;
+      await settled(el);
+      const name = firstShown(el);
+      expect(Number(name.slice(6))).to.be.greaterThan(400);
+      await focusByKeyboard(rowOf(el, name)!.querySelector<HTMLElement>(`[part~="${part}"]`)!);
+      viewport.scrollTop = 0;
+      await settled(el);
+      expect(focusedEntry(el), 'scrolled away').to.equal(name);
+      el.regex = true;
+      el.query = 'Entry [3-5]\\d\\d ';
+      await settled(el);
+      expect(focusedEntry(el), 'filtered').to.equal(name);
+    });
+  }
+});

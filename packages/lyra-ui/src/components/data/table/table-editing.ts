@@ -35,11 +35,12 @@ export class TableEditing<T> {
     },
   ) {}
 
-  /** Keyed row moves preserve a persistent editor's draft but can drop focus. Tracking its cell
+  /** Keyed row and column moves preserve an editor's draft but can drop focus. Tracking its cell
    * must never schedule a render. */
   #focusedEditorCell: Cell | null = null;
   /** Recheck before render because a click outside the table sends no new focusin here. */
   #editorHadFocusBeforeUpdate = false;
+  #rendering = false;
   /** Rendered row index of a closing editor that held focus, captured in `willUpdate()`. */
   #closingEditorRowIndex = 0;
   /** Whether a closing transient editor owned focus before render. */
@@ -189,10 +190,6 @@ export class TableEditing<T> {
     relayNativeEvent(this.host, event);
   };
 
-  get #hasAlwaysOnEditors(): boolean {
-    return this.host.columns.some((col) => normalizedEditTrigger(col.editTrigger) === 'always');
-  }
-
   #editorValue(row: T, column: TableColumn<T>): string {
     const value = column.editValue?.(row) ?? (row as Record<string, unknown>)[column.key] ?? '';
     return String(value);
@@ -240,8 +237,14 @@ export class TableEditing<T> {
       field.addEventListener('keydown', this.#forgetLocalizedCommit, { capture: true, once: true });
     }
     this.actions.commit(Object.freeze({ row: entry.row, rowKey: entry.key, columnKey, columnId: columnKey, value }));
+    if (!isTransient) return;
     // A commit listener can open another editor.
-    if (isTransient && this.actions.editingCell() === editing) this.actions.edit(null);
+    const close = (): void => {
+      if (this.actions.editingCell() === editing) this.actions.edit(null);
+    };
+    // Chromium reports the change of a focused field while a render moves it.
+    if (this.#rendering) queueMicrotask(close);
+    else close();
   }
 
   /** Hidden, inert sizer that makes an auto-layout `editType: 'select'` column at least as wide as
@@ -276,7 +279,7 @@ export class TableEditing<T> {
     });
   }
 
-  /** Track only persistent editors. Their nodes can move between renders. */
+  /** Editor nodes can move between renders. */
   onFocusIn = (event: FocusEvent): void => {
     const target = event.target;
     if (!isElementNode(target) || attributeOf(target, 'part') !== 'cell-editor') {
@@ -290,13 +293,13 @@ export class TableEditing<T> {
     this.#focusedEditorCell =
       columnKey !== undefined &&
       rowKey !== undefined &&
-      normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'always'
+      normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) !== undefined
         ? { rowKey, columnKey }
         : null;
   };
 
   /** If the focused editor left the rendered rows, forget it without focusing its replacement. */
-  #restoreAlwaysOnEditorFocus(): void {
+  #restoreEditorFocus(): void {
     const cell = this.#focusedEditorCell;
     if (cell === null) return;
     const editor = this.#editorElementFor(cell.rowKey, cell.columnKey);
@@ -404,6 +407,7 @@ export class TableEditing<T> {
   }
 
   beforeUpdate(changed: PropertyValues): void {
+    this.#rendering = true;
     const editing = this.actions.editingCell();
     if (editing !== null) {
       const column = this.view.columnsByKey.get(editing.columnKey);
@@ -429,7 +433,8 @@ export class TableEditing<T> {
   }
 
   afterUpdate(changed: PropertyValues): void {
-    if (this.#hasAlwaysOnEditors) this.#restoreAlwaysOnEditorFocus();
+    this.#rendering = false;
+    this.#restoreEditorFocus();
     // Target the opened cell because a persistent editor may appear first.
     if (changed.has('editingCell')) {
       const editing = this.actions.editingCell();

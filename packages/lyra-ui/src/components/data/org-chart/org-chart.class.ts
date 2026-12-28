@@ -660,6 +660,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   /** Expands every parent branch in the chart. */
   expandAll(): void {
+    // The next update must not close or open branches of people that this call already covered.
+    this.knownNodeIds = new Set(this.model.byId.keys());
     if (this.collapsedSet.size === 0) return;
     this.setCollapsed(new Set());
     this.requestUpdate('collapsedKeys');
@@ -671,6 +673,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     for (const entry of this.model.ordered) {
       if (entry.children.length > 0) next.add(entry.id);
     }
+    this.knownNodeIds = new Set(this.model.byId.keys());
     this.collapsedSet = next;
     this.searchClosed = next;
     this.ensureValidActiveKey();

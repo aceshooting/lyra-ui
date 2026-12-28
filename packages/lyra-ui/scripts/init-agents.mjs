@@ -554,7 +554,8 @@ function installSkill({ target, bundled, linkTarget, label, canonical, options, 
     return;
   }
   if (present) rmSync(target, { recursive: true, force: true });
-  mkdirSync(path.dirname(target), { recursive: true });
+  // The directory may be a link to one that does not exist yet.
+  mkdirSync(physicalPath(path.dirname(target)), { recursive: true });
   if (wantsCopy) {
     copySkill(bundled, target);
     report(status, `${label} (copy${copySuffix})`);

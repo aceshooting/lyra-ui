@@ -421,6 +421,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   @state() private commentLengthError = false;
   private panelHideToken = 0;
   private panelHideSettle?: { cancel(): void };
+  /** The user chose or cleared the current reasons, so `reasonIds` no longer decides them. */
   private reasonDraftDirty = false;
   private readonly detailProjections = new WeakMap<object, FeedbackDetailProjection>();
   private pendingInternalRating: { rating: MessageFeedbackValue } | undefined;
@@ -643,7 +644,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     if (changed.has('comment')) {
       this.commentDraft = controlledComment;
     }
-    if (changed.has('detail') || changed.has('detailByRating')) {
+    // A rating without a panel only keeps the draft: the panel it was made in fits it to its reasons.
+    if ((changed.has('detail') || changed.has('detailByRating')) && (!this.rating || this.expands(this.rating))) {
       if (!this.reasonDraftDirty && isRuntimeArray(this.reasonIds) && this.reasonIds.length > 0) {
         this.selectedReasonIds = this.normalizedControlledReasonIds();
       } else {
@@ -760,7 +762,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         }
         this.setRatingFromInteraction(null);
         this.panelOpen = false;
-        this.reasonDraftDirty = false;
+        this.reasonDraftDirty = true;
         this.selectedReasonIds = [];
         this.commentDraft = '';
         this.emit('lr-feedback-change', { rating: null });
@@ -786,7 +788,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         return;
       }
       this.setRatingFromInteraction(null);
-      this.reasonDraftDirty = false;
+      this.reasonDraftDirty = true;
       this.selectedReasonIds = [];
       this.commentDraft = '';
       this.emit('lr-feedback-change', { rating: null });
@@ -802,7 +804,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       return;
     }
     if (!this.keepComment) {
-      this.reasonDraftDirty = false;
+      this.reasonDraftDirty = true;
       this.selectedReasonIds = [];
       this.commentDraft = '';
     }
@@ -1050,7 +1052,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       if (transaction.kind === 'withdraw') {
         this.setRatingFromInteraction(null);
         this.panelOpen = false;
-        this.reasonDraftDirty = false;
+        this.reasonDraftDirty = true;
         this.selectedReasonIds = [];
         this.commentDraft = '';
         this.emit('lr-feedback-change', { rating: null });

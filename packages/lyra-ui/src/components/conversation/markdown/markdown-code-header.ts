@@ -39,6 +39,12 @@ function partNode<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/** What a copy of the block takes. */
+const copyText = (record: MarkdownCodeBlockRecord | undefined): string | undefined => record?.original?.() ?? record?.source;
+
+const sameCode = (a: MarkdownCodeBlockRecord | undefined, b: MarkdownCodeBlockRecord | undefined): boolean =>
+  a?.language === b?.language && copyText(a) === copyText(b);
+
 const glyphs = new WeakMap<Document, Map<Status, SVGSVGElement>>();
 
 function glyph(button: HTMLButtonElement, status: Status): void {
@@ -93,7 +99,8 @@ export class MarkdownCodeHeaderController implements ReactiveController {
   private lastLocalizationGeneration?: number;
   private contentVersion: unknown;
   private contentRoot: ParentNode | null = null;
-  private remembered?: { button: Element; index: number };
+  /** `record` only where no other block had the same code, so that it tells where the block went. */
+  private remembered?: { button: Element; index: number; record?: MarkdownCodeBlockRecord | undefined };
   private readonly sink: AnnouncementSinkController;
 
   constructor(private readonly host: HeaderHost, private readonly options: HeaderOptions) {
@@ -113,19 +120,12 @@ export class MarkdownCodeHeaderController implements ReactiveController {
   }
 
   setBlocks(next: readonly MarkdownCodeBlockRecord[], start = 0): void {
+    this.rememberFocus();
     const previousMultiple = this.records.length > 1;
     const nextMultiple = next.length > 1;
     if (previousMultiple !== nextMultiple) this.allMetadataDirty = true;
     for (let i = start; i < Math.max(this.records.length, next.length); i++) {
-      const previous = this.records[i];
-      const current = next[i];
-      if (previous?.language !== current?.language || previous?.source !== current?.source) {
-        const hadFeedback = this.feedback.has(i);
-        this.resetIndex(i);
-        if (hadFeedback || previous?.language !== current?.language || previous === undefined || current === undefined) {
-          this.dirtyButtons.add(i);
-        }
-      }
+      this.replace(i, next[i]);
     }
     for (let index = start; index < next.length; index++) this.records[index] = { ...next[index]! };
     this.records.length = next.length;
@@ -133,25 +133,44 @@ export class MarkdownCodeHeaderController implements ReactiveController {
 
   /** Records of the code blocks that are still arriving, behind the settled ones. A copy takes what is there. */
   setProvisional(settled: number, records: readonly MarkdownCodeBlockRecord[]): void {
+    this.rememberFocus();
     const previousMultiple = this.records.length > 1;
     const nextLength = settled + records.length;
     const nextMultiple = nextLength > 1;
     if (previousMultiple !== nextMultiple) this.allMetadataDirty = true;
     const end = Math.max(this.records.length, nextLength);
     for (let i = settled; i < end; i++) {
-      const previous = this.records[i];
-      const current = i < nextLength ? records[i - settled] : undefined;
-      if (previous?.language !== current?.language || previous?.source !== current?.source ||
-          this.feedback.has(i) && previous?.original?.() !== current?.original?.()) {
-        const hadFeedback = this.feedback.has(i);
-        this.resetIndex(i);
-        if (hadFeedback || previous?.language !== current?.language || previous === undefined || current === undefined) {
-          this.dirtyButtons.add(i);
-        }
-      }
+      this.replace(i, i < nextLength ? records[i - settled] : undefined);
     }
     this.records.length = settled;
     for (const record of records) this.records.push({ ...record });
+  }
+
+  /** Prepares for another record at this index. Copied feedback stays only while a copy would give the same text. */
+  private replace(index: number, current: MarkdownCodeBlockRecord | undefined): void {
+    const previous = this.records[index];
+    const relabelled = previous?.language !== current?.language;
+    if (relabelled || (this.feedback.has(index) && copyText(previous) !== copyText(current))) this.resetIndex(index);
+    if (relabelled) this.dirtyButtons.add(index);
+  }
+
+  /** Remembers the focused button with the block it was shown for, before other records take over. */
+  private rememberFocus(): void {
+    const active = activeFocusFromHost(this.host);
+    if (active && active === this.remembered?.button) return;
+    const index = active ? this.buttons.get(active) : undefined;
+    this.remembered = undefined;
+    if (!active || index === undefined) return;
+    const record = this.records[index];
+    const alone = this.records.filter((other) => sameCode(other, record)).length === 1;
+    this.remembered = { button: active, index, record: alone ? record : undefined };
+  }
+
+  /** Where the block of the remembered button is now. An edited block keeps its place. */
+  private blockIndex({ index, record }: { index: number; record?: MarkdownCodeBlockRecord | undefined }): number {
+    if (!record || sameCode(this.records[index], record)) return index;
+    const moved = this.records.findIndex((other) => sameCode(other, record));
+    return moved < 0 ? index : moved;
   }
 
   private resetIndex(index: number): void {
@@ -183,9 +202,7 @@ export class MarkdownCodeHeaderController implements ReactiveController {
   hostAdopted(): void { this.release(); }
 
   hostUpdate(): void {
-    const active = activeFocusFromHost(this.host);
-    const index = active ? this.buttons.get(active) : undefined;
-    if (active && index !== undefined) this.remembered = { button: active, index };
+    this.rememberFocus();
   }
 
   private syncButtonMetadata(index: number, button: HTMLButtonElement): void {
@@ -303,7 +320,7 @@ export class MarkdownCodeHeaderController implements ReactiveController {
       const document = this.host.ownerDocument;
       const active = activeFocusFromHost(this.host);
       if (!active || active === document.body || active === document.documentElement) {
-        this.liveButtons.get(remembered.index)?.focus({ preventScroll: true });
+        this.liveButtons.get(this.blockIndex(remembered))?.focus({ preventScroll: true });
       }
     }
   }
@@ -330,6 +347,6 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     });
     this.feedback.set(index, feedback);
     this.dirtyButtons.add(index);
-    return feedback.write(record.original?.() ?? record.source);
+    return feedback.write(copyText(record)!);
   }
 }

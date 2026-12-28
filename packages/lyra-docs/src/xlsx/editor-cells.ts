@@ -259,11 +259,16 @@ export class EditorCells {
     return Number.isFinite(size) && size > 0 ? size : 16;
   }
 
+  /** The sheet that `activeSheet` stands for: the nearest one, or the first when it is no whole number. */
+  get wantedSheet(): number {
+    const sheets = this.host.session?.sheets(), { activeSheet } = this.element;
+    return sheets?.ok && Number.isSafeInteger(activeSheet) ? Math.max(0, Math.min(sheets.value.length - 1, activeSheet)) : 0;
+  }
   /** Build the rows and columns for the active sheet, or extend them after an edit past their end. */
   syncView(): void {
     const { session } = this.host, sheets = session?.sheets(), revision = this.host.snapshot?.revision;
     if (!session || !sheets?.ok || !sheets.value.length || !revision) { this.view = null; this.viewKey = ''; return; }
-    const wanted = Number.isSafeInteger(this.element.activeSheet) ? Math.max(0, Math.min(sheets.value.length - 1, this.element.activeSheet)) : 0;
+    const wanted = this.wantedSheet;
     if (wanted !== this.element.activeSheet) this.element.activeSheet = wanted;
     const sheet = sheets.value[wanted]!, moved = this.view?.sheet.index !== wanted;
     const pinned = !this.width || !SheetView.tooWide(sheet, this.width, this.rem), key = [revision.documentId, wanted, this.host.locale, pinned].join(' ');
@@ -585,7 +590,8 @@ export class EditorCells {
       if (!this.canEditSheet) { this.refuse(this.host.refusalText(this.sheetRefusalReason())); return; }
       const text = event.clipboardData.getData('text/plain');
       if (text !== '') {
-        if (this.clipboard && text === this.clipboard.tsv) {
+        // The clipboard of the system may change the line ends.
+        if (this.clipboard && text.replaceAll('\r\n', '\n') === this.clipboard.tsv.replaceAll('\r\n', '\n')) {
           this.paste(session, view, revision, this.clipboard.texts, this.clipboard);
           return;
         }
@@ -646,9 +652,13 @@ export class EditorCells {
         const { rows, columns } = view.selectedPositions(this.selection);
         if (!rows.length || !columns.length) return;
         if (rows.length * columns.length > XLSX_LIMITS.edits) { this.refuse(this.host.refusalText('resource-limit')); return; }
-        const copied = this.clipboard = this.buildCopyData(view, rows, columns, cut);
+        const previous = this.clipboard, copied = this.clipboard = this.buildCopyData(view, rows, columns, cut);
         const cutToken = ++this.cutToken;
-        const writing = writeClipboardText(this.element.ownerDocument, copied.tsv);
+        const writing = writeClipboardText(this.element.ownerDocument, copied.tsv).then(ok => {
+          // The clipboard still holds the copy before.
+          if (!ok && this.clipboard === copied) this.clipboard = previous;
+          return ok;
+        });
         if (cut) {
           void writing.then(ok => {
             if (!ok) this.announceCopy(false);

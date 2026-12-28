@@ -1,8 +1,9 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
+import { flattenedParentElement } from './composed-tree.js';
 import { requestLayoutPass } from './layout-pass.js';
 import { loadWhileNeeded } from './lyra-element-chunk-fallback.js';
-import { getRootNodeOf, shadowRootHostOf } from './safe-dom-read.js';
+import { getRootNodeOf } from './safe-dom-read.js';
 
 // Only a visible surface without glass follows its style scopes, so the first load leaves this out.
 let subscribe: typeof subscribeInheritedAttributes | undefined;
@@ -101,23 +102,26 @@ export class GlassScrollLayer implements ReactiveController {
     view.addEventListener('lr-style-change', this.#handleStyleChange);
     const releases = [() => view.removeEventListener('lr-style-change', this.#handleStyleChange)];
     const followScopes = (): void => {
-      for (let node: Element | null = this.#host; node;) {
-        const root = getRootNodeOf(node);
+      // Styles inherit through a slot, so the tree of each slot around the host counts too.
+      const roots = new Set<Node>();
+      for (let node: Element | null = this.#host; node; node = flattenedParentElement(node)) {
+        roots.add(getRootNodeOf(node));
+      }
+      for (const root of roots) {
         const release = subscribe!(root, view.MutationObserver, {
           attributes: ['data-lr-surface'],
           changed: () => { this.#scheduleMeasure(); return false; },
         });
         if (release) releases.push(release);
-        node = shadowRootHostOf(root);
       }
     };
     if (subscribe) followScopes();
     else {
       const start = (): void => {
         if (!waiting.delete(start)) return;
-        followScopes();
         // A scope may have changed while the code loaded.
         this.#scheduleMeasure();
+        followScopes();
       };
       waiting.add(start);
       releases.push(() => waiting.delete(start));

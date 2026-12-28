@@ -569,7 +569,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
    * native Popover API exists, so its backdrop, spotlight and step popover paint above every page
    * layer whatever the stacking contexts around the host. Default (modal) steps are always shown
    * in the top layer; an interactive step otherwise is only when an ancestor traps the host or
-   * its target is itself in the top layer, so overlays the live target opens stay above the tour.
+   * its target has an open popover or modal dialog as an ancestor, so overlays the live target opens
+   * stay above the tour.
    * Use it for a tour host inside a fixed or sticky header, toolbar or rail with its own `z-index`
    * that a sibling surface stacked higher would otherwise cover: such an ancestor is only a
    * stacking context, not a containing block, so the automatic escape never applies, and no
@@ -1074,7 +1075,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   }
 
   /** Promotes the host to the top layer until the tour ends; an interactive step only when opted
-   *  in with `topLayer` or when it must escape (trapped, or its target is in the top layer), so
+   *  in with `topLayer` or when it must escape (trapped, or its target is inside the top layer), so
    *  overlays its target opens stay above. */
   #escapeContainingBlock(): void {
     const target = this.activeTargetSnapshot;

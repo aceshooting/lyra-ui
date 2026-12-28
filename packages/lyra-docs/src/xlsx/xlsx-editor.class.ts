@@ -228,7 +228,7 @@ export class LyraXlsxEditor extends LyraElement<XlsxEditorEvents> {
     }
     const { cells } = this;
     // Open text belongs to the sheet that is still shown.
-    if (cells?.view && cells.view.sheet.index !== this.activeSheet) cells.settle();
+    if (cells?.view && cells.view.sheet.index !== cells.wantedSheet) cells.settle();
     cells?.syncView();
   }
 

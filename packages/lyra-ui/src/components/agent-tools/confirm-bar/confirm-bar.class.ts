@@ -35,7 +35,7 @@ import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { preventHeldPress, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
+import { preventHeldPress, shouldIgnoreActivationKey } from '../../../internal/key-guards.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { ApprovalArguments } from '../approval-arguments.js';
 import { approvalArgumentsStyles } from '../approval-arguments.styles.js';
@@ -553,9 +553,10 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    *  is not routed through `activateOverlay()`. Stops propagation only when Escape actually denied
    *  something: `decide()` is a no-op
    *  while `disabled`, already decided, or `pendingAction`, and swallowing Escape in that case would
-   *  refuse to close an unrelated enclosing dialog for no reason. */
+   *  refuse to close an unrelated enclosing dialog for no reason. A held key denies once, not also the
+   *  proposal that a host shows next. */
   private onBaseKeyDown = (event: KeyboardEvent): void => {
-    if (!this.escapeDenies || event.key !== 'Escape' || shouldIgnoreNavigationKey(event)) return;
+    if (!this.escapeDenies || event.key !== 'Escape' || shouldIgnoreActivationKey(event)) return;
     // An open popup inside the bar owns this Escape; expanded details disclosures do not.
     const path = event.composedPath();
     const hostIndex = path.indexOf(this);

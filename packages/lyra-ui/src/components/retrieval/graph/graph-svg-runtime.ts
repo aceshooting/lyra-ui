@@ -194,6 +194,9 @@ export class GraphSvgRuntime {
       this.host.renderRoot.querySelectorAll('[part="community-label"]')
     ) as SVGTextElement[];
 
+    // Ticks and drags write positions that the template does not know, so it can skip a new one.
+    if (!reboundSurface && (changed.has('simNodes') || changed.has('simLinks'))) this.#writePositions();
+
     if (this.host.layout === 'force' && hasD3Force(this.viewport.d3)) {
       const { simNodes } = this.scene;
       nodeEls.forEach((el, i) => {
@@ -291,6 +294,12 @@ export class GraphSvgRuntime {
   }
 
   tick(): void {
+    this.#writePositions();
+    // Settling and dragging move screen positions even when the camera is fixed.
+    this.viewport.scheduleViewportChange();
+  }
+
+  #writePositions(): void {
     this.scene.simNodes.forEach((n, i) => {
       const el = this.nodeEls[i];
       if (el) {
@@ -371,8 +380,6 @@ export class GraphSvgRuntime {
         labelEl.setAttribute('y', String(hullTopY(hull) - HULL_PADDING));
       }
     });
-    // Settling and dragging move screen positions even when the camera is fixed.
-    this.viewport.scheduleViewportChange();
   }
 
   /** Hide all edge labels through one group attribute, without a Lit render. */

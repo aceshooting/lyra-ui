@@ -232,7 +232,11 @@ describe('lr-chart prepared updates', () => {
       if (updated) await el.updateComplete;
       expect(points(el).at(-1)!.y, 'the replacement waits').to.equal(5);
       // The data before had six points.
-      expect(await el.revealSourcePoint({ seriesId: 's0', sourceIndex: 7 })).to.equal(true);
+      const ref = { seriesId: 's0', sourceIndex: 7 };
+      const revealed = el.revealSourcePoint(ref);
+      // The caller may use its object again at once.
+      ref.sourceIndex = 6;
+      expect(await revealed).to.equal(true);
       await el.updateComplete;
       expect(points(el).some(({ x }) => x === 7)).to.equal(true);
       expect(points(el).some(({ y }) => y === 12), 'the latest data').to.equal(true);

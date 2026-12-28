@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { render } from 'lit';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { twoFrames } from '../../../../test/frames.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
@@ -276,6 +277,23 @@ describe('lr-tab-group external label references', () => {
       wrap.remove();
     }
   });
+});
+
+it('renames the tab when text inside the shadow root of its label changes', async () => {
+  for (const inside of ['label', 'tab'] as const) {
+    const label = html`<div id="hardening-shadow"></div>`;
+    const wrap = await fixture<HTMLElement>(html`<div></div>`);
+    render(html`${inside === 'label' ? label : null}
+      <lr-tab-group><lr-tab panel="a" aria-labelledby=${inside === 'label' ? 'hardening-shadow' : ''}>${inside === 'tab' ? label : null}</lr-tab><lr-tab-panel name="a">Panel</lr-tab-panel></lr-tab-group>`, wrap);
+    const span = document.createElement('span');
+    span.textContent = 'Sales';
+    wrap.querySelector('#hardening-shadow')!.attachShadow({ mode: 'open' }).append(span);
+    const el = wrap.querySelector<LyraTabGroup>('lr-tab-group')!;
+    await waitUntil(() => tabButton(el, 'a')?.getAttribute('aria-label') === 'Sales', `initial name from the ${inside}`);
+    span.firstChild!.nodeValue = 'Returns';
+    await waitUntil(() => tabButton(el, 'a').getAttribute('aria-label') === 'Returns', `the name follows the ${inside}`, { timeout: 1000 });
+    wrap.remove();
+  }
 });
 
 describe('lr-tab-group and lr-tab normalization', () => {

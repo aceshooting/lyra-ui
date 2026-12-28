@@ -473,8 +473,12 @@ export class DashboardStore {
     if (!publication) throw new DashboardError('unpublished', 'The requested publication is unavailable.');
     // Followers open it under the current catalog and permissions, so it must pass them now.
     this.#definition(publication.definition, context);
+    let { definition } = current;
+    // The draft is stored in its current shape, as by every other write. One that cannot be opened any more does not stop a rollback.
+    try { definition = this.#definition(definition, context); }
+    catch (error) { if (!(error instanceof DashboardError)) throw error; }
     const revision = expectedRevision + 1;
-    const next = { ...current, metadata: { ...current.metadata, revision, publishedRevision }, history: this.#appendHistory(current.history, current.publications, publishedRevision, { revision, definition: current.definition }) };
+    const next = { ...current, definition, metadata: { ...current.metadata, revision, publishedRevision }, history: this.#appendHistory(current.history, current.publications, publishedRevision, { revision, definition }) };
     return this.#save(context, next, id, expectedRevision, 'publish', current.metadata);
   }
   async fork(context: DashboardContext, id: string, policy: DashboardUpdatePolicy = { mode: 'follow' }): Promise<DashboardDocument> {

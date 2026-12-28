@@ -906,3 +906,38 @@ it('fails closed on oversized activity content and ignores unmapped events', () 
   expect(limited({ type: 'MESSAGES_SNAPSHOT', messages } as never)[0]).to.include({ type: 'error', code: 'stream_limit_exceeded' });
   expect(limited({ type: 'NOT_AN_AG_UI_EVENT' } as never)).to.deep.equal([]);
 });
+
+it('completes the calls of a message snapshot with results that arrive later, in any order', () => {
+  const adapter = new AgUiStreamAdapter();
+  const call = (id: string) => ({ id, type: 'function', function: { name: 'search', arguments: `{"q":"${id}"}` } });
+  const events = [
+    ...adapter.push({ type: 'MESSAGES_SNAPSHOT', messages: [{ id: 'a', role: 'assistant', content: 'Searching', toolCalls: [call('c1'), call('c2')] }] }),
+    ...adapter.push({ type: 'TOOL_CALL_RESULT', eventId: '1', messageId: 't2', toolCallId: 'c2', content: 'two' }),
+    ...adapter.push({ type: 'TOOL_CALL_RESULT', eventId: '2', messageId: 't1', toolCallId: 'c1', content: 'one' }),
+  ];
+  const state = reduceAgentStreamEvents(createAgentStreamState(), events);
+  const [first, second] = [['c1', 'one'], ['c2', 'two']].map(([id, result]) => ({ id, name: 'search', args: { q: id }, status: 'success', result }));
+  expect(state.messages.length).to.equal(1);
+  expect(state.messages[0]!.status).to.equal('sent');
+  expect(state.messages[0]!.parts!.map((part) => part.type === 'tool-call' ? part.invocation : part.type)).to.deep.equal(['text', first, second]);
+  expect(state.tools).to.deep.equal([second, first]);
+});
+
+it('keeps the name and arguments of a message snapshot for a call that had already started', () => {
+  const events = [
+    { type: 'TOOL_CALL_START', toolCallId: 'c1', toolCallName: 'search' },
+    { type: 'MESSAGES_SNAPSHOT', messages: [{ id: 'a', role: 'assistant', toolCalls: [
+      { id: 'c1', type: 'function', function: { name: 'search', arguments: '{"q":"x"}' } },
+    ] }] },
+    { type: 'TOOL_CALL_ARGS', toolCallId: 'c1', delta: '"x"}' },
+    { type: 'TOOL_CALL_RESULT', messageId: 't', toolCallId: 'c1', content: 'one' },
+  ];
+  for (const skipped of ['', 'TOOL_CALL_ARGS']) {
+    const adapter = new AgUiStreamAdapter();
+    const sent = events.filter(({ type }) => type !== skipped).flatMap((event) => adapter.push(event));
+    const { messages, tools } = reduceAgentStreamEvents(createAgentStreamState(), sent);
+    const done = { id: 'c1', name: 'search', args: { q: 'x' }, status: 'success', result: 'one' };
+    const [part] = messages[0]!.parts!;
+    expect([part?.type === 'tool-call' && part.invocation, tools[0]]).to.deep.equal([done, done]);
+  }
+});

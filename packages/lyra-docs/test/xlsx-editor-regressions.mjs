@@ -462,6 +462,11 @@ async function runSuite(page, check) {
     await cell(page, 'B3').locator('input').fill('42');
     await show(1);
     assert.equal(await value(page, 'B3'), 42);
+    await show(0);
+    await select(page, 'D5');
+    await field(page).fill('=SUM(B2');
+    assert.equal(await show(-1), 0);
+    assert.equal(await field(page).inputValue(), '=SUM(B2', 'a number outside the range that means the same sheet keeps the open text');
   });
 
   await check('forced-colors error border cue and empty aria-label fallback', async () => {
