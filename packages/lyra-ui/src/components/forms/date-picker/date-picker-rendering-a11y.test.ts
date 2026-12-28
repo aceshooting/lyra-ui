@@ -707,19 +707,20 @@ it("renders a disabled day cell's opacity from the shared --lr-opacity-disabled 
   const el = (await fixture(html`
     <lr-date-picker
       value="2026-07-15"
-      disabled
+      min="2026-07-10"
       style="--lr-opacity-disabled: 0.42"
     ></lr-date-picker>
   `)) as LyraDatePicker;
   await el.updateComplete;
-  const day = el.shadowRoot!.querySelector(
-    '[part~="day"]'
-  ) as HTMLButtonElement;
-  expect(
-    day.disabled,
-    "expected the picker-level disabled state to disable its day cells"
-  ).to.be.true;
+  const day = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="day"]:disabled')!;
   expect(getComputedStyle(day).opacity).to.equal("0.42");
+  expect(getComputedStyle(el).opacity).to.equal("1");
+
+  // A disabled picker is dimmed as a whole, so its days are not dimmed again.
+  el.disabled = true;
+  await el.updateComplete;
+  expect(getComputedStyle(day).opacity).to.equal("1");
+  expect(getComputedStyle(el).opacity).to.equal("0.42");
 });
 
 it("draws a keyboard focus ring on both month navigation buttons", async () => {

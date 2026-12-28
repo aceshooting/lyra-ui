@@ -63,8 +63,8 @@ describe('lr-message-actions focus ownership', () => {
     expect(failedChecks).to.equal(0);
   });
 
-  it('continues reconciling direct actions when an author tabIndex setter throws', async () => {
-    const { toolbar, first } = await mount();
+  it('manages every direct action without an author tabIndex setter that throws', async () => {
+    const { toolbar, first, second } = await mount();
     const added = document.createElement('button');
     added.textContent = 'Added';
     let writes = 0;
@@ -80,13 +80,14 @@ describe('lr-message-actions focus ownership', () => {
     try {
       toolbar.append(added);
       await waitUntil(() => added.tabIndex === -1, 'later direct actions are reconciled');
-      expect(writes > 0).to.equal(true);
+      expect(writes).to.equal(0);
+      expect([first, second, added].map((button) => button.getAttribute('tabindex'))).to.deep.equal(['0', '-1', '-1']);
     } finally {
       Reflect.deleteProperty(first, 'tabIndex');
     }
   });
 
-  it('continues restoring later direct actions when an author attribute method throws', async () => {
+  it('restores every direct action without an author attribute method that throws', async () => {
     const { toolbar, first, second } = await mount();
     const nativeRemoveAttribute = first.removeAttribute.bind(first);
     let releases = 0;
@@ -101,7 +102,8 @@ describe('lr-message-actions focus ownership', () => {
     try {
       toolbar.replaceChildren();
       await waitUntil(() => !second.hasAttribute('tabindex'), 'later direct actions regain their authored state');
-      expect(releases > 0).to.equal(true);
+      expect(releases).to.equal(0);
+      expect(first.hasAttribute('tabindex')).to.equal(false);
     } finally {
       Reflect.deleteProperty(first, 'removeAttribute');
     }

@@ -43,25 +43,28 @@ async function expectSourceReset(
 
 describe('viewer source search resets', () => {
   const rows = [['Value'], ...Array.from({ length: 1_001 }, () => ['hit'])];
+  const table = { fields: ['Value'], rows: Array.from({ length: 1_001 }, () => ({ Value: 'hit' })) };
   const tabularCases: Array<{
     name: string;
     create: () => Promise<TabularSearchResetViewer>;
+    next: object;
   }> = [
     {
       name: 'CSV',
       create: () => fixture(html`<lr-csv-viewer src="previous-source" .rows=${rows}></lr-csv-viewer>`),
+      next: { rows: [...rows] },
     },
     {
       name: 'dataset',
-      create: () => fixture(html`<lr-dataset-viewer src="previous-source" .table=${{
-        fields: ['Value'], rows: Array.from({ length: 1_001 }, () => ({ Value: 'hit' })),
-      }}></lr-dataset-viewer>`),
+      create: () => fixture(html`<lr-dataset-viewer src="previous-source" .table=${table}></lr-dataset-viewer>`),
+      next: { table: { ...table } },
     },
     {
       name: 'spreadsheet',
       create: () => fixture(html`<lr-spreadsheet-viewer src="previous-source" .workbook=${{
         sheets: [{ name: 'One', rows }],
       }}></lr-spreadsheet-viewer>`),
+      next: { workbook: { sheets: [{ name: 'One', rows }] } },
     },
   ];
 
@@ -79,8 +82,13 @@ describe('viewer source search resets', () => {
       });
       expect(renderedRow(true)?.textContent ?? '').to.include('hit');
 
-      const reset = oneEvent(viewer, 'lr-search-change');
+      // The content set on the viewer outranks `src`, so another address is no new source.
       viewer.src = '';
+      await viewer.updateComplete;
+      expect(renderedRow(true)?.textContent ?? '').to.include('hit');
+
+      const reset = oneEvent(viewer, 'lr-search-change');
+      Object.assign(viewer, testCase.next);
       expect((await reset as CustomEvent).detail).to.deep.equal(canonicalReset);
       await viewer.updateComplete;
       await waitUntil(() => Boolean(renderedRow()) && !renderedRow(true));

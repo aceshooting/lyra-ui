@@ -905,22 +905,14 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
         ? preferredIndex
         : Math.min(Math.max(0, index), stops.length - 1);
     stops.forEach(({ action }, stopIndex) => {
-      try {
-        action.setTabIndex(stopIndex === this.activeStopIndex ? 0 : -1);
-      } catch {
-        // Direct actions can override the tabIndex setter; keep reconciling the other stops.
-      }
+      action.setTabIndex(stopIndex === this.activeStopIndex ? 0 : -1);
     });
     this.managedStops = stops;
     this.observeStopChanges();
   }
 
   private releaseManagedStop(stop: ManagedToolbarAction): void {
-    try {
-      stop.action.releaseTabIndex?.();
-    } catch {
-      // Direct actions can override attribute methods; keep restoring the other stops.
-    }
+    stop.action.releaseTabIndex?.();
     if (this.directActions.get(stop.owner) === stop.action) {
       this.directActions.delete(stop.owner);
     }
