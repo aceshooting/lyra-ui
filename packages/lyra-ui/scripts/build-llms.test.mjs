@@ -964,7 +964,7 @@ for (const [tag, target, effect] of [
 }
 assert.match(
   migration,
-  /\| `<wa-popover>`[^\n]*Automatic:[^\n]*belongs on virtualElement/u,
+  /\| `<wa-popover>`[^\n]*Automatic:[^\n]*Move virtual anchors to virtualElement/u,
   'the notes of an automatic mapping reach the guide',
 );
 assert.match(

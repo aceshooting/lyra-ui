@@ -158,7 +158,7 @@ const admittedTuple: typeof FILTERS = narrowed.filters;
 void admittedTuple;
 declare const mutableBar: LyraFilterBar<LyraFilterBarFilterDefinition[]>;
 // @ts-expect-error the admitted array is frozen
-mutableBar.filters.push;
+void mutableBar.filters.push;
 
 // --- A default of another shape is a type error --------------------------------
 // @ts-expect-error a text filter holds a string

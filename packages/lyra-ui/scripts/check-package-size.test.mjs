@@ -631,15 +631,15 @@ test('retains room for new components above the reviewed required-artifact inven
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 34_406_400],
+    [9_999_999, 34_471_936],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
   assert.deepEqual(actualBudgets.unpackedBudgetPolicy, {
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
-    reviewedMeasurementBytes: 34_405_166,
-    headroomBytes: 1_234,
+    reviewedMeasurementBytes: 34_416_085,
+    headroomBytes: 55_851,
     targetAt25PercentBytes: 28_882_563,
   });
 

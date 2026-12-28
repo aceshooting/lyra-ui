@@ -674,6 +674,14 @@ These named interfaces and helper signatures are available to typed integrations
     muted: boolean;
     playbackRate: number;
   }`
+  (deprecated name with the same fields: `VideoState {
+    playing: boolean;
+    currentTime: number;
+    duration: number;
+    volume: number;
+    muted: boolean;
+    playbackRate: number;
+  }`)
 
 Numeric language regions (for example `es-419` and `en-001`) do not derive a single country flag.
 Use the locale's visible label, or explicitly choose a `country` when the application needs a

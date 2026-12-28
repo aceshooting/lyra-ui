@@ -11,7 +11,12 @@ when server-rendering populated lists).
   readonly excerpt?: string; readonly createdAt: Date | string | number; readonly read: boolean;
   readonly href?: string; readonly variant?: LyraVariant;
   readonly avatarSrc?: string; readonly avatarInitials?: string; readonly iconName?: string;
-  readonly iconLibrary?: string }` records. A timestamp can be a
+  readonly iconLibrary?: string }`
+  (deprecated name with the same fields: `NotificationListItem { readonly id: string; readonly title: string; readonly actor?: string;
+  readonly excerpt?: string; readonly createdAt: Date | string | number; readonly read: boolean;
+  readonly href?: string; readonly variant?: LyraVariant;
+  readonly avatarSrc?: string; readonly avatarInitials?: string; readonly iconName?: string;
+  readonly iconLibrary?: string }`) records. A timestamp can be a
   date string, epoch milliseconds, or a `Date`. Invalid timestamps are omitted. The optional
   variant applies to the unread badge, the Open action and an initials or icon avatar.
 - `avatarSrc`, `iconName` (with an optional `iconLibrary`) and `avatarInitials` add an `lr-avatar` at
@@ -37,9 +42,11 @@ when server-rendering populated lists).
 - The `empty` slot replaces the default blank-state message.
 
 **Events:**
-- Non-cancelable `lr-notification-read-request` carries a frozen `LyraNotificationReadRequestDetail { readonly ids: readonly string[] }` for one unread notification or all
+- Non-cancelable `lr-notification-read-request` carries a frozen `LyraNotificationReadRequestDetail { readonly ids: readonly string[] }`
+  (deprecated name with the same fields: `NotificationReadRequestDetail { readonly ids: readonly string[] }`) for one unread notification or all
   unread notifications, shown or not. Apply the change to your data and assign a new `items` array.
-- Cancelable `lr-notification-open` carries `LyraNotificationOpenDetail { readonly id: string; readonly href?: string }`. An accepted `href` uses
+- Cancelable `lr-notification-open` carries `LyraNotificationOpenDetail { readonly id: string; readonly href?: string }`
+  (deprecated name with the same fields: `NotificationOpenDetail { readonly id: string; readonly href?: string }`). An accepted `href` uses
   native link navigation. Call `preventDefault()` when using application routing. Rows without
   an accepted URL expose Open as a button for application-defined handling. With `row-activation`,
   modified and middle clicks on a link keep their browser behavior and do not emit the event, so a

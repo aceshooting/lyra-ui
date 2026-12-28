@@ -5400,7 +5400,7 @@ readonly LyraAnchorKind[]; scrollToAnchor(target: LyraAnchor | string): Promise<
   malformed records without a non-empty string `anchor.kind` are omitted, while each accepted
   record's otherwise-opaque `anchor` retains caller identity so reference-based anchor jumps still
   work.
-- **`positioner` → `place(anchor, popup, opts?): () => void`, `trackRect(target, onUpdate(rect)): () =>
+- **`positioner` → `place(anchor, popup, options?): () => void`, `trackRect(target, onUpdate(rect)): () =>
 void`, and `virtualAnchorFromRect()`** — thin wrapper over `@floating-ui/dom`'s
   `computePosition` + `autoUpdate`. Defaults to `strategy: 'fixed'` (matching the
   popup's own `position: fixed` CSS — otherwise it lands offset by the page scroll) and honors an
@@ -18990,7 +18990,7 @@ a stored value.
 | `resize` | `'auto'` | `'auto'` grows with the content up to `--lr-rich-text-editor-max-block-size`; `'vertical'` adds a resize handle; `'none'` keeps the size. |
 | `actions` | `'heading bold italic underline link quote bulleted-list numbered-list code clear-formatting undo redo'` | Toolbar actions in display order. Also available: `strikethrough`, `code-block`, `horizontal-rule`, plus `task-list` (when `task-list` is set) and `table` (when `table` is set). When `actions` is at its default, setting `task-list` or `table` adds its toolbar button automatically. An empty list hides the toolbar. |
 | `task-list` | `false` | Opt-in semantic task lists (`<ul data-type="task-list"><li data-checked="true\|false">`), checkbox toggle, `[ ] ` / `[x] ` input rules, `Mod+Enter` item toggle, and `task-list` toolbar action. |
-| `table` | `false` | Opt-in semantic tables (`<table><tbody><tr><th>/<td>`), `Tab`/`Shift+Tab` cell navigation (appending a row at the last cell), and `table` insert/row/column/header/delete operations. |
+| `table` | `false` | Opt-in semantic tables (`<table><tbody><tr><th>/<td>`), `Tab`/`Shift+Tab` cell navigation (appending a row at the last cell), and `table` insert/row/column/header/delete operations. A merged cell across an added or deleted row or column grows or shrinks and keeps its text. |
 | `heading-levels` | `'2 3'` | Levels the heading action cycles through after a paragraph. |
 | `placeholder` | `''` | Shown while empty; the accessible-name fallback without a label. |
 | `readonly` | `false` | Content stays focusable, selectable and submitted; the toolbar hides and validation is barred. |
@@ -28421,6 +28421,11 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly end: number;
     readonly label?: string;
   }`
+  (deprecated name with the same fields: `TimeStripEdge {
+    readonly start: number;
+    readonly end: number;
+    readonly label?: string;
+  }`)
 
   `LyraTimeStripSegment {
     readonly start: number;
@@ -28432,6 +28437,16 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly hatch?: LyraTimeStripHatch | null;
     readonly shortLabel?: string;
   }`
+  (deprecated name with the same fields: `TimeStripSegment {
+    readonly start: number;
+    readonly end: number;
+    readonly label?: string;
+    readonly kind: string;
+    readonly color?: string;
+    readonly edgeColor?: string;
+    readonly hatch?: LyraTimeStripHatch | null;
+    readonly shortLabel?: string;
+  }`)
   The segment inherits `start`, `end`, and `label` from `LyraTimeStripEdge`.
 
   `LyraTimeStripAnnotation {
@@ -28439,17 +28454,30 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly end: number;
     readonly label: string;
   }`
+  (deprecated name with the same fields: `TimeStripAnnotation {
+    readonly start: number;
+    readonly end: number;
+    readonly label: string;
+  }`)
   The annotation inherits `start` and `end` from `LyraTimeStripEdge`.
 
   `LyraTimeStripTick {
     readonly value: number;
     readonly label: string;
   }`
+  (deprecated name with the same fields: `TimeStripTick {
+    readonly value: number;
+    readonly label: string;
+  }`)
 
   `LyraTimeStripMark {
     readonly value: number;
     readonly label?: string;
   }`
+  (deprecated name with the same fields: `TimeStripMark {
+    readonly value: number;
+    readonly label?: string;
+  }`)
 
   `LyraTimeStripBandPlacement` accepts `'top' | 'bottom'`.
   `LyraTimeStripLaneMode` accepts `'single' | 'pack'`.
@@ -28463,6 +28491,10 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly label: string;
     readonly color?: string;
   }`
+  (deprecated name with the same fields: `TimeStripHatch {
+    readonly label: string;
+    readonly color?: string;
+  }`)
 
   `LyraTimeStripKind {
     readonly kind: string;
@@ -28473,6 +28505,15 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly height?: number;
     readonly style?: LyraTimeStripStyle;
   }`
+  (deprecated name with the same fields: `TimeStripKind {
+    readonly kind: string;
+    readonly label?: string;
+    readonly color?: string;
+    readonly edgeColor?: string;
+    readonly hatch?: LyraTimeStripHatch;
+    readonly height?: number;
+    readonly style?: LyraTimeStripStyle;
+  }`)
 
 ## `lr-tile-map`
 
@@ -28491,6 +28532,11 @@ The `regions` property accepts rows with the following shape.
   readonly value: number;
   readonly label?: string;
 }`
+  (deprecated name with the same fields: `TileMapRegion {
+  readonly code: string;
+  readonly value: number;
+  readonly label?: string;
+}`)
 
 The default `europe` layout and the `world` layout use country codes. `us-states` uses postal abbreviations. Country names follow the effective locale through `Intl.DisplayNames`. A row’s optional `label` overrides the country or US state name. Supply `.tiles=${{ NORTH: [0, 0], SOUTH: [0, 1] }}` for custom positions. A custom code has 1–12 ASCII letters, digits or hyphens and starts with a letter or digit; keys of `tiles` are uppercase. Rows and positions with another code are dropped. A square shows the first three characters, so give custom codes distinct beginnings. Coordinates are zero-based integers up to 63. Every placed code draws a square, with no-data squares for codes without a value, and with `tiles` a code of two letters or three digits takes its region name, never a US state name; any other code is its own name. Up to 256 finite values are admitted. An unplaced value remains in the ranked table.
 
@@ -28905,10 +28951,13 @@ segment per day.
 **Types** (import from `@aceshooting/lyra-ui/components/lr-scheduler.js`):
 
 `LyraSchedulerEvent extends CalendarEvent { readonly id?: string; readonly date: string | number | Date; readonly title: string; readonly color?: string; readonly textColor?: string; readonly data?: unknown; readonly end?: string | number | Date; readonly allDay?: boolean }`
+  (deprecated name with the same fields: `SchedulerEvent extends CalendarEvent { readonly id?: string; readonly date: string | number | Date; readonly title: string; readonly color?: string; readonly textColor?: string; readonly data?: unknown; readonly end?: string | number | Date; readonly allDay?: boolean }`)
 
 `LyraSchedulerCreateDetail { readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly startDay?: string; readonly endDay?: string }`
+  (deprecated name with the same fields: `SchedulerCreateDetail { readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly startDay?: string; readonly endDay?: string }`)
 
 `LyraSchedulerChangeDetail { readonly event: LyraSchedulerEvent; readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
+  (deprecated name with the same fields: `SchedulerChangeDetail { readonly event: LyraSchedulerEvent; readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`)
 
 **Properties:**
 
@@ -29072,18 +29121,24 @@ reports the rest. Assign a new array to update.
 **Types** (import from `@aceshooting/lyra-ui/components/lr-gantt.js`):
 
 `LyraGanttTask { readonly id: string; readonly title: string; readonly start?: string | number | Date; readonly end?: string | number | Date; readonly milestone?: boolean; readonly parent?: string; readonly resourceId?: string; readonly progress?: number; readonly collapsed?: boolean; readonly critical?: boolean; readonly color?: string; readonly textColor?: string; readonly data?: unknown }`
+  (deprecated name with the same fields: `GanttTask { readonly id: string; readonly title: string; readonly start?: string | number | Date; readonly end?: string | number | Date; readonly milestone?: boolean; readonly parent?: string; readonly resourceId?: string; readonly progress?: number; readonly collapsed?: boolean; readonly critical?: boolean; readonly color?: string; readonly textColor?: string; readonly data?: unknown }`)
 
 `LyraGanttDependency { readonly from: string; readonly to: string; readonly type?: LyraGanttDependencyType; readonly data?: unknown }`
+  (deprecated name with the same fields: `GanttDependency { readonly from: string; readonly to: string; readonly type?: LyraGanttDependencyType; readonly data?: unknown }`)
 with `LyraGanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish'`.
 
 `LyraGanttResource { readonly id: string; readonly name: string; readonly color?: string; readonly data?: unknown }`
+  (deprecated name with the same fields: `GanttResource { readonly id: string; readonly name: string; readonly color?: string; readonly data?: unknown }`)
 
 `LyraGanttColumn { readonly field: LyraGanttColumnField; readonly label?: string; readonly width?: string }`
+  (deprecated name with the same fields: `GanttColumn { readonly field: LyraGanttColumnField; readonly label?: string; readonly width?: string }`)
 with `LyraGanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | 'resource'`.
 
 `LyraGanttMoveDetail { readonly task: LyraGanttTask; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly resourceId?: string; readonly previousResourceId?: string; readonly startDay?: string; readonly endDay?: string }`
+  (deprecated name with the same fields: `GanttMoveDetail { readonly task: LyraGanttTask; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly resourceId?: string; readonly previousResourceId?: string; readonly startDay?: string; readonly endDay?: string }`)
 
 `LyraGanttResizeDetail { readonly task: LyraGanttTask; readonly edge: 'start' | 'end'; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
+  (deprecated name with the same fields: `GanttResizeDetail { readonly task: LyraGanttTask; readonly edge: 'start' | 'end'; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`)
 
 **Properties:**
 
@@ -38050,6 +38105,16 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
   readonly itemHeights: readonly number[];
   readonly rtl: boolean;
 }`
+  (deprecated name with the same fields: `MasonryLayoutInput {
+  readonly containerWidth: number;
+  readonly columns: LyraMasonryColumns;
+  readonly minColumnWidth: number;
+  readonly columnGap: number;
+  readonly rowGap: number;
+  readonly packing: LyraMasonryPacking;
+  readonly itemHeights: readonly number[];
+  readonly rtl: boolean;
+}`)
 
 `LyraMasonryItemPlacement {
   readonly index: number;
@@ -38059,6 +38124,14 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
   readonly width: number;
   readonly height: number;
 }`
+  (deprecated name with the same fields: `MasonryItemPlacement {
+  readonly index: number;
+  readonly column: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}`)
 
 `LyraMasonryLayoutResult {
   readonly columns: number;
@@ -38066,6 +38139,12 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
   readonly height: number;
   readonly items: readonly LyraMasonryItemPlacement[];
 }`
+  (deprecated name with the same fields: `MasonryLayoutResult {
+  readonly columns: number;
+  readonly columnWidth: number;
+  readonly height: number;
+  readonly items: readonly LyraMasonryItemPlacement[];
+}`)
 
 `LyraMasonryLayoutDetail {
   readonly columns: number;
@@ -42145,7 +42224,12 @@ when server-rendering populated lists).
   readonly excerpt?: string; readonly createdAt: Date | string | number; readonly read: boolean;
   readonly href?: string; readonly variant?: LyraVariant;
   readonly avatarSrc?: string; readonly avatarInitials?: string; readonly iconName?: string;
-  readonly iconLibrary?: string }` records. A timestamp can be a
+  readonly iconLibrary?: string }`
+  (deprecated name with the same fields: `NotificationListItem { readonly id: string; readonly title: string; readonly actor?: string;
+  readonly excerpt?: string; readonly createdAt: Date | string | number; readonly read: boolean;
+  readonly href?: string; readonly variant?: LyraVariant;
+  readonly avatarSrc?: string; readonly avatarInitials?: string; readonly iconName?: string;
+  readonly iconLibrary?: string }`) records. A timestamp can be a
   date string, epoch milliseconds, or a `Date`. Invalid timestamps are omitted. The optional
   variant applies to the unread badge, the Open action and an initials or icon avatar.
 - `avatarSrc`, `iconName` (with an optional `iconLibrary`) and `avatarInitials` add an `lr-avatar` at
@@ -42171,9 +42255,11 @@ when server-rendering populated lists).
 - The `empty` slot replaces the default blank-state message.
 
 **Events:**
-- Non-cancelable `lr-notification-read-request` carries a frozen `LyraNotificationReadRequestDetail { readonly ids: readonly string[] }` for one unread notification or all
+- Non-cancelable `lr-notification-read-request` carries a frozen `LyraNotificationReadRequestDetail { readonly ids: readonly string[] }`
+  (deprecated name with the same fields: `NotificationReadRequestDetail { readonly ids: readonly string[] }`) for one unread notification or all
   unread notifications, shown or not. Apply the change to your data and assign a new `items` array.
-- Cancelable `lr-notification-open` carries `LyraNotificationOpenDetail { readonly id: string; readonly href?: string }`. An accepted `href` uses
+- Cancelable `lr-notification-open` carries `LyraNotificationOpenDetail { readonly id: string; readonly href?: string }`
+  (deprecated name with the same fields: `NotificationOpenDetail { readonly id: string; readonly href?: string }`). An accepted `href` uses
   native link navigation. Call `preventDefault()` when using application routing. Rows without
   an accepted URL expose Open as a button for application-defined handling. With `row-activation`,
   modified and middle clicks on a link keep their browser behavior and do not emit the event, so a
@@ -53767,6 +53853,14 @@ These named interfaces and helper signatures are available to typed integrations
     muted: boolean;
     playbackRate: number;
   }`
+  (deprecated name with the same fields: `VideoState {
+    playing: boolean;
+    currentTime: number;
+    duration: number;
+    volume: number;
+    muted: boolean;
+    playbackRate: number;
+  }`)
 
 Numeric language regions (for example `es-419` and `en-001`) do not derive a single country flag.
 Use the locale's visible label, or explicitly choose a `country` when the application needs a
@@ -54604,10 +54698,18 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
   readonly width: number;
   readonly guard?: boolean;
 }`
+  (deprecated name with the same fields: `BarcodeBarRun {
+  readonly x: number;
+  readonly width: number;
+  readonly guard?: boolean;
+}`)
 
 `LyraBarcodeEncodeOptions {
   readonly checkDigit?: boolean | undefined;
 }`
+  (deprecated name with the same fields: `BarcodeEncodeOptions {
+  readonly checkDigit?: boolean | undefined;
+}`)
 
 `LyraBarcodeEncodeSuccess {
   readonly ok: true;
@@ -54617,12 +54719,25 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
   readonly totalModules: number;
   readonly normalizedText: string;
 }`
+  (deprecated name with the same fields: `BarcodeEncodeSuccess {
+  readonly ok: true;
+  readonly format: LyraBarcodeFormat;
+  readonly widths: readonly number[];
+  readonly bars: readonly LyraBarcodeBarRun[];
+  readonly totalModules: number;
+  readonly normalizedText: string;
+}`)
 
 `LyraBarcodeEncodeError {
   readonly ok: false;
   readonly format: LyraBarcodeFormat;
   readonly reason: LyraBarcodeErrorReason;
 }`
+  (deprecated name with the same fields: `BarcodeEncodeError {
+  readonly ok: false;
+  readonly format: LyraBarcodeFormat;
+  readonly reason: LyraBarcodeErrorReason;
+}`)
 
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-barcode.js`):**
 
@@ -63269,7 +63384,11 @@ The optional request handler uses `LyraOpenapiOperationFetcher = (request: LyraO
 Its request is `LyraOpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
 readonly parameters: readonly LyraOpenapiOperationParameter[];
 readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
-readonly signal: AbortSignal }`. A parameter is `LyraOpenapiOperationParameter { readonly name: string;
+readonly signal: AbortSignal }`
+  (deprecated name with the same fields: `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
+readonly parameters: readonly LyraOpenapiOperationParameter[];
+readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
+readonly signal: AbortSignal }`). A parameter is `LyraOpenapiOperationParameter { readonly name: string;
 readonly location: string; readonly value: string; readonly schema?: unknown; readonly style?: string;
 readonly explode?: boolean }`.
 

@@ -152,6 +152,11 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly end: number;
     readonly label?: string;
   }`
+  (deprecated name with the same fields: `TimeStripEdge {
+    readonly start: number;
+    readonly end: number;
+    readonly label?: string;
+  }`)
 
   `LyraTimeStripSegment {
     readonly start: number;
@@ -163,6 +168,16 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly hatch?: LyraTimeStripHatch | null;
     readonly shortLabel?: string;
   }`
+  (deprecated name with the same fields: `TimeStripSegment {
+    readonly start: number;
+    readonly end: number;
+    readonly label?: string;
+    readonly kind: string;
+    readonly color?: string;
+    readonly edgeColor?: string;
+    readonly hatch?: LyraTimeStripHatch | null;
+    readonly shortLabel?: string;
+  }`)
   The segment inherits `start`, `end`, and `label` from `LyraTimeStripEdge`.
 
   `LyraTimeStripAnnotation {
@@ -170,17 +185,30 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly end: number;
     readonly label: string;
   }`
+  (deprecated name with the same fields: `TimeStripAnnotation {
+    readonly start: number;
+    readonly end: number;
+    readonly label: string;
+  }`)
   The annotation inherits `start` and `end` from `LyraTimeStripEdge`.
 
   `LyraTimeStripTick {
     readonly value: number;
     readonly label: string;
   }`
+  (deprecated name with the same fields: `TimeStripTick {
+    readonly value: number;
+    readonly label: string;
+  }`)
 
   `LyraTimeStripMark {
     readonly value: number;
     readonly label?: string;
   }`
+  (deprecated name with the same fields: `TimeStripMark {
+    readonly value: number;
+    readonly label?: string;
+  }`)
 
   `LyraTimeStripBandPlacement` accepts `'top' | 'bottom'`.
   `LyraTimeStripLaneMode` accepts `'single' | 'pack'`.
@@ -194,6 +222,10 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly label: string;
     readonly color?: string;
   }`
+  (deprecated name with the same fields: `TimeStripHatch {
+    readonly label: string;
+    readonly color?: string;
+  }`)
 
   `LyraTimeStripKind {
     readonly kind: string;
@@ -204,3 +236,12 @@ that touch (none after the last one or before a gap; outlined segments keep thei
     readonly height?: number;
     readonly style?: LyraTimeStripStyle;
   }`
+  (deprecated name with the same fields: `TimeStripKind {
+    readonly kind: string;
+    readonly label?: string;
+    readonly color?: string;
+    readonly edgeColor?: string;
+    readonly hatch?: LyraTimeStripHatch;
+    readonly height?: number;
+    readonly style?: LyraTimeStripStyle;
+  }`)

@@ -262,6 +262,7 @@ test('no pattern of the lyra-v38 run searches the whole rest of a file from ever
   // Counts pattern sources, not time, so the result is the same on every machine.
   const sources = new Set();
   const { exec } = RegExp.prototype;
+  // oxlint-disable-next-line eslint/no-extend-native -- records the pattern sources, restored below
   RegExp.prototype.exec = function record(value) {
     sources.add(this.source);
     return Reflect.apply(exec, this, [value]);
@@ -269,7 +270,7 @@ test('no pattern of the lyra-v38 run searches the whole rest of a file from ever
   try {
     migrateText(text, contract, { file: 'a.html', origin: ORIGIN });
   } finally {
-    RegExp.prototype.exec = exec;
+    RegExp.prototype.exec = exec; // oxlint-disable-line eslint/no-extend-native -- puts the original back
   }
   assert.ok([...sources].some((source) => source.includes('<lr-known-date')), 'the patterns of the notes are seen');
   const wholeFile = /\(\?<?[=!](?:\\.|[^\\()])*\[(?:\^|\\s\\S|\\S\\s|\\d\\D|\\w\\W)\][*+]/;

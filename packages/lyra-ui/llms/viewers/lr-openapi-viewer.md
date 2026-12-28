@@ -81,7 +81,11 @@ The optional request handler uses `LyraOpenapiOperationFetcher = (request: LyraO
 Its request is `LyraOpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
 readonly parameters: readonly LyraOpenapiOperationParameter[];
 readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
-readonly signal: AbortSignal }`. A parameter is `LyraOpenapiOperationParameter { readonly name: string;
+readonly signal: AbortSignal }`
+  (deprecated name with the same fields: `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
+readonly parameters: readonly LyraOpenapiOperationParameter[];
+readonly body: string; readonly contentType?: string; readonly data?: FormData | Blob;
+readonly signal: AbortSignal }`). A parameter is `LyraOpenapiOperationParameter { readonly name: string;
 readonly location: string; readonly value: string; readonly schema?: unknown; readonly style?: string;
 readonly explode?: boolean }`.
 

@@ -68,10 +68,18 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
   readonly width: number;
   readonly guard?: boolean;
 }`
+  (deprecated name with the same fields: `BarcodeBarRun {
+  readonly x: number;
+  readonly width: number;
+  readonly guard?: boolean;
+}`)
 
 `LyraBarcodeEncodeOptions {
   readonly checkDigit?: boolean | undefined;
 }`
+  (deprecated name with the same fields: `BarcodeEncodeOptions {
+  readonly checkDigit?: boolean | undefined;
+}`)
 
 `LyraBarcodeEncodeSuccess {
   readonly ok: true;
@@ -81,12 +89,25 @@ drawing a corrupted, unscannable symbol. Empty values render `[part="empty"]`.
   readonly totalModules: number;
   readonly normalizedText: string;
 }`
+  (deprecated name with the same fields: `BarcodeEncodeSuccess {
+  readonly ok: true;
+  readonly format: LyraBarcodeFormat;
+  readonly widths: readonly number[];
+  readonly bars: readonly LyraBarcodeBarRun[];
+  readonly totalModules: number;
+  readonly normalizedText: string;
+}`)
 
 `LyraBarcodeEncodeError {
   readonly ok: false;
   readonly format: LyraBarcodeFormat;
   readonly reason: LyraBarcodeErrorReason;
 }`
+  (deprecated name with the same fields: `BarcodeEncodeError {
+  readonly ok: false;
+  readonly format: LyraBarcodeFormat;
+  readonly reason: LyraBarcodeErrorReason;
+}`)
 
 **Pure helpers (granular import from `@aceshooting/lyra-ui/components/lr-barcode.js`):**
 

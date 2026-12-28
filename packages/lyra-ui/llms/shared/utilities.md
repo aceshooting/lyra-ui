@@ -75,7 +75,7 @@ readonly LyraAnchorKind[]; scrollToAnchor(target: LyraAnchor | string): Promise<
   malformed records without a non-empty string `anchor.kind` are omitted, while each accepted
   record's otherwise-opaque `anchor` retains caller identity so reference-based anchor jumps still
   work.
-- **`positioner` → `place(anchor, popup, opts?): () => void`, `trackRect(target, onUpdate(rect)): () =>
+- **`positioner` → `place(anchor, popup, options?): () => void`, `trackRect(target, onUpdate(rect)): () =>
 void`, and `virtualAnchorFromRect()`** — thin wrapper over `@floating-ui/dom`'s
   `computePosition` + `autoUpdate`. Defaults to `strategy: 'fixed'` (matching the
   popup's own `position: fixed` CSS — otherwise it lands offset by the page scroll) and honors an

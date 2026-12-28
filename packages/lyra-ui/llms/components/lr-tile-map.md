@@ -31,6 +31,11 @@ The `regions` property accepts rows with the following shape.
   readonly value: number;
   readonly label?: string;
 }`
+  (deprecated name with the same fields: `TileMapRegion {
+  readonly code: string;
+  readonly value: number;
+  readonly label?: string;
+}`)
 
 The default `europe` layout and the `world` layout use country codes. `us-states` uses postal abbreviations. Country names follow the effective locale through `Intl.DisplayNames`. A row’s optional `label` overrides the country or US state name. Supply `.tiles=${{ NORTH: [0, 0], SOUTH: [0, 1] }}` for custom positions. A custom code has 1–12 ASCII letters, digits or hyphens and starts with a letter or digit; keys of `tiles` are uppercase. Rows and positions with another code are dropped. A square shows the first three characters, so give custom codes distinct beginnings. Coordinates are zero-based integers up to 63. Every placed code draws a square, with no-data squares for codes without a value, and with `tiles` a code of two letters or three digits takes its region name, never a US state name; any other code is its own name. Up to 256 finite values are admitted. An unplaced value remains in the ranked table.
 

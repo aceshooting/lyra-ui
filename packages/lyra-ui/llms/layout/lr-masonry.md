@@ -77,6 +77,16 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
   readonly itemHeights: readonly number[];
   readonly rtl: boolean;
 }`
+  (deprecated name with the same fields: `MasonryLayoutInput {
+  readonly containerWidth: number;
+  readonly columns: LyraMasonryColumns;
+  readonly minColumnWidth: number;
+  readonly columnGap: number;
+  readonly rowGap: number;
+  readonly packing: LyraMasonryPacking;
+  readonly itemHeights: readonly number[];
+  readonly rtl: boolean;
+}`)
 
 `LyraMasonryItemPlacement {
   readonly index: number;
@@ -86,6 +96,14 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
   readonly width: number;
   readonly height: number;
 }`
+  (deprecated name with the same fields: `MasonryItemPlacement {
+  readonly index: number;
+  readonly column: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}`)
 
 `LyraMasonryLayoutResult {
   readonly columns: number;
@@ -93,6 +111,12 @@ coalesced single-frame read-then-write pass that avoids layout thrashing.
   readonly height: number;
   readonly items: readonly LyraMasonryItemPlacement[];
 }`
+  (deprecated name with the same fields: `MasonryLayoutResult {
+  readonly columns: number;
+  readonly columnWidth: number;
+  readonly height: number;
+  readonly items: readonly LyraMasonryItemPlacement[];
+}`)
 
 `LyraMasonryLayoutDetail {
   readonly columns: number;

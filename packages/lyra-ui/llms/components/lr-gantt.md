@@ -40,18 +40,24 @@ reports the rest. Assign a new array to update.
 **Types** (import from `@aceshooting/lyra-ui/components/lr-gantt.js`):
 
 `LyraGanttTask { readonly id: string; readonly title: string; readonly start?: string | number | Date; readonly end?: string | number | Date; readonly milestone?: boolean; readonly parent?: string; readonly resourceId?: string; readonly progress?: number; readonly collapsed?: boolean; readonly critical?: boolean; readonly color?: string; readonly textColor?: string; readonly data?: unknown }`
+  (deprecated name with the same fields: `GanttTask { readonly id: string; readonly title: string; readonly start?: string | number | Date; readonly end?: string | number | Date; readonly milestone?: boolean; readonly parent?: string; readonly resourceId?: string; readonly progress?: number; readonly collapsed?: boolean; readonly critical?: boolean; readonly color?: string; readonly textColor?: string; readonly data?: unknown }`)
 
 `LyraGanttDependency { readonly from: string; readonly to: string; readonly type?: LyraGanttDependencyType; readonly data?: unknown }`
+  (deprecated name with the same fields: `GanttDependency { readonly from: string; readonly to: string; readonly type?: LyraGanttDependencyType; readonly data?: unknown }`)
 with `LyraGanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish'`.
 
 `LyraGanttResource { readonly id: string; readonly name: string; readonly color?: string; readonly data?: unknown }`
+  (deprecated name with the same fields: `GanttResource { readonly id: string; readonly name: string; readonly color?: string; readonly data?: unknown }`)
 
 `LyraGanttColumn { readonly field: LyraGanttColumnField; readonly label?: string; readonly width?: string }`
+  (deprecated name with the same fields: `GanttColumn { readonly field: LyraGanttColumnField; readonly label?: string; readonly width?: string }`)
 with `LyraGanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | 'resource'`.
 
 `LyraGanttMoveDetail { readonly task: LyraGanttTask; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly resourceId?: string; readonly previousResourceId?: string; readonly startDay?: string; readonly endDay?: string }`
+  (deprecated name with the same fields: `GanttMoveDetail { readonly task: LyraGanttTask; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly resourceId?: string; readonly previousResourceId?: string; readonly startDay?: string; readonly endDay?: string }`)
 
 `LyraGanttResizeDetail { readonly task: LyraGanttTask; readonly edge: 'start' | 'end'; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
+  (deprecated name with the same fields: `GanttResizeDetail { readonly task: LyraGanttTask; readonly edge: 'start' | 'end'; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`)
 
 **Properties:**
 

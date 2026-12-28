@@ -135,8 +135,9 @@ Both `clearable` and `with-clear` work; the retired `lr-icon` `auto-width` becom
 
 ## Workflows and reporting
 
-Commands (`/lyra-ui:<name>` in the plugin; `commands/*.md` beside this skill after `init-agents`; else
-[the published sources](https://github.com/aceshooting/lyra-ui/tree/main/plugins/lyra-ui/commands)): migrate, review,
+Commands (`/lyra-ui:<name>` in the plugin; `commands/*.md` beside this skill after
+`init-agents`<!-- plugin-only:start -->; else
+[the published sources](https://github.com/aceshooting/lyra-ui/tree/main/plugins/lyra-ui/commands)<!-- plugin-only:end -->): migrate, review,
 frontend, new-component, update. Page design: the sibling `compose-lyra-interfaces` skill. To report
 a gap or bug read [reporting.md](reporting.md); **file only with the user's explicit agreement**,
 never with source, file paths or product/client names.
