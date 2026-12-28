@@ -1,4 +1,5 @@
 import { html, nothing, svg, type TemplateResult, type PropertyValues } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -397,6 +398,8 @@ export class GraphSvgRuntime {
     const navigableIndexByLink = new Map(
       this.scene.navigableLinks().map((link, index) => [link, index])
     );
+    // A cursor move hands the same template back. `repeat` would evaluate every item again for it.
+    const drawing = [{}];
     return html`<div part="base"
         ><svg
           part="svg"
@@ -478,7 +481,7 @@ export class GraphSvgRuntime {
               )}</text>
               </g>`;
             })}
-            ${repeat(this.scene.simLinks, (link) => this.scene.linkKey(link), (l) => {
+            ${guard(drawing, () => repeat(this.scene.simLinks, (link) => this.scene.linkKey(link), (l) => {
               const navigableIndex = navigableIndexByLink.get(l) ?? -1;
               const interactive = navigableIndex >= 0;
               const itemIndex = interactive
@@ -584,7 +587,7 @@ export class GraphSvgRuntime {
               return labelPos
                 ? svg`<g>${hitLineEl}${lineEl}<text part="link-label" aria-hidden="true" text-anchor="middle" x=${labelPos.x} y=${labelPos.y}>${visibleLabel}</text></g>`
                 : svg`${hitLineEl}${lineEl}`;
-            })}
+            }))}
             ${this.scene.danglingLinks.map((l) => {
               const source = l.source as SimNode;
               const target = l.target as SimNode;
@@ -598,7 +601,7 @@ export class GraphSvgRuntime {
                 y2=${target.y ?? 0}
               ></line>`;
             })}
-            ${repeat(this.scene.simNodes, (node) => node.id, (n, nodeIndex) => {
+            ${guard(drawing, () => repeat(this.scene.simNodes, (node) => node.id, (n, nodeIndex) => {
               const shape = this.scene.nodeShape(n);
               const fill = this.scene.nodeFill(n);
               const itemIndex = nodeIndex;
@@ -722,7 +725,7 @@ export class GraphSvgRuntime {
                     : ''
                 }
               </g>`;
-            })}
+            }))}
             <circle
               part="focus-halo"
               aria-hidden="true"

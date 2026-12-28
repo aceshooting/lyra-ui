@@ -159,3 +159,13 @@ it('keeps its view when a request listener disables or removes the panel', async
     expect(committed).to.equal(0);
   }
 });
+
+it('restores once while Enter is held', async () => {
+  const panel = await fixture<LyraArtifactPanel>(html`<lr-artifact-panel .versions=${versions} active-version-id="v2"></lr-artifact-panel>`);
+  const press = (repeat: boolean) => {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, composed: true, cancelable: true });
+    action(panel, '[part="restore-button"]').dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect([press(false), press(true)]).to.deep.equal([false, true]);
+});

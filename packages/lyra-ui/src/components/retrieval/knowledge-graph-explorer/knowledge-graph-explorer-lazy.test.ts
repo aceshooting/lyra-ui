@@ -118,6 +118,7 @@ it('settles an update while detached when the path and details code is already l
  el.path=[];el.selectedNodeId=null;await el.updateComplete;
  const parent=el.parentNode!;el.remove();
  el.path=path;el.selectedNodeId='a';
+ // wait-reason: only a hung update waits this long; the check needs an end to report it.
  const settled=await Promise.race([el.updateComplete.then(()=>true),new Promise<boolean>(resolve=>setTimeout(resolve,1000,false))]);
  expect(settled).to.equal(true);
  parent.append(el);await el.updateComplete;

@@ -23,3 +23,13 @@ for (const [index, choice] of ['a', 'b', 'tie', 'both-bad'].entries()) {
     expect(button.getAttribute('aria-pressed')).to.equal('true');
   });
 }
+
+it('votes once while Enter is held', async () => {
+  const host = await fixture<LyraComparePanel>(html`<lr-compare-panel item-id="pair"></lr-compare-panel>`);
+  const press = (repeat: boolean) => {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, composed: true, cancelable: true });
+    host.shadowRoot!.querySelector('[part="vote-button"]')!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect([press(false), press(true)]).to.deep.equal([false, true]);
+});
