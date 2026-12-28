@@ -299,7 +299,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private notedLocation = '';
   private assignedLocation?: { readonly request: NavigationRequest; readonly location: string };
   /** This viewer's own display calls whose relocation is still due, oldest first. */
-  private readonly expectedRelocations = new Set<{ running: boolean }>();
+  private readonly expectedRelocations = new Set<{ running: boolean; readonly cfi?: string | undefined }>();
   /** A search match whose display runs, or the way back from it, and the place shown before. */
   private openingMatch?: { readonly from: string; readonly request: NavigationRequest; readonly back?: boolean };
   /** The place last displayed on request, until the relocation reports it as `location`. */
@@ -581,14 +581,17 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         const cfi = inheritedDataValue(start, 'cfi');
         const href = inheritedDataValue(start, 'href');
         if (typeof cfi !== 'string' || cfi.trim() === '') return;
-        const [due] = this.expectedRelocations;
-        if (due) this.expectedRelocations.delete(due);
+        const due = [...this.expectedRelocations];
+        // The peer may never report a call that a newer one replaced, so the place of a later call
+        // answers for the earlier ones too.
+        const answered = Math.max(0, due.map((call) => call.cfi).lastIndexOf(cfi));
+        for (const call of due.slice(0, answered + 1)) this.expectedRelocations.delete(call);
         // The answer to an older call does not report the place of the latest one.
         if (this.expectedRelocations.size === 0) this.shownPlace = undefined;
         if (cfi === this.location) return;
         this.takeInAssignments(); // one assigned in this task is still displayed after the update
         // Moving inside the book, such as through one of its own links, is the reader's choice.
-        if (!due) this.navigation.begin().claim();
+        if (due.length === 0) this.navigation.begin().claim();
         this.location = this.notedLocation = cfi;
         this.emit('lr-location-change', { cfi, href: typeof href === 'string' ? href : '' });
         if (this.pendingNavigation === this.navigationToken) {
@@ -805,7 +808,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private async show(display: () => unknown, place?: typeof this.shownPlace): Promise<void> {
     const due = this.expectedRelocations;
     if (![...due].some(({ running }) => running)) due.clear();
-    const call = { running: true };
+    const call = { running: true, cfi: place?.cfi };
     due.add(call);
     try {
       await display();

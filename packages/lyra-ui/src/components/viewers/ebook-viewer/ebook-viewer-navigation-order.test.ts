@@ -268,7 +268,10 @@ describe('lr-ebook-viewer: the newest request decides the place', () => {
     }
   }
 
-  it('late relocations of a dismissed match and of the way back do not end the search that replaced it', async () => {
+  for (const [name, reports, link] of [
+    ['late relocations of a dismissed match and of the way back do not end the search that replaced it', [3, 1], false],
+    ['a link wins over the search that replaced a match which the peer never reports', [1], true],
+  ] as const) it(name, async () => {
     const held = await prepare('a search step');
     held.hold(true);
     void held.el.searchNext();
@@ -279,9 +282,10 @@ describe('lr-ebook-viewer: the newest request decides the place', () => {
     const [pending] = held.waits.splice(scan, 1);
     for (const wait of held.waits.splice(0)) wait.resolve();
     await twoFrames();
-    for (const chapter of [3, 1]) held.fake.relocate({ start: { cfi: cfi(chapter), href: `ch${chapter}.xhtml` } });
+    for (const chapter of reports) held.fake.relocate({ start: { cfi: cfi(chapter), href: `ch${chapter}.xhtml` } });
+    const place = link ? ways['a link inside the book']!(held) : cfi(4);
     held.waits.push(pending!);
-    await finish(held, cfi(4), 'the replacement is shown');
+    await finish(held, place, 'the newest request is shown');
   });
 
   it('reports a failed way back from a match that an empty search dismissed', async () => {
