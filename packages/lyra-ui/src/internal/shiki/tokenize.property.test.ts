@@ -23,8 +23,6 @@ describe('tokenizeToLines properties', () => {
       const lines = tokenizeToLines(classic, source, 'x');
       const expected = splitLines(source);
       expect(lines?.length).to.equal(expected.length);
-      // A lone carriage return stays inside Shiki's line while splitLines() breaks on it.
-      if (/\r(?!\n)/.test(source)) return;
       expected.forEach((line, index) => {
         expect(lines![index]).to.equal(`<span style="color:#000">${escapeHtml(line)}</span>`);
       });

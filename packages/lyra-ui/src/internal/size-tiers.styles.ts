@@ -24,7 +24,7 @@ export const sizeTiersWithDefault = css`
     --lr-form-control-height: var(--_lr-form-control-tier-height);
     --lr-form-control-font-size: var(--lr-font-size-2xs);
     --lr-form-control-padding-inline: var(--lr-space-2xs);
-    --lr-form-control-padding-block: 0;
+    --lr-form-control-padding-block: 0px;
     --lr-form-control-gap: var(--lr-space-2xs);
     --lr-form-control-radius: var(--lr-theme-form-control-radius, var(--lr-radius-xs));
   }
@@ -33,7 +33,7 @@ export const sizeTiersWithDefault = css`
     --lr-form-control-height: var(--_lr-form-control-tier-height);
     --lr-form-control-font-size: var(--lr-font-size-xs);
     --lr-form-control-padding-inline: var(--lr-space-xs);
-    --lr-form-control-padding-block: 0;
+    --lr-form-control-padding-block: 0px;
     --lr-form-control-gap: var(--lr-space-2xs);
     --lr-form-control-radius: var(--lr-theme-form-control-radius, var(--lr-radius-xs));
   }

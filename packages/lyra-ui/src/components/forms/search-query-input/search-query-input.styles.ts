@@ -261,6 +261,10 @@ export const styles: CSSResultGroup = [formControlTextDirection,
   [part='submit-button']:disabled {
     ${disabledControl}
   }
+  /* The disabled row is dimmed as a whole. */
+  :host(:disabled) :is([part='clear-button'], [part='submit-button']):disabled {
+    opacity: 1;
+  }
 `,
   listboxPopupBase,
   css`  [part='listbox'] {

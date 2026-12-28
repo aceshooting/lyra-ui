@@ -16,7 +16,7 @@ function fakeHighlighter(codeToHtml: ShikiHighlighter['codeToHtml']): ShikiHighl
 
 /** The DOMParser projection these helpers replace, kept as the reference for real Shiki markup. */
 function parsedLines(highlighter: ShikiHighlighter, text: string): string[] {
-  const markup = highlighter.codeToHtml(text, { lang: 'json', themes: SHIKI_THEMES });
+  const markup = highlighter.codeToHtml(text.replace(/\r\n?/g, '\n'), { lang: 'json', themes: SHIKI_THEMES });
   const parsed = new DOMParser().parseFromString(markup, 'text/html');
   const lines = Array.from(parsed.querySelectorAll('code > .line'), (line) => line.innerHTML);
   const expected = splitLines(text).length;
@@ -92,6 +92,6 @@ describe('highlightToHtml', () => {
     const highlighter = fakeHighlighter((code) => { lengths.push(code.length); return '<pre></pre>'; });
     for (const [length, language] of [[20, 'x'], [900, 'x'], [900, 'x'], [300, 'y'], [900, 'y']] as const) highlightToHtml(highlighter, 'a'.repeat(length), language);
     expect(lengths).to.deep.equal([20, 500, 900, 900, 300, 900]);
-    expect(highlighter.calls.map((options) => options['tokenizeTimeLimit'])).to.deep.equal([0, 0, undefined, undefined, 0, undefined]);
+    expect(highlighter.calls.map((options) => Number(options['tokenizeTimeLimit']))).to.deep.equal([0, 0, 500, 500, 0, 500]);
   });
 });
