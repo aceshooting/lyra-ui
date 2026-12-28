@@ -350,9 +350,14 @@ const stories = [
   ...storyFiles(join(root, 'packages/lyra-ui/src/components'), '.stories.ts'),
   ...storyFiles(join(root, 'packages/lyra-ui/.storybook'), '.ts'),
 ];
-const managerThemeImports = stories.filter((path) =>
-  readFileSync(path, 'utf8').includes('.storybook/story-theme.js'),
-);
+const managerThemeImports = [];
+const offenders = [];
+for (const path of stories) {
+  const source = readFileSync(path, 'utf8');
+  if (source.includes('.storybook/story-theme.js')) managerThemeImports.push(path);
+  const colors = rawStoryColors(source);
+  if (colors.length) offenders.push({ path, colors });
+}
 if (managerThemeImports.length) {
   throw new Error(
     `Story files must import production token helpers, not manager chrome:\n${managerThemeImports.join('\n')}`,
@@ -360,9 +365,6 @@ if (managerThemeImports.length) {
 }
 // Every offender at once. Throwing on the first file hid the rest behind an edit-and-rerun loop,
 // which is how a single CI run can only ever reveal one of them.
-const offenders = stories
-  .map((path) => ({ path, colors: rawStoryColors(readFileSync(path, 'utf8')) }))
-  .filter((entry) => entry.colors.length);
 if (offenders.length) {
   throw new Error(
     `raw story colors (use a design token, or the shipped palette data, instead):\n${offenders

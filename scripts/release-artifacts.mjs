@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  copyFileSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync,
+  lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -161,7 +161,6 @@ export function verifyReleaseAssets({
     if (!readFileSync(downloaded).equals(readFileSync(reproduced))) {
       throw new Error(`Release asset does not byte-match tagged source: ${name}.`);
     }
-    copyFileSync(downloaded, reproduced);
   }
   const manifest = path.join(outputDirectory, 'SHA256SUMS');
   writeFileSync(manifest, additionalNames.map((name) => `${digest(path.join(outputDirectory, name))}  ${name}\n`).join(''));

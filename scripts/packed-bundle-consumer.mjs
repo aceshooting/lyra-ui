@@ -54,7 +54,7 @@ async function bundleSize(directory) {
 function unrequestedShikiAssetFindings({ wasmFiles, javascript, packagedWasm }) {
   const findings = [];
   if (wasmFiles.length) findings.push('a default import graph emitted an unrequested WASM asset');
-  if (javascript.includes(packagedWasm.toString('base64').slice(0, 96))) {
+  if (javascript.includes(packagedWasm.toString('base64', 0, 72))) {
     findings.push('a default import graph contains the encoded Shiki binary');
   }
   return findings;

@@ -43,7 +43,9 @@ async function readCaptures(directories, root) {
         if (!url.startsWith('file:')) continue;
         const script = fileURLToPath(url);
         if (!script.startsWith(`${root}${sep}`)) continue;
-        captures.set(script, [...captures.get(script) ?? [], functions]);
+        const runs = captures.get(script);
+        if (runs) runs.push(functions);
+        else captures.set(script, [functions]);
       }
     }
   }

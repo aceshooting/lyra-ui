@@ -67,7 +67,7 @@ window.renderCode = async highlight => {
         assert.equal(Buffer.byteLength(wasm[0].source), packagedBinary.length);
         assert.equal(hash(wasm[0].source), hash(packagedBinary));
       } else {
-        assert(!result.output.some(row => row.type === 'chunk' && row.code.includes(packagedBinary.toString('base64').slice(0, 96))),
+        assert(!result.output.some(row => row.type === 'chunk' && row.code.includes(packagedBinary.toString('base64', 0, 72))),
           'Default imports must not inline the binary');
       }
       if (engine === 'unused') {

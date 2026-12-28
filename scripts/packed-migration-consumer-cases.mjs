@@ -201,7 +201,7 @@ export function assertMemberMigrationReport(report, cases, origin) {
     const remaining = [...actual];
     for (const item of items) {
       const index = remaining.findIndex(site => site.file === item.file && site.line === 1 && site.column === item.column);
-      assert.notEqual(index, -1, `Missing exact witness for ${item.id}: ${JSON.stringify(actual)}`);
+      if (index === -1) assert.fail(`Missing exact witness for ${item.id}: ${JSON.stringify(actual)}`);
       const [site] = remaining.splice(index, 1);
       assert.equal(site.origin, origin); assert.equal(site.upstreamTag, item.reportedTag);
       assert.equal(site.upstreamMember, item.slotContent ? 'span' : item.key.name);

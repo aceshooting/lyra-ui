@@ -160,10 +160,11 @@ export function combineCollectors(unitMap, browserMap) {
       branchMap: {},
       b: {},
     });
-  for (const file of new Set([...unitMap.files(), ...browserMap.files()])) {
-    const sources = [unitMap, browserMap]
-      .filter((collected) => collected.files().includes(file))
-      .map((collected) => collected.fileCoverageFor(file));
+  const collectors = [unitMap, browserMap].map((collected) => ({ collected, files: new Set(collected.files()) }));
+  for (const file of new Set(collectors.flatMap(({ files }) => [...files]))) {
+    const sources = collectors
+      .filter(({ files }) => files.has(file))
+      .map(({ collected }) => collected.fileCoverageFor(file));
     const statements = sources
       .map(statementsOnly)
       .reduce((total, next) => {
