@@ -186,13 +186,23 @@ export function assertCoverageFloor(metadata, floor) {
   }
 }
 
-/** Split a plain `node ... && node ...` package script into argument vectors for this Node. */
-export function nodeCommands(script) {
-  return script.split('&&').map(part => {
-    const words = part.trim().split(/\s+/u);
-    assert.equal(words[0], 'node', `Only plain node commands can run under coverage: ${part.trim()}`);
-    assert.ok(words.every(word => /^[\w./:=@-]+$/u.test(word)), `Unsupported shell syntax in: ${part.trim()}`);
-    return words.slice(1);
+/**
+ * Split a plain `node ... && node ...` package script into argument vectors for this Node.
+ * `pnpm run <name>` is replaced by the commands of that script in `scripts` (the same package);
+ * `open` lists the scripts being expanded, so a script that reaches itself is refused.
+ */
+export function nodeCommands(script, scripts = {}, open = []) {
+  return script.split('&&').flatMap(part => {
+    const command = part.trim();
+    const name = /^pnpm run ([\w:-]+)$/u.exec(command)?.[1];
+    if (name && Object.hasOwn(scripts, name)) {
+      assert.ok(!open.includes(name), `Package script runs itself: ${[...open, name].join(' > ')}`);
+      return nodeCommands(scripts[name], scripts, [...open, name]);
+    }
+    const words = command.split(/\s+/u);
+    assert.equal(words[0], 'node', `Only plain node commands can run under coverage: ${command}`);
+    assert.ok(words.every(word => /^[\w./:=@-]+$/u.test(word)), `Unsupported shell syntax in: ${command}`);
+    return [words.slice(1)];
   });
 }
 
@@ -218,7 +228,7 @@ export async function runNodeCoverage({ root, label, include, exclude, floor, sc
   // A measured run is a top-level run, never a subtest of the Node test runner that happens to be calling us.
   const inherited = { ...process.env };
   delete inherited.NODE_TEST_CONTEXT;
-  for (const args of nodeCommands(manifest.scripts[script])) {
+  for (const args of nodeCommands(manifest.scripts[script], manifest.scripts, [script])) {
     const result = spawnSync(process.execPath, args, {
       cwd: root, stdio: 'inherit',
       env: { ...inherited, ...environment, NODE_V8_COVERAGE: raw, TMPDIR: scratch, TMP: scratch, TEMP: scratch },

@@ -293,6 +293,21 @@ test('commands come from plain node scripts only', () => {
   }
 });
 
+test('pnpm run expands to the node commands of the same package only', () => {
+  const scripts = {
+    test: 'node build.mjs && pnpm run test:built', 'test:built': 'node --test a.test.mjs && pnpm run smoke', smoke: 'node smoke.mjs',
+    loop: 'node a.mjs && pnpm run back', back: 'pnpm run loop', shell: 'pnpm run piped', piped: 'node a.mjs | cat',
+  };
+  const expand = name => nodeCommands(scripts[name], scripts, [name]);
+  assert.deepEqual(expand('test'), [['build.mjs'], ['--test', 'a.test.mjs'], ['smoke.mjs']]);
+  assert.deepEqual(nodeCommands('pnpm run smoke && pnpm run smoke', scripts), [['smoke.mjs'], ['smoke.mjs']]);
+  assert.throws(() => expand('loop'), /Package script runs itself: loop > back > loop/u);
+  assert.throws(() => expand('shell'), /Unsupported shell syntax/u);
+  for (const script of ['pnpm run missing', 'pnpm run toString', 'pnpm smoke', 'pnpm run smoke --flag', 'pnpm --filter x run smoke', 'pnpm run smoke; node x.mjs']) {
+    assert.throws(() => nodeCommands(script, scripts), /Only plain node commands can run under coverage/u, script);
+  }
+});
+
 const floorMeasurement = (covered, total = 1000) => ({
   complete: true, fullMetricEnumeration: { lines: true, statements: true },
   total: { lines: { covered, total }, statements: { covered, total } },
@@ -426,6 +441,17 @@ test('a package without the named script, or with a shell script, is refused bef
   assert.match(measurePackage(fixturePackage(context, { test: null }), OPTIONS).rejected, /fixture has no test script to measure/u);
   assert.match(measurePackage(fixturePackage(context, { test: 'pnpm build && node tool.test.mjs' }), OPTIONS).rejected,
     /Only plain node commands can run under coverage/u);
+});
+
+test('a test script that runs another script of its package is measured whole', context => {
+  const root = fixturePackage(context, {
+    files: {
+      'package.json': { name: 'fixture', scripts: { test: 'node --test tool.test.mjs && pnpm run test:built', 'test:built': 'node --test tool.test.mjs && node --test tool.test.mjs' } },
+    },
+  });
+  const outcome = measurePackage(root, OPTIONS);
+  assert.equal(outcome.exitCode, 0, outcome.stderr);
+  assert.deepEqual(outcome.metadata.statuses, [0, 0, 0]);
 });
 
 test('the measured script can be chosen and extra environment reaches the tests', context => {
