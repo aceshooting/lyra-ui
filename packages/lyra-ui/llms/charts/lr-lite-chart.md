@@ -257,9 +257,12 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   `type="scatter"` renders a peer-free inline SVG scatter plot with numeric X and Y axes
   supporting linear and logarithmic scales (`xScale`, `yScale`, or `scaleType`), gridlines, ticks,
   reference annotations, keyboard navigation, activation events, and CSV export (`series, label, x, y`).
-  Supply `{ x, y, r?, color?, label? }` entries in each dataset's `points` array, or numeric `data`
-  values. Without `points`, `x` is the entry of `labels` when that is a finite number, otherwise the
-  zero-based index.
+  A dataset's `points` array of `{ x, y, r?, color?, label? }` entries takes precedence over
+  `data`. Without `points`, each finite `data` value supplies `y`. For `x`, the chart converts the
+  corresponding nonblank string in `labels` with `Number()` and uses the result if finite.
+  For example, `labels: ['10', '90']` gives x coordinates 10 and 90. JavaScript callers can
+  also supply finite numbers directly. Missing, blank or nonnumeric labels and non-finite
+  results fall back to the zero-based index.
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
   2–5,000; values above the hard maximum of 5,000 clamp to it, and blank, non-numeric or
   non-finite values or a removed attribute use the default of 1,000. Unlike `lr-chart` and

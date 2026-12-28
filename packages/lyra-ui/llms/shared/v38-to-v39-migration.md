@@ -134,12 +134,16 @@ These events are gone, and a listener for the old name gets no call and no error
 | `lr-tool-result-dialog` | `lr-after-maximize-change` | `lr-maximize-change` |
 | `lr-tool-timeline` | `lr-tool-approval-open`, `-close` | `lr-approval-open`, `-close` |
 
-`lr-resize` of `lr-dock-panel` also bubbles from other elements inside the panel, such as an `lr-split-panel`, whose
-detail has no `extent`. It also comes before another listener of the same event can collapse the panel, where
-`lr-resize-input` was then skipped.
+An `lr-split-panel` inside the dock also fires `lr-resize`. Its detail has no `extent`. Check the target when
+listening on a dock. In a shared `LyraResizeEvent` handler, narrow the detail with `'extent' in event.detail`.
+Previously the dock skipped `lr-resize-input` if an `lr-resize` listener changed the extent, collapsed the dock,
+disabled resizing or ended a drag. If saving depends on those listeners, run them first and check the resulting
+state before saving.
 
 ```ts
-dock.addEventListener('lr-resize', (event) => {
+import type { LyraDockPanelEventMap } from '@aceshooting/lyra-ui/components/lr-dock-panel.js';
+
+dock.addEventListener('lr-resize', (event: LyraDockPanelEventMap['lr-resize']) => {
   if (event.target === dock) save(event.detail.extent);
 });
 ```
@@ -497,6 +501,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   { type: 'text', filterId: 'q', label: 'Query', defaultValue: ['x'] } // before
   { type: 'text', filterId: 'q', label: 'Query', defaultValue: 'x' }   // after
   ```
+
+  `LyraFilterBarComboboxDefinition` is now a union. To add fields, use an intersection such as
+  `type Tagged = LyraFilterBarComboboxDefinition & { tag: string }` in place of extending or merging
+  the old interface. If `multiple` is a boolean variable, omit the default or branch on the flag and
+  supply the matching pair of `multiple` and `defaultValue`.
 
 - **`computeMasonryLayout()`** reads own data fields of a plain object. For a class instance or getters, pass
   `{ ...fields }` with the values.

@@ -1,5 +1,6 @@
 import type {
   LyraFilterBar,
+  LyraFilterBarComboboxDefinition,
   LyraFilterBarFilterDefinition,
   LyraFilterBarValue,
   LyraFilterBarValueFor,
@@ -122,6 +123,31 @@ void listDefaults;
 // @ts-expect-error a text filter has no list default
 const textList: LyraFilterBarFilterDefinition = { filterId: 'q', label: 'Q', type: 'text', defaultValue: ['a'] };
 void textList;
+
+const combo = { filterId: 'owner', label: 'Owner', type: 'combobox', options: [] } as const;
+declare const runtimeMultiple: boolean;
+declare const optionalMode: { readonly multiple?: boolean };
+const comboDefaults: readonly LyraFilterBarComboboxDefinition[] = [
+  { ...combo, defaultValue: 'a' },
+  { ...combo, multiple: false, defaultValue: 'a' },
+  { ...combo, multiple: true, defaultValue: ['a'] as const },
+  { ...combo, multiple: runtimeMultiple },
+  { ...combo, ...optionalMode },
+  runtimeMultiple ? { ...combo, multiple: true, defaultValue: ['a'] } : { ...combo, defaultValue: 'a' },
+];
+void comboDefaults;
+// @ts-expect-error a multiple combobox requires a list default
+const multiScalar: LyraFilterBarFilterDefinition = { ...combo, multiple: true, defaultValue: 'a' };
+void multiScalar;
+// @ts-expect-error omitting multiple selects the single-value mode
+const singleList: LyraFilterBarFilterDefinition = { ...combo, defaultValue: ['a'] };
+void singleList;
+// @ts-expect-error an explicitly single combobox requires a string default
+const falseList: LyraFilterBarComboboxDefinition = { ...combo, multiple: false, defaultValue: ['a'] };
+void falseList;
+// @ts-expect-error an uncorrelated flag cannot guarantee a scalar default fits
+const dynamicScalar: LyraFilterBarComboboxDefinition = { ...combo, multiple: runtimeMultiple, defaultValue: 'a' };
+void dynamicScalar;
 
 // --- `filters` reads as admitted definitions, not as the assigned tuple --------
 narrowed.filters = FILTERS;

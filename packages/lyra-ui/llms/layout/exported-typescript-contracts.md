@@ -229,10 +229,9 @@ These named interfaces and helper signatures are available to typed integrations
 
 - **`components-layout-filter-bar-filter-bar-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
-  `LyraFilterBarComboboxDefinition extends LyraFilterBarClearableDefinitionBase {
+  `LyraFilterBarComboboxDefinition = {
     readonly type: 'combobox';
     readonly options: readonly LyraFilterBarOption[];
-    readonly multiple?: boolean;
     readonly debounce?: number;
     readonly emptyText?: string;
     // Inherited from LyraFilterBarClearableDefinitionBase.
@@ -246,11 +245,14 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
-  }`
+  } & (
+    | { readonly multiple?: false; readonly defaultValue?: string }
+    | { readonly multiple: true; readonly defaultValue?: readonly string[] }
+  )`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarCheckboxMenuDefinition extends LyraFilterBarComposedDefinitionBase {
     readonly type: 'checkbox-menu';
+    readonly defaultValue?: readonly string[];
     readonly options: readonly LyraFilterBarOption[];
     // Inherited from LyraFilterBarComposedDefinitionBase.
     readonly size?: LyraSize;
@@ -261,7 +263,6 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarChipDefinition extends LyraFilterBarDefinitionBase {
@@ -331,7 +332,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
+    readonly defaultValue?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarDateRangeDefinition extends LyraFilterBarDateDefinitionBase {
@@ -348,7 +349,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
+    readonly defaultValue?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarInputDetail {
@@ -371,6 +372,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarSelectDefinition extends LyraFilterBarClearableDefinitionBase {
     readonly type: 'select';
+    readonly defaultValue?: string;
     readonly options: readonly LyraFilterBarOption[];
     // Inherited from LyraFilterBarClearableDefinitionBase.
     readonly clearable?: boolean;
@@ -383,11 +385,11 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarTextDefinition extends LyraFilterBarClearableDefinitionBase {
     readonly type: 'text';
+    readonly defaultValue?: string;
     readonly debounce?: number;
     readonly inputType?: LyraInputType;
     // Inherited from LyraFilterBarClearableDefinitionBase.
@@ -401,7 +403,6 @@ These named interfaces and helper signatures are available to typed integrations
     readonly label: string;
     readonly placeholder?: string;
     readonly required?: boolean;
-    readonly defaultValue?: string | readonly string[] | boolean;
   }`
   Import: `@aceshooting/lyra-ui/components/layout/filter-bar/filter-bar.class.js`.
   `LyraFilterBarValidityDetail {

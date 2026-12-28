@@ -523,9 +523,10 @@ function styleTokens(value: unknown): LyraThemeTokens | null {
   return entries.length ? Object.freeze(Object.fromEntries(entries)) as LyraThemeTokens : null;
 }
 
-/** Validates and freezes a look definition, with any further data fields as they are; it does not register an id or install CSS. */
+/** Validates and freezes a copy with all own data fields, skipping accessors. Does not register an id or install CSS. */
 export function defineLyraLook<const Look extends LyraLook>(look: Look): Readonly<Look> {
-  if (!look || !styleId(readOwnDataValue(look, 'id')) || look.id === 'custom') throw new TypeError('Invalid look id');
+  const id = look && readOwnDataValue(look, 'id');
+  if (!styleId(id) || id === 'custom') throw new TypeError('Invalid look id');
   const raw = readOwnDataValue(look, 'tokens');
   if (!isPlainDataRecord(raw) || Object.keys(raw).length > TOKEN_ENTRY_MAX) throw new TypeError('Invalid look tokens');
   for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(raw))) {
@@ -545,10 +546,14 @@ export function defineLyraLook<const Look extends LyraLook>(look: Look): Readonl
   }
   const tokens = styleTokens(raw);
   if (Object.keys(raw).length !== Object.keys(tokens ?? {}).length) throw new TypeError('Invalid look token or cross-axis reference');
-  const stamped = { ...tokens, [LOOK_STAMP]: look.id };
-  Object.freeze(stamped);
-  const fields = Object.entries(Object.getOwnPropertyDescriptors(look)).flatMap(([name, field]) => 'value' in field && field.enumerable ? [[name, field.value]] : []);
-  return Object.freeze({ ...Object.fromEntries(fields), id: look.id, tokens: stamped }) as Readonly<Look>;
+  const copy: LyraLook = { id, tokens: Object.freeze({ ...tokens, [LOOK_STAMP]: id }) };
+  for (const key of Reflect.ownKeys(look)) {
+    const field = Object.getOwnPropertyDescriptor(look, key);
+    if (!field || !Object.hasOwn(field, 'value')) continue;
+    if (key === 'id' || key === 'tokens') field.value = copy[key];
+    Object.defineProperty(copy, key, field);
+  }
+  return Object.freeze(copy) as Readonly<Look>;
 }
 
 /** DOM-free syntactic color validation; final browser painting revalidates absolute colors. */

@@ -210,18 +210,9 @@ export interface LyraFilterBarCheckboxMenuDefinition extends LyraFilterBarCompos
   readonly options: readonly LyraFilterBarOption[];
 }
 
-export interface LyraFilterBarComboboxDefinition extends LyraFilterBarClearableDefinitionBase {
+interface LyraFilterBarComboboxDefinitionBase extends Omit<LyraFilterBarClearableDefinitionBase, 'defaultValue'> {
   readonly type: 'combobox';
-  /** An array with `multiple`, else a string. A default of the other shape is ignored. */
-  readonly defaultValue?: string | readonly string[];
   readonly options: readonly LyraFilterBarOption[];
-  /** A `multiple` combobox filter collapses past the composed `<lr-combobox>`'s own
-   *  `max-options-visible` (default `3`, not forwarded by this component) into a localized "+N"
-   *  overflow indicator -- the same substance as `<lr-select>`'s own `multiple`-mode overflow chip.
-   *  Like that chip, it carries a second, distinguishing `tag-overflow` part alongside the plain
-   *  `tag` part, forwarded here as `filter-control-tag-overflow` so a consumer can style just the
-   *  overflow indicator without also restyling every ordinary selected tag. */
-  readonly multiple?: boolean;
   /** `'combobox'` only -- how long (ms) to wait after the last selection change (a pick, a
    *  multi-select toggle, an `allowCustomValue`/`allowCreate` commit, or the clear action) before
    *  committing it to `value` and emitting a single `lr-input`, coalescing a burst of rapid picks
@@ -239,6 +230,17 @@ export interface LyraFilterBarComboboxDefinition extends LyraFilterBarClearableD
    *  control's own localized default in place. */
   readonly emptyText?: string;
 }
+
+/** A combobox accepts a string `defaultValue` in single mode and a string array with `multiple: true`.
+ *  When the mode is chosen at runtime, omit the default or choose both fields together.
+ *  A default of the wrong shape is ignored. In multiple mode, selections past the composed
+ *  `<lr-combobox>`'s own `max-options-visible` (default `3`, not forwarded) collapse into a
+ *  localized "+N" indicator. Its `tag-overflow` part is forwarded as `filter-control-tag-overflow`
+ *  so it can be styled independently of the ordinary selected tags. */
+export type LyraFilterBarComboboxDefinition = LyraFilterBarComboboxDefinitionBase & (
+  | { readonly multiple?: false; readonly defaultValue?: string }
+  | { readonly multiple: true; readonly defaultValue?: readonly string[] }
+);
 
 export interface LyraFilterBarTextDefinition extends LyraFilterBarClearableDefinitionBase {
   readonly type: 'text';

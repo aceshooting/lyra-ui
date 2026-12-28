@@ -35,6 +35,7 @@ import type { LyraSize } from '../../../internal/variants.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { styles } from './menu.styles.js';
+import { assignedSubmenu } from './menu-submenu-assignment.js';
 import type { LyraMenuItem } from './menu-item.class.js';
 import {
   menuItemOwner,
@@ -888,10 +889,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     group: string | undefined
   ): void {
     for (const sibling of this.itemsSlot!.assignedElements({ flatten: true }).filter(isLyraMenuItemElement)) {
-      if (sibling === item || sibling.hasSubmenu) continue;
-      if (sibling.type !== 'radio') continue;
-      if (sibling.group !== group) continue;
-      if (sibling.checked) sibling.checked = false;
+      if (sibling === item || sibling.type !== 'radio' || sibling.group !== group) continue;
+      if (sibling.checked && !assignedSubmenu(sibling)) sibling.checked = false;
     }
   }
 

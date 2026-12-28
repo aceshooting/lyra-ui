@@ -11348,7 +11348,7 @@
           "event": "lr-resize-input",
           "replacement": "lr-resize",
           "direct": true,
-          "summary": "Both events fired for each accepted step with the same detail; listen to lr-resize only. Other elements inside the panel, such as lr-split-panel, fire lr-resize too: ignore an event whose target is not the panel."
+          "summary": "Listen for lr-resize and check event.target === panel before reading event.detail.extent. Nested elements such as lr-split-panel also fire lr-resize. The old second event was skipped if an earlier listener changed the extent, collapsed the panel or disabled resizing. Coordinate those listeners before saving the extent."
         },
         {
           "tag": "lr-document-compare",
@@ -12779,14 +12779,14 @@
           "kind": "retired-export",
           "module": "./event-classes",
           "from": "LyraResizeInputEvent",
-          "summary": "The event lr-resize-input is gone; import LyraResizeEvent for lr-resize.",
+          "summary": "For a dock panel use LyraDockPanelEventMap['lr-resize'] from @aceshooting/lyra-ui/components/lr-dock-panel.js and check event.target === panel. For a shared LyraResizeEvent handler, check 'extent' in event.detail before reading the extent.",
           "since": "39.0.0"
         },
         {
           "kind": "retired-export",
           "module": "./events",
           "from": "LyraResizeInputEvent",
-          "summary": "The event lr-resize-input is gone; import LyraResizeEvent for lr-resize.",
+          "summary": "For a dock panel use LyraDockPanelEventMap['lr-resize'] from @aceshooting/lyra-ui/components/lr-dock-panel.js and check event.target === panel. For a shared LyraResizeEvent handler, check 'extent' in event.detail before reading the extent.",
           "since": "39.0.0"
         },
         {

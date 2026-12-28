@@ -38,4 +38,73 @@ describe('radio rows that change menus while another one is chosen', () => {
     item('y').select();
     expect(checked(root)).to.deep.equal(['x', 'y', 'z']);
   });
+
+  for (const change of ['removes', 'reassigns'] as const) {
+    it(`clears the previous radio when a request listener ${change} its submenu`, async () => {
+      const { root, item } = await menus();
+      const panel = document.createElement('lr-menu');
+      panel.slot = 'submenu';
+      item('x').append(panel);
+      await waitUntil(() => item('x').hasSubmenu);
+      item('y').addEventListener('lr-menu-item-change-request', () => {
+        if (change === 'removes') panel.remove();
+        else panel.slot = 'unused';
+      });
+      item('y').select();
+      expect(checked(root)).to.deep.equal(['y', 'z']);
+      await waitUntil(() => item('x').getAttribute('aria-checked') === 'false');
+    });
+  }
+
+  it('retains the previous choice when its row gains a submenu during the request', async () => {
+    const { root, item } = await menus();
+    const child = document.createElement('lr-menu-item');
+    child.slot = 'submenu';
+    item('y').addEventListener('lr-menu-item-change-request', () => item('x').append(child));
+    item('y').select();
+    expect(checked(root)).to.deep.equal(['x', 'y', 'z']);
+    await waitUntil(() => item('x').hasSubmenu);
+    child.remove();
+    await waitUntil(() => item('x').getAttribute('aria-checked') === 'true');
+  });
+
+  it('preserves a newly inserted submenu parent before its first render', async () => {
+    const { root, item } = await menus();
+    item('y').addEventListener('lr-menu-item-change-request', () => {
+      const parent = document.createElement('lr-menu-item');
+      parent.type = 'radio';
+      parent.checked = true;
+      parent.id = 'w';
+      const child = document.createElement('lr-menu-item');
+      child.slot = 'submenu';
+      parent.append(child);
+      root.querySelector('#a')!.append(parent);
+    });
+    item('y').select();
+    expect(checked(root)).to.deep.equal(['w', 'y', 'z']);
+  });
+
+  it('abandons selection if the requested radio becomes a submenu parent', async () => {
+    const { root, item } = await menus();
+    const panel = document.createElement('lr-menu');
+    panel.slot = 'unused';
+    item('y').append(panel);
+    let selections = 0;
+    root.addEventListener('lr-select', () => selections++);
+    let requests = 0;
+    item('y').addEventListener('lr-menu-item-change-request', () => {
+      requests++;
+      panel.slot = 'submenu';
+    });
+    item('y').select();
+    item('y').select();
+    expect(requests).to.equal(1);
+    expect(checked(root)).to.deep.equal(['x', 'z']);
+    expect(selections).to.equal(0);
+    await waitUntil(() => item('y').hasSubmenu);
+    panel.remove();
+    item('y').select();
+    expect(checked(root)).to.deep.equal(['y', 'z']);
+    expect(selections).to.equal(1);
+  });
 });

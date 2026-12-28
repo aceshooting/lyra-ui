@@ -4,6 +4,7 @@
 
 - `lr-filter-bar`: `defaultValue` of a built-in filter has the shape of its value: a string array for `checkbox-menu` and a `combobox` with `multiple`, a string for the others. Another shape is a type error and is ignored; before, `reset()` stored a value that the control could not show. Write `defaultValue: 'x'` instead of `['x']` for a text filter.
 - `lr-filter-bar`: `filters` reads as `readonly LyraFilterBarFilterDefinition[]`, no longer as the type of the assigned tuple, because invalid and repeated definitions are left out and the array is frozen. Find a definition by its `filterId`. In `LyraFilterBarValueFor`, a `combobox` whose `multiple` is a `boolean` variable gives `string | readonly string[]`; narrow it with `typeof value === 'string'`.
+- `LyraFilterBarComboboxDefinition` is a union. Use an intersection to add fields in place of extending or merging the interface. When setting a default, branch on a dynamic `multiple` flag so each definition has the matching default.
 - `lr-filter-bar`: a callback of a replaced custom filter no longer changes a pending edit of the new one.
 - `computeMasonryLayout()` places every height of a dense array and stops only at 10,000 missing entries. It reads own data fields of a plain object, so a class instance gives an empty layout; pass a plain copy.
 - `lr-dock-panel`: when you replace `lr-resize-input` with `lr-resize`, ignore events from elements inside the panel, for example with `event.target === panel`; an `lr-split-panel` there fires `lr-resize` with another detail.

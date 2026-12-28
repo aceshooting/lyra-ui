@@ -585,6 +585,28 @@ describe('portable style definitions', () => {
     expect([Object.isFrozen(look), look.tokens === input.tokens, reads]).to.deep.equal([true, false, 0]);
   });
 
+  it('preserves symbol and non-enumerable look data on the frozen copy', () => {
+    const label = Symbol('label');
+    const computed = Symbol('computed');
+    const tokens = { '--lr-theme-border-radius-m': '0.75rem' };
+    const input = { id: 'sunrise', tokens, [label]: 'Sunrise', rank: 2 };
+    Object.defineProperties(input, {
+      rank: { enumerable: false },
+      tokens: { enumerable: false, configurable: false, writable: false },
+      [computed]: { get() { throw new Error('Unexpected getter call'); } },
+    });
+    const look = defineLyraLook(input);
+    expect(look[label]).to.equal('Sunrise');
+    expect(Object.getOwnPropertyDescriptor(look, 'rank')).to.deep.equal({
+      value: 2, enumerable: false, configurable: false, writable: false,
+    });
+    expect(Object.hasOwn(look, computed)).to.equal(false);
+    expect(Object.keys(look)).to.deep.equal(['id']);
+    expect(look.tokens['--lr-theme-border-radius-m']).to.equal('0.75rem');
+    expect(look.tokens === input.tokens).to.equal(false);
+    expect(Object.isFrozen(look.tokens)).to.equal(true);
+  });
+
   it('switches between accent maps of one role each and announces every change', () => {
     const changes: string[][] = [];
     const listen = (event: WindowEventMap['lr-style-change']) => { changes.push([...event.detail.changed]); };

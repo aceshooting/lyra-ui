@@ -48,8 +48,9 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   `(lower, upper, upperInclusive, index, count) => string` for the category labels of automatic, fixed and
   prepared histogram bins. The callback receives exact numeric bounds, whether the upper edge is
   inclusive, the zero-based bin index, and the bin's observation count (existing 1–4 argument
-  formatters continue to work unchanged). Which edges a bin includes follows `binClosure`: under the default `'left'`, return `[0, 20)` for the first
-  bin and `[20, 60]` for the last. Both renderers use the labels in the plot and data table.
+  formatters continue to work unchanged). For automatic or fixed bins with edges 0, 20 and 40,
+  label the intervals `[0, 20)` and `[20, 40]` under the default `'left'`, or `[0, 20]` and
+  `(20, 40]` under `'right'`. Both renderers use the labels in the plot and data table.
   An unset callback, a thrown error, a non-string result or a label over 1,024 UTF-16 code units
   uses the locale's usual range label. A prepared distribution uses default labels for all bins if
   its combined label and identifier metadata would exceed 65,536 UTF-16 code units.
@@ -72,9 +73,11 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
 - `lr-datum-activate` includes `binRange: readonly [number, number]` and
   `upperInclusive: boolean` alongside `kind`, `datasetIndex`, `index`, `label`, and `value`.
   For a sample `x` and endpoints `[lo, hi]`, filter with
-  `x >= lo && (upperInclusive ? x <= hi : x < hi)`. Use `x > lo` instead for the overflow bar of
-  `with-tail-bins` and, under `bin-closure="right"`, for every bin of `binEdges` after the first. With automatic boundaries, constant input produces one
-  inclusive bin with equal endpoints.
+  `x >= lo && (upperInclusive ? x <= hi : x < hi)` by default. Replace `x >= lo` with `x > lo`
+  for the overflow bar under either closure. With `bin-closure="right"`, also use `x > lo`
+  for every automatic or fixed bin after the first in-range bin. That first bin has index 0,
+  or 1 if an underflow bar precedes it. Constant input with automatic boundaries produces
+  one inclusive bin with equal endpoints.
 - `bins: number = 10` — finite values are floored and clamped to 0–1,000 before allocation;
   non-finite values produce no buckets
 - `values: readonly number[] = []` (attribute: false)
@@ -141,9 +144,11 @@ Unreadable positions are treated as invalid and do not block later queued append
   agree with the observed domain and counts. Accessors, sparse arrays and malformed descriptors
   are rejected without invoking getters. All bins must fit effective `maxRecords` (2–1,000) and
   the inherited rectangular accessible-table and metadata budgets; no bins are sampled or merged.
-- Plot, table, CSV and `binnedBuckets()` expose the exact in-range bins. Bins are half-open except
-  the final upper edge, which is inclusive. Below/above observations stay in the full summary,
-  together with whole-source valid/invalid counts and observed range; they are not invented bars.
+- Plot, table, CSV and `binnedBuckets()` expose the exact in-range bins. Prepared bins always
+  use left closure regardless of `binClosure`. The last in-range bin includes its upper edge
+  if that edge is finite.
+  Below/above observations appear in the full summary alongside whole-source valid/invalid
+  counts and the observed range. Enable `with-tail-bins` to show them as bars.
   The observed range uses the number precision of the narrowest bin label. `valueFormatter`
   formats frequencies, not sample values, so it does not apply to the range.
   Existing point/datum activation keeps the bin index and frequency.

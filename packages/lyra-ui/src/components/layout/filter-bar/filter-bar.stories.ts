@@ -35,7 +35,7 @@ export const TolerantSchema: StoryObj = {
 export default meta;
 type Story = StoryObj;
 
-const dashboardFilters: LyraFilterBarFilterDefinition[] = [
+const dashboardFilters = [
   {
     filterId: 'status',
     label: 'Status',
@@ -61,7 +61,7 @@ const dashboardFilters: LyraFilterBarFilterDefinition[] = [
   },
   { filterId: 'created', label: 'Created', type: 'date' },
   { filterId: 'period', label: 'Active period', type: 'date-range' },
-];
+] as const satisfies readonly LyraFilterBarFilterDefinition[];
 
 /** A filter bar with no filters set yet -- every control renders at its own empty default and
  *  the active-filter chip row and reset button stay hidden/disabled respectively. */
@@ -136,8 +136,8 @@ export const StrictDateChipFormatting: Story = {
 export const RequiredFilter: Story = {
   render: () => {
     const filters: LyraFilterBarFilterDefinition[] = [
-      { ...dashboardFilters[0]!, required: true },
-      dashboardFilters[1]!,
+      { ...dashboardFilters[0], required: true },
+      dashboardFilters[1],
     ];
     const onRun = (e: Event) => {
       const host = (e.target as HTMLElement).closest('.demo')!;
@@ -195,8 +195,8 @@ export const ForeignFalseBuiltInValue: Story = {
 export const ResetWithDefaults: Story = {
   render: () => {
     const filters: LyraFilterBarFilterDefinition[] = [
-      { ...dashboardFilters[0]!, defaultValue: 'open' } as LyraFilterBarFilterDefinition,
-      dashboardFilters[1]!,
+      { ...dashboardFilters[0], defaultValue: 'open' },
+      dashboardFilters[1],
     ];
     return html`
       <lr-filter-bar
@@ -217,8 +217,8 @@ export const ResetWithDefaults: Story = {
 export const ChangedOnlyResetGating: Story = {
   render: () => {
     const filters: LyraFilterBarFilterDefinition[] = [
-      { ...dashboardFilters[0]!, defaultValue: 'open' } as LyraFilterBarFilterDefinition,
-      { ...dashboardFilters[1]!, defaultValue: ['ada', 'grace'] } as LyraFilterBarFilterDefinition,
+      { ...dashboardFilters[0], defaultValue: 'open' },
+      { ...dashboardFilters[1], defaultValue: ['ada', 'grace'] },
     ];
     const value = { status: 'open', owners: ['ada', 'grace'] };
     return html`

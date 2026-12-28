@@ -38,6 +38,7 @@ import {
   type SubmenuPanel,
 } from '../../../internal/menu-shared.js';
 import { styles } from './menu-item.styles.js';
+import { assignedSubmenu } from './menu-submenu-assignment.js';
 import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 
@@ -662,7 +663,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   select(): void {
     if (this.interactionDisabled) return;
     // Assigned submenu content makes this row a disclosure even before its panel has attached.
-    if (this.submenuAssigned) {
+    if (assignedSubmenu(this)) {
       void this.openSubmenu('none');
       return;
     }
@@ -672,7 +673,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       const connected = this.isConnected;
       const checked = !this.checked;
       const stillOwned = () => this.isConnected === connected && this.owningMenu === owner &&
-        (!owner || owner.ownsItem(this)) && !this.interactionDisabled && this.type === type;
+        (!owner || owner.ownsItem(this)) && !this.interactionDisabled && this.type === type && !assignedSubmenu(this);
       requestThenCommit({
         guard: this.checkedGuard,
         requestDetail: { value: this.value, checked },
@@ -909,21 +910,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       submenuSlot.getRootNode() !== this.renderRoot
     )
       return;
-    // Matched by tag name rather than `instanceof`: importing the class here would close an
-    // import cycle with menu.class.ts (see menu-shared.ts).
-    const assigned = submenuSlot.assignedElements({ flatten: true });
-    const authoredPanel = assigned.find(
-      (element) => element.localName === tag('menu')
-    ) as SubmenuPanel | undefined;
-    const hasDirectItems = assigned.some(
-      (element) =>
-        element.localName === tag('menu-item') ||
-        element.localName === tag('dropdown-item')
-    );
-    const kind = authoredPanel ? 'panel' : hasDirectItems ? 'items' : undefined;
-    this.submenuKind = kind;
-    this.submenuAssigned = kind !== undefined;
-    if (kind === 'items') {
+    const assignment = assignedSubmenu(this, submenuSlot);
+    this.submenuKind = assignment?.kind;
+    this.submenuAssigned = assignment !== undefined;
+    if (assignment?.kind === 'items') {
       // On first assignment the generated panel arrives in the next render; on reconnect it
       // already exists and must reacquire its private controller even when no slotchange fires.
       const generated = this.renderRoot.querySelector(
@@ -932,7 +922,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       if (generated) this.connectSubmenuPanel(generated);
       return;
     }
-    this.connectSubmenuPanel(authoredPanel ?? null);
+    this.connectSubmenuPanel(assignment?.panel ?? null);
   }
 
   private connectSubmenuPanel(next: SubmenuPanel | null): void {
