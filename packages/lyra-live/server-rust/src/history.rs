@@ -106,7 +106,8 @@ impl<'de> Deserialize<'de> for Outcome {
     }
 }
 
-/// One conversation in a listing; stores answer newest `updatedAt` first.
+/// One conversation in a listing; stores answer the conversation stored to last
+/// first, by the server's clock (a browser-mode page sends the times of its own records).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HistorySummary {

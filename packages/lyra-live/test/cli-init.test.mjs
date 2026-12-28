@@ -104,6 +104,7 @@ test('bad arguments exit 2 with usage on stderr', () => {
   const help = run('--help');
   assert.equal(help.status, 0);
   assert.match(help.stdout, /lyra-live check-server <url>/u);
+  assert.match(help.stdout, /1 when one fails and 3 when the\s+server wants credentials/u);
 });
 
 test('a target that cannot be written is reported as JSON without its path', () => scratch(async base => {

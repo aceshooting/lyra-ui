@@ -36,7 +36,8 @@ export interface McpToolCallResult {
 
 /** Minimal duck-typed MCP client contract accepted by {@link mcpTools}. */
 export interface McpClientLike {
-  listTools(params?: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<{ tools: readonly McpToolDefinition[] }>;
+  /** Lists one page of tools; `nextCursor` asks for the next one with `{ cursor }`. */
+  listTools(params?: Record<string, unknown>, options?: { signal?: AbortSignal }): Promise<{ tools: readonly McpToolDefinition[]; nextCursor?: string | undefined }>;
   callTool(
     params: { name: string; arguments?: Record<string, unknown> },
     options?: { signal?: AbortSignal },
@@ -57,7 +58,7 @@ export interface McpToolsOptions {
   maxTools?: number;
   /** Maximum UTF-8 bytes returned by one tool call; default 131072 (128 KiB), range 1024 to 524288. */
   maxOutputBytes?: number;
-  /** Optional abort signal forwarded to the initial `listTools()` call. */
+  /** Optional abort signal forwarded to every `listTools()` call. */
   signal?: AbortSignal;
 }
 
@@ -66,6 +67,8 @@ const PREFIX = /^[A-Za-z0-9_-]{0,32}$/u;
 const RESERVED_TOOLS = new Set(['render_dashboard', 'read_element_docs']);
 const DEFAULT_MAX_TOOLS = 64;
 const CAP_MAX_TOOLS = 128;
+/** Pages read at most, for a server that never ends its list. */
+const MAX_PAGES = 32;
 const DEFAULT_MAX_OUTPUT_BYTES = 131_072;
 const MIN_OUTPUT_BYTES = 1024;
 const MAX_OUTPUT_BYTES = 524_288;
@@ -364,8 +367,22 @@ function formatCallResult(result: McpToolCallResult | undefined, maxOutputBytes:
   return truncateUtf8(text, maxOutputBytes);
 }
 
+/** The listed tools, page by page. A caller that stops early asks for no further page. */
+async function* listedTools(client: McpClientLike, signal: AbortSignal | undefined): AsyncGenerator<unknown> {
+  const cursors = new Set<string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const params = cursor === undefined ? undefined : { cursor };
+    const listed = signal ? await client.listTools(params, { signal }) : await client.listTools(params);
+    if (Array.isArray(listed?.tools)) yield* listed.tools;
+    cursor = listed?.nextCursor;
+    if (typeof cursor !== 'string' || !cursor || cursors.has(cursor)) return;
+    cursors.add(cursor);
+  }
+}
+
 /**
- * Discover tools from an MCP client (`client.listTools()`) and adapt each admitted tool into a
+ * Discover tools from an MCP client (`client.listTools()`, page by page until `maxTools` are admitted) and adapt each admitted tool into a
  * bounded `LiveTool` backed by `client.callTool()`. Invalid, reserved (`render_dashboard`,
  * `read_element_docs`) and duplicate tool names are skipped; `allow` and `deny` filter exposed
  * tools; `requiresApproval` marks tools for human-in-the-loop approval; outputs are capped to
@@ -384,16 +401,10 @@ export async function mcpTools(client: McpClientLike, options: McpToolsOptions =
   const maxTools = boundedInt(options.maxTools, DEFAULT_MAX_TOOLS, 1, CAP_MAX_TOOLS);
   const maxOutputBytes = boundedInt(options.maxOutputBytes, DEFAULT_MAX_OUTPUT_BYTES, MIN_OUTPUT_BYTES, MAX_OUTPUT_BYTES);
 
-  const listed = options.signal
-    ? await client.listTools(undefined, { signal: options.signal })
-    : await client.listTools();
-  const entries = Array.isArray(listed?.tools) ? listed.tools : [];
-
   const seen = new Set<string>();
   const adapted: LiveTool[] = [];
 
-  for (const entry of entries) {
-    if (adapted.length >= maxTools) break;
+  for await (const entry of listedTools(client, options.signal)) {
     if (!isRecord(entry) || typeof entry['name'] !== 'string' || !entry['name']) continue;
     const remoteName = entry['name'];
     if (allow && !allow.has(remoteName)) continue;
@@ -428,6 +439,7 @@ export async function mcpTools(client: McpClientLike, options: McpToolsOptions =
         return formatCallResult(result, maxOutputBytes);
       },
     }));
+    if (adapted.length >= maxTools) break;
   }
 
   return adapted;

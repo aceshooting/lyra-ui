@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "lyra-live/1 history summary",
-  "description": "One conversation in GET {base}/history, which answers a JSON array of these, newest updatedAt first.",
+  "description": "One conversation in GET {base}/history, which answers a JSON array of these, the conversation stored to last first, by the server's clock; a page sends the times of its own records.",
   "type": "object",
   "required": ["conversationId", "createdAt", "updatedAt", "mode", "provider", "model", "firstPrompt", "turns"],
   "properties": {

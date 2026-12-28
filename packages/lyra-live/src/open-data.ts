@@ -160,25 +160,58 @@ const WMO: Readonly<Record<number, string>> = {
   77: 'snow grains', 80: 'showers', 81: 'showers', 82: 'heavy showers', 85: 'snow showers', 86: 'snow showers', 95: 'thunderstorm', 96: 'thunderstorm', 99: 'thunderstorm',
 };
 
-/** Common short names that are not the country code. */
-const COUNTRY_CODES: ReadonlyMap<string, string> = new Map([['uk', 'gb'], ['usa', 'us']]);
+/** Common and former country names the geocoder does not use, with the country code. The Rust server has the same two tables. */
+const COUNTRY_NAMES: ReadonlyMap<string, string> = new Map([
+  ['uk', 'gb'], ['great britain', 'gb'], ['usa', 'us'], ['united states of america', 'us'], ['uae', 'ae'], ['holland', 'nl'], ['turkey', 'tr'],
+  ['czech republic', 'cz'], ['burma', 'mm'], ['swaziland', 'sz'], ['cape verde', 'cv'], ["cote d'ivoire", 'ci'], ["côte d'ivoire", 'ci'],
+]);
+const US_STATES: ReadonlyMap<string, string> = new Map((
+  'al alabama,ak alaska,az arizona,ar arkansas,ca california,co colorado,ct connecticut,de delaware,dc district of columbia,fl florida,ga georgia,'
+  + 'hi hawaii,id idaho,il illinois,in indiana,ia iowa,ks kansas,ky kentucky,la louisiana,me maine,md maryland,ma massachusetts,mi michigan,'
+  + 'mn minnesota,ms mississippi,mo missouri,mt montana,ne nebraska,nv nevada,nh new hampshire,nj new jersey,nm new mexico,ny new york,'
+  + 'nc north carolina,nd north dakota,oh ohio,ok oklahoma,or oregon,pa pennsylvania,ri rhode island,sc south carolina,sd south dakota,'
+  + 'tn tennessee,tx texas,ut utah,vt vermont,va virginia,wa washington,wv west virginia,wi wisconsin,wy wyoming'
+).split(',').map(state => [state.slice(0, 2), state.slice(3)]));
+
+/** A region name in lower case, without dots and a leading "the" or "republic of". */
+const plainRegion = (value: unknown): string =>
+  typeof value === 'string' ? value.toLowerCase().replaceAll('.', '').replace(/^(?:the )?(?:republic of )?(?:the )?/u, '') : '';
+
+/** Whether `field` has `words` as whole words. "New Mexico" is not in Mexico, nor "West Virginia" in Virginia. */
+function hasWords(field: string, words: string): boolean {
+  const [before, after] = ` ${field} `.split(` ${words} `);
+  return after !== undefined && ![' new', ' west', ' equatorial'].some(other => before!.endsWith(other));
+}
+
+/** Whether `place` lies in the region `qualifier`: by its full name or country code, then also by a US state code, then also by whole words. */
+function liesIn(place: Obj, qualifier: string, step: number): boolean {
+  const country = plainRegion(place['country']);
+  const code = plainRegion(place['country_code']);
+  const region = plainRegion(place['admin1']);
+  if ([country, code, region].includes(qualifier)) return true;
+  if (step > 0 && code === 'us' && region !== '' && US_STATES.get(qualifier) === region) return true;
+  // Two letters are a code, never a word such as the "de" of a region name.
+  return step > 1 && qualifier.length > 2 && [country, region].some(field => hasWords(field, qualifier));
+}
+
+const placeName = (place: Obj, keys: readonly string[]): string => keys.map(key => label(place[key])).filter(Boolean).join(', ');
 
 async function geocode(query: string, net: Net): Promise<{ name: string; latitude: number; longitude: number }> {
   const [name, ...rest] = query.split(',').map(part => part.trim()).filter(Boolean);
-  const qualifiers = rest.map(part => part.toLowerCase()).map(part => COUNTRY_CODES.get(part) ?? part);
+  const qualifiers = rest.map(plainRegion).map(part => COUNTRY_NAMES.get(part) ?? part);
   const url = `https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=${encodeURIComponent(name ?? query)}`;
   const body = child(await getJson(net, url));
-  const results = Array.isArray(body['results']) ? (body['results'] as Obj[]) : [];
-  // Every qualifier has to fit, in full or else as a beginning; without one the first place counts.
-  const fitting = (fits: (field: string, qualifier: string) => boolean): Obj | undefined => results.find(result =>
-    qualifiers.every(qualifier => [result['country'], result['country_code'], result['admin1']]
-      .some(field => typeof field === 'string' && fits(field.toLowerCase(), qualifier))));
-  const match = fitting((field, qualifier) => field === qualifier) ?? fitting((field, qualifier) => field.startsWith(qualifier));
+  const results = Array.isArray(body['results']) ? (body['results'] as unknown[]).map(child) : [];
+  // Every qualifier has to fit; without one the first place counts.
+  const fitting = (step: number): Obj | undefined => results.find(result => qualifiers.every(qualifier => liesIn(result, qualifier, step)));
+  const match = fitting(0) ?? fitting(1) ?? fitting(2);
   const latitude = match?.['latitude'];
   const longitude = match?.['longitude'];
-  if (!match || typeof latitude !== 'number' || typeof longitude !== 'number') throw new OpenDataError(`No place found for "${query}".`);
-  const named = [label(match['name']), label(match['country'])].filter(Boolean).join(', ');
-  return { name: named || query, latitude, longitude };
+  if (!match || typeof latitude !== 'number' || typeof longitude !== 'number') {
+    const found = match ? [] : [...new Set(results.map(result => placeName(result, ['name', 'admin1', 'country'])))].filter(Boolean).slice(0, 5);
+    throw new OpenDataError(`No place found for "${query}".${found.length ? ` Found: ${found.join('; ')}.` : ''}`);
+  }
+  return { name: placeName(match, ['name', 'country']) || query, latitude, longitude };
 }
 
 function dailySeries(daily: Obj, maxPoints: number): Obj {

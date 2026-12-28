@@ -54,6 +54,85 @@ struct Place {
     longitude: f64,
 }
 
+/// Common and former country names the geocoder does not use, with the country code. The Node server
+/// has the same two tables.
+const COUNTRY_NAMES: &[(&str, &str)] = &[
+    ("uk", "gb"),
+    ("great britain", "gb"),
+    ("usa", "us"),
+    ("united states of america", "us"),
+    ("uae", "ae"),
+    ("holland", "nl"),
+    ("turkey", "tr"),
+    ("czech republic", "cz"),
+    ("burma", "mm"),
+    ("swaziland", "sz"),
+    ("cape verde", "cv"),
+    ("cote d'ivoire", "ci"),
+    ("côte d'ivoire", "ci"),
+];
+const US_STATES: &str = "al alabama,ak alaska,az arizona,ar arkansas,ca california,co colorado,\
+    ct connecticut,de delaware,dc district of columbia,fl florida,ga georgia,hi hawaii,id idaho,\
+    il illinois,in indiana,ia iowa,ks kansas,ky kentucky,la louisiana,me maine,md maryland,\
+    ma massachusetts,mi michigan,mn minnesota,ms mississippi,mo missouri,mt montana,ne nebraska,\
+    nv nevada,nh new hampshire,nj new jersey,nm new mexico,ny new york,nc north carolina,\
+    nd north dakota,oh ohio,ok oklahoma,or oregon,pa pennsylvania,ri rhode island,\
+    sc south carolina,sd south dakota,tn tennessee,tx texas,ut utah,vt vermont,va virginia,\
+    wa washington,wv west virginia,wi wisconsin,wy wyoming";
+
+/// A region name in lower case, without dots and a leading "the" or "republic of".
+fn plain_region(name: &str) -> String {
+    let name = name.to_lowercase().replace('.', "");
+    ["the ", "republic of ", "the "]
+        .iter()
+        .fold(name.as_str(), |rest, lead| {
+            rest.strip_prefix(lead).unwrap_or(rest)
+        })
+        .to_owned()
+}
+
+/// Whether `field` has `words` as whole words. "New Mexico" is not in Mexico, nor "West Virginia"
+/// in Virginia.
+fn has_words(field: &str, words: &str) -> bool {
+    format!(" {field} ")
+        .split_once(&format!(" {words} "))
+        .is_some_and(|(before, _)| {
+            ![" new", " west", " equatorial"]
+                .iter()
+                .any(|other| before.ends_with(other))
+        })
+}
+
+/// Whether `place` lies in the region `qualifier`: by its full name or country code, then also by a
+/// US state code, then also by whole words.
+fn lies_in(place: &Map<String, Json>, qualifier: &str, step: u8) -> bool {
+    let field = |key: &str| plain_region(place.get(key).and_then(Json::as_str).unwrap_or(""));
+    let (country, code, region) = (field("country"), field("country_code"), field("admin1"));
+    if [country.as_str(), &code, &region].contains(&qualifier) {
+        return true;
+    }
+    if step > 0
+        && code == "us"
+        && US_STATES
+            .split(',')
+            .any(|state| state.split_once(' ') == Some((qualifier, region.as_str())))
+    {
+        return true;
+    }
+    // Two letters are a code, never a word such as the "de" of a region name.
+    step > 1
+        && qualifier.encode_utf16().count() > 2
+        && (has_words(&country, qualifier) || has_words(&region, qualifier))
+}
+
+fn place_name(place: &Map<String, Json>, keys: &[&str]) -> String {
+    keys.iter()
+        .filter_map(|key| label(place.get(*key)))
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 async fn geocode(query: &str, net: &Net) -> Result<Place, OpenDataError> {
     let parts: Vec<&str> = query
         .split(',')
@@ -64,11 +143,12 @@ async fn geocode(query: &str, net: &Net) -> Result<Place, OpenDataError> {
     let qualifiers: Vec<String> = parts
         .iter()
         .skip(1)
-        .map(|part| match part.to_lowercase().as_str() {
-            // Common short names that are not the country code.
-            "uk" => "gb".to_owned(),
-            "usa" => "us".to_owned(),
-            other => other.to_owned(),
+        .map(|part| {
+            let part = plain_region(part);
+            COUNTRY_NAMES
+                .iter()
+                .find(|(name, _)| *name == part)
+                .map_or(part, |(_, code)| (*code).to_owned())
         })
         .collect();
     let url = format!(
@@ -77,35 +157,44 @@ async fn geocode(query: &str, net: &Net) -> Result<Place, OpenDataError> {
     );
     let body = net.get_json(&url).await?;
     let results = elements(child(Some(&body)).get("results"));
-    // Every qualifier has to fit, in full or else as a beginning; without one the first place counts.
-    let fitting = |fits: fn(&str, &str) -> bool| {
-        results.iter().find(|result| {
-            let fields = child(Some(*result));
-            qualifiers.iter().all(|qualifier| {
-                ["country", "country_code", "admin1"].iter().any(|key| {
-                    let field = fields.get(*key).and_then(Json::as_str);
-                    field.is_some_and(|field| fits(&field.to_lowercase(), qualifier))
-                })
+    // Every qualifier has to fit; without one the first place counts.
+    let found = (0..3).find_map(|step| {
+        results
+            .iter()
+            .map(|result| child(Some(result)))
+            .find(|place| {
+                qualifiers
+                    .iter()
+                    .all(|qualifier| lies_in(place, qualifier, step))
             })
-        })
+    });
+    let coordinate = |key: &str| {
+        found
+            .and_then(|place| place.get(key))
+            .and_then(Json::as_f64)
     };
-    let found = fitting(|field, qualifier| field == qualifier)
-        .or_else(|| fitting(|field, qualifier| field.starts_with(qualifier)));
-    let fields = child(found);
-    let (Some(latitude), Some(longitude)) = (
-        fields.get("latitude").and_then(Json::as_f64),
-        fields.get("longitude").and_then(Json::as_f64),
-    ) else {
+    let (Some(place), Some(latitude), Some(longitude)) =
+        (found, coordinate("latitude"), coordinate("longitude"))
+    else {
+        let mut names: Vec<String> = Vec::new();
+        if found.is_none() {
+            for result in results {
+                let name = place_name(child(Some(result)), &["name", "admin1", "country"]);
+                if !name.is_empty() && !names.contains(&name) && names.len() < 5 {
+                    names.push(name);
+                }
+            }
+        }
+        let hint = if names.is_empty() {
+            String::new()
+        } else {
+            format!(" Found: {}.", names.join("; "))
+        };
         return Err(OpenDataError::new(format!(
-            "No place found for \"{query}\"."
+            "No place found for \"{query}\".{hint}"
         )));
     };
-    let named = [label(fields.get("name")), label(fields.get("country"))]
-        .into_iter()
-        .flatten()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(", ");
+    let named = place_name(place, &["name", "country"]);
     Ok(Place {
         name: if named.is_empty() {
             query.to_owned()

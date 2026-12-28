@@ -158,6 +158,8 @@ serve it without authorization (rate-limited only) so anonymous browser-mode pag
 - The tool ran and failed → 200 `{"output": "upstream unavailable", "isError": true}`, with a short
   message the model can act on (never a stack, provider body or secret).
 - `input` fails the tool's `inputSchema` → 400 `request`. An unknown tool → 404 `request`.
+- A tool that needs approval and is not approved → 403 `forbidden`. This route never asks the page: the
+  reference handler asks its `approveTool` hook, and refuses when there is none.
 - A tool that outlives the server's tool timeout → 504 `timeout`.
 
 ### `POST {base}/dashboard-result`
@@ -444,7 +446,7 @@ element nor `errorText` maps shows the generic error, so name host codes with a 
 | `context-too-large` | 413 | The request `context` is over `maxContextBytes` |
 | `conflict` | 409 | A browser-mode history append names a hosted (or another caller's) conversation |
 | `unauthorized` | 401 | Not logged in, or the session expired |
-| `forbidden` | 403 | Origin not allowed, or `x-lyra-live` missing |
+| `forbidden` | 403 | Origin not allowed, `x-lyra-live` missing, or a direct tool call that was not approved |
 | `rate-limited` | 429 | The host's rate limit refused the request, or another turn of the same stateful conversation still runs |
 | `timeout` | 504 | The turn or a direct tool run took too long (stream: the turn timed out) |
 | `failed` | 500 | Anything else; also the client's code for an unsupported protocol |

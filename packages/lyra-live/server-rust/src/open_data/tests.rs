@@ -364,13 +364,13 @@ async fn a_qualified_place_is_found_there_or_not_at_all_and_a_missing_condition_
         let input = json!({ "places": [place] });
         run(Arc::clone(&http), "get_weather_forecast", input).await
     };
-    // "CA" is the code of Canada before it is the beginning of California.
+    // "CA" is the code of Canada before it is the one of California.
     for (place, latitude) in [
         ("Place", "1.5"),
         ("Place, UK", "1.5"),
         ("Place, Canada", "3.5"),
         ("Place, CA", "3.5"),
-        ("Place, Cali", "2.5"),
+        ("Place, California", "2.5"),
         ("Place, California, USA", "2.5"),
     ] {
         let answer = forecast(place).await.unwrap();
@@ -385,8 +385,51 @@ async fn a_qualified_place_is_found_there_or_not_at_all_and_a_missing_condition_
         assert_eq!(
             forecast(place).await,
             Err(ToolError::Guided(format!(
-                "No place found for \"{place}\"."
+                "No place found for \"{place}\". Found: Place, England, United Kingdom; \
+                 Place, California, United States; Place, Ontario, Canada."
             )))
         );
+    }
+}
+
+/// The cases of the Node test "qualified places are found in recorded geocoder answers".
+#[tokio::test]
+async fn qualified_places_are_found_in_recorded_answers_and_a_refusal_names_what_was_found() {
+    let recorded: Json = serde_json::from_str(fixture!("places.json")).unwrap();
+    let states = recorded["states"].as_object().unwrap().clone();
+    let mut answers = recorded["answers"].as_object().unwrap().clone();
+    let capital = |(index, region): (usize, &Json)| {
+        json!({ "name": "Capital", "country": "United States", "country_code": "US",
+            "admin1": region, "latitude": index, "longitude": 1 })
+    };
+    let capitals = states.values().enumerate().map(capital).collect();
+    answers.insert("Capital".to_owned(), capitals);
+    let http = FakeHttp::new(move |url| {
+        let body = match url.split_once("&name=") {
+            Some((_, name)) => json!({ "results": answers[&name.replace("%20", " ")] }),
+            None => json!({}),
+        };
+        Ok(HttpResponse::new(200, body.to_string()))
+    });
+    let forecast = async |place: &str| {
+        let input = json!({ "places": [place] });
+        run(Arc::clone(&http), "get_weather_forecast", input).await
+    };
+    let mut found: Vec<(String, f64)> = serde_json::from_value(recorded["found"].clone()).unwrap();
+    let codes = states.keys().enumerate();
+    found.extend(codes.map(|(index, code)| (format!("Capital, {code}"), index as f64)));
+    for (place, latitude) in found {
+        let answer = forecast(&place).await;
+        assert!(answer.is_ok(), "{place}: {answer:?}");
+        let asked = http.calls.lock().unwrap().last().unwrap().clone();
+        assert!(
+            asked.contains(&format!("latitude={latitude}&")),
+            "{place}: {asked}"
+        );
+    }
+    let refused: Vec<(String, String)> =
+        serde_json::from_value(recorded["refused"].clone()).unwrap();
+    for (place, message) in refused {
+        assert_eq!(forecast(&place).await, Err(ToolError::Guided(message)));
     }
 }

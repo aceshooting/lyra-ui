@@ -1,0 +1,232 @@
+{
+"answers": {
+"Amsterdam": [
+{"name":"Amsterdam","country":"The Netherlands","country_code":"NL","admin1":"North Holland","latitude":52.37403,"longitude":4.88969},
+{"name":"Amsterdam","country":"United States","country_code":"US","admin1":"New York","latitude":42.93869,"longitude":-74.18819},
+{"name":"Amsterdam","country":"United States","country_code":"US","admin1":"Ohio","latitude":40.47368,"longitude":-80.92287},
+{"name":"Amsterdam","country":"United States","country_code":"US","admin1":"Missouri","latitude":38.34974,"longitude":-94.58912},
+{"name":"Amsterdam","country":"United States","country_code":"US","admin1":"Ohio","latitude":39.95757,"longitude":-82.37821},
+{"name":"Amsterdam","country":"United States","country_code":"US","admin1":"Montana","latitude":45.75798,"longitude":-111.31996},
+{"name":"Amsterdam","country":"South Africa","country_code":"ZA","admin1":"Eastern Cape","latitude":-31.62809,"longitude":25.62113},
+{"name":"Amsterdam","country":"Guyana","country_code":"GY","admin1":"Essequibo Islands-West Demerara","latitude":6.92315,"longitude":-58.38091},
+{"name":"Amsterdam","country":"Colombia","country_code":"CO","admin1":"Cundinamarca","latitude":4.97783,"longitude":-73.90324},
+{"name":"Amsterdam","country":"United States","country_code":"US","admin1":"Georgia","latitude":30.72742,"longitude":-84.43574}
+],
+"New York": [
+{"name":"New York","country":"United States","country_code":"US","admin1":"New York","latitude":40.71427,"longitude":-74.00597},
+{"name":"York","country":"United States","country_code":"US","admin1":"Nebraska","latitude":40.86807,"longitude":-97.592},
+{"name":"Florence","country":"United States","country_code":"US","admin1":"Indiana","latitude":38.78423,"longitude":-84.92439},
+{"name":"New York","country":"United Kingdom","country_code":"GB","admin1":"England","latitude":53.07897,"longitude":-0.14008},
+{"name":"New York","country":"Jamaica","country_code":"JM","admin1":"Saint Ann Parish","latitude":18.25397,"longitude":-77.17683},
+{"name":"New York","country":"Jamaica","country_code":"JM","admin1":"Saint Catherine Parish","latitude":18.11366,"longitude":-77.12767},
+{"name":"New York","country":"United States","country_code":"US","admin1":"Missouri","latitude":39.68529,"longitude":-93.92688},
+{"name":"New York","country":"United States","country_code":"US","admin1":"Florida","latitude":30.83852,"longitude":-87.2008},
+{"name":"New York","country":"United States","country_code":"US","admin1":"Kentucky","latitude":36.98894,"longitude":-88.95256},
+{"name":"New York","country":"United States","country_code":"US","admin1":"Texas","latitude":32.16793,"longitude":-95.66913}
+],
+"Washington": [
+{"name":"Washington D.C.","country":"United States","country_code":"US","admin1":"District of Columbia","latitude":38.89511,"longitude":-77.03637},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"Pennsylvania","latitude":40.17396,"longitude":-80.24617},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"Indiana","latitude":38.65922,"longitude":-87.17279},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"North Carolina","latitude":35.54655,"longitude":-77.05217},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"Iowa","latitude":41.29918,"longitude":-91.69294},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"Georgia","latitude":33.73679,"longitude":-82.73931},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"Kansas","latitude":39.81806,"longitude":-97.05086},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"Virginia","latitude":38.71345,"longitude":-78.15944},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"Utah","latitude":37.13054,"longitude":-113.50829},
+{"name":"Washington","country":"United States","country_code":"US","admin1":"Illinois","latitude":40.70365,"longitude":-89.40731}
+],
+"Dallas": [
+{"name":"Dallas","country":"United States","country_code":"US","admin1":"Texas","latitude":32.78306,"longitude":-96.80667},
+{"name":"Dallas","country":"United States","country_code":"US","admin1":"Oregon","latitude":44.91928,"longitude":-123.31705},
+{"name":"Dallas","country":"United States","country_code":"US","admin1":"Georgia","latitude":33.92371,"longitude":-84.84077},
+{"name":"Dallas","country":"United States","country_code":"US","admin1":"North Carolina","latitude":35.31653,"longitude":-81.17619},
+{"name":"Dallas","country":"United States","country_code":"US","admin1":"Pennsylvania","latitude":41.33619,"longitude":-75.96325},
+{"name":"Dallas","country":"United States","country_code":"US","admin1":"Wisconsin","latitude":45.25913,"longitude":-91.8149},
+{"name":"Dallas","country":"United States","country_code":"US","admin1":"South Dakota","latitude":43.23611,"longitude":-99.51705},
+{"name":"Dallas","country":"United States","country_code":"US","admin1":"West Virginia","latitude":40.01619,"longitude":-80.52702},
+{"name":"Bethany","country":"United States","country_code":"US","admin1":"Missouri","latitude":40.26833,"longitude":-94.02829},
+{"name":"Marble Hill","country":"United States","country_code":"US","admin1":"Missouri","latitude":37.30589,"longitude":-89.97038}
+],
+"Atlanta": [
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Georgia","latitude":33.749,"longitude":-84.38798},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Michigan","latitude":45.00473,"longitude":-84.14389},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Texas","latitude":33.11374,"longitude":-94.16435},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Illinois","latitude":40.25948,"longitude":-89.23342},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Indiana","latitude":40.21532,"longitude":-86.02637},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Missouri","latitude":39.89865,"longitude":-92.48102},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Kansas","latitude":37.43641,"longitude":-96.76475},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Louisiana","latitude":31.80517,"longitude":-92.73821},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"Nebraska","latitude":40.36668,"longitude":-99.47316},
+{"name":"Atlanta","country":"United States","country_code":"US","admin1":"New York","latitude":42.55423,"longitude":-77.47249}
+],
+"Istanbul": [
+{"name":"Istanbul","country":"Republic of Türkiye","country_code":"TR","admin1":"Istanbul","latitude":41.01384,"longitude":28.94966},
+{"name":"İstanbulboğazı","country":"Republic of Türkiye","country_code":"TR","admin1":"Ordu","latitude":41.0641,"longitude":37.71004},
+{"name":"Istanbul Airport","country":"Republic of Türkiye","country_code":"TR","admin1":"Istanbul","latitude":41.2629,"longitude":28.74242},
+{"name":"Istanbul Old Town","country":"Republic of Türkiye","country_code":"TR","admin1":"Istanbul","latitude":41.00783,"longitude":28.97838},
+{"name":"Istanbul Atatürk Airport","country":"Republic of Türkiye","country_code":"TR","admin1":"Istanbul","latitude":40.97457,"longitude":28.82197}
+],
+"Prague": [
+{"name":"Prague","country":"Czechia","country_code":"CZ","admin1":"Prague","latitude":50.08804,"longitude":14.42076},
+{"name":"Prague","country":"United States","country_code":"US","admin1":"Oklahoma","latitude":35.48674,"longitude":-96.68502},
+{"name":"Prague","country":"United States","country_code":"US","admin1":"Nebraska","latitude":41.31028,"longitude":-96.80836},
+{"name":"Prague","country":"United States","country_code":"US","admin1":"Arkansas","latitude":34.28676,"longitude":-92.28071},
+{"name":"Královské Vinohrady","country":"Czechia","country_code":"CZ","admin1":"Prague","latitude":50.07438,"longitude":14.44367},
+{"name":"Prague-Kbely Airport","country":"Czechia","country_code":"CZ","admin1":"Prague","latitude":50.12261,"longitude":14.5426},
+{"name":"Prague Municipal Airport","country":"United States","country_code":"US","admin1":"Oklahoma","latitude":35.48226,"longitude":-96.71982},
+{"name":"Václav Havel Airport Prague","country":"Czechia","country_code":"CZ","admin1":"Prague","latitude":50.10083,"longitude":14.26}
+],
+"Dubai": [
+{"name":"Dubai","country":"United Arab Emirates","country_code":"AE","admin1":"Dubai","latitude":25.07725,"longitude":55.30927},
+{"name":"Dubai","country":"China","country_code":"CN","admin1":"Sichuan","latitude":30.24751,"longitude":103.78073},
+{"name":"Dubai","country":"India","country_code":"IN","admin1":"Uttar Pradesh","latitude":27.0843,"longitude":82.93179},
+{"name":"Dubai","country":"India","country_code":"IN","admin1":"Uttar Pradesh","latitude":26.31205,"longitude":80.75172},
+{"name":"Dubai","country":"India","country_code":"IN","admin1":"Uttar Pradesh","latitude":27.08365,"longitude":81.75133},
+{"name":"Dubai","country":"China","country_code":"CN","admin1":"Sichuan","latitude":31.681,"longitude":106.90117},
+{"name":"Dubai","country":"China","country_code":"CN","admin1":"Sichuan","latitude":28.7539,"longitude":101.252},
+{"name":"Dhubai","country":"India","country_code":"IN","admin1":"Uttar Pradesh","latitude":27.64324,"longitude":78.28848},
+{"name":"Dubāil","country":"Bangladesh","country_code":"BD","admin1":"Mymensingh Division","latitude":24.31528,"longitude":90.53314},
+{"name":"Dubāil","country":"Bangladesh","country_code":"BD","admin1":"Dhaka Division","latitude":23.68333,"longitude":89.98333}
+],
+"Banjul": [
+{"name":"Banjul","country":"The Gambia","country_code":"GM","admin1":"City of Banjul","latitude":13.45274,"longitude":-16.57803},
+{"name":"Banjulo","country":"Guinea-Bissau","country_code":"GW","latitude":12.38333,"longitude":-13.71667},
+{"name":"Banjul NDing","country":"The Gambia","country_code":"GM","admin1":"West Coast","latitude":13.37333,"longitude":-16.65722},
+{"name":"Banjul Island","country":"The Gambia","country_code":"GM","admin1":"City of Banjul","latitude":13.45417,"longitude":-16.60833},
+{"name":"Banjul International","country":"The Gambia","country_code":"GM","admin1":"West Coast","latitude":13.33788,"longitude":-16.65226}
+],
+"London": [
+{"name":"London","country":"United Kingdom","country_code":"GB","admin1":"England","latitude":51.50853,"longitude":-0.12574},
+{"name":"London","country":"Canada","country_code":"CA","admin1":"Ontario","latitude":42.98339,"longitude":-81.23304},
+{"name":"London","country":"United States","country_code":"US","admin1":"Ohio","latitude":39.88645,"longitude":-83.44825},
+{"name":"London","country":"United States","country_code":"US","admin1":"Kentucky","latitude":37.12898,"longitude":-84.08326},
+{"name":"London","country":"United States","country_code":"US","admin1":"Arkansas","latitude":35.32897,"longitude":-93.25296},
+{"name":"London","country":"United States","country_code":"US","admin1":"Texas","latitude":30.67685,"longitude":-99.57645},
+{"name":"London","country":"United States","country_code":"US","admin1":"West Virginia","latitude":38.19455,"longitude":-81.36872},
+{"name":"London","country":"United States","country_code":"US","admin1":"California","latitude":36.47606,"longitude":-119.44318},
+{"name":"London","country":"South Africa","country_code":"ZA","admin1":"Mpumalanga","latitude":-24.76667,"longitude":30.86667},
+{"name":"London","country":"South Africa","country_code":"ZA","admin1":"Limpopo","latitude":-24.30262,"longitude":30.5725}
+],
+"Seoul": [
+{"name":"Seoul","country":"South Korea","country_code":"KR","admin1":"Seoul","latitude":37.566,"longitude":126.9784},
+{"name":"Séouléo","country":"Cameroon","country_code":"CM","admin1":"Far North","latitude":10.85006,"longitude":14.10217},
+{"name":"Séoulgué","country":"Burkina Faso","country_code":"BF","admin1":"Centre-Nord Region","latitude":12.93333,"longitude":-0.81667},
+{"name":"Séoulétié","country":"Ivory Coast","country_code":"CI","admin1":"Vallée du Bandama District","latitude":7.76743,"longitude":-5.51053},
+{"name":"Séoulasso","country":"Mali","country_code":"ML","admin1":"Ségou","latitude":13.2392,"longitude":-4.6974},
+{"name":"Seoulnadeuri","country":"South Korea","country_code":"KR","admin1":"Gyeongsangbuk-do","latitude":36.60858,"longitude":128.41583},
+{"name":"Seouls Corners","country":"Canada","country_code":"CA","admin1":"Ontario","latitude":44.78098,"longitude":-76.80085},
+{"name":"Seoullaendeu","country":"South Korea","country_code":"KR","admin1":"Gyeonggi-do","latitude":37.43417,"longitude":127.01972},
+{"name":"Seoul Forest","country":"South Korea","country_code":"KR","admin1":"Seoul","latitude":37.5443,"longitude":127.0415},
+{"name":"Seoul Air Base","country":"South Korea","country_code":"KR","admin1":"Gyeonggi-do","latitude":37.44694,"longitude":127.11317}
+],
+"Kinshasa": [
+{"name":"Kinshasa","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Kinshasa City","latitude":-4.32758,"longitude":15.31357},
+{"name":"Kinshasa Nongo","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Bas-Congo Province","latitude":-5.37217,"longitude":16.20401},
+{"name":"Kinshasa N'Dolo Airport","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Kinshasa City","latitude":-4.32666,"longitude":15.3275}
+],
+"Yangon": [
+{"name":"Yangon","country":"Myanmar","country_code":"MM","admin1":"Yangon","latitude":16.80528,"longitude":96.15611},
+{"name":"Yangong","country":"China","country_code":"CN","admin1":"Anhui","latitude":30.65062,"longitude":118.45019},
+{"name":"Yangong","country":"Cameroon","country_code":"CM","admin1":"Far North","latitude":10.41543,"longitude":14.90869},
+{"name":"Yangongcun","country":"China","country_code":"CN","admin1":"Hebei","latitude":39.03265,"longitude":115.5746},
+{"name":"Yangonde","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Tshopo","latitude":1.28963,"longitude":23.92812},
+{"name":"Yangonde","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Tshopo","latitude":0.73333,"longitude":24.48333},
+{"name":"Yangonde","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Tshuapa","latitude":0.19667,"longitude":22.76234},
+{"name":"Yangonga","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Mongala","latitude":2.21206,"longitude":23.18389},
+{"name":"Yangonde","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Tshopo","latitude":2.00995,"longitude":23.26376},
+{"name":"Yangonda","country":"Democratic Republic of Congo","country_code":"CD","admin1":"Tshopo","latitude":1.27593,"longitude":24.57836}
+],
+"Abidjan": [
+{"name":"Abidjan","country":"Ivory Coast","country_code":"CI","admin1":"Abidjan Autonomous District","latitude":5.35444,"longitude":-4.00167},
+{"name":"Abidjan","country":"Niger","country_code":"NE","admin1":"Niamey","latitude":13.5248,"longitude":2.11851}
+],
+"Mbabane": [
+{"name":"Mbabane","country":"Eswatini","country_code":"SZ","admin1":"Hhohho Region","latitude":-26.31667,"longitude":31.13333},
+{"name":"Mbabane","country":"Eswatini","country_code":"SZ","admin1":"Hhohho Region","latitude":-26.31534,"longitude":31.15963},
+{"name":"Mbabanène","country":"Senegal","country_code":"SN","admin1":"Kaffrine","latitude":14.21309,"longitude":-15.38372},
+{"name":"Mbabane Peul","country":"Senegal","country_code":"SN","admin1":"Kaffrine","latitude":14.48106,"longitude":-15.25609},
+{"name":"Mbabane Mouride","country":"Senegal","country_code":"SN","admin1":"Kaffrine","latitude":14.4816,"longitude":-15.25085}
+],
+"Praia": [
+{"name":"Praia","country":"Cabo Verde","country_code":"CV","admin1":"Praia Municipality","latitude":14.93152,"longitude":-23.51254},
+{"name":"Praia Grande","country":"Brazil","country_code":"BR","admin1":"São Paulo","latitude":-24.00583,"longitude":-46.40278},
+{"name":"Praya","country":"Portugal","country_code":"PT","admin1":"Azores","latitude":39.05154,"longitude":-27.97107},
+{"name":"Praia","country":"Italy","country_code":"IT","admin1":"Veneto","latitude":45.45131,"longitude":10.74556},
+{"name":"Praia","country":"Mozambique","country_code":"MZ","admin1":"Inhambane Province","latitude":-21.72444,"longitude":35.44417},
+{"name":"Praia","country":"Portugal","country_code":"PT","admin1":"Coimbra District","latitude":40.16206,"longitude":-8.8697},
+{"name":"Praia","country":"Portugal","country_code":"PT","admin1":"Azores","latitude":37.71667,"longitude":-25.46667},
+{"name":"Praia","country":"Brazil","country_code":"BR","admin1":"Maranhão","latitude":-6.71667,"longitude":-43.11667},
+{"name":"Praia","country":"Brazil","country_code":"BR","admin1":"Rio de Janeiro","latitude":-22.43333,"longitude":-41.86667},
+{"name":"Praia","country":"Brazil","country_code":"BR","admin1":"Minas Gerais","latitude":-21.01667,"longitude":-44.31667}
+],
+"Albuquerque": [
+{"name":"Albuquerque","country":"United States","country_code":"US","admin1":"New Mexico","latitude":35.08449,"longitude":-106.65114},
+{"name":"Alburquerque","country":"Philippines","country_code":"PH","admin1":"Central Visayas","latitude":9.60806,"longitude":123.95806},
+{"name":"Albuquerque","country":"Angola","country_code":"AO","admin1":"Huambo Province","latitude":-12.0542,"longitude":15.20918},
+{"name":"Albuquerque","country":"Brazil","country_code":"BR","admin1":"Pará","latitude":-6.88722,"longitude":-58.34083},
+{"name":"Albuquerque","country":"Brazil","country_code":"BR","admin1":"Ceará","latitude":-4.58333,"longitude":-37.76667},
+{"name":"Albuquerque","country":"Spain","country_code":"ES","admin1":"Extremadura","latitude":39.21998,"longitude":-7.0009},
+{"name":"Embaúba","country":"Brazil","country_code":"BR","admin1":"São Paulo","latitude":-20.9825,"longitude":-48.83556},
+{"name":"Albuquerque Né","country":"Brazil","country_code":"BR","admin1":"Pernambuco","latitude":-8.0025,"longitude":-37.41722},
+{"name":"Albuquerque","country":"Brazil","country_code":"BR","admin1":"Mato Grosso do Sul","latitude":-19.40611,"longitude":-57.41},
+{"name":"Albuquerque","country":"Brazil","country_code":"BR","admin1":"Rio de Janeiro","latitude":-22.3806,"longitude":-42.91934}
+],
+"Wheeling": [
+{"name":"Wheeling","country":"United States","country_code":"US","admin1":"West Virginia","latitude":40.06396,"longitude":-80.72091},
+{"name":"Wheeling","country":"United States","country_code":"US","admin1":"Illinois","latitude":42.13919,"longitude":-87.92896},
+{"name":"Wheeling","country":"United States","country_code":"US","admin1":"Missouri","latitude":39.78669,"longitude":-93.38549},
+{"name":"Samburg","country":"United States","country_code":"US","admin1":"Tennessee","latitude":36.3809,"longitude":-89.35479},
+{"name":"Wheeling","country":"United States","country_code":"US","admin1":"Arkansas","latitude":36.32034,"longitude":-91.8632},
+{"name":"Wheeling","country":"United States","country_code":"US","admin1":"Indiana","latitude":38.4131,"longitude":-87.4553},
+{"name":"Wheeling","country":"United States","country_code":"US","admin1":"Louisiana","latitude":31.74628,"longitude":-92.83932},
+{"name":"Wheeling","country":"United States","country_code":"US","admin1":"Indiana","latitude":40.56615,"longitude":-86.39166},
+{"name":"Wheeling","country":"United States","country_code":"US","admin1":"Indiana","latitude":40.36365,"longitude":-85.46414},
+{"name":"Lipscomb","country":"United States","country_code":"US","admin1":"Alabama","latitude":33.42566,"longitude":-86.92666}
+]
+},
+"found": [
+["Amsterdam, Netherlands",52.37403],
+["Amsterdam, The Netherlands",52.37403],
+["Amsterdam, Holland",52.37403],
+["Amsterdam, NY",42.93869],
+["Amsterdam, North Holland, The Netherlands",52.37403],
+["New York, NY",40.71427],
+["New York, NY, USA",40.71427],
+["New York, U.S.A.",40.71427],
+["New York, United States of America",40.71427],
+["Washington, DC",38.89511],
+["Washington, D.C.",38.89511],
+["Dallas, TX",32.78306],
+["Dallas, GA",33.92371],
+["Atlanta, GA",33.749],
+["Atlanta, Georgia",33.749],
+["Istanbul, Turkey",41.01384],
+["Istanbul, Türkiye",41.01384],
+["Istanbul, Republic of Turkey",41.01384],
+["Prague, Czech Republic",50.08804],
+["Dubai, UAE",25.07725],
+["Dubai, Sichuan",30.24751],
+["Banjul, Gambia",13.45274],
+["London, UK",51.50853],
+["London, Canada",42.98339],
+["London, CA",42.98339],
+["London, CA, USA",36.47606],
+["Seoul, Korea",37.566],
+["Kinshasa, Congo",-4.32758],
+["Yangon, Burma",16.80528],
+["Abidjan, Côte d'Ivoire",5.35444],
+["Mbabane, Swaziland",-26.31667],
+["Praia, Cape Verde",14.93152],
+["Albuquerque, New Mexico",35.08449],
+["Wheeling, West Virginia",40.06396]
+],
+"refused": [
+["London, France","No place found for \"London, France\". Found: London, England, United Kingdom; London, Ontario, Canada; London, Ohio, United States; London, Kentucky, United States; London, Arkansas, United States."],
+["Istanbul, Greece","No place found for \"Istanbul, Greece\". Found: Istanbul, Istanbul, Republic of Türkiye; İstanbulboğazı, Ordu, Republic of Türkiye; Istanbul Airport, Istanbul, Republic of Türkiye; Istanbul Old Town, Istanbul, Republic of Türkiye; Istanbul Atatürk Airport, Istanbul, Republic of Türkiye."],
+["Abidjan, Nigeria","No place found for \"Abidjan, Nigeria\". Found: Abidjan, Abidjan Autonomous District, Ivory Coast; Abidjan, Niamey, Niger."],
+["Albuquerque, Mexico","No place found for \"Albuquerque, Mexico\". Found: Albuquerque, New Mexico, United States; Alburquerque, Central Visayas, Philippines; Albuquerque, Huambo Province, Angola; Albuquerque, Pará, Brazil; Albuquerque, Ceará, Brazil."],
+["Praia, DE","No place found for \"Praia, DE\". Found: Praia, Praia Municipality, Cabo Verde; Praia Grande, São Paulo, Brazil; Praya, Azores, Portugal; Praia, Veneto, Italy; Praia, Inhambane Province, Mozambique."]
+],
+"states": {"AL":"Alabama","AK":"Alaska","AZ":"Arizona","AR":"Arkansas","CA":"California","CO":"Colorado","CT":"Connecticut","DE":"Delaware","DC":"District of Columbia","FL":"Florida","GA":"Georgia","HI":"Hawaii","ID":"Idaho","IL":"Illinois","IN":"Indiana","IA":"Iowa","KS":"Kansas","KY":"Kentucky","LA":"Louisiana","ME":"Maine","MD":"Maryland","MA":"Massachusetts","MI":"Michigan","MN":"Minnesota","MS":"Mississippi","MO":"Missouri","MT":"Montana","NE":"Nebraska","NV":"Nevada","NH":"New Hampshire","NJ":"New Jersey","NM":"New Mexico","NY":"New York","NC":"North Carolina","ND":"North Dakota","OH":"Ohio","OK":"Oklahoma","OR":"Oregon","PA":"Pennsylvania","RI":"Rhode Island","SC":"South Carolina","SD":"South Dakota","TN":"Tennessee","TX":"Texas","UT":"Utah","VT":"Vermont","VA":"Virginia","WA":"Washington","WV":"West Virginia","WI":"Wisconsin","WY":"Wyoming"}
+}

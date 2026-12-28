@@ -117,7 +117,7 @@ Unknown tools and unparseable tool input become short error results the model ca
 
 ## mcp-tools.js
 
-`mcpTools(client, options?)` lists the tools of a connected MCP client and returns them as live tools.
+`mcpTools(client, options?)` lists the tools of a connected MCP client, page by page, and returns them as live tools.
 Options: `allow`, `deny`, `prefix`, `requiresApproval`, `maxTools`, `maxOutputBytes` and `signal`.
 
 ## Dashboard tools (root entry)

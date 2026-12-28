@@ -3,9 +3,13 @@
 //! number and message matches the Node implementation, so both servers send the model the same
 //! bytes.
 
+use std::sync::LazyLock;
+
+use regex::Regex;
 use serde_json::{Map, Number};
 
 use super::fetch::OpenDataError;
+use super::specs::PLACE_PATTERN;
 use crate::types::Json;
 
 /// The most points one series carries.
@@ -441,34 +445,11 @@ pub(crate) fn date_arg<'a>(value: Option<&'a Json>, name: &str) -> Result<&'a st
         .ok_or_else(|| OpenDataError::new(format!("{name} must be a YYYY-MM-DD date.")))
 }
 
-/// Whether `ch` is a combining mark (`\p{M}`) in the blocks place names use.
-fn is_mark(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{0300}'..='\u{036F}'
-            | '\u{0483}'..='\u{0489}'
-            | '\u{0591}'..='\u{05BD}'
-            | '\u{0610}'..='\u{061A}'
-            | '\u{064B}'..='\u{065F}'
-            | '\u{0900}'..='\u{0903}'
-            | '\u{093A}'..='\u{094F}'
-            | '\u{0E31}'..='\u{0E3A}'
-            | '\u{0E47}'..='\u{0E4E}'
-            | '\u{1AB0}'..='\u{1AFF}'
-            | '\u{1DC0}'..='\u{1DFF}'
-            | '\u{20D0}'..='\u{20FF}'
-            | '\u{3099}'..='\u{309A}'
-            | '\u{FE20}'..='\u{FE2F}'
-    )
-}
-
-/// `^[\p{L}\p{M}0-9 .,'()-]{2,60}$` with the `u` flag.
+/// Whether `text` matches the place pattern of the tool schema.
 pub(crate) fn is_place(text: &str) -> bool {
-    let count = text.chars().count();
-    (2..=60).contains(&count)
-        && text.chars().all(|ch| {
-            ch.is_alphabetic() || is_mark(ch) || ch.is_ascii_digit() || " .,'()-".contains(ch)
-        })
+    static PLACE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(PLACE_PATTERN).expect("a valid pattern"));
+    PLACE.is_match(text)
 }
 
 /// `^[a-z0-9-]{2,40}$`.
@@ -585,7 +566,12 @@ mod tests {
         assert!(is_place("Paris, France"));
         assert!(is_place("São Paulo"));
         assert!(is_place("Zu\u{301}rich"));
+        for name in ["சென்னை", "చీరాల", "চট্টগ্রাম", "ಮೈಸೂರು", "กรุงเทพฯ"]
+        {
+            assert!(is_place(name), "{name}");
+        }
         assert!(!is_place("<script>"));
+        assert!(!is_place("Paris\n"));
         assert!(!is_place("P"));
         assert!(is_coin_id("bitcoin"));
         assert!(!is_coin_id("Bit coin/../x"));

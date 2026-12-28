@@ -406,10 +406,31 @@ test('a qualified place is found in that country or not at all, and a missing co
     return json(JSON.stringify({ current: { weather_code: null }, daily: {} }));
   }) as typeof fetch;
   const forecast = async (query: string) => await run(tools(answer)['get_weather_forecast'], { places: [query] }) as any;
-  // "CA" is the code of Canada before it is the beginning of California.
-  for (const query of ['Place', 'Place, UK', 'Place, Canada', 'Place, CA', 'Place, Cali', 'Place, California, USA']) {
+  // "CA" is the code of Canada before it is the one of California.
+  for (const query of ['Place', 'Place, UK', 'Place, Canada', 'Place, CA', 'Place, California', 'Place, California, USA']) {
     assert.equal((await forecast(query)).places[0].current.condition, null);
   }
   assert.deepEqual(latitudes, ['1', '1', '3', '3', '2', '2']);
   for (const query of ['Place, France', 'Place, Ontario, USA']) await assert.rejects(forecast(query), /No place found/u);
+});
+
+test('qualified places are found in recorded geocoder answers, and a refusal names what was found', async () => {
+  const { answers, found, refused, states } = JSON.parse(fixture('places.json')) as {
+    answers: Record<string, unknown[]>; found: [string, number][]; refused: [string, string][]; states: Record<string, string>;
+  };
+  // One "Capital" per state, so that every state code is looked up once.
+  answers['Capital'] = Object.values(states).map((admin1, index) => ({ name: 'Capital', country: 'United States', country_code: 'US', admin1, latitude: index, longitude: 1 }));
+  let latitude: string | null = null;
+  const forecast = tools((async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    if (url.hostname.startsWith('geocoding')) return json(JSON.stringify({ results: answers[url.searchParams.get('name')!] }));
+    latitude = url.searchParams.get('latitude');
+    return json('{}');
+  }) as typeof fetch)['get_weather_forecast'];
+  for (const [query, expected] of [...found, ...Object.keys(states).map((code, index) => [`Capital, ${code}`, index] as const)]) {
+    latitude = null;
+    await run(forecast, { places: [query] }).catch(() => undefined);
+    assert.equal(latitude, String(expected), query);
+  }
+  for (const [query, message] of refused) await assert.rejects(run(forecast, { places: [query] }), { message });
 });

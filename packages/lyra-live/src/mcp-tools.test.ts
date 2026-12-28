@@ -200,6 +200,30 @@ test('untrusted MCP definitions and results are reduced to plain bounded JSON', 
   assert.deepEqual(calls, [{ name: 'ping', args: {} }], 'a host that runs the tool without input sends empty arguments');
 });
 
+test('mcpTools reads a paged tool list until it ends, repeats a cursor, fills maxTools or reaches the page limit', async () => {
+  const { signal } = new AbortController();
+  const cases: [next: (page: number) => string | undefined, options: { maxTools?: number; allow?: string[] }, names: string[], pages: number][] = [
+    [page => (page < 2 ? `c${page + 1}` : undefined), {}, ['t0', 't1', 't2'], 3],
+    [page => (page < 2 ? `c${page + 1}` : undefined), { allow: ['t2'] }, ['t2'], 3],
+    [() => 'same', {}, ['t0', 't1'], 2],
+    [page => `c${page + 1}`, { maxTools: 2 }, ['t0', 't1'], 2],
+    [page => `c${page + 1}`, { allow: ['none'] }, [], 32],
+  ];
+  for (const [next, options, names, pages] of cases) {
+    const asked: unknown[] = [];
+    const client: McpClientLike = {
+      async listTools(params, given) {
+        assert.deepEqual(given, { signal });
+        asked.push(params);
+        return { tools: [{ name: `t${asked.length - 1}` }], nextCursor: next(asked.length - 1) };
+      },
+      callTool: async () => ({}),
+    };
+    assert.deepEqual((await mcpTools(client, { ...options, signal })).map(tool => tool.name), names);
+    assert.deepEqual(asked, Array.from({ length: pages }, (_, page) => (page ? { cursor: next(page - 1) } : undefined)));
+  }
+});
+
 test('mcpTools validates full JSON Schema constraints for both strict-subset and extended-keyword schemas', async () => {
   const { client, calls } = fakeMcpClient(
     [

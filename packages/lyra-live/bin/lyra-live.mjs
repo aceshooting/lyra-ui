@@ -5,7 +5,8 @@
  *   lyra-live init [directory] [--mode server|browser] [--smoke] [--local-tarballs dir]
  *     Scaffold a starter (no prompts, never overwrites; prints `{ ok, directory, files, next }`).
  *   lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
- *     Probe a lyra-live/1 backend; exit 0 when every check passes, 1 otherwise.
+ *     Probe a lyra-live/1 backend; exit 0 when every check passes, 1 when one fails, 3 when the
+ *     server wants credentials first.
  *
  * Bad arguments exit 2 with the usage on stderr.
  */
@@ -20,7 +21,8 @@ const USAGE = `lyra-live init [directory] [--mode server|browser] [--smoke] [--l
 lyra-live check-server <url> [--chat] [--provider id] [--model id] [--header 'name: value']... [--json]
   Check a lyra-live/1 backend at its base URL (the element's endpoint). Read-only unless --chat,
   which sends one short prompt. --header adds a request header (for example a session or token);
-  its value is never printed. Exits 0 when every check passes, 1 otherwise.
+  its value is never printed. Exits 0 when every check passes, 1 when one fails and 3 when the
+  server wants credentials first (rerun with --header).
 `;
 
 const HEADER_NAME = /^[!#$%&'*+.^`|~\w-]+$/u;

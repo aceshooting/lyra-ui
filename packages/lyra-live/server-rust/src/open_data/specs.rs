@@ -7,8 +7,8 @@ use serde_json::json;
 use super::indicators::{FAO_SERIES, WORLD_BANK_INDICATORS, names};
 use crate::types::Json;
 
-/// The place pattern, a copy of the in-run check.
-const PLACE_PATTERN: &str = r"^[\p{L}\p{M}0-9 .,'()-]{2,60}$";
+/// The place pattern, which the run checks again.
+pub(crate) const PLACE_PATTERN: &str = r"^[\p{L}\p{M}0-9 .,'()-]{2,60}$";
 const DATE_PATTERN: &str = r"^\d{4}-\d{2}-\d{2}$";
 
 fn places() -> Json {
