@@ -300,6 +300,10 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private assignedLocation?: { readonly request: NavigationRequest; readonly location: string };
   /** This viewer's own display call whose relocation is still due. */
   private expectedRelocation?: object;
+  /** A search match whose display runs, or the way back from it, and the place shown before. */
+  private openingMatch?: { readonly from: string; readonly request: NavigationRequest; readonly back?: boolean };
+  /** The place last displayed on request, until the relocation reports it as `location`. */
+  private shownPlace?: { readonly cfi: string; readonly request: NavigationRequest };
   /** Orders the location property, chapter buttons, jumps, searches and moves inside the book. */
   private readonly navigation = new NavigationIntent<SafeEpubBook>(
     () => (this.isConnected ? this.currentBook() : undefined), () => this.takeInAssignments(),
@@ -351,7 +355,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       const assigned = this.assignedLocation;
       this.assignedLocation = undefined;
       // A location assigned with a new `src` belongs to the next book, which displays it on open.
-      if (assigned?.request.current) this.displayLocation(assigned.location, assigned.request);
+      if (assigned?.request.current) void this.displayLocation(assigned.location, assigned.request);
     }
     if ((changed.has('highlights') || changed.has('activeHighlightId')) && this.rendition) {
       this.repaintAnnotations();
@@ -498,6 +502,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     this.searchMatchCountExact = true;
     this.searchActiveIndex = -1;
     this.searchAnnotationCfi = undefined;
+    this.openingMatch = undefined;
+    this.shownPlace = undefined;
   }
 
   private async load(): Promise<void> {
@@ -576,6 +582,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         if (typeof cfi !== 'string' || cfi.trim() === '') return;
         const own = this.expectedRelocation !== undefined;
         this.expectedRelocation = undefined;
+        this.shownPlace = undefined;
         if (cfi === this.location) return;
         this.takeInAssignments(); // one assigned in this task is still displayed after the update
         // Moving inside the book, such as through one of its own links, is the reader's choice.
@@ -616,7 +623,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.syncChapterFrames();
       this.repaintAnnotations();
       // `updated()` cannot display a location assigned while the first display was in flight.
-      if (this.location && this.location !== requestedLocation) this.displayLocation(this.location);
+      if (this.location && this.location !== requestedLocation) void this.displayLocation(this.location);
     } catch (error) {
       this.releaseCandidate(candidateBook);
       if (this.sourceHost.isStale(token) || !this.isCurrentLoad(generation, ownerView)) return;
@@ -781,21 +788,22 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   }
 
   /** `request` is absent for the location a book opens at. */
-  private displayLocation(location: string, request?: NavigationRequest): void {
+  private async displayLocation(location: string, request?: NavigationRequest): Promise<void> {
     const ctx = this.liveRenditionContext();
     if (!ctx) return;
     const { rendition, generation, ownerView } = ctx;
-    void this.show(() => rendition.display(location)).catch((error: unknown) => {
+    await this.show(() => rendition.display(location || undefined), request && { cfi: location, request }).catch((error: unknown) => {
       // A late failure of a superseded request says nothing about the place that is shown.
       if (!request || request.newest) this.reportRenditionFailure(error, rendition, generation, ownerView);
     });
   }
 
   /** Runs a display call of this viewer; the next relocation is its answer, unless it fails. */
-  private async show(display: () => unknown): Promise<void> {
+  private async show(display: () => unknown, place?: typeof this.shownPlace): Promise<void> {
     const call = (this.expectedRelocation = {});
     try {
       await display();
+      if (place?.request.current && this.expectedRelocation === call) this.shownPlace = place;
     } catch (error) {
       if (this.expectedRelocation === call) this.expectedRelocation = undefined;
       throw error;
@@ -908,7 +916,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     this.anchorAttempt = { operation, generation, book, rendition };
     if (anchor.kind === 'cfi') {
       if (!request.claim()) return false;
-      await this.show(() => rendition.display(anchor.cfi));
+      await this.show(() => rendition.display(anchor.cfi), { cfi: anchor.cfi, request });
       return operation === this.anchorGeneration
         && this.isCurrentLoad(generation, ownerView)
         && rendition === this.rendition
@@ -925,7 +933,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       )
         return false;
       if (!request.claim()) return false;
-      await this.show(() => rendition.display(cfi));
+      await this.show(() => rendition.display(cfi), { cfi, request });
       return operation === this.anchorGeneration
         && this.isCurrentLoad(generation, ownerView)
         && rendition === this.rendition
@@ -1104,6 +1112,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.searchMatches = [];
       this.searchMatchCountExact = boundedQuery.accepted;
       this.searchActiveIndex = -1;
+      this.leaveOpeningMatch();
     }
     this.searchQuery = query;
     this.lastSearchLocale = this.effectiveLocale;
@@ -1228,7 +1237,18 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     this.searchMatchCountExact = true;
     this.searchActiveIndex = -1;
     this.clearSearchAnnotation();
+    this.leaveOpeningMatch();
     this.emit('lr-search-change', { query: '', matchCount: 0, matchCountExact: true, activeIndex: -1 });
+  }
+
+  /** Keeps the place shown before a match that is dismissed while it still opens. */
+  private leaveOpeningMatch(): void {
+    const opening = this.openingMatch;
+    if (!opening || opening.back || !opening.request.current) return;
+    const back = (this.openingMatch = { ...opening, back: true });
+    void this.displayLocation(back.from, back.request).finally(() => {
+      if (this.openingMatch === back) this.openingMatch = undefined;
+    });
   }
 
   private clearSearchAnnotation(): void {
@@ -1265,9 +1285,12 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     ) return false;
     this.clearSearchAnnotation();
     // The listener of the search event may have chosen another place, which is newer than this search.
+    const from = this.openingMatch?.request.current ? this.openingMatch.from
+      : this.shownPlace?.request.current ? this.shownPlace.cfi : this.location;
     if (!request.claim()) return false;
+    const opening = (this.openingMatch = { from, request });
     try {
-      await this.show(() => rendition.display(match.cfi));
+      await this.show(() => rendition.display(match.cfi), { cfi: match.cfi, request });
     } catch (error) {
       if (
         request.newest
@@ -1278,6 +1301,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         this.reportRenditionFailure(error, rendition, this.generation, ownerView);
       }
       return false;
+    } finally {
+      if (this.openingMatch === opening) this.openingMatch = undefined;
     }
     if (
       !request.current

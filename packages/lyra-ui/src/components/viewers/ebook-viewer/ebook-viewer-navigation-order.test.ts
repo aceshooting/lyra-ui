@@ -210,6 +210,64 @@ describe('lr-ebook-viewer: the newest request decides the place', () => {
     });
   }
 
+  const dismissals: Record<string, (el: LyraEbookViewer) => void> = {
+    'clearSearch()': (el) => el.clearSearch(),
+    'an empty search': (el) => void el.search(''),
+    'a search without a match': (el) => void el.search('absent'),
+  };
+  for (const [name, dismiss] of Object.entries(dismissals)) {
+    it(`${name} keeps the place shown before a match that still opens`, async () => {
+      const held = await prepare();
+      const open = async (): Promise<void> => {
+        held.shown.length = 0;
+        void held.el.search('needle');
+        await waitUntil(() => held.shown.at(-1) === cfi(2), 'the match opens');
+      };
+      await open();
+      held.hold(true);
+      void held.el.searchNext();
+      await waitUntil(() => held.waits.length === 1, 'the next match opens');
+      dismiss(held.el);
+      // The dismissed match arrives before the way back ends; a repeat must not take it for the place.
+      held.fake.relocate({ start: { cfi: cfi(3), href: 'ch3.xhtml' } });
+      dismiss(held.el);
+      await finish(held, cfi(2), 'dismissed twice');
+      held.fake.relocate({ start: { cfi: cfi(1), href: 'ch1.xhtml' } });
+      await open();
+      await twoFrames();
+      dismiss(held.el);
+      await finish(held, cfi(2), 'an opened match stays');
+      held.hold(true);
+      void held.el.search('needle');
+      await waitUntil(() => held.waits.some(({ kind }) => kind === 'scan'), 'the scan waits');
+      held.waits.shift()!.resolve();
+      await waitUntil(() => held.waits.some(({ kind }) => kind === 'display'), 'the match opens again');
+      held.el.location = 'ch9.xhtml';
+      dismiss(held.el);
+      await finish(held, 'ch9.xhtml', 'a newer place stays');
+    });
+  }
+
+  for (const reported of [false, true]) {
+    for (const first of ['a search', 'a cfi jump']) {
+      it(`a dismissed match goes back to the place of ${first} ${reported ? 'after' : 'before'} its relocation`, async () => {
+        const held = await prepare();
+        const place = ways[first]!(held);
+        await waitUntil(() => held.shown.at(-1) === place, 'the first place is shown');
+        await twoFrames();
+        if (reported) held.fake.relocate({ start: { cfi: place, href: 'first.xhtml' } });
+        held.hold(true);
+        if (first === 'a search') void held.el.searchNext();
+        else void held.el.search('needle');
+        await waitUntil(() => held.waits.length > 0, 'the next request waits');
+        if (first !== 'a search') held.waits.shift()!.resolve();
+        await waitUntil(() => held.waits.some(({ kind }) => kind === 'display'), 'the next match opens');
+        held.el.clearSearch();
+        await finish(held, place, 'dismissed');
+      });
+    }
+  }
+
   it('the newest request still reports its own failure', async () => {
     const held = await prepare();
     held.hold(true);
