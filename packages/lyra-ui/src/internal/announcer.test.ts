@@ -773,6 +773,61 @@ it('detects the topmost native modal by backdrop hit testing when focus is clear
   }
 });
 
+for (const [name, tagName, before] of [
+  ['a new shadow root after a search without a result', 'div', 'none'],
+  ['a new shadow root above an earlier modal', 'div', 'modal'],
+  ['the shadow root of a library element', 'lr-probe-host', 'none'],
+  ['the shadow root of a library element above an earlier modal', 'lr-probe-host', 'modal'],
+] as const) {
+  it(`announces inside an unfocused modal opened in the same task in ${name}`, async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const doc = frame.contentDocument!;
+    const page = doc.createElement('lr-probe-page');
+    page.attachShadow({ mode: 'open' });
+    const host = doc.createElement(tagName);
+    const earlier = doc.createElement('dialog');
+    doc.body.append(page, host, earlier);
+    if (before === 'modal') earlier.showModal();
+    expect(getActiveNativeModal(doc) === (before === 'modal' ? earlier : null), 'the first answer').to.equal(true);
+
+    const dialog = doc.createElement('dialog');
+    const button = doc.createElement('button');
+    button.textContent = 'Inside';
+    dialog.append(button);
+    host.attachShadow({ mode: 'open' }).append(dialog);
+    dialog.inert = true;
+    dialog.showModal();
+    dialog.inert = false;
+    const sink = acquireAnnouncementSink('polite', { document: doc, source: button });
+    try {
+      expect(dialog.contains(sink.element), 'the region is in the modal').to.equal(true);
+      expect(sink.announce('Saved')).to.equal(true);
+      expect(sink.element.textContent).to.equal('Saved');
+    } finally {
+      sink.release();
+      dialog.close();
+      if (earlier.open) earlier.close();
+    }
+  });
+}
+
+it('asks for no hit test when elements connect and announce on a page of library elements without a modal', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const doc = frame.contentDocument!;
+  const host = doc.createElement('lr-probe-host');
+  host.attachShadow({ mode: 'open' });
+  doc.body.append(host);
+  let hits = 0;
+  doc.elementFromPoint = () => { hits += 1; return null; };
+  const sinks = [host, undefined].map((source) => acquireAnnouncementSink('polite', { document: doc, source }));
+  try {
+    for (const sink of sinks) expect(sink.announce('Saved')).to.equal(true);
+    expect(hits).to.equal(0);
+  } finally {
+    for (const sink of sinks) sink.release();
+  }
+});
+
 it('moves an eager channel into the new document when its host is adopted by an iframe', async () => {
   const iframe = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
   const frameDocument = iframe.contentDocument!;

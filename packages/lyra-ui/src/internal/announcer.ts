@@ -460,6 +460,7 @@ interface SinkRecord {
 const sinksByParent = new WeakMap<HTMLElement, Map<AnnouncementPoliteness, SinkRecord>>();
 
 interface BatchedAnnouncementItem {
+  source: Element | undefined;
   canDeliver: (modal: HTMLDialogElement | null) => boolean;
   deliver: (modal: HTMLDialogElement | null) => boolean;
   onResult?: ((accepted: boolean) => void) | undefined;
@@ -483,7 +484,9 @@ function enqueueBatchedAnnouncement(doc: Document, item: BatchedAnnouncementItem
     pendingAnnouncementBatches.delete(doc);
     // Phase 1 (read-only): resolve active modal once and check visibility for every queued source
     // with zero light-DOM writes in between, avoiding N interleaved forced layouts.
-    const modal = getActiveNativeModal(doc);
+    const owners = new Set(queue.map((entry) => modalAncestor(entry.source ?? null)));
+    let modal: HTMLDialogElement | null = null;
+    for (const own of owners) if (own || owners.size === 1) modal = getActiveNativeModal(doc, own);
     const eligible = queue.map((entry) => entry.canDeliver(modal));
     // Phase 2 (write-only): commit all eligible DOM additions together.
     const results = queue.map((entry, index) => (eligible[index] ? entry.deliver(modal) : false));
@@ -629,7 +632,7 @@ export function acquireAnnouncementSink(
   if (!doc) return inertSink(politeness);
 
   const mountParent = (): HTMLElement | null => {
-    const modal = getActiveNativeModal(doc);
+    const modal = getActiveNativeModal(doc, modalAncestor(options.source ?? null));
     return modal ? getNativeModalMountTarget(modal) : doc.body ?? doc.documentElement;
   };
   // Finding the active modal walks the page and can force a layout. A source outside every open modal
@@ -747,7 +750,7 @@ export function acquireAnnouncementSink(
       ) {
         return false;
       }
-      const modal = getActiveNativeModal(doc);
+      const modal = getActiveNativeModal(doc, modalAncestor(options.source ?? null));
       if (modal && options.source && !isInNativeModalContext(options.source, modal)) return false;
       return deliver(text, modal);
     },
@@ -762,6 +765,7 @@ export function acquireAnnouncementSink(
   };
   batchedSinks.set(sink, (text, onResult, isCurrent) => {
     enqueueBatchedAnnouncement(doc, {
+      source: options.source,
       canDeliver: (modal) => (isCurrent ? isCurrent() : true) && canDeliver(text, modal),
       deliver: (modal) => deliver(text, modal),
       onResult,

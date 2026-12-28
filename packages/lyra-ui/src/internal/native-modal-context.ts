@@ -65,6 +65,8 @@ interface NativeModalProbe {
   readonly modal: HTMLDialogElement | null;
   /** Focus moving inside one shadow tree sends the document no event, so it is compared instead. */
   readonly active: Element | null;
+  /** Modals known to be open when the answer was found; a source in another one proves it outdated. */
+  readonly known: ReadonlySet<HTMLDialogElement>;
   readonly observer: MutationObserver | undefined;
   readonly cleanup: () => void;
 }
@@ -157,12 +159,20 @@ function hasCandidateNativeModal(doc: Document): boolean {
  * registered modal carrier), returns `null` immediately without walking the DOM or attaching
  * temporary observers. Otherwise caches the probe, also one that found no modal, until the current
  * task's microtasks run, or until focus moves, an `open` attribute mutates, or a library carrier opens or closes.
+ *
+ * `own` is the {@link modalAncestor} of the element that asks. It proves that a modal is open where this
+ * function alone sees none: blurred, inside the shadow tree of a library element or a new one.
  */
-export function getActiveNativeModal(doc: Document | null | undefined): HTMLDialogElement | null {
+export function getActiveNativeModal(
+  doc: Document | null | undefined,
+  own: HTMLDialogElement | null = null,
+): HTMLDialogElement | null {
   if (!doc) return null;
+  if (own?.ownerDocument !== doc) own = null;
   claimDocumentRuntime(doc);
   const active = deepActiveElementIn(doc);
   const remembered = probes.get(doc);
+  const known = new Set<HTMLDialogElement>();
   if (remembered) {
     let mutated = false;
     try {
@@ -171,13 +181,16 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
       mutated = true;
     }
     if (!mutated && remembered.active === active && (remembered.modal === null || isNativeModal(remembered.modal))) {
-      return remembered.modal;
+      if (!own || remembered.known.has(own)) return remembered.modal;
+      for (const modal of remembered.known) known.add(modal);
     }
     forgetNativeModalProbe(doc);
   }
   const focused = modalAncestor(active);
-  if (!focused && !hasCandidateNativeModal(doc)) return null;
-  const modal = probeActiveNativeModal(doc, focused);
+  if (!focused && !own && !hasCandidateNativeModal(doc)) return null;
+  const modal = probeActiveNativeModal(doc, focused ?? own);
+  if (own) known.add(own);
+  if (modal) known.add(modal);
   // `showModal()` and `close()` toggle `open` and normally move focus synchronously, so capture
   // focus listeners plus a short-lived `open`-attribute observer invalidate the cache within the
   // same task and detach immediately once the cache clears at the microtask checkpoint.
@@ -204,6 +217,7 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
   const probe: NativeModalProbe = {
     modal,
     active,
+    known,
     observer,
     cleanup: () => {
       doc.removeEventListener('focusin', forget, true);
@@ -216,6 +230,14 @@ export function getActiveNativeModal(doc: Document | null | undefined): HTMLDial
   // the document's realm, and code that instruments that window's microtask queue never holds it.
   void Promise.resolve().then(forget);
   return probe.modal;
+}
+
+/**
+ * The current modal by a hit test every time, also a blurred one in any open shadow tree. It can force
+ * a layout, so it is for rare work without a source element, such as showing a toast.
+ */
+export function findActiveNativeModal(doc: Document): HTMLDialogElement | null {
+  return probeActiveNativeModal(doc, modalAncestor(deepActiveElementIn(doc)));
 }
 
 function probeActiveNativeModal(doc: Document, focused: HTMLDialogElement | null): HTMLDialogElement | null {

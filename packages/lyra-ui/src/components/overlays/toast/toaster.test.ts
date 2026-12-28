@@ -1,8 +1,11 @@
-import { aTimeout, expect, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { toast } from './toaster.js';
+import '../../lr-table.js';
+import '../../lr-thread-list.js';
+import '../../lr-virtual-list.js';
 import { fetchedModule } from '../../../../test/resource-entries.js';
 
 // A press that fails mid-test must not leave the pointer down or hovering for the next test.
@@ -307,4 +310,37 @@ describe('toast() options', () => {
     first.dismiss();
     second.dismiss();
   });
+});
+
+describe('toast() while a dialog in caller content of a shadow tree has lost the focus', () => {
+  const row = html`<dialog><button>Inside</button></dialog>`;
+  const thread = { id: 't', title: 'Thread' };
+  for (const [name, content] of [
+    ['a virtual list row', () => html`<lr-virtual-list style="block-size:100px" .items=${[1]} .renderItem=${() => row}></lr-virtual-list>`],
+    ['a table cell', () => html`<lr-table aria-label="Orders" .columns=${[{ key: 'a', label: 'A', cell: () => row }]} .rows=${[{ a: 1 }]}></lr-table>`],
+    ['a list inside a table cell', () => html`<lr-table aria-label="Orders" .columns=${[{ key: 'a', label: 'A', cell: () =>
+      html`<lr-virtual-list style="block-size:100px" .items=${[1]} .renderItem=${() => row}></lr-virtual-list>` }]} .rows=${[{ a: 1 }]}></lr-table>`],
+    ['a list inside another component', () => html`<lr-thread-list style="block-size:300px" .threads=${[thread]} .renderActions=${() => row}></lr-thread-list>`],
+  ] as const) {
+    it(`keeps the action reachable from ${name}`, async () => {
+      const host = await fixture<HTMLElement>(content());
+      const dialogs = (root: ParentNode): HTMLDialogElement[] => [...root.querySelectorAll('*')].flatMap((element) =>
+        [...element.localName === 'dialog' ? [element as HTMLDialogElement] : [], ...element.shadowRoot ? dialogs(element.shadowRoot) : []]);
+      await waitUntil(() => dialogs(host.shadowRoot!).length === 1, 'the caller content is drawn');
+      const [dialog] = dialogs(host.shadowRoot!);
+      dialog!.showModal();
+      try {
+        dialog!.querySelector('button')!.blur();
+        await aTimeout(0);
+        const item = await toast({ message: 'Saved', action: { label: 'Undo', onClick: () => {} } }).item;
+        await item.updateComplete;
+        expect(dialog!.contains(item), 'mounted in the dialog').to.equal(true);
+        const action = item.querySelector('button')!;
+        // The action accepts focus once the toast has entered.
+        await waitUntil(() => { action.focus(); return action.matches(':focus'); });
+      } finally {
+        dialog!.close();
+      }
+    });
+  }
 });

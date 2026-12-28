@@ -1,4 +1,4 @@
-import { getActiveNativeModal, getNativeModalMountTarget } from './native-modal-context.js';
+import { findActiveNativeModal, getNativeModalMountTarget } from './native-modal-context.js';
 import { createElementFor, scopeOf } from './definition-registry.js';
 import { tag } from './prefix.js';
 import {
@@ -30,7 +30,7 @@ export function getToastRegion<T extends ToastRegionElement = ToastRegionElement
   host?: Element,
 ): T {
   const placement = TOAST_PLACEMENT.normalize(requestedPlacement);
-  const modal = getActiveNativeModal(ownerDocument);
+  const modal = findActiveNativeModal(ownerDocument);
   // A document parsed only as far as its head, or one built without a body, still has a root; the
   // DOM typings declare neither nullable.
   const parent: HTMLElement | null = modal
