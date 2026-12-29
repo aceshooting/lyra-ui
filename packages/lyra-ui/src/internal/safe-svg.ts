@@ -1,5 +1,6 @@
 import { CSS_IMAGE_FUNCTION } from './safe-css.js';
 import { firstChildOf, localNameOf, nextSiblingOf, nodeTypeOf } from './safe-dom-read.js';
+import { trimUrl } from './safe-url.js';
 
 /** SVG elements whose cloned form can execute code, embed another document, or load resources. */
 const UNSAFE_SVG_CLONE_ELEMENTS = new Set([
@@ -42,11 +43,11 @@ function asciiLower(value: string): string {
 }
 
 export function isLocalSvgFragment(value: string): boolean {
-  return /^#[^\s"'()<>]+$/.test(value.trim());
+  return /^#[^\s"'()<>]+$/.test(trimUrl(value));
 }
 
-/** One complete, unescaped `url(#id)` token naming a same-document fragment. */
-const LOCAL_FRAGMENT_URL_TOKEN = /url\(\s*(["']?)#[^\s"'()<>\\]+\1\s*\)/gi;
+/** One complete, unescaped `url(#id)` token naming a same-document fragment, with CSS whitespace only. */
+const LOCAL_FRAGMENT_URL_TOKEN = /url\([ \t\n\r\f]*(["']?)#[^\s"'()<>\\]+\1[ \t\n\r\f]*\)/gi;
 
 function hasUnsafeCssResource(value: string): boolean {
   // Escapes and comments can disguise any token, and image functions such as image-set() fetch
@@ -136,17 +137,23 @@ function cloneSafeSvgElement(element: Element, ownerDocument: Document): SVGElem
 }
 
 /**
- * The id a fragment reaches. Browsers percent-decode it, so `#%61` finds `a`; `null` when the escapes
- * are not UTF-8, which engines resolve differently.
+ * The id a fragment reaches. Browsers drop tabs and line breaks and percent-decode the rest, so `#%61`
+ * finds `a`; `null` when the escapes are not UTF-8, which engines resolve differently.
  */
-function decodedFragmentId(fragment: string): string | null {
+export function decodedFragmentId(fragment: string): string | null {
   try {
     return fragment
+      .replace(/[\t\n\r]+/g, '')
       .replace(/(?:%[\da-f]{2})+/gi, (escapes) => decodeURIComponent(escapes))
       .replace(/[\ud800-\udfff]/gu, '\ufffd');
   } catch {
     return null;
   }
+}
+
+/** The ids a fragment can reach an element by: one that itself looks escaped has two. */
+export function fragmentKeys(id: string | null): ReadonlySet<string> {
+  return new Set(id ? [id, decodedFragmentId(id) ?? id] : []);
 }
 
 /**
@@ -162,15 +169,13 @@ function pruneUnsafeSvgUses(root: SVGElement): boolean {
   const targetIdOf = (element: Element): string | null => {
     if (asciiLower(element.localName) !== 'use') return null;
     const href = element.getAttribute('href');
-    return href ? decodedFragmentId(href.trim().slice(1)) : null;
+    return href ? decodedFragmentId(trimUrl(href).slice(1)) : null;
   };
   const walk: Array<{ readonly node: Element; readonly inDefs: boolean }> = [{ node: root, inDefs: false }];
   while (walk.length > 0) {
     const { node, inDefs } = walk.pop()!;
     const local = asciiLower(node.localName);
-    const id = node.getAttribute('id');
-    // An id that itself looks escaped can be reached by either spelling.
-    for (const key of new Set(id ? [id, decodedFragmentId(id) ?? id] : [])) {
+    for (const key of fragmentKeys(node.getAttribute('id'))) {
       const list = byId.get(key);
       if (list) list.push(node);
       else byId.set(key, [node]);

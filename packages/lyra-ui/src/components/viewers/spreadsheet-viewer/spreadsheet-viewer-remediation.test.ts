@@ -120,9 +120,9 @@ describe('lr-spreadsheet-viewer remediation', () => {
     const el = stage.querySelector<LyraSpreadsheetViewer>('lr-spreadsheet-viewer')!;
     await waitUntil(() => el.shadowRoot!.querySelector('[part="rows"]') !== null);
     const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect();
-    const list = el.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!.getBoundingClientRect();
-    expect(list.height).to.be.greaterThan(400);
-    expect(list.bottom).to.be.closeTo(base.bottom, 2);
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!.getBoundingClientRect();
+    expect(sheet.height).to.be.greaterThan(400);
+    expect(sheet.bottom).to.be.closeTo(base.bottom, 2);
   });
 
   it('fills a definite parent for a tabbed workbook without mounting every row', async () => {
@@ -132,12 +132,13 @@ describe('lr-spreadsheet-viewer remediation', () => {
         sheets: [{ name: 'Alpha', rows: rows('A') }, { name: 'Beta', rows: rows('B') }],
       }}></lr-spreadsheet-viewer></div>`);
     const el = stage.querySelector<LyraSpreadsheetViewer>('lr-spreadsheet-viewer')!;
+    const sheet = () => el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!.getBoundingClientRect();
     const activeList = () => el.shadowRoot!.querySelector<HTMLElement & { renderedRows: Element[] }>('[part="rows"]');
     await waitUntil(() => (activeList()?.renderedRows.length ?? 0) > 0);
     const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect();
     const list = activeList()!;
-    expect(list.getBoundingClientRect().height).to.be.greaterThan(400);
-    expect(list.getBoundingClientRect().bottom).to.be.closeTo(base.bottom, 2);
+    expect(sheet().height).to.be.greaterThan(400);
+    expect(sheet().bottom).to.be.closeTo(base.bottom, 2);
     expect(list.renderedRows.length).to.be.below(60);
 
     const tabs = el.shadowRoot!.querySelector<HTMLElement & { active: string }>('[part="tabs"]')!;
@@ -145,7 +146,7 @@ describe('lr-spreadsheet-viewer remediation', () => {
     await el.updateComplete;
     await waitUntil(() => (activeList()?.dataset['sheetIndex'] === '1') && (activeList()?.renderedRows.length ?? 0) > 0);
     const secondList = activeList()!;
-    expect(secondList.getBoundingClientRect().height).to.be.greaterThan(400);
+    expect(sheet().height).to.be.greaterThan(400);
     expect(secondList.renderedRows.length).to.be.below(60);
   });
 

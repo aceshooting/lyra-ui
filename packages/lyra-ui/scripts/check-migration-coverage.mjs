@@ -305,9 +305,10 @@ export function declaresMember(source, className, name) {
  * the old name, a `retired-export` name must be absent from its one package
  * entry, and a `locale-key` entry's old key must be gone from the
  * default strings with its replacement present. A `moduleReviews` entry's `reexportedBy` must be exactly
- * the registration entries that export the same name, while the deprecated export exists. `surface` is
+ * the registration entries that export the same name, while the deprecated export exists, and `alias` needs a type
+ * whose module says that it equals its replacement. `surface` is
  * `{ exports, packages: { [name]: exports }, rootBarrel, barrels: { [module]: text }, stringKeys,
- * exportStatus(module, name), registrationsOf(module) }`;
+ * exportStatus(module, name), registrationsOf(module), isTypeAlias(module, name) }`;
  * a barrel's text includes the modules it re-exports with `export *`.
  */
 export function analyzeGlobalsSurface(renameLedger, surface) {
@@ -326,6 +327,10 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
       const listed = entry.reexportedBy ?? [];
       if (JSON.stringify(actual) !== JSON.stringify(listed)) {
         errors.push(`${profile.origin}: module review ${entry.name}: reexportedBy must be ${JSON.stringify(actual)}, the registration entries that export it`);
+      }
+      if (entry.alias && !surface.isTypeAlias(entry.module, entry.name)) errors.push(`${profile.origin}: module review ${entry.name}: alias needs a type that only names another one`);
+      if (entry.alias && (profile.globals ?? []).some(({ kind, from }) => kind === 'changed-export' && from === entry.name)) {
+        errors.push(`${profile.origin}: module review ${entry.name}: a rewritten import would hide its changed-export note`);
       }
     }
     for (const entry of profile.globals ?? []) {
@@ -677,7 +682,7 @@ function readFamilyBarrels(exportsMap) {
   return barrels;
 }
 
-function readGlobalsSurface() {
+export function readGlobalsSurface() {
   const readJsonFile = (...segments) => JSON.parse(fs.readFileSync(path.join(...segments), 'utf8'));
   const workspace = path.dirname(packageDir);
   const packages = {};
@@ -727,6 +732,11 @@ function readGlobalsSurface() {
     registrationsOf: (module) => {
       const direct = importersOf(path.posix.basename(module));
       return [...new Set([...direct, ...direct.flatMap((entry) => importersOf(path.posix.basename(entry)))])].sort();
+    },
+    /** `export type Old = LyraNew;` or `export type { LyraNew as Old }` in the source of the module. */
+    isTypeAlias: (module, name) => {
+      const { sourcePath } = inspectExportContract({ kind: 'type', module, name }, { packageJson });
+      return Boolean(sourcePath) && new RegExp(`\\bexport type ${name}\\s*=\\s*Lyra\\w+;|\\bLyra\\w+ as ${name}\\b`).test(fs.readFileSync(path.join(packageDir, sourcePath), 'utf8'));
     },
     packages,
     rootBarrel: fs.readFileSync(path.join(packageDir, 'src', 'lyra.ts'), 'utf8'),

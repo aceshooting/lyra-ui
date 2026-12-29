@@ -1,5 +1,12 @@
+import { trimUrl } from './safe-url.js';
+
 const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
 const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
+
+/** Whether an attribute is the address of an SVG element, whatever prefix the document gives XLink. */
+export function isSvgHref(attribute: Attr): boolean {
+  return /(?:^|:)href$/i.test(attribute.name) && (attribute.namespaceURI === null || attribute.namespaceURI === XLINK_NAMESPACE);
+}
 
 /** Everything that can be a link in a document: {@link markupLinkHref} tells which of them is one. */
 export const MARKUP_LINK_SELECTOR = 'a, area, math, math *';
@@ -19,7 +26,7 @@ export function dropOutsideSvgReferences(root: ParentNode): boolean {
   for (const element of root.querySelectorAll('svg, svg *')) {
     if (element.namespaceURI !== 'http://www.w3.org/2000/svg' || element.localName === 'a') continue;
     for (const attribute of [...element.attributes]) {
-      if (!/^(?:xlink:)?href$/i.test(attribute.name) || attribute.value.trim().startsWith('#')) continue;
+      if (!isSvgHref(attribute) || trimUrl(attribute.value).startsWith('#')) continue;
       element.removeAttributeNode(attribute);
       changed = true;
     }

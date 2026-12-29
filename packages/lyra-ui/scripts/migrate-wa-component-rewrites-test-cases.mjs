@@ -1141,6 +1141,10 @@ test('a CSS rule after a comment is rewritten, and only inside its own braces', 
     run(titled, 'app.ts').content,
     'html`<style title="wa-card { color: red }">lr-card { color: red }</style>`;\n',
   );
+  for (const comment of ["// Don't change the text", "/* it's a text */"]) {
+    const text = `${comment}\nconst note = 'p wa-card { color: red }';\n`;
+    assert.equal(run(text, 'app.ts').content, text, comment);
+  }
 });
 
 test('parts, custom properties and validation attributes in CSS template comments stay unchanged', () => {

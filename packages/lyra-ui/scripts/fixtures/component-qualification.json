@@ -50852,6 +50852,7 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-reveal-races.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-search.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-text-cache.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-text-position.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-transport-ownership.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-virtualized-page-part.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-widget-workflows.test.ts",

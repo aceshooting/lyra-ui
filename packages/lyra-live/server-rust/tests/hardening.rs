@@ -370,7 +370,7 @@ async fn config_enforces_schema_ceilings_and_builder_rejects_excess_providers_or
     let validator = jsonschema::validator_for(&config_schema).unwrap();
     let errors: Vec<String> = validator
         .iter_errors(&body)
-        .map(|e| format!("{e} at {}", e.instance_path))
+        .map(|e| format!("{e} at {}", e.instance_path()))
         .collect();
     assert!(errors.is_empty(), "config schema violations: {errors:?}");
 

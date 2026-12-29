@@ -590,19 +590,29 @@ export interface XlsxResourceGuardOptions {
   maxCells?: number;
 }
 
+function spannedArea(tag: string): number {
+  let area = 1;
+  if (!/(?:col|row)span/i.test(tag)) return area;
+  for (const [name, value] of readAttributes(tag)) {
+    if (!/^(?:col|row)span$/i.test(name)) continue;
+    area *= parsePositiveRepeat(value, value.length > MAX_REPEAT_VALUE_CHARS || /&|[^\0-\x7f]/.test(value));
+  }
+  return area;
+}
+
 /**
  * The cells that the spans of an HTML file cover beside their own. SheetJS finds the tables first and
- * then takes the comments out of each. A cell begins behind a row tag or the end of another cell, and
- * its spans are read from all that comes before its first `>`, whatever tag that is.
+ * then takes the comments out of each. Tables, rows and cells are cut here as `html_to_sheet()` cuts
+ * them; the spans of a cell are read from all that comes before its first `>`, whatever tag that is.
  */
 function countSpannedCells(text: string, maxCells: number): number {
   const tables: string[] = [];
   const open = /<table\b[^<>]*>/gi;
   const close = /<\/table>/gi;
-  while (open.test(text)) {
-    const start = close.lastIndex = open.lastIndex;
+  for (let table; (table = open.exec(text));) {
+    close.lastIndex = open.lastIndex;
     if (!close.test(text)) break;
-    tables.push(text.slice(start, close.lastIndex));
+    tables.push(text.slice(table.index, close.lastIndex));
     open.lastIndex = close.lastIndex;
   }
   let cells = 0;
@@ -615,18 +625,17 @@ function countSpannedCells(text: string, maxCells: number): number {
       if (at >= 0) at += 3;
     }
     if (at >= 0) rest += table.slice(at);
-    let beginsCell = false;
-    for (const tag of rest.split('>')) {
-      const read = beginsCell && /(?:col|row)span/i.test(tag);
-      beginsCell = /<(?:\/t[dh]|tr[^<]*)$/i.test(tag);
-      if (!read) continue;
-      let area = 1;
-      for (const [name, value] of readAttributes(`${tag}"`)) {
-        if (!/^(?:col|row)span$/i.test(name)) continue;
-        area *= parsePositiveRepeat(value, value.length > MAX_REPEAT_VALUE_CHARS || /&|[^\0-\x7f]/.test(value));
+    const end = rest.search(/<\/table/i);
+    for (const row of rest.slice(Math.max(0, rest.search(/<table/i)), end < 0 ? undefined : end).split(/:?<tr[^<>]*>/i)) {
+      if (!/^<t[dh]/i.test(row.trim())) continue;
+      for (const part of row.trim().split(/<\/t[dh]>/i)) {
+        const cell = part.trim();
+        if (!/<t[dh]/i.test(cell)) continue;
+        const close = cell.indexOf('>');
+        // Without a `>` the last character is lost. The second reading finds a value that is cut off.
+        cells += Math.max(spannedArea(cell.slice(0, close)), spannedArea(`${close < 0 ? cell : cell.slice(0, close)}"`)) - 1;
+        if (cells > maxCells) throw new LyraResourceLimitError('The spreadsheet archive contains too many cells.');
       }
-      cells += area - 1;
-      if (cells > maxCells) throw new LyraResourceLimitError('The spreadsheet archive contains too many cells.');
     }
   }
   return cells;

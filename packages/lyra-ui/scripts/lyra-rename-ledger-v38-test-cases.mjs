@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { analyzeGlobalsSurface, analyzeRenameLedger } from './check-migration-coverage.mjs';
+import { analyzeGlobalsSurface, analyzeRenameLedger, readGlobalsSurface } from './check-migration-coverage.mjs';
 import { buildLyraRenameReference } from './build-llms.mjs';
 import {
   LYRA_RENAME_ORIGINS,
@@ -303,7 +303,7 @@ test('what one file changes in another is reported, and special cases get one no
     assert.deepEqual(packages.notes.map(({ member }) => member), ['createScopedRegistry', 'server', 'styles', 'graph-gl2']);
     assert.deepEqual(packages.sites, []);
     assert.equal(behavior.status, 0);
-    const reviewed = run({ 'a.html': '<!-- lyra-migrate-reviewed: GLOBAL_REVIEW:hide-history -->\n<lr-live-chat hide-history></lr-live-chat>' });
+    const reviewed = run({ 'a.html': '<lr-live-chat></lr-live-chat>\n<!-- lyra-migrate-reviewed: GLOBAL_REVIEW:hide-history -->\n<style>.chat[hide-history]{}</style>' });
     assert.equal(reviewed.status, 0, 'the companion review can be acknowledged');
     // An observer, a print style or a test locator cannot be told from unrelated code.
     const tree = '<lr-tree></lr-tree>\n';
@@ -359,6 +359,8 @@ test('reportGained and entries without a replacement are shape-validated', () =>
   const globalByKind = (profile, kind) => profile.globals.find((entry) => entry.kind === kind);
   assert.deepEqual(validateRenameLedgerShape(engineLedger()), []);
   invalid((profile) => { profile.retiredEvents[0].reportGained = false; }, /reportGained must be true when present/);
+  invalid((profile) => { profile.retiredEvents[0].sameDetail = false; }, /sameDetail must be true when present/);
+  invalid((profile) => { profile.moduleReviews = [{ kind: 'function', module: './theme.js', name: 'old', alias: true }]; }, /alias may only be true, on a type/);
   invalid((profile) => { Object.assign(globalByKind(profile, 'module'), { from: '@aceshooting/lyra-ui/demo/', prefix: true }); }, /a prefix entry's from and to must end with a slash/);
   invalid((profile) => { globalByKind(profile, 'retired-export').to = 'preloadDemo'; }, /retired-export entries take only/);
   invalid((profile) => { globalByKind(profile, 'retired-export').tag = 'lr-demo-grid'; }, /retired-export entries take only/);
@@ -400,6 +402,190 @@ test('retired names and subpaths must be gone from the package exports', () => {
   assertFinding(analyzeGlobalsSurface(kept, surface), /beginDemoLoad is no longer present on LyraElement/);
   assert.deepEqual(analyzeGlobalsSurface(kept, { ...surface, baseElementSource: 'class LyraElement { beginDemoLoad() {} }' }), []);
   assertFinding(analyzeGlobalsSurface(ledger, { ...surface, exports: { './components/demo/demo-loader.js': './x.js' } }), /is still exported by @aceshooting\/lyra-ui/);
+});
+
+test('a handler that keeps an element open in lr-hide is told that preventDefault() has no effect', () => {
+  const contract = buildMigrationContract(checkedInventory, {
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  });
+  const forward = "_onHide(e) { const asked = new CustomEvent('request-close', { cancelable: true }); this.dispatchEvent(asked); if (asked.defaultPrevented) e.preventDefault(); }";
+  for (const tag of ['lr-alert', 'lr-dialog', 'lr-drawer', 'lr-lightbox', 'lr-sheet', 'lr-toast-item']) {
+    for (const [handler, member] of [['this._onHide', forward], ['this._onHide', '_onHide = (e) => { if (this.busy) e.preventDefault(); };'], ['(e) => e.preventDefault()', '']]) {
+      const source = `class AppDialog extends LitElement {\n  render() {\n    return html\`<${tag} @lr-hide=\${${handler}}><slot></slot></${tag}>\`;\n  }\n  ${member}\n}\n`;
+      const [site, ...others] = migrateText(source, contract, { file: 'app-dialog.ts', origin: ORIGIN }).warnings.filter((entry) => entry.upstreamMember === 'lr-hide');
+      assert.deepEqual([site.line, site.upstreamTag, others.length], [3, tag, 0], source);
+      assert.match(site.message, /move preventDefault\(\) to lr-close-request.* Update this handler if it calls preventDefault\(\), which no longer has an effect/);
+    }
+  }
+  const [popover] = migrateText('html`<lr-popover @lr-hide=${(e) => e.preventDefault()}></lr-popover>`;', contract, { file: 'a.ts', origin: ORIGIN }).warnings;
+  assert.equal(popover, undefined, 'a popover can still be kept open');
+});
+
+// Every native text field has `readOnly` too: with a sign that the variable is not the editor, there is nothing to report.
+const silent = new Set(['a parameter after a function type', 'a parameter after a template', 'a parameter after a pattern', 'a caught value', 'a loop over a declared name', 'a handler in a string']);
+// Nothing here is proven, so each place is reported and none is edited: [name, files, reported sites].
+const unprovenShapes = [
+  ['a receiver that another file imports', {
+    'setup.ts': "export const chart = document.querySelector('lr-gantt')!;\nchart.addEventListener('lr-task-move', onMove);\n",
+    'teardown.ts': "import { chart } from './setup.js';\nchart.removeEventListener('lr-task-move', onMove);\n",
+  }, ['setup.ts RETIRED_EVENT_REVIEW:lr-task-move', 'teardown.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ['an exported receiver alone', { 'a.ts': "const chart = document.querySelector('lr-gantt');\nchart.addEventListener('lr-task-move', onMove);\nexport { chart };\n" }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ['an event name in a variable', {
+    'a.ts': "const chart = document.querySelector('lr-gantt');\nconst evt = 'lr-task-move';\nchart.addEventListener('lr-task-move', onMove);\nother.removeEventListener(evt, onMove);\n",
+  }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move', 'a.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ['an event name in a variable of another file', {
+    'a.ts': "document.querySelector('lr-gantt').addEventListener('lr-task-move', onMove);\n", 'b.ts': "export const MOVE = 'lr-task-move';\n",
+  }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move', 'b.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ...[
+    ['a renamed destructured name', 'const { input: NAME } = form;\nUSE'],
+    ['a typed destructured name', 'const { input: NAME }: { input: HTMLElement } = form;\nUSE'],
+    ['an imported name', "import { NAME } from './form.js';\nUSE"],
+    ['a renamed import', "import { field as NAME } from './form.js';\nUSE"],
+    ['an import after a long comment', "import /* the field of the form that the page shows first, before the others */ { NAME } from './form.js';\nUSE"],
+    ['a parameter after a function type', 'function lock(done: () => void, NAME: HTMLElement) { USE }'],
+    ['a parameter after a call', 'function lock(a = getHost(), NAME) { USE }'],
+    ['a parameter after a template', 'function lock(sep = `)`, NAME: HTMLElement) { USE }'],
+    ['a parameter after a pattern', 'function lock(re = /[)]/, NAME: HTMLElement) { USE }'],
+    ['a rest parameter', 'function lock(a = getHost(), ...NAME) { USE }'],
+    ['a caught value', 'try { go(); } catch (NAME) { USE }'],
+    ['a second declarator', 'let first = getFirst(), NAME: HTMLElement | undefined;\nif (NAME) USE'],
+    ['a loop over a declared name', 'for (NAME of fields) USE'],
+    ['an assignment in parentheses', '(NAME) = field;\nUSE'],
+    ['a name from elsewhere', 'USE'],
+    ['a handler in a string', 'const example = "USE";'],
+  ].flatMap(([name, source]) => [
+    ['editor', 'editor.readOnly = true;', 'lr-docx-editor', 'GLOBAL_REVIEW:readOnly'],
+    ['chart', "chart.addEventListener('lr-task-move', cb);", 'lr-gantt', 'RETIRED_EVENT_REVIEW:lr-task-move'],
+  ].map(([variable, use, tag, site]) => [`${name}: ${variable}`, {
+    'a.ts': `${source.replaceAll('NAME', variable).replace('USE', () => use)}\nfunction make() { const ${variable} = document.querySelector('${tag}'); return ${variable}; }\n`,
+  }, variable === 'editor' && silent.has(name) ? [] : [`a.ts ${site}`]])),
+  // The declaration goes on after the call, or its end is not plain.
+  ...[
+    "\n  ?.shadowRoot?.querySelector('textarea');", "\n  .shadowRoot;", "\n  ?? document.querySelector('textarea');", "\n  || fallback;", "\n  && fallback;", '\n  // the native field\n  ?? fallback;',
+    "!\n  .querySelector('textarea');", ' as HTMLElement | null ?? fallback;', " as HTMLElement | null || form.querySelector('textarea')!;", ' as HTMLElement\n  ?? fallback;', ' as HTMLElement && fallback;',
+    ' as HTMLElement ? fallback : other;', ' as HTMLElement === field;', '\n  in fields;', '\n  instanceof Field;', "\n  ['shadowRoot'];",
+  ].flatMap((rest) => [
+    [`editor${rest}`, { 'a.ts': `const editor = document.querySelector('lr-docx-editor')${rest}\nif (editor) editor.readOnly = true;\n` }, ['a.ts GLOBAL_REVIEW:readOnly']],
+    [`chart${rest}`, { 'a.ts': `const chart = document.querySelector('lr-gantt')${rest}\nchart.addEventListener('lr-task-move', onMove);\n` }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ]),
+  ['a declaration in a template', { 'a.ts': "const example = `const editor = document.querySelector('lr-docx-editor');`;\neditor.readOnly = true;\n" }, ['a.ts GLOBAL_REVIEW:readOnly']],
+  ...['export default { chart };', 'export default (chart);', 'export const gantt = chart;'].map((line) => [line, {
+    'a.ts': `const chart = document.querySelector('lr-gantt')!;\nchart.addEventListener('lr-task-move', onMove);\n${line}\n`,
+  }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move']]),
+  ['a pair with a type assertion', {
+    'a.ts': "const chart = document.querySelector('lr-gantt')!;\nchart.addEventListener('lr-task-move' as MoveEvent, onMove);\nchart.removeEventListener('lr-task-move', onMove);\n",
+  }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move', 'a.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ['a pair with a type assertion in two files', {
+    'a.ts': "document.querySelector('lr-gantt')!.addEventListener('lr-task-move' as MoveEvent, onMove);\n", 'b.ts': "document.querySelector('lr-gantt')!.removeEventListener('lr-task-move', onMove);\n",
+  }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move', 'b.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ['a pair whose other half has the new name too', {
+    'a.ts': "const chart = document.querySelector('lr-gantt')!;\nchart.addEventListener('lr-task-move', onMove);\nchart.addEventListener('lr-task-move-request', onMove);\n",
+    'b.ts': "document.querySelector('lr-gantt')!.removeEventListener('lr-task-move', onMove);\n",
+  }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move', 'b.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ['a call in a string', { 'a.ts': "const example = \"document.querySelector('lr-gantt').addEventListener('lr-task-move', onMove);\";\n" }, ['a.ts RETIRED_EVENT_REVIEW:lr-task-move']],
+  ['a string name next to another name', { 'a.ts': "export type { GanttTask as \"Row, one\", GanttTask as Other } from '@aceshooting/lyra-ui/components/lr-gantt.js';\n" }, ['a.ts DEPRECATED_MODULE_REVIEW:GanttTask', 'a.ts DEPRECATED_MODULE_REVIEW:GanttTask']],
+  ['a type under a name written as a string', { 'a.ts': "export type { GanttTask as \"GanttTask\" } from '@aceshooting/lyra-ui/components/lr-gantt.js';\n" }, ['a.ts DEPRECATED_MODULE_REVIEW:GanttTask']],
+  ['a removed export named as a string', { 'a.ts': "import { \"Gl2LabelGrid\" as Grid } from '@aceshooting/lyra-3d/graph-gl2';\n" }, ['a.ts GLOBAL_REVIEW:Gl2LabelGrid']],
+  ['a selector in a message', { 'a.ts': "const note = 'Remove lr-docx-editor[read-only]';\n" }, ['a.ts GLOBAL_REVIEW:read-only']],
+  ['a selector in an expected text', { 'a.ts': "expect(css).not.toContain('lr-docx-editor[read-only]');\n" }, ['a.ts GLOBAL_REVIEW:read-only']],
+  ...["// Don't keep the old selector", '/* it\'s old */', '<!-- it\'s old -->'].flatMap((comment) => ["const note = 'Remove lr-docx-editor[read-only]';", "expect(css).not.toContain('lr-docx-editor[read-only]');", 'const note = `Remove lr-docx-editor[read-only]`;']
+    .map((line) => [`${comment} ${line}`, { 'a.ts': `${comment}\n${line}\n` }, ['a.ts GLOBAL_REVIEW:read-only']])),
+  ['a selector on an attribute that does not reflect', { 'a.css': 'lr-live-chat[hide-history] { color: red; }\n' }, ['a.css GLOBAL_REVIEW:hide-history']],
+];
+
+test('a name, a receiver or a string that the source does not prove is reported and not edited', () => {
+  const { scratch, invoke } = packagedCli(readRenameLedger(), checkedInventory, readExportDeprecations(), checkedCompatibilityContext);
+  const run = checkProject(scratch, invoke);
+  try {
+    for (const [name, files, sites] of unprovenShapes) {
+      const result = run(files);
+      assert.deepEqual([result.sites.sort(), result.changes.length], [sites, 0], name);
+      for (const { message, warningCode } of result.warnings) if (warningCode !== 'DEPRECATED_MODULE_REVIEW' && !message.includes('lyra-3d')) assert.match(message, / Not changed: [^.]+\./, name);
+    }
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('proven places keep their rewrite next to common uses of the same name', () => {
+  const contract = buildMigrationContract(checkedInventory, {
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  });
+  const rename = (source, file = 'a.ts') => migrateText(source, contract, { file, origin: ORIGIN }).content;
+  // Only member accesses and plain checks are known to leave a variable alone; every other use of its name is not read.
+  for (const [use, proven] of [
+    ['if (chart) { go(); }', true], ['for (const task of chart.tasks) go(task);', true], ['if (!chart) go();', true], ['chart?.focus();', true],
+    ['root.append(chart);', false], ['expect(chart).to.equal(other);', false], ['const state = { chart, zoom: 1 };', false], ['const same = [chart];', false],
+    ["it('moves', async () => { await settle(chart); });", false], ["const text = 'chart = none';", false], ['// function draw(chart) {}', false],
+    ['this.chart = chart;', false], ['return ready ? chart : null;', false], ['const { tasks } = chart;', false], ['watch(() => { go(chart); });', false],
+  ]) {
+    const source = (name) => `const chart = document.querySelector('lr-gantt')!;\nchart.addEventListener('${name}', move);\n${use}\nchart.removeEventListener('${name}', move);\n`;
+    assert.equal(rename(source('lr-task-move')), source(proven ? 'lr-task-move-request' : 'lr-task-move'), use);
+  }
+  // Each plain end of a declaration keeps the rewrite.
+  for (const rest of [
+    ';', '', '!', '!;', ' as LyraGantt;', ' as LyraGantt | null;', ' as LyraGantt | null | undefined', ' as Lyra.Gantt;', ' as Chart<Task>;', '; // the plan', '\n// the plan', '\n\n/* the plan */',
+  ]) {
+    const source = (name) => `function plan() {\n  const chart = document.querySelector('lr-gantt')${rest}\n  chart.addEventListener('${name}', move);\n}\n`;
+    assert.equal(rename(source('lr-task-move')), source('lr-task-move-request'), rest);
+  }
+  for (const [file, before, after] of [
+    ['a.ts', "// Don't move this\ndocument.querySelector('lr-docx-editor[read-only]');", "// Don't move this\ndocument.querySelector('lr-docx-editor[readonly]');"],
+    ['a.ts', "document.querySelector('lr-docx-editor[read-only]');", "document.querySelector('lr-docx-editor[readonly]');"],
+    ['a.ts', "const chart = document.querySelector('lr-gantt')!;\nchart.addEventListener('lr-task-move' as const, go);\nchart.removeEventListener('lr-task-move', go);",
+      "const chart = document.querySelector('lr-gantt')!;\nchart.addEventListener('lr-task-move-request' as const, go);\nchart.removeEventListener('lr-task-move-request', go);"],
+    ['a.css', 'lr-live-chat[hide-usage] { color: red; }', 'lr-live-chat[without-usage] { color: red; }'],
+    ['a.ts', "export type { LyraGantt as /* keep */ GanttTask, GanttTask as Row } from '@aceshooting/lyra-ui/components/lr-gantt.js';", "export type { LyraGantt as /* keep */ GanttTask, LyraGanttTask as Row } from '@aceshooting/lyra-ui/components/lr-gantt.js';"],
+  ]) assert.equal(rename(before, file), after);
+});
+
+// Shapes that applications use: [name, file, source, reported sites, number of edits].
+const applicationShapes = [
+  ['a veto of a number change', 'a.ts', 'html`<lr-number-input @lr-change-request=${(e) => { if (this.busy) e.preventDefault(); }}></lr-number-input>`;', ['DETAIL_SHAPE_REVIEW:lr-change-request']],
+  ['the search text of a combobox', 'a.ts', 'html`<lr-combobox @lr-filter=${(e) => this.find(e.detail.value)}></lr-combobox>`;', ['DETAIL_SHAPE_REVIEW:lr-filter']],
+  ['the search text of a thread list', 'a.ts', 'html`<lr-thread-list @lr-filter-change=${(e) => { this.text = e.detail.text; }}></lr-thread-list>`;', ['DETAIL_SHAPE_REVIEW:lr-filter-change']],
+  ['a guard on the former close request', 'a.ts', 'class P extends LitElement { render() { return html`<lr-dialog @lr-request-close=${this.guard}></lr-dialog>`; } guard(e) { if (this.dirty) e.preventDefault(); } }', ['RETIRED_EVENT_REVIEW:lr-request-close']],
+  ['a removed key on an element that read it', 'a.ts', "html`<lr-phone-input .strings=${{ valueInvalid: 'x' }}></lr-phone-input>`;", ['GLOBAL_REVIEW:valueInvalid']],
+  ['the same key on an element that keeps it', 'a.ts', "html`<lr-input type=\"email\" .strings=${{ valueInvalid: 'x' }}></lr-input>`;", []],
+  ['the keypad size where the keypad stays', 'a.css', 'lr-number-input { --lr-keypad-key-min-size: 48px; }', []],
+  ['the keypad size where the keypad went', 'a.css', 'lr-recurrence-input { --lr-keypad-key-min-size: 48px; }', ['GLOBAL_REVIEW:--lr-keypad-key-min-size']],
+  ['a set of expanded rows that is only passed in', 'a.ts', 'html`<lr-table .expandedRowKeys=${new Set(ids)} @lr-selection-change=${(e) => pick(e.detail.selectedRowKeys[0])}></lr-table>`;', []],
+  ['expanded rows read as a set', 'a.ts', "document.querySelector('lr-table').expandedRowKeys.has('a');", ['PROPERTY_CHANGE_REVIEW:expandedRowKeys']],
+  ['spin buttons of a number', 'a.ts', 'html`<lr-number-input without-spin-buttons></lr-number-input>`;', [], 1],
+  ['a bound inverse of the spin buttons', 'a.ts', 'html`<lr-number-input .withoutSpinButtons=${false}></lr-number-input>`;', ['POLARITY_REVIEW:withoutSpinButtons']],
+  ['spin buttons of a recurrence', 'a.ts', 'html`<lr-recurrence-input without-spin-buttons></lr-recurrence-input>`;', []],
+  ['an element name in a test locator', 'a.ts', "await page.locator('lr-toast-item').waitFor();", []],
+  ['an old name in a negative assertion', 'a.ts', "expect(out).not.toContain('without-copy-button');", []],
+  ['an optional read of a changed detail', 'a.ts', 'html`<lr-auto-refresh @lr-poll-due=${(e) => load(e.detail?.manual)}></lr-auto-refresh>`;', []],
+  ['the refusal to hide a popover', 'a.ts', 'html`<lr-popover @lr-hide=${(e) => e.preventDefault()}></lr-popover>`;', []],
+  ['the height of a chip', 'a.css', ".filters lr-chip[size='xs'] { --lr-chip-height: 1.5rem; }", []],
+  ['the close button of a drawer', 'a.css', 'lr-drawer::part(close-button) { color: red; }', ['GLOBAL_REVIEW:close-button']],
+  ['a text lookup on an element', 'a.ts', "import { resolveLyraString } from '@aceshooting/lyra-ui';\nresolveLyraString(this, 'stylePanelLabel');", []],
+  ['a renamed type and its use', 'a.ts', "import type { NotificationReadRequestDetail } from '@aceshooting/lyra-ui';\nlet detail: NotificationReadRequestDetail;", [], 1],
+];
+
+test('shapes that applications use are reported where they change and left alone where they do not', () => {
+  const contract = buildMigrationContract(checkedInventory, {
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  });
+  for (const [name, file, source, sites, edits = 0] of applicationShapes) {
+    const result = migrateText(source, contract, { file, origin: ORIGIN });
+    assert.deepEqual([result.warnings.map((entry) => `${entry.warningCode}:${entry.upstreamMember}`), result.changes.length], [sites, edits], name);
+    if (sites[0]?.endsWith('lr-change-request')) assert.doesNotMatch(result.warnings[0].message, /no longer has an effect/, name);
+  }
+});
+
+test('only a second name of a type and an event that nothing else dispatches are rewritten', () => {
+  const ledger = readRenameLedger();
+  const profile = profileOf(ledger);
+  const surface = readGlobalsSurface();
+  profile.moduleReviews.find((entry) => entry.name === 'LyraImageEditorDensity').alias = true;
+  profile.moduleReviews.find((entry) => entry.name === 'OpenapiOperationRequest').alias = true;
+  profile.retiredEvents.find((entry) => entry.event === 'lr-annotation-create').sameDetail = true;
+  const marked = [...analyzeGlobalsSurface(ledger, surface), ...analyzeRenameLedger(ledger, checkedInventory, { compatibilityContext: checkedCompatibilityContext, exportDeprecations: readExportDeprecations() }).errors];
+  assertFinding(marked, /LyraImageEditorDensity: alias needs a type that only names another one/);
+  assertFinding(marked, /OpenapiOperationRequest: a rewritten import would hide its changed-export note/);
+  assertFinding(marked, /lr-annotation-create: sameDetail needs two names that no other component dispatches, unlike lr-image-viewer/);
 });
 
 test('an attribute selector entry needs an attribute that the component accepts and no longer writes', () => {
@@ -447,6 +633,7 @@ test('kept names, re-export lists, removed slots and reported defaults are valid
     exports: {}, packages: {}, rootBarrel: '', baseElementSource: '', stringKeys: new Set(),
     registrationsOf: () => ['./components/data', './components/lr-gantt.js', './components/lr-other.js'],
     exportStatus: (module) => (module === './components/lr-other.js' ? 'absent' : 'present'),
+    isTypeAlias: () => true,
   };
   const only = (patch) => ({ profiles: [{ origin: ORIGIN, moduleReviews: [{ ...review, ...patch }], globals: [] }] });
   assert.deepEqual(analyzeGlobalsSurface(only({}), surface), []);
@@ -496,7 +683,7 @@ test('inserted streaming defaults preserve the surrounding string and skip split
   assert.ok(result.warnings.some((entry) => entry.warningCode === 'DYNAMIC_VALUE_REVIEW'));
 });
 
-test('v38 imports and companion members receive advice without edits', () => {
+test('v38 imports and companion members receive advice, and an edit where the element is proven', () => {
   const options = { renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext };
   const contract = buildMigrationContract(checkedInventory, options);
   const loader = "import type { ShikiLanguageInput } from '@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js';";
@@ -509,22 +696,40 @@ test('v38 imports and companion members receive advice without edits', () => {
     assert.equal(result.content, source);
     assert.deepEqual(result.warnings.map((site) => site.upstreamMember), expected, source);
   };
-  review('app.vue', '<lr-live-chat :hide-history="h" hide-usage .showMetrics="yes" />', ['hide-history', 'hide-usage', 'showMetrics']);
-  review('app.ts', "const chat = document.querySelector('lr-live-chat'); chat.hideHistory = chat.hideUsage = chat.showMetrics = true;", ['hideHistory', 'hideUsage', 'showMetrics']);
-  review('app.html', '<lr-docx-editor read-only></lr-docx-editor><style>lr-docx-editor[read-only]{}</style>', ['read-only', 'read-only']);
   review('app.css', 'lr-recurrence-input { --lr-keypad-key-min-size: 4rem; }', ['--lr-keypad-key-min-size']);
-  review('app.js', "document.querySelector('lr-docx-editor').readOnly = true;", ['readOnly']);
-  review('app.js', 'document.querySelector("lr-docx-editor").readOnly = true;', ['readOnly']);
-  review('app.js', "document.querySelector('lr-live-chat').setAttribute('hide-history', '');", ['hide-history']);
   review('app.css', 'lr-input { --lr-keypad-key-min-size: 4rem; }', []);
   review('app.html', '<lr-live-chat without-usage with-metrics></lr-live-chat><input read-only>', []);
   review('app.ts', "const view = document.querySelector('lr-gen-view'); view.addEventListener('lr-gen-error', onError); view.exportSnapshot();", ['lr-gen-error', 'exportSnapshot']);
   review('app.ts', "// import '@aceshooting/lyra-gen';\nfunction exportSnapshot() {}", []);
   review('app.ts', "/* import '@aceshooting/lyra-3d/graph-gl2'; */ type Gl2LabelGrid = string;", []);
   review('app.ts', "import { copyDashboardJson } from '@aceshooting/lyra-gen';", ['copyDashboardJson']);
-  review('app.ts', "import type { Gl2LabelGrid } from '@aceshooting/lyra-3d/graph-gl2';", ['Gl2LabelGrid']);
+  review('app.ts', "import { createEngine, type GraphGl2Data, /* old */ packRgb24, Gl2Picker as Picker } from '@aceshooting/lyra-3d/graph-gl2';", ['packRgb24', 'Gl2Picker']);
+  review('app.ts', "export type { Gl2LabelGrid } from '@aceshooting/lyra-3d/graph-gl2.js';\nimport { packRgb24 } from './colors.js';", ['Gl2LabelGrid']);
+  const rename = (file, source, expected) => {
+    const run = (text) => migrateText(text, contract, { file, origin: ORIGIN });
+    assert.equal(run(source).content, expected, source);
+    assert.deepEqual([...run(source).warnings, ...run(expected).warnings].map((site) => site.upstreamMember), [], source);
+  };
+  for (const [file, source, expected] of [
+    ['app.vue', '<lr-live-chat :hide-history="h" hide-usage .showMetrics="yes" />', '<lr-live-chat :without-history="h" without-usage .withMetrics="yes" />'],
+    ['app.vue', '<lr-live-chat :hide-history />', '<lr-live-chat :without-history="hideHistory" />'],
+    ['app.ts', 'html`<lr-live-chat ?hide-history=${h} .hideUsage=${u}></lr-live-chat>`;', 'html`<lr-live-chat ?without-history=${h} .withoutUsage=${u}></lr-live-chat>`;'],
+    ['app.ts', "const chat = document.querySelector('lr-live-chat'); chat.hideHistory = chat.hideUsage = chat.showMetrics = true;",
+      "const chat = document.querySelector('lr-live-chat'); chat.withoutHistory = chat.withoutUsage = chat.withMetrics = true;"],
+    ['app.js', "document.querySelector('lr-live-chat').setAttribute('hide-history', '');", "document.querySelector('lr-live-chat').setAttribute('without-history', '');"],
+    ['app.html', '<lr-docx-editor read-only></lr-docx-editor><style>lr-docx-editor[read-only]{}</style>', '<lr-docx-editor readonly></lr-docx-editor><style>lr-docx-editor[readonly]{}</style>'],
+    ['app.js', 'document.querySelector("lr-docx-editor").readOnly = true;', 'document.querySelector("lr-docx-editor").readonly = true;'],
+    ['app.ts', "const editor = document.querySelector('lr-docx-editor'); editor.readOnly = true; input.readOnly = true;",
+      "const editor = document.querySelector('lr-docx-editor'); editor.readonly = true; input.readOnly = true;"],
+  ]) rename(file, source, expected);
+  // An element that the source does not prove, a second binding of the option and other elements stay as they are.
+  review('app.html', '<lr-live-chat hide-history without-history></lr-live-chat>', ['hide-history']);
+  review('app.html', '<lr-live-chat></lr-live-chat><my-chat hide-history></my-chat><!-- <lr-live-chat hide-history> -->', []);
+  review('app.html', '<lr-live-chat></lr-live-chat><style>.chat[hide-usage]{}</style>', ['hide-usage']);
+  review('app.ts', "const chat = document.querySelector('lr-live-chat'); const hide = ({ chat }) => { chat.hideHistory = true; };", ['hideHistory']);
+  review('app.ts', "const chat = document.querySelector('lr-live-chat'); function hide(chat) { chat.setAttribute('hide-history', ''); }", ['hide-history']);
+  review('app.ts', "const chat = document.querySelector('lr-live-chat'); // chat.hideHistory = true;\nconst text = 'chat.hideHistory = true';", []);
   review('app.ts', "import { LYRA_SSR_SUPPORT_MATRIX } from '@aceshooting/lyra-ui/ssr.js'; LYRA_SSR_SUPPORT_MATRIX.registrations.all === 'root-included';", ['root-included']);
-  review('app.ts', "const editor = document.querySelector('lr-docx-editor'); editor.readOnly = true; input.readOnly = true;", ['readOnly']);
   review('app.js', "registerLyraLocale('no', messages); createLocaleLoader({ no: load, nb: load });", ['registerLyraLocale', 'createLocaleLoader']);
   review('app.js', "registerLyraLocale('nb', messages); createLocaleLoader({ nb: load }); createLocaleLoader({ no: load });", []);
   for (const loaders of ["{ no: () => import('@aceshooting/lyra-translations/nb.js') }", "{\n  // no text for nb\n  en: load,\n}", "{ en: () => fetch('/no-cache/nb.json') }", '{ no: () => ({ nb: 1 }) }']) {

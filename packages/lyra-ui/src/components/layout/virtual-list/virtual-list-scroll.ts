@@ -106,6 +106,15 @@ export class VirtualListScroll {
     return box.scrollHeight > box.clientHeight;
   }
 
+  /** The covered part of the scrollport: the list's own band or what the `scroll-padding` of an
+   *  external scroll element sets aside, whichever is larger. */
+  inset(band: number): number {
+    const external = this.externalScroller;
+    if (!external || isWindowScroller(external)) return band;
+    const padding = external.ownerDocument.defaultView?.getComputedStyle(external).scrollPaddingBlockStart;
+    return Math.max(band, finiteNumber(Number.parseFloat(padding ?? ''), 0));
+  }
+
   readNativeTop(): number | undefined {
     const scroller = this.externalScroller ?? this.host.scrollContainer;
     return scroller && (isWindowScroller(scroller) ? scroller.scrollY : scroller.scrollTop);

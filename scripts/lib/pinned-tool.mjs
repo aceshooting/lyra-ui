@@ -21,31 +21,31 @@ import { gunzipSync } from 'node:zlib';
 export const PINNED_TOOLS = Object.freeze({
   // GitHub Actions security audit: `pnpm check:workflow-security`.
   zizmor: {
-    version: '1.31.1',
-    url: 'https://github.com/zizmorcore/zizmor/releases/download/v1.31.1/zizmor-x86_64-unknown-linux-gnu.tar.gz',
-    sha256: 'd185f726bdaf92df78273217dfdd24ebcd6b0ef48cf3ce776ff5762b6e138c99',
+    version: '1.33.1',
+    url: 'https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz',
+    sha256: '3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43',
     member: 'zizmor',
   },
   // Source spell checker: `pnpm check:spelling`.
   typos: {
-    version: '1.51.1',
-    url: 'https://github.com/crate-ci/typos/releases/download/v1.51.1/typos-v1.51.1-x86_64-unknown-linux-musl.tar.gz',
-    sha256: '93c301fd4120ff076e2cc2a6d6a61cab4a4bdb81899287c0938b452e56d1f454',
+    version: '1.53.0',
+    url: 'https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-x86_64-unknown-linux-musl.tar.gz',
+    sha256: 'e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681',
     member: 'typos',
   },
   // Markdown link checker: `pnpm check:links`.
   lychee: {
-    version: '0.24.2',
-    url: 'https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-musl.tar.gz',
-    sha256: '73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5',
-    member: 'lychee-x86_64-unknown-linux-musl/lychee',
+    version: '0.25.0',
+    url: 'https://github.com/lycheeverse/lychee/releases/download/lychee-v0.25.0/lychee-x86_64-unknown-linux-gnu.tar.gz',
+    sha256: '740b9737c542a8fb3f78e1c56542b72963b510c7183c2af15730d6f050d6481f',
+    member: 'lychee-x86_64-unknown-linux-gnu/lychee',
   },
   // Shell script analysis: `pnpm check:shell`.
   shellcheck: {
-    version: '0.11.0',
-    url: 'https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz',
-    sha256: 'b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6',
-    member: 'shellcheck-v0.11.0/shellcheck',
+    version: '0.12.0',
+    url: 'https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.gz',
+    sha256: '11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e',
+    member: 'shellcheck-v0.12.0/shellcheck',
   },
 });
 

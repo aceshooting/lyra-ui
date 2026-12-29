@@ -10,7 +10,7 @@
   }
 
   let input: LyraInput;
-  let query = '';
+  let query = $state('');
   const people: Person[] = [
     { id: 1, name: 'Ada Lovelace', role: 'Analyst' },
     { id: 2, name: 'Grace Hopper', role: 'Engineer' },
@@ -24,8 +24,7 @@
     { key: 'role', label: 'Role', cell: (row) => personFrom(row).role },
   ];
   const rowKey = (row: unknown) => personFrom(row).id;
-  let rows: Person[];
-  $: rows = people.filter((person) => person.name.toLowerCase().includes(query.toLowerCase()));
+  const rows = $derived(people.filter((person) => person.name.toLowerCase().includes(query.toLowerCase())));
 
   function onChange(event: CustomEvent<{ value: string }>): void {
     query = event.detail.value;

@@ -144,12 +144,13 @@ impl AnthropicConnector {
         })?;
         headers.insert(ANTHROPIC_VERSION, version_value);
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-        let client = reqwest::Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .read_timeout(READ_TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
+        let client = crate::http_client::build(|builder| {
+            builder
+                .connect_timeout(CONNECT_TIMEOUT)
+                .read_timeout(READ_TIMEOUT)
+                .redirect(reqwest::redirect::Policy::none())
+        })
+        .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
         Ok(Self {
             version,
             base_url: DEFAULT_BASE_URL.to_owned(),

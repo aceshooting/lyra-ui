@@ -356,7 +356,7 @@ jobs:
     if: needs.changes.outputs.packages != 'false'
     timeout-minutes: 25
     env:
-      RUST_TOOLCHAIN: 1.100.1
+      RUST_TOOLCHAIN: 1.101.0
       CARGO_TERM_COLOR: never
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -733,7 +733,7 @@ jobs:
         run: node scripts/prepare-codecov-lcov.mjs lyra-ui
       - name: Upload coverage to Codecov
         if: ${{ !cancelled() && steps.merge_coverage.outcome == 'success' && steps.prepare_ui_coverage.outcome == 'success' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/lyra-ui/coverage/codecov.lcov
           disable_search: true
@@ -749,7 +749,7 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.merge_coverage.outcome == 'success' }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           report_type: test_results
           files: packages/lyra-ui/coverage/junit.xml
@@ -1699,7 +1699,7 @@ jobs:
       - name: Prepare the companion Codecov report
         run: node scripts/prepare-codecov-lcov.mjs "$COVERAGE_PACKAGE"
       - name: Upload companion coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/${{ matrix.package }}/coverage/codecov.lcov
           flags: ${{ matrix.package }}
@@ -1949,7 +1949,7 @@ jobs:
           retention-days: 7
       - name: Upload generated-view coverage to Codecov
         if: matrix.install_browser == 'chromium' && matrix.shard_index == 1
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/lyra-gen/coverage/codecov.lcov
           flags: lyra-gen
@@ -1973,7 +1973,7 @@ jobs:
           retention-days: 7
       - name: Upload live chat coverage to Codecov
         if: matrix.install_browser == 'chromium' && matrix.shard_index == 1
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/lyra-live/coverage/codecov.lcov
           flags: lyra-live
@@ -1997,7 +1997,7 @@ jobs:
           retention-days: 7
       - name: Upload DOCX coverage to Codecov
         if: matrix.install_browser == 'chromium' && matrix.shard_index == 1
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: packages/lyra-docs/coverage/codecov.lcov
           flags: lyra-docs

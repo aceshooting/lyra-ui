@@ -140,7 +140,7 @@ describe('lr-csv-viewer', () => {
       restore();
     }
   });
-  it('keeps the header fixed above the actual virtualized row scrollport when capped', async () => {
+  it('keeps the header fixed above the scrolling rows when capped', async () => {
     const el = (await fixture(
       html`<lr-csv-viewer max-height="96px"></lr-csv-viewer>`
     )) as LyraCsvViewer;
@@ -157,8 +157,7 @@ describe('lr-csv-viewer', () => {
       const header = el.shadowRoot!.querySelector(
         '[part="header-row"]'
       ) as HTMLElement;
-      const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
-      const scrollport = list.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
+      const scrollport = el.shadowRoot!.querySelector('[part="sheet"]') as HTMLElement;
       await waitUntil(() => scrollport.scrollHeight > scrollport.clientHeight);
       expect(body.scrollHeight).to.be.at.most(body.clientHeight + 1);
       const initialTop = header.getBoundingClientRect().top;
@@ -1285,11 +1284,7 @@ describe('lr-csv-viewer', () => {
   });
 
   describe('overflow', () => {
-    it('pins overflow-y on [part="sheet"] alongside its overflow-x, avoiding a phantom scrollbar', async () => {
-      // Per the CSS overflow spec, pinning only overflow-x to a non-'visible' value forces
-      // overflow-y's used value to 'auto' too (never stays 'visible') -- risking a phantom/empty
-      // vertical scrollbar from sub-pixel rounding on a grid that never actually overflows
-      // vertically (the same bug shape already fixed on lr-tab-group). Pin both axes explicitly.
+    it('has nothing to scroll in a table that fits, avoiding a phantom scrollbar', async () => {
       const el = (await fixture(
         html`<lr-csv-viewer></lr-csv-viewer>`
       )) as LyraCsvViewer;
@@ -1302,8 +1297,9 @@ describe('lr-csv-viewer', () => {
         const sheet = el.shadowRoot!.querySelector(
           '[part="sheet"]'
         ) as HTMLElement;
-        expect(getComputedStyle(sheet).overflowX).to.equal('auto');
-        expect(getComputedStyle(sheet).overflowY).to.equal('hidden');
+        await waitUntil(() => el.shadowRoot!.querySelector('[part="rows"]')!.shadowRoot!.querySelector('[role="cell"]') !== null);
+        expect([sheet.scrollWidth, sheet.scrollHeight]).to.deep.equal([sheet.clientWidth, sheet.clientHeight]);
+        expect([sheet.offsetWidth, sheet.offsetHeight]).to.deep.equal([sheet.clientWidth, sheet.clientHeight]);
       } finally {
         restore();
       }

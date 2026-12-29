@@ -56,7 +56,8 @@ properties and removed types and modules, including ones this guide leaves out. 
 
 ### Move your guards
 
-The tool reports these listeners, but only you know what they protect. The veto events in the table below now end in
+The tool renames a listener only if just the name of the event changed, no other component sends that event, and the
+code proves which element it is. It reports the others with file and line. The veto events in the table below now end in
 `-request`. Other events, including `lr-show`, can still be canceled. For Gantt and scheduler edits and log exports,
 only the request fires. There is no separate notification after the change.
 
@@ -96,14 +97,15 @@ these pass, unless you call `close()` with one of its four names.
 On the three tool dialogs only the name changes: read `detail.reason` where you read `detail.source`. `LyraSheetCloseSource`
 now accepts any text, so give a table of reasons a fallback.
 
-`preventDefault()` on `lr-hide` no longer keeps a dialog, drawer, lightbox, sheet, alert or toast item open. The detail of
+`preventDefault()` on `lr-hide` no longer keeps a dialog, drawer, lightbox, sheet, alert or toast item
+(`lr-toast-item`) open. The detail of
 `lr-hide` is `{ reason }` there and on `lr-action-bar`; it was `{ source }` on the dialog, drawer and lightbox, and
 null on the others.
 
 | You veto | Before | After |
 | --- | --- | --- |
 | Closing a sheet, dialog, drawer or tool dialog | `lr-request-close` | `lr-close-request` |
-| Closing a lightbox, alert or toast item | `lr-hide` | `lr-close-request` |
+| Closing `lr-lightbox`, `lr-alert` or `lr-toast-item` | `lr-hide` | `lr-close-request` |
 | Ending a tour | `lr-tour-end-request` | `lr-close-request` |
 | `lr-checkbox`, `lr-checkbox-group`, `lr-switch`, `lr-toggle`, `lr-toggle-group` or `lr-chip` | `lr-<name>-toggle-request` | `lr-change-request` |
 | `lr-radio` or `lr-radio-button` | `lr-radio-select-request` | `lr-change-request` |
@@ -125,8 +127,8 @@ These related changes are easy to miss:
   when saving a move. If your application requires a full slot, validate the duration before accepting it.
 - `lr-tool-approval-dialog` still sends `lr-approve-request` and `lr-deny-request`.
 - A checkbox or toggle inside its group no longer asks by itself; the group sends one `lr-change-request`.
-- On `lr-input`, writing `value` in an `lr-change-request` listener now cancels the change, even if you write
-  the same value. To accept the change, do not write `value`.
+- On `lr-input`, `lr-number-input`, `lr-native-time-input` and `lr-recurrence-input`, writing `value` in an
+  `lr-change-request` listener now cancels the change, even if you write the same value. To accept the change, do not write `value`.
 - On `lr-checkbox`, `lr-switch`, `lr-toggle` and `lr-radio`, giving the option another `value` in an `lr-change-request`
   listener drops the choice. Wait for `lr-change` before you change it.
 - On `lr-popover`, `lr-dropdown`, `lr-tooltip` and `lr-context-menu`, disabling the element in an `lr-show` listener stops
@@ -550,6 +552,18 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   lr-menu-item[variant='neutral'] { font-weight: 600; } /* after */
   ```
 
+- **`density` of `lr-image-editor`** is deprecated until 41.0.0: write `size="s"` for `compact` and `size="m"` for
+  `default`, and use the type `LyraSize` in place of `LyraImageEditorDensity`.
+- **`autoCorrect`**, a string, is deprecated until 41.0.0 on `lr-table`, `lr-data-grid`, `lr-eval-dataset`,
+  `lr-prompt-studio`, `lr-tool-approval-dialog` and `lr-tool-select-dialog`. The new property `autocorrect` is a boolean:
+  it reads `true` where `autoCorrect` reads `''`, and `false` where it reads `'off'`, the default of
+  `lr-tool-approval-dialog`. The attribute stays the same:
+
+  ```ts
+  table.autoCorrect = 'off'; // before
+  table.autocorrect = false; // after; null leaves it to the browser
+  ```
+
 - **More attributes in the DOM.** On charts, pickers and some viewers, options such as `loading`, `searchable` and
   `with-data-table` set from code now write their attribute. Update DOM snapshots, and check that a selector such as
   `lr-treemap[loading]` may match there too. `grid.hasNext = false` on `lr-data-grid` writes `has-next="false"`, which
@@ -640,9 +654,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **`lr-number-input`, `lr-native-time-input` and `lr-recurrence-input`** ignore `type` and do not reflect it.
   Select them by tag name in CSS. All three lost password reveal, with its icon slots and parts: use
   `lr-input type="password"`. `lr-number-input` keeps `keypad` and `noSpinButtons`, but lost `keypadCommit`, `mask`, `formatValue`
-  and `parseValue`. `lr-recurrence-input` lost its keypad, mask, format and spin button members (`no-spin-buttons` too) and
+  and `parseValue`. `lr-recurrence-input` lost its keypad, mask and format members, `no-spin-buttons` (`without-spin-buttons` stays) and
   `--lr-keypad-key-min-size`: drop that property from its typed theme map, keep it for `lr-input` and `lr-number-input`.
-  `instanceof LyraInput` is false for it and for `lr-number-input`.
+  `instanceof LyraInput` is false for it and for `lr-number-input`, and `LyraNumberInput.validators` has the type
+  `LyraFormValidator<LyraNumberInput>[]`. Delete rules for the parts `password-toggle` and `password-toggle-button` of all
+  three, and for `keypad`, `keypad-key` and `keypad-output` of `lr-recurrence-input`.
 - **`lr-known-date`** shows `hint` and `error-text` together with slotted content. Set one of the two. Its native `input`
   and `change` events no longer carry a `detail`: listen for `lr-input` and `lr-change`, or read `value`.
 - **The slot `error-text`** of `lr-tree-select`, `lr-transfer-list`, `lr-key-value-input` and
@@ -914,7 +930,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   `element.maturity`, and what is missing there from `maturityProfiles[element.maturity.profile]`.
 - **`@aceshooting/lyra-docs`**: `<lr-docx-editor>` uses `readonly`; `read-only` still works, but a selector must name
   the new attribute. Links other than HTTP(S), `mailto:` and places in the document are inactive, and so are those
-  with a user name or password: give relative links their full address. Replace compressed SVG pictures (`.svgz`) with plain
+  with a user name or password: give relative links their full address. An edit made after `lr-before-open` refuses the
+  new document with the code `stale-revision`: call `open()` again. Removing the attribute `file-actions` brings
+  back New, Open and Save; to hide them, write `file-actions=""`. Replace compressed SVG pictures (`.svgz`) with plain
   ones. An SVG file that breaks the rules now stops the document from opening, even if nothing shows it.
 - **The guides in the package**: `llms/shared.md` is now an index with a link from each section to the guide in
   `llms/shared/` that holds the text. Old links and anchors still work. A tool that reads the text from this file

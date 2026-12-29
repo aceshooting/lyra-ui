@@ -142,10 +142,7 @@ describe('lr-spreadsheet-viewer', () => {
     ).to.equal('20rem');
   });
 
-  it('never scrolls vertically on the sheet wrapper -- overflow-x:auto alone lets the y axis compute to auto too, which can show a phantom scrollbar', async () => {
-    // Same bug/fix as lr-tab-group: pinning only overflow-x to a non-'visible' value forces the browser
-    // to resolve the unset y axis to 'auto' too (never leaves it 'visible'), risking a phantom empty
-    // vertical scrollbar on a workbook that fits horizontally.
+  it('has nothing to scroll in a sheet that fits, avoiding a phantom scrollbar', async () => {
     const el = (await fixture(
       html`<lr-spreadsheet-viewer></lr-spreadsheet-viewer>`
     )) as LyraSpreadsheetViewer;
@@ -162,11 +159,10 @@ describe('lr-spreadsheet-viewer', () => {
       await waitUntil(
         () => el.shadowRoot!.querySelector('[part="sheet"]') !== null
       );
-      expect(
-        getComputedStyle(
-          el.shadowRoot!.querySelector('[part="sheet"]') as HTMLElement
-        ).overflowY
-      ).to.equal('hidden');
+      const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="rows"]')!.shadowRoot!.querySelector('[role="cell"]') !== null);
+      expect([sheet.scrollWidth, sheet.scrollHeight]).to.deep.equal([sheet.clientWidth, sheet.clientHeight]);
+      expect([sheet.offsetWidth, sheet.offsetHeight]).to.deep.equal([sheet.clientWidth, sheet.clientHeight]);
     } finally {
       restore();
     }

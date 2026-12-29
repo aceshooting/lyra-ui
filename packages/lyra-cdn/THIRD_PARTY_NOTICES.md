@@ -403,7 +403,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/core 4.8.2
+## @shikijs/core 4.8.3
 
 License: MIT
 
@@ -432,7 +432,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/engine-javascript 4.8.2
+## @shikijs/engine-javascript 4.8.3
 
 License: MIT
 
@@ -461,7 +461,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/engine-oniguruma 4.8.2
+## @shikijs/engine-oniguruma 4.8.3
 
 License: MIT
 
@@ -490,7 +490,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/langs 4.8.2
+## @shikijs/langs 4.8.3
 
 License: MIT
 
@@ -519,7 +519,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/primitive 4.8.2
+## @shikijs/primitive 4.8.3
 
 License: MIT
 
@@ -548,7 +548,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/themes 4.8.2
+## @shikijs/themes 4.8.3
 
 License: MIT
 
@@ -577,7 +577,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @shikijs/types 4.8.2
+## @shikijs/types 4.8.3
 
 License: MIT
 
@@ -3569,7 +3569,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## marked 18.4.4
+## marked 18.4.5
 
 License: MIT
 
@@ -4348,7 +4348,7 @@ License: ISC
 No license file ships with this package; its declared license is ISC.
 ```
 
-## shiki 4.8.2
+## shiki 4.8.3
 
 License: MIT
 

@@ -21,10 +21,9 @@ const SURFACE_EVENTS = ['click', 'auxclick', 'keydown'] as const;
 /** The web page a document's hyperlink opens, or `undefined` for a link that stays passive: another
  *  scheme, credentials, a malformed address, or a relative one when no `base` is given. */
 export function externalDocumentHref(raw: string | null, base?: string, URLCtor: typeof URL = URL): string | undefined {
-  const safe = safeDocumentNavigationUrl(raw);
-  if (!safe) return undefined;
+  if (raw === null || !safeDocumentNavigationUrl(raw)) return undefined;
   try {
-    const url = new URLCtor(safe, base);
+    const url = new URLCtor(raw, base);
     if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) return url.href;
   } catch { /* A relative address without a base. */ }
   return undefined;

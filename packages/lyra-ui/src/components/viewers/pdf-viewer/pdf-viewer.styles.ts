@@ -162,7 +162,8 @@ export const styles: CSSResultGroup = [
     position: absolute;
     inset-block-start: var(--lr-space-m);
     inset-inline-start: 50%;
-    transform: translateX(-50%);
+    /* Not transform: the renderer turns the layer of a rotated page with that. */
+    translate: -50% 0;
     overflow: hidden;
     /* Must resolve to 1: PDF.js positions each text run assuming the line box
        exactly equals the glyph height, so selection aligns with the canvas. */
@@ -177,7 +178,7 @@ export const styles: CSSResultGroup = [
     color: transparent;
   }
   :host(:dir(rtl)) lr-virtual-list::part(text-layer) {
-    transform: translateX(50%);
+    translate: 50% 0;
   }
   /* PDF.js's TextLayer sets only inline left/top percentages and CSS custom properties on each
      generated span; the rest -- invisible-but-selectable over the already-painted canvas glyphs,
@@ -191,8 +192,10 @@ export const styles: CSSResultGroup = [
     cursor: text;
     user-select: text;
     transform-origin: 0 0;
-    font-size: calc(var(--total-scale-factor, 1) * var(--font-height));
-    transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1));
+    /* PDF.js puts the browser's minimum font size in --min-font-size: runs are set that much larger
+       and scaled back down, so small text keeps its place too. */
+    font-size: calc(var(--total-scale-factor, 1) * var(--min-font-size, 1) * var(--font-height));
+    transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size, 1)));
   }
   /* On the text run itself, not its text-layer container: a highlight pseudo matches against the
      element the selected text originates in, so targeting the run relies on no highlight

@@ -39,6 +39,7 @@ mod file_store;
 mod history;
 mod host;
 mod http;
+mod http_client;
 mod locale;
 mod login;
 #[cfg(feature = "open-data")]
@@ -73,6 +74,7 @@ pub use host::{
     Access, ChatBody, Host, OpenHost, Outcome, RateGrant, RateLimitKind, RateVerdict, RequestInfo,
     TurnOptions, TurnReport,
 };
+pub use http_client::ca_certificates_missing;
 pub use login::{AddressSource, LoginEvent, PasswordLogin};
 pub use openai::{OpenAiCompatibleConnector, OpenAiPreset, is_loopback_url};
 pub use rate_limit::SlidingWindowLimiter;

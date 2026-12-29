@@ -2196,7 +2196,10 @@ code shows, it prints one note when the project uses the component. A note does 
 | `<lr-lightbox>` | `lr-hide` | lr-hide is now a non-cancelable notification carrying { reason } instead of cancelable { source }; move preventDefault() to lr-close-request. |
 | `<lr-lite-chart>` | `lr-zoom` | lr-zoom is now a non-cancelable notification after xRange changes; move preventDefault() to lr-zoom-request. |
 | `<lr-log-viewer>` | `lr-filter-change` | Read detail.query; detail.search is deprecated. |
+| `<lr-native-time-input>` | `lr-change-request` | A listener that writes value, even the same value, now cancels the change like preventDefault(), and the written value stays. To accept the change as it is, do not write value. |
+| `<lr-number-input>` | `lr-change-request` | A listener that writes value, even the same value, now cancels the change like preventDefault(), and the written value stays. To accept the change as it is, do not write value. |
 | `<lr-poll-status>` | `lr-poll-due` | An automatic poll carries { manual: false } instead of null, so a check for a null detail no longer matches. |
+| `<lr-recurrence-input>` | `lr-change-request` | A listener that writes value, even the same value, now cancels the change like preventDefault(), and the written value stays. To accept the change as it is, do not write value. The clear button now asks before input and lr-input instead of after them. |
 | `<lr-scheduler>` | `lr-range-change` | start and end are Date values, and end is exclusive. startDay and endDay are the same bounds as ISO days, so endDay is the day after the last visible one. |
 | `<lr-search-query-input>` | `lr-search` | Read detail.query; detail.value is deprecated and carries the same text. |
 | `<lr-sheet>` | `lr-close-request` | LyraSheetRequestCloseDetail carries { reason } instead of { source }: 'escape', 'backdrop', 'close-button' or 'drag' for a user's dismissal, 'api' or the caller's own string for hide(), close(reason) and open = false. A guard that must let the application close the sheet checks the reason first. |
@@ -2554,6 +2557,7 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | deprecated-member | `LyraElement.resumeInterruptedLoad` | Deprecated | Reported only. Deprecated and removed no earlier than 41.0.0; restart the load in connectedCallback() of the subclass. |
 | export | `localeNativeName (package root)` | `languageNativeName` | Import clause re-bound; other uses reported. The function is the same; localeNativeName from locale-names.js keeps its name. |
 | export | `localeNativeName (./components/media/flag/language-map.js)` | `languageNativeName` | Import clause re-bound; other uses reported. The function is the same; localeNativeName from locale-names.js keeps its name. |
+| locale-key | `<lr-json-schema-viewer> schemaViewerIssueInfo` | `schemaViewerOmittedKeywords` | Reported only. The note about keywords that are not shown has its own key, with {names} for the list; other notes still read schemaViewerIssueInfo. |
 | locale-key | `<lr-date-time-input> valueInvalid` | `dateTimeInputInvalid` | Reported only. The message for an invalid value has its own key; other components still read valueInvalid. |
 | locale-key | `<lr-phone-input> valueInvalid` | `phoneInputInvalid` | Reported only. The message for an invalid value has its own key; other components still read valueInvalid. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js` | Removed | Reported only. The loader is internal; call preloadCharts() from components/charts/chart/chart-preload.js, or import chart.js itself. Import the type ChartJsModule from components/charts/chart/box-plot.class.js. |

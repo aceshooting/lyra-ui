@@ -361,6 +361,7 @@ export function migrateFiles({
     );
     const blockedLocalMigrations = new Set();
     const constructedEvents = new Set();
+    const looseEvents = new Set();
     const scriptedDefaults = new Set();
     const eventSources = contract.renameProfiles.get(origin)?.reviewUpgrade && !unreadable.length
       ? { tags: new Set(), possible: new Set(), dynamic: false } : null;
@@ -373,6 +374,7 @@ export function migrateFiles({
       });
       for (const key of analysis.blockedLocalMigrations) blockedLocalMigrations.add(key);
       for (const name of analysis.constructedEvents ?? []) constructedEvents.add(name);
+      for (const name of analysis.looseEvents ?? []) looseEvents.add(name);
       for (const key of analysis.scriptedDefaults ?? []) scriptedDefaults.add(key);
       for (const tag of analysis.mentioned ?? []) project.mentioned.set(tag, (project.mentioned.get(tag) ?? 0) + 1);
       for (const [tag, inner] of analysis.nesting ?? []) project.nesting.set(tag, new Set([...(project.nesting.get(tag) ?? []), ...inner]));
@@ -390,6 +392,7 @@ export function migrateFiles({
         origin,
         blockedLocalMigrations,
         constructedEvents,
+        looseEvents,
         scriptedDefaults,
         project,
       });

@@ -4,6 +4,7 @@ import {
   MAX_PASSIVE_SVG_DEPTH,
   MAX_PASSIVE_SVG_ELEMENTS,
   assertPassiveSvgLimits,
+  exceedsSvgReferenceLimits,
   sanitizePassiveMarkupFragment,
 } from './passive-markup.js';
 import { LyraResourceLimitError } from './resource-loader.js';
@@ -505,6 +506,99 @@ describe('passive markup reference and profile ceilings', () => {
       accepted(`<svg><defs><linearGradient id="g"><stop/></linearGradient></defs>${'<g fill="var(--a)" stroke="var(--b)">'.repeat(240)}${
         '<path d="M0 0"/>'.repeat(2_000)}${'</g>'.repeat(240)}</svg>`, 'nested variables');
     });
+  });
+
+  it('counts what a reference draws, however it spells the id', () => {
+    const drawing = (body: string): Document => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${body}</svg>`, 'image/svg+xml');
+    const chain = (depth: number, step: (level: number) => string, last: string): Document =>
+      drawing(`<defs><rect id="s0" width="1" height="1"/>${Array.from({ length: depth }, (_, level) => step(level)).join('')}</defs>${last}`);
+    const twice = (reference: (level: number) => string) => (depth: number): Document =>
+      chain(depth, (level) => `<g id="s${level + 1}"><use ${reference(level)}/><use ${reference(level)}/></g>`, `<use ${reference(depth)}/>`);
+    const masked = (value: (level: number) => string) => (depth: number): Document => chain(depth, (level) =>
+      `<mask id="s${level + 1}"><rect mask="${value(level)}"/><rect mask="${value(level)}"/></mask>`, `<rect mask="${value(depth)}"/>`);
+    const forms: Record<string, (depth: number) => Document> = {
+      plain: twice((level) => `href="#s${level}"`),
+      escaped: twice((level) => `href="#%73${level}"`),
+      'escaped xlink': twice((level) => `xlink:href=" #%73${level} "`),
+      'line break': twice((level) => `href="#s&#10;${level}"`),
+      'mask plain': masked((level) => `url(#s${level})`),
+      'mask escaped': masked((level) => `url('#%73${level}')`),
+      'filter list': (depth) => chain(depth, (level) => `<filter id="s${level + 1}"><rect filter="url(#none) url(#%73${level})"/><rect filter="blur(1px) url(#%73${level})"/></filter>`,
+        `<rect filter="url(#%73${depth})"/>`),
+      'escaped pattern': (depth) => chain(depth, (level) => `<pattern id="s${level + 1}" href="#%73${level}"><use href="#%73${level}"/></pattern>`, `<rect clip-path="url(#%73${depth})"/>`),
+    };
+    for (const space of ['\u00a0', '\u2003', '\u3000', '\ufeff']) {
+      forms[`space ${JSON.stringify(space)} in an id`] = (depth) => chain(depth, (level) =>
+        `<mask id="s${space}${level + 1}"><rect mask="url(#s${space}${level})"/><rect mask="url(#s${space}${level})"/></mask>`, `<rect mask="url(#s${space}${depth})"/>`);
+    }
+    for (const property of ['mask', 'clip-path', 'filter']) forms[`style ${property}`] = (depth) => chain(depth, (level) =>
+      `<mask id="s${level + 1}">${`<rect style="${property}: url('#s${level}')"/>`.repeat(2)}</mask>`, `<rect style="${property}: url(#s${depth})"/>`);
+    forms['other prefix'] = twice((level) => `xmlns:x="http://www.w3.org/1999/xlink" x:href="#s${level}"`);
+    for (const [name, form] of Object.entries(forms)) {
+      expect([form(4), form(20)].map(exceedsSvgReferenceLimits), name).to.deep.equal([false, true]);
+    }
+    // Nobody can count what another spelling refers to.
+    for (const shape of [
+      `mask="url(#s0"`, `mask="url('#s0&quot;)"`, `mask="url('#\\73 0')"`, `mask="\\75 rl(#s0)"`, `mask="var(--m)"`, `style="--m: url(#s0)" mask="var(--m)"`, `style="mask: var(--m)"`,
+      ...['mask', 'clip-path', 'filter', 'cursor'].flatMap(property => ['about:srcdoc#s0', ' #s0', 'blob:https://example.test/1#s0', 'other.svg#s0']
+        .map(address => `style="${property}: url('${address}')${property === 'cursor' ? ', auto' : ''}"`)),
+      `clip-path="path('M0 0', url(#s0))"`, `clip-path="path('url(#s0)')"`, `mask="url(#s0;"`, `mask="var(--m);"`, `filter="env(x, url(#s0))"`, `clip-path="attr(x)"`, `mask="/**/url(#s0)"`, `mask="--f(#s0)"`, `mask="image(url(#s0))"`, `mask="url(other.svg#s0)"`, `href="#%ff"`,
+    ]) expect(exceedsSvgReferenceLimits(drawing(`<rect id="s0"/><rect ${shape}/>`)), shape).to.equal(true);
+    for (const attribute of ['mask', 'clip-path', 'filter', 'fill', 'marker-mid', 'href', 'xlink:href', 'class', 'style', 'd', '']) {
+      for (const animation of [`<set attributeName="${attribute}" to="url(#s0)"/>`, `<animate attributeName="${attribute}" values="url(#s0)"/>`]) {
+        expect(exceedsSvgReferenceLimits(drawing(`<rect id="s0">${animation}</rect>`)), animation).to.equal(true);
+      }
+    }
+    // An escaped paint costs as much as the most expensive one.
+    const costly = `<pattern id="p">${'<rect/>'.repeat(2_000)}</pattern><marker id="m">${'<rect/>'.repeat(2_000)}</marker>`;
+    for (const paint of ['fill="\\75 rl(#p)"', 'stroke="var(--p)"', 'marker-mid="\\75 rl(#m)"', 'fill="url(#none) url(#p)"', 'style="fill: url(\' #p\')"', 'style="stroke: url(about:srcdoc#p)"', 'style="marker-mid: url(m.svg#m)"', 'marker="url(#none) none"']) {
+      expect(exceedsSvgReferenceLimits(drawing(costly + `<path d="M0 0L1 1" ${paint}/>`.repeat(60))), paint).to.equal(true);
+    }
+    expect(exceedsSvgReferenceLimits(drawing('<g id="a"><use href="#%61"/></g>')), 'cycle').to.equal(true);
+    expect(exceedsSvgReferenceLimits(drawing('<g id="%61"><use href="#%2561"/></g>')), 'cycle through an escaped id').to.equal(true);
+    expect(exceedsSvgReferenceLimits(drawing('<g id="a"><a href="#%61"><rect/></a><a href="#%ff"/></g>')), 'a link draws nothing').to.equal(false);
+  });
+
+  it('accepts what drawing programs write', () => {
+    const drawing = (body: string): Document => new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+      <defs><linearGradient id="g"><stop offset="0" style="stop-color:#fff;stop-opacity:1"/></linearGradient><linearGradient id="h" xlink:href="#g"/><pattern id="p"><path d="M0 0"/></pattern>
+      <marker id="m"><path d="M0 0"/></marker><mask id="k"><rect fill="#fff"/></mask><clipPath id="c"><rect/></clipPath><filter id="f"><feGaussianBlur stdDeviation="2"/></filter></defs>${body}</svg>`, 'image/svg+xml');
+    for (const shape of [
+      '<rect fill="url(#g)" stroke="url( &quot;#h&quot; )"/>', '<rect fill="url(#g) #000"/>', '<rect fill="url(\'#p\') none"/>', '<rect fill="#CD853F icc-color(acmecmyk, 0.11, 0.48, 0.83, 0.00)"/>',
+      '<rect style="fill:url(#g);fill-opacity:1;stroke:none;filter:url(#f)" clip-path="url(#c)"/>', '<rect style="mask:url(#k);marker-end:none;clip-path:none;cursor:pointer"/>',
+      '<path style="fill:none;stroke:#000;marker-end:url(#m)" d="M0 0L9 9"/>', '<path style="marker: url(m.svg#x); fill: url(p.svg#x)" d="M0 0"/>', '<g mask="url(#k)" filter="url(#f)" clip-path="none"><rect fill="inherit"/></g>',
+      '<rect filter="blur(2px) drop-shadow(0 0 2px rgb(0 0 0 / 50%))" clip-path="polygon(0 0, 100% 0, calc(50% + 1px) 100%)"/>', '<rect fill="var(--ink, #333)" style="stroke: var(--line)"/>',
+      '<rect style="mask: linear-gradient(#000, transparent)"/>', '<image color-profile="Adobe RGB (1998)"/>',
+      ...["path('M 0 0 L 10 10 Z')", 'path( evenodd , "M0,0c1-2 3e1 4 5.5+6z" )', 'rect(0 10px 10px 0 round 4px)', 'xywh(0 5px 100% 75% round .5% 0)', 'inset(min(10px, 5%))', 'circle(max(10px, 20%))']
+        .flatMap(shape => [`<rect clip-path='${shape.replace(/'/g, '&apos;')}'/>`, `<rect style='clip-path: ${shape.replace(/'/g, '&apos;')}'/>`]),
+      '<rect filter="blur(clamp(1px, 2px, 4px))"/>', '<rect mask="url(#k);" clip-path="url(#c) ; " fill="url(#g);"/>', '<rect mask="" filter="none" cursor="move"/>', '<circle r="1"><animate attributeName="r" values="1;9;1" dur="2s"/><set attributeName="opacity" to="0"/></circle>',
+      '<g><animateTransform attributeName="transform" type="rotate" from="0" to="360"/><animateMotion path="M0 0L9 9"/></g>', '<linearGradient id="i"><stop><animate attributeName="stop-color" values="red;blue"/></stop></linearGradient>',
+    ]) expect(exceedsSvgReferenceLimits(drawing(shape.repeat(200))), shape).to.equal(false);
+  });
+
+  it('keeps clip shapes, and shapes with a stray semicolon as browsers read them', () => {
+    for (const shape of ["path('M 0 0 L 10 10 Z')", 'path(evenodd, "M0 0h9z")', 'rect(0 10px 10px 0 round 4px)', 'xywh(0 5px 100% 75% round .5% 0)', 'inset(min(10px, 5%))']) {
+      const source = document.createElement('div');
+      source.innerHTML = '<svg><rect/></svg>';
+      source.querySelector('rect')!.setAttribute('clip-path', shape);
+      expect(sanitizePassiveMarkupFragment(DOMPurify, source.innerHTML, document, 'passive-svg').querySelector('rect')!.getAttribute('clip-path')).to.equal(shape);
+    }
+    const drawing = document.createElement('div');
+    document.body.append(drawing);
+    try {
+      for (const property of ['mask', 'clip-path', 'filter', 'fill', 'stroke', 'marker-mid']) {
+        for (const end of ['', ';', ' ; ']) {
+          drawing.innerHTML = `<svg><rect ${property}="url(#k)${end}"/></svg>`;
+          const style = getComputedStyle(drawing.querySelector('rect')!);
+          const read = `${style.getPropertyValue(property)} ${property === 'mask' ? style.getPropertyValue('mask-image') : ''}`.includes('#k');
+          expect(read, `${property} ${JSON.stringify(end)}`).to.equal(end === '');
+        }
+      }
+    } finally {
+      drawing.remove();
+    }
+    const costly = `<pattern id="p">${'<rect/>'.repeat(2_000)}</pattern>`;
+    expect(exceedsSvgReferenceLimits(new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${costly}<g fill="url(#p)">${'<rect fill="none;"/>'.repeat(60)}</g></svg>`, 'image/svg+xml')), 'the inherited paint stays').to.equal(true);
   });
 
   it('keeps no percent-encoded reference, which the limits would not follow', () => {

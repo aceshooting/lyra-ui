@@ -127,9 +127,10 @@ function validateRemovedIn(findings, label, entry) {
 }
 
 export function validateModuleReviewEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['kind', 'module', 'name', 'reexportedBy', ...(projected ? ['replacement', 'since', 'removalNotBefore', 'removedIn'] : [])]);
+  const unknown = unknownKeys(entry, ['kind', 'module', 'name', 'reexportedBy', 'alias', ...(projected ? ['replacement', 'since', 'removalNotBefore', 'removedIn'] : [])]);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
   if (!MODULE_REVIEW_KINDS.includes(entry.kind)) findings.push(`${label}: unsupported module review kind ${entry.kind}`);
+  if (Object.hasOwn(entry, 'alias') && (entry.alias !== true || entry.kind !== 'type')) findings.push(`${label}: alias may only be true, on a type`);
   const pathKind = entry.kind === 'entry-point' || entry.kind === 'stylesheet';
   if (pathKind) {
     if (Object.hasOwn(entry, 'module')) findings.push(`${label}: path reviews use name, not module`);
@@ -359,15 +360,17 @@ export function validateDetailFieldEntry(findings, label, entry, projected) {
 /**
  * A retired event either follows a published deprecation (its policy record is checked against the
  * released retirement history) or is `direct`: removed in the profile's target major without a
- * published deprecation, which only a major release may do. Both are reported, never rewritten.
+ * published deprecation, which only a major release may do. Both are reported. Only `sameDetail`, a pure change of name
+ * between two events that no other component dispatches, is rewritten, for a listener on a proven owner.
  * `reportGained` also reports unowned listeners of `replacement`, for a component that joins a name
  * other components already dispatch.
  */
 export function validateRetiredEventEntry(findings, label, entry, projected) {
-  const unknown = unknownKeys(entry, ['tag', 'event', 'replacement', 'summary', 'direct', 'reportGained', ...(projected ? ['since'] : [])]);
+  const unknown = unknownKeys(entry, ['tag', 'event', 'replacement', 'summary', 'direct', 'reportGained', 'sameDetail', ...(projected ? ['since'] : [])]);
   if (unknown.length) findings.push(`${label}: unknown key(s) ${unknown.join(', ')}`);
   if (Object.hasOwn(entry, 'direct') && entry.direct !== true) findings.push(`${label}: direct must be true when present`);
   if (Object.hasOwn(entry, 'reportGained') && entry.reportGained !== true) findings.push(`${label}: reportGained must be true when present`);
+  if (Object.hasOwn(entry, 'sameDetail') && entry.sameDetail !== true) findings.push(`${label}: sameDetail must be true when present`);
   validateName(findings, label, 'event', 'event', entry.event);
   validateName(findings, label, 'event', 'replacement', entry.replacement);
   if (entry.event === entry.replacement) findings.push(`${label}: replacement must differ from the retired event`);

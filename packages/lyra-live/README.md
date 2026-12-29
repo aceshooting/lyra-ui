@@ -376,6 +376,13 @@ LYRA_LIVE_ANTHROPIC_API_KEY=... LYRA_LIVE_HISTORY=memory LYRA_LIVE_SHARED_HISTOR
   target/release/lyra-live-server            # http://127.0.0.1:8787/api/live
 ```
 
+HTTPS requests to providers trust the certificate authorities of the operating system. A minimal container
+image needs its CA certificate package (`ca-certificates` on Debian and Alpine). Without it the server starts and
+logs `ca_certificates_missing`; models over plain `http` work, and every HTTPS request fails with the provider
+error `network`. Install the package and restart the server. A program that embeds the
+library logs nothing about this itself: after it has created its connectors, `ca_certificates_missing()` tells
+whether the certificates are missing. The build needs a C compiler.
+
 | Variable | Effect |
 | --- | --- |
 | `LYRA_LIVE_<PROVIDER>_API_KEY` | Hosted providers: `ANTHROPIC`, `OPENAI`, `MISTRAL`, `OVH`, `GEMINI_OPENAI`; `_MODELS` (comma list) pins the models, otherwise the provider lists them |

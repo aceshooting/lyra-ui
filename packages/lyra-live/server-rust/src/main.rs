@@ -368,6 +368,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         "{}",
         serde_json::json!({ "event": "listening", "address": listener.local_addr()?.to_string(), "basePath": base_path })
     );
+    if lyra_live_server::ca_certificates_missing() {
+        eprintln!(
+            "{}",
+            serde_json::json!({
+                "event": "ca_certificates_missing",
+                "message": "This system has no CA certificates, so every HTTPS request to a provider fails. \
+                    Install them (the ca-certificates package on Debian and Alpine) and restart the server.",
+            })
+        );
+    }
     lyra_live_server::serve(router, listener).await?;
     Ok(())
 }

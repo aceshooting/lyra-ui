@@ -30,9 +30,9 @@ describe('lr-csv-viewer input precedence and replay', () => {
     const el = stage.querySelector<LyraCsvViewer>('lr-csv-viewer')!;
     await waitUntil(() => el.shadowRoot!.querySelector('[part="rows"]') !== null);
     const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect();
-    const list = el.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!.getBoundingClientRect();
-    expect(list.height).to.be.greaterThan(400);
-    expect(list.bottom).to.be.closeTo(base.bottom, 2);
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!.getBoundingClientRect();
+    expect(sheet.height).to.be.greaterThan(400);
+    expect(sheet.bottom).to.be.closeTo(base.bottom, 2);
   });
 
   it('replays a pending search against the rendered sheet so a header match reveals its column', async () => {

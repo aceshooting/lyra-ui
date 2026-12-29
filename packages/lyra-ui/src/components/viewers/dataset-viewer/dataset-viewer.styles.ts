@@ -95,7 +95,6 @@ export const styles: CSSResultGroup = [
     padding: css`var(--lr-space-xs) var(--lr-space-s)`,
   })}
   lr-virtual-list {
-    --lr-virtual-list-height: var(--lr-size-20rem);
     min-inline-size: max-content;
   }
 `,

@@ -1,7 +1,9 @@
 import type { HtmlSanitizer } from './optional-peer-capabilities.js';
 import { isSvgElement } from './dom-guards.js';
 import { CSS_IMAGE_FUNCTION } from './safe-css.js';
-import { SVG_URL_PRESENTATION_ATTRIBUTES } from './safe-svg.js';
+import { isSvgHref } from './markup-links.js';
+import { decodedFragmentId, fragmentKeys, SVG_URL_PRESENTATION_ATTRIBUTES } from './safe-svg.js';
+import { trimUrl } from './safe-url.js';
 import { LyraResourceLimitError } from './resource-loader.js';
 
 /** Embedded-markup contexts with different namespace and transclusion constraints. */
@@ -96,6 +98,18 @@ const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const LOCAL_FRAGMENT = /^#[A-Za-z_][\w:.-]*$/;
 // CSS whitespace only: `\s` would also accept characters (U+00A0, U+FEFF, ...) that invalidate the value.
 const LOCAL_FRAGMENT_URL = /^[ \t\n\r\f]*url\([ \t\n\r\f]*(['"]?)#([A-Za-z_][\w:.-]*)\1[ \t\n\r\f]*\)[ \t\n\r\f]*$/i;
+/** One piece of a plainly written value: a local reference, a word, a separator, or the start of a
+ *  function that never yields a reference. `var()` is told apart below. */
+const PLAIN_VALUE_TOKEN = new RegExp(String.raw`url\([ \t\n\r\f]*(?:"#([^"\\]*)"|'#([^'\\]*)'|#([^ \t\n\r\f"'()\\]*))[ \t\n\r\f]*\)`
+  + String.raw`|path\([ \t\n\r\f]*(?:(?:nonzero|evenodd)[ \t\n\r\f]*,[ \t\n\r\f]*)?(["'])[a-z\d.,+ \t\n\r\f-]*\4[ \t\n\r\f]*\)`
+  + String.raw`|[\w#%.+-]+(?![\w#%.+(-])|[,)* \t\n\r\f]|\/(?!\*)`
+  + '|(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color(?:-mix)?|light-dark|icc-color|device-cmyk|calc|min|max|clamp|var'
+  + '|blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia'
+  + String.raw`|polygon|circle|ellipse|inset|rect|xywh|(?:repeating-)?(?:linear|radial|conic)-gradient)\(`, 'giy');
+/** What an SVG animation may change: nothing here can name a reference, or add places for a marker. */
+const PLAIN_ANIMATIONS = new Set(('x y x1 y1 x2 y2 cx cy r rx ry fx fy dx dy width height offset startOffset rotate viewBox '
+  + 'transform gradientTransform patternTransform opacity fill-opacity stroke-opacity stop-opacity flood-opacity '
+  + 'stroke-width stroke-dasharray stroke-dashoffset stop-color flood-color color visibility display').split(' '));
 const INLINE_RASTER_DATA = /^data:image\/(?:gif|jpeg|png|webp);base64,[a-z\d+/= \t\n\r\f]+$/i;
 
 /** Lowercases as HTML, SVG and CSS compare names and keywords: ASCII letters only, so a lookalike
@@ -107,11 +121,6 @@ function asciiLower(value: string): string {
 /** Strips what the CSS parser strips around a value, and nothing else. */
 function trimCss(value: string): string {
   return value.replace(/^[ \t\n\r\f]+/, '').replace(/[ \t\n\r\f]+$/, '');
-}
-
-/** Strips what the URL parser strips around a reference: C0 controls and space. */
-function trimUrl(value: string): string {
-  return value.replace(/^[\x00-\x20]+/, '').replace(/[\x00-\x20]+$/, '');
 }
 
 /** Elements that rendering may clone through `<use>` and paint references before the SVG is refused. */
@@ -178,20 +187,55 @@ const NAMED_COLORS = new Set(('aliceblue antiquewhite aqua aquamarine azure beig
   + 'saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow '
   + 'springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '));
 
-/** What an own presentation value does to the inherited reference. Only values that provably stop
- *  inheriting end it; CSS-wide keywords, blanks and invalid values keep it, and anything the model
- *  cannot resolve (variables, context paint, functions) also counts as the worst case. */
-function presentationValue(property: InheritedReference, raw: string): { readonly id: string } | 'end' | 'keep' | 'unknown' {
-  const id = localUrl(raw);
-  if (id) return { id };
+/**
+ * The ids that a value of `property` refers to, `null` unless it is written plainly: keywords, numbers,
+ * colours and `url(#id)`. An escape, a comment, an outside address or any other function could stand for
+ * a reference nobody counts. Only a paint may use `var()`, which pages do for colours.
+ */
+export function svgReferenceIds(property: string, value: string): readonly string[] | null {
+  // An ICC profile by name: no engine draws anything of it.
+  if (property === 'color-profile') return [];
+  const ids: string[] = [];
+  let end = 0;
+  for (const [token, double, single, bare] of value.matchAll(PLAIN_VALUE_TOKEN)) {
+    end += token.length;
+    if (/^var\($/i.test(token) && property !== 'fill' && property !== 'stroke') return null;
+    const id = localId(`#${double ?? single ?? bare ?? ''}`);
+    if (id === null) return null;
+    if (id) ids.push(id);
+  }
+  if (end === value.length) return ids;
+  // Browsers ignore the whole value when a semicolon follows it.
+  return /^;[ \t\n\r\f]*$/.test(value.slice(end)) ? [] : null;
+}
+
+/** What the style attribute of an element says about `property`. */
+export function inlineSvgValue(element: Element, property: string): string {
+  if (!element.hasAttribute('style')) return '';
+  const { style } = element as SVGElement;
+  return style.getPropertyValue(property) || (property === 'mask' ? style.getPropertyValue('mask-image') : '');
+}
+
+/** Whether an SVG animation could give an element a reference after it was checked. */
+export function animatesSvgReference(element: Element): boolean {
+  const name = element.getAttribute('attributeName');
+  return name !== null && !PLAIN_ANIMATIONS.has(name.trim());
+}
+
+/** What an own presentation value does to the inherited reference: its ids replace it. Only values that
+ *  provably stop inheriting end it; CSS-wide keywords, blanks and invalid values keep it, and anything the
+ *  model cannot resolve (variables, context paint, other spellings) also counts as the worst case. */
+function presentationValue(property: InheritedReference, raw: string): readonly string[] | 'keep' | 'unknown' {
+  const ids = svgReferenceIds(property, raw);
   const value = asciiLower(trimCss(raw));
-  if (value === 'none' || value === 'initial') return 'end';
-  // Only a substitution, a page-defined function or context paint can produce a reference. Colour
-  // functions cannot, and since an invalid one is ignored they end nothing either.
-  if (/(?:var|env|attr|if|url|inherit|--[^\s()]*)\(|context-(?:fill|stroke)/.test(value)) return 'unknown';
-  if (property !== 'fill' && property !== 'stroke') return 'keep';
-  if (value === 'transparent' || value === 'currentcolor' || NAMED_COLORS.has(value) || /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(value)) return 'end';
-  return 'keep';
+  // Without a function or an escape an unreadable value is only invalid.
+  if ((ids === null && /[(\\]/.test(value)) || /var\(|context-(?:fill|stroke)/.test(value)) return 'unknown';
+  const stops = (text: string): boolean => text === 'none' || ((property === 'fill' || property === 'stroke')
+    && (text === 'transparent' || text === 'currentcolor' || NAMED_COLORS.has(text) || /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(text)));
+  if (!ids?.length) return value === 'initial' || stops(value) ? [] : 'keep';
+  // A paint may name the colour to use when its reference reaches nothing.
+  const fallback = trimCss(value.replace(/^url\([^)]*\)/, ''));
+  return ids.length === 1 && (fallback === '' || (!property.startsWith('marker') && stops(fallback))) ? ids : 'unknown';
 }
 
 const NUMBER_TOKEN = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
@@ -232,24 +276,24 @@ interface PassedReference {
   readonly property: InheritedReference;
 }
 
-function localUrl(value: string | null): string | undefined {
-  const match = value === null ? null : LOCAL_FRAGMENT_URL.exec(value);
-  return match ? match[2]! : undefined;
+/** The id an address reaches in its own document: `undefined` for any other address, `null` when
+ *  engines resolve it differently. */
+function localId(address: string | null): string | null | undefined {
+  const trimmed = trimUrl(address ?? '');
+  return trimmed.startsWith('#') ? decodedFragmentId(trimmed.slice(1)) : undefined;
 }
 
 /** The inherited references in effect on `node`. */
 function inheritedContext(node: Element, parent: InheritedContext | undefined): InheritedContext | undefined {
   let context = parent;
   for (const property of INHERITED_REFERENCES) {
-    const raw = node.getAttribute(property);
+    const raw = inlineSvgValue(node, property) || node.getAttribute(property);
     if (raw === null) continue;
     const meaning = presentationValue(property, raw);
     if (meaning === 'keep') continue;
     const inherited = context?.get(property) ?? [];
     const worst = property === 'fill' || property === 'stroke' ? ANY_PAINT_SERVER : ANY_MARKER;
-    const ids = meaning === 'end' ? []
-      : meaning === 'unknown' ? (inherited.includes(worst) ? inherited : [...inherited, worst])
-      : [meaning.id];
+    const ids = meaning !== 'unknown' ? meaning : inherited.includes(worst) ? inherited : [...inherited, worst];
     const next = new Map(context ?? []);
     next.set(property, ids);
     context = next;
@@ -258,21 +302,25 @@ function inheritedContext(node: Element, parent: InheritedContext | undefined): 
 }
 
 /** The references an SVG element renders through, with inherited paint and markers in effect on it.
- *  Repeats are kept. */
-function svgReferences(node: Element, context: InheritedContext | undefined): SvgReference[] {
+ *  Repeats are kept; `null` when it is unknown which id one of them reaches. */
+function svgReferences(node: Element, context: InheritedContext | undefined): SvgReference[] | null {
   const references: SvgReference[] = [];
   const localName = asciiLower(node.localName);
   const use = localName === 'use';
+  if (animatesSvgReference(node)) return null;
   // Both forms count: which one an engine follows can change once an embedder rebases or drops one.
-  const hrefs = new Set([node.getAttribute('href'), node.getAttribute('xlink:href')].map(value => trimUrl(value ?? '')));
-  for (const href of hrefs) {
-    if (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href)) references.push({ id: href.slice(1), clone: use, times: 1 });
+  // A link renders nothing of its target.
+  if (localName !== 'a') {
+    const ids = new Set([...node.attributes].filter(isSvgHref).map(({ value }) => localId(value)));
+    if (ids.has(null)) return null;
+    for (const id of ids) if (id) references.push({ id, clone: use, times: 1 });
   }
   // Clips, masks and filters apply once to the element that names them; they do not inherit.
   for (const name of SVG_URL_PRESENTATION_ATTRIBUTES) {
     if ((INHERITED_REFERENCES as readonly string[]).includes(name)) continue;
-    const id = localUrl(node.getAttribute(name));
-    if (id) references.push({ id, clone: false, times: 1 });
+    const ids = svgReferenceIds(name, inlineSvgValue(node, name) || (node.getAttribute(name) ?? ''));
+    if (ids === null) return null;
+    for (const id of ids) references.push({ id, clone: false, times: 1 });
   }
   const painted = PAINTED_ELEMENTS.has(localName);
   const vertices = MARKED_ELEMENTS.has(localName) ? markerVertices(node) : 0;
@@ -303,12 +351,11 @@ function useClones(root: ParentNode): number {
     const { node, inDefs, context: parentContext } = walkStack.pop()!;
     const svg = isSvgElement(node);
     const localName = asciiLower(node.localName);
-    const id = node.getAttribute('id');
     // An HTML element sharing the id renders nothing in SVG.
-    if (id && svg) {
-      const candidates = byId.get(id);
+    for (const key of fragmentKeys(svg ? node.getAttribute('id') : null)) {
+      const candidates = byId.get(key);
       if (candidates) candidates.push(node);
-      else byId.set(id, [node]);
+      else byId.set(key, [node]);
     }
     if (svg && PAINT_SERVER_ELEMENTS.has(localName)) byId.get(ANY_PAINT_SERVER)!.push(node);
     if (svg && localName === 'marker') byId.get(ANY_MARKER)!.push(node);
@@ -317,6 +364,7 @@ function useClones(root: ParentNode): number {
     const context = svg ? inheritedContext(node, parentContext) : parentContext;
     if (svg) {
       const outgoing = svgReferences(node, context);
+      if (!outgoing) return Infinity;
       const forwarded = localName === 'use'
         ? [...(context ?? [])].flatMap(([property, ids]) => ids.map(target => ({ id: target, property })))
         : [];
@@ -657,7 +705,8 @@ export function sanitizePassiveMarkupFragment(
         continue;
       }
 
-      if (SVG_URL_PRESENTATION_ATTRIBUTES.has(name) && (/url\s*\(|\\|\/\*/i.test(value) || CSS_IMAGE_FUNCTION.test(value))) {
+      if (SVG_URL_PRESENTATION_ATTRIBUTES.has(name) && (/url\s*\(|\\|\/\*/i.test(value) || CSS_IMAGE_FUNCTION.test(value)
+        || (!(INHERITED_REFERENCES as readonly string[]).includes(name) && svgReferenceIds(name, value) === null))) {
         // Escaped/multiple/external CSS URL grammars, comments, and image functions such as
         // image-set() are deliberately outside the passive SVG profile. A single unescaped
         // local-fragment URL is the only retained form and can later be deterministically rebased

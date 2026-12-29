@@ -213,6 +213,8 @@ progress` style, and gates `lr-load-more` while a consumer's fetch is in flight.
   the band out, and to land `scrollToIndex()`/`active-item-id` targets just below the bar and the
   band. It is re-read on scroller resize, ancestor `style`/`class` changes, and when `scrollElement`
   or `renderStickyGroup` changes. A list scrolling its own viewport ignores it.
+  With or without `renderStickyGroup`, jumps also stay clear of the `scroll-padding-block-start` (in
+  `px`) of a scroller element, for a scroller with a sticky header of its own.
 
   ```html
   <div class="app-scroller" style="overflow: auto; block-size: 100dvh">

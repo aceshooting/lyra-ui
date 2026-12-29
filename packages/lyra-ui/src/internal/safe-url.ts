@@ -20,6 +20,12 @@ const SAFE_LINK_SCHEMES = new Set(['http:', 'https:', 'blob:', 'mailto:']);
 const PARSE_BASE = 'https://lyra.invalid/';
 const ALTERNATE_PARSE_BASE = 'http://lyra.invalid/';
 
+/** Strips what the URL parser strips around an address: C0 controls and space. `trim()` also takes
+ *  characters that are part of the address, so it must not decide on one that stays as written. */
+export function trimUrl(value: string): string {
+  return value.replace(/^[\x00-\x20]+/, '').replace(/[\x00-\x20]+$/, '');
+}
+
 function safeUrlOrNull(
   url: unknown,
   allowedSchemes: ReadonlySet<string>,

@@ -34,6 +34,12 @@ describe('isUnsafeSvgCloneAttribute', () => {
   it('exposes the shared fragment and presentation guards', () => {
     expect(isLocalSvgFragment(' #local ')).to.be.true;
     expect(isLocalSvgFragment('https://tracker.test/#x')).to.be.false;
+    // Part of the address: with one of these in front, it names another file.
+    for (const space of ['\u00a0', '\ufeff', '\u2003']) {
+      expect(isLocalSvgFragment(`${space}#local`), 'reference').to.be.false;
+      expect(isUnsafeSvgPresentationValue('fill', `url(${space}#local)`), 'paint').to.be.true;
+    }
+    expect(isUnsafeSvgPresentationValue('fill', 'url( "#local"\n)')).to.be.false;
     expect(isUnsafeSvgPresentationValue('FILL', 'url(https://tracker.test/p.svg#x)')).to.be.true;
     expect(isUnsafeSvgPresentationValue('fill', 'url(#local)')).to.be.false;
     expect(isUnsafeSvgPresentationValue('d', 'url(https://tracker.test/p.svg#x)')).to.be.false;

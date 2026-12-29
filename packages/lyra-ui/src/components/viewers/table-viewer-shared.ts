@@ -1,5 +1,4 @@
 import { literalSetConverter } from '../../internal/converters.js';
-import { isShadowRoot } from '../../internal/dom-guards.js';
 import { revealInOwnScroller } from '../../internal/reveal-row.js';
 import { bdi } from '../../internal/bidi.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
@@ -97,7 +96,7 @@ export class TableViewerScrollController {
 
   constructor(
     private readonly host: HTMLElement,
-    private readonly resolveScroller?: (target: HTMLElement) => HTMLElement | null,
+    private readonly ownsScroll?: () => boolean,
   ) {
     this.frames = new OwnerAnimationFrameWaiter(host);
   }
@@ -117,9 +116,10 @@ export class TableViewerScrollController {
     this.reveal(row?.querySelector(`[aria-colindex="${col + 1}"]`) as HTMLElement | undefined);
   }
 
+  /** A table that scrolls itself has shown its column and row already; otherwise the page moves. */
   reveal(target: HTMLElement | undefined): void {
-    if (!target) return;
-    revealInOwnScroller(target, 'nearest', motionScrollBehavior(this.host), this.resolveScroller?.(target));
+    if (!target || this.ownsScroll?.()) return;
+    revealInOwnScroller(target, 'nearest', motionScrollBehavior(this.host));
   }
 }
 
@@ -191,6 +191,8 @@ export class TableViewerController<M extends { row: number; col: number }> {
   private readonly windows = new Map<unknown, { start: number; end: number; count: number; width: number; limit: number; offset: number; columns: number[]; style: StyleInfo }>();
   private readonly renderers = new Map<unknown, { inputs: readonly unknown[]; render: (row: unknown, index: number) => TemplateResult }>();
   private resize?: ResizeObserver;
+  /** The header row whose height the scrollport keeps free. */
+  private header: HTMLElement | null = null;
   private pageView?: Window;
   private pageScrollFrame?: number;
   private geometryWidth?: number;
@@ -266,18 +268,19 @@ export class TableViewerController<M extends { row: number; col: number }> {
   constructor(private readonly host: TableViewerHost, private readonly hooks: TableViewerHooks<M>) {
     this.search = new ViewerSearchState<M[]>(() => [], (detail) => hooks.emitSearch(detail), () => hooks.repaint());
     this.announcements = new ViewerAnnouncementController(host);
-    this.scroll = new TableViewerScrollController(host, (target) => {
-      if (hooks.pageScroll?.()) return null;
-      const root = target.getRootNode();
-      if (root === host.shadowRoot) return target.closest<HTMLElement>('[part="sheet"], [part="body"]');
-      return isShadowRoot(root) ? root.querySelector<HTMLElement>('[part="base"]') : null;
+    this.scroll = new TableViewerScrollController(host, () => {
+      const scroller = this.scroller();
+      return !!scroller && (scroller.scrollWidth > scroller.clientWidth || scroller.scrollHeight > scroller.clientHeight);
     });
     // A same-task DOM move keeps the loaded table; a genuine disconnect cancels pending work.
     this.detached = new DeferredTeardown(() => { hooks.teardown(); this.scroll.cancel(); });
   }
 
-  scrollWindow(mode: TableViewerScrollMode): Window | undefined {
-    return mode === 'page' ? (this.pageView ?? this.host.ownerDocument.defaultView ?? undefined) : undefined;
+  /** The element that scrolls the header and the rows on both axes; null while the page does. */
+  private scroller(): HTMLElement | null {
+    const root = this.host.shadowRoot;
+    if (this.hooks.pageScroll?.() || !root) return null;
+    return root.querySelector<HTMLElement>('[part="sheet"]') ?? root.querySelector<HTMLElement>('[part="body"]');
   }
 
   invalidateGeometry(): void {
@@ -324,7 +327,9 @@ export class TableViewerController<M extends { row: number; col: number }> {
     }
     const Resize = this.host.ownerDocument.defaultView?.ResizeObserver;
     if (Resize && !this.resize) {
-      this.resize = new Resize(() => {
+      this.resize = new Resize((entries) => {
+        if (entries.some(({ target }) => target === this.header)) this.clearHeader();
+        if (entries.every(({ target }) => target !== this.host)) return;
         const rendered = this.geometryKey();
         this.invalidateGeometry();
         // Without a geometry no render depends on the size.
@@ -346,6 +351,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     this.announcements.disconnect();
     this.resize?.disconnect();
     this.resize = undefined;
+    this.header = null;
     this.detachPageListeners();
   }
 
@@ -417,6 +423,9 @@ export class TableViewerController<M extends { row: number; col: number }> {
       this.hooks.schedule(() => { void this.hooks.load(!sourceChanged); });
     }
     if (this.newWindow) this.hooks.schedule(() => this.placeNewWindow(), 'columns');
+    const list = this.host.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+    if (list) list.scrollElement = this.pageView ?? this.scroller() ?? undefined;
+    this.watchHeader();
     if (this.pendingResetEvent) {
       this.pendingResetEvent = false;
       this.search.emit();
@@ -573,10 +582,27 @@ export class TableViewerController<M extends { row: number; col: number }> {
   private placeNewWindow(): void {
     const key = this.newWindow?.key;
     this.newWindow = undefined;
-    if (this.hooks.pageScroll?.()) return;
-    const root = this.host.shadowRoot;
-    const scroller = root?.querySelector<HTMLElement>('[part="sheet"]') ?? root?.querySelector<HTMLElement>('[part="body"]');
-    if (scroller) this.scrollColumns(key, scroller);
+    const scroller = this.scroller();
+    if (!scroller) return;
+    this.scrollColumns(key, scroller);
+  }
+
+  /** The first observation of a new header reports its height, so no update has to measure it. */
+  private watchHeader(): void {
+    if (!this.resize) return;
+    const header = this.scroller()?.querySelector<HTMLElement>('[part="header-row"]') ?? null;
+    if (header === this.header) return;
+    if (this.header) this.resize.unobserve(this.header);
+    this.header = header;
+    if (header) this.resize.observe(header);
+    else this.clearHeader();
+  }
+
+  /** The list keeps this distance free, so a row never stops under the sticky header. */
+  private clearHeader(scroller = this.scroller()): void {
+    if (!scroller) return;
+    const header = scroller.querySelector<HTMLElement>('[part="header-row"]');
+    scroller.style.scrollPaddingBlockStart = `${header?.offsetHeight ?? 0}px`;
   }
 
   scrollColumns(key: unknown, target: HTMLElement): void {
@@ -595,13 +621,20 @@ export class TableViewerController<M extends { row: number; col: number }> {
   async showColumn(key: unknown, col: number, scroller: HTMLElement | null): Promise<void> {
     const window = this.windows.get(key);
     if (!window || !scroller) return;
-    if (col < window.start || col >= window.end) {
+    const start = col * window.width;
+    if (this.hooks.pageScroll?.()) {
+      if (col >= window.start && col < window.end) return;
+      this.forcedPageOffset = start;
+      this.setColumnOffset(key, start);
+    } else {
+      this.clearHeader(scroller);
+      const left = Math.abs(scroller.scrollLeft);
+      const next = Math.min(start, Math.max(left, start + window.width - scroller.clientWidth));
       const rtl = this.host.ownerDocument.defaultView?.getComputedStyle(this.host).direction === 'rtl';
-      scroller.scrollLeft = (rtl ? -1 : 1) * col * window.width;
-      if (this.hooks.pageScroll?.()) { this.forcedPageOffset = col * window.width; this.setColumnOffset(key, this.forcedPageOffset); }
-      else this.scrollColumns(key, scroller);
-      await this.host.updateComplete;
+      if (next !== left) scroller.scrollLeft = rtl ? -next : next;
+      this.scrollColumns(key, scroller);
     }
+    await this.host.updateComplete;
   }
 
   /** Changes renderer identity only when its cell output can change. */
@@ -1094,7 +1127,6 @@ export class TableViewerSourceController implements ReactiveController {
       this.prepareColumns(window.columns);
       if (!current()) return html``;
       if (this.failure) return html`<div part="error">${this.failureMessage(this.failure)}</div>`;
-      const view = this.host.ownerDocument.defaultView;
       const height = this.chrome.rowHeight();
       const header = this.hooks.header();
       const content = html`
@@ -1104,10 +1136,9 @@ export class TableViewerSourceController implements ReactiveController {
           @scroll=${(event: Event) => { this.chrome.scrollColumns(this, event.currentTarget as HTMLElement); }}>
           ${header ? html`<div part="header-row" role="row" aria-rowindex="1" style=${styleMap(window.style)}>${this.labels.map((column, index) => this.chrome.renderCell(column.label, this.columnStart + index,
             this.chrome.highlightsForRow(1, this.hooks.workbook ? this.sheet?.name : undefined), 'columnheader', this.hooks.headerPart, this.hooks.colorVar, this.hooks.activeHighlight(), this.columns))}</div>` : nothing}
-          <lr-virtual-list part=${this.hooks.headerPart === 'header-cell' ? nothing : 'rows'} exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
+          <lr-virtual-list part=${this.hooks.headerPart === 'header-cell' ? nothing : 'rows'} style=${styleMap({ 'min-inline-size': window.style['min-inline-size'] })} exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
             .source=${this.sourceRows} .rowHeight=${height} .renderItem=${this.chrome.rowRenderer(this, [this.paint, window.columns, height, header, this.hooks.activeHighlight()], (_row, index) => this.row(index, window.style, height))}
             .activeItemId=${this.activeRow} item-role="row" .rowIndexOffset=${Number(header)}
-            .scrollElement=${this.hooks.pageScroll?.() ? view ?? undefined : undefined}
             @lr-visible-range-change=${this.onRange} @lr-virtual-scroll=${(event: Event) => event.stopPropagation()} @lr-load-more=${(event: Event) => event.stopPropagation()}
           ></lr-virtual-list>
         </div>`;

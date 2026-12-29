@@ -392,7 +392,8 @@ test('all.js and ssr/all.js re-export the package root, so its retired and depre
     assert.equal(run(`import { localeNativeName } from '${from}';`).content, `import { languageNativeName as localeNativeName } from '${from}';`);
     assert.deepEqual(codes(`import * as all from '${from}';\nall.localeNativeName('fr');`), ['MODULE_NAMESPACE_REVIEW', 'GLOBAL_REVIEW']);
     assert.deepEqual(codes(`import { clearSheetJsCache } from '${from}';`), ['GLOBAL_REVIEW']);
-    assert.deepEqual(codes(`import type { GanttColumn } from '${from}';`), ['DEPRECATED_MODULE_REVIEW']);
+    assert.equal(run(`import type { GanttColumn } from '${from}';`).content, `import type { LyraGanttColumn as GanttColumn } from '${from}';`);
+    assert.deepEqual(codes(`import type { LyraImageEditorDensity } from '${from}';`), ['DEPRECATED_MODULE_REVIEW']);
     for (const silent of [`import '${from}';`, `await import('${from}');`, `import { LyraButton } from '${from}';`]) assert.deepEqual(codes(silent), [], silent);
   }
 });

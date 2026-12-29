@@ -9887,9 +9887,24 @@
           "summary": "Read detail.query; detail.search is deprecated."
         },
         {
+          "tag": "lr-native-time-input",
+          "event": "lr-change-request",
+          "summary": "A listener that writes value, even the same value, now cancels the change like preventDefault(), and the written value stays. To accept the change as it is, do not write value."
+        },
+        {
+          "tag": "lr-number-input",
+          "event": "lr-change-request",
+          "summary": "A listener that writes value, even the same value, now cancels the change like preventDefault(), and the written value stays. To accept the change as it is, do not write value."
+        },
+        {
           "tag": "lr-poll-status",
           "event": "lr-poll-due",
           "summary": "An automatic poll carries { manual: false } instead of null, so a check for a null detail no longer matches."
+        },
+        {
+          "tag": "lr-recurrence-input",
+          "event": "lr-change-request",
+          "summary": "A listener that writes value, even the same value, now cancels the change like preventDefault(), and the written value stays. To accept the change as it is, do not write value. The clear button now asks before input and lr-input instead of after them."
         },
         {
           "tag": "lr-scheduler",
@@ -10023,7 +10038,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10032,7 +10048,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10041,7 +10058,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10050,7 +10068,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10059,7 +10078,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10068,7 +10088,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10077,7 +10098,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10086,7 +10108,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10095,7 +10118,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10104,7 +10128,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-gantt.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10113,7 +10138,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-scheduler.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10122,7 +10148,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-scheduler.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10131,7 +10158,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-scheduler.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10140,7 +10168,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-scheduler.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10149,7 +10178,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-sparkline.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10158,7 +10188,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-tile-map.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10167,7 +10198,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-tile-map.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10176,7 +10208,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-tile-map.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10185,7 +10218,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10194,7 +10228,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10203,7 +10238,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10212,7 +10248,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10221,7 +10258,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10230,7 +10268,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10239,7 +10278,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10248,7 +10288,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10257,7 +10298,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10266,7 +10308,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10275,7 +10318,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10284,7 +10328,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10293,7 +10338,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10302,7 +10348,8 @@
           "reexportedBy": [
             "./components/data",
             "./components/lr-time-strip.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10311,7 +10358,8 @@
           "reexportedBy": [
             "./components/layout",
             "./components/lr-masonry.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10320,7 +10368,8 @@
           "reexportedBy": [
             "./components/layout",
             "./components/lr-masonry.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10329,7 +10378,8 @@
           "reexportedBy": [
             "./components/layout",
             "./components/lr-masonry.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10338,7 +10388,8 @@
           "reexportedBy": [
             "./components/layout",
             "./components/lr-masonry.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10347,7 +10398,8 @@
           "reexportedBy": [
             "./components/layout",
             "./components/lr-masonry.js"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10356,7 +10408,8 @@
           "reexportedBy": [
             "./components/lr-barcode.js",
             "./components/media"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10365,7 +10418,8 @@
           "reexportedBy": [
             "./components/lr-barcode.js",
             "./components/media"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10374,7 +10428,8 @@
           "reexportedBy": [
             "./components/lr-barcode.js",
             "./components/media"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10383,7 +10438,8 @@
           "reexportedBy": [
             "./components/lr-barcode.js",
             "./components/media"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10392,7 +10448,8 @@
           "reexportedBy": [
             "./components/lr-barcode.js",
             "./components/media"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10401,7 +10458,8 @@
           "reexportedBy": [
             "./components/lr-barcode.js",
             "./components/media"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10410,7 +10468,8 @@
           "reexportedBy": [
             "./components/lr-barcode.js",
             "./components/media"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10428,7 +10487,8 @@
           "reexportedBy": [
             "./components/lr-video.js",
             "./components/media"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10437,7 +10497,8 @@
           "reexportedBy": [
             "./components/lr-action-bar.js",
             "./components/overlays"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10446,7 +10507,8 @@
           "reexportedBy": [
             "./components/lr-action-bar.js",
             "./components/overlays"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10455,7 +10517,8 @@
           "reexportedBy": [
             "./components/lr-action-bar.js",
             "./components/overlays"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10464,7 +10527,8 @@
           "reexportedBy": [
             "./components/lr-notification-list.js",
             "./components/overlays"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10473,7 +10537,8 @@
           "reexportedBy": [
             "./components/lr-notification-list.js",
             "./components/overlays"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10482,7 +10547,8 @@
           "reexportedBy": [
             "./components/lr-notification-list.js",
             "./components/overlays"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10491,7 +10557,8 @@
           "reexportedBy": [
             "./components/lr-openapi-viewer.js",
             "./components/viewers"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10500,7 +10567,8 @@
           "reexportedBy": [
             "./components/lr-openapi-viewer.js",
             "./components/viewers"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -10509,7 +10577,8 @@
           "reexportedBy": [
             "./components/lr-openapi-viewer.js",
             "./components/viewers"
-          ]
+          ],
+          "alias": true
         },
         {
           "kind": "type",
@@ -11391,6 +11460,7 @@
           "event": "lr-task-move",
           "replacement": "lr-task-move-request",
           "direct": true,
+          "sameDetail": true,
           "summary": "Cancelable task-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-move-request."
         },
         {
@@ -11398,6 +11468,7 @@
           "event": "lr-task-progress",
           "replacement": "lr-task-progress-request",
           "direct": true,
+          "sameDetail": true,
           "summary": "Cancelable task-progress proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-progress-request."
         },
         {
@@ -11405,6 +11476,7 @@
           "event": "lr-task-resize",
           "replacement": "lr-task-resize-request",
           "direct": true,
+          "sameDetail": true,
           "summary": "Cancelable task-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-resize-request."
         },
         {
@@ -11493,6 +11565,7 @@
           "replacement": "lr-annotation-delete-request",
           "direct": true,
           "reportGained": true,
+          "sameDetail": true,
           "summary": "The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change."
         },
         {
@@ -11501,6 +11574,7 @@
           "replacement": "lr-annotation-update-request",
           "direct": true,
           "reportGained": true,
+          "sameDetail": true,
           "summary": "The replacement carries the same cancelable detail. An old listener is never called, so its preventDefault() no longer stops the change."
         },
         {
@@ -11559,6 +11633,7 @@
           "event": "lr-event-create",
           "replacement": "lr-event-create-request",
           "direct": true,
+          "sameDetail": true,
           "summary": "Cancelable event-creation proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-create-request."
         },
         {
@@ -11566,6 +11641,7 @@
           "event": "lr-event-move",
           "replacement": "lr-event-move-request",
           "direct": true,
+          "sameDetail": true,
           "summary": "Cancelable event-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-move-request."
         },
         {
@@ -11573,6 +11649,7 @@
           "event": "lr-event-resize",
           "replacement": "lr-event-resize-request",
           "direct": true,
+          "sameDetail": true,
           "summary": "Cancelable event-resize proposals now use the -request suffix with the same detail; move preventDefault() to lr-event-resize-request."
         },
         {
@@ -11662,6 +11739,7 @@
           "event": "lr-after-maximize-change",
           "replacement": "lr-maximize-change",
           "direct": true,
+          "sameDetail": true,
           "summary": "The replacement carries the same detail and is not cancelable. Code from before 22.0.0 used lr-maximize-change for the request: migrate that to lr-maximize-change-request first."
         },
         {
@@ -12232,6 +12310,14 @@
           "from": "localeNativeName",
           "to": "languageNativeName",
           "summary": "The function is the same; localeNativeName from locale-names.js keeps its name.",
+          "since": "39.0.0"
+        },
+        {
+          "kind": "locale-key",
+          "from": "schemaViewerIssueInfo",
+          "to": "schemaViewerOmittedKeywords",
+          "tag": "lr-json-schema-viewer",
+          "summary": "The note about keywords that are not shown has its own key, with {names} for the list; other notes still read schemaViewerIssueInfo.",
           "since": "39.0.0"
         },
         {

@@ -35,7 +35,7 @@ row/column into view via the virtualized list's `active-item-id`. `highlights` p
 
 **Properties:** `src: string = ''` and `name: string = ''`. `withoutHeaderRow: boolean = false`
 (attribute `without-header-row`) renders the first parsed row as an ordinary data row instead of the
-persistent header above the virtualized row scrollport.
+persistent header above the scrolling rows.
 Host `aria-label` names both the viewer region and loaded table by attribute presence, including an
 explicitly empty value; `name` and the localized label are fallbacks.
 `maxHeight: string = ''` (attribute `max-height`) is a CSS length that caps the body allocation —
@@ -154,7 +154,7 @@ search/navigation/clear, canonical source reset, and effective-locale re-evaluat
 grid viewer's event contract; its registry capabilities advertise `textSelect: false`.
 
 **CSS parts:** `base`, `body` (the capped content allocation), `sheet` (the named `role="table"`),
-`header-row` (persistent above the nested virtual-list row scrollport), `data-row`, `cell`, `cell-highlight` (a structural
+`header-row` (persistent above the scrolling rows), `data-row`, `cell`, `cell-highlight` (a structural
 cell covered by a `highlights` entry), `cell-highlight-action` (the native button filling a
 highlighted cell; emits `lr-highlight-activate`; its complete accessible name uses the localized
 `cellHighlightWithLabel` message with independent `{value}` and `{label}` placeholders; this action,
@@ -167,9 +167,10 @@ the viewer and its composed ancestors are exposed to the accessibility tree). `d
 `lr-csv-viewer::part(cell)` reaches them from a consumer stylesheet.
 
 **Themeable custom properties:** `--lr-csv-viewer-max-height` (default `none`) — maximum block size
-allocated to `[part="body"]`; the nested virtual-list scrolls data rows in the remainder below the
-header. While the token is unset the body is uncapped, but the row list still caps at
-`var(--lr-size-20rem)`; `fill` lifts both caps. It is also settable via the `maxHeight` property, which writes this token inline on
+allocated to `[part="body"]`; `[part="sheet"]` scrolls the rows and columns within it, below the
+sticky header. While the token is unset the body is uncapped, but the table, header included, still
+caps at `var(--lr-size-20rem)`; `fill` lifts both caps. The table is a tab stop only
+while it can be scrolled. The token is also settable via the `maxHeight` property, which writes this token inline on
 `[part="base"]`. `--lr-csv-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
 top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
 top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.

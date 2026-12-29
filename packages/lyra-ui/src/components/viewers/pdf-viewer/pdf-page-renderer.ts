@@ -31,6 +31,23 @@ function clampZoom(value: number): number {
   return finiteRange(value, 1, MIN_ZOOM, MAX_ZOOM);
 }
 
+/** PDF.js lays the text out on the unrotated page. These turn that box around its centre and bring its
+ *  top edge back to the canvas's. */
+const TEXT_LAYER_TURNS: Readonly<Record<number, string>> = {
+  90: 'translateY(-50%) rotate(90deg) translateX(50%)',
+  180: 'rotate(180deg)',
+  270: 'translateY(-50%) rotate(270deg) translateX(-50%)',
+};
+
+/** The size of the unrotated page and its turn, whether or not PDF.js sizes the layer itself later. */
+function placeTextLayer(layer: HTMLElement, viewport: PdfViewportApi): void {
+  const turn = (((viewport.rotation ?? 0) % 360) + 360) % 360;
+  const sideways = turn % 180 !== 0;
+  layer.style.width = `${sideways ? viewport.height : viewport.width}px`;
+  layer.style.height = `${sideways ? viewport.width : viewport.height}px`;
+  layer.style.transform = TEXT_LAYER_TURNS[turn] ?? '';
+}
+
 /** devicePixelRatio-aware backing store for a page/thumbnail viewport, within the canvas ceilings. */
 function sizeCanvas(
   canvas: HTMLCanvasElement,
@@ -515,9 +532,11 @@ export class PdfPageRenderer {
       this.#sized++;
       const container = this.pages.layers.get(pageNumber);
       if (container) {
-        container.style.width = `${viewport.width}px`;
-        container.style.height = `${viewport.height}px`;
-        container.style.setProperty('--total-scale-factor', String(zoom));
+        placeTextLayer(container, viewport);
+        container.style.setProperty('--total-scale-factor', String(zoom * (viewport.userUnit ?? 1)));
+        // PDF.js rounds the size of the layer to these steps; undefined, they leave it without a size.
+        container.style.setProperty('--scale-round-x', '1px');
+        container.style.setProperty('--scale-round-y', '1px');
       }
       this.hooks.prepareAnnotations(pageNumber, page, doc, viewport);
       this.layers.resizeHighlights(pageNumber, viewport);
@@ -629,6 +648,8 @@ export class PdfPageRenderer {
     let node: Node | null;
     while (visited++ < TEXT_QUOTE_LIMITS.maxTraversalNodes && (node = walker.nextNode())) {
       const run = node as HTMLElement;
+      // Wraps the runs of one tagged element and has no place of its own.
+      if (run.classList.contains('markedContent')) continue;
       if (run.localName === 'span' || run.localName === 'br') run.setAttribute('part', 'text-span');
     }
   }

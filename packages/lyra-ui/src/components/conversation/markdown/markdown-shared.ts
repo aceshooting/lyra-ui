@@ -33,7 +33,7 @@ import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { isUnsafeSvgPresentationValue, SVG_URL_PRESENTATION_ATTRIBUTES } from '../../../internal/safe-svg.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { safeLinkHref, safeLinkHrefWithin, safeMediaSrcFor, type UrlOwner } from '../../../internal/safe-url.js';
+import { safeLinkHref, safeLinkHrefWithin, safeMediaSrcFor, trimUrl, type UrlOwner } from '../../../internal/safe-url.js';
 import { normalizeShikiLanguage, type ShikiHighlighter, type ShikiTransformer } from '../../../internal/shiki/core.js';
 import { highlightToHtml } from '../../../internal/shiki/tokenize.js';
 import {
@@ -1100,6 +1100,13 @@ function stripMarkdownImagesInRoot(root: DocumentFragment): boolean {
 
 const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
 
+/** Whether an address that stays as written is allowed. One that starts with white space the browser
+ *  keeps is relative, whatever follows. */
+const allowsWrittenHref = (href: string, allowed: ReadonlySet<string>): boolean => {
+  const address = trimUrl(href);
+  return safeLinkHrefWithin(/^\s/.test(address) ? `./${address}` : address, allowed) !== null;
+};
+
 /**
  * `linkSchemes` enforcement over the finished markup, whatever produced it (raw HTML in any mode,
  * or a consumer renderer or extension). Runs inside an inert `<template>`: an `<a>` (HTML or SVG)
@@ -1111,7 +1118,7 @@ function enforceMarkdownLinkSchemesInRoot(root: DocumentFragment, allowed: Reado
   let changed = false;
   for (const link of root.querySelectorAll('a, area')) {
     const hrefs = [link.getAttribute('href'), link.getAttributeNS(XLINK_NAMESPACE, 'href')];
-    if (hrefs.every((href) => href === null || safeLinkHrefWithin(href, allowed) !== null)) continue;
+    if (hrefs.every((href) => href === null || allowsWrittenHref(href, allowed))) continue;
     if (link.localName === 'area') link.remove();
     else link.replaceWith(...link.childNodes);
     changed = true;
@@ -1119,7 +1126,7 @@ function enforceMarkdownLinkSchemesInRoot(root: DocumentFragment, allowed: Reado
   for (const element of root.querySelectorAll('math, math *')) {
     for (const attribute of [...element.attributes]) {
       if (attribute.localName !== 'href' && attribute.name.toLowerCase() !== 'xlink:href') continue;
-      if (element.localName === 'a' || safeLinkHrefWithin(attribute.value, allowed) !== null) continue;
+      if (element.localName === 'a' || allowsWrittenHref(attribute.value, allowed)) continue;
       element.removeAttributeNode(attribute);
       changed = true;
     }

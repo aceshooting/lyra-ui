@@ -72,6 +72,30 @@ for (const tag of TAGS) {
       expect(img.getAttribute('part')).to.equal('img');
     });
 
+    it('drops a reference whose address only looks like a fragment, and keeps real ones', async () => {
+      const el = mount(tag, (host) => {
+        host.htmlMode = 'trusted';
+        host.withoutImages = true;
+        host.content = '<p>body</p><svg width="20" height="20"><defs><path id="tp" d="M0 9h20"/><linearGradient id="fill"/></defs>'
+          + '<text><textPath class="far" href="&#xA0;#tp">a</textPath><textPath class="near" href=" #tp">b</textPath></text>'
+          + '<rect class="far" fill="url(&#xA0;#fill)"/><rect class="near" fill="url( #fill )"/></svg>';
+      });
+      const root = await rendered(el, 'body');
+      const kept = (name: string): boolean[] => [...root.querySelectorAll(`.${name}`)].map((node) => node.hasAttribute('href') || node.hasAttribute('fill'));
+      expect([kept('far'), kept('near')]).to.deep.equal([[false, false], [true, true]]);
+    });
+
+    it('judges a link by the address the browser opens', async () => {
+      const el = mount(tag, (host) => {
+        host.htmlMode = 'trusted';
+        host.setAttribute('link-schemes', 'https');
+        host.content = '<p>body</p><a href="&#xA0;https://example.test/">a</a><a href=" https://example.test/">b</a>'
+          + '<math><mi href="&#xA0;https://example.test/">c</mi><mi href="https://example.test/">d</mi></math>';
+      });
+      const root = await rendered(el, 'body');
+      expect([...root.querySelectorAll('[href]')].map((node) => node.textContent)).to.deep.equal(['b', 'd']);
+    });
+
     it('reflects the without-images attribute into the property', async () => {
       const el = mount(tag, (host) => { host.setAttribute('without-images', ''); });
       await el.updateComplete;

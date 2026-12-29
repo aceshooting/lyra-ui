@@ -13,7 +13,7 @@ import { captureFocusReturnOpener } from '../../../internal/deferred-focus-retur
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getLocalSourceBlob, localFileName } from '../../../internal/viewer-source-controller.js';
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
-import { safeDownloadHref } from '../../../internal/safe-url.js';
+import { safeDownloadHref, trimUrl } from '../../../internal/safe-url.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { markupLinkHref } from '../../../internal/markup-links.js';
 import { externalDocumentHref, type LyraViewerLinks } from '../../../internal/viewer-links.js';
@@ -901,7 +901,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
   };
 
   private resolveExternalBodyHref(raw: string): string | undefined {
-    const trimmed = raw.trim();
+    const trimmed = trimUrl(raw);
     if (!trimmed || trimmed.startsWith('#')) return undefined;
     return externalDocumentHref(trimmed, this.ownerDocument.baseURI, this.ownerDocument.defaultView?.URL);
   }
@@ -941,7 +941,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     const scope = limit >= 0 ? path.slice(0, limit) : path;
     const anchor = scope.find((node): node is Element => isElementNode(node) && markupLinkHref(node) !== null);
     if (!anchor) return;
-    const trimmed = markupLinkHref(anchor)!.trim();
+    const trimmed = trimUrl(markupLinkHref(anchor)!);
     if (trimmed.startsWith('#') && !anchor.hasAttribute('download')) return;
     if (this.links !== 'off' && this.isBrowserHandledLink(anchor, trimmed, event)) return;
     event.preventDefault();

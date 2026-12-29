@@ -1,6 +1,8 @@
 import { getOwnDataDescriptor, isObjectValue, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { exceedsSvgReferenceLimits } from '../../../internal/passive-markup.js';
+import { animatesSvgReference, exceedsSvgReferenceLimits, inlineSvgValue, svgReferenceIds } from '../../../internal/passive-markup.js';
+import { SVG_URL_PRESENTATION_ATTRIBUTES } from '../../../internal/safe-svg.js';
+import { trimUrl } from '../../../internal/safe-url.js';
 import { externalDocumentHref } from '../../../internal/viewer-links.js';
 import { inheritedDataValue, savedCallable, type SafeEpubBook } from './ebook-engine-records.js';
 import type { EpubArchiveManifestInfo } from './epub-resource-guard.js';
@@ -89,30 +91,21 @@ const CHAPTER_META_DIRECTIVES = new Set(['content-language', 'content-security-p
  *  is inert. Any other one would build live content from a file these rules never see. */
 const SVG_OUTSIDE_REFERENCES = new Set(['a', 'feimage', 'image']);
 
-/** SVG attributes that take a `url()`, and the ones that animate them. */
-const SVG_URL_ATTRS = new Set([
-  'by',
-  'clip-path',
-  'cursor',
-  'fill',
-  'filter',
-  'from',
-  'marker',
-  'marker-end',
-  'marker-mid',
-  'marker-start',
-  'mask',
-  'stroke',
-  'to',
-  'values',
-]);
-
 /** Whether an attribute of an SVG element refers to anything but a part of the same chapter. */
 function leavesChapter(local: string, name: string, value: string): boolean {
   if (/(?:^|:)href$/.test(name)) return !SVG_OUTSIDE_REFERENCES.has(local) && !value.startsWith('#');
-  // An escape can spell any function name.
-  return SVG_URL_ATTRS.has(name)
-    && /\\|(?:src|image|image-set|cross-fade|element)\(|url\(\s*["']?\s*(?![#"'\s])/i.test(value);
+  return SVG_URL_PRESENTATION_ATTRIBUTES.has(name) && svgReferenceIds(name, value) === null;
+}
+
+/** Takes out of a style attribute what could hide a reference to a part of a drawing. */
+function dropHiddenStyleReferences(element: Element): void {
+  const { style } = element as Partial<SVGElement>;
+  if (!style || !element.hasAttribute('style')) return;
+  const hidden = [...style].filter((name) => name.startsWith('--') && /\\|url\(/i.test(style.getPropertyValue(name)));
+  if (element.namespaceURI === SVG_NAMESPACE) {
+    for (const name of SVG_URL_PRESENTATION_ATTRIBUTES) if (svgReferenceIds(name, inlineSvgValue(element, name)) === null) hidden.push(name);
+  }
+  for (const name of hidden) style.removeProperty(name);
 }
 
 const MAX_SPINE_TARGET_ENTRIES = 10_000;
@@ -134,13 +127,8 @@ export function readChapterLinkHref(element: Element): string | null {
     ?? element.getAttribute('xlink:href');
 }
 
-/** An SVG animation can give a link its destination after the chapter was checked, without a script. */
-function animatesLink(element: Element): boolean {
-  return /(?:^|:)href$/i.test((element.getAttribute('attributeName') ?? '').trim());
-}
-
 function isSafeRelativeChapterHref(raw: string): boolean {
-  const trimmed = raw.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
+  const trimmed = trimUrl(raw);
   if (!trimmed) return false;
   if (trimmed.startsWith('#')) return !/[\x00-\x1f\x7f\\]/.test(trimmed);
   return !trimmed.startsWith('/')
@@ -233,7 +221,7 @@ function isAllowedInternalChapterHref(
   bookTargets: () => BookTargetInfo,
   section?: unknown,
 ): boolean {
-  const trimmed = rawHref.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
+  const trimmed = trimUrl(rawHref);
   if (!isSafeRelativeChapterHref(trimmed)) return false;
   if (trimmed.startsWith('#')) return true;
   const hashIndex = trimmed.indexOf('#');
@@ -289,7 +277,7 @@ function isLocalStylesheetLink(element: Element, bookTargets: () => BookTargetIn
     .filter(Boolean)
     .map(asciiLower);
   if (relTokens.length !== 1 || relTokens[0] !== 'stylesheet') return false;
-  const rawHref = (element.getAttribute('href') ?? '').replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
+  const rawHref = trimUrl(element.getAttribute('href') ?? '');
   if (!rawHref || rawHref.startsWith('#')) return false;
   if (/^blob:/i.test(rawHref)) return !/[\x00-\x1f\x7f]/.test(rawHref);
   if (!isSafeRelativeChapterHref(rawHref)) return false;
@@ -346,7 +334,7 @@ function silenceChapterElements(
 ): void {
   for (const element of [...chapter.querySelectorAll('*')]) {
     const local = asciiLower(element.localName);
-    if (CHAPTER_REMOVED_ENTIRELY.has(local) || animatesLink(element)) {
+    if (CHAPTER_REMOVED_ENTIRELY.has(local) || animatesSvgReference(element)) {
       element.remove();
       continue;
     }
@@ -366,6 +354,7 @@ function silenceChapterElements(
         continue;
       }
     }
+    dropHiddenStyleReferences(element);
     const mathml = element.namespaceURI === MATHML_NAMESPACE;
     const canLink = mathml || local === 'a' || local === 'area';
     for (const attrName of element.getAttributeNames()) {

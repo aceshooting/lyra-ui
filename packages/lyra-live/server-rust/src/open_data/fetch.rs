@@ -155,14 +155,15 @@ fn default_http() -> Option<Arc<dyn HttpGet>> {
     static CLIENT: OnceLock<Option<Arc<dyn HttpGet>>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            reqwest::Client::builder()
-                .connect_timeout(CONNECT_TIMEOUT)
-                .redirect(reqwest::redirect::Policy::none())
-                // The user agent Node's fetch sends, so upstreams see the same client either way.
-                .user_agent("node")
-                .build()
-                .ok()
-                .map(|client| Arc::new(ReqwestHttp { client }) as Arc<dyn HttpGet>)
+            crate::http_client::build(|builder| {
+                builder
+                    .connect_timeout(CONNECT_TIMEOUT)
+                    .redirect(reqwest::redirect::Policy::none())
+                    // The user agent Node's fetch sends, so upstreams see the same client either way.
+                    .user_agent("node")
+            })
+            .ok()
+            .map(|client| Arc::new(ReqwestHttp { client }) as Arc<dyn HttpGet>)
         })
         .clone()
 }

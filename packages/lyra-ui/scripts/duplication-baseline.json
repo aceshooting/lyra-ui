@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "jscpdVersion": "5.4.0",
+  "jscpdVersion": "5.5.0",
   "scopes": {
     "logic": {
       "maxPercentage": 2.98,

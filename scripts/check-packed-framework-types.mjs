@@ -80,13 +80,13 @@ async function writeFixture(fixtureDir, tarball) {
           // svelte's esrap dependency ships declarations that import this package unconditionally
           // while declaring it only as an optional peer; with peer auto-install off and
           // skipLibCheck disabled, svelte-check cannot resolve it unless it is installed here.
-          '@typescript-eslint/types': '8.70.1',
-          'svelte-check': '4.7.4',
-          // vue-tsc 3.3 resolves TypeScript's public `lib/tsc` compatibility entry. TypeScript 7
+          '@typescript-eslint/types': '8.79.0',
+          'svelte-check': '4.8.2',
+          // vue-tsc 3.4 resolves TypeScript's public `lib/tsc` compatibility entry. TypeScript 7
           // removed that package export, so this framework-native check stays on Vue's supported
           // TS line; the repository and the general packed consumer separately exercise TS 7.
-          typescript: '5.9.3',
-          'vue-tsc': '3.3.9',
+          typescript: '6.0.3',
+          'vue-tsc': '3.4.5',
         },
       },
       null,

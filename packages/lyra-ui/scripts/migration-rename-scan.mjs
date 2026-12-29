@@ -362,6 +362,48 @@ export function receiverElement(text, receiver, openingTokens) {
   return owners.length === 1 && /^lr-/i.test(owners[0].tag) ? { tag: owners[0].tag.toLowerCase(), token: owners[0] } : null;
 }
 
+// All that may follow the call in the declaration of a proven variable: `!`, and `as` with one plain type.
+const PLAIN_ASSERTION = /(?:[ \t]*!)?(?:[ \t]+as[ \t]+[A-Za-z_$][\w$]*(?:\.[\w$]+)*(?:<[\w$.]+>)?(?:[ \t]*\|[ \t]*(?:null|undefined)\b)*)?/y;
+
+/** Whether an initializer is complete at `index`: at `;`, `}` or the end of the file, or on a line before a new statement. */
+function initializerEnds(text, index, inComment) {
+  PLAIN_ASSERTION.lastIndex = index;
+  index += PLAIN_ASSERTION.exec(text)[0].length;
+  const start = index;
+  while (index < text.length && (/\s/.test(text[index]) || inComment(index))) index += 1;
+  if (index === text.length || /[;}]/.test(text[index])) return true;
+  return text.slice(start, index).includes('\n') && /^(?!(?:as|in|instanceof|satisfies)\b)[A-Za-z_$]/.test(text.slice(index, index + 12));
+}
+
+/**
+ * The tag of the element whose member is named at `end`, for a rewrite; receiverElement() is only good for a review.
+ * It is selected or created right there, or held by a variable that the file declares once from such a call. Every
+ * other occurrence of the variable's name in the raw text, comments and strings included, must be a member access or
+ * a plain `if (name)`, and `end` must follow the declaration inside its block. Nothing in a string literal counts.
+ */
+export function provenTag(text, end, inComment, inLiteral) {
+  if (inComment(end) || inLiteral(end)) return null;
+  const direct = /\b(?:querySelector|closest|createElement)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9-]+)\1\s*\)\s*!?\s*(?:\?\.|\.)\s*$/.exec(text.slice(Math.max(0, end - 300), end));
+  if (direct) return direct[2];
+  const name = /^([A-Za-z_$][\w$]*)!?$/.exec(receiverBefore(text, end) ?? '')?.[1];
+  if (!name) return null;
+  let declared = null;
+  // `lr-chart` is not an occurrence of `chart`.
+  for (const { index } of text.matchAll(new RegExp(`(?<![\\w$]|[\\w$]-)${regexEscape(name)}(?![\\w$]|-[\\w$])`, 'g'))) {
+    const before = text.slice(Math.max(0, index - 40), index);
+    const after = text.slice(index + name.length, index + name.length + 300);
+    if (!/\.\s*$/.test(before) && /^\s*(?:!\s*)?(?:\?\.|\.)(?!\.)/.test(after)) continue;
+    if (/(?<![\w$.])if\s*\(\s*!?\s*$/.test(before) && /^\s*\)/.test(after)) continue;
+    const selected = /^\s*=\s*(?:document|this|[A-Za-z_$][\w$]*)(?:\s*\.\s*(?:shadowRoot|renderRoot)\s*[?!]?)?\s*\.\s*(?:querySelector|createElement)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9-]+)(?:[#.[:][^\s,>+~'"`]*)?\1\s*\)/.exec(after);
+    if (declared || !selected || !initializerEnds(text, index + name.length + selected[0].length, inComment) || !/(?<!\bexport\s+)\b(?:const|let)\s+$/.test(before) || inComment(index) || inLiteral(index)) return null;
+    declared = { index, tag: selected[2] };
+  }
+  if (!declared || declared.index > end) return null;
+  let depth = 0;
+  for (const [brace] of text.slice(declared.index, end).matchAll(/[{}]/g)) if ((depth += brace === '{' ? 1 : -1) < 0) return null;
+  return declared.tag;
+}
+
 /** The tags of the elements between an opening tag and its closing tag. */
 export function tagsInside(text, token, openingTokens, inComment) {
   const pair = token.selfClosing ? null : elementPairs(text, token.tag, inComment).find(({ opening }) => opening.start === token.start);

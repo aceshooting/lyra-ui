@@ -13,6 +13,9 @@ const registry = createDocumentRendererRegistry([['text/x-links', { render: () =
   <a class="broken" href="https://[broken/">Broken</a><a class="web" href="https://example.test/guide">Guide</a>
   <a class="dl" href="https://example.test/file.bin" download="file.bin">Download</a>
   <a class="dl-hash" href="#part" download="part.html">DownloadHash</a>
+  <a class="nbsp" href="&#xA0;#part">Another page</a><a class="nbsp-web" href="&#xA0;https://example.test/">Another page</a>
+  <svg width="10" height="10"><a class="nbsp-svg" href="&#xA0;#part"><rect width="10" height="10"></rect></a></svg>
+  <math><mtext class="nbsp-math" href="&#xA0;#part">Another page</mtext></math>
   <svg width="10" height="10"><a class="svg" xlink:href="https://example.test/drawing"><rect width="10" height="10"></rect></a></svg>
 </div>` }]]);
 
@@ -79,6 +82,23 @@ describe('lr-document-viewer links in rendered documents', () => {
     await el.updateComplete;
     expect(['mail', 'own-dl'].map(name => reaches(name))).to.deep.equal([false, false]);
     expect(hrefs).to.deep.equal([]);
+  });
+
+  it('treats an address that only looks like a fragment as the page it opens', async () => {
+    const { el, link, hrefs } = await mount();
+    const names = ['nbsp', 'nbsp-svg', 'nbsp-math', 'nbsp-web'];
+    const prevented = (): boolean[] => names.map((name) => {
+      let held = false;
+      link(name).addEventListener('click', (event) => { held = event.defaultPrevented; event.preventDefault(); }, { once: true });
+      click(link(name));
+      return held;
+    });
+    expect(prevented()).to.deep.equal([true, true, true, true]);
+    expect(hrefs).to.deep.equal(names.map((name) => new URL(link(name).getAttribute('href')!, document.baseURI).href));
+    el.links = 'off';
+    await el.updateComplete;
+    expect(prevented()).to.deep.equal([true, true, true, true]);
+    expect(hrefs.length).to.equal(names.length);
   });
 
   it('follows the middle button and Enter, and ignores other buttons and keys', async () => {

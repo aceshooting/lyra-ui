@@ -639,6 +639,9 @@ export function validateRenameLedger(ledger, { inventory, exportDeprecations = [
         if (!target || target.deprecated) findings.push(`${label}: replacement is not a current event on ${entry.tag}`);
         checkLyraOnly(label, entry.tag, 'event', entry.event);
       }
+      const shared = !entry.sameDetail ? [] : [...components].filter(([tag, other]) => tag !== entry.tag &&
+        [entry.event, entry.replacement].some((name) => surfaceEntry(other, 'event', name))).map(([tag]) => tag);
+      if (shared.length) findings.push(`${label}: sameDetail needs two names that no other component dispatches, unlike ${shared.join(', ')}`);
     }
 
     for (const entry of profile.propertyChanges ?? []) {

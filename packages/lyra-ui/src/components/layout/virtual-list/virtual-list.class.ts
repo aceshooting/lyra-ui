@@ -1592,9 +1592,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   ): number | null {
     const metrics = this.scrollGeometry.readScrollMetrics();
     if (!metrics) return null;
-    const inset = this.#groups.hasStickyLayer
-      ? this.stickyHeight + this.#groups.readStickyOffset()
-      : 0;
+    const inset = this.scrollGeometry.inset(
+      this.#groups.hasStickyLayer ? this.stickyHeight + this.#groups.readStickyOffset() : 0);
     const top = this.#measurements.offsetAt(index);
     if (this.scrollGeometry.hidden) {
       this.#cappedAnchor = undefined;

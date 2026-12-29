@@ -489,7 +489,7 @@ describe('xlsx resource guard', () => {
     /** Whether SheetJS moves a later cell far to the right, or merges rows. */
     const isRead = (table: string): boolean => {
       const sheet = Object.values(read(page(table), { type: 'array' }).Sheets).at(-1)!;
-      return utils.decode_range(sheet['!ref']!).e.c >= 200 || (sheet['!merges'] ?? []).some(({ s, e }) => e.r > s.r);
+      return utils.decode_range(sheet['!ref']!).e.c >= 200 || (sheet['!merges'] ?? []).some(({ s, e }) => e.r > s.r || e.c - s.c > 100);
     };
     const row = (cell: string): string => `<table><tr>${cell}<td>B</td></tr></table>`;
     const spaces = ['', ' ', '\t', '\n', '\f', '\v', '\u00a0', '\u3000', '\ufeff', '\u2028'];
@@ -500,16 +500,39 @@ describe('xlsx resource guard', () => {
     ]).map(row).concat('<table><tr><td>0</td><b colspan="200"><td>A</td><td>B</td></tr></table>',
       '<table><tr><td>0</td> x colspan="200" <td>A</td><td>B</td></tr></table>', '<!-- <table> --><tr><td colspan="200">A</td><td>B</td></tr></table>',
       '<!-- <table></table> --><table><tr><td colspan="200">A</td><td>B</td></tr></table>',
-      '<!-- <table><tr><td col<!-- -->span="200">A</td><td>B</td></tr></table>', '<table><tr><td title=">A</td><td colspan="200">A</td><td class="">B</td></tr></table>');
+      '<!-- <table><tr><td col<!-- -->span="200">A</td><td>B</td></tr></table>', '<table><tr><td title=">A</td><td colspan="200">A</td><td class="">B</td></tr></table>',
+      ...['td', 'th'].flatMap(cell => ['colspan=200', "colspan='200'", 'rowspan=200'].map(span => `<table><tr><${cell} a=" ${span}>A</${cell}><td>B</td></tr></table>`)),
+      ...['</table>', '</td><td>B</td></tr></table>', '<tr><td>B</td></tr></table>'].flatMap(rest => ['colspan', 'rowspan'].map(name => `<table><tr><td a=" ${name}=200"${rest}`)));
     for (const table of tables) {
       expect(isRead(table), `${JSON.stringify(table)} is read`).to.equal(true);
       await expectResourceLimit(() => assertXlsxArchiveWithinLimits(page(table), undefined, undefined, { maxCells: 100 }));
     }
     for (const table of [row('<td colspan="2" rowspan="3">A</td>'), row('<td title="colspan = 200 > 100">A</td>'), row('<!-- <td colspan="200"> --><td>A</td>'),
-      row('<td>Set colspan=2000000 to span wide</td>'), row('<td><code>colspan="5000" rowspan="5000"</code></td>'), row('<td>a > b colspan=500000</td>'), row('<td>a < b colspan=500000</td>'),
+      row('<td>Set colspan=2000000 to span wide</td>'), row('<td><code>colspan="5000" rowspan="5000"</code></td>'), row('<td>a > b colspan=500000</td>'), row('<td>a < b colspan=500000</td>'), row('<td>He said "colspan=500" > 5</td>'), row(`<td title="it's">5 > 3 "</td>`),
       row('<td title="\u540d\u524d\u3000colspan" class=\u5e33\u7968>\u58f2\u4e0a\u3000\u5408\u8a08</td><td>\u0627\u0644\u0645\u062c\u0645\u0648\u0639\u00a0</td>'), `<p colspan="200">Text</p>${row('<td>A</td>')}`]) {
       await assertXlsxArchiveWithinLimits(page(table), undefined, undefined, { maxCells: 100 });
     }
+  });
+
+  it('counts every span that SheetJS reads in a sloppy table', async () => {
+    const { read } = await import('xlsx');
+    const pieces = ['<tr>', '<tr a="', '<td', '<td>', '<th ', '</td>', '</th>', '</table', ' colspan=200', ' colspan="200"', " rowspan='200'", ' a="', " b='", ' x:colspan=200',
+      '"', "'", '>', '>', '<', ' ', '\u00a0', 'A', '<!--', '-->', ':', '=', '/'];
+    let seed = 39;
+    const next = (count: number): number => (seed = (seed * 48_271) % 2_147_483_647) % count;
+    let found = 0;
+    for (let run = 0; run < 6_000; run++) {
+      const table = `<table><tr><td${Array.from({ length: 2 + next(8) }, () => pieces[next(pieces.length)]).join('')}${next(2) ? '>A</td><td>B</td></tr>' : ''}</table>`;
+      const source = new TextEncoder().encode(table);
+      let merged = false;
+      try {
+        merged = Object.values(read(source, { type: 'array' }).Sheets).some(sheet => (sheet['!merges'] ?? []).some(({ s, e }) => e.r - s.r > 100 || e.c - s.c > 100));
+      } catch { /* SheetJS reads nothing of it. */ }
+      if (!merged) continue;
+      found++;
+      await expectResourceLimit(() => assertXlsxArchiveWithinLimits(source.slice().buffer, undefined, undefined, { maxCells: 100 }));
+    }
+    expect(found).to.be.above(200);
   });
 
   it('leaves tables without a plain end to SheetJS, which reads none of them', async () => {

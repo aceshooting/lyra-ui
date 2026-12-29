@@ -748,7 +748,7 @@ describe("virtualized page part styling", () => {
     }
   });
 
-  it("mirrors the text layer offset under RTL", async () => {
+  it("centers the text layer in its page in both directions", async () => {
     const ltr = (await fixture(
       html`<lr-pdf-viewer></lr-pdf-viewer>`
     )) as LyraPdfViewer;
@@ -768,12 +768,12 @@ describe("virtualized page part styling", () => {
       await waitUntil(
         () => ltrLayer.style.width !== "" && rtlLayer.style.width !== ""
       );
-      expect(
-        new DOMMatrix(getComputedStyle(ltrLayer).transform).m41
-      ).to.be.lessThan(0);
-      expect(
-        new DOMMatrix(getComputedStyle(rtlLayer).transform).m41
-      ).to.be.greaterThan(0);
+      for (const layer of [ltrLayer, rtlLayer]) {
+        const box = layer.getBoundingClientRect();
+        const page = layer.parentElement!.getBoundingClientRect();
+        expect(box.width).to.be.greaterThan(0);
+        expect(box.left + box.width / 2).to.be.closeTo(page.left + page.width / 2, 1);
+      }
     } finally {
       restore();
     }

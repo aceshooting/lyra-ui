@@ -541,13 +541,6 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     ) {
       this.scheduleScrollRegionsSync();
     }
-    if (this.scrollMode === 'self') {
-      const body = this.bodyEl ?? this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-      const list = this.renderRoot.querySelector<HTMLElement & { scrollElement?: HTMLElement }>(tag('virtual-list'));
-      if (list && body && list.scrollElement !== body) {
-        list.scrollElement = body;
-      }
-    }
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && (this.fetchState.kind === 'loaded' || this.fetchState.kind === 'empty')) this.emit('lr-load', null);
   }
 
@@ -794,7 +787,6 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
                 this.renderRow(row as Record<string, string>, index, fields, window, rows.length))}
               .keyFunction=${rows.length <= TABULAR_INDEXED_ROW_THRESHOLD ? tabularIndexKey : undefined}
               .activeItemId=${this.tableController.activeRowKey}
-              .scrollElement=${this.scrollMode === 'self' ? (this.bodyEl ?? undefined) : this.tableController.scrollWindow(this.scrollMode)}
               item-role="row"
               row-index-offset="1"
               @lr-load-more=${stopTabularInternalEvent}

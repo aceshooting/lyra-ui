@@ -9,15 +9,16 @@ export const styles: CSSResultGroup = [
     min-inline-size: 0;
   }
   ${delimitedGridStyles(css`--lr-spreadsheet-viewer-max-height`, css`--lr-spreadsheet-viewer-sticky-header-offset`)}
-  /* Under fill, pass a definite flex height through the sheet tab group and active tab panel so
-     the virtual row list fills the remaining block size without mounting every row. */
-  :host([fill]:not([scroll-mode='page'])) [part='tabs'] {
-    flex: 1 1 0;
-    min-block-size: 0;
-  }
-  :host([fill]:not([scroll-mode='page'])) lr-tab-panel::part(base) {
+  /* The height the viewer has reaches the sheet through the tab group and its panel as a chain of
+     flex columns, so only the sheet scrolls, under a max-height as well as under fill. */
+  :host(:not([scroll-mode='page'])) [part='tabs'],
+  :host(:not([scroll-mode='page'])) [part='tabs']::part(body) {
     display: flex;
     flex-direction: column;
+  }
+  :host(:not([scroll-mode='page'])) [part='tabs'],
+  :host(:not([scroll-mode='page'])) [part='tabs']::part(panel) {
+    flex: 1 1 auto;
     min-block-size: 0;
   }
   [part='base'] {
@@ -27,9 +28,6 @@ export const styles: CSSResultGroup = [
   }
   [part='header-row'] {
     background: var(--lr-spreadsheet-viewer-header-row-bg, var(--lr-color-surface));
-    position: sticky;
-    inset-block-start: 0;
-    z-index: var(--lr-layer-content);
   }
   lr-virtual-list::part(data-row) {
     contain: layout style;

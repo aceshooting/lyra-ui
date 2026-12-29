@@ -1,6 +1,7 @@
 // Source scanning, lexical ownership, and location-aware migration analysis.
 import path from 'node:path';
 import { invariant } from './migration-contract.mjs';
+import { htmlCommentEnd } from './html-comments.mjs';
 import { attributeQuoteReader } from './migration-attribute-quotes.mjs';
 import { codeCommentEnd, commentRanges, isQuote, locationAt, mergeRanges, quotedAttributeEnd, quotedEnd, rangeTester } from './migration-lexer.mjs';
 
@@ -61,7 +62,10 @@ export function quotedRangeContaining(text, offset) {
   const { ranges } = quotedText;
   while (quotedText.index <= offset && quotedText.index < text.length) {
     const start = quotedText.index;
-    if (isQuote(text[start])) {
+    // An apostrophe in a comment opens no string.
+    const comment = text.startsWith('<!--', start) ? htmlCommentEnd(text, start) : codeCommentEnd(text, start);
+    if (comment > start) quotedText.index = comment;
+    else if (isQuote(text[start])) {
       quotedText.index = quotedEnd(text, start);
       ranges.push([start, quotedText.index]);
     } else quotedText.index += 1;

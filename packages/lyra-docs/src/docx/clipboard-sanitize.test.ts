@@ -153,7 +153,7 @@ test('sanitizeClipboardHtmlSync strips SVG, WebP, BMP, TIFF, malformed rasters a
   assert.equal(mixed.includes('Keep me'), true);
 
   const credentialedHref = ['https://', 'user', ':', 'pass', '@host.test/'].join('');
-  for (const unsafeHref of ['tel:123', 'ftp://files.test/a', credentialedHref, '/relative/path', 'javascript:alert(1)']) {
+  for (const unsafeHref of ['tel:123', 'ftp://files.test/a', credentialedHref, '/relative/path', 'javascript:alert(1)', '\u00a0#heading-1', '\u00a0https://example.test/']) {
     const cleaned = sanitizeClipboardHtmlSync(`<a href="${unsafeHref}">Click</a>`, false, parser);
     assert.ok(cleaned !== null);
     assert.equal(cleaned.includes('href='), false, `unsafe href stripped: ${unsafeHref}`);

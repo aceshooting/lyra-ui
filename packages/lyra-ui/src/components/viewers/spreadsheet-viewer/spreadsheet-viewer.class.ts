@@ -55,6 +55,7 @@ import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anch
 import { loadSheetJsCached, type SheetJsApi } from './spreadsheet-loader.js';
 import { isZipWorkbook, loadNativeXlsxReaderCached, warnNoSpreadsheetReader, type NativeXlsxReader } from './xlsx-native-support.js';
 import { clockTimeDate, isTimeFormatCode } from './number-format-code.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { styles } from './spreadsheet-viewer.styles.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import {
@@ -235,7 +236,8 @@ class LyraSpreadsheetViewerBase extends LyraElement<LyraSpreadsheetViewerEventMa
  * @csspart body - The scrollable wrapper around the fetched-state content, capped by `max-height`.
  * @csspart tabs - The sheet-switching `<lr-tab-group>`, rendered only for a multi-sheet workbook;
  *   its `lr-tab-show`/`lr-tab-hide` lifecycle events do not escape this viewer.
- * @csspart sheet - The wrapper around one sheet's header row and virtualized body.
+ * @csspart sheet - The wrapper around one sheet's header row and virtualized body. It scrolls both
+ *   axes, unless `scroll-mode="page"` leaves that to the page.
  * @csspart rows - The virtualized row list.
  * @csspart header-row - A sheet's header row.
  * @csspart data-row - One virtualized data row.
@@ -448,13 +450,13 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     workbook: true,
     // The active sheet's table renders inside its own panel, as on the in-memory path, so the
     // selected tab controls the panel that holds it.
-    renderSheetTabs: (names, active, select, content) => html`<lr-tab-group ?fill-body=${this.fill && this.scrollMode !== 'page'} part="tabs" .active=${`source-${active}`}
+    renderSheetTabs: (names, active, select, content) => html`<lr-tab-group ?fill-body=${this.scrollMode !== 'page'} part="tabs" .active=${`source-${active}`}
       .strings=${this.strings}
       @lr-activate=${stopTabularInternalEvent} @lr-tab-hide=${stopTabularInternalEvent} @lr-tab-group-select-request=${stopTabularInternalEvent}
       @lr-tab-show=${(event: CustomEvent<{ name: string }>) => {
         event.stopPropagation(); select(Number(event.detail.name.slice(7)));
       }}>${names.map((name, index) => html`<lr-tab panel=${`source-${index}`} .strings=${this.strings}>${normalizeLabel(name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`)}${names.map((_name, index) =>
-        html`<lr-tab-panel name=${`source-${index}`}>${index === active ? content : nothing}</lr-tab-panel>`)}</lr-tab-group>`,
+        html`<lr-tab-panel ?fill=${this.scrollMode !== 'page'} name=${`source-${index}`}>${index === active ? content : nothing}</lr-tab-panel>`)}</lr-tab-group>`,
     header: () => true,
     columnLimit: () => this.limits.columns,
     locale: () => this.effectiveLocale,
@@ -469,6 +471,14 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     headerPart: 'cell',
     activeHighlight: () => this.activeHighlightId,
   });
+
+  constructor() {
+    super();
+    trackScrollRegions(this, () => {
+      const el = this.scrollMode === 'page' ? null : this.renderRoot.querySelector<HTMLElement>('[part="sheet"]');
+      return [el && { el, role: false }];
+    });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -835,10 +845,10 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
         formatters,
       )}<lr-virtual-list
         part="rows"
+        style=${styleMap({ 'min-inline-size': window.style['min-inline-size'] })}
         exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
         data-sheet-index=${index}
         .items=${guard([sheet.body], () => bodyLength <= TABULAR_INDEXED_ROW_THRESHOLD ? sheet.body : nothing)}
-        .scrollElement=${this.table.scrollWindow(this.scrollMode)}
         .source=${indexedSource}
         .renderItem=${this.table.rowRenderer(sheet, [window.columns, this.activeHighlightId, this.strings], (row: unknown, bodyIndex: number) =>
           this.renderRow(
@@ -866,7 +876,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       return html`<p class="empty-note">${this.localize('noData')}</p>`;
     if (sheets.length === 1) return this.renderSheet(sheets[0]!, 0);
     return html`<lr-tab-group
-      ?fill-body=${this.fill && this.scrollMode !== 'page'}
+      ?fill-body=${this.scrollMode !== 'page'}
       .strings=${this.strings}
       @lr-activate=${stopTabularInternalEvent}
       @lr-tab-group-select-request=${stopTabularInternalEvent}
@@ -879,7 +889,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
           html`<lr-tab panel=${`sheet-${index}`} .strings=${this.strings}>${normalizeLabel(sheet.name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`
       )}${sheets.map(
         (sheet, index) =>
-          html`<lr-tab-panel name=${`sheet-${index}`}
+          html`<lr-tab-panel ?fill=${this.scrollMode !== 'page'} name=${`sheet-${index}`}
             >${index === this.activeSheetIndex ? this.renderSheet(sheet, index) : nothing}</lr-tab-panel
           >`
       )}</lr-tab-group

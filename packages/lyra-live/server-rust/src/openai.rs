@@ -109,12 +109,13 @@ impl OpenAiCompatibleConnector {
             value.set_sensitive(true);
             headers.insert(AUTHORIZATION, value);
         }
-        let client = reqwest::Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .read_timeout(READ_TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
+        let client = crate::http_client::build(|builder| {
+            builder
+                .connect_timeout(CONNECT_TIMEOUT)
+                .read_timeout(READ_TIMEOUT)
+                .redirect(reqwest::redirect::Policy::none())
+        })
+        .map_err(|_| ConfigError::new("the HTTP client could not be built"))?;
         Ok(Self {
             options: BodyOptions {
                 strict_call_ids: is_mistral(provider_id, &base_url),

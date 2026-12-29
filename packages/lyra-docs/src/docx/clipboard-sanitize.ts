@@ -133,7 +133,7 @@ export function sanitizeClipboardHtmlSync(
 
   for (const link of doc.querySelectorAll('a[href], area[href]')) {
     const href = link.getAttribute('href') ?? '';
-    const cleaned = href.replace(/[\t\n\r]/g, '').trim();
+    const cleaned = href.replace(/[\t\n\r]/g, '').replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
     if (!isSafeDocxHyperlink(cleaned)) {
       link.removeAttribute('href');
       mutated = true;

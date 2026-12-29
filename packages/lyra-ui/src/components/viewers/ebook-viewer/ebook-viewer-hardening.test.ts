@@ -232,6 +232,8 @@ describe('lr-ebook-viewer hardening', () => {
         `<pattern id="q" ${area} href="${file}#p"/><rect ${area} fill="url(#q)"/>`,
         `<linearGradient id="q" xlink:href="${file}#p"/><rect ${area} fill="url(#q)"/>`,
         `<rect ${area} fill="url(${file}#p)" stroke="url('${file}#p')" mask="url( &quot;${file}#k&quot; )" clip-path="u\\72l(${file}#c)" filter="URL(${file}#f)"/>`,
+        `<path d="M0 0L50 50L99 99" style="stroke: red; marker: url(${file}#m)"/>`,
+        `<rect ${area} style="mask: url(${file}#k); clip-path: url(${file}#c); filter: url(${file}#f); fill: url(${file}#p)"/>`,
         `<path d="M0 0L50 50" marker-end="url(${file}#m)" stroke="red"><set attributeName="fill" to="url(${file}#p)"/></path>`,
       ]) {
         expect(await leaves(renderSection(page(body), fake.hooks), (chapter) => {
@@ -245,7 +247,6 @@ describe('lr-ebook-viewer hardening', () => {
         [`<filter id="q"><feImage href="${file}"/></filter><rect ${area} filter="url(#q)"/>`],
         [`<rect ${area}/>`, `<style>rect { fill: url(${file}#p); mask: url(${file}#k) }</style>`],
         [`<rect ${area}/>`, `<style>rect { clip-path: url(${file}#c); filter: url(${file}#f) }</style>`],
-        [`<path d="M0 0L50 50L99 99" style="stroke: red; marker: url(${file}#m)"/>`],
         ['', `<style>body { block-size: 100px; background: url(${file}) } body::before { content: url(${file}) }</style>`],
       ] as const) {
         expect(await leaves(renderSection(page(body, head), fake.hooks), (chapter) => {
@@ -260,6 +261,43 @@ describe('lr-ebook-viewer hardening', () => {
       URL.revokeObjectURL(file);
     }
   }).timeout(30_000);
+
+  it('empties a drawing that repeats itself too often, removes hidden references, and keeps ordinary drawings', async () => {
+    const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One' } });
+    __setEpubJsForTesting(fake.factory);
+    const el = await fixture<LyraEbookViewer>(html`<lr-ebook-viewer src="https://example.test/book.epub"></lr-ebook-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-busy') === 'false', 'book ready');
+    const shown = (body: string): Element => new DOMParser().parseFromString(renderSection('<html xmlns="http://www.w3.org/1999/xhtml"><head><title>T</title></head><body>'
+      + `<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/1999/xlink">${body}</svg></body></html>`, fake.hooks), 'text/html').querySelector('svg')!;
+    const chain = (depth: number, step: (level: number) => string): string =>
+      `<defs><rect id="s0"/>${Array.from({ length: depth }, (_, level) => `<mask id="s${level + 1}">${step(level).repeat(2)}</mask>`).join('')}</defs>${step(depth)}`;
+    for (const step of [
+      (level: number) => `<use href="#%73${level}"/>`,
+      (level: number) => `<use x:href="#s${level}"/>`,
+      (level: number) => `<rect mask="url(#s${level})"/>`,
+      (level: number) => `<rect style="mask: url(#s${level})"/>`,
+    ]) {
+      expect([3, 18].map((depth) => shown(chain(depth, step)).querySelectorAll('mask').length), step(0)).to.deep.equal([3, 0]);
+    }
+    for (const [shape, left] of [
+      ['<rect mask="url(#&#xA0;a)"/>', '<rect mask="url(#&nbsp;a)"></rect>'],
+      ['<rect fill="url(&#xA0;#s0)"/>', '<rect></rect>'],
+      ['<rect fill="url(&quot;\'https://example.test/&quot;)"/>', '<rect></rect>'],
+      ['<rect mask="url(\'#\\73 0\')" fill="\\75 rl(#s0)" marker-mid="\\75 rl(#s0)" filter="env(a, url(#s0))" clip-path="attr(a)"/>', '<rect></rect>'],
+      ['<rect><set attributeName="mask" to="url(#s0)"/><animate attributeName="fill" values="url(#s0)"/><set attributeName="x:href" to="#s0"/></rect>', '<rect></rect>'],
+      ['<rect style="--m: url(#s0); fill: red" mask="var(--m)"/>', '<rect style="fill: red;"></rect>'],
+      ...['mask', 'clip-path', 'filter', 'fill', 'stroke', 'marker-mid'].flatMap((property) => ['about:srcdoc#s0', ' #s0', 'other.svg#s0']
+        .map((address) => [`<rect style="${property}: url('${address}'); opacity: 1"/>`, '<rect style="opacity: 1;"></rect>'] as const)),
+      ['<rect style="--m: \\75 rl(#s0); mask: var(--m)"/>', '<rect style=""></rect>'],
+    ] as const) expect(shown(shape).innerHTML, shape).to.equal(left);
+    for (const shape of [
+      '<rect fill="var(--ink, #333)" stroke="url(#g) #000" mask="url(#k)" clip-path="url(\'#c\')" style="--ink: red; fill: var(--ink)"></rect>',
+      '<rect clip-path="path(\'M 0 0 L 10 10 Z\')"></rect>', '<rect style="clip-path: path(evenodd, \'M0 0h9z\')"></rect>', '<rect clip-path="xywh(0 5px 100% 75% round .5% 0)"></rect>',
+      '<rect clip-path="rect(0 10px 10px 0 round 4px)" filter="blur(clamp(1px, 2px, 4px))"></rect>', '<image color-profile="Adobe RGB (1998)"></image>',
+      '<circle r="1"><animate attributeName="r" values="1;9"></animate><set attributeName="opacity" to="0"></set></circle>',
+      '<path style="fill:url(#g);stroke:none;marker-end:url(#m);filter:url(#f)" d="M0 0L9 9"></path>',
+    ]) expect(shown(shape).innerHTML, shape).to.equal(shape);
+  });
 
   it('drops a link destination that the author of a chapter recorded, whatever its spelling', async () => {
     const fake = fakeBook({ spine: { 'chapter1.xhtml': 'One' } });

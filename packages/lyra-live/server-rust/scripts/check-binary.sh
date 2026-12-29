@@ -75,7 +75,8 @@ sign_in() {
     sed -n 's/^set-cookie: \([^;]*\).*/\1/p'
 }
 curl -s -o /dev/null -H "cookie: $(sign_in)" -H 'content-type: application/json' -d '{"model":"fake-model","prompt":"hi"}' "$base/chat"
-if ! curl -s -H "cookie: $(sign_in)" "$base/history" | grep -q '"firstPrompt":"hi"'; then
+history=$(curl -s -H "cookie: $(sign_in)" "$base/history") || history=
+if [[ "$history" != *'"firstPrompt":"hi"'* ]]; then
   echo "a second sign-in does not see the conversation of the first" >&2
   exit 1
 fi

@@ -45,8 +45,8 @@ test('duplication comparison fails closed on missing baseline, shrinking coverag
   const baseline = { version: 1, jscpdVersion: '5.4.0', scopes: Object.fromEntries(
     scopes.map((scope) => [scope, { measuredSources: 100, maxPercentage: 2 }]),
   ) };
-  assert.deepEqual(compareDuplication(measured, baseline), []);
-  assert.match(compareDuplication({ ...measured, css: { sources: 90, percentage: 3 } }, baseline).join('\n'),
+  assert.deepEqual(compareDuplication(measured, baseline, '5.4.0'), []);
+  assert.match(compareDuplication({ ...measured, css: { sources: 90, percentage: 3 } }, baseline, '5.4.0').join('\n'),
     /source coverage shrank.*exceeds/s);
   assert.deepEqual(compareDuplication(measured, baseline, '5.4.3'), []);
   for (const installed of ['5.5.0', '6.4.0']) {

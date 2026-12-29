@@ -37,8 +37,8 @@ mkdir -p "${REFERENCES_DIR}"
 for file in index.md tokens.md peers.md migration.md; do
   cp "${LLMS_DIR}/${file}" "${REFERENCES_DIR}/${file}"
 done
-cp -r "${LLMS_DIR}/shared" "${REFERENCES_DIR}/shared"
-cp -r "${LLMS_DIR}/components" "${REFERENCES_DIR}/components"
+cp -R "${LLMS_DIR}/shared" "${REFERENCES_DIR}/shared"
+cp -R "${LLMS_DIR}/components" "${REFERENCES_DIR}/components"
 node "${ROOT_DIR}/scripts/skill-reference-context.mjs" "${REFERENCES_DIR}" \
   "${ROOT_DIR}/packages/lyra-ui/CHANGELOG.md"
 
@@ -72,7 +72,7 @@ package_skill() {
 
   echo "Packaging ${output_path}..."
   rm -f "${output_path}"
-  cp -r "${source_dir}" "${staging_dir}"
+  cp -R "${source_dir}" "${staging_dir}"
   find "${staging_dir}" -name '.DS_Store' -delete
   # Build a byte-for-byte stable ZIP: normalize timestamps, permissions, traversal order, and
   # compression settings instead of relying on platform-specific `zip` metadata.

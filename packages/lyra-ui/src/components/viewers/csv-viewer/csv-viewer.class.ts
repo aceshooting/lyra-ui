@@ -47,6 +47,7 @@ import {
   loadPapaParseCached,
   type PapaParseApi,
 } from '../../../internal/papaparse-loader.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { styles } from './csv-viewer.styles.js';
 import {
   delimitedCellText as cell,
@@ -141,11 +142,11 @@ class LyraCsvViewerBase extends LyraElement<LyraCsvViewerEventMap> {}
  *   scans at most 4,000,000 cell code units, and retains at most 1,000 matches;
  *   `matchCountExact=false` identifies a ceiling-truncated lower bound.
  * @csspart base - The root wrapper with explicit `aria-busy` loading state.
- * @csspart body - The wrapper around the fetched-state content, capped by `max-height`; the nested
- *   virtual-list remains the data-row scrollport within that allocation.
- * @csspart sheet - The named `role="table"` wrapper around the header row and virtualized body.
+ * @csspart body - The wrapper around the fetched-state content, capped by `max-height`.
+ * @csspart sheet - The named `role="table"` wrapper around the header row and virtualized body. It
+ *   scrolls both axes, unless `scroll-mode="page"` leaves that to the page.
  * @csspart rows - The virtualized row list.
- * @csspart header-row - The persistent header above the virtualized row scrollport, rendered unless
+ * @csspart header-row - The persistent header, pinned above the scrolling rows, rendered unless
  *   `without-header-row` is set.
  * @csspart data-row - One virtualized data row.
  * @csspart cell - One rendered cell.
@@ -163,9 +164,8 @@ class LyraCsvViewerBase extends LyraElement<LyraCsvViewerEventMap> {}
  *   cell. The active highlight changes a private warning-color default; an inherited or direct
  *   public value remains authoritative.
  * @cssprop [--lr-csv-viewer-max-height=none] - Maximum block size allocated to `[part="body"]`;
- *   the nested virtual-list scrolls data rows within the remainder below the persistent header.
- *   While the token is unset the body is uncapped but the row list still caps at
- *   `var(--lr-size-20rem)`; `fill` lifts both caps. The `maxHeight` property sets this token inline on `[part="base"]`.
+ *   the rows scroll within it below the persistent header. While the token is unset the body is
+ *   uncapped but the table, header included, still caps at `var(--lr-size-20rem)`; `fill` lifts both caps. The `maxHeight` property sets this token inline on `[part="base"]`.
  * @cssprop [--lr-csv-viewer-sticky-header-offset=0] - Distance the sticky header row pins below the
  *   top (block-start) edge of the page scrollport under `scroll-mode="page"`, such as the height of
  *   an app shell's own sticky top bar. Ignored in `self` mode, where the header pins at the top of
@@ -359,6 +359,14 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     headerPart: 'cell',
     activeHighlight: () => this.activeHighlightId,
   });
+
+  constructor() {
+    super();
+    trackScrollRegions(this, () => {
+      const el = this.scrollMode === 'page' ? null : this.renderRoot.querySelector<HTMLElement>('[part="sheet"]');
+      return [el && { el, role: false }];
+    });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -657,9 +665,9 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
             ? this.renderRow(header, count, 'header-row', 1, window)
             : nothing}<lr-virtual-list
             part="rows"
+            style=${styleMap({ 'min-inline-size': window.style['min-inline-size'] })}
             exportparts="data-row:data-row, cell:cell, cell-highlight:cell-highlight, cell-highlight-action:cell-highlight-action"
             .items=${bodyLength <= TABULAR_INDEXED_ROW_THRESHOLD ? body : nothing}
-            .scrollElement=${this.table.scrollWindow(this.scrollMode)}
             .source=${indexedSource}
             .renderItem=${renderItem}
             .keyFunction=${bodyLength <= TABULAR_INDEXED_ROW_THRESHOLD ? tabularIndexKey : undefined}

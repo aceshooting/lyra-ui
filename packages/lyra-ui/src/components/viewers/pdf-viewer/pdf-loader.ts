@@ -32,6 +32,10 @@ export interface PdfViewportApi {
   height: number;
   /** Scale the viewport was created at. */
   scale?: number;
+  /** The page's own clockwise rotation in degrees. */
+  rotation?: number;
+  /** Size of the page's user space unit in points; `scale` does not include it. */
+  userUnit?: number;
   /** Affine `[a, b, c, d, e, f]` from PDF user space to viewport pixels, including the page's rotation. */
   transform?: unknown;
 }

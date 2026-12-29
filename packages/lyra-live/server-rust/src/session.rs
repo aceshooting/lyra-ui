@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
@@ -181,7 +181,7 @@ impl PasswordSessions {
         }
         let a = Sha256::digest(candidate.as_bytes());
         let b = Sha256::digest(self.password.as_bytes());
-        a.ct_eq(&b).into()
+        a.as_slice().ct_eq(b.as_slice()).into()
     }
 
     /// A new session token.

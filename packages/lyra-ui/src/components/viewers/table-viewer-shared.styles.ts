@@ -8,13 +8,14 @@ import { css, unsafeCSS, type CSSResult } from 'lit';
 export const tableColumnDivider = css`
   border-inline-end: var(--_lr-table-column-divider, var(--lr-border-width-thin)) solid var(--lr-color-border-subtle);
 `;
+import { themedScrollbar } from '../../internal/themed-scrollbar.styles.js';
 import { forcedColorsInteractiveOutline } from '../../internal/forced-colors.styles.js';
-import { activeFill, focusRingShorthandInsetOffset, iconHitTarget, interactiveTransition } from '../../internal/interactive-control.styles.js';
+import { activeFill, focusRingShorthandInset, focusRingShorthandInsetOffset, iconHitTarget, interactiveTransition } from '../../internal/interactive-control.styles.js';
 
 /**
  * Grid chrome shared by the csv and spreadsheet viewers; `maxHeightToken` names the viewer's own
- * max-height custom property. The body caps at that token (uncapped by default) and the composed
- * row list shrinks to its content up to the same token (the default list cap when unset).
+ * max-height custom property. The body caps at that token (uncapped by default) and the sheet,
+ * which scrolls both axes, shrinks to its content up to the same token (20rem when unset).
  * `stickyHeaderOffsetToken` names the viewer's page-mode header inset (default 0).
  */
 export function delimitedGridStyles(maxHeightToken: CSSResult, stickyHeaderOffsetToken: CSSResult): CSSResult {
@@ -32,24 +33,25 @@ export function delimitedGridStyles(maxHeightToken: CSSResult, stickyHeaderOffse
     max-block-size: var(${maxHeightToken}, none);
   }
   ${viewerFillStyles('[part="body"]', '[fill]:not([scroll-mode="page"])')}
-  /* Under fill, the sheet and its row list flex into the filled body, and the list's own height
-     cap yields to the allocation instead of trapping populated rows at the default or max-height. */
-  :host([fill]:not([scroll-mode='page'])) [part='sheet'],
-  :host([fill]:not([scroll-mode='page'])) [part='rows'] {
-    flex: 1 1 0;
-    min-block-size: 0;
+  /* One scroller for both axes keeps its scrollbars at the edges of the viewer. */
+  [part='sheet'] {
+    overflow: auto;
+    overscroll-behavior: contain;
+    max-block-size: var(${maxHeightToken}, var(--lr-size-20rem));
+    ${themedScrollbar()}
   }
-  :host([fill]:not([scroll-mode='page'])) [part='rows']::part(base) {
-    block-size: 100%;
+  /* no-hover-state: a scroll region is not a pointer target; the inset ring marks keyboard focus. */
+  [part='sheet']:focus-visible {
+    ${focusRingShorthandInset}
+  }
+  :host([fill]:not([scroll-mode='page'])) [part='sheet'] {
+    flex: 1 1 0;
     max-block-size: none;
   }
-  /* The body caps the vertical axis and the sheet owns horizontal overflow; both axes stay pinned
-     non-visible because pinning only overflow-x forces overflow-y to auto (phantom scrollbar). */
-  [part='sheet'] {
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
   [part='header-row'] {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--lr-layer-content);
     display: grid;
     min-inline-size: max-content;
     align-items: center;
@@ -74,29 +76,15 @@ export function delimitedGridStyles(maxHeightToken: CSSResult, stickyHeaderOffse
     min-inline-size: max-content;
     align-items: center;
   }
-  [part='header-row'] { flex-shrink: 0; }
-  [part='rows'] {
-    display: flex;
-    flex-direction: column;
-    min-block-size: 0;
-    min-inline-size: max-content;
-  }
-  [part='rows']::part(base) {
-    block-size: auto;
-    max-block-size: var(${maxHeightToken}, var(--lr-size-20rem));
-    min-block-size: 0;
-  }
-  :host([scroll-mode='page']) :is([part='body'], [part='sheet']),
-  :host([scroll-mode='page']) [part='rows']::part(base) {
+  [part='header-row'], [part='rows'] { flex-shrink: 0; }
+  :host([scroll-mode='page']) :is([part='body'], [part='sheet']) {
     max-block-size: none;
     overflow: visible;
   }
   /* The page scrollport's top edge can sit under an app shell's own sticky bar, so page mode pins
      the header the viewer's offset token below it; a self-scrolling body pins at its own edge. */
   :host([scroll-mode='page']) [part='header-row'] {
-    position: sticky;
     inset-block-start: var(${stickyHeaderOffsetToken}, 0);
-    z-index: var(--lr-layer-content);
   }
 `;
 }

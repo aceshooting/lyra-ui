@@ -50,6 +50,7 @@ import {
   nestedTags,
   quotedStringRanges,
   receiverBefore,
+  provenTag,
   receiverElement,
   reliedOnSites,
   renameIgnoredRanges,
@@ -99,6 +100,7 @@ const UNUSED_ACKNOWLEDGEMENT = 'UNUSED_ACKNOWLEDGEMENT';
 const ANCHORED_MEMBER =
   /\b(?:querySelector|closest|createElement)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9]+(?:-[a-z0-9]+)*)\1\s*\)\s*!?\s*(?:\?\.|\.)\s*([A-Za-z_$][\w$]*)/g;
 const ATTRIBUTE_METHODS = new Set(['setAttribute', 'getAttribute', 'hasAttribute', 'removeAttribute', 'toggleAttribute']);
+const LISTENER_ON_RECEIVER = /\b(?:add|remove)EventListener\s*\(\s*$/;
 const LISTENER_METHODS = new Set(['addEventListener', 'removeEventListener']);
 // Static attribute strings reach the element as attributes only in plain HTML (including Angular
 // templates and Markdown) and in Lit `html` templates. React 19, Vue and Svelte assign a string to
@@ -130,6 +132,7 @@ export function migrateRenameText(original, contract, options) {
     bareImportEcosystems: new Set(),
     blockedLocalMigrations: new Set(),
     constructedEvents: new Set(),
+    looseEvents: new Set(),
     scriptedDefaults: new Set(),
     mentioned: new Set(),
     nesting: new Map(),
@@ -154,31 +157,50 @@ export function migrateRenameText(original, contract, options) {
   const acknowledgements = scanReviewAcknowledgements(original, ignoredRanges, starts, openingTokens);
   const litTemplates = LIT_TEMPLATE_FILE.test(file) ? rangeTester(taggedTemplateRanges(original, ['html', 'svg'], inComment)) : () => false;
   const templates = templateLiteralRanges(original, inComment);
-  const inLiteral = rangeTester(mergeRanges([...quotedStringRanges(original, inComment), ...templates]));
+  const literals = mergeRanges([...quotedStringRanges(original, inComment), ...templates]);
+  const inLiteral = rangeTester(literals);
   const inCss = rangeTester(stylesheetRanges(original, file, inComment));
   const attributeSemantics = (offset) => ATTRIBUTE_SEMANTICS_FILE.test(file) || litTemplates(offset);
   const formsOf = (binding, attribute, token) =>
     bindingForms(binding, attribute, !attributeSemantics(token.start));
   const release = `Lyra ${profile.toMajor}`;
   const removal = `${profile.aliasRemovalMajor}.0.0`;
+  /** The names that an old event name can become in a rewrite. */
+  const newEventNames = (name) => [...profile.renamesNamed('event', name).map((entry) => entry.to),
+    ...profile.retiredEventsNamed(name).filter((entry) => entry.sameDetail).map((entry) => entry.replacement)];
   // An application that constructs a Lyra event itself (tests, adapters, re-dispatch) keeps sending
   // the name it wrote; moving that name's listeners anywhere in the scanned set would disconnect them.
   for (const name of constructedEventNames(original, inComment)) {
-    if (profile.renamesNamed('event', name).length) result.constructedEvents.add(name);
+    if (newEventNames(name).length) result.constructedEvents.add(name);
   }
   const constructedEvents = new Set([...(options.constructedEvents ?? []), ...result.constructedEvents]);
   // Listener calls by receiver and handler. One handler added for both an old name and its
   // new name on one receiver runs twice per activation while both names fire; renamed, the DOM
   // keeps only one of the two identical registrations and the handler would silently run once.
-  const listeners = profile.data.renames.some((entry) => entry.kind === 'event') ? listenerCalls(original, inComment) : [];
+  const listeners = profile.data.renames.some((entry) => entry.kind === 'event') || profile.data.retiredEvents.some((entry) => entry.sameDetail) ? listenerCalls(original, inComment) : [];
   /** Whether this listener call's receiver already adds or removes the same handler for a new name of `name`, or may do so. */
-  const sameHandlerListens = (quote, name) => {
+  const listenerConflict = (quote, name) => {
     const own = listeners.find((call) => call.names?.some((entry) => entry.start === quote + 1));
     const same = own ? listeners.filter((call) => call.identity === own.identity) : [];
-    if (same.some((call) => call.names?.some(({ value }) => profile.renamesNamed('event', name).some((entry) => value === entry.to)))) return 'same-handler';
+    if (same.some((call) => call.names?.some(({ value }) => newEventNames(name).includes(value)))) return 'same-handler';
     if (same.some((call) => !call.names)) return 'computed-name';
     return assertsType(original, quote + name.length + 2) && 'typed-name';
   };
+  // An event name that any scanned file also holds outside a listener call that can be rewritten: renamed at one place
+  // only, the listener would no longer be removed.
+  const inQuotes = rangeTester(mergeRanges(quotedStringRanges(original, inComment)));
+  const unproven = new Set();
+  for (const match of original.matchAll(/(['"`])(?:(?:window|document|body):)?(lr-[a-z0-9]+(?:-[a-z0-9]+)*)\1/g)) {
+    const retired = profile.retiredEventsNamed(match[2]).filter((entry) => entry.sameDetail);
+    if (!retired.length || inComment(match.index)) continue;
+    const call = LISTENER_ON_RECEIVER.exec(original.slice(Math.max(0, match.index - 120), match.index));
+    if (!call && match[1] === '`' && (inQuotes(match.index) || /\.(?:md|markdown)$/i.test(file))) continue;
+    const tag = call ? provenTag(original, match.index - call[0].length, inComment, inLiteral) : null;
+    if (retired.some((entry) => entry.tag !== tag)) unproven.add(match.index);
+    if (unproven.has(match.index) || listenerConflict(match.index, match[2])) result.looseEvents.add(match[2]);
+  }
+  const loose = new Set([...(options.looseEvents ?? []), ...result.looseEvents]);
+  const sameHandlerListens = (quote, name) => (unproven.has(quote) ? 'unproven' : loose.has(name) ? 'other-use' : listenerConflict(quote, name));
   const written = scriptWrites(original, inComment);
   const edits = [];
   const seenWarnings = new Set();
@@ -241,8 +263,8 @@ export function migrateRenameText(original, contract, options) {
     tag: entry.tag, member: entry.property, code: 'PROPERTY_CHANGE_REVIEW', target: entry.property,
     message: `Review ${entry.tag}.${entry.property}${entry.method ? '()' : ''} for ${release}: ${entry.summary}`,
   });
-  reportModuleReviews(original, file, profile.data.moduleReviews, openingTokens, inComment, warn);
-  if (profile.reviewUpgrade) result.signs = reportUpgradeReviews(original, { openingTokens, mentioned, inComment, inCss, inLiteral, compoundTypeBefore, warn });
+  reportModuleReviews(original, file, profile.data.moduleReviews, openingTokens, inComment, rewrite, warn);
+  if (profile.reviewUpgrade) result.signs = reportUpgradeReviews(original, { openingTokens, mentioned, inComment, inCss, inLiteral, literals, compoundTypeBefore, written, rewrite, warn });
   applyGlobals(original, file, profile.data.globals, { inComment, inCss, inLiteral, openingTokens, compoundTypeBefore, mentioned, project, rewrite, warn });
   if (profile.data.rules.includes('theme-scopes')) {
     const analysis = analyzeThemeScopes(original, { file });
@@ -317,6 +339,8 @@ export function migrateRenameText(original, contract, options) {
   /** What an event listener on `owner` (or an unowned listener) would be rewritten to, without side effects. */
   const eventMove = (name, owner, rewritable = true) => {
     if (constructedEvents.has(name)) return null;
+    const retired = owner ? profile.retiredEventFor(owner, name) : null;
+    if (retired?.sameDetail) return retired.replacement;
     const own = owner ? profile.renameFor(owner, 'event', name) : null;
     if (own) return profile.targetKeepers('event', name, own.to).length ? null : own.to;
     if (!rewritable || !profile.renamesNamed('event', name).length || profile.exposes('event', name, owner)) return null;
@@ -364,8 +388,22 @@ export function migrateRenameText(original, contract, options) {
   /** What a listener on an element that a script names can hear from: the markup shows it, or else every component of this file counts. */
   const insideElement = (element) => () => (element?.token ? inside(element.token) : (!element?.created && nesting.get(element?.tag)) || mentioned);
 
+  /** Why a listener that the tool renames elsewhere stays as it is here. */
+  const whyKept = (context, conflict) =>
+    context === 'event name string' ? ' Not changed: the tool does not follow an event name outside a listener call.'
+    : conflict === 'unproven' ? ' Not changed: the element is not selected here, or its variable is also used in another way in this file.'
+    : conflict === 'other-use' ? ' Not changed: this event name is also used in another way in the scanned files, and both ends of a listener need one name.'
+    : conflict ? ' Not changed: this element also listens to the new name.' : '';
+
   const eventSite = ({ name, start, owner, context, rewritable = true, conflict = false, ownOnly = false, nested = noTags }) => {
     const retired = owner ? profile.retiredEventFor(owner, name) : null;
+    if (retired?.sameDetail && rewritable && !conflict && eventMove(name, owner)) {
+      rewrite(start, start + name.length, retired.replacement, {
+        tag: owner, member: name, action: 'rewrite-event', target: retired.replacement,
+        message: `Rename the ${owner} event ${name} to ${retired.replacement}. ${retired.summary}`,
+      });
+      return;
+    }
     const retiredCandidates = heardFrom(profile.retiredEventsNamed(name), retired, name, owner, nested);
     if (retiredCandidates.length) {
       warn(start, {
@@ -375,6 +413,7 @@ export function migrateRenameText(original, contract, options) {
         target: unique(retiredCandidates.map((entry) => entry.replacement)).join(', '),
         message: `${name} is no longer dispatched by ${list(retiredCandidates.map((entry) => entry.tag))} in ${release}. ` +
           retiredCandidates.map((entry) => `${entry.tag}: use ${entry.replacement}. ${entry.summary}`).join(' ') +
+          (retiredCandidates.some((entry) => entry.sameDetail) ? whyKept(context, conflict) : '') +
           ' Review this listener and its matching removal together; keep unrelated events with the same spelling, ' +
           'check nested event targets, and merge any existing canonical listener without dropping or duplicating handler calls.',
       });
@@ -451,7 +490,7 @@ export function migrateRenameText(original, contract, options) {
         message:
           `The ${current} event detail changed in ${release} and cannot be aliased: ` +
           affected.map((entry) => `${entry.tag}: ${entry.summary}`).join(' ') +
-          ` Update this handler if it reads the detail of ${affected.length === 1 && ownDetail ? `the ${owner} event` : 'one of these components'}.`,
+          ` Update this handler if it ${affected.some((entry) => /move preventDefault\(\)/i.test(entry.summary)) ? 'calls preventDefault(), which no longer has an effect, or ' : ''}reads the detail of ${affected.length === 1 && ownDetail ? `the ${owner} event` : 'one of these components'}.`,
       });
     }
     const gained = current === name && !ownOnly
@@ -1161,14 +1200,13 @@ export function migrateRenameText(original, contract, options) {
   const eventNameMatters = (name) =>
     profile.renamesNamed('event', name).length || profile.detailsNamed(name).length || profile.retiredEventsNamed(name).length ||
     profile.reviewsNamed('event', name).length || profile.gainedOwners('event', name).length;
-  const inQuotes = rangeTester(mergeRanges(quotedStringRanges(original, inComment)));
   for (const match of original.matchAll(/(['"`])(?:(window|document|body):)?(lr-[a-z0-9]+(?:-[a-z0-9]+)*)\1/g)) {
     const name = match[3];
     if (handledStrings.has(match.index) || inComment(match.index) || !eventNameMatters(name)) continue;
     const before = original.slice(Math.max(0, match.index - 120), match.index);
     if (!match[2] && TAG_API_CALL_BEFORE.test(before)) continue;
     const listener = LISTENER_CALL_BEFORE.test(before);
-    const call = /\b(?:add|remove)EventListener\s*\(\s*$/.exec(before);
+    const call = LISTENER_ON_RECEIVER.exec(before);
     // `name` in a sentence: inside a quoted string, or outside a listener call in Markdown.
     if (match[1] === '`' && (inQuotes(match.index) || (!listener && /\.(?:md|markdown)$/i.test(file)))) continue;
     const element = call ? receiverElement(original, receiverBefore(original, match.index - call[0].length), openingTokens) : null;

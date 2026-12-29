@@ -1,17 +1,18 @@
 // Reports deprecated and removed module exports, entry points, window events and root attributes of a rename profile.
 
 import { moduleSpecifierContext, parseNamedModuleBindings, parseTagAttributes, regexEscape } from './migration-analysis.mjs';
-import { mergeRanges, rangeTester, templateLiteralRanges } from './migration-lexer.mjs';
+import { blankRanges, commentRanges, mergeRanges, rangeTester, templateLiteralRanges } from './migration-lexer.mjs';
 import { ALL_ENTRY } from './migration-profile-globals.mjs';
 import { LISTENER_CALL_BEFORE, quotedStringRanges, stylesheetRanges } from './migration-rename-scan.mjs';
 
 /**
- * Module migrations are semantic reviews, never edits. Imports establish ownership for named
+ * Module migrations are semantic reviews. Only a type with `alias`, a second name for one type of the same module, is
+ * edited in a named import or re-export: `New as Old` keeps the local name. Imports establish ownership for named
  * exports; window events and root attributes have global reach and need no local module import.
  * Namespace/dynamic imports remain explicit review sites because a text scanner cannot follow
  * all aliases, destructuring, callback arguments or re-exports across application modules.
  */
-export function reportModuleReviews(text, file, reviews, openingTokens, inComment, warn) {
+export function reportModuleReviews(text, file, reviews, openingTokens, inComment, rewrite, warn) {
   if (!reviews.length) return;
   const packageName = '@aceshooting/lyra-ui';
   const specifierOf = (subpath) => `${packageName}${subpath.slice(1)}`;
@@ -48,12 +49,28 @@ export function reportModuleReviews(text, file, reviews, openingTokens, inCommen
     if (inComment(match.index) || inLiteral(match.index)) continue;
     const available = namedFor(match.groups.source);
     const bodyStart = match.index + match[0].indexOf('{') + 1;
-    for (const binding of parseNamedModuleBindings(match.groups.bindings)) {
+    const found = new Set();
+    // Without comments, at the same offsets. A statement with a name written as a string is left to the reader.
+    const uncommented = blankRanges(match.groups.bindings, commentRanges(match.groups.bindings));
+    const quoted = /['"]/.test(uncommented);
+    const names = uncommented.replace(/['"]/g, ' ');
+    for (const binding of parseNamedModuleBindings(names)) {
       const review = available.find((entry) => entry.name === binding.imported);
       if (!review) continue;
-      const member = [...match.groups.bindings.matchAll(new RegExp(`(?<![$\\w])${regexEscape(binding.imported)}(?![$\\w])`, 'g'))]
-        .find((candidate) => !inComment(bodyStart + candidate.index));
-      if (member) report(bodyStart + member.index, review);
+      const member = [...names.matchAll(new RegExp(`(?<![$\\w])${regexEscape(binding.imported)}(?![$\\w])`, 'g'))]
+        .find(({ index }) => !found.has(index) && !/\bas\s+$/.test(names.slice(0, index)));
+      if (!member) continue;
+      found.add(member.index);
+      const start = bodyStart + member.index;
+      const end = start + review.name.length;
+      if (!review.alias || quoted) report(start, review);
+      else {
+        const named = /^\s*as(?![$\w])/.test(names.slice(member.index + review.name.length));
+        rewrite(start, end, named ? review.replacement : `${review.replacement} as ${review.name}`, {
+          tag: null, member: review.name, action: 'rewrite-export', target: review.replacement,
+          message: `${review.name} is a deprecated second name of the type ${review.replacement}, scheduled for removal in ${review.removalNotBefore}.`,
+        });
+      }
     }
     handledSpecifiers.add(match.index + match[0].lastIndexOf(match.groups.source) - 1);
   }

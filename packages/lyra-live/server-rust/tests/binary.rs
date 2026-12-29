@@ -184,3 +184,46 @@ async fn hourly_limits_hold_for_each_address() {
         assert_eq!(response.status(), status, "{headers:?}");
     }
 }
+
+/// Answers every connection with 401, as a provider that refuses the key.
+fn refusing_provider() -> u16 {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut request = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            while request.read_line(&mut line).is_ok_and(|read| read > 2) {
+                line.clear();
+            }
+            let _ = std::io::Write::write_all(
+                &mut stream,
+                b"HTTP/1.1 401 Unauthorized\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+            );
+        }
+    });
+    port
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_ca_certificates_it_starts_with_a_warning_and_only_https_fails() {
+    let port = refusing_provider();
+    for (scheme, code) in [("http", "provider-auth"), ("https", "network")] {
+        let url = format!("{scheme}://127.0.0.1:{port}");
+        let program = Program::start(&[
+            ("SSL_CERT_FILE", "/nonexistent/certificates.pem"),
+            ("SSL_CERT_DIR", "/nonexistent/certificates"),
+            ("LYRA_LIVE_FAKE_REPLY", ""),
+            ("LYRA_LIVE_ANTHROPIC_API_KEY", "dummy"),
+            ("LYRA_LIVE_ANTHROPIC_MODELS", "a-model"),
+            ("LYRA_LIVE_ANTHROPIC_BASE_URL", &url),
+        ]);
+        let body = json!({ "model": "a-model", "prompt": "hi" });
+        let answer = program.post("/chat", &[], body).await.text().await.unwrap();
+        assert!(answer.contains(&format!(r#""code":"{code}""#)), "{answer}");
+        let (status, log) = program.stop();
+        assert!(status.success(), "{status}");
+        assert_eq!(log.matches("ca_certificates_missing").count(), 1, "{log}");
+        assert!(log.contains("ca-certificates"), "{log}");
+    }
+}

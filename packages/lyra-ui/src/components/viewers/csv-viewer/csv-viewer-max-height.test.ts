@@ -21,15 +21,15 @@ async function mount(rowCount: number, maxHeight: string): Promise<LyraCsvViewer
 describe('lr-csv-viewer max-height', () => {
   it('shrinks to a short table instead of reserving the full list height', async () => {
     const el = await mount(2, '40rem');
-    const rows = el.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!;
-    expect(rows.getBoundingClientRect().height).to.be.lessThan(160);
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    expect(sheet.getBoundingClientRect().height).to.be.lessThan(160);
   });
 
   it('caps a long table at the max-height with a single scroll container', async () => {
     const el = await mount(300, '10rem');
-    const rows = el.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!;
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
     const cap = parseFloat(getComputedStyle(el).fontSize) * 10;
-    expect(rows.getBoundingClientRect().height).to.be.at.most(cap + 1);
+    expect(sheet.getBoundingClientRect().height).to.be.at.most(cap + 1);
     const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]');
     if (body) expect(body.scrollHeight).to.be.at.most(body.clientHeight + 1);
   });

@@ -72,7 +72,7 @@ fn check(validators: &HashMap<&str, jsonschema::Validator>, schema: &str, value:
     let validator = &validators[schema];
     let errors: Vec<String> = validator
         .iter_errors(value)
-        .map(|e| format!("{} at {}", e, e.instance_path))
+        .map(|e| format!("{} at {}", e, e.instance_path()))
         .collect();
     assert!(
         errors.is_empty(),
