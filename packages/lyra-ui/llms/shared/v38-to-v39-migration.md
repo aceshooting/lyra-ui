@@ -71,6 +71,19 @@ dialog.addEventListener('lr-close-request', (event) => {
 });
 ```
 
+A guard without a condition on the source needs one more check. Otherwise it also stops your own `close()`:
+
+```ts
+// Before
+dialog.addEventListener('lr-request-close', (event) => {
+  if (saving) event.preventDefault();
+});
+// After
+dialog.addEventListener('lr-close-request', (event) => {
+  if (event.detail.reason !== 'api' && saving) event.preventDefault();
+});
+```
+
 On `lr-dialog`, `lr-drawer` and `lr-sheet`, `'keyboard'` is now `'escape'` and `'overlay'` is `'backdrop'`. `close()`,
 `hide()` and `open = false` ask too, with the reason `'api'`, or the text that you pass to `close()`. A guard that must
 let your own code close the surface returns early for `'api'` and for your own texts.
@@ -717,6 +730,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **Types of `lr-filter-bar`.** `filters` reads as a readonly array of definitions, no longer as your tuple, because
   invalid and repeated definitions are left out. Find one by its id and handle its absence. The value of a `combobox` whose
   `multiple` is a `boolean` variable is `string | readonly string[]`.
+  A helper whose `type` is a variable, such as `'combobox' | 'select'`, no longer matches one definition. Give each type its
+  own object: `{ ...(type === 'combobox' ? { type } : { type }), filterId, label, options }`.
 
   ```ts
   bar.filters[0].label;                                   // before

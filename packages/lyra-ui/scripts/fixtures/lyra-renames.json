@@ -11334,7 +11334,7 @@
           "event": "lr-request-close",
           "replacement": "lr-close-request",
           "direct": true,
-          "summary": "The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false."
+          "summary": "The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. Return early when detail.reason is 'api' to let your own code close it as before."
         },
         {
           "tag": "lr-diff-view",
@@ -11369,7 +11369,7 @@
           "event": "lr-request-close",
           "replacement": "lr-close-request",
           "direct": true,
-          "summary": "The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false."
+          "summary": "The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. Return early when detail.reason is 'api' to let your own code close it as before."
         },
         {
           "tag": "lr-env-list",
