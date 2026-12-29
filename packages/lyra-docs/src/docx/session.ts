@@ -8,7 +8,7 @@ import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngine
 import { normalizeImageInsertion, normalizeImageReplacement, imageInsertionAborted, listenImageInsertionAbort } from './image-insertion-input.js';
 import { DOCX_LIMITS, isDocxImageAction, isDocxTableAction, normalizeDocxAction, normalizeDocxReplacement, normalizeDocxSearch } from './commands.js';
 import { ownDataRecord } from '../shared/own-data-record.js';
-import { isAbortSignal, isUint8Array } from '../shared/realm-brands.js';
+import { abortSignalAborted, isAbortSignal, isUint8Array } from '../shared/realm-brands.js';
 import { registerInternalDocxSession } from './session-bridge.js';
 import type {
   DocxAction, DocxBatchOptions, DocxBatchResult, DocxBatchStep, DocxCommand, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision,
@@ -46,13 +46,12 @@ function searchRevisionOptions(value: unknown, allowSelection = false): DocxResu
     return revision ? ok({ expectedRevision: revision, ...selection }) : refused('invalid-option');
   } catch { return refused('invalid-option'); }
 }
-const nativeAborted = typeof AbortSignal === 'function' ? Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted')!.get! : null;
 const nativeListen = EventTarget.prototype.addEventListener, nativeUnlisten = EventTarget.prototype.removeEventListener;
 /** An abort signal observed only through the platform's own accessors, so no caller code runs while the session changes state. */
 interface OperationSignal { readonly aborted: () => boolean; listen(onAbort: () => void): () => void }
 function operationSignal(signal: AbortSignal): OperationSignal {
   return {
-    aborted: () => Reflect.apply(nativeAborted!, signal, []) as boolean,
+    aborted: () => Reflect.apply(abortSignalAborted, signal, []) as boolean,
     listen(onAbort) {
       Reflect.apply(nativeListen, signal, ['abort', onAbort, { once: true }]);
       return () => { Reflect.apply(nativeUnlisten, signal, ['abort', onAbort]); };

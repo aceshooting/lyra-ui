@@ -5,7 +5,7 @@ export type LyraTileMapLayout = 'europe' | 'world' | 'us-states';
 
 export type LyraTileMapPosition = readonly [column: number, row: number];
 
-/** @deprecated Use {@link LyraTileMapPosition}. */
+/** @deprecated Use `LyraTileMapPosition`. */
 export type TileMapPosition = LyraTileMapPosition;
 
 type Block = readonly [column: number, row: number, rows: readonly string[]];

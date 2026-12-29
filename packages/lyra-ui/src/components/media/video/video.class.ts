@@ -79,7 +79,7 @@ export interface LyraVideoState {
 }
 
 export type {
-  /** @deprecated Use {@link LyraVideoState}. */
+  /** @deprecated Use `LyraVideoState`. */
   LyraVideoState as VideoState,
 };
 

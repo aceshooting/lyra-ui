@@ -42,13 +42,13 @@ export type LyraGanttView = 'tasks' | 'resources';
 /** Time-axis zoom level: the unit of the minor timescale ticks. */
 export type LyraGanttScale = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
 
-/** @deprecated Use {@link LyraGanttScale}. */
+/** @deprecated Use `LyraGanttScale`. */
 export type GanttScale = LyraGanttScale;
 
 /** Built-in table column fields. */
 export type LyraGanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | 'resource';
 
-/** @deprecated Use {@link LyraGanttColumnField}. */
+/** @deprecated Use `LyraGanttColumnField`. */
 export type GanttColumnField = LyraGanttColumnField;
 
 export interface LyraGanttColumn {
@@ -59,7 +59,7 @@ export interface LyraGanttColumn {
   readonly width?: string;
 }
 
-/** @deprecated Use {@link LyraGanttColumn}. */
+/** @deprecated Use `LyraGanttColumn`. */
 export type GanttColumn = LyraGanttColumn;
 
 /** A grid position: a row index and a column (table columns, then the timeline cell). */

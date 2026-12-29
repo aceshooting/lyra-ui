@@ -87,7 +87,8 @@ const lazyMethod = <A extends unknown[], R>(
 ): ((target: object, ...args: A) => R) => {
   let fn: ((...args: A) => R) | undefined;
   return (target, ...args) =>
-    (fn ??= Object.getOwnPropertyDescriptor(proto(), name)!.value as (...args: A) => R).apply(target, args);
+    // Inherited in happy-dom, where `EventTarget` has a base class.
+    (fn ??= Reflect.get(proto(), name) as (...args: A) => R).apply(target, args);
 };
 
 const formElementsGetter = lazyGetter<HTMLFormControlsCollection>(

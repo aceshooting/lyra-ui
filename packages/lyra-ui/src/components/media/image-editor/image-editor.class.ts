@@ -60,7 +60,7 @@ const neutralEdit = snapshotEditorState(undefined);
 const defaultLooks: readonly LyraImageEditorBuiltinPreset[] = Object.freeze(['monochrome', 'vivid']);
 export type LyraImageEditorComparison = 'buttons' | 'split';
 type ImageEditorLegacyDensity = 'default' | 'compact';
-/** @deprecated Use {@linkcode LyraSize} with `size`. */
+/** @deprecated Use `LyraSize` with `size`. */
 export type LyraImageEditorDensity = ImageEditorLegacyDensity;
 /** A named built-in aspect mode or a positive [width, height] pair. */
 export type LyraImageEditorCropRatio = 'original' | 'free' | readonly [number, number];

@@ -106,3 +106,22 @@ test('an ownership check that cannot read the mount marks it lost, exactly once'
     restore();
   }
 });
+
+test('a record with a plain array of removed nodes ends a claim only when it holds the mount', () => {
+  const { Observer, RecordFake, mount, restore } = installMountFakes();
+  const accessor = Object.getOwnPropertyDescriptor(RecordFake.prototype, 'removedNodes')!;
+  try {
+    Reflect.deleteProperty(RecordFake.prototype, 'removedNodes');
+    const node = mount(); let losses = 0;
+    const claim = claimDocxMount(node as unknown as HTMLElement, () => { losses++; }); assert(claim.ok);
+    const record = (removedNodes: unknown[]) => Object.defineProperty(new RecordFake([]), 'removedNodes', { value: removedNodes });
+    Observer.latest.records = [record([]), record([mount()])];
+    assert.equal(claim.value.valid(), true); assert.equal(losses, 0);
+    Observer.latest.records = [record([mount(), node])];
+    assert.equal(claim.value.valid(), false); assert.equal(losses, 1);
+    claim.value.release();
+  } finally {
+    Object.defineProperty(RecordFake.prototype, 'removedNodes', accessor);
+    restore();
+  }
+});

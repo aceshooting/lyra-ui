@@ -12,7 +12,10 @@ function claimDocxMount(mount: HTMLElement, lost: () => void): DocxResult<DocxMo
   const ownerDocument = getter(Node.prototype, 'ownerDocument'), connected = getter(Node.prototype, 'isConnected');
   const parent = getter(Node.prototype, 'parentNode'), children = getter(Node.prototype, 'childNodes');
   const root = Node.prototype.getRootNode, takeRecords = MutationObserver.prototype.takeRecords;
-  const removedNodes = getter(MutationRecord.prototype, 'removedNodes'), length = getter(NodeList.prototype, 'length');
+  // In happy-dom this is a field of the record itself and holds an array.
+  const removedNodes = Object.getOwnPropertyDescriptor(MutationRecord.prototype, 'removedNodes')?.get ??
+    function (this: MutationRecord) { return this.removedNodes; };
+  const length = getter(NodeList.prototype, 'length');
   const item = NodeList.prototype.item, disconnect = MutationObserver.prototype.disconnect;
   const apply = Reflect.apply, enqueue = queueMicrotask, owner = document;
   if (apply(ownerDocument, mount, []) !== owner || !apply(connected, mount, []) || apply(root, mount, []) !== owner ||
@@ -48,11 +51,12 @@ function claimDocxMount(mount: HTMLElement, lost: () => void): DocxResult<DocxMo
     if (records.length > 1024) { if (!chainIntact()) invalidate(); return; }
     let remaining = 4096;
     for (const record of records) {
-      const nodes = apply(removedNodes, record, []), count = apply(length, nodes, []);
+      const nodes: NodeList | Node[] = apply(removedNodes, record, []);
+      const count = Array.isArray(nodes) ? nodes.length : apply(length, nodes, []);
       if (count > remaining) { if (!chainIntact()) invalidate(); return; }
       remaining -= count;
       for (let i = 0; i < count; i++) {
-        const node = apply(item, nodes, [i]);
+        const node = Array.isArray(nodes) ? nodes[i] : apply(item, nodes, [i]);
         if (node && ancestors.has(node)) { invalidate(); return; }
       }
     }

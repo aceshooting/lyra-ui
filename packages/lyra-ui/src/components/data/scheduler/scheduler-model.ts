@@ -28,7 +28,7 @@ export interface LyraSchedulerEvent extends CalendarEvent {
 /** Time-grid presentations. */
 export type LyraSchedulerView = 'day' | 'week' | 'work-week';
 
-/** @deprecated Use {@link LyraSchedulerView}. */
+/** @deprecated Use `LyraSchedulerView`. */
 export type SchedulerView = LyraSchedulerView;
 
 /** Proposal carried by `lr-event-create-request`. */

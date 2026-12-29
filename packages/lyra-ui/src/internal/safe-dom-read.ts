@@ -60,7 +60,15 @@ export const firstChildOf = /* @__PURE__ */ getter<ChildNode | null>(nodeProto, 
 export const nextSiblingOf = /* @__PURE__ */ getter<ChildNode | null>(nodeProto, 'nextSibling');
 export const nextElementSiblingOf = /* @__PURE__ */ getter<Element | null>(elementProto, 'nextElementSibling');
 export const previousElementSiblingOf = /* @__PURE__ */ getter<Element | null>(elementProto, 'previousElementSibling');
-export const textContentOf = /* @__PURE__ */ getter<string | null>(nodeProto, 'textContent');
+// happy-dom answers `Node.prototype.textContent` with an empty string and overrides it on `Element`.
+const nodeTextOf = /* @__PURE__ */ getter<string | null>(
+  () => (elementProto() && Object.hasOwn(elementProto()!, 'textContent') ? elementProto() : nodeProto()), 'textContent',
+);
+export const textDataOf = /* @__PURE__ */ getter<string>(
+  () => (typeof CharacterData === 'undefined' ? undefined : CharacterData.prototype), 'data',
+);
+/** The text of an element or a text node. */
+export const textContentOf = (node: Node): string | null => nodeTypeOf(node) === 3 ? textDataOf(node) : nodeTextOf(node);
 export const getRootNodeOf = /* @__PURE__ */ method<[GetRootNodeOptions?], Node>(nodeProto, 'getRootNode');
 export const containsOf = /* @__PURE__ */ method<[Node | null], boolean>(nodeProto, 'contains');
 export const childrenOf = /* @__PURE__ */ getter(elementProto, 'children', NONE as HTMLCollection);

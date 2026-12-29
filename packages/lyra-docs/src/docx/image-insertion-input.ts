@@ -1,6 +1,7 @@
 import type { DocxImageMetadata } from './image-bytes.js';
 import { inspectDocxImageForInsertion } from './image-bytes.js';
 import { isDocxXmlText } from './xml-text.js';
+import { abortSignalAborted } from '../shared/realm-brands.js';
 import type { DocxInsertImageOptions, DocxResult } from './types.js';
 
 export interface OwnedDocxImageReplacement {
@@ -30,12 +31,11 @@ const byteKind = typedGetter(Symbol.toStringTag), byteBuffer = typedGetter('buff
 const byteOffset = typedGetter('byteOffset'), byteLength = typedGetter('byteLength');
 const bufferLength = descriptor(ArrayBuffer.prototype, 'byteLength')!.get!;
 const bufferResizable = descriptor(ArrayBuffer.prototype, 'resizable')?.get;
-const aborted = descriptor(AbortSignal.prototype, 'aborted')!.get!;
 const listen = EventTarget.prototype.addEventListener, unlisten = EventTarget.prototype.removeEventListener;
 const invalid = (): DocxResult<never> => ({ ok: false, code: 'invalid-option' });
 
 /** Native accessors deliberately ignore any caller-defined signal members. */
-export function imageInsertionAborted(signal: AbortSignal): boolean { return apply(aborted, signal, []); }
+export function imageInsertionAborted(signal: AbortSignal): boolean { return apply(abortSignalAborted, signal, []); }
 export function listenImageInsertionAbort(signal: AbortSignal, listener: () => void): () => void {
   apply(listen, signal, ['abort', listener, { once: true }]);
   return () => { apply(unlisten, signal, ['abort', listener]); };
@@ -98,7 +98,7 @@ function normalizeImageInput(source: unknown, options: unknown,
       normalized.selection = raw['selection'] as NonNullable<DocxInsertImageOptions['selection']>;
     }
     if (Object.hasOwn(raw, 'signal')) {
-      if (apply(aborted, raw['signal'], [])) return { ok: false, code: 'aborted' };
+      if (apply(abortSignalAborted, raw['signal'], [])) return { ok: false, code: 'aborted' };
       normalized.signal = raw['signal'] as AbortSignal;
     }
     const copiedOptions = Object.freeze(normalized), authorized = acceptOptions(copiedOptions);

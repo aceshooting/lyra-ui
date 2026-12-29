@@ -33,12 +33,12 @@ export interface LyraOpenapiOperationRequest {
   readonly signal: AbortSignal;
 }
 
-/** @deprecated Use {@link LyraOpenapiOperationRequest}. */
+/** @deprecated Use `LyraOpenapiOperationRequest`. */
 export type OpenapiOperationRequest = LyraOpenapiOperationRequest;
 
 export type LyraOpenapiOperationFetcher = (request: LyraOpenapiOperationRequest) => Response | Promise<Response>;
 
-/** @deprecated Use {@link LyraOpenapiOperationFetcher}. */
+/** @deprecated Use `LyraOpenapiOperationFetcher`. */
 export type OpenapiOperationFetcher = LyraOpenapiOperationFetcher;
 
 /** Longest parameter value sent. */

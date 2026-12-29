@@ -20,7 +20,7 @@ import {
 import { readOnlyDelivery, subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
 import { idReferenceRecordsMatter } from './id-reference-records.js';
 
-import { attributeOf, childNodesOf, childrenOf, flattenedAssignedNodesOf, getRootNodeOf, hasAttributeOf, isConnectedOf, localNameOf, matchesOf, nextSiblingOf, nodeTypeOf, ownerDocumentOf, parentElementOf, parentNodeOf, safeNodeType, shadowRootOf, textContentOf } from './safe-dom-read.js';
+import { attributeOf, childNodesOf, childrenOf, flattenedAssignedNodesOf, getRootNodeOf, hasAttributeOf, isConnectedOf, localNameOf, matchesOf, nextSiblingOf, nodeTypeOf, ownerDocumentOf, parentElementOf, parentNodeOf, safeNodeType, shadowRootOf, textDataOf } from './safe-dom-read.js';
 export type { AccessibilityElementState } from './accessibility-exposure.js';
 export { isHostLayoutRendered } from './accessibility-exposure.js';
 
@@ -1117,7 +1117,7 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
 
     if (nodeTypeOf(work.node) === 3) {
       if (work.referenced === 'hidden' || (work.available && work.inheritedTextVisible)) {
-        appendBoundedText(context, textContentOf(work.node)!);
+        appendBoundedText(context, textDataOf(work.node));
       }
       continue;
     }

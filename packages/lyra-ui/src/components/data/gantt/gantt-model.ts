@@ -39,7 +39,7 @@ export interface LyraGanttTask {
 /** How a dependency's endpoints relate. */
 export type LyraGanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish';
 
-/** @deprecated Use {@link LyraGanttDependencyType}. */
+/** @deprecated Use `LyraGanttDependencyType`. */
 export type GanttDependencyType = LyraGanttDependencyType;
 
 export interface LyraGanttDependency {
@@ -50,7 +50,7 @@ export interface LyraGanttDependency {
   readonly data?: unknown;
 }
 
-/** @deprecated Use {@link LyraGanttDependency}. */
+/** @deprecated Use `LyraGanttDependency`. */
 export type GanttDependency = LyraGanttDependency;
 
 export interface LyraGanttResource {

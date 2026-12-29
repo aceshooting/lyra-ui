@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { safeNodeType } from './safe-dom-read.js';
+import { safeNodeType, textContentOf } from './safe-dom-read.js';
+import { slotContentKindOf } from './slot-content.js';
 
 describe('safeNodeType', () => {
   it('reads the type of a node, also of a form that hides it with a control', async () => {
@@ -29,4 +30,13 @@ describe('safeNodeType', () => {
     expect(safeNodeType(hidden)).to.equal(1);
     expect(safeNodeType(Object.setPrototypeOf(document.createElement('div'), Array.prototype))).to.equal(1);
   });
+});
+
+it('reads the text of elements and text nodes past members of their own', () => {
+  const span = Object.assign(document.createElement('span'), { textContent: 'Shown' });
+  for (const [node, name] of [[span.firstChild!, 'data'], [span, 'textContent']] as const) {
+    Object.defineProperty(node, name, { get: () => { throw new Error('no'); } });
+    expect(textContentOf(node)).to.equal('Shown');
+    expect(slotContentKindOf([node])).to.equal(1);
+  }
 });

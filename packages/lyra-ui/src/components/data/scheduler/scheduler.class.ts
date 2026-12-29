@@ -93,14 +93,14 @@ export type {
 };
 
 export type {
-  /** @deprecated Use {@link LyraSchedulerChangeDetail}. */
+  /** @deprecated Use `LyraSchedulerChangeDetail`. */
   LyraSchedulerChangeDetail as SchedulerChangeDetail,
-  /** @deprecated Use {@link LyraSchedulerCreateDetail}. */
+  /** @deprecated Use `LyraSchedulerCreateDetail`. */
   LyraSchedulerCreateDetail as SchedulerCreateDetail,
-  /** @deprecated Use {@link LyraSchedulerEvent}. */
+  /** @deprecated Use `LyraSchedulerEvent`. */
   LyraSchedulerEvent as SchedulerEvent,
 };
-/** @deprecated Use {@link LyraSchedulerView}. */
+/** @deprecated Use `LyraSchedulerView`. */
 export type SchedulerView = LyraSchedulerView;
 
 export interface LyraSchedulerEventMap {

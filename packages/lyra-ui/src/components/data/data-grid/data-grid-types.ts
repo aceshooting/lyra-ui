@@ -12,7 +12,7 @@ import type { LyraCsvDecimalOption } from '../../../internal/csv.js';
 export type DataGridKey = string | number;
 
 /** The two legacy container treatments supported by `<lr-data-grid>`.
- * @deprecated Use {@link LyraFrame} (`'card' | 'plain'`) via the `frame` property. */
+ * @deprecated Use `LyraFrame` (`'card' | 'plain'`) via the `frame` property. */
 export type DataGridAppearance = 'outlined' | 'plain';
 
 /** Row-selection behavior. The empty spelling is the declarative alias for `multiple`. */

@@ -21,7 +21,7 @@ export const BARCODE_FORMATS = [
 
 export type LyraBarcodeFormat = (typeof BARCODE_FORMATS)[number];
 
-/** @deprecated Use {@link LyraBarcodeFormat}. */
+/** @deprecated Use `LyraBarcodeFormat`. */
 export type BarcodeFormat = LyraBarcodeFormat;
 
 export type LyraBarcodeErrorReason =
@@ -44,7 +44,7 @@ export interface LyraBarcodeEncodeOptions {
   readonly checkDigit?: boolean | undefined;
 }
 
-/** @deprecated Use {@link LyraBarcodeEncodeOptions}. */
+/** @deprecated Use `LyraBarcodeEncodeOptions`. */
 export type BarcodeEncodeOptions = LyraBarcodeEncodeOptions;
 
 export interface LyraBarcodeEncodeSuccess {
@@ -68,7 +68,7 @@ export interface LyraBarcodeEncodeError {
 
 export type LyraBarcodeEncodeResult = LyraBarcodeEncodeSuccess | LyraBarcodeEncodeError;
 
-/** @deprecated Use {@link LyraBarcodeEncodeResult}. */
+/** @deprecated Use `LyraBarcodeEncodeResult`. */
 export type BarcodeEncodeResult = LyraBarcodeEncodeResult;
 
 /** Upper bound on variable-length symbology input to prevent unbounded SVG output. */

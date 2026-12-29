@@ -51,3 +51,17 @@ test('browser bundle selects the browser signal adapter without Node builtins', 
   assert.ok([...modules].every(id => !/(?:^|\/)three(?:@|\/|$)/u.test(id)
     && !/\/dist\/(?:graph|core)\//u.test(id)), 'The layout bundle must not load a renderer or engine core');
 });
+
+test('loads where AbortSignal inherits its accessor and still sees an abort', async () => {
+  const native = globalThis.AbortSignal;
+  globalThis.AbortSignal = class extends native {};
+  try {
+    const url = new URL(import.meta.resolve('../dist/graph-layout/async.js'));
+    url.searchParams.set('inherited', '');
+    const { layoutGraphDagAsync: layout } = await import(url.href);
+    const input = { nodeCount: 0, source: new Uint32Array(), target: new Uint32Array() };
+    await assert.rejects(layout(input, undefined, { signal: native.abort() }), error => error.name === 'AbortError' || error.code === 'aborted');
+  } finally {
+    globalThis.AbortSignal = native;
+  }
+});

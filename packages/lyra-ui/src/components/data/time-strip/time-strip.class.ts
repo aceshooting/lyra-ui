@@ -62,7 +62,7 @@ export interface LyraTimeStripEdge {
 }
 
 export type {
-  /** @deprecated Use {@link LyraTimeStripEdge}. */
+  /** @deprecated Use `LyraTimeStripEdge`. */
   LyraTimeStripEdge as TimeStripEdge,
 };
 
@@ -72,13 +72,13 @@ export interface LyraTimeStripAnnotation extends LyraTimeStripEdge {
 }
 
 export type {
-  /** @deprecated Use {@link LyraTimeStripAnnotation}. */
+  /** @deprecated Use `LyraTimeStripAnnotation`. */
   LyraTimeStripAnnotation as TimeStripAnnotation,
 };
 
 export type LyraTimeStripLaneMode = 'single' | 'pack';
 
-/** @deprecated Use {@link LyraTimeStripLaneMode}. */
+/** @deprecated Use `LyraTimeStripLaneMode`. */
 export type TimeStripLaneMode = LyraTimeStripLaneMode;
 
 export interface LyraTimeStripSegment extends LyraTimeStripEdge {
@@ -93,7 +93,7 @@ export interface LyraTimeStripSegment extends LyraTimeStripEdge {
 }
 
 export type {
-  /** @deprecated Use {@link LyraTimeStripSegment}. */
+  /** @deprecated Use `LyraTimeStripSegment`. */
   LyraTimeStripSegment as TimeStripSegment,
 };
 
@@ -104,7 +104,7 @@ export interface LyraTimeStripTick {
 }
 
 export type {
-  /** @deprecated Use {@link LyraTimeStripTick}. */
+  /** @deprecated Use `LyraTimeStripTick`. */
   LyraTimeStripTick as TimeStripTick,
 };
 
@@ -115,38 +115,38 @@ export interface LyraTimeStripMark {
 }
 
 export type {
-  /** @deprecated Use {@link LyraTimeStripMark}. */
+  /** @deprecated Use `LyraTimeStripMark`. */
   LyraTimeStripMark as TimeStripMark,
 };
 
 export type LyraTimeStripPositionRole = 'start' | 'end' | 'tick' | 'mark';
 
-/** @deprecated Use {@link LyraTimeStripPositionRole}. */
+/** @deprecated Use `LyraTimeStripPositionRole`. */
 export type TimeStripPositionRole = LyraTimeStripPositionRole;
 
 export type LyraTimeStripPositionFormatter = (value: number, role?: LyraTimeStripPositionRole) => string;
 
-/** @deprecated Use {@link LyraTimeStripPositionFormatter}. */
+/** @deprecated Use `LyraTimeStripPositionFormatter`. */
 export type TimeStripPositionFormatter = LyraTimeStripPositionFormatter;
 
 export type LyraTimeStripTable = 'disclosure' | 'hidden' | 'none';
 
-/** @deprecated Use {@link LyraTimeStripTable}. */
+/** @deprecated Use `LyraTimeStripTable`. */
 export type TimeStripTable = LyraTimeStripTable;
 
 export type LyraTimeStripBandPlacement = 'top' | 'bottom';
 
-/** @deprecated Use {@link LyraTimeStripBandPlacement}. */
+/** @deprecated Use `LyraTimeStripBandPlacement`. */
 export type TimeStripBandPlacement = LyraTimeStripBandPlacement;
 
 export type LyraTimeStripMarkLabelPlacement = 'none' | 'top' | 'bottom';
 
-/** @deprecated Use {@link LyraTimeStripMarkLabelPlacement}. */
+/** @deprecated Use `LyraTimeStripMarkLabelPlacement`. */
 export type TimeStripMarkLabelPlacement = LyraTimeStripMarkLabelPlacement;
 
 export type LyraTimeStripStyle = 'solid' | 'outline' | 'pattern';
 
-/** @deprecated Use {@link LyraTimeStripStyle}. */
+/** @deprecated Use `LyraTimeStripStyle`. */
 export type TimeStripStyle = LyraTimeStripStyle;
 
 export interface LyraTimeStripHatch {
@@ -157,7 +157,7 @@ export interface LyraTimeStripHatch {
 }
 
 export type {
-  /** @deprecated Use {@link LyraTimeStripHatch}. */
+  /** @deprecated Use `LyraTimeStripHatch`. */
   LyraTimeStripHatch as TimeStripHatch,
 };
 
@@ -175,7 +175,7 @@ export interface LyraTimeStripKind {
 }
 
 export type {
-  /** @deprecated Use {@link LyraTimeStripKind}. */
+  /** @deprecated Use `LyraTimeStripKind`. */
   LyraTimeStripKind as TimeStripKind,
 };
 

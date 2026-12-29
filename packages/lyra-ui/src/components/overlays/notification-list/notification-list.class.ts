@@ -50,7 +50,7 @@ export interface LyraNotificationListItem {
 }
 
 export type {
-  /** @deprecated Use {@link LyraNotificationListItem}. */
+  /** @deprecated Use `LyraNotificationListItem`. */
   LyraNotificationListItem as NotificationListItem,
 };
 
@@ -60,7 +60,7 @@ export interface LyraNotificationOpenDetail {
 }
 
 export type {
-  /** @deprecated Use {@link LyraNotificationOpenDetail}. */
+  /** @deprecated Use `LyraNotificationOpenDetail`. */
   LyraNotificationOpenDetail as NotificationOpenDetail,
 };
 
@@ -69,7 +69,7 @@ export interface LyraNotificationReadRequestDetail {
 }
 
 export type {
-  /** @deprecated Use {@link LyraNotificationReadRequestDetail}. */
+  /** @deprecated Use `LyraNotificationReadRequestDetail`. */
   LyraNotificationReadRequestDetail as NotificationReadRequestDetail,
 };
 

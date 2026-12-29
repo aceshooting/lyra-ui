@@ -11,7 +11,9 @@ import type {
   GraphDagLayoutResult,
 } from './types.js';
 
-const abortedGetter = Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted')!.get!;
+// happy-dom's `AbortSignal` inherits the accessor.
+const abortedGetter = (Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted') ??
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(AbortSignal.prototype) as object, 'aborted'))!.get!;
 const addListener = EventTarget.prototype.addEventListener;
 const removeListener = EventTarget.prototype.removeEventListener;
 const SLICE_OPERATIONS = 4096;

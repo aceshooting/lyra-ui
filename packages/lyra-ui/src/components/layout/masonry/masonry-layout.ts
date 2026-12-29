@@ -34,7 +34,7 @@ export type LyraMasonryPacking = 'balanced' | 'sequential';
 /** Fixed column count (`1..12`) or `'auto'` to compute columns from container inline size. */
 export type LyraMasonryColumns = number | 'auto';
 
-/** @deprecated Use {@link LyraMasonryColumns}. */
+/** @deprecated Use `LyraMasonryColumns`. */
 export type MasonryColumns = LyraMasonryColumns;
 
 /** Inputs to {@link computeMasonryLayout}. */
@@ -57,7 +57,7 @@ export interface LyraMasonryLayoutInput {
   readonly rtl: boolean;
 }
 
-/** @deprecated Use {@link LyraMasonryLayoutInput}. */
+/** @deprecated Use `LyraMasonryLayoutInput`. */
 export type MasonryLayoutInput = LyraMasonryLayoutInput;
 
 /** Computed geometry for a single masonry item. */
@@ -88,7 +88,7 @@ export interface LyraMasonryLayoutResult {
   readonly items: readonly LyraMasonryItemPlacement[];
 }
 
-/** @deprecated Use {@link LyraMasonryLayoutResult}. */
+/** @deprecated Use `LyraMasonryLayoutResult`. */
 export type MasonryLayoutResult = LyraMasonryLayoutResult;
 
 /** Normalizes any attribute or property write for `columns` to `'auto'` or an integer in `1..12`. */

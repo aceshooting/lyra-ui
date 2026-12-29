@@ -6,7 +6,11 @@
 const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype) as object, Symbol.toStringTag)!.get!;
 const typedArrayLength = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype) as object, 'byteLength')!.get!;
 const arrayBufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!;
-const abortSignalAborted = typeof AbortSignal === 'function' ? Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted')!.get! : () => false;
+/** The platform's own `aborted` accessor, which happy-dom's `AbortSignal` inherits. */
+export const abortSignalAborted: (this: AbortSignal) => boolean = typeof AbortSignal === 'function'
+  ? (Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted') ??
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(AbortSignal.prototype) as object, 'aborted'))!.get!
+  : () => false;
 const eventTargetAddListener = typeof EventTarget === 'function' ? EventTarget.prototype.addEventListener : null;
 const eventTargetRemoveListener = typeof EventTarget === 'function' ? EventTarget.prototype.removeEventListener : null;
 

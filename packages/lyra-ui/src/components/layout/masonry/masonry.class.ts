@@ -52,17 +52,17 @@ export type {
   LyraMasonryPacking,
 };
 
-/** @deprecated Use {@link LyraMasonryColumns}. */
+/** @deprecated Use `LyraMasonryColumns`. */
 export type MasonryColumns = LyraMasonryColumns;
 export type {
-  /** @deprecated Use {@link LyraMasonryItemPlacement}. */
+  /** @deprecated Use `LyraMasonryItemPlacement`. */
   LyraMasonryItemPlacement as MasonryItemPlacement,
-  /** @deprecated Use {@link LyraMasonryLayoutInput}. */
+  /** @deprecated Use `LyraMasonryLayoutInput`. */
   LyraMasonryLayoutInput as MasonryLayoutInput,
-  /** @deprecated Use {@link LyraMasonryLayoutResult}. */
+  /** @deprecated Use `LyraMasonryLayoutResult`. */
   LyraMasonryLayoutResult as MasonryLayoutResult,
 };
-/** @deprecated Use {@link LyraMasonryPacking}. */
+/** @deprecated Use `LyraMasonryPacking`. */
 export type MasonryPacking = LyraMasonryPacking;
 
 const DEFAULT_GAP = 'var(--lr-space-m)';

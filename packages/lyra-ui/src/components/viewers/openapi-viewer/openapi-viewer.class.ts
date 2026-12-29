@@ -53,12 +53,12 @@ export type {
   LyraOpenapiOperationRequest,
 };
 
-/** @deprecated Use {@link LyraOpenapiOperationFetcher}. */
+/** @deprecated Use `LyraOpenapiOperationFetcher`. */
 export type OpenapiOperationFetcher = LyraOpenapiOperationFetcher;
-/** @deprecated Use {@link LyraOpenapiOperationParameter}. */
+/** @deprecated Use `LyraOpenapiOperationParameter`. */
 export type OpenapiOperationParameter = LyraOpenapiOperationParameter;
 export type {
-  /** @deprecated Use {@link LyraOpenapiOperationRequest}. */
+  /** @deprecated Use `LyraOpenapiOperationRequest`. */
   LyraOpenapiOperationRequest as OpenapiOperationRequest,
 };
 
@@ -67,7 +67,7 @@ export type { LyraViewerLinks } from '../../../internal/viewer-links.js';
 /** What opening, closing or jumping to an entry does to the browser history. */
 export type LyraOpenapiHashHistory = 'replace' | 'push';
 
-/** @deprecated Use {@link LyraOpenapiHashHistory}. */
+/** @deprecated Use `LyraOpenapiHashHistory`. */
 export type OpenapiHashHistory = LyraOpenapiHashHistory;
 
 const HASH_HISTORY = literalSetConverter<LyraOpenapiHashHistory>(['replace', 'push'], 'replace');

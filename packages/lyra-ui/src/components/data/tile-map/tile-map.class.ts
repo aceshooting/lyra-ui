@@ -22,9 +22,9 @@ import { LYRA_DEFAULT_chartData, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_map,
 
 export type { LyraTileMapLayout, LyraTileMapPosition };
 
-/** @deprecated Use {@link LyraTileMapLayout}. */
+/** @deprecated Use `LyraTileMapLayout`. */
 export type TileMapLayout = LyraTileMapLayout;
-/** @deprecated Use {@link LyraTileMapPosition}. */
+/** @deprecated Use `LyraTileMapPosition`. */
 export type TileMapPosition = LyraTileMapPosition;
 
 export interface LyraTileMapRegion {
@@ -35,7 +35,7 @@ export interface LyraTileMapRegion {
 }
 
 export type {
-  /** @deprecated Use {@link LyraTileMapRegion}. */
+  /** @deprecated Use `LyraTileMapRegion`. */
   LyraTileMapRegion as TileMapRegion,
 };
 

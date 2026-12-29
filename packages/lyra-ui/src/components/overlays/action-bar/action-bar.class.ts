@@ -50,13 +50,13 @@ import { LYRA_DEFAULT_actionBarClearSelection, LYRA_DEFAULT_actionBarLabel, LYRA
 /** Viewport or scroll-container edge the action bar anchors to. */
 export type LyraActionBarPlacement = 'bottom' | 'top';
 
-/** @deprecated Use {@link LyraActionBarPlacement}. */
+/** @deprecated Use `LyraActionBarPlacement`. */
 export type ActionBarPlacement = LyraActionBarPlacement;
 
 /** Cause of a selection-clear request emitted by `<lr-action-bar>`. */
 export type LyraActionBarClearReason = 'clear-button' | 'escape' | 'programmatic';
 
-/** @deprecated Use {@link LyraActionBarClearReason}. */
+/** @deprecated Use `LyraActionBarClearReason`. */
 export type ActionBarClearReason = LyraActionBarClearReason;
 
 /** Reason `<lr-action-bar>` closed or was asked to close. */
@@ -66,7 +66,7 @@ export type LyraActionBarCloseReason =
   | 'unmount'
   | (string & Record<never, never>);
 
-/** @deprecated Use {@link LyraActionBarCloseReason}. */
+/** @deprecated Use `LyraActionBarCloseReason`. */
 export type ActionBarCloseReason = LyraActionBarCloseReason;
 
 /** Detail payload emitted with `lr-clear-request` and `lr-clear`. */

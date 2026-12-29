@@ -131,29 +131,29 @@ export type {
 };
 
 export type {
-  /** @deprecated Use {@link LyraGanttDependency}. */
+  /** @deprecated Use `LyraGanttDependency`. */
   LyraGanttDependency as GanttDependency,
 };
-/** @deprecated Use {@link LyraGanttDependencyType}. */
+/** @deprecated Use `LyraGanttDependencyType`. */
 export type GanttDependencyType = LyraGanttDependencyType;
 export type {
-  /** @deprecated Use {@link LyraGanttResource}. */
+  /** @deprecated Use `LyraGanttResource`. */
   LyraGanttResource as GanttResource,
-  /** @deprecated Use {@link LyraGanttTask}. */
+  /** @deprecated Use `LyraGanttTask`. */
   LyraGanttTask as GanttTask,
-  /** @deprecated Use {@link LyraGanttColumn}. */
+  /** @deprecated Use `LyraGanttColumn`. */
   LyraGanttColumn as GanttColumn,
 };
-/** @deprecated Use {@link LyraGanttColumnField}. */
+/** @deprecated Use `LyraGanttColumnField`. */
 export type GanttColumnField = LyraGanttColumnField;
-/** @deprecated Use {@link LyraGanttScale}. */
+/** @deprecated Use `LyraGanttScale`. */
 export type GanttScale = LyraGanttScale;
-/** @deprecated Use {@link LyraGanttView}. */
+/** @deprecated Use `LyraGanttView`. */
 export type GanttView = LyraGanttView;
 export type {
-  /** @deprecated Use {@link LyraGanttMoveDetail}. */
+  /** @deprecated Use `LyraGanttMoveDetail`. */
   LyraGanttMoveDetail as GanttMoveDetail,
-  /** @deprecated Use {@link LyraGanttResizeDetail}. */
+  /** @deprecated Use `LyraGanttResizeDetail`. */
   LyraGanttResizeDetail as GanttResizeDetail,
 };
 

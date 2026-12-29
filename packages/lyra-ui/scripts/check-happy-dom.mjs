@@ -129,6 +129,15 @@ try {
   assert.equal(getComputedStyle(directionCard).direction, 'rtl', 'HTML direction values are case-insensitive');
   directionCard.dir = 'ltr';
   assert.equal(getComputedStyle(directionCard).direction, 'ltr', 'a child direction hint overrides inherited direction');
+  await import('../dist/components/lr-option.js');
+  const labels = document.body.appendChild(document.createElement('div'));
+  labels.innerHTML = '<lr-option value="1"><!--binding-->First agent</lr-option><lr-option value="2"><span>Second</span> agent</lr-option>';
+  assert.deepEqual([...labels.children].map((option) => option.label), ['First agent', 'Second agent'],
+    'names read from text and element content');
+  const { FormErrorSummaryController } = await import('../dist/utilities/form-summary.js');
+  const summary = new FormErrorSummaryController(document.body.appendChild(document.createElement('form')));
+  summary.connect();
+  summary.disconnect();
   // Node keeps its own global Response here, so exercise Happy DOM's directly: Shiki's inlined
   // Oniguruma engine calls bytes() at import.
   const HappyResponse = window.Response;

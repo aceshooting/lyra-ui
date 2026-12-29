@@ -99,7 +99,7 @@ function scanValues(values: object, length: number, visit: (value: number, index
 
 /** Fill treatment under the sparkline trend line. */
 export type LyraSparklineFillStyle = 'gradient' | 'line' | 'solid';
-/** @deprecated Use {@linkcode LyraSparklineFillStyle}. */
+/** @deprecated Use `LyraSparklineFillStyle`. */
 export type LyraSparklineAppearance = LyraSparklineFillStyle;
 export type LyraSparklineCurve = 'linear' | 'natural' | 'step';
 export type LyraSparklineTrend = 'positive' | 'negative' | 'neutral';
