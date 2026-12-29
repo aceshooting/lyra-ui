@@ -37,7 +37,7 @@ Place application actions for the design dialog, such as preset export and impor
 application's own setting, in `slot="design-actions"`, for example
 `<lr-button slot="design-actions">Export</lr-button>`. They render in a wrapping row at the end of the
 dialog, after the reset button; the row is hidden while the slot is empty. The design dialog builds
-its axis controls when it first opens and keeps them afterwards, so a launcher that is never opened
+its axis controls when it first opens and keeps them afterwards, as do the accent and light/dark popups, so a launcher that is never opened
 renders only its buttons; open it before reading those controls from script.
 The default
 `layout="panel"` displays the appearance controls inline.

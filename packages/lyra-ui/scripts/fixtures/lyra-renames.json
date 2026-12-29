@@ -12271,7 +12271,7 @@
         {
           "kind": "module",
           "from": "@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js",
-          "summary": "The loader is internal; call preloadMarkdown() from components/lr-markdown.js, which also exports MarkdownDeps, MarkedModule and the Marked types.",
+          "summary": "The loader is internal; call preloadMarkdown() from components/lr-markdown.js, or from components/lr-markdown-core.js without the full lr-markdown. Both also export MarkdownDeps, MarkedModule and the Marked types.",
           "since": "39.0.0"
         },
         {

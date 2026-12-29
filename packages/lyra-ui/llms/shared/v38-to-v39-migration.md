@@ -324,7 +324,8 @@ on the server too if your own markup uses it.
 - The loader modules of optional packages are closed, among them `markdown-loader`, `code-loader`,
   `graph-loader`, `map-loader` and `pptx-loader`, and so are functions such as `loadSheetJs()`. Import the
   package itself, or use the two helpers that remain, `preloadCharts()` and `preloadMarkdown()`. Both are available from the
-  root entry. You can also import the chart helper directly.
+  root entry. You can also import the chart helper directly, and the Markdown one from `components/lr-markdown.js` or,
+  in an app that uses only the core element, from `components/lr-markdown-core.js`.
 
   ```ts
   const xlsx = await import('xlsx'); // before: await loadSheetJs()
@@ -349,6 +350,8 @@ const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
 
 - The menu of `lr-attachment-trigger` is rendered at its first opening too, so `::part(menu)` matches nothing and
   `querySelector('[part="menu"]')` returns null before.
+- With `layout="launcher"`, `lr-style-panel` now also builds its accent and light/dark popups when they first open, as it
+  already did with the design dialog. Open the popup before you look up its `lr-swatch-picker` or parts.
 - The close button of `lr-dialog` and `lr-drawer` is one native `<button>` with all the earlier part names.
   Rules for `close-button` and `close-button__button` now meet on the same element: keep one.
 - While a modal surface is open, `overflow: hidden` is usually on `<body>` instead of `<html>`. Code that
@@ -426,6 +429,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   made before, use `rotateIn` or `rotateOut`.
 - **`lr-heatmap`**: with `row-label-width="auto"` or `col-label-height="auto"` and only blank labels, the space for the
   labels is gone. It was at least 60px wide or 20px high. Set a number to keep it.
+- **`lr-segmented`** is a little wider: each segment keeps room for its bold label, so the control no longer changes its
+  width with the selection. For narrower segments, set `--lr-segmented-selected-font-weight` to the weight of your other
+  labels, such as `400`; the selected label is then not bold.
 - **`lr-combobox`**: a selected tag is as high as its remove button, 36px, or 44px on touch screens. Leave room
   for a taller field.
 - **`lr-command-palette`, `lr-tour` and the popup of `lr-tree-select`** are translucent on pages without a Lyra

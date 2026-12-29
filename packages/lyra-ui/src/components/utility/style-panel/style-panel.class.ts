@@ -256,8 +256,8 @@ function isThenable<T>(value: T | PromiseLike<T> | null): value is PromiseLike<T
  * `--lr-icon-size` set on the host reach them. Their minimum size follows `--lr-style-panel-launcher-size`,
  * falling back to any host/ancestor `--lr-icon-button-size-scope`, and then the touch-target minimum.
  *
- * The design dialog builds its controls when it first opens and keeps them from then on, so a
- * launcher that is never opened renders only its buttons.
+ * The accent and light/dark popups and the design dialog build their controls when they first open
+ * and keep them from then on, so a launcher that is never opened renders only its buttons.
  * @slot language - Optional language control in launcher layout. Defaults to a locale picker.
  * @slot end - Application controls after the built-in launchers. Inert while the panel is disabled.
  * @slot design-actions - Application actions at the end of the launcher's design dialog, after the
@@ -1101,7 +1101,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       }
       case 'surface-opacity':
         return html`<lr-slider .strings=${this.strings} part="surface-opacity" .label=${this.localize('stylePanelSurfaceOpacity')}
-          .min=${0} .max=${1} .step=${0.01} .valueAsNumber=${live(style.surfaceOpacity)}
+          .min=${0} .max=${1} .step=${0.01} .value=${live(style.surfaceOpacity)}
           .valueFormatter=${this.formatOpacity} .withValue=${true} value-display="formatted" value-placement="label"
           .disabled=${this.disabled || style.surface !== 'glass'}
           @lr-change=${this.onOpacityChange}></lr-slider>`;

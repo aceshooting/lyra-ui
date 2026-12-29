@@ -313,7 +313,7 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
             .min=${domain.min}
             .max=${domain.max}
             .step=${domain.step}
-            .valueAsNumber=${live(this.temperature)}
+            .value=${live(this.temperature)}
             .valueFormatter=${this.formatTemperature}
             .withValue=${false}
             .disabled=${this.disabled}
