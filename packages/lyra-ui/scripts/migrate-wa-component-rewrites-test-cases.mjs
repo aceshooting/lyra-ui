@@ -9,6 +9,7 @@ import {
   checkedInventory,
   contract,
   fixture,
+  inventory,
   scriptDir,
 } from './migrate-wa-test-fixtures.mjs';
 
@@ -54,6 +55,8 @@ test('declarative data-dialog and data-drawer actions survive migration untouche
 test('a renamed framework shorthand keeps its variable, and a property binding gets the property name', () => {
   const checkedContract = buildMigrationContract(checkedInventory, { compatibilityContext: checkedCompatibilityContext });
   const migrate = (file, input) => migrateText(input, checkedContract, { file }).content;
+  assert.equal(migrate('a.ts', 'const x = `first\nline` + "<wa-sparkline :appearance></wa-sparkline>";'),
+    'const x = `first\nline` + "<lr-sparkline :fill-style=\'appearance\'></lr-sparkline>";');
   for (const [file, form, expected] of [
     ['a.svelte', 'bind:appearance', 'bind:fillStyle={appearance}'], ['a.svelte', 'bind:appearance={look}', 'bind:fillStyle={look}'],
     ['a.svelte', '{appearance}', 'fill-style={appearance}'], ['a.vue', ':appearance', ':fill-style="appearance"'],
@@ -145,6 +148,59 @@ for (const extension of extensions) {
     assert.deepEqual(rerun.warnings, []);
   });
 }
+
+test('default insertion and value replacement preserve quoted markup, including escaped delimiters', () => {
+  const cases = [
+    [String.raw`const x = "<wa-widget mode=\"compact\"></wa-widget>";`,
+      String.raw`const x = "<lr-widget mode=\"condensed\" placement='start'></lr-widget>";`],
+    [String.raw`const x = '<wa-widget mode=\'compact\'></wa-widget>';`,
+      String.raw`const x = '<lr-widget mode=\'condensed\' placement="start"></lr-widget>';`],
+    ['const x = `<wa-widget mode="compact"></wa-widget>`;',
+      'const x = `<lr-widget mode="condensed" placement="start"></lr-widget>`;'],
+    ['const x = "<wa-widget mode=compact></wa-widget>";',
+      'const x = "<lr-widget mode=condensed placement=\'start\'></lr-widget>";'],
+    [JSON.stringify({ html: '<wa-widget title="1 > 0" mode="compact"></wa-widget>' }),
+      JSON.stringify({ html: `<lr-widget title="1 > 0" mode="condensed" placement='start'></lr-widget>` })],
+    [`const json = '{"html":"<wa-widget></wa-widget>"}';`,
+      String.raw`const json = '{"html":"<lr-widget placement=\'start\'></lr-widget>"}';`],
+    ['const json = `{"html":"<wa-widget></wa-widget>"}`;',
+      'const json = `{"html":"<lr-widget placement=\'start\'></lr-widget>"}`;'],
+    ['const x = `first\nline` + "<wa-widget></wa-widget>";',
+      'const x = `first\nline` + "<lr-widget placement=\'start\'></lr-widget>";'],
+    ["<p>It's small</p><wa-widget mode='compact'></wa-widget>",
+      `<p>It's small</p><lr-widget mode='condensed' placement="start"></lr-widget>`],
+  ];
+  for (const [source, expected] of cases) {
+    const file = source.startsWith('{') ? 'example.json' : 'example.js';
+    const result = migrateText(source, contract, { file });
+    assert.equal(result.content, expected, source);
+    assert.deepEqual(result.warnings, []);
+    assert.deepEqual(migrateText(result.content, contract, { file }).changes, []);
+  }
+  const custom = structuredClone(inventory);
+  const rules = custom.mappings.find((mapping) => mapping.upstreamTag === 'wa-widget').rewrites.defaults;
+  rules[0].value = rules[1].to = `use "one" & 'two'`;
+  const json = JSON.stringify({ html: '<wa-widget mode="compact"></wa-widget>' });
+  const result = migrateText(json, buildMigrationContract(custom), { file: 'example.json' });
+  const escaped = 'use &quot;one&quot; &amp; &#39;two&#39;';
+  assert.equal(JSON.parse(result.content).html, `<lr-widget mode="${escaped}" placement='${escaped}'></lr-widget>`);
+});
+
+test('a split string or unclosed escaped attribute blocks the entire mapping with a warning', () => {
+  const prefix = "const found = html.includes('<wa-widget ');";
+  assert.deepEqual(migrateText(prefix, contract, { file: 'example.js' }).warnings, []);
+  for (const source of [
+    'const x = "<wa-widget " + attributes + "></wa-widget>";',
+    `const x = "<wa-widget " + attributes + '></wa-widget>';`,
+    'const x = `<wa-widget ` + attributes + `></wa-widget>`;',
+    String.raw`const x = "<wa-widget mode=\"compact></wa-widget>";`,
+  ]) {
+    const result = migrateText(source, contract, { file: 'example.js' });
+    assert.equal(result.content, source);
+    assert.deepEqual(result.changes, []);
+    assert.ok(result.warnings.some((entry) => entry.warningCode === 'DYNAMIC_VALUE_REVIEW'));
+  }
+});
 
 test('the full rewrite vocabulary is represented in fixture findings', () => {
   const result = migrateText(fixture('component.input.html'), contract, {
@@ -774,6 +830,9 @@ test('the checked-in inventory grants a Pro chart target its granular registrati
 
 test('v30 retired upstream names migrate to renderable canonical fixture surfaces', () => {
   const current = buildMigrationContract(checkedInventory);
+  const embedded = 'const icon = "<wa-icon auto-width></wa-icon>";';
+  assert.equal(migrateText(embedded, current, { file: 'icon.ts' }).content,
+    `const icon = "<lr-icon canvas='auto'></lr-icon>";`);
   const cases = JSON.parse(fixture('v30-retirements.json'));
   assert.equal(cases.length, 8);
   for (const item of cases) {

@@ -16,7 +16,8 @@ import {
   renamedBinding,
   scanAllOpeningTags,
   scanLocalMigrationHazards,
-  serializeLocalDefault,
+  serializeAttribute,
+  splitTagMessage,
 } from './migration-analysis.mjs';
 import { formerNames } from './lyra-rename-ledger.mjs';
 import { invariant } from './migration-contract.mjs';
@@ -141,7 +142,8 @@ export function migrateRenameText(original, contract, options) {
   const starts = lineStarts(original);
   const ignoredRanges = renameIgnoredRanges(original, file);
   const inComment = rangeTester(ignoredRanges);
-  const openingTokens = scanAllOpeningTags(original, ignoredRanges, inComment);
+  const unsafe = [];
+  const openingTokens = scanAllOpeningTags(original, ignoredRanges, unsafe, inComment);
   const mentioned = mentionedTags(original, new Set([...profile.tags, ...(profile.reviewUpgrade ? upgradeTags : []), ...profile.data.globals.flatMap((entry) => entry.tag ?? [])]), inComment);
   // What the other scanned files show: the first pass collects it, a single text only knows itself.
   const project = options.project ?? null;
@@ -520,6 +522,12 @@ export function migrateRenameText(original, contract, options) {
       reportDetailField(match[2], start, owner, event);
     }
   };
+  for (const { tag, nameStart } of unsafe) {
+    const owner = tag.toLowerCase();
+    if (profile.tags.has(owner)) warn(nameStart, {
+      tag: owner, member: owner, code: 'DYNAMIC_VALUE_REVIEW', target: owner, message: splitTagMessage,
+    });
+  }
   // Inspect every event binding, including owners/events that have no rename or shape-migration
   // row. These are precisely the cases where the field report must preserve ownership ambiguity.
   for (const token of openingTokens) {
@@ -803,7 +811,7 @@ export function migrateRenameText(original, contract, options) {
         // The true-defaulting converter recognizes only the exact literal 'false'. Trimming or
         // folding case here would invert values that the component still treats as true.
         const value = attribute.value ?? '';
-        const end = attributeEnd(original, attribute);
+        const end = attributeEnd(attribute);
         if (value === '' || value === 'true' || value === rule.from) {
           let removeFrom = attribute.nameStart;
           while (removeFrom > 0 && /\s/.test(original[removeFrom - 1])) removeFrom -= 1;
@@ -836,7 +844,7 @@ export function migrateRenameText(original, contract, options) {
       const modifiers = original.slice(start + binding.name.length, attribute.nameEnd);
       const target = binding.form !== 'member' ? rule.to
         : /\.prop\b/.test(modifiers) && !/\.camel\b/.test(modifiers) ? camelCase(rule.to) : memberStyle(binding.name, rule.to);
-      const renamedName = renamedBinding(original, attribute, target + modifiers, ignoredRanges);
+      const renamedName = renamedBinding(attribute, target + modifiers, token.attributeQuote);
       rewrite(start, attribute.nameEnd, renamedName, {
         tag: owner,
         member: rule.from,
@@ -1347,7 +1355,7 @@ export function migrateRenameText(original, contract, options) {
       }
       const insertions = [];
       for (const entry of missing) {
-        insertions.push(serializeLocalDefault({ member: entry.attribute, value: entry.value }));
+        insertions.push(serializeAttribute(entry.attribute, entry.value, token.attributeQuote));
         result.changes.push(reportEntry({
           textStarts: starts,
           file,

@@ -12265,7 +12265,7 @@
         {
           "kind": "module",
           "from": "@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js",
-          "summary": "The loader is internal; import shiki itself, and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the type ShikiHighlighter from the package root.",
+          "summary": "The loader is internal. Import shiki itself and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the types ShikiHighlighter and ShikiLanguageInput from the package root. ShikiLanguageInput is also exported by components/lr-code-block.js.",
           "since": "39.0.0"
         },
         {

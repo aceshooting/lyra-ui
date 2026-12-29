@@ -5,15 +5,16 @@ import { fileURLToPath } from 'node:url';
 import {
   contentRanges, filledSlots, hasOpaqueContent, ownEventNames, readRemovedNames, svelteShorthands, templateBinding,
 } from './check-usage-members.mjs';
-import { collectConsumerSourceFiles } from './consumer-tokens.mjs';
+import { collectConsumerSourceFiles, CONSUMER_SCRIPT_EXTENSIONS } from './consumer-tokens.mjs';
 import { printDiagnostics } from './lib/diagnostic-locations.mjs';
 import { OPTIONAL_PEER_ENHANCEMENTS } from './optional-peer-enhancements.mjs';
 
 const usage = `Usage: lyra-ui check-usage [options] [path or glob ...]
-Check HTML, TypeScript, JSX, Vue, Svelte and Astro sources for unknown <lr-*> tags,
+Check HTML, JavaScript, TypeScript, JSX, Vue, Svelte and Astro sources for unknown <lr-*> tags,
 unknown attributes, properties and events, removed slots, deprecated usage, missing registration imports and missing
 optional peers. Attributes and events are read in the syntax of Lit, React, Vue, Svelte and Angular templates.
 Directories are scanned recursively. Quote globs to expand them inside the CLI.
+Existing paths with no source files are noted when other paths can be checked.
 Identical findings print once with all locations. JSON keeps each occurrence.
 With no paths, scan the current directory. Exit 0 when clean, 1 for findings, 2 for input errors.
 
@@ -24,16 +25,7 @@ Options:
   --quiet, -q      suppress summary and advisory output when no findings are reported
   --help, -h       show this message`;
 
-const USAGE_EXTENSIONS = new Set([
-  '.html',
-  '.ts',
-  '.tsx',
-  '.js',
-  '.jsx',
-  '.vue',
-  '.svelte',
-  '.astro',
-]);
+const USAGE_EXTENSIONS = new Set([...CONSUMER_SCRIPT_EXTENSIONS, '.html', '.vue', '.svelte', '.astro']);
 
 const COMPANIONS = [
   '@aceshooting/lyra-gen',
@@ -174,6 +166,12 @@ function addManifestElements(manifest, elements, ownerPackage) {
           deprecatedCssProperties: new Map(),
         };
         elements.set(tag, entry);
+      }
+      // Companion manifests reference the external base class without copying its public fields.
+      if (declaration.superclass?.name === 'LyraElement') {
+        entry.attributes.add('locale');
+        entry.properties.add('locale');
+        entry.properties.add('strings');
       }
       if (declaration.deprecated) {
         entry.deprecated = typeof declaration.deprecated === 'string' ? declaration.deprecated : 'Deprecated element.';
@@ -784,11 +782,10 @@ function isJsScriptOpeningTag(openTag) {
  */
 function blankCommentsPreservingMarkup(text, file) {
   const ext = extname(file).toLowerCase();
-  const isScript = ext === '.ts' || ext === '.tsx' || ext === '.js' || ext === '.jsx';
   // UTF-16 units, like every offset below: spreading would split by code point.
   const out = text.split('');
   const len = text.length;
-  if (isScript) {
+  if (CONSUMER_SCRIPT_EXTENSIONS.has(ext)) {
     blankJsComments(text, out, 0, len, false);
     return out.join('');
   }
@@ -1188,10 +1185,11 @@ export function checkUsage(targets, options = {}) {
     packageRoot = resolveLyraPackageRoot(),
     metadataPath,
     packageJsonPath,
+    onNote,
   } = options;
 
   const catalog = loadUsageCatalog({ packageRoot, cwd, metadataPath, checkImports, checkPeers });
-  const files = collectConsumerSourceFiles(targets.length ? targets : [cwd], USAGE_EXTENSIONS, cwd);
+  const files = collectConsumerSourceFiles(targets.length ? targets : [cwd], USAGE_EXTENSIONS, cwd, onNote);
   const candidates = [];
   const advisories = [];
   const firstTagOccurrence = new Map();
@@ -1493,7 +1491,7 @@ export function runCheckUsage(args, options = {}) {
       else targets.push(arg);
     }
 
-    const report = checkUsage(targets, { ...options, checkImports, checkPeers });
+    const report = checkUsage(targets, { ...options, checkImports, checkPeers, onNote: console.error });
     if (json) {
       console.log(JSON.stringify(report, null, 2));
     } else {

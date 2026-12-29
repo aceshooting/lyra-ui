@@ -283,6 +283,27 @@ test('supports --quiet, --help, and exit code 2 on usage errors', (t) => {
   assert.match(noMatch.stderr, /No source files matched/);
 });
 
+test('checks module extensions and reports empty targets without skipping other paths', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-module-files-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'src'));
+  mkdirSync(join(cwd, 'empty'));
+  const files = ['cjs', 'cts', 'mjs', 'mts'].map((extension) => `src/view.${extension}`);
+  for (const file of files) {
+    writeFileSync(join(cwd, file), '// <lr-commented></lr-commented>\nconst view = html`<lr-unlisted></lr-unlisted>`;\n');
+  }
+
+  const result = runCli(cwd, '--json', 'empty', 'src');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /note: No source files matched empty/);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.files, files);
+  assert.deepEqual(report.findings.map(({ file, line, tag }) => [file, line, tag]), files.map((file) => [file, 2, 'lr-unlisted']));
+  assert.equal(runCli(cwd, 'empty').status, 2);
+  assert.equal(runCli(cwd, 'src', 'missing').status, 2);
+  assert.equal(runCli(cwd, 'src', 'empty/*.ts').status, 2);
+});
+
 test('parsePeersMarkdown deduplicates symmetric (or ...) alternative rows', () => {
   const sample = [
     '| Peer | Range | Needed by |',
@@ -463,9 +484,9 @@ test('--check-imports ignores import type / export type and requires real compan
       '  <lr-button>A</lr-button>',
       '  <lr-card>B</lr-card>',
       '  <lr-badge>C</lr-badge>',
-      '  <lr-docx-editor></lr-docx-editor>',
-      '  <lr-gen-view></lr-gen-view>',
-      '  <lr-live-chat></lr-live-chat>',
+      '  <lr-docx-editor .strings=${strings}></lr-docx-editor>',
+      '  <lr-gen-view locale="fr"></lr-gen-view>',
+      '  <lr-live-chat .locale=${locale}></lr-live-chat>',
       '`;',
     ].join('\n'),
   );
@@ -501,6 +522,12 @@ test('--check-imports ignores import type / export type and requires real compan
   );
   const ok = checkUsage(['src'], { cwd, checkImports: true });
   assert.equal(ok.summary.findings, 0, JSON.stringify(ok.findings));
+
+  writeFileSync(join(cwd, 'invalid.html'), '<lr-gen-view localee="fr" strings="example"></lr-gen-view>');
+  assert.deepEqual(
+    checkUsage(['invalid.html'], { cwd }).findings.map(({ rule, attribute }) => [rule, attribute]),
+    [['unknown-attribute', 'localee'], ['unknown-attribute', 'strings']],
+  );
 });
 
 test('strips <script> JS comments in HTML/Vue/Svelte/Astro, preserves Lit markup after //, and exempts SSR/Angular attributes', (t) => {

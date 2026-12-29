@@ -293,10 +293,8 @@ export function bindingForms(binding, attribute, assignsProperties) {
     : [own];
 }
 
-export function attributeEnd(text, attribute) {
-  if (attribute.valueEnd === null) return attribute.nameEnd;
-  const quote = text[attribute.valueStart - 1];
-  return (quote === '"' || quote === "'") && text[attribute.valueEnd] === quote ? attribute.valueEnd + 1 : attribute.valueEnd;
+export function attributeEnd(attribute) {
+  return attribute.valueEnd === null ? attribute.nameEnd : attribute.valueEnd + attribute.quoteLength;
 }
 
 export function boundMemberNames(attributes, shorthands = []) {

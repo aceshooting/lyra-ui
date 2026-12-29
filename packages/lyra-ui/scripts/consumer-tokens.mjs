@@ -5,9 +5,11 @@ import { dirname, extname, join, relative, resolve } from 'node:path';
 const usage = `Usage: lyra-ui check-tokens [path or glob ...]
 Check CSS, SCSS, JavaScript, TypeScript, HTML, Vue, Svelte and Astro files for unknown Lyra custom property names.
 Directories are scanned recursively. Quote globs to expand them inside the CLI.
+Existing paths with no source files are noted when other paths can be checked.
 With no arguments, scan the current directory. Exit 1 for findings, 2 for input errors.`;
 
-const extensions = new Set(['.css', '.scss', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.html', '.vue', '.svelte', '.astro']);
+export const CONSUMER_SCRIPT_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts']);
+const extensions = new Set([...CONSUMER_SCRIPT_EXTENSIONS, '.css', '.scss', '.html', '.vue', '.svelte', '.astro']);
 const ignored = new Set(['node_modules', 'dist', 'build', 'coverage']);
 const ignoredDirectory = name => name.startsWith('.') || ignored.has(name);
 // Companion packages that declare their own --lr-* custom properties in a custom-elements manifest.
@@ -85,8 +87,9 @@ function staticGlobPrefixSegments(target) {
   return segments.slice(0, count);
 }
 
-export function collectConsumerSourceFiles(targets, allowedExtensions = extensions, cwd = process.cwd()) {
+export function collectConsumerSourceFiles(targets, allowedExtensions = extensions, cwd = process.cwd(), onNote) {
   const files = new Set();
+  const emptyTargets = [];
   // Only an explicitly named target can be a symlink here; the recursion skips linked entries.
   const visit = (target, found, info) => {
     if (info.isFile() && allowedExtensions.has(extname(target).toLowerCase())) found.add(resolve(target));
@@ -102,6 +105,7 @@ export function collectConsumerSourceFiles(targets, allowedExtensions = extensio
     const info = statSync(resolvedTarget, { throwIfNoEntry: false });
     if (info) {
       visit(resolvedTarget, found, info);
+      if (!found.size) emptyTargets.push(target);
     } else {
       const prefix = staticGlobPrefixSegments(target);
       const matches = globSync(target, {
@@ -118,15 +122,13 @@ export function collectConsumerSourceFiles(targets, allowedExtensions = extensio
         const fullMatch = resolve(cwd, match);
         if (allowedExtensions.has(extname(fullMatch).toLowerCase()) && lstatSync(fullMatch).isFile()) found.add(fullMatch);
       }
+      if (!found.size) throw new Error(`No source files matched ${target}`);
     }
-    if (!found.size) throw new Error(`No source files matched ${target}`);
     for (const file of found) files.add(file);
   }
+  if (!files.size) throw new Error(`No source files matched ${emptyTargets.join(', ')}`);
+  for (const target of emptyTargets) onNote?.(`note: No source files matched ${target}`);
   return [...files].sort();
-}
-
-function sourceFiles(targets) {
-  return collectConsumerSourceFiles(targets, extensions);
 }
 
 function distance(left, right) {
@@ -228,7 +230,7 @@ export function runCheckTokens(args) {
   try {
     const option = args.find(arg => arg.startsWith('-'));
     if (option) throw new Error(`Unknown option ${option}`);
-    const files = sourceFiles(args.length ? args : ['.']);
+    const files = collectConsumerSourceFiles(args.length ? args : ['.'], extensions, process.cwd(), console.error);
     const names = inventory();
     const known = new Set(names);
     const suggestions = new Map();

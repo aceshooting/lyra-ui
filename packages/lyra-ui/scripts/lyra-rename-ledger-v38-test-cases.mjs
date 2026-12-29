@@ -468,9 +468,42 @@ test('kept names, re-export lists, removed slots and reported defaults are valid
   assert.match(reference, /gantt\.class\.js#GanttColumn`, `\.\/components\/data`, `\.\/components\/lr-gantt\.js`/);
 });
 
+test('inserted streaming defaults preserve the surrounding string and skip split opening tags', () => {
+  const contract = buildMigrationContract(checkedInventory, {
+    renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext,
+  });
+  const tag = '<lr-streaming-text-core streaming></lr-streaming-text-core>';
+  const migrate = (input, file = 'app.ts') => migrateText(input, contract, { origin: ORIGIN, file });
+  for (const [source, quote] of [
+    [`const example = "${tag}";`, "'"],
+    [`const example = '${tag}';`, '"'],
+    ['const example = html`' + tag + '`;', '"'],
+    ['const example = `${ok ? "' + tag + '" : ""}`;', "'"],
+    ['const example = "line\\\n' + tag + '";', "'"],
+  ]) {
+    const changed = migrate(source);
+    assert.equal(changed.content, source.replace('streaming>', `streaming streaming-render=${quote}plain${quote}>`));
+    assert.deepEqual(changed.warnings, []);
+    assert.deepEqual(migrate(changed.content).changes, []);
+  }
+  const json = migrate(JSON.stringify({ example: tag }), 'example.json');
+  assert.equal(JSON.parse(json.content).example, tag.replace('streaming>', "streaming streaming-render='plain'>"));
+  const search = 'if (html.includes("<lr-input ") || html.startsWith("<lr-streaming-text-core ")) return true;';
+  assert.deepEqual(migrate(search).warnings, []);
+  const split = 'const example = "<lr-streaming-text-core streaming " + attrs + "></lr-streaming-text-core>";';
+  const result = migrate(split);
+  assert.equal(result.content, split);
+  assert.ok(result.warnings.some((entry) => entry.warningCode === 'DYNAMIC_VALUE_REVIEW'));
+});
+
 test('v38 imports and companion members receive advice without edits', () => {
   const options = { renameLedger: readRenameLedger(), exportDeprecations: readExportDeprecations(), compatibilityContext: checkedCompatibilityContext };
   const contract = buildMigrationContract(checkedInventory, options);
+  const loader = "import type { ShikiLanguageInput } from '@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js';";
+  const advice = migrateText(loader, contract, { file: 'types.ts', origin: ORIGIN });
+  assert.equal(advice.content, loader);
+  assert.match(advice.warnings[0].message, /ShikiHighlighter and ShikiLanguageInput from the package root/);
+  assert.match(advice.warnings[0].message, /ShikiLanguageInput .*components\/lr-code-block\.js/);
   const review = (file, source, expected) => {
     const result = migrateText(source, contract, { file, origin: ORIGIN });
     assert.equal(result.content, source);

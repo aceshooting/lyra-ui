@@ -7,6 +7,7 @@ import {
   boundTagAttributes,
   camelCase,
   commentRanges,
+  defaultValueText,
   ecosystemForTag,
   finalizeEdits,
   htmlTemplateStyleRanges,
@@ -30,7 +31,8 @@ import {
   scanImports,
   scanLocalMigrationHazards,
   scanMarkupTags,
-  serializeLocalDefault,
+  serializeAttribute,
+  splitTagMessage,
   parseNamedModuleBindings,
   stripTrailingModuleTrivia,
 } from './migration-analysis.mjs';
@@ -308,12 +310,21 @@ function scanAliasedRewriteReviews(text, contract, ignoredRanges) {
   return reviews;
 }
 
-function scanDynamicDefaultReviews(text, markupTokens, contract) {
+function scanDynamicDefaultReviews(text, markupTokens, contract, unsafe) {
   const reviews = new Map();
-  for (const token of markupTokens) {
+  for (const token of [...markupTokens, ...unsafe]) {
     if (token.closing) continue;
     const mapping = contract.mappings.get(token.tag);
     if (!AUTO_CLASSIFICATIONS.has(mapping?.classification)) continue;
+    if (token.attributeQuote === null) {
+      const record = reviews.get(mapping.upstreamTag) ?? { mapping, uses: [] };
+      reviews.set(mapping.upstreamTag, record);
+      record.uses.push({
+        offset: token.nameStart, upstreamMember: null, target: mapping.targetTag, message: splitTagMessage,
+      });
+      continue;
+    }
+    if (!mapping.rewrites.defaults.length) continue;
     const attributes = boundTagAttributes(text, token);
     for (const rule of mapping.rewrites.defaults) {
       if (rule.action !== 'replace-value') continue;
@@ -507,7 +518,8 @@ function migrateLocalText(original, contract, options) {
   invariant(profiles, `unknown local migration origin ${String(origin)}`);
   const starts = lineStarts(original);
   const ignoredRanges = commentRanges(original);
-  const openingTokens = scanAllOpeningTags(original, ignoredRanges).filter((token) => profiles.has(token.tag));
+  const unsafe = [];
+  const openingTokens = scanAllOpeningTags(original, ignoredRanges, unsafe).filter((token) => profiles.has(token.tag));
   const hazards = scanLocalMigrationHazards(original, profiles, ignoredRanges, openingTokens);
   const blocked = new Set([...(options.blockedLocalMigrations ?? []), ...hazards.blocked]);
   const edits = [];
@@ -530,6 +542,9 @@ function migrateLocalText(original, contract, options) {
   for (const use of hazards.uses) {
     warnings.push(entry(use.offset, use.tag, 'manual-review', use.tag, use.message, use.warningCode));
   }
+  for (const { tag, nameStart } of unsafe) {
+    if (profiles.has(tag)) warnings.push(entry(nameStart, tag, 'manual-review', tag, splitTagMessage, 'DYNAMIC_VALUE_REVIEW'));
+  }
   for (const token of openingTokens) {
     const profile = profiles.get(token.tag);
     const key = localMigrationKey(origin, token.tag);
@@ -551,7 +566,7 @@ function migrateLocalText(original, contract, options) {
     const insertions = [];
     for (const rule of profile.defaults) {
       if (present.has(rule.member.toLowerCase())) continue;
-      insertions.push(serializeLocalDefault(rule));
+      insertions.push(serializeAttribute(rule.member, rule.value, token.attributeQuote));
       changes.push(
         entry(
           token.end,
@@ -711,11 +726,12 @@ export function migrateText(original, contract, options = {}) {
   const htmlStyleRanges = htmlTemplateStyleRanges(original);
   const cssTemplates = cssTemplateRanges(original, ignoredRanges);
   const cssTemplateComments = templateCssCommentRanges(original, cssTemplates);
-  const markupTokens = scanMarkupTags(original, ignoredRanges);
+  const unsafe = [];
+  const markupTokens = scanMarkupTags(original, ignoredRanges, unsafe);
   const allOpeningTokens = scanAllOpeningTags(original, ignoredRanges);
   const apiReferences = scanApiTagReferences(original, ignoredRanges, options.domFactoryBindings);
   const aliasReviews = scanAliasedRewriteReviews(original, contract, ignoredRanges);
-  const dynamicDefaultReviews = scanDynamicDefaultReviews(original, markupTokens, contract);
+  const dynamicDefaultReviews = scanDynamicDefaultReviews(original, markupTokens, contract, unsafe);
   const conditionalBehaviorReviews = scanConditionalBehaviorReviews(
     original,
     markupTokens,
@@ -1081,7 +1097,7 @@ export function migrateText(original, contract, options = {}) {
         if (rule.prefix === '' && attribute.valueKind === 'boolean' &&
           !attributes.some(candidate => candidate !== attribute &&
             [rule.to, `.${rule.to}`, `:${rule.to}`, `v-bind:${rule.to}`].includes(candidate.rawName))) {
-          addEdit(attribute.nameStart, attribute.nameEnd, `${rule.to}="${rule.value}"`, {
+          addEdit(attribute.nameStart, attribute.nameEnd, serializeAttribute(rule.to, String(rule.value), token.attributeQuote), {
             upstreamTag: mapping.upstreamTag,
             upstreamMember: rule.from,
             action: memberAction(rule.section),
@@ -1101,7 +1117,7 @@ export function migrateText(original, contract, options = {}) {
         }
         continue;
       }
-      addEdit(attribute.nameStart, attribute.nameEnd, renamedBinding(original, attribute, rule.replacement, ignoredRanges), {
+      addEdit(attribute.nameStart, attribute.nameEnd, renamedBinding(attribute, rule.replacement, token.attributeQuote), {
         upstreamTag: mapping.upstreamTag,
         upstreamMember: rule.from,
         action: memberAction(rule.section),
@@ -1116,7 +1132,7 @@ export function migrateText(original, contract, options = {}) {
       const attribute = attributes.find((entry) => variants.has(boundMemberName(entry.rawName)));
       if (rule.action === 'insert-if-absent') {
         if (attribute) continue;
-        insertions.push(`${kebabCase(rule.member)}="${String(rule.value).replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"`);
+        insertions.push(serializeAttribute(kebabCase(rule.member), String(rule.value), token.attributeQuote));
         change(
           token.end,
           mapping.upstreamTag,
@@ -1139,7 +1155,9 @@ export function migrateText(original, contract, options = {}) {
           `The ${rule.member} value is dynamic; replace ${String(rule.from)} with ${String(rule.to)} at its source.`,
         );
       } else if (attribute.value === String(rule.from)) {
-        addEdit(attribute.valueStart, attribute.valueEnd, String(rule.to), {
+        const value = defaultValueText(rule.to);
+        const quote = !attribute.quoteLength && (!value || /[\s=]/.test(value)) ? token.attributeQuote : '';
+        addEdit(attribute.valueStart, attribute.valueEnd, quote + value + quote, {
           upstreamTag: mapping.upstreamTag,
           upstreamMember: rule.member,
           action: 'replace-default',

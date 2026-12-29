@@ -60,6 +60,28 @@ test('scans the current directory by default and handles static CSSOM operations
   assert.match(option.stderr, /Unknown option --unknown/);
 });
 
+test('checks tokens in module extensions and reports empty targets without skipping other paths', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-module-files-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const run = (...args) => spawnSync(process.execPath, [cli, 'check-tokens', ...args], { cwd, encoding: 'utf8' });
+  mkdirSync(join(cwd, 'src'));
+  mkdirSync(join(cwd, 'empty'));
+  const files = ['cjs', 'cts', 'mjs', 'mts'].map(extension => `view.${extension}`);
+  for (const file of files) {
+    writeFileSync(join(cwd, 'src', file), "// style.setProperty('--lr-commented', 'red');\nstyle.setProperty('--lr-color-texts', 'red');\n");
+  }
+
+  const result = run('empty', 'src');
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /note: No source files matched empty/);
+  assert.match(result.stdout, /Checked 4 file\(s\), found 4 unknown/);
+  for (const file of files) assert.ok(result.stderr.includes(`${file}:2:20: Unknown token --lr-color-texts`));
+  assert.doesNotMatch(result.stderr, /--lr-commented/);
+  assert.equal(run('empty').status, 2);
+  assert.equal(run('src', 'missing').status, 2);
+  assert.equal(run('src', 'empty/*.ts').status, 2);
+});
+
 test('knows every documented theme input and the tokens installed companion packages declare', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-companions-'));
   t.after(() => rmSync(cwd, { force: true, recursive: true }));

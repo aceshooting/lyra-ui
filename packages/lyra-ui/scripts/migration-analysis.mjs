@@ -134,47 +134,46 @@ export function findTagEnd(text, start) {
   return -1;
 }
 
-export function scanMarkupTags(text, ignoredRanges) {
+function scanTags(text, regex, ignoredRanges, unsafe, inside = (offset) => insideRanges(offset, ignoredRanges)) {
   const tokens = [];
-  const regex = /<(?<closing>\/)?(?<tag>(?:wa|sl)-[a-z][a-z0-9-]*)(?=[\s/>])/g;
+  const readQuote = attributeQuoteReader(text, ignoredRanges);
   for (const match of text.matchAll(regex)) {
-    if (insideRanges(match.index, ignoredRanges)) continue;
+    if (inside(match.index)) continue;
     const closing = Boolean(match.groups.closing);
     const nameStart = match.index + 1 + (closing ? 1 : 0);
-    const end = findTagEnd(text, match.index + match[0].length);
-    if (end < 0) continue;
-    tokens.push({
+    const nameEnd = nameStart + match.groups.tag.length;
+    // A standalone prefix such as includes('<my-tag ') is only text. A concatenation
+    // after that delimiter still needs review because it can assemble a real tag.
+    const delimiter = text[match.index - 1];
+    if (!closing && isQuote(delimiter) && /^\s*(["'`])\s*(?:$|[,;)}\]])/.exec(text.slice(nameEnd))?.[1] === delimiter) continue;
+    const end = findTagEnd(text, nameEnd);
+    const token = {
       tag: match.groups.tag,
       start: match.index,
       nameStart,
-      nameEnd: nameStart + match.groups.tag.length,
+      nameEnd,
       end,
       closing,
-      selfClosing: !closing && /\/\s*>$/.test(text.slice(match.index, end + 1)),
-    });
+      selfClosing: !closing && end >= 0 && /\/\s*>$/.test(text.slice(match.index, end + 1)),
+    };
+    if (unsafe && !closing) {
+      token.attributeQuote = end < 0 ? null : readQuote(token);
+      if (token.attributeQuote === null) {
+        unsafe.push(token);
+        continue;
+      }
+    }
+    if (end >= 0) tokens.push(token);
   }
   return tokens;
 }
 
-export function scanAllOpeningTags(text, ignoredRanges, inside = (offset) => insideRanges(offset, ignoredRanges)) {
-  const tokens = [];
-  const regex = /<(?<tag>[a-z][a-z0-9.-]*)(?=[\s/>])/gi;
-  for (const match of text.matchAll(regex)) {
-    if (inside(match.index)) continue;
-    const end = findTagEnd(text, match.index + match[0].length);
-    if (end < 0) continue;
-    const nameStart = match.index + 1;
-    tokens.push({
-      tag: match.groups.tag,
-      start: match.index,
-      nameStart,
-      nameEnd: nameStart + match.groups.tag.length,
-      end,
-      closing: false,
-      selfClosing: /\/\s*>$/.test(text.slice(match.index, end + 1)),
-    });
-  }
-  return tokens;
+export function scanMarkupTags(text, ignoredRanges, unsafe) {
+  return scanTags(text, /<(?<closing>\/)?(?<tag>(?:wa|sl)-[a-z][a-z0-9-]*)(?=[\s/>])/g, ignoredRanges, unsafe);
+}
+
+export function scanAllOpeningTags(text, ignoredRanges, unsafe, inside) {
+  return scanTags(text, /<(?<tag>[a-z][a-z0-9.-]*)(?=[\s/>])/gi, ignoredRanges, unsafe, inside);
 }
 
 const DOM_FACTORY_CONSTRUCTION = 'construction';
@@ -1245,14 +1244,18 @@ export function parseTagAttributes(text, token) {
     let valueKind = 'boolean';
     let valueStart = null;
     let valueEnd = null;
+    let quoteLength = 0;
     if (text[index] === '=') {
       index += 1;
       while (/\s/.test(text[index] ?? '')) index += 1;
-      if (text[index] === '"' || text[index] === "'") {
-        const end = quotedAttributeEnd(text, index, token.end);
+      let open = index;
+      while (text[open] === '\\') open += 1;
+      if (text[open] === '"' || text[open] === "'") {
+        const end = quotedAttributeEnd(text, open, token.end);
         valueKind = 'literal';
-        valueStart = index + 1;
-        valueEnd = end < 0 ? token.end : end - 1;
+        valueStart = open + 1;
+        quoteLength = valueStart - index;
+        valueEnd = end < 0 ? token.end : end - quoteLength;
         index = end < 0 ? token.end : end;
       } else if (text[index] === '{') {
         valueKind = 'expression';
@@ -1282,6 +1285,7 @@ export function parseTagAttributes(text, token) {
       valueKind,
       valueStart,
       valueEnd,
+      quoteLength,
       value: valueStart === null ? null : text.slice(valueStart, valueEnd),
     });
   }
@@ -1303,29 +1307,14 @@ export function boundTagAttributes(text, token) {
  * of its old name: Svelte `{x}` and `bind:x`, Vue 3.4 `:x`, `v-bind:x` and `.x`. The variable keeps its name,
  * so the new name gets it as a value.
  */
-export function renamedBinding(text, attribute, renamed, ignoredRanges) {
-  const { rawName, valueStart, nameStart, shorthand } = attribute;
+export function renamedBinding(attribute, renamed, quote) {
+  const { rawName, valueStart, shorthand } = attribute;
   if (shorthand) return `${renamed}={${rawName}}`;
   if (valueStart !== null) return renamed;
   if (rawName.startsWith('bind:')) return `${renamed}={${rawName.slice(5)}}`;
   const argument = /^(?:v-bind:|[:.])([A-Za-z][\w-]*)/.exec(rawName)?.[1];
   if (!argument) return renamed;
-  // A template in a JavaScript string can sit in double quotes itself.
-  const quote = inDoubleQuotes(text, nameStart, ignoredRanges) ? "'" : '"';
-  return `${renamed}=${quote}${camelCase(argument)}${quote}`;
-}
-
-/** A string can cross a line break escaped with a backslash. Ignore quotes in earlier comments and regex literals. */
-function inDoubleQuotes(text, offset, ignoredRanges) {
-  let start = text.lastIndexOf('\n', offset - 1) + 1;
-  while (start && text[start - (text[start - 2] === '\r' ? 3 : 2)] === '\\') {
-    start = text.lastIndexOf('\n', start - 2) + 1;
-  }
-  const afterComment = ignoredRanges.findLast(([, end]) => end <= offset)?.[1] ?? 0;
-  const line = text.slice(Math.max(start, afterComment), offset)
-    .replace(/(?<=(?:^|[=(,:?!&|[{;]|return)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^\\/[])+\//g, '');
-  const range = quotedRangeContaining(`${line} `, line.length);
-  return range !== null && line[range[0]] === '"';
+  return serializeAttribute(renamed, camelCase(argument), quote);
 }
 
 export function kebabCase(name) {
@@ -1765,10 +1754,73 @@ export function originLabel(origin) {
   return String(origin).replace(/^lyra-/, '');
 }
 
-export function serializeLocalDefault(rule) {
-  if (rule.value === true) return rule.member;
-  const value = String(rule.value).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-  return `${rule.member}="${value}"`;
+/**
+ * Read the source once in opening-tag order. Keep the string around a tag separate from
+ * its attribute quotes, including strings inside a template expression. A fragment that
+ * crosses the enclosing delimiter cannot take a new attribute safely.
+ */
+function attributeQuoteReader(text, ignoredRanges) {
+  const regex = /(?<=(?:^|[=(,:?!&|[{;]|return)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^\\/[])+\//y;
+  const expressions = [];
+  let index = 0;
+  let range = 0;
+  let quote = '';
+  let nested = '';
+  return (token) => {
+    for (; index < token.start; index += 1) {
+      while (range < ignoredRanges.length && ignoredRanges[range][1] <= index) range += 1;
+      if (range < ignoredRanges.length && index >= ignoredRanges[range][0]) {
+        index = ignoredRanges[range][1] - 1;
+        continue;
+      }
+      const c = text[index];
+      if (quote) {
+        if (c === '\\') index += text.startsWith('\r\n', index + 1) ? 2 : 1;
+        else if (c === quote || (quote !== '`' && (c === '\n' || c === '\r'))) quote = '';
+        else if (quote === '`' && text.startsWith('${', index)) {
+          expressions.push(1);
+          quote = '';
+          index += 1;
+        } else if (c === nested) nested = '';
+        else if (!nested && (c === '"' || c === "'")) nested = c;
+      } else if (isQuote(c)) {
+        if (c === "'" && /\w/.test(text[index - 1] ?? '') && /\w/.test(text[index + 1] ?? '')) continue;
+        quote = c;
+        nested = '';
+      } else if (c === '/') {
+        regex.lastIndex = index;
+        if (regex.test(text)) index = regex.lastIndex - 1;
+      } else if (expressions.length) {
+        if (c === '{') expressions[expressions.length - 1] += 1;
+        if (c === '}' && --expressions[expressions.length - 1] === 0) {
+          expressions.pop();
+          quote = '`';
+        }
+      }
+    }
+    if (!quote) return '"';
+    for (let at = token.nameEnd; at < token.end; at += 1) {
+      if (text[at] === '\\') at += 1;
+      else if (text[at] === quote) return null;
+      else if (quote === '`' && text.startsWith('${', at)) at = skipBalanced(text, at + 1, '{', '}') - 1;
+    }
+    if (quote === '`') return nested === '"' ? "'" : '"';
+    // JSON in a JavaScript string can already be using the other delimiter.
+    if (nested) return '\\' + quote;
+    return quote === '"' ? "'" : '"';
+  };
+}
+
+export const splitTagMessage = 'The opening tag is split across strings or has an unclosed attribute. Update it by hand where the markup is assembled.';
+
+/** Protect both the attribute and its enclosing string, including template delimiters. */
+export function defaultValueText(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+    .replace(/['<>`\\\x00-\x1f]|\$(?=\{)/g, (character) => `&#${character.charCodeAt(0)};`);
+}
+
+export function serializeAttribute(member, value, quote) {
+  return value === true ? member : `${member}=${quote}${defaultValueText(value)}${quote}`;
 }
 
 export function scanLocalMigrationHazards(text, profiles, ignoredRanges, openingTokens) {

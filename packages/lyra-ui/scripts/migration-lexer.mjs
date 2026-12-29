@@ -151,15 +151,19 @@ function interpolationEnd(text, open, limit) {
  * skipping balanced `${…}` interpolations (and their inner quotes/templates), or -1 when unclosed.
  */
 export function quotedAttributeEnd(text, open, limit = text.length) {
-  const quote = text[open];
+  // An attribute inside a JS or JSON string can use escaped delimiters. Match the
+  // opening delimiter's escape depth so the string's own quote cannot close it.
+  let start = open;
+  while (text[start - 1] === '\\') start -= 1;
+  const delimiter = text.slice(start, open + 1);
   let index = open + 1;
   while (index < limit) {
     const character = text[index];
+    if (text.startsWith(delimiter, index)) return index + delimiter.length;
     if (character === '\\') {
       index += 2;
       continue;
     }
-    if (character === quote) return index + 1;
     if (character === '$' && text[index + 1] === '{') {
       const end = interpolationEnd(text, index + 1, limit);
       if (end > 0) {
