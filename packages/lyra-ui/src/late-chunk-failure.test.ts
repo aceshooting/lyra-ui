@@ -202,7 +202,9 @@ it('says nothing about the renderer of a message part that is gone', async () =>
   let errors = 0;
   el.addEventListener('lr-render-error', () => { errors += 1; });
   el.parts = cite;
-  await waitUntil(() => el.rendererLoads.size === 1);
+  // The load can end between two polls of waitUntil(), so follow the update itself.
+  for (let turn = 0; turn < 100 && el.rendererLoads.size === 0; turn += 1) await Promise.resolve();
+  expect(el.rendererLoads.size).to.equal(1);
   el.parts = [];
   await waitUntil(() => el.rendererLoads.size === 0);
   await el.updateComplete;

@@ -10,6 +10,137 @@ export async function runCommandsAndSearch(page, check, { createEditor, saveEdit
   const remove = id => page.evaluate(id => document.getElementById(id)?.remove(), id);
   const palette = id => host(id).locator('[part="command-palette"]');
 
+  for (const [note, chord, backward] of [['footnote', 'Control+Alt+f', false], ['endnote', 'Control+Alt+d', true]]) {
+    await check(`the ${note} shortcut keeps the selected word, and one undo removes the note`, async () => {
+      const id = 'commands-note', mark = `<w:${note}Reference `;
+      await createEditor(page, id);
+      const xml = async () => zipEntry(await saveEditor(page, id), 'word/document.xml');
+      const text = source => [...source.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/gu)].map(match => match[1]).join('');
+      await host(id).locator('.docx-pages').click();
+      await page.keyboard.insertText('alpha beta gamma');
+      await page.waitForFunction(id => document.getElementById(id).snapshot()?.revision?.value > 0, id);
+      for (let step = 0; step < (backward ? 6 : 10); step++) await page.keyboard.press('ArrowLeft');
+      for (let step = 0; step < 4; step++) await page.keyboard.press(backward ? 'Shift+ArrowLeft' : 'Shift+ArrowRight');
+      const before = await xml();
+      assert.ok(text(before).includes('alpha beta gamma'));
+      await page.keyboard.press(chord);
+      let inserted = await xml();
+      for (let attempt = 0; attempt < 50 && !inserted.includes(mark); attempt++) { await paints(page); inserted = await xml(); }
+      assert.ok(inserted.includes(mark), 'the note is in the document');
+      assert.equal(text(inserted), text(before), 'the selected word stays');
+      assert.ok(text(inserted.slice(0, inserted.indexOf(mark))).endsWith('alpha beta'), 'the note follows the selected word');
+      const undo = async () => { assert.equal((await host(id).evaluate(element => element.execute('undo'))).ok, true); return xml(); };
+      // Back in the text the caret is after the note, so typing replaces neither the word nor the note.
+      await page.keyboard.press('Escape');
+      await page.keyboard.insertText('!');
+      const typed = await xml();
+      assert.equal(text(typed), text(before).replace('beta', 'beta!'), 'typing continues after the note');
+      assert.ok(typed.includes(mark), 'typing keeps the note');
+      assert.ok((await undo()).includes(mark), 'the first undo removes only the typed character');
+      const undone = await undo();
+      assert.equal(undone.includes(mark), false, 'one undo removes the note');
+      assert.equal(text(undone), text(before));
+      await remove(id);
+    });
+  }
+
+  await check('a note shortcut that the document does not take leaves the selection', async () => {
+    const id = 'commands-note-refused';
+    await createEditor(page, id);
+    await host(id).locator('.docx-pages').click();
+    await page.keyboard.insertText('alpha beta');
+    await page.waitForFunction(id => document.getElementById(id).snapshot()?.revision?.value > 0, id);
+    for (let step = 0; step < 4; step++) await page.keyboard.press('Shift+ArrowLeft');
+    await page.waitForFunction(id => document.getElementById(id).snapshot().selection.kind === 'text', id);
+    await paints(page);
+    for (const refusal of ['claimed', 'composing', 'held read-only']) {
+      const states = await host(id).evaluate(async (element, refusal) => {
+        const pages = element.querySelector('.docx-pages'), read = () => ({ selection: element.snapshot().selection, revision: element.snapshot().revision });
+        const claim = event => { event.preventDefault(); }, before = read();
+        if (refusal === 'claimed') window.addEventListener('keydown', claim, { capture: true, once: true });
+        if (refusal === 'held read-only') pages.contentEditable = 'false';
+        pages.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', ctrlKey: true, altKey: true, isComposing: refusal === 'composing',
+          bubbles: true, cancelable: true, composed: true }));
+        pages.contentEditable = 'true';
+        for (let frame = 0; frame < 4; frame++) await new Promise(resolve => requestAnimationFrame(resolve));
+        return [before, read()];
+      }, refusal);
+      assert.equal(states[0].selection.kind, 'text', refusal);
+      assert.deepEqual(states[1], states[0], refusal);
+    }
+    await remove(id);
+  });
+
+  await check('Escape cancels a loading command palette that pointerdown and click both asked for', async () => {
+    const slow = await page.context().newPage();
+    try {
+      let deliver;
+      const delayed = new Promise(resolve => { deliver = resolve; });
+      await slow.route(/lr-command-palette/u, async route => { await delayed; await route.continue(); });
+      await slow.goto(page.url());
+      await slow.waitForFunction(() => window.__docxTest?.ready === true);
+      await slow.evaluate(() => window.__docxTest.loadEditor());
+      const id = 'commands-held', editor = slow.locator(`#${id}`), dialog = editor.locator('[part="command-palette"]').getByRole('dialog');
+      // Without a document the code of the commands loads on the first request.
+      await slow.evaluate(id => { const element = document.createElement('lr-docx-editor'); element.id = id; document.querySelector('#fixture').append(element); }, id);
+      const button = editor.locator('[part="commands-button"]');
+      await button.hover();
+      assert.equal(await editor.evaluate(element => Boolean(element.controllers.commands)), false, 'the code of the commands is not loaded yet');
+      await slow.mouse.down();
+      await slow.waitForFunction(id => Boolean(document.getElementById(id).controllers.commands), id);
+      await slow.mouse.up();
+      await slow.keyboard.press('Escape');
+      const loaded = slow.waitForFunction(() => Boolean(customElements.get('lr-command-palette')));
+      deliver();
+      await loaded;
+      for (let frame = 0; frame < 5; frame++) await paints(slow);
+      assert.equal(await dialog.count(), 0, 'the canceled palette stays closed');
+      await button.click();
+      await dialog.waitFor({ state: 'visible' });
+    } finally {
+      await slow.close();
+    }
+  });
+
+  await check('Escape while the command palette loads cancels it and leaves the discard prompt', async () => {
+    // A page of its own: the other pages may have loaded the palette already.
+    const slow = await page.context().newPage();
+    try {
+      let requested = 0, deliver;
+      const delayed = new Promise(resolve => { deliver = resolve; });
+      await slow.route(/lr-command-palette/u, async route => { requested++; await delayed; await route.continue(); });
+      await slow.goto(page.url());
+      await slow.waitForFunction(() => window.__docxTest?.ready === true);
+      await slow.evaluate(() => window.__docxTest.loadEditor());
+      const id = 'commands-slow', editor = slow.locator(`#${id}`), dialog = editor.locator('[part="command-palette"]').getByRole('dialog');
+      await createEditor(slow, id);
+      await editor.locator('.docx-pages').click();
+      await slow.keyboard.insertText('Unsaved words');
+      await slow.waitForFunction(id => document.getElementById(id).snapshot()?.revision?.value > 0, id);
+      await editor.locator('[part="new-button"]').click();
+      await editor.locator('[part="confirm"]').waitFor();
+      await editor.locator('[part="commands-button"]').click();
+      for (let attempt = 0; attempt < 100 && !requested; attempt++) await paints(slow);
+      assert.ok(requested > 0, 'The palette was not requested');
+      await slow.keyboard.press('Escape');
+      const loaded = slow.waitForFunction(() => Boolean(customElements.get('lr-command-palette')));
+      deliver();
+      await loaded;
+      for (let frame = 0; frame < 5; frame++) await paints(slow);
+      assert.equal(await dialog.count(), 0, 'the canceled palette stays closed');
+      assert.equal(await editor.locator('[part="confirm"]').count(), 1, 'the discard prompt stays until its own Escape');
+      // The tooltip of the clicked button is a layer of its own, which takes one Escape while the pointer rests there.
+      await slow.mouse.move(0, 0);
+      await slow.waitForFunction(id => ![...document.getElementById(id).shadowRoot.querySelectorAll('lr-tooltip')].some(tooltip => tooltip.open), id);
+      await slow.keyboard.press('Escape');
+      await editor.locator('[part="confirm"]').waitFor({ state: 'detached' });
+      await editor.locator('[part="commands-button"]').click();
+      await dialog.waitFor({ state: 'visible' });
+    } finally {
+      await slow.close();
+    }
+  });
+
   await check('commands retain the original text selection and have no global hotkey owner', async () => {
     const id = 'commands-original';
     await createEditor(page, id);

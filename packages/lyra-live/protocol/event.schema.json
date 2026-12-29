@@ -5,6 +5,7 @@
   "oneOf": [
     { "$ref": "#/$defs/start" },
     { "$ref": "#/$defs/text" },
+    { "$ref": "#/$defs/reasoning" },
     { "$ref": "#/$defs/status" },
     { "$ref": "#/$defs/tool" },
     { "$ref": "#/$defs/approval-request" },
@@ -29,6 +30,12 @@
       "type": "object",
       "required": ["type", "text"],
       "properties": { "type": { "const": "text" }, "text": { "type": "string", "minLength": 1 } },
+      "additionalProperties": false
+    },
+    "reasoning": {
+      "type": "object",
+      "required": ["type", "text"],
+      "properties": { "type": { "const": "reasoning" }, "text": { "type": "string", "minLength": 1 } },
       "additionalProperties": false
     },
     "status": {

@@ -205,6 +205,45 @@ test('EditorControllers lazy showFind and showDocumentPanel cover pointer handof
   assert.equal(releases, beforeRejectPanel + 1);
 });
 
+test('a command palette that still loads can be canceled, before and after its code arrives', async () => {
+  let deliver = () => {};
+  const control = new Promise<void>(resolve => { deliver = resolve; });
+  provideDocumentControls({ 'command-palette': () => control });
+  let releases = 0;
+  const snapshot = { status: 'ready', revision: { documentId: 'doc', value: 1 }, selection: { kind: 'caret', version: 2 }, composing: false, activity: null, readOnly: false };
+  const owner = session({
+    can: () => ({ enabled: true }),
+    snapshot: () => snapshot,
+    retainSelection: () => ({ ok: true, value: { release() { releases++; } } }),
+  });
+  let opened = 0;
+  const palette = { open: false, openPalette() { opened++; this.open = true; }, close() { this.open = false; } };
+  const { controllers } = lazyEditor({ session: owner, currentSnapshot: snapshot,
+    renderRoot: { querySelector: (selector: string) => selector.includes('command-palette') ? palette : null, querySelectorAll: () => [] } });
+  assert.equal(controllers.cancelCommandsOpening(), false, 'nothing was asked for');
+
+  // Canceled while the code of the commands loads.
+  controllers.openCommands();
+  assert.equal(controllers.cancelCommandsOpening(), true);
+  assert.equal(releases, 1);
+  assert.equal(controllers.cancelCommandsOpening(), false, 'a request is canceled once');
+
+  // Canceled while only the palette loads.
+  await controllers.ensureCommands();
+  controllers.openCommands();
+  assert.equal(controllers.cancelCommandsOpening(), true);
+  assert.equal(releases, 2);
+
+  deliver();
+  for (let turn = 0; turn < 4; turn++) await flush();
+  assert.equal(opened, 0, 'a canceled palette stays closed');
+
+  controllers.openCommands();
+  for (let turn = 0; turn < 4; turn++) await flush();
+  assert.equal(opened, 1, 'the next request opens it');
+  assert.equal(controllers.cancelCommandsOpening(), false, 'an open palette closes itself');
+});
+
 test('a tool whose controls or code do not load stays closed, is announced, and opens on the next request', async () => {
   let online = false;
   const control = () => online ? Promise.resolve() : Promise.reject(new Error('offline'));

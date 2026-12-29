@@ -137,7 +137,11 @@ function requestBody(req: LiveModelRequest): JsonObject {
       .map(tool => ({ name: tool.name, description: tool.description, parametersJsonSchema: tool.inputSchema as unknown as JsonValue }));
     body['tools'] = [{ functionDeclarations: declarations }];
   }
-  body['generationConfig'] = { maxOutputTokens: req.maxTokens, ...(req.effort ? { thinkingConfig: { thinkingLevel: THINKING_LEVELS[req.effort] } } : {}) };
+  const thinking = {
+    ...(req.effort ? { thinkingLevel: THINKING_LEVELS[req.effort] } : {}),
+    ...(req.reasoning === 'summary' ? { includeThoughts: true } : {}),
+  };
+  body['generationConfig'] = { maxOutputTokens: req.maxTokens, ...(Object.keys(thinking).length ? { thinkingConfig: thinking } : {}) };
   return body;
 }
 
@@ -202,7 +206,7 @@ async function* readEvents(
         } else if (typeof part['text'] === 'string') {
           if (signature) textSignature = signature;
           // Thought summaries are the model's reasoning, never reply text.
-          if (part['text'] && part['thought'] !== true) yield { type: 'text-delta', text: part['text'] };
+          if (part['text']) yield { type: part['thought'] === true ? 'reasoning-delta' : 'text-delta', text: part['text'] };
         }
       }
       if (typeof candidate['finishReason'] === 'string' && candidate['finishReason']) finish = candidate['finishReason'];
@@ -244,7 +248,8 @@ function modelInfo(entry: unknown): LiveModelInfo | undefined {
 /**
  * Create a native Gemini connector. Tools are sent as `functionDeclarations` with
  * `parametersJsonSchema`; `effort` becomes `thinkingConfig.thinkingLevel` (`low` stays `low`,
- * anything stronger is `high`). `listModels` follows the `models` endpoint's pages and keeps models
+ * anything stronger is `high`), and `reasoning: 'summary'` asks for thought summaries; it has no
+ * titles. `listModels` follows the `models` endpoint's pages and keeps models
  * that support `generateContent`, with `low`/`high` efforts for thinking models. Every failure is a
  * `LiveProviderError` naming only a code and HTTP status; a 400 for an invalid key is
  * `provider-auth`.

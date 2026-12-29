@@ -26,8 +26,6 @@ export const styles = css`
     --_lr-tree-selected-fill: initial;
     border-radius: var(--lr-radius);
     ${interactiveTransition}
-    content-visibility: var(--_lr-tree-item-cv, visible);
-    contain-intrinsic-block-size: auto var(--_lr-tree-row-min);
   }
   /* On the parts too, so a token set through ::part() counts there. */
   [part~='item'],
@@ -57,6 +55,17 @@ export const styles = css`
     cursor: pointer;
     border-radius: inherit;
     background: inherit;
+    /* Here and not on the item: the containment clips what the row holds, but not its own focus ring. */
+    content-visibility: var(--_lr-tree-row-cv, visible);
+    /* The tallest of what every row holds; padding and minimum height apply to a skipped row as well. */
+    contain-intrinsic-block-size: auto max(
+      1lh,
+      var(--_lr-tree-toggle-min),
+      var(--_lr-tree-requested-toggle-size, max(var(--lr-size-1-75rem), var(--lr-icon-button-size)))
+    );
+  }
+  [part='row'][data-own-height] {
+    content-visibility: visible;
   }
   /* Single selection exposes aria-selected and multiple selection aria-checked; a selected row
      paints the same in both. */

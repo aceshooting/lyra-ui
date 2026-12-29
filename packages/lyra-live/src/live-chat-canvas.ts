@@ -128,7 +128,7 @@ export function renderCanvas(o: CanvasOptions): TemplateResult {
   const empty = !o.view && !data;
   return html`<section part="canvas" class="canvas" aria-label=${o.t('liveCanvas')}>
     <div class="canvas-header">
-      <h2 class="canvas-title">${o.title || o.t('liveCanvas')}</h2>
+      <h2 class="canvas-title" tabindex="-1">${o.title || o.t('liveCanvas')}</h2>
       ${o.metrics ? html`<span part="metrics" class="metrics">${o.metrics}</span>` : nothing}
     </div>
     ${o.provisional && o.view ? html`<p part="provisional" class="provisional" data-notice="provisional">${o.t('liveProvisional')}</p>` : nothing}

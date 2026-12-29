@@ -55,9 +55,11 @@ export const styles = css`
     overflow-y: hidden;
   }
   /* Large trees defer off-screen row styling, container queries, and layout via content-visibility
-     on each individual row wrapper ([part~='item']) while keeping child groups outside it. */
-  [part~='base'][data-large] {
-    --_lr-tree-item-cv: auto;
+     on each individual row, which holds no child groups. Paper shows every row. */
+  @media not print {
+    [part~='base'][data-large] {
+      --_lr-tree-row-cv: auto;
+    }
   }
   /* A windowed row wraps as it does in a small tree, not as the virtual list lets its rows wrap. */
   .window-row {

@@ -57,6 +57,32 @@ test('a turn keeps its last 32 tool steps and counts the earlier ones', () => {
   assert.deepEqual([turn.steps.map(step => `${step.id} ${step.state}`), turn.omittedSteps, turn.tool], [Array.from({ length: 32 }, (_, index) => `t${index + 3} done`), 3, undefined]);
 });
 
+test('a turn knows which call asks and what it shows of its reasoning', () => {
+  type Turn = Parameters<typeof applyTurnEvent>[0];
+  const after = (events: readonly Parameters<typeof applyTurnEvent>[1][]): Turn =>
+    events.reduce<Turn>((turn, event) => applyTurnEvent(turn, event), { id: 1, prompt: 'Q', reply: '', steps: [], status: 'running' });
+  const started = { type: 'tool', id: 'a', name: 'mail', state: 'running' } as const;
+  const asked = { type: 'approval-request', callId: 'a', name: 'mail', args: {} } as const;
+  assert.deepEqual(after([started, asked, asked]).asking, [{ callId: 'a', name: 'mail' }]);
+  assert.deepEqual(after([started, asked, { type: 'approval-decision', callId: 'b', approved: true }]).asking, [{ callId: 'a', name: 'mail' }]);
+  assert.equal(after([started, asked, { type: 'approval-decision', callId: 'a', approved: true }]).asking, undefined);
+  const ended = { type: 'tool', id: 'a', name: 'mail', state: 'error', ms: 3000 } as const;
+  assert.equal(after([started, asked, ended]).asking, undefined);
+  const turn = after([started]);
+  assert.equal(applyTurnEvent(turn, { type: 'error', code: 'failed' }), turn);
+
+  const said = (...texts: string[]): (string | undefined)[] => {
+    const turn = after(texts.map(text => ({ type: 'reasoning', text }) as const));
+    return [turn.reasoning, turn.heading];
+  };
+  assert.deepEqual(said('Reading\n', 'Comparing\n'), ['Reading\nComparing\n', 'Comparing']);
+  assert.deepEqual(said('First I ', 'read.\n'), ['First I read.\n', undefined]);
+  assert.deepEqual(said('Reading\n', 'then prose', 'Comparing\n')[1], undefined);
+  assert.equal(said(`${'x'.repeat(200)}\n`)[1], undefined);
+  // Half of a pair of code units is not kept.
+  assert.equal(said(`\u{1F600}${'x'.repeat(32_767)}`)[0], 'x'.repeat(32_767));
+});
+
 test('a history notice is no tool the reader waits for, and a long word is spoken cut', () => {
   const turn = { id: 1, prompt: 'Q', reply: '', steps: [], status: 'running' as const, tool: 'lookup' };
   assert.equal(applyTurnEvent(turn, { type: 'status', tool: 'history-failed' }).tool, 'lookup');
@@ -67,7 +93,7 @@ test('a history notice is no tool the reader waits for, and a long word is spoke
 test('the tools of a turn are listed in the language shown, in English when its tag is unusable', () => {
   const listed = (locale: string): string => {
     let tools = '';
-    const o = { turns: [], strings: {}, formatNumber: String, showUsage: false, label: (name: string) => name, toolLabel: undefined, locale, t: (key: string, values?: { tools?: string }) => { if (values?.tools) tools = values.tools; return key; } } as unknown as TranscriptOptions;
+    const o = { turns: [], strings: {}, formatNumber: String, showUsage: false, label: (name: string) => name, hides: () => false, activity: { mode: 'steps', after: 'collapse', rows: 4, reasoningLines: 3, time: true }, toolLabel: undefined, locale, t: (key: string, values?: { tools?: string }) => { if (values?.tools) tools = values.tools; return key; } } as unknown as TranscriptOptions;
     const turn = { id: 1, prompt: 'Q', reply: 'A', status: 'done' as const, steps: [{ id: 'a', name: 'maps', state: 'done' as const }, { id: 'b', name: 'mail', state: 'done' as const }] };
     // `repeat` and `guard` run their templates only when lit renders; calling their values does the same.
     const [turns] = renderTranscript({ ...o, turns: [turn] }).values as [{ values: [unknown, unknown, (shown: typeof turn) => { values: [unknown, () => unknown] }] }];

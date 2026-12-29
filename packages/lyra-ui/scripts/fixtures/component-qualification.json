@@ -76937,7 +76937,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-bulk-operations.ts",
-              "line": 221,
+              "line": 220,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -77015,6 +77015,7 @@
           "src/components/data/tree/tree-remediation.test.ts",
           "src/components/data/tree/tree-reorderable.test.ts",
           "src/components/data/tree/tree-roving-recovery.test.ts",
+          "src/components/data/tree/tree-row-skipping.test.ts",
           "src/components/data/tree/tree-scale.test.ts",
           "src/components/data/tree/tree-selection-lazy.test.ts",
           "src/components/data/tree/tree-size.test.ts",
@@ -77197,7 +77198,7 @@
           "evidence": [
             {
               "file": "src/components/data/tree/tree-bulk-operations.ts",
-              "line": 221,
+              "line": 220,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -77275,6 +77276,7 @@
           "src/components/data/tree/tree-remediation.test.ts",
           "src/components/data/tree/tree-reorderable.test.ts",
           "src/components/data/tree/tree-roving-recovery.test.ts",
+          "src/components/data/tree/tree-row-skipping.test.ts",
           "src/components/data/tree/tree-scale.test.ts",
           "src/components/data/tree/tree-selection-lazy.test.ts",
           "src/components/data/tree/tree-size.test.ts",

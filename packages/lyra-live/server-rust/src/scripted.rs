@@ -22,8 +22,8 @@ pub struct ScriptedConnector {
 }
 
 impl ScriptedConnector {
-    /// Replays `rounds` in order: each is one call's fixture events (`text-delta`, `tool-call`,
-    /// `usage`, `stop`, or `fail` with a `code`). A call past the script fails with
+    /// Replays `rounds` in order: each is one call's fixture events (`text-delta`,
+    /// `reasoning-delta`, `tool-call`, `usage`, `stop`, or `fail` with a `code`). A call past the script fails with
     /// `provider-stream`.
     #[must_use]
     pub fn new(provider: impl Into<String>, rounds: Vec<Vec<Json>>) -> Self {
@@ -74,6 +74,7 @@ fn event(raw: &Json) -> Result<StreamEvent, ProviderError> {
     let text = |key: &str| raw.get(key).and_then(Json::as_str).unwrap_or("").to_owned();
     match raw.get("type").and_then(Json::as_str) {
         Some("text-delta") => Ok(StreamEvent::TextDelta(text("text"))),
+        Some("reasoning-delta") => Ok(StreamEvent::ReasoningDelta(text("text"))),
         Some("tool-call") => Ok(StreamEvent::ToolCall {
             id: text("id"),
             name: text("name"),

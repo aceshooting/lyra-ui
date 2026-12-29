@@ -9,7 +9,7 @@ import { LiveProviderError, type LiveConnector, type LiveModelRequest, type Live
 import type { LiveOwner } from './history.js';
 import { admitForApproval, fitToolOutput, runAdmittedTool, runTool, toolRequiresApproval, type LiveTool, type LiveToolResult } from './tools.js';
 import { ignoreRejection, invokeSafe, orAborted } from './time-limit.js';
-import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
+import { addUsage, type JsonValue, type LiveEffort, type LiveErrorCode, type LiveMessage, type LivePart, type LiveReasoning, type LiveToolApprovalHandler, type LiveUsage, type LiveUsageSource, type LiveWireEvent } from './types.js';
 import { cutText, utf8Bytes } from './utf8.js';
 
 /** Per-turn bounds. Missing, non-finite or out-of-range values fall back to the default; values above a cap clamp to it. */
@@ -37,6 +37,8 @@ export interface AgentTurnOptions {
   connector: LiveConnector;
   model: string;
   effort?: LiveEffort;
+  /** Passes the model's reasoning on as `reasoning` events, at most 32,768 characters per turn; default `'off'`. */
+  reasoning?: LiveReasoning;
   system: string;
   /** The conversation so far; never mutated. */
   history: readonly LiveMessage[];
@@ -93,6 +95,8 @@ const MAX_LOCALE_LENGTH = 35;
 const MAX_CONTEXT_BYTES = 2048;
 const MAX_SUMMARY_LENGTH = 200;
 const MAX_NAME_ECHO = 64;
+/** Reasoning passed on per turn, in characters. */
+const MAX_REASONING = 32_768;
 
 /** Resolve `limits` against the defaults and hard caps; fractional values round down. */
 export function clampLimits(limits: LiveLimits = {}): Required<LiveLimits> {
@@ -166,11 +170,17 @@ interface Round {
   usage: Partial<LiveUsage>;
 }
 
+/** What the turn's rounds share: the usage of the running one, and the characters of reasoning passed on. */
+interface Running {
+  usage?: Partial<LiveUsage>;
+  reasoning: number;
+}
+
 /**
  * Stream one model call. One re-issue only for a `network` failure before the first event. `running`
  * holds the usage known so far, so a round that is stopped or breaks off still counts.
  */
-async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: { usage?: Partial<LiveUsage> }): Promise<Round & { stop: NonNullable<Round['stop']> }> {
+async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: Running): Promise<Round & { stop: NonNullable<Round['stop']> }> {
   for (let attempt = 0; ; attempt += 1) {
     const round: Round = { parts: [], calls: [], usage: {} };
     let seen = false;
@@ -197,6 +207,10 @@ async function streamRound(o: AgentTurnOptions, req: LiveModelRequest, running: 
           if (last?.type === 'text') last.text += event.text;
           else round.parts.push({ type: 'text', text: event.text });
           emit(o, { type: 'text', text: event.text });
+        } else if (event.type === 'reasoning-delta') {
+          const text = req.reasoning ? cutText(event.text, MAX_REASONING - running.reasoning) : '';
+          running.reasoning += text.length;
+          if (text) emit(o, { type: 'reasoning', text });
         } else if (event.type === 'tool-call') {
           const call = { type: 'tool-call' as const, id: event.id, name: event.name, input: event.input };
           round.parts.push(call);
@@ -322,7 +336,7 @@ function priceOf(o: AgentTurnOptions, usage: LiveUsage): number | undefined {
 }
 
 /**
- * Run one user turn. Emits `text`, `status`, `tool` and exactly one final `done` or `error` event
+ * Run one user turn. Emits `text`, `reasoning` (when asked for), `status`, `tool` and exactly one final `done` or `error` event
  * through `onEvent`, and never rejects. Before any provider call, an empty or over-long prompt, an
  * invalid locale or an oversized host context fails with `request`, and a history already holding
  * `maxTurns` user turns fails with `conversation-full`. During the turn: a round past `maxRounds`
@@ -338,7 +352,7 @@ function priceOf(o: AgentTurnOptions, usage: LiveUsage): number | undefined {
 export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult> {
   const limits = clampLimits(o.limits);
   let usage: LiveUsage = { input: 0, output: 0 };
-  const running: { usage?: Partial<LiveUsage> } = {};
+  const running: Running = { reasoning: 0 };
   try {
     if (typeof o.prompt !== 'string' || !o.prompt.trim() || o.prompt.length > limits.maxPromptChars) throw new TurnError('request');
     if (o.history.filter(message => message.role === 'user').length >= limits.maxTurns) throw new TurnError('conversation-full');
@@ -354,6 +368,7 @@ export async function runAgentTurn(o: AgentTurnOptions): Promise<AgentTurnResult
       if (o.signal.aborted) throw new TurnError('aborted');
       const req: LiveModelRequest = { model: o.model, system: o.system, messages: [...messages], tools, maxTokens: limits.maxTokens };
       if (o.effort) req.effort = o.effort;
+      if (o.reasoning === 'titles' || o.reasoning === 'summary') req.reasoning = o.reasoning;
       if (o.serverTools === false) req.serverTools = false;
       const result = await streamRound(o, req, running);
       usage = addUsage(usage, result.usage);

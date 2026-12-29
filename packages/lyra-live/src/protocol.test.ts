@@ -110,7 +110,7 @@ test('the approval-decision schema takes exactly what the route takes', () => {
 
 test('the event schema covers exactly the LiveWireEvent types', () => {
   const types: Record<LiveWireEvent['type'], true> = {
-    start: true, text: true, status: true, tool: true, 'approval-request': true, 'approval-decision': true,
+    start: true, text: true, reasoning: true, status: true, tool: true, 'approval-request': true, 'approval-decision': true,
     dashboard: true, 'dashboard-candidate': true, done: true, error: true,
   };
   const defs = obj(obj(schemas.get('event.schema.json'), 'event schema')['$defs'], '$defs');

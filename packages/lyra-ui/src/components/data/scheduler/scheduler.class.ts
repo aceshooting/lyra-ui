@@ -5,10 +5,8 @@ import { repeat } from 'lit/directives/repeat.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { focusFirstAvailable, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
-import { armClickSuppression, capturePointer, consumeSuppressedClick } from '../../../internal/pointer-capture.js';
-import { PointerDragSession } from '../../../internal/pointer-drag-session.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi } from '../../../internal/bidi.js';
 import { dateTimeFormat, localeWeekend, resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
@@ -41,6 +39,7 @@ import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
 import { ReadableForegroundResolver as EventForegroundResolver } from '../../../internal/readable-foreground.js';
 import { styles } from './scheduler.styles.js';
+import { SchedulerEditing } from './scheduler-editing.js';
 import {
   MAX_ALL_DAY_LANES,
   MIN_GRID_MINUTES,
@@ -53,25 +52,17 @@ import {
   nearestOpenSchedulerRow,
   orderedSchedulerKeys,
   projectSchedulerItems,
-  proposalOfSchedulerItem,
-  rebaseSchedulerPreview,
   resolveSchedulerEventTabStop,
   resolveSchedulerSlotCursor,
-  schedulerCreateSpan,
   schedulerGapRows,
-  schedulerPointAt,
   schedulerProposalTimes,
-  schedulerTimedDayIndexes,
   segmentsByDay,
   type LyraSchedulerChangeDetail,
   type LyraSchedulerCreateDetail,
   type LyraSchedulerEvent,
   type LyraSchedulerView,
   type SchedulerBar,
-  type SchedulerChangeKind,
-  type SchedulerColumnRect,
   type SchedulerCursor,
-  type SchedulerGesture,
   type SchedulerItem,
   type SchedulerLayoutResult,
   type SchedulerOrderEntry,
@@ -311,20 +302,28 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private readonly announcements = new AnnouncementSinkController(this);
   private readonly foregrounds = new EventForegroundResolver(this);
   private readonly minuteTimer = new OwnedTimeout(this);
-  private readonly focusCheck = new OwnedTimeout(this);
   /** The slot that held focus before the render, which can remove its cell or give it another day. */
   private focusedSlot?: { readonly cell: HTMLElement; readonly day?: string; readonly slot?: string };
   /** Its own focus move follows the render. */
   private navigating = false;
   private readonly initialScrollFrame = new OwnedFrame(this);
-  private readonly drag = new PointerDragSession<SchedulerGesture>((gesture, event) => this.updateDrag(gesture, event));
-  private readonly dragClickKey = nextId('scheduler-drag');
-  private disarmDragClick?: () => void;
-  /** The click that ends a drag selects nothing, here or in a listener above the scheduler. */
-  private readonly dragClick = {
-    capture: true,
-    handleEvent: (event: Event): void => { consumeSuppressedClick(event, this.dragClickKey); },
-  };
+  private readonly editing = new SchedulerEditing(this, {
+    preview: () => this.preview,
+    setPreview: preview => { this.preview = preview; },
+    request: proposal => this.requestChange(proposal),
+    currentItem: previous => this.currentItem(previous),
+    displayItem: key => this.displayItems().find(entry => entry.item.key === key)?.item,
+    visibleDays: () => this.visibleDays(),
+    showDay: day => { this.activeDay = day; },
+    focusEvent: (key, dayIndex) => this.focusEvent(key, dayIndex),
+    range: () => this.range,
+    slotMinutes: () => this.slotMinutes,
+    offset: () => this.offset,
+    isRtl: () => this.effectiveDirection === 'rtl',
+    itemTime: item => this.itemTime(item, true),
+    localize: (key, values) => this.localize(key, undefined, values),
+    announce: message => this.announcements.announcePolite(message),
+  });
   /** Whether a render may read the browser's clock: never on the server, and after the first
    *  update of a server-rendered scheduler. */
   @state() private clockReady = false;
@@ -375,14 +374,10 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.minuteTimer.cancel();
-    this.focusCheck.cancel();
     this.initialScrollFrame.cancel();
     this.allocatedRemPx = 0;
     this.receivedAllocation = false;
-    this.disarmDragClick?.();
-    this.disarmDragClick = undefined;
-    this.drag.end();
-    this.preview = undefined;
+    this.editing.disconnect();
     // A request nobody answered before the element left the document is not shown again.
     this.pending = [];
   }
@@ -573,15 +568,14 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const viewChanged = changed.has('view') || changed.has('viewDate') || changed.has('timeZone');
     if ((viewChanged || changed.has('events')) && this.pending.length) this.pending = [];
     if (viewChanged || changed.has('firstDayOfWeek') || changed.has('dayStartHour') || changed.has('dayEndHour')) {
-      this.cancelPreview(false);
+      this.editing.cancelPreview(false);
     } else if (changed.has('events')) {
-      this.rebindProposal();
+      this.editing.rebindProposal();
     }
     if (changed.has('viewDate') || changed.has('view')) this.activeDay = undefined;
     if (changed.has('editable') && !this.editable) {
       this.cursor = undefined;
-      // Also a press that is no drag yet: its release has no listener any more.
-      if (this.preview || this.drag.press) this.cancelPreview(false);
+      if (this.editing.active) this.editing.cancelPreview(false);
     }
     // Under the focus, a cursor moved into the shorter range stays there. Otherwise a range that
     // grows again brings back the slot the user chose.
@@ -627,32 +621,6 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   private currentItem(previous: SchedulerItem): SchedulerItem | undefined {
     return rebindSubject(this.items, previous);
-  }
-
-  /** New data during a drag or keyboard pick-up: follow the source or its unique caller ID and
-   *  apply the change to its new placement, or abandon the gesture when the event is gone. */
-  private rebindProposal(): void {
-    const current = this.preview?.item ?? this.drag.press?.item;
-    if (!current) return;
-    const fresh = this.currentItem(current);
-    if (!fresh) {
-      this.cancelPreview(true);
-      return;
-    }
-    const { preview } = this;
-    if (preview?.item) {
-      const days = this.visibleDays();
-      const rebased = rebaseSchedulerPreview(preview, this.proposalOf(preview.item, preview.kind),
-        this.proposalOf(fresh, preview.kind), days, this.range, this.slotMinutes);
-      if (!rebased) {
-        this.cancelPreview(true);
-        return;
-      }
-      if (rebased.focusDay !== preview.focusDay) this.activeDay = days[rebased.focusDay!];
-      this.preview = rebased;
-    }
-    if (this.drag.press?.item) this.drag.press = { ...this.drag.press, item: fresh };
-    if (this.preview?.grabbed) this.focusEvent(fresh.key, this.preview.focusDay!);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -768,7 +736,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     // record, and a proposal whose event has left the data is abandoned instead of requested.
     const item = proposal.item ? this.currentItem(proposal.item) : undefined;
     if (proposal.item && !item) {
-      this.cancelPreview(true);
+      this.editing.cancelPreview(true);
       return;
     }
     const days = proposal.allDay ? { startDay: dayToIso(proposal.start), endDay: dayToIso(proposal.end) } : {};
@@ -796,20 +764,6 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     this.preview = undefined;
   }
 
-  private cancelPreview(announce: boolean): void {
-    this.preview = undefined;
-    this.drag.end();
-    if (announce) this.announcements.announcePolite(this.localize('schedulerCancelled'));
-  }
-
-  private timedDayIndexes(start: number, end: number, days: readonly number[]): number[] {
-    return schedulerTimedDayIndexes(start, end, days, this.range);
-  }
-
-  private proposalOf(item: SchedulerItem, kind: SchedulerChangeKind): SchedulerProposal {
-    return proposalOfSchedulerItem(item, kind, this.offset, this.slotMinutes);
-  }
-
   // ---- keyboard: events ----------------------------------------------------------------------
 
   private orderedKeys(segments: readonly SchedulerSegment[], bars: readonly SchedulerBar[]): SchedulerOrderEntry[] {
@@ -835,7 +789,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private onEventKeyDown(event: KeyboardEvent, item: SchedulerItem, dayIndex: number): void {
     if (shouldIgnoreNavigationKey(event)) return;
     if (this.preview?.grabbed && this.preview.item?.source === item.source) {
-      this.onGrabbedKeyDown(event, item);
+      this.editing.onGrabbedKeyDown(event, item);
       return;
     }
     const days = this.visibleDays();
@@ -869,12 +823,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         if (!this.editable || item.key.startsWith('new:')) return;
         event.preventDefault();
         if (isRepeatedActivationKey(event)) return;
-        {
-          const placement = this.proposalOf(item, 'move');
-          this.preview = { ...placement, grabbed: true, origin: { start: placement.start, end: placement.end }, focusDay: dayIndex };
-        }
-        this.announcements.announcePolite(this.localize('schedulerPickedUp', undefined, { title: item.title }));
-        this.focusEvent(item.key, dayIndex);
+        this.editing.pickUp(item, dayIndex);
         return;
       default: return;
     }
@@ -883,76 +832,6 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const shownIndex = days.indexOf(this.shownDay(days));
     if (target.dayIndex > shownIndex || target.lastIndex < shownIndex) this.activeDay = days[target.dayIndex];
     this.focusEvent(target.key, target.dayIndex);
-  }
-
-  private onGrabbedKeyDown(event: KeyboardEvent, item: SchedulerItem): void {
-    const preview = this.preview!;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      this.cancelPreview(true);
-      this.focusEvent(item.key, preview.focusDay!);
-      return;
-    }
-    if (event.key === ' ' || event.key === 'Enter') {
-      event.preventDefault();
-      if (isRepeatedActivationKey(event)) return;
-      const origin = preview.origin!;
-      if (origin.start === preview.start && origin.end === preview.end) {
-        this.cancelPreview(false);
-      } else {
-        this.requestChange({ ...preview, kind: origin.start === preview.start ? 'resize' : 'move' });
-      }
-      this.focusEvent(item.key, preview.focusDay!);
-      return;
-    }
-    const rtl = this.effectiveDirection === 'rtl';
-    const slot = this.slotMinutes * MINUTE_MS;
-    const days = this.visibleDays();
-    let { start, end } = preview;
-    let focusDay = preview.focusDay!;
-    switch (event.key) {
-      case 'ArrowUp':
-      case 'ArrowDown': {
-        if (preview.allDay) { event.preventDefault(); return; }
-        const delta = event.key === 'ArrowUp' ? -slot : slot;
-        if (event.shiftKey) end = Math.max(end + delta, start + slot);
-        else { start += delta; end += delta; }
-        // The held event must stay drawn: a step past the visible hours or days would unmount the
-        // focused segment and drop the pick-up, so the boundary holds it in place instead.
-        const shownOn = this.timedDayIndexes(start, end, days);
-        if (!shownOn.length) { event.preventDefault(); return; }
-        // Focus follows the moved event onto another day (across midnight), which the collapsed
-        // layout then shows.
-        if (!shownOn.includes(focusDay)) {
-          const startDay = days.indexOf(wallDay(start));
-          focusDay = shownOn.includes(startDay) ? startDay : shownOn[0]!;
-          this.activeDay = days[focusDay];
-        }
-        break;
-      }
-      case 'ArrowLeft':
-      case 'ArrowRight': {
-        const step = (event.key === 'ArrowRight') !== rtl ? 1 : -1;
-        const current = preview.allDay ? start : wallDay(start);
-        // The start may lie outside the visible days, so take the nearest visible day in that direction.
-        const next = step > 0 ? days.find(day => day > current) : days.filter(day => day < current).at(-1);
-        if (next === undefined) { event.preventDefault(); return; }
-        const delta = next - current;
-        if (preview.allDay) { start += delta; end += delta; }
-        else { start += delta * DAY_MS; end += delta * DAY_MS; }
-        // Focus follows the moved segment's day.
-        focusDay = days.indexOf((days[focusDay] ?? current) + delta);
-        if (focusDay === -1) focusDay = days.indexOf(next);
-        this.activeDay = next;
-        break;
-      }
-      default: return;
-    }
-    event.preventDefault();
-    this.preview = { ...preview, start, end, focusDay };
-    const shown = { ...item, ...schedulerProposalTimes(this.preview, this.offset, this.slotMinutes) };
-    this.announcements.announcePolite(this.itemTime(shown, true));
-    this.focusEvent(item.key, focusDay);
   }
 
   private onEventClick(item: SchedulerItem): void {
@@ -977,7 +856,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       if (button.tabIndex !== 0 && key !== this.activeEventKey) this.activeEventKey = key;
       return;
     }
-    if (event.type === 'focusout') { this.onEventFocusOut(); return; }
+    if (event.type === 'focusout') { this.editing.onEventFocusOut(); return; }
     const item = this.layoutMemo?.itemsByKey.get(key);
     if (!item) return;
     if (event.type === 'click') this.onEventClick(item);
@@ -1001,14 +880,6 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     if (cursor.day !== day || cursor.slot !== slot) this.moveCursor({ day, slot, anchor: slot });
     else if (this.cursor) this.cursor = cursor;
   };
-
-  private onEventFocusOut(): void {
-    if (!this.preview?.grabbed) return;
-    this.focusCheck.schedule(0, () => {
-      const active = this.shadowRoot?.activeElement as HTMLElement | null | undefined;
-      if (this.preview?.grabbed && active?.dataset['eventKey'] !== this.preview.item?.key) this.cancelPreview(true);
-    });
-  }
 
   // ---- keyboard: slot grid -------------------------------------------------------------------
 
@@ -1100,114 +971,6 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     this.scheduleAfterUpdate(() => {
       if (keepFocus()) this.renderRoot.querySelector<HTMLElement>(`[part~="slot"][data-day="${day}"][data-slot="${slot}"]`)?.focus();
     }, 'scheduler-slot-focus');
-  }
-
-  // ---- pointer -------------------------------------------------------------------------------
-
-  private columnRects(): SchedulerColumnRect[] {
-    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="day-column"]')]
-      .map(column => ({ column, rect: column.getBoundingClientRect() }))
-      .filter(({ rect }) => rect.width > 0)
-      .map(({ column, rect }) => ({ day: Number(column.dataset['day']), left: rect.left, right: rect.right, top: rect.top, height: rect.height }));
-  }
-
-  private pointAt(columns: readonly SchedulerColumnRect[], x: number, y: number): { day: number; minute: number } {
-    return schedulerPointAt(columns, x, y, this.range);
-  }
-
-  private onPointerDown(event: PointerEvent): void {
-    if (!this.editable || event.button !== 0 || this.drag.press || this.preview?.grabbed) return;
-    const path = event.composedPath();
-    let kind: SchedulerChangeKind = 'create';
-    let key: string | undefined;
-    let dayElement: HTMLElement | undefined;
-    for (const node of path) {
-      if (node === event.currentTarget) break;
-      if (!isElementNode(node) || !('dataset' in node)) continue;
-      const element = node as HTMLElement;
-      if (element.dataset['resize'] !== undefined && !key) kind = 'resize';
-      if (element.dataset['eventKey'] !== undefined && !key) { key = element.dataset['eventKey']; if (kind !== 'resize') kind = 'move'; }
-      if (element.dataset['day'] !== undefined && !dayElement) dayElement = element;
-    }
-    if (!dayElement && !key) return;
-    // A touch press on an event scrolls the grid instead of dragging it; tap still selects.
-    if (key && event.pointerType === 'touch') return;
-    const item = key ? this.displayItems().find(entry => entry.item.key === key)?.item : undefined;
-    if (key && (!item || key.startsWith('new:'))) return;
-    const columns = this.columnRects();
-    if (!columns.length) return;
-    const { day, minute } = this.pointAt(columns, event.clientX, event.clientY);
-    const element = event.currentTarget as HTMLElement;
-    this.drag.press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, element, kind, item, day, minute, moved: false };
-    // An empty slot has no click to lose, so its press need not wait for the drag distance.
-    if (kind === 'create') {
-      capturePointer(element, event.pointerId);
-      event.preventDefault();
-      this.updateCreatePreview(this.drag.press, minute);
-    }
-  }
-
-  private updateCreatePreview(gesture: SchedulerGesture, minute: number): void {
-    const { start, end } = schedulerCreateSpan(gesture.day, gesture.minute, minute, this.slotMinutes, this.range);
-    if (this.preview?.start !== start || this.preview.end !== end) this.preview = { kind: 'create', allDay: false, start, end };
-  }
-
-  private onPointerMove(event: PointerEvent): void {
-    this.drag.move(event);
-  }
-
-  private onPointerLeave(event: PointerEvent): void {
-    this.drag.leave(event);
-  }
-
-  private updateDrag(gesture: SchedulerGesture, event: PointerEvent): void {
-    const columns = this.columnRects();
-    if (!columns.length) return;
-    const point = this.pointAt(columns, event.clientX, event.clientY);
-    if (gesture.kind === 'create') { this.updateCreatePreview(gesture, point.minute); return; }
-    const item = gesture.item!;
-    const original = this.proposalOf(item, gesture.kind);
-    const slot = this.slotMinutes * MINUTE_MS;
-    let { start, end } = original;
-    if (item.allDay) {
-      const delta = point.day - gesture.day;
-      start += delta; end += delta;
-    } else if (gesture.kind === 'move') {
-      const pressed = gesture.day * DAY_MS + gesture.minute * MINUTE_MS;
-      const now = point.day * DAY_MS + point.minute * MINUTE_MS;
-      const delta = Math.round((now - pressed) / slot) * slot;
-      start += delta; end += delta;
-    } else {
-      const wall = point.day * DAY_MS + Math.round(point.minute / this.slotMinutes) * slot;
-      end = Math.max(wall, start + slot);
-    }
-    if (this.preview?.start !== start || this.preview.end !== end) this.preview = { ...original, start, end };
-  }
-
-  private onPointerUp(event: PointerEvent): void {
-    const gesture = this.drag.release(event);
-    if (!gesture) return;
-    const preview = this.preview;
-    if (gesture.kind !== 'create' && !gesture.moved) { this.preview = undefined; return; }
-    const view = this.ownerDocument.defaultView;
-    if (gesture.moved && view) this.disarmDragClick = armClickSuppression(view, this.dragClickKey);
-    if (!preview) return;
-    if (gesture.item) {
-      const original = this.proposalOf(gesture.item, gesture.kind);
-      if (original.start === preview.start && original.end === preview.end) { this.preview = undefined; return; }
-    }
-    this.requestChange(preview);
-  }
-
-  private onPointerCancel(event: PointerEvent): void {
-    if (this.drag.owns(event)) this.cancelPreview(false);
-  }
-
-  private onHostKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.drag.press && !shouldIgnoreNavigationKey(event)) {
-      event.preventDefault();
-      this.cancelPreview(true);
-    }
   }
 
   private readonly onNavigatePrevious = (): void => { this.navigate(-1); };
@@ -1325,18 +1088,18 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const allDayInteractive = shownBars.length > 0 || this.editable;
     const allDayEventsActive = shownBars.length > 0;
     const hasTimedSegments = segments.length > 0;
-    return html`<section part="base" aria-label=${label} style=${styleMap(columnStyle)} data-collapsible=${String(multi)} @keydown=${this.onHostKeyDown} @click=${this.dragClick}><span class="rem-probe" aria-hidden="true"></span>${notices.length ? notices.map(text => html`<p part="limit">${text}</p>`) : nothing}${this.renderHeader(days)}<div part="day-headers" @click=${this.onDayHeadersClick}><span part="corner" aria-hidden="true"></span>${days.map((day, dayIndex) => {
+    return html`<section part="base" aria-label=${label} style=${styleMap(columnStyle)} data-collapsible=${String(multi)} @keydown=${this.editing.onHostKeyDown} @click=${this.editing.dragClick}><span class="rem-probe" aria-hidden="true"></span>${notices.length ? notices.map(text => html`<p part="limit">${text}</p>`) : nothing}${this.renderHeader(days)}<div part="day-headers" @click=${this.onDayHeadersClick}><span part="corner" aria-hidden="true"></span>${days.map((day, dayIndex) => {
           const parts = day === today
             ? (day === shown && multi ? 'day-header day-header-today day-header-active' : 'day-header day-header-today')
             : (day === shown && multi ? 'day-header day-header-active' : 'day-header');
           const date = dayDates[dayIndex]!;
           return html`<button type="button" part=${parts} data-day=${day} data-active=${String(day === shown)} aria-current=${day === today ? 'date' : nothing} aria-pressed=${multi && this.collapsed ? String(day === shown) : nothing}><span part="day-header-weekday">${weekday.format(date)}</span><span part="day-header-date">${dayNumber.format(date)}</span><span class="sr-only">${fullDayLabels[dayIndex]!}</span></button>`;
-        })}</div><div part="all-day-row"><span part="all-day-label">${this.localize('schedulerAllDay')}</span><div part="all-day" @pointerdown=${allDayInteractive ? this.onPointerDown : nothing} @pointermove=${allDayInteractive ? this.onPointerMove : nothing} @pointerup=${allDayInteractive ? this.onPointerUp : nothing} @pointerleave=${allDayInteractive ? this.onPointerLeave : nothing} @pointercancel=${allDayInteractive ? this.onPointerCancel : nothing} @lostpointercapture=${allDayInteractive ? this.onPointerCancel : nothing} @click=${allDayEventsActive ? this.onDelegatedEvent : nothing} @keydown=${allDayEventsActive ? this.onDelegatedEvent : nothing} @keyup=${allDayEventsActive ? this.onDelegatedEvent : nothing} @focusin=${allDayEventsActive ? this.onDelegatedEvent : nothing} @focusout=${allDayEventsActive ? this.onDelegatedEvent : nothing}>${shownBars.length === 0 ? nothing : repeat(shownBars, bar => `${bar.key}`, bar => {
+        })}</div><div part="all-day-row"><span part="all-day-label">${this.localize('schedulerAllDay')}</span><div part="all-day" @pointerdown=${allDayInteractive ? this.editing.onPointerDown : nothing} @pointermove=${allDayInteractive ? this.editing.onPointerMove : nothing} @pointerup=${allDayInteractive ? this.editing.onPointerUp : nothing} @pointerleave=${allDayInteractive ? this.editing.onPointerLeave : nothing} @pointercancel=${allDayInteractive ? this.editing.onPointerCancel : nothing} @lostpointercapture=${allDayInteractive ? this.editing.onPointerCancel : nothing} @click=${allDayEventsActive ? this.onDelegatedEvent : nothing} @keydown=${allDayEventsActive ? this.onDelegatedEvent : nothing} @keyup=${allDayEventsActive ? this.onDelegatedEvent : nothing} @focusin=${allDayEventsActive ? this.onDelegatedEvent : nothing} @focusout=${allDayEventsActive ? this.onDelegatedEvent : nothing}>${shownBars.length === 0 ? nothing : repeat(shownBars, bar => `${bar.key}`, bar => {
             const time = this.itemTime(bar.item, false);
             const covers = shown >= days[bar.first]! && shown <= days[bar.last]!;
             // hit-area-exempt: an all-day bar spans its days' columns at the row's text height; the whole bar is the target.
             return html`<button type="button" part=${bar.preview ? 'all-day-event event-preview' : bar.pending ? 'all-day-event event-pending' : 'all-day-event'} data-event-key=${bar.key} data-day-index=${bar.first} data-covers-active=${String(covers)} data-preview=${String(bar.preview)} data-pending=${String(bar.pending)} tabindex=${isTabStop(bar.key, bar.first) ? '0' : '-1'} style=${styleMap(this.eventStyle(bar.item, { '--_lr-scheduler-first': String(bar.first + 1), '--_lr-scheduler-span': String(bar.last - bar.first + 1), '--_lr-scheduler-lane': String(bar.lane + 1) }))}>${bdi(bar.item.title)} <span class="sr-only">${time}</span></button>`;
-          })}${!hasAllDayOverflow ? nothing : overflow.map((count, index) => count ? html`<button type="button" part="all-day-limit" data-active=${String(days[index] === shown)} aria-expanded=${this.allDayExpanded ? 'true' : 'false'} style=${styleMap({ '--_lr-scheduler-first': String(index + 1), '--_lr-scheduler-lane': String(visibleLanes + 1) })} @click=${this.onAllDayLimitClick}>${this.allDayExpanded ? this.localize('showLess') : this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(count) })}</button>` : nothing)}</div></div><div part="body" @pointerdown=${this.editable ? this.onPointerDown : nothing} @pointermove=${this.editable ? this.onPointerMove : nothing} @pointerup=${this.editable ? this.onPointerUp : nothing} @pointerleave=${this.editable ? this.onPointerLeave : nothing} @pointercancel=${this.editable ? this.onPointerCancel : nothing} @lostpointercapture=${this.editable ? this.onPointerCancel : nothing}><div part="time-gutter" aria-hidden="true">${hours.map(minute => html`<span part="time-label" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(minute)) })}>${this.minuteLabel(minute)}</span>`)}</div>${this.editable && cursor ? guard([this.slotGridKey(days, shown, cursor, grid)], () => this.renderSlotGrid(days, shown, cursor, grid)) : nothing}<div part="columns" @click=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keydown=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keyup=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusin=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusout=${hasTimedSegments ? this.onDelegatedEvent : nothing}>${days.map((day, dayIndex) => {
+          })}${!hasAllDayOverflow ? nothing : overflow.map((count, index) => count ? html`<button type="button" part="all-day-limit" data-active=${String(days[index] === shown)} aria-expanded=${this.allDayExpanded ? 'true' : 'false'} style=${styleMap({ '--_lr-scheduler-first': String(index + 1), '--_lr-scheduler-lane': String(visibleLanes + 1) })} @click=${this.onAllDayLimitClick}>${this.allDayExpanded ? this.localize('showLess') : this.localize('calendarEventsOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(count) })}</button>` : nothing)}</div></div><div part="body" @pointerdown=${this.editable ? this.editing.onPointerDown : nothing} @pointermove=${this.editable ? this.editing.onPointerMove : nothing} @pointerup=${this.editable ? this.editing.onPointerUp : nothing} @pointerleave=${this.editable ? this.editing.onPointerLeave : nothing} @pointercancel=${this.editable ? this.editing.onPointerCancel : nothing} @lostpointercapture=${this.editable ? this.editing.onPointerCancel : nothing}><div part="time-gutter" aria-hidden="true">${hours.map(minute => html`<span part="time-label" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(minute)) })}>${this.minuteLabel(minute)}</span>`)}</div>${this.editable && cursor ? guard([this.slotGridKey(days, shown, cursor, grid)], () => this.renderSlotGrid(days, shown, cursor, grid)) : nothing}<div part="columns" @click=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keydown=${hasTimedSegments ? this.onDelegatedEvent : nothing} @keyup=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusin=${hasTimedSegments ? this.onDelegatedEvent : nothing} @focusout=${hasTimedSegments ? this.onDelegatedEvent : nothing}>${days.map((day, dayIndex) => {
             const daySegments = segmentsByDayIndex.get(dayIndex);
             const dayLabel = fullDayLabels[dayIndex]!;
             return html`<div part="day-column" data-day=${day} data-active=${String(day === shown)} aria-label=${dayLabel} role="group">${offHours.map(([from, to]) => html`<span part="off-hours" aria-hidden="true" style=${styleMap({ '--_lr-scheduler-at': String(toFraction(from)), '--_lr-scheduler-length': String(toFraction(to) - toFraction(from)) })}></span>`)}${!daySegments?.length ? nothing : repeat(daySegments, segment => segment.key, segment => {

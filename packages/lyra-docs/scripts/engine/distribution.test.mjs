@@ -60,7 +60,7 @@ test('engine distribution leaves preload resolution to the consuming application
   for (const asset of provenance.assets.filter(asset => asset.file.endsWith('.js'))) {
     const bytes = await readFile(path.join(directory, asset.file));
     assert.equal(sha256(bytes), asset.sha256, `${asset.file} provenance differs`);
-    assert(bytes.length <= 500_000, `${asset.file} exceeds the normal 500 kB chunk limit`);
+    assert(bytes.length <= 660_000, `${asset.file} exceeds the 660 kB chunk limit`);
     const source = bytes.toString('utf8');
     assert(!source.includes('__vite__mapDeps'), `${asset.file} contains application preload URLs that become stale when rebundled`);
     assert(!source.includes('data:application/wasm'), `${asset.file} inlines the text shaper binary`);
@@ -101,6 +101,15 @@ test('the store entry loads independently of the editor layout', async () => {
   const layout = [...editor].filter(file => file.startsWith('layout-core-'));
   assert(layout.length > 0, 'Missing the independent editor layout chunks');
   for (const file of layout) assert(!store.has(file), `Store eagerly loads editor layout: ${file}`);
+});
+
+test('the third-party notice lists exactly the packages bundled in the engine', async () => {
+  const notice = await readFile(new URL('../../THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8');
+  const listed = [...notice.slice(notice.indexOf('## Dependencies bundled')).matchAll(/^- `(.+@.+?)` — /gmu)].map(match => match[1]);
+  const bundled = provenance.bundledPackages.map(pkg => `${pkg.name}@${pkg.version}`);
+  // fflate is also a runtime dependency and is listed there.
+  assert.ok(notice.includes(`- \`${bundled.find(name => name.startsWith('fflate@'))}\` — `), 'fflate notice');
+  assert.deepEqual(listed.sort(), bundled.filter(name => !name.startsWith('fflate@')).sort());
 });
 
 test('unreachable metafile and TIFF decoder chunks are omitted from the engine distribution', () => {

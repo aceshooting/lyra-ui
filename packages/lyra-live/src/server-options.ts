@@ -11,7 +11,7 @@ import { clampLimits, type LiveLimits } from './loop.js';
 import { isLoopbackUrl, resolvePreset, type LivePresetId } from './providers.js';
 import { orAborted } from './time-limit.js';
 import type { LiveTool } from './tools.js';
-import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveToolApprovalHandler, LiveUsage } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveReasoning, LiveToolApprovalHandler, LiveUsage } from './types.js';
 import { withoutTrailingSlashes } from './url-path.js';
 
 /** The `/config` protocol identifier this handler speaks. */
@@ -90,7 +90,7 @@ export interface LiveTurnReport {
   usage: LiveUsage;
   /** Wall time of the turn in milliseconds. */
   ms: number;
-  /** Model calls made, retries included. */
+  /** Model calls made, retries included; a request refused for titles and repeated counts once. */
   rounds: number;
   outcome: 'ok' | 'error' | 'refusal';
   errorCode?: LiveErrorCode;
@@ -193,6 +193,13 @@ export interface LiveHandlerOptions {
    * `identify` hook; without either the handler is refused at start. No effect with `identify`.
    */
   sharedHistory?: boolean;
+  /**
+   * Streams the model's reasoning to the page as `reasoning` events; default `'off'`. Anthropic has
+   * titles and summaries, native Gemini summaries; other providers ignore it. No
+   * history record holds it; Anthropic's own signed block, kept unchanged in `done.history` or
+   * `transcripts`, may contain it.
+   */
+  reasoning?: LiveReasoning;
   /** Whether `POST {base}/history` (browser-mode appends) needs `authorize`; default `'authorized'`. `'public'` lets anyone store turns, so set a `rateLimit` with it. */
   historyAppend?: 'public' | 'authorized';
   /** Whether `POST {base}/tools` needs `authorize`; default `'authorized'`. `'public'` leaves it rate-limited (`tool`) only, for browser-mode `remoteTool`s. */

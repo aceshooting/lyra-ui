@@ -195,7 +195,9 @@ export const styles = css`
   }
 
   [part~="filter-button"] {
+    display: inline-flex;
     ${iconHitTarget}
+    ${iconCentring}
   }
 
   [part="table"] {

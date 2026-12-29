@@ -5,7 +5,7 @@ import { liveBooleanProperty } from '../../../internal/native-boolean-property.j
 import { styleMap } from '../../../internal/style-map.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
-import { chevronIcon } from '../../../internal/icons.js';
+import { chevronIcon, searchIcon } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type { DataGridColumn, DataGridFilter } from './data-grid-types.js';
 import { DataGridLazyPart } from './data-grid-lazy-part.js';
@@ -394,7 +394,7 @@ export class DataGridHeader<Row> {
                       aria-controls=${filterShown ? this.filterPanelId(id) : nothing}
                       @click=${() => this.#toggleFilterPanel(id)}
                     >
-                      <span aria-hidden="true">⌕</span>
+                      ${searchIcon()}
                     </button>
                   `
                 : nothing}

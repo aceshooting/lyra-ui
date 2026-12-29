@@ -156,3 +156,8 @@ export function routeDependency(
   const points = raw.filter((point, index) => index === 0 || point.x !== raw[index - 1]!.x || point.y !== raw[index - 1]!.y);
   return options.rtl ? points.map(point => ({ x: options.width - point.x, y: point.y })) : points;
 }
+
+/** Inline scroll offset from the inline start, positive in both directions. */
+export function inlineScrollOf(body: HTMLElement): number {
+  return Math.abs(body.scrollLeft);
+}

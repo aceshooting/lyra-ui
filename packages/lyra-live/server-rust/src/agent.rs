@@ -13,18 +13,23 @@ use crate::chat::WireEmitter;
 use crate::connector::{Connector, ModelRequest, ProviderError, StopReason, StreamEvent};
 use crate::locale;
 use crate::settings::Limits;
-use crate::tool::{Tool, ToolContext, ToolResult, fit_output, run_tool, truncate};
-use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, ToolState, Usage, WireEvent};
+use crate::tool::{Tool, ToolContext, ToolResult, fit_output, run_tool, truncate, truncate_utf16};
+use crate::types::{
+    Effort, ErrorCode, Json, Message, Part, Reasoning, Role, ToolState, Usage, WireEvent,
+};
 
 const MAX_CONTEXT_BYTES: usize = 2048;
 const MAX_SUMMARY_CHARS: usize = 200;
 const MAX_NAME_ECHO: usize = 64;
+/// Reasoning passed on per turn, in UTF-16 code units.
+const MAX_REASONING: usize = 32_768;
 
 /// Everything one turn needs.
 pub(crate) struct TurnInput<'a> {
     pub connector: &'a dyn Connector,
     pub model: &'a str,
     pub effort: Option<Effort>,
+    pub reasoning: Reasoning,
     pub system: &'a str,
     pub history: &'a [Message],
     pub prompt: &'a str,
@@ -120,6 +125,8 @@ struct Spent {
     running: Option<Usage>,
     /// Model calls made, retries included.
     rounds: u32,
+    /// UTF-16 code units of reasoning passed on.
+    reasoning: usize,
 }
 
 struct Round {
@@ -182,6 +189,13 @@ async fn stream_round(
                         _ => round.parts.push(Part::Text { text: text.clone() }),
                     }
                     (input.emit)(WireEvent::Text { text }).await;
+                }
+                StreamEvent::ReasoningDelta(text) => {
+                    let text = truncate_utf16(&text, MAX_REASONING - spent.reasoning);
+                    if request.reasoning != Reasoning::Off && !text.is_empty() {
+                        spent.reasoning += text.encode_utf16().count();
+                        (input.emit)(WireEvent::Reasoning { text }).await;
+                    }
                 }
                 StreamEvent::ToolCall {
                     id,
@@ -368,6 +382,7 @@ async fn run(
             tools: tools.clone(),
             max_tokens: limits.max_tokens,
             effort: input.effort,
+            reasoning: input.reasoning,
             server_tools: input.server_tools,
         };
         let round = stream_round(input, &request, spent).await?;

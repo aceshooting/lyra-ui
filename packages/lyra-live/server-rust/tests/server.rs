@@ -15,8 +15,8 @@ use futures::StreamExt;
 use lyra_live_server::{
     Access, BoxFuture, Connector, ConversationStore, ErrorCode, EventStream, FileStore, Host, Json,
     Limits, LiveServer, LiveServerBuilder, MemoryStore, ModelInfo, ModelRequest, Part,
-    ProviderConfig, ProviderError, RequestInfo, ScriptedConnector, StopReason, StreamEvent, Tool,
-    ToolContext, ToolError, TurnReport, Usage,
+    ProviderConfig, ProviderError, Reasoning, RequestInfo, ScriptedConnector, StopReason,
+    StreamEvent, Tool, ToolContext, ToolError, TurnReport, Usage,
 };
 use serde_json::json;
 
@@ -1245,4 +1245,52 @@ async fn a_refused_turn_does_not_move_its_conversation_in_the_list() {
     let body = json!({ "conversationId": before[1], "model": "unknown" });
     assert_eq!(ask(&server, None, body).await.status(), 400);
     assert_eq!(listed(&server, None).await, before);
+}
+
+#[tokio::test]
+async fn reasoning_reaches_the_page_only_when_asked_for_and_is_kept_nowhere() {
+    let thinking = |text: String| json!({ "type": "reasoning-delta", "text": text });
+    let script = || {
+        let mut first = vec![thinking("Look it up\n".to_owned()), thinking(String::new())];
+        first.extend(asks(&["missing"]));
+        // The turn's bound cuts this one, and nothing follows it.
+        let mut second = vec![thinking("x".repeat(40_000)), thinking("y".to_owned())];
+        second.extend(answer());
+        scripted(vec![first, second])
+    };
+    for reasoning in [Reasoning::Off, Reasoning::Titles, Reasoning::Summary] {
+        let connector = script();
+        let store = Arc::new(MemoryStore::new(10));
+        let server = with(connector.clone())
+            .store(store)
+            .reasoning(reasoning)
+            .build()
+            .unwrap();
+        let sent =
+            events(ask(&server, None, json!({ "conversationId": "conversation-1" })).await).await;
+        let shown: Vec<&str> = sent
+            .iter()
+            .filter(|event| event["type"] == "reasoning")
+            .map(|event| event["text"].as_str().unwrap())
+            .collect();
+        let rest = "x".repeat(32_768 - 11);
+        let expected = match reasoning {
+            Reasoning::Off => vec![],
+            _ => vec!["Look it up\n", rest.as_str()],
+        };
+        assert_eq!(shown, expected);
+        assert!(
+            connector
+                .requests()
+                .iter()
+                .all(|request| request.reasoning == reasoning)
+        );
+        let done = sent.last().unwrap();
+        assert_eq!(done["type"], "done");
+        let stored =
+            json_of(send(&server, "GET", "/history/conversation-1", &[], None).await).await;
+        for kept in [done.to_string(), stored.to_string()] {
+            assert!(kept.contains("ok") && !kept.contains("Look it up") && !kept.contains("xxx"));
+        }
+    }
 }

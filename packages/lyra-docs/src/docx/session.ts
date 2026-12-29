@@ -2,13 +2,16 @@ import type { DocxReviewAction, DocxReviewReport } from './review-types.js';
 import { isDocxReviewAction } from './review-types.js';
 import type { DocxOutline, DocxDocumentInspection, DocxFragment, DocxFragmentRequest, DocxSelectionBlock } from './document-inspection-types.js';
 import { DOCX_FRAGMENT_LIMITS, batchRefusal, normalizeDocxBatch, normalizeDocxRevision, normalizeFragmentRequest } from './document-operations.js';
-import { buildEditPreview, type DocxEditPreviewResult, type PreviewPlanStep } from './edit-preview.js';
+import type { DocxEditPreviewResult, PreviewPlanStep } from './edit-preview.js';
 import type { DocxChartPlacement } from './eigenpal-charts.js';
 import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngineImageOperation, DocxMountOwnership, DocxSessionPort, DocxTableLabels } from './engine-port.js';
 import { normalizeImageInsertion, normalizeImageReplacement, imageInsertionAborted, listenImageInsertionAbort } from './image-insertion-input.js';
-import { DOCX_LIMITS, isDocxImageAction, isDocxTableAction, normalizeDocxAction, normalizeDocxReplacement, normalizeDocxSearch } from './commands.js';
+import { DOCX_LIMITS, isDocxImageAction, isDocxTableAction, normalizeDocxAction } from './commands.js';
 import { ownDataRecord } from '../shared/own-data-record.js';
 import { abortSignalAborted, isAbortSignal, isUint8Array } from '../shared/realm-brands.js';
+import { previewThroughEngine } from './session-preview.js';
+import { disabled, equalRevision, ok, randomId, refused, searchRevisionOptions } from './session-results.js';
+import { SessionSearch } from './session-search.js';
 import { registerInternalDocxSession } from './session-bridge.js';
 import type {
   DocxAction, DocxBatchOptions, DocxBatchResult, DocxBatchStep, DocxCommand, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision,
@@ -24,27 +27,8 @@ const maxInputBytes = DOCX_LIMITS.inputBytes;
 const maxExportBytes = DOCX_LIMITS.inputBytes;
 const emptyFormatting: Readonly<DocxFormatting> = Object.freeze({ paragraphStyleId: null, alignment: null,
   fontFamily: null, fontSizePoints: null, color: null, bulletList: false, numberedList: false });
-const ok = <T>(value: T): DocxResult<T> => Object.freeze({ ok: true, value });
-const refused = <T = never>(code: DocxRefusalCode): DocxResult<T> => Object.freeze({ ok: false, code });
-const disabled = (reason: DocxRefusalCode): DocxCommandAvailability => Object.freeze({ enabled: false, reason });
-// Page-unique and unguessable without `crypto.randomUUID()`, which only secure contexts expose.
-const randomId = () => Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4)), part => part.toString(36)).join('-');
 function safely(action: (() => void) | null | undefined) {
   try { action?.(); } catch { /* Continue releasing independently owned handles. */ }
-}
-function equalRevision(a: DocxRevision | null | undefined, b: DocxRevision | null | undefined) {
-  return !!a && !!b && a.documentId === b.documentId && a.value === b.value;
-}
-function searchRevisionOptions(value: unknown, allowSelection = false): DocxResult<{ expectedRevision?: DocxRevision; selection?: DocxSelectionLease }> {
-  try {
-    const options = ownDataRecord(value);
-    if (!options || Object.keys(options).some(key => key !== 'expectedRevision' && !(allowSelection && key === 'selection'))) return refused('invalid-option');
-    if (options['selection'] !== undefined && (!options['selection'] || typeof options['selection'] !== 'object')) return refused('invalid-option');
-    const selection = options['selection'] === undefined ? {} : { selection: options['selection'] as DocxSelectionLease };
-    if (options['expectedRevision'] === undefined) return ok(selection);
-    const revision = normalizeDocxRevision(options['expectedRevision']);
-    return revision ? ok({ expectedRevision: revision, ...selection }) : refused('invalid-option');
-  } catch { return refused('invalid-option'); }
 }
 const nativeListen = EventTarget.prototype.addEventListener, nativeUnlisten = EventTarget.prototype.removeEventListener;
 /** An abort signal observed only through the platform's own accessors, so no caller code runs while the session changes state. */
@@ -141,8 +125,23 @@ class InternalDocxSession implements DocxSession {
   private table: Readonly<DocxTableContext> | null = null;
   private image: Readonly<DocxImageContext> | null = null;
   private commandOwner: object | null = null;
-  private searchVersion = 0;
-  private readonly matches = new Map<string, { token: object; revision: DocxRevision }>();
+  private readonly search = new SessionSearch({
+    gate: () => this.gate(),
+    composing: () => this.composing,
+    readOnly: () => this.readOnly,
+    changingImage: () => this.changingImage(),
+    owned: () => this.owned(),
+    engine: () => this.engine,
+    revision: () => this.revision,
+    readFailure: (engine, revision) => this.readFailure(engine, revision),
+    completionFailure: () => this.completionFailure(),
+    releaseLease: () => this.releaseLease(),
+    claim: owner => { this.commandOwner = owner; },
+    release: owner => {
+      if (this.commandOwner === owner) this.commandOwner = null;
+      this.publish();
+    },
+  });
   private readonly outlineTargets = new Map<string, DocumentTarget>();
   private readonly diagnosticTargets = new Map<string, DocumentTarget>();
   private readonly reviewTargets = new Map<string, DocumentTarget>();
@@ -323,6 +322,9 @@ class InternalDocxSession implements DocxSession {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   }
+  private changingImage() {
+    return this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image';
+  }
   private owned() {
     if (this.ownership) {
       try { if (!this.ownership.valid()) this.destroy(); }
@@ -428,7 +430,7 @@ class InternalDocxSession implements DocxSession {
     if (lease && this.engine) safely(() => this.engine?.releaseSelection(lease.token));
   }
   private cleanupEngine() {
-    this.clearSearch();
+    this.search.clear();
     this.clearTargets();
     this.formatting = emptyFormatting;
     this.table = null; this.image = null; this.imageReady = false;
@@ -544,7 +546,7 @@ class InternalDocxSession implements DocxSession {
       if (insertion?.armed && insertion.engine === emitter && insertion.operation === this.operation && !insertion.committed) {
         insertion.committed = this.revision;
       }
-      this.clearSearch();
+      this.search.clear();
     }
     if (!this.owned()) return;
     // A composition that revokes a retained selection changes it, even when the caret kind is unchanged.
@@ -602,7 +604,7 @@ class InternalDocxSession implements DocxSession {
     } catch { return refused(this.completionFailure() ?? 'no-selection'); }
   }
   async execute(command: DocxAction, options: { expectedRevision?: DocxRevision; selection?: DocxSelectionLease } = {}): Promise<DocxResult<DocxRevision>> {
-    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return refused('busy');
+    if (this.changingImage()) return refused('busy');
     const entryRevision = this.revision, entrySelection = this.selectionVersion;
     const checkedOptions = searchRevisionOptions(options, true);
     if (!checkedOptions.ok) return checkedOptions;
@@ -761,7 +763,6 @@ class InternalDocxSession implements DocxSession {
     if ((Object.keys(emptyFormatting) as (keyof DocxFormatting)[]).every(key => this.formatting[key] === value[key])) return;
     this.formatting = Object.freeze({ ...value });
   }
-  private clearSearch() { this.searchVersion++; this.matches.clear(); }
   private clearTargets() {
     this.outlineTargets.clear(); this.diagnosticTargets.clear(); this.reviewTargets.clear(); this.fragmentTargets.clear();
   }
@@ -784,26 +785,13 @@ class InternalDocxSession implements DocxSession {
   paragraphStyles(): DocxResult<DocxParagraphStyles> { return this.catalog(engine => engine.paragraphStyles()); }
   fontFamilies(): DocxResult<DocxFontFamilies> { return this.catalog(engine => engine.fontFamilies()); }
   find(query: string, options: { matchCase?: boolean; wholeWord?: boolean; limit?: number } = {}): DocxResult<DocxSearchResults> {
-    const gate = this.gate();
-    if (gate) return refused(gate);
-    if (this.composing) return refused('composing');
-    const normalized = normalizeDocxSearch(query, options);
-    if (!normalized.ok) return normalized;
-    this.clearSearch();
-    const generation = this.searchVersion, engine = this.engine!, revision = this.revision!;
-    try {
-      const result = engine.find(normalized.value.query, normalized.value);
-      const failure = this.readFailure(engine, revision);
-      if (failure) return refused(failure);
-      if ('ok' in result) return refused(result.code);
-      if (generation !== this.searchVersion) return refused('stale-search');
-      const matches = result.matches.map(match => {
-        const id = randomId();
-        this.matches.set(id, { token: match.token, revision });
-        return Object.freeze({ id, text: match.text, before: match.before, after: match.after });
-      });
-      return ok(Object.freeze({ revision, matches: Object.freeze(matches), truncated: result.truncated }));
-    } catch { return refused(this.completionFailure() ?? 'unsupported'); }
+    return this.search.find(query, options);
+  }
+  selectMatch(id: string, options: { expectedRevision?: DocxRevision } = {}): DocxResult<void> {
+    return this.search.selectMatch(id, options);
+  }
+  replaceMatch(id: string, text: string, options: { expectedRevision?: DocxRevision } = {}): DocxResult<DocxRevision> {
+    return this.search.replaceMatch(id, text, options);
   }
   /** Queries hold a synchronous owner so engine callbacks cannot retarget a report. */
   private documentQuery<T>(read: (engine: DocxEnginePort, revision: DocxRevision) => DocxResult<T>): DocxResult<T> {
@@ -954,7 +942,7 @@ class InternalDocxSession implements DocxSession {
     return this.selectDocumentTarget(this.fragmentTargets, id, options);
   }
   async applyEdits(steps: readonly DocxBatchStep[], options: DocxBatchOptions): Promise<DocxBatchResult> {
-    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return batchRefusal('busy');
+    if (this.changingImage()) return batchRefusal('busy');
     const normalized = normalizeDocxBatch(steps, options);
     if (!normalized.ok) return normalized;
     const gate = this.gate(); if (gate) return batchRefusal(gate);
@@ -1011,7 +999,7 @@ class InternalDocxSession implements DocxSession {
     }
     if (batch.changes > 0) {
       // Writes and reverts both invalidate engine addresses; a revert keeps the revision because content is unchanged.
-      this.clearSearch(); this.clearTargets(); this.selectionVersion++;
+      this.search.clear(); this.clearTargets(); this.selectionVersion++;
     }
     try {
       const state = engine.inspect();
@@ -1026,7 +1014,7 @@ class InternalDocxSession implements DocxSession {
     return result.ok ? Object.freeze({ ok: true, value: this.revision! }) : batchRefusal(result.code, result.step);
   }
   previewEdits(steps: readonly DocxBatchStep[], options: DocxBatchOptions): DocxEditPreviewResult {
-    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return batchRefusal('busy');
+    if (this.changingImage()) return batchRefusal('busy');
     const normalized = normalizeDocxBatch(steps, options);
     if (!normalized.ok) return normalized;
     const gate = this.gate(); if (gate) return batchRefusal(gate);
@@ -1048,69 +1036,9 @@ class InternalDocxSession implements DocxSession {
       if (engine.previewBatch) {
         result = engine.previewBatch(revision, plan);
       } else {
-        let cachedStyles: DocxParagraphStyles | null | undefined;
-        const styles = () => {
-          if (cachedStyles === undefined) {
-            try { cachedStyles = engine.paragraphStyles(); }
-            catch { cachedStyles = null; }
-          }
-          return cachedStyles;
-        };
-        result = buildEditPreview(revision, plan, {
-          selectionState: () => {
-            const blockResult = this.selectionKind === 'none' ? null : engine.selectionBlock?.() ?? null;
-            const blockIndex = blockResult?.ok ? blockResult.value : null;
-            const fragment = blockIndex !== null ? engine.fragment?.({ start: blockIndex, maxBlocks: 1, maxText: 256 }) : null;
-            const excerpt = fragment?.ok ? fragment.value.blocks[0]?.text ?? '' : '';
-            const toggleState = (command: 'bold' | 'italic' | 'underline' | 'strikethrough' | 'superscript' | 'subscript') => {
-              const availability = snapshot.commands[command];
-              return availability.active === undefined ? null : availability.active;
-            };
-            return {
-              blockIndex,
-              excerpt,
-              paragraphStyleId: this.formatting.paragraphStyleId,
-              alignment: this.formatting.alignment,
-              lineSpacing: null,
-              fontFamily: this.formatting.fontFamily,
-              fontSizePoints: this.formatting.fontSizePoints,
-              textColor: this.formatting.color,
-              highlight: null,
-              toggles: {
-                bold: toggleState('bold'),
-                italic: toggleState('italic'),
-                underline: toggleState('underline'),
-                strikethrough: toggleState('strikethrough'),
-                superscript: toggleState('superscript'),
-                subscript: toggleState('subscript'),
-              },
-            };
-          },
-          paragraphState: token => {
-            const report = engine.fragment?.({ token, maxBlocks: 1, maxText: 256 });
-            if (!report) return ok({ blockIndex: null, excerpt: '', paragraphStyleId: null, alignment: null, lineSpacing: null });
-            if (!report.ok) return report;
-            const block = report.value.blocks[0];
-            if (!block) return refused('stale-selection');
-            return ok({
-              blockIndex: block.index,
-              excerpt: block.text,
-              paragraphStyleId: block.styleId,
-              alignment: null,
-              lineSpacing: null,
-            });
-          },
-          hasParagraphStyle: styleId => {
-            const catalog = styles();
-            if (!catalog || (!catalog.items.length && !catalog.truncated)) return true;
-            return catalog.items.some(item => item.id === styleId);
-          },
-          canApplySelection: edit => {
-            if (this.selectionKind === 'none') return disabled('no-selection');
-            return engine.can(edit);
-          },
-          previewMoveBlocks: () => refused('unsupported'),
-        });
+        result = previewThroughEngine(engine, revision, plan, () => ({
+          selection: this.selectionKind, formatting: this.formatting, commands: snapshot.commands,
+        }));
       }
     } catch {
       result = batchRefusal(this.completionFailure() ?? 'unsupported');
@@ -1131,17 +1059,8 @@ class InternalDocxSession implements DocxSession {
   selectReviewItem(id: string, options: { expectedRevision?: DocxRevision } = {}): DocxResult<void> {
     return this.selectDocumentTarget(this.reviewTargets, id, options, true);
   }
-  private searched(id: string, expectedRevision?: DocxRevision): DocxResult<{ token: object; revision: DocxRevision }> {
-    const gate = this.gate();
-    if (gate) return refused(gate);
-    if (this.composing) return refused('composing');
-    if (expectedRevision && !equalRevision(expectedRevision, this.revision)) return refused('stale-revision');
-    if (typeof id !== 'string') return refused('invalid-option');
-    const match = this.matches.get(id);
-    return match && equalRevision(match.revision, this.revision) ? ok(match) : refused('stale-search');
-  }
   selectImage(direction: DocxImageDirection): DocxResult<void> {
-    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return refused('busy');
+    if (this.changingImage()) return refused('busy');
     if (direction !== 'next' && direction !== 'previous') return refused('invalid-option');
     const gate = this.gate();
     if (gate) return refused(gate);
@@ -1162,73 +1081,6 @@ class InternalDocxSession implements DocxSession {
       if (this.commandOwner === owner) this.commandOwner = null;
       this.publish();
     }
-  }
-  selectMatch(id: string, options: { expectedRevision?: DocxRevision } = {}): DocxResult<void> {
-    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return refused('busy');
-    const normalized = searchRevisionOptions(options);
-    if (!normalized.ok) return normalized;
-    const match = this.searched(id, normalized.value.expectedRevision);
-    if (!match.ok) return match;
-    const engine = this.engine!;
-    this.releaseLease();
-    const before = this.readFailure(engine, match.value.revision);
-    if (before) return refused(before);
-    const retained = this.searched(id, normalized.value.expectedRevision);
-    if (!retained.ok) return retained;
-    const owner = {};
-    this.commandOwner = owner;
-    let result: DocxResult<void>;
-    try {
-      result = engine.selectMatch(match.value.token);
-      if (!this.owned()) result = refused('destroyed');
-      else {
-        const after = this.completionFailure();
-        if (after) result = refused(after);
-        else if (this.engine !== engine || !equalRevision(match.value.revision, this.revision)) result = refused('stale-revision');
-        else if (this.composing) result = refused('composing');
-      }
-    } catch { result = refused(this.completionFailure() ?? 'unsupported'); }
-    finally {
-      if (this.commandOwner === owner) this.commandOwner = null;
-      this.publish();
-    }
-    const failure = this.readFailure(engine, match.value.revision);
-    if (failure) return refused(failure);
-    return this.composing ? refused('composing') : result;
-  }
-  replaceMatch(id: string, text: string, options: { expectedRevision?: DocxRevision } = {}): DocxResult<DocxRevision> {
-    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return refused('busy');
-    const checkedOptions = searchRevisionOptions(options);
-    if (!checkedOptions.ok) return checkedOptions;
-    const match = this.searched(id, checkedOptions.value.expectedRevision);
-    if (!match.ok) return match;
-    if (this.readOnly) return refused('read-only');
-    const normalized = normalizeDocxReplacement(text);
-    if (!normalized.ok) return normalized;
-    const engine = this.engine!;
-    this.releaseLease();
-    const before = this.readFailure(engine, match.value.revision);
-    if (before) return refused(before);
-    const retained = this.searched(id, checkedOptions.value.expectedRevision);
-    if (!retained.ok) return retained;
-    const owner = {};
-    this.commandOwner = owner;
-    let result: DocxResult<void>;
-    let committed: DocxRevision | null = null;
-    try {
-      result = engine.replaceMatch(match.value.token, normalized.value);
-      this.owned();
-      const after = this.completionFailure();
-      if (after) result = refused(after);
-      else if (result.ok) committed = this.revision;
-    } catch { result = refused(this.completionFailure() ?? 'unsupported'); }
-    finally {
-      if (this.commandOwner === owner) this.commandOwner = null;
-      this.publish();
-    }
-    this.owned();
-    const failure = this.completionFailure();
-    return failure ? refused(failure) : committed ? ok(committed) : result.ok ? ok(this.revision!) : result;
   }
   focus(): DocxResult<void> {
     const gate = this.gate();
@@ -1296,7 +1148,7 @@ class InternalDocxSession implements DocxSession {
   }
   acknowledgeSaved(receipt: DocxSaveReceipt): DocxResult<void> {
     if (!this.owned()) return refused('destroyed');
-    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image' || this.batch) return refused('busy');
+    if (this.changingImage() || this.batch) return refused('busy');
     if (!receipt || this.receipt !== receipt || !equalRevision(receipt.revision, this.revision)) return refused('stale-save');
     this.dirty = false;
     this.publish();

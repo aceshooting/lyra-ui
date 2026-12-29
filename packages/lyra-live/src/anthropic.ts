@@ -65,6 +65,9 @@ const PROVIDER = 'anthropic';
 const PROTECTED_FIELDS: ReadonlySet<string> = new Set(['model', 'messages', 'system', 'tools', 'stream']);
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
 const MAX_BLOCKS = 256;
+const TITLES_BETA = 'thinking-display-titles-2026-12-01';
+/** How many models a connector remembers as refusing titles. */
+const MAX_REFUSED_MODELS = 64;
 const CATEGORY = /^[a-z][a-z0-9_-]{0,47}$/u;
 /** What a reply holds besides text and tool calls: reasoning, server-tool calls and their results, and compaction and fallback marks. */
 const REPLAYED = /^(?:thinking|redacted_thinking|server_tool_use|mcp_tool_use|compaction|fallback|[a-z_]{1,64}_tool_result)$/u;
@@ -154,10 +157,10 @@ function requestBody(req: LiveModelRequest, opts: AnthropicConnectorOptions): Js
   if (tools.length) body['tools'] = tools;
   body['messages'] = toAnthropicMessages(req.messages);
   body['cache_control'] = { type: 'ephemeral' };
-  if (req.effort) {
-    body['thinking'] = { type: 'adaptive', display: 'omitted' };
-    body['output_config'] = { effort: req.effort };
+  if (req.effort || req.reasoning) {
+    body['thinking'] = { type: 'adaptive', display: req.reasoning === 'summary' ? 'summarized' : req.reasoning ?? 'omitted' };
   }
+  if (req.effort) body['output_config'] = { effort: req.effort };
   const extra = opts.extraBody?.(req.model);
   if (extra) {
     for (const [key, value] of Object.entries(extra)) if (!PROTECTED_FIELDS.has(key)) body[key] = value;
@@ -229,6 +232,7 @@ function closeBlock(block: OpenBlock, newId: (own?: string) => string): LiveStre
   return { type: 'provider-block', block: out };
 }
 
+/** Add a delta to its block; returns the text to show at once, of a reply or of reasoning. */
 function applyDelta(block: OpenBlock, delta: JsonObject, budget: { chars: number }): string | undefined {
   const text = (value: JsonValue | undefined): string => (typeof value === 'string' ? value : '');
   switch (delta['type']) {
@@ -244,6 +248,7 @@ function applyDelta(block: OpenBlock, delta: JsonObject, budget: { chars: number
       const part = text(delta['thinking']);
       block.thinking += part;
       budget.chars += part.length;
+      if (block.start['type'] === 'thinking' && budget.chars <= MAX_ARGUMENT_CHARS) return part;
       break;
     }
     case 'signature_delta': {
@@ -310,13 +315,14 @@ async function* readEvents(
         if (budget.chars > MAX_ARGUMENT_CHARS) throw streamFailure();
         blocks.set(index, { start, json: '', thinking: '', signature: undefined });
         if (start['type'] === 'text' && typeof start['text'] === 'string' && start['text']) yield { type: 'text-delta', text: start['text'] };
+        if (start['type'] === 'thinking' && typeof start['thinking'] === 'string' && start['thinking']) yield { type: 'reasoning-delta', text: start['thinking'] };
         break;
       }
       case 'content_block_delta': {
         const block = blocks.get(index);
         if (!block || !isObject(data['delta'])) throw streamFailure();
         const text = applyDelta(block, data['delta'], budget);
-        if (text) yield { type: 'text-delta', text };
+        if (text) yield { type: block.start['type'] === 'thinking' ? 'reasoning-delta' : 'text-delta', text };
         break;
       }
       case 'content_block_stop': {
@@ -324,6 +330,8 @@ async function* readEvents(
         if (!block) throw streamFailure();
         blocks.delete(index);
         const event = closeBlock(block, newId);
+        // The next block starts on a line of its own.
+        if (block.start['type'] === 'thinking' && /[^\n]$/u.test(block.thinking || String(block.start['thinking'] ?? ''))) yield { type: 'reasoning-delta', text: '\n' };
         if (event) yield event;
         break;
       }
@@ -375,7 +383,9 @@ function modelInfo(entry: unknown): LiveModelInfo | undefined {
  * code and HTTP status: the key, the request and the provider's response body never reach it.
  *
  * With `effort`, a request asks for adaptive thinking with omitted display plus
- * `output_config.effort`; it never sends a thinking token budget.
+ * `output_config.effort`; it never sends a thinking token budget. With `reasoning`, it asks for
+ * adaptive thinking with that display, also without an effort. A model that answers a request for
+ * titles with 400 is asked once more without them, and never again unless that is refused too.
  */
 export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveConnector {
   if (typeof opts.apiKey !== 'string' || !opts.apiKey) throw new TypeError('createAnthropicConnector needs an apiKey.');
@@ -386,6 +396,7 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
     const list = typeof opts.betas === 'function' ? opts.betas(model) : opts.betas;
     return (Array.isArray(list) ? list : []).filter(beta => typeof beta === 'string' && beta).join(',');
   };
+  const refusedTitles = new Set<string>();
   const headers = (betas = ''): Record<string, string> => ({
     'x-api-key': opts.apiKey,
     'anthropic-version': opts.version,
@@ -394,14 +405,42 @@ export function createAnthropicConnector(opts: AnthropicConnectorOptions): LiveC
     ...(betas ? { 'anthropic-beta': betas } : {}),
   });
 
+  const call = providerStream(send, req => ({
+    url: `${base}/v1/messages`,
+    headers: headers([betasFor(req.model), req.reasoning === 'titles' ? TITLES_BETA : ''].filter(Boolean).join(',')),
+    body: requestBody(req, opts),
+  }), readEvents);
+
   return {
     provider: PROVIDER,
     async listModels(signal) {
       const modelHeaders = headers(Array.isArray(opts.betas) ? betasFor('') : undefined);
       return listProviderModels(send, `${base}/v1/models?limit=1000`, modelHeaders, signal, modelInfo);
     },
-    stream: providerStream(send, req => ({
-      url: `${base}/v1/messages`, headers: headers(betasFor(req.model)), body: requestBody(req, opts),
-    }), readEvents),
+    async *stream(req, signal) {
+      let remembered = false;
+      if (req.reasoning !== 'titles' || !refusedTitles.has(req.model)) {
+        try {
+          return yield* call(req, signal);
+        } catch (error) {
+          // Only an HTTP failure has a status, so nothing has been streamed yet.
+          if (req.reasoning !== 'titles' || !(error instanceof LiveProviderError) || error.status !== 400) throw error;
+          // Remembered before the repeat: if its connection fails, the turn's retry goes without titles.
+          if (refusedTitles.size < MAX_REFUSED_MODELS && !refusedTitles.has(req.model)) {
+            refusedTitles.add(req.model);
+            remembered = true;
+          }
+        }
+      }
+      const plain = { ...req };
+      delete plain.reasoning;
+      try {
+        yield* call(plain, signal);
+      } catch (error) {
+        // Refused without titles too, so they were not the reason.
+        if (remembered && error instanceof LiveProviderError && error.status !== undefined) refusedTitles.delete(req.model);
+        throw error;
+      }
+    },
   };
 }

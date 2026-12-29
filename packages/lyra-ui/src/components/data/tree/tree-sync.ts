@@ -20,8 +20,6 @@ export interface TreeSyncHost {
   readonly hasAuthoredItems: boolean;
   readonly withoutWindowing: boolean;
   readonly pointerReorderable: boolean;
-  readonly isLargeTree: boolean;
-  readonly eagerIconBudget: { remaining: number };
   readonly declaredRootCount: number;
   readonly nodeWalkLimit: number;
   readonly generatedNodes: WeakSet<LyraTreeItem>;
@@ -88,8 +86,6 @@ export function configureTreeRootItem(
     expandIcon,
     collapseIcon,
     pointerReorderable: host.pointerReorderable,
-    largeTree: host.isLargeTree,
-    eagerIconBudget: host.eagerIconBudget,
     childRows: undefined,
     rowHost: undefined,
     syncOwner: host.requestContextSync,
@@ -116,8 +112,6 @@ export function applyTreeContextPass(host: TreeSyncHost, roots: readonly LyraTre
     expandIcon: host.iconSource('expand-icon'),
     collapseIcon: host.iconSource('collapse-icon'),
     pointerReorderable: host.pointerReorderable,
-    largeTree: host.isLargeTree,
-    eagerIconBudget: host.eagerIconBudget,
     syncOwner: host.requestContextSync,
     focusOwner: host.onItemFocus,
     onActiveMatch: (node) => host.setActiveNode(node),

@@ -288,6 +288,7 @@ export function turnStream(settings: HandlerSettings, request: Request, chat: Ch
           tools,
           limits: settings.limits,
           signal: abort.signal,
+          ...(settings.options.reasoning ? { reasoning: settings.options.reasoning } : {}),
           ...(extras.serverTools === false ? { serverTools: false } : {}),
           ...(chat.effort === undefined ? {} : { effort: chat.effort }),
           ...(chat.viewContext === undefined ? {} : { viewContext: chat.viewContext }),

@@ -471,8 +471,6 @@ export function applyTreeHierarchyContext(params: {
   readonly expandIcon: Element | null;
   readonly collapseIcon: Element | null;
   readonly pointerReorderable: boolean;
-  readonly largeTree?: boolean;
-  readonly eagerIconBudget?: { remaining: number };
   readonly syncOwner: (closedBy?: HTMLElement) => void;
   readonly focusOwner: (item: HTMLElement) => void;
   readonly onActiveMatch: (node: LyraTreeItem) => void;
@@ -490,8 +488,6 @@ export function applyTreeHierarchyContext(params: {
     expandIcon,
     collapseIcon,
     pointerReorderable,
-    largeTree,
-    eagerIconBudget,
     syncOwner,
     focusOwner,
     onActiveMatch,
@@ -540,8 +536,6 @@ export function applyTreeHierarchyContext(params: {
       expandIcon,
       collapseIcon,
       pointerReorderable,
-      largeTree,
-      eagerIconBudget,
       syncOwner,
       focusOwner,
     });

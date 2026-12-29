@@ -22,7 +22,7 @@ const manifest = JSON.parse(
 
 test('checks every live typed export while preserving blocked retired routes', () => {
   const entrypoints = attwEntrypoints(manifest);
-  assert.equal(entrypoints.length, 898, 'reviewed live typed exports, with locale catalogs published separately');
+  assert.equal(entrypoints.length, 899, 'reviewed live typed exports, with locale catalogs published separately');
   assert.ok(entrypoints.includes('.'));
   for (const plugin of ['./vite/hydration.js', './vite/theme-bootstrap.js']) {
     assert.ok(entrypoints.includes(plugin), 'the Node-only Vite plugin types are checked');
@@ -59,7 +59,7 @@ test('checks every live typed export while preserving blocked retired routes', (
   for (const route of [
     './components/conversation/agent-workspace/agent-workspace-core-register.js',
     './components/media/flag/flag-peer-bulk-compact.js',
-    './theme-color-bootstrap.js', './utilities/adopted-styles.js', './utilities/style-map.js',
+    './theme-color-bootstrap.js', './utilities/adopted-styles.js', './utilities/style-map.js', './utilities/follow-tail.js',
   ]) assert.ok(entrypoints.includes(route), route);
   assert.ok(entrypoints.includes('./theme/gemstones-data.js'), 'explicit theme routes are checked');
   assert.ok(entrypoints.includes('./theme/looks/shadcn.js'), 'current look routes remain checked');

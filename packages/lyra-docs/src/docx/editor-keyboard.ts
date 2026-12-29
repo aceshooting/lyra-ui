@@ -46,6 +46,7 @@ export class EditorKeyboard {
     private readonly tools: EditorTools,
     private readonly controllers: {
       readonly commands: EditorCommands | null;
+      cancelCommandsOpening(): boolean;
       readonly search: EditorSearch | null;
       readonly formatting: EditorFormatting | null;
       readonly tables: EditorTables | null;
@@ -97,6 +98,7 @@ export class EditorKeyboard {
     }
     // One press answers one layer: a held key must not run on into the prompt or the toolbar behind it.
     const escape = event.key === 'Escape' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    if (escape && this.controllers.cancelCommandsOpening()) { event.preventDefault(); event.stopPropagation(); return; }
     if (escape && insertion?.dialogActive &&
         event.composedPath().some(node => node instanceof HTMLElement && node.getAttribute('part') === 'image-insert-dialog')) {
       event.preventDefault(); event.stopPropagation(); insertion.cancelImageInsertion(true); return;

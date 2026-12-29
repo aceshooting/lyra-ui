@@ -211,6 +211,38 @@ hooks (`turnOptions`, `rateLimit` with `release()`), `onToolError`, `renderWith`
 `limits.maxContextBytes` and the `turnsLeft` and `saved` fields of `done` are in the
 [API reference](docs/api.md#serverjs).
 
+### Show the model's reasoning
+
+`reasoning` streams what the model thinks to the page as `reasoning` events. It is off by default. Set it on
+the server, or in browser mode on the element (`<lr-live-chat mode="browser" reasoning="titles">`); a
+`transport` you make yourself takes it as an option of `browserTransport()`.
+
+```js
+export const handler = createLiveChatHandler({
+  // providers, catalog, authorize as above
+  reasoning: 'titles',
+});
+```
+
+| Value | What arrives | Providers |
+| --- | --- | --- |
+| `'off'` | Nothing | |
+| `'titles'` | Short titles while the model thinks: the choice for a lively wait. A beta feature of Anthropic, switched on by a request header that is sent only with this value | Anthropic |
+| `'summary'` | The provider's summary of the reasoning. The newest Claude models send it only after they have finished thinking, so it does not shorten the wait. Gemini sends thought summaries when it has some | Anthropic, `gemini` |
+
+- Not supported: `openai`, `mistral`, `ovh`, `gemini-openai`, `ollama`, `vllm` and `custom`. They ignore the
+  setting, as `gemini` does with `'titles'`, and the turn runs as usual.
+- The display costs nothing extra: the provider bills the model's thinking whether it is shown or not. But
+  Claude also gets `thinking: { type: 'adaptive' }` in requests without an effort, and a model that would
+  have answered such a request without thinking then thinks, and bills it.
+- Claude models without adaptive thinking (Haiku 4.5, Opus 4.5) refuse a request with `'summary'`
+  (`provider-rejected`). For `'titles'` the connector repeats a request refused with status 400 once without
+  them, and then leaves them out for that model. This also covers organizations that may not use the beta feature.
+- The text is untrusted model output, and a turn passes on at most 32,768 characters of it. The package keeps
+  no copy: no history record or export has it, and it is never shown again from the history. Anthropic's own thinking block does contain it, and must go back to Anthropic unchanged in the next
+  request. So the text is stored inside that block wherever the conversation is kept: in `done.history`,
+  which the page holds, or in your `transcripts` store.
+
 ### Local models (Ollama, vLLM)
 
 The `ollama` (`http://localhost:11434/v1`) and `vllm` (`http://localhost:8000/v1`) presets, and
@@ -233,7 +265,10 @@ Back and Start over (scripted mode) and the mode switch (when two or more modes 
 mode), History and the `header-end` slot. Each action is an icon button whose localized label is its
 accessible name, with a tooltip on hover and keyboard focus. Below 32rem the bar stays one row:
 the mode switch shows short labels (full names stay the accessible names and tooltips) and Save,
-Export and History move into a More menu (`more` part).
+Export and History move into a More menu (`more` part). In a narrow chat the bar also holds the switch
+between conversation and dashboard (`panes`), still in one row: what has no room beside it moves into
+that menu, first the mode switch, then Back and Start over, then New conversation and Settings. When even
+that is not enough, the switch shows icons with its labels as names and tooltips.
 Scripted choices, example prompts and quick tools are the transcript's last row of suggestion
 chips. The composer is one rounded card: the textarea, then the compact provider, model and (when
 the model reports efforts) effort selects beside a round Send button; a muted line under it names
@@ -255,6 +290,38 @@ defaults never drop below 0.75rem, 1.25rem and 1.5rem whatever the theme's radiu
 a definite height (`--lr-live-chat-block-size`, default 36rem, or `100%` inside a sized parent): the
 transcript takes the free space and the composer stays at the bottom.
 
+Below 45rem the chat shows one pane at a time: the conversation, or the dashboard once there is one. A
+switch above them changes between the two, a dashboard the reader has not seen is marked there, and the
+answer that drew it has a card that opens it. The composer stays at the bottom of the element, above
+the safe area of a phone. Both panes stay in the page, so scroll positions, charts and entered values
+survive the change; the tab order stays as beside each other, with the composer before the dashboard. `narrow-layout="stacked"` puts the dashboard below the composer instead.
+
+**On phones** give the element the visible height and let the page shrink with the keyboard:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<body style="margin: 0">
+  <lr-live-chat mode="server" endpoint="/api/live" style="block-size: 100dvh"></lr-live-chat>
+</body>
+```
+
+Then only the transcript scrolls. Where the keyboard covers the page instead (Safari on iOS), a narrow
+chat keeps its composer above it by itself. Under a finger the chat never moves the focus into the
+composer, because the keyboard would cover the answer.
+
+While a reply is awaited, one block shows what happens: a headline ("Thinking…", or the running
+tool) with the seconds from the third on, and the tool steps with their result and, from one second
+on, their time. A failed step says so in words. The steps take at most `activity-rows` lines; older
+ones scroll, and the list follows the newest step until the reader scrolls up. Equal calls in a row
+share a line with a count. With the first words the block folds into the closed "Tools used" list.
+Screen readers hear each change of the headline, never the seconds, and nothing moves under reduced
+motion. Restyle it through the `activity*` parts, `--lr-live-chat-activity-row-size` and
+`--lr-live-chat-activity-shimmer` (`100%` for a still headline):
+
+```html
+<lr-live-chat mode="server" endpoint="/api/live" activity-rows="3" activity-after="open"></lr-live-chat>
+```
+
 | Member | Purpose |
 | --- | --- |
 | `mode` (attribute) | `scripted` (default), `browser` or `server`; changing where turns go (`mode`, or the `transport` or `endpoint` in use) stops the turn and starts a new conversation |
@@ -275,7 +342,14 @@ transcript takes the free space and the composer stays at the bottom.
 | `errorText` | `(code) => string \| undefined` to localize your own error codes |
 | `with-metrics` | show "Rendered in {ms} ms" for the latest dashboard |
 | `without-usage` | hide the token usage line (and turns left) under replies |
-| `toolLabel` | `(name) => string \| undefined`: tool names in steps, the status line and table captions (a server `summary` is never shown) |
+| `narrow-layout` (attribute) | below 45rem: `switch` (default: conversation or dashboard, composer at the bottom) or `stacked` (dashboard below the composer) |
+| `reasoning` (attribute) | browser mode: `off` (default), `titles` or `summary` [asks the provider for the model's reasoning](#show-the-models-reasoning) and shows it while a reply is awaited, from the next question on; a server and a `transport` you pass have their own option |
+| `activity` (attribute) | what shows until the first words of a reply: `steps` (default: headline and tool steps), `line` (headline only), `dots` (typing indicator, closed steps and a status line) or `none`; screen readers hear that work goes on with each of them |
+| `activity-rows` | visible lines of the steps, 1 to 10 (default 4) |
+| `activity-reasoning-lines` | visible lines of the reasoning a provider offers for display, 0 to 10 (default 3); 0 hides it |
+| `activity-after` | what stays of steps and reasoning once the reply begins: `collapse` (default), `open` or `hide` |
+| `without-activity-time` | leave out the seconds and the time each tool took |
+| `toolLabel` | `(name) => string \| null \| undefined`: tool names in steps, the activity and table captions (a server `summary` is never shown); `null` keeps the tool out of the activity and the steps |
 | `toolResultView` | `(step) => view \| TemplateResult \| undefined`: render a finished tool step `{ name, input, result }` as a canvas view or a data-area template; undefined keeps the default table. `result` is there for `runTool()`, quick tools and, up to 64 KiB of JSON, tools the model called in browser mode; a server keeps the results of its turns to itself |
 | `quickTools` | `{ name, input, label? }[]` shown as "Quick tools" chips that call `runTool()`; with a tools-only server (no providers) they replace the composer and the pickers, and no chat turn is ever sent |
 | `exportFormats` | export button formats: `csv` (default), `json` (the same tables) and `png` (the first chart) |
@@ -297,7 +371,7 @@ or `ask`). Slots: `auth`, `empty`, `header-start`, `header-end`, `notice`. Parts
 (the mode switch), `settings-dialog`, `settings` (its key controls), `key` (the API key fields), `notices`,
 `conversation`, `canvas`, `composer`, `pickers` (in the composer's toolbar), `data-note`, `history`, `history-open` (a history entry's open button),
 `auth-dialog`, `auth`, `auth-prompt`, `error`, `save`, `more` (the narrow bar's menu), `scripted-nav` (the Back and Start over
-buttons), `provisional` (the "being revised" hint over a provisional dashboard), `approval` (the tool approval bar), `steps` (a reply's tool steps), `usage` (its token usage line), `data` (a tool result's table or template), `metrics` (the render time). A turn's tool calls collapse into an `lr-details`
+buttons), `provisional` (the "being revised" hint over a provisional dashboard), `approval` (the tool approval bar), `panes` (the switch between conversation and dashboard in a narrow chat), `dashboard-card` (below the answer that drew the dashboard, there), `activity` (the block shown while a reply is awaited), `activity-label`, `activity-time`, `activity-steps`, `activity-step`, `activity-mark` (also `activity-mark-running`, `-asking`, `-done` and `-error`), `reasoning` (an `lr-thinking-panel`), `steps` (a reply's tool steps), `usage` (its token usage line), `data` (a tool result's table or template), `metrics` (the render time). A turn's tool calls collapse into an `lr-details`
 headed "Tools used: {tools}"; `done.turnsLeft` shows as "Turns left: {count}", and `done.saved:
 false` (or a browser-mode store failure) as a "not saved" notice.
 
@@ -391,6 +465,7 @@ whether the certificates are missing. The build needs a C compiler.
 | `LYRA_LIVE_HISTORY` | `memory`, or a directory for one JSON file per conversation; a conversation keeps its last 50 turns, and its file at most 32 MiB (a larger file from an earlier version can only be deleted). Unset turns history off |
 | `LYRA_LIVE_SHARED_HISTORY=1` | Required with `LYRA_LIVE_HISTORY` or `LYRA_LIVE_STATEFUL=1`: the binary cannot tell its callers apart, so everyone it admits can read, continue and delete every stored conversation. Without it the server refuses to start |
 | `LYRA_LIVE_PUBLIC_HISTORY_APPEND=1` | With a password set, `POST {base}/history` needs a signed-in session; `1` lets anyone store turns. Without a password every caller is admitted anyway |
+| `LYRA_LIVE_REASONING` | `off` (default), `titles` or `summary`: [streams the reasoning](#show-the-models-reasoning) of Claude models; other providers ignore it |
 | `LYRA_LIVE_STATEFUL=1` | The server keeps conversations (`stateful: true`) |
 | `LYRA_LIVE_TURNS_PER_HOUR`, `LYRA_LIVE_TOOLS_PER_HOUR`, `LYRA_LIVE_APPENDS_PER_HOUR` | Per-caller windows (30, 120, 60), plus one turn in flight per caller. A caller is a signed-in session, or an address |
 | `LYRA_LIVE_ADDRESS_TURNS_PER_HOUR` | Turns per address over all its sessions (default 4 × `LYRA_LIVE_TURNS_PER_HOUR`), so signing in again does not reset the limit |

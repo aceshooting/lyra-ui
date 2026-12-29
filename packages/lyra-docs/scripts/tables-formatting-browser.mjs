@@ -73,6 +73,28 @@ export async function runTableFormatting(page, check, { createEditor, saveEditor
       if (!vertical) { const after = await grid(); assert.ok(after[1] > after[2], String(after)); }
       await caret(page, id);
     }
+    // The first drag stops at the smallest width, so the second one changes nothing. Its pointer ends away from the divider.
+    const handle = layer.locator('.docx-table-divider-handle'), widths = [await grid()];
+    for (let drag = 0; drag < 2; drag++) {
+      const right = await page.locator(`#${id} .docx-pages`).getByText('A12', { exact: true }).boundingBox();
+      let x = right.x + 8;
+      const y = right.y + right.height / 2;
+      await page.mouse.move(x, y);
+      for (let step = 0; step < 60 && !await handle.count(); step++) { x -= 1; await page.mouse.move(x, y); }
+      const target = await handle.boundingBox();
+      x = target.x + target.width / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      assert.equal(await layer.locator('.docx-table-resize-preview').count(), 1, `the divider pressed for drag ${drag + 1}`);
+      await page.mouse.move(x - 150, y);
+      await page.mouse.move(x - 300, y);
+      await page.mouse.up();
+      await paints(page);
+      widths.push(await grid());
+      assert.equal(await handle.count(), 0, 'the divider handle after a drag past the smallest width');
+    }
+    assert.ok(widths[1][1] < widths[0][1], `the first drag narrows the column: ${widths.join(' / ')}`);
+    assert.deepEqual(widths[2], widths[1], 'a column at its smallest width');
     await page.evaluate(id => { delete window.__dividerPointer; document.getElementById(id).remove(); }, id);
   });
   for (const action of [

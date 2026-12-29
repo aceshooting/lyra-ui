@@ -101,6 +101,7 @@ const TYPE_KEYS = {
  *  other messages out of the default strings of the component. */
 export type GanttMessageKey =
   | 'ganttBlocks'
+  | 'ganttCancelled'
   | 'ganttCollapse'
   | 'ganttColumnDuration'
   | 'ganttColumnEnd'
@@ -115,6 +116,7 @@ export type GanttMessageKey =
   | 'ganttFinishToStart'
   | 'ganttMilestoneLabel'
   | 'ganttMoved'
+  | 'ganttPickedUp'
   | 'ganttProgress'
   | 'ganttProgressChanged'
   | 'ganttReassigned'

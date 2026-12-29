@@ -34,6 +34,8 @@ export class EditorCommands {
   selectedCommand: DocxCommandDescriptor | null = null;
   private selectedFileSequence = 0;
   private commandGeneration = 0;
+  /** From the request until the palette is shown. */
+  private opening = false;
 
   /** The command palette once its element is defined; it loads on the first `openCommands()`. */
   private palette(): EditorCommandPalette | null {
@@ -44,12 +46,20 @@ export class EditorCommands {
   reset(): void {
     this.commandGeneration++;
     this.commandsOpen = false;
+    this.opening = false;
     this.selectedCommand = null;
     this.commandIntent?.lease?.release();
     this.commandIntent = null;
     this.commandRows = [];
     this.commandSources.clear();
     this.palette()?.close();
+  }
+
+  /** Gives up a palette that is still loading; false when none is. An open one closes itself. */
+  cancelOpening(): boolean {
+    if (!this.opening) return false;
+    this.reset();
+    return true;
   }
 
   commandIntentValid(selectionBound = true): boolean {
@@ -126,6 +136,7 @@ export class EditorCommands {
     }
     this.commandIntent = intent;
     this.commandsOpen = true;
+    this.opening = true;
     this.selectedCommand = null;
     this.refresh();
     const generation = ++this.commandGeneration;
@@ -144,6 +155,7 @@ export class EditorCommands {
       // Return the modal to its command trigger; refocusing the document can collapse its retained selection.
       this.host.renderRoot.querySelector<HTMLElement>('[part="commands-button"]')?.focus({ preventScroll: true });
       if (generation !== this.commandGeneration || !this.host.isConnected || !this.commandsOpen) return;
+      this.opening = false;
       palette?.openPalette();
       if (!palette?.open) this.reset();
     });

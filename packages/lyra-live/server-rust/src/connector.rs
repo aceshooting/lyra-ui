@@ -8,7 +8,7 @@ use std::pin::Pin;
 
 use futures::Stream;
 
-use crate::types::{Effort, ErrorCode, Json, Message, Usage};
+use crate::types::{Effort, ErrorCode, Json, Message, Reasoning, Usage};
 
 /// A boxed, sendable future.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -67,6 +67,9 @@ pub struct ModelRequest {
     pub max_tokens: u32,
     /// The reasoning effort, when one was chosen.
     pub effort: Option<Effort>,
+    /// Reasoning to stream as [`StreamEvent::ReasoningDelta`]. A connector whose provider has
+    /// nothing like it ignores this.
+    pub reasoning: Reasoning,
     /// Whether the connector's provider-run server tools (web search, fetch) are offered.
     pub server_tools: bool,
 }
@@ -111,6 +114,8 @@ impl StopReason {
 pub enum StreamEvent {
     /// Visible reply text.
     TextDelta(String),
+    /// Reasoning text for the reader. The agent loop drops it unless the turn asked for it.
+    ReasoningDelta(String),
     /// One complete tool call; `input` is a JSON string holding the raw text when it did not parse.
     ToolCall {
         /// The call id.

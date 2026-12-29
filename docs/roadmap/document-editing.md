@@ -1,7 +1,7 @@
 # Native document editing
 
 Status: `<lr-docx-editor>` is a public experimental editor in the optional `@aceshooting/lyra-docs`
-companion, built on an engine derived from `@docx-editor.dev/core@2.45.1`. `1.0.0`, with full DOCX
+companion, built on an engine derived from `@docx-editor.dev/core@2.46.0`. `1.0.0`, with full DOCX
 qualification, comes after Lyra UI `39.0.0`. An experimental spreadsheet editor for the same package is
 planned with [39.0.0](v39-major.md#3-interactive-spreadsheet-editing-and-conditional-viewer-consolidation).
 All file viewers, including the lightweight, read-only `lr-docx-viewer`, stay in `@aceshooting/lyra-ui`.
@@ -49,7 +49,7 @@ load engines for other formats, and an engine must load only when needed.
 The companion reuses Lyra's public controls, tokens, localization and accessibility utilities.
 The companion builds the Apache-2.0 framework-independent core from a pinned source
 archive, without importing its React/Vue application. The derivative of
-`@docx-editor.dev/core@2.45.1` is included in the package and loaded when a document
+`@docx-editor.dev/core@2.46.0` is included in the package and loaded when a document
 opens. Reviewed semantic feature boundaries defer table, note, drawing, control,
 comment, TOC and rich-paste implementations until needed. Exact source, dependency,
 patch and generated-input inventories bind the maintainer build; consumers do not

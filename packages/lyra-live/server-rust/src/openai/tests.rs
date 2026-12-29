@@ -5,7 +5,7 @@ use serde_json::json;
 use super::wire::{MAX_ARGUMENT_CHARS, MAX_TOOL_CALLS, request_body, to_openai_messages};
 use super::*;
 use crate::connector::{StopReason, ToolSpec};
-use crate::types::{Effort, Message, Part, Role, Usage};
+use crate::types::{Effort, Message, Part, Reasoning, Role, Usage};
 
 const KEY: &str = "sk-fixture-key-0002";
 const BASE: &str = "https://llm.example/v1";
@@ -96,6 +96,7 @@ fn request() -> ModelRequest {
         tools: vec![],
         max_tokens: 1000,
         effort: None,
+        reasoning: Reasoning::Off,
         server_tools: false,
     }
 }
@@ -443,6 +444,16 @@ fn the_body_carries_sorted_tools_the_system_message_the_token_parameter_and_opte
                 full
             )["reasoning_effort"],
             "high"
+        );
+    }
+    for reasoning in [Reasoning::Titles, Reasoning::Summary] {
+        let asking = ModelRequest {
+            reasoning,
+            ..request()
+        };
+        assert_eq!(
+            request_body(&asking, "openai", full),
+            request_body(&request(), "openai", full)
         );
     }
     let plain = request_body(

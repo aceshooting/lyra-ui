@@ -42,7 +42,7 @@ export class LiveTransportError extends Error {
 
 const CODE = /^[a-z][a-z0-9-]{0,47}$/u;
 const EFFORTS: readonly LiveEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
-const EVENT_TYPES = new Set(['text', 'status', 'dashboard', 'start', 'tool', 'approval-request', 'approval-decision', 'dashboard-candidate', 'done', 'error']);
+const EVENT_TYPES = new Set(['text', 'reasoning', 'status', 'dashboard', 'start', 'tool', 'approval-request', 'approval-decision', 'dashboard-candidate', 'done', 'error']);
 const TOOL_STATES: ReadonlySet<unknown> = new Set(['running', 'done', 'error']);
 const MAX_LIST = 16;
 const TAG = /^[a-z][a-z0-9-]{0,31}$/u;
@@ -180,7 +180,7 @@ function admitEvent(value: unknown): LiveWireEvent | undefined {
     }
     return value as unknown as LiveWireEvent;
   }
-  if (value['type'] === 'text' && typeof value['text'] !== 'string') return undefined;
+  if ((value['type'] === 'text' || value['type'] === 'reasoning') && typeof value['text'] !== 'string') return undefined;
   if (value['type'] === 'tool' && (!isString(value['id']) || !isString(value['name']) || !TOOL_STATES.has(value['state']))) return undefined;
   if (value['type'] === 'dashboard' && !isRecord(value['view'])) return undefined;
   if (value['type'] === 'approval-request' && (!isString(value['callId']) || !isString(value['name']))) return undefined;

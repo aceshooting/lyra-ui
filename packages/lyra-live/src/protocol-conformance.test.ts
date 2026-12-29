@@ -15,7 +15,7 @@ import type { ConversationStore, HistoryRecord, HistorySummary } from './history
 import { readNdjson } from './ndjson.js';
 import { createLiveChatHandler, type LiveServerProvider, type LiveTranscript, type LiveTranscriptStore } from './server.js';
 import { defineTool, LiveToolError, type JsonSchema, type LiveTool } from './tools.js';
-import type { JsonValue, LiveEffort, LiveErrorCode } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveReasoning } from './types.js';
 
 const FIXTURES = fileURLToPath(new URL('../../protocol/fixtures/', import.meta.url));
 const ORIGIN = 'https://conformance.example';
@@ -32,7 +32,7 @@ interface FixtureStep {
 interface Fixture {
   description: string;
   server: {
-    stateful: boolean; dashboardValidation: 'server' | 'client'; history?: boolean; surfaceId?: string;
+    stateful: boolean; dashboardValidation: 'server' | 'client'; history?: boolean; surfaceId?: string; reasoning?: LiveReasoning;
     providers: { id: string; label: string; models: LiveModelInfo[]; efforts?: LiveEffort[]; defaultModel?: string; defaultEffort?: LiveEffort; dataLeavesHost: boolean }[];
     tools: (FixtureTool | string)[]; auth: { header: string; value: string }; allowedOrigins?: string[]; store?: HistoryRecord[];
     limits?: Record<string, number>;
@@ -135,6 +135,7 @@ function handlerFor(fixture: Fixture): (request: Request) => Promise<Response> {
     ...(server.surfaceId ? { surfaceId: server.surfaceId } : {}),
     ...(server.allowedOrigins ? { allowedOrigins: server.allowedOrigins } : {}),
     ...(server.history ? { store: fixtureStore(server.store ?? []) } : {}),
+    ...(server.reasoning ? { reasoning: server.reasoning } : {}),
     ...(server.limits ? { limits: server.limits } : {}),
     ...(server.history || server.stateful ? { sharedHistory: true } : {}),
     ...(server.stateful ? { transcripts: memoryTranscripts() } : {}),

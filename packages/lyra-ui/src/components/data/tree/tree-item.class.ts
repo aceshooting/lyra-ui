@@ -13,6 +13,7 @@ import {
   type LyraEmittedEvent,
   type LyraEventDetailSnapshot,
 } from '../../../internal/lyra-element.js';
+import { sameNodes } from '../../../internal/composed-tree.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { tag } from '../../../internal/prefix.js';
 import {
@@ -466,7 +467,6 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   private readonly lifecycleTimer = new OwnedTimeout(this);
   private lifecycleAnimation?: { node: HTMLElement; listener: (event: AnimationEvent) => void };
   @state() private _collapsing = false;
-  @state() private iconRevealed = false;
 
   private generatedId?: string;
 
@@ -648,7 +648,17 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    *  Indentation whitespace around nested items does not count, which is why the fallback still
    *  renders for the (extremely common) `<lr-tree-item label="…">` + nested-children shape. */
   private get hasSlottedLabel(): boolean {
-    return hasRealContent(this.declarativeLabelNodes());
+    this.labelNodes = this.declarativeLabelNodes().filter((node) => nodeTypeOf(node) !== 8);
+    return hasRealContent(this.labelNodes);
+  }
+
+  /** What the label consisted of at the last update, without comments, which no slot assigns. */
+  private labelNodes: readonly Node[] = [];
+
+  /** Whether the row can be taller than one line with its controls: a description wraps, and an
+   *  element in the label brings its own height. */
+  private get hasOwnHeight(): boolean {
+    return this.item ? Boolean(this.item.description) : this.labelNodes.some((node) => nodeTypeOf(node) === 1);
   }
 
   /** Moves nested `<lr-tree-item>` children onto the `children` slot so the default slot can stay
@@ -734,8 +744,10 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     if (this.item) return;
     const target = event.target as Element | null;
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
-    if (target.getRootNode() !== this.renderRoot && !changesForwardedSlot(event, this.labelForwardingSlots()))
-      return;
+    if (target.getRootNode() === this.renderRoot) {
+      // The event of the first render reports what that render already read and observes.
+      if (sameNodes((target as HTMLSlotElement).assignedNodes({ flatten: true }), this.labelNodes)) return;
+    } else if (!changesForwardedSlot(event, this.labelForwardingSlots())) return;
     this.syncDeclarativeLabelObservation();
     if (this.hasDeclarativeContentChild()) this.ensureLabelTextObserver().bind();
     this.requestUpdate();
@@ -761,17 +773,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // The observer is intentionally absent while detached. A reconnect must therefore sample once
-    // before relying on future mutations; first connections remain hydration-aware in willUpdate().
-    if (this.hasUpdated) {
-      this.sampleLightDomState();
-      if (!this.item) {
-        // willUpdate() places children added while detached; otherwise only the observer has to resume.
-        if (Array.from(this.children).some((child) => this.isChildItem(child) && child.slot !== CHILDREN_SLOT)) this.requestUpdate();
-        else this.syncDeclarativeLabelObservation();
-      }
-    }
-    if (this.item && this.lazy) this.requestUpdate();
+    // Nothing is observed while detached: a reconnected label or its children can be new. A lazy data row retries its request.
+    if (!this.item || this.lazy) this.requestUpdate();
     this.addEventListener('slotchange', this.handleLabelSlotChange);
     this.addEventListener('focusin', this.onOwnedFocus);
   }
@@ -793,7 +796,6 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       this.cancelLazyLoad(false);
     }
     this._collapsing = false;
-    this.iconRevealed = false;
     super.disconnectedCallback();
   }
 
@@ -877,6 +879,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       // Doing this during connection can recursively flush descendant connection reactions.
       this.assignChildSlots();
       this.syncDeclarativeLabelObservation();
+      // Nothing between here and the end of the first render changes what was just bound.
+      if (!this.hasUpdated) observer.preserveBindingForNextUpdate();
       if (this.hasUpdated) this.sampleLightDomState();
       else this.seedFirstRenderState(() => this.sampleLightDomState());
     } else {
@@ -903,14 +907,6 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
       this.expand();
     }
     const context = this.ownerContext;
-    if (this.item?.icon != null && !this.iconRevealed) {
-      if (!context.largeTree) {
-        this.iconRevealed = true;
-      } else if (context.eagerIconBudget && context.eagerIconBudget.remaining > 0) {
-        context.eagerIconBudget.remaining -= 1;
-        this.iconRevealed = true;
-      }
-    }
     syncElementAttr(this, 'role', 'treeitem');
     syncElementAttr(this, 'aria-level', String(context.depth + 1));
     syncElementAttr(this, 'aria-setsize', String(context.setSize));
@@ -1353,12 +1349,6 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     return html`<span part="spinner" aria-hidden="true"><span part="spinner__base spinner__spinner"></span></span>`;
   }
 
-  private onItemContentVisibilityChange = (event: Event): void => {
-    if (!(event as Event & { skipped?: boolean }).skipped && !this.iconRevealed) {
-      this.iconRevealed = true;
-    }
-  };
-
   private onToggleClick = (e: Event): void => {
     e.stopPropagation();
     // A toggle activated without a preceding mousedown (a scripted or assistive click)
@@ -1403,7 +1393,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   private renderRow(content: { icon: unknown; label: unknown; description: unknown; badges: unknown }): TemplateResult {
     const hasChildren = this.drawnHasChildren;
     return html`
-      <div part="row" style=${styleMap(depthStyleMap(this.drawnContext.depth))} @click=${this.onRowClick}>
+      <div part="row" style=${styleMap(depthStyleMap(this.drawnContext.depth))} @click=${this.onRowClick}
+        ?data-own-height=${this.hasOwnHeight}>
         <span part="indentation" aria-hidden="true"></span>
         ${// hit-area-exempt: the compact toggle below may be 24px; it keeps the shared icon-button minimum
           // when hover is unavailable or the pointer is coarse.
@@ -1481,14 +1472,10 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
         item.children!.length
       : 0;
     const childExpansionVisible = Boolean(context.expansionVisible && this.expanded && !this.isDisabled);
-    const deferIcon = item.icon != null && !this.iconRevealed;
     return html`<div part="base tree-item">
-      <div
-        part=${this.itemPartNames()}
-        @contentvisibilityautostatechange=${deferIcon ? this.onItemContentVisibilityChange : nothing}
-      >
+      <div part=${this.itemPartNames()}>
         ${this.renderRow({
-          icon: item.icon != null ? html`<span part="icon" aria-hidden="true">${deferIcon ? nothing : item.icon}</span>` : nothing,
+          icon: item.icon != null ? html`<span part="icon" aria-hidden="true">${item.icon}</span>` : nothing,
           label: item.label,
           description: item.description ? html`<span part="description">${item.description}</span>` : nothing,
           badges: item.badges?.length

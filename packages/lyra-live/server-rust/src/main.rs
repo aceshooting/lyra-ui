@@ -14,8 +14,8 @@ use std::time::Duration;
 use lyra_live_server::{
     Access, AddressSource, AnthropicConnector, AnthropicServerTool, ConfigError, FileStore, Host,
     LiveServer, LoginEvent, MemoryStore, ModelInfo, OpenAiPreset, PasswordLogin, PasswordSessions,
-    ProviderConfig, RateGrant, RateLimitKind, RateVerdict, RequestInfo, ScriptedConnector,
-    SlidingWindowLimiter, TurnReport,
+    ProviderConfig, RateGrant, RateLimitKind, RateVerdict, Reasoning, RequestInfo,
+    ScriptedConnector, SlidingWindowLimiter, TurnReport,
 };
 
 const DEFAULT_PORT: u16 = 8787;
@@ -37,6 +37,12 @@ fn env_number<T: std::str::FromStr>(name: &str, fallback: T) -> Result<T, Config
             .parse()
             .map_err(|_| config_error(format!("{name} must be a number"))),
     }
+}
+
+fn env_reasoning(value: Option<&str>) -> Result<Reasoning, ConfigError> {
+    Reasoning::parse(value.unwrap_or("off")).ok_or_else(|| {
+        config_error("LYRA_LIVE_REASONING must be off, titles or summary".to_owned())
+    })
 }
 
 fn config_error(message: String) -> ConfigError {
@@ -300,6 +306,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = LiveServer::builder(host)
         .base_path(&base_path)
         .shared_history(shared_history)
+        .reasoning(env_reasoning(env("LYRA_LIVE_REASONING").as_deref())?)
         .history_append(history_append);
     for provider in providers()? {
         builder = builder.provider(provider);
@@ -434,6 +441,14 @@ mod tests {
         let again = signed_in(&sessions, "192.0.2.1:2");
         assert_eq!([(); 2].map(|()| left(&again)), [Some(0), None]);
         assert_eq!(left(&signed_in(&sessions, "192.0.2.2:1")), Some(1));
+    }
+
+    #[test]
+    fn reasoning_is_off_unless_named_and_a_misspelled_value_stops_the_start() {
+        assert_eq!(env_reasoning(None), Ok(Reasoning::Off));
+        assert_eq!(env_reasoning(Some("titles")), Ok(Reasoning::Titles));
+        assert_eq!(env_reasoning(Some("summary")), Ok(Reasoning::Summary));
+        assert!(env_reasoning(Some("Summary")).is_err());
     }
 
     #[test]

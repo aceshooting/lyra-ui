@@ -33,11 +33,6 @@ export interface TreeItemOwnerContext {
   readonly expandIcon: Element | null;
   readonly collapseIcon: Element | null;
   readonly indeterminate: boolean;
-  /** Whether the owning tree exceeds the large-tree row threshold and defers off-screen icons. */
-  readonly largeTree?: boolean;
-  /** Shared mutable eager-icon counter for large trees so initial viewport rows render icons
-   *  synchronously while thousands of off-screen rows wait for content-visibility reveal. */
-  readonly eagerIconBudget?: { remaining: number };
   /** Present on a row of a windowed tree: its child rows are siblings of it, not rendered inside. */
   readonly childRows?: (item: HTMLElement) => HTMLElement[];
   /** Present with `childRows`: acts for a row of the data that is not in the document. */
@@ -166,8 +161,6 @@ export function configureTreeItemOwner(
     previous.expandIcon === next.expandIcon &&
     previous.collapseIcon === next.collapseIcon &&
     previous.indeterminate === indeterminate &&
-    previous.largeTree === next.largeTree &&
-    previous.eagerIconBudget === next.eagerIconBudget &&
     previous.childRows === next.childRows &&
     previous.rowHost === next.rowHost &&
     previous.syncOwner === next.syncOwner &&
@@ -216,8 +209,6 @@ export function childTreeItemOwnerContext(
     expandIcon: parentContext.expandIcon,
     collapseIcon: parentContext.collapseIcon,
     pointerReorderable: parentContext.pointerReorderable,
-    largeTree: parentContext.largeTree,
-    eagerIconBudget: parentContext.eagerIconBudget,
     syncOwner: parentContext.syncOwner,
     focusOwner: parentContext.focusOwner,
   };

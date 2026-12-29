@@ -11,7 +11,7 @@ import type { LiveKeyStorage } from './key-storage.js';
 import type { LiveTool } from './tools.js';
 import type { LivePresetId } from './providers.js';
 import type { LiveTransport } from './transports.js';
-import type { LiveToolApprovalHandler } from './types.js';
+import type { LiveReasoning, LiveToolApprovalHandler } from './types.js';
 
 const button = (): Promise<unknown> => import('@aceshooting/lyra-ui/components/lr-button.js');
 const chatMessage = (): Promise<unknown> => import('./live-chat-message-parts.js');
@@ -38,6 +38,8 @@ const PARTS: Readonly<Record<string, () => Promise<unknown>>> = {
   [tag('dialog')]: () => import('@aceshooting/lyra-ui/components/lr-dialog.js'),
   [tag('segmented')]: () => import('@aceshooting/lyra-ui/components/lr-segmented.js'),
   [tag('icon-button')]: layout,
+  [tag('icon')]: layout,
+  [tag('thinking-panel')]: () => import('@aceshooting/lyra-ui/components/lr-thinking-panel.js'),
   [tag('tooltip')]: layout,
   [tag('copy-button')]: chatMessage,
   [tag('dropdown')]: () => import('@aceshooting/lyra-ui/components/lr-dropdown.js'),
@@ -85,10 +87,14 @@ export const loadGenView = (): Promise<unknown> => once(genView);
 /** lyra-gen's `liveDashboardCatalog`, the element's catalog when the host sets none. */
 export const loadDefaultCatalog = (): Promise<LyraGenCatalog> => once(liveCatalog);
 
-/** Start loading what most answers show, while the model still thinks: messages, indicators, tool steps and the dashboard view with its catalog. */
+const activity = (): Promise<typeof import('./live-chat-activity.js')> => import('./live-chat-activity.js');
+
+/** What shows while a reply is awaited. */
+export const loadActivity = (): ReturnType<typeof activity> => once(activity);
+
+/** Start loading what most answers show, while the model still thinks: messages, tool steps and the dashboard view with its catalog. */
 export function loadAhead(catalog: () => Promise<LyraGenCatalog>): void {
   load(chatMessage);
-  load(typingIndicator);
   load(details);
   load(genView);
   void catalog().catch(() => undefined);
@@ -117,6 +123,7 @@ export interface LiveTransportInputs {
   anthropicVersion: string;
   history?: ConversationStore | undefined;
   system?: string | undefined;
+  reasoning: LiveReasoning;
   approveTool?: LiveToolApprovalHandler | undefined;
 }
 
@@ -150,5 +157,6 @@ export async function buildTransport(mode: string, o: LiveTransportInputs, keys:
     ...fetch,
     ...approval,
     system: o.system,
+    reasoning: o.reasoning,
   });
 }

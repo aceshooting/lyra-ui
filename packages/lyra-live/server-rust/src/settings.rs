@@ -15,7 +15,7 @@ use crate::history::{ConversationStore, TranscriptStore};
 use crate::host::{Access, Host};
 use crate::server::LiveServer;
 use crate::tool::{Tool, is_valid_tool_name};
-use crate::types::Effort;
+use crate::types::{Effort, Reasoning};
 
 const LIST_TTL: Duration = Duration::from_secs(600);
 /// How long the last good list serves after a failed refresh.
@@ -383,6 +383,7 @@ pub(crate) struct Settings {
     pub allowed_origins: Option<Vec<String>>,
     pub base_path: String,
     pub limits: Limits,
+    pub reasoning: Reasoning,
 }
 
 /// Builds a [`LiveServer`]; see [`LiveServer::builder`].
@@ -402,6 +403,7 @@ pub struct LiveServerBuilder<H> {
     allowed_origins: Option<Vec<String>>,
     base_path: String,
     limits: Limits,
+    reasoning: Reasoning,
 }
 
 impl<H> fmt::Debug for LiveServerBuilder<H> {
@@ -432,6 +434,7 @@ impl<H: Host> LiveServerBuilder<H> {
             allowed_origins: None,
             base_path: String::new(),
             limits: Limits::default(),
+            reasoning: Reasoning::Off,
         }
     }
 
@@ -540,6 +543,16 @@ impl<H: Host> LiveServerBuilder<H> {
         self
     }
 
+    /// Streams the model's reasoning to the page as `reasoning` events; default
+    /// [`Reasoning::Off`]. Only the Anthropic connector has titles and summaries; the others ignore
+    /// it. No history record holds it; Anthropic's own signed block, kept unchanged in
+    /// `done.history` or the transcripts, may contain it.
+    #[must_use]
+    pub fn reasoning(mut self, reasoning: Reasoning) -> Self {
+        self.reasoning = reasoning;
+        self
+    }
+
     /// Validates the configuration.
     ///
     /// # Errors
@@ -624,6 +637,7 @@ impl<H: Host> LiveServerBuilder<H> {
             allowed_origins: self.allowed_origins,
             base_path: self.base_path,
             limits: self.limits.clamped(),
+            reasoning: self.reasoning,
         };
         Ok(LiveServer::new(self.host, settings))
     }

@@ -6,7 +6,7 @@
 native Lyra DOCX editor, described here, and the
 [spreadsheet editor](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-docs/docs/xlsx-editor.md)
 `<lr-xlsx-editor>`. It ships an internal engine derived from the Apache-2.0
-source of `@docx-editor.dev/core@2.45.1`, with document features loaded on demand.
+source of `@docx-editor.dev/core@2.46.0`, with document features loaded on demand.
 Existing document viewers, including `<lr-docx-viewer>`, remain in `@aceshooting/lyra-ui`.
 
 The editor supports opening local DOCX files, caller-provided bytes or an

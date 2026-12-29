@@ -7,8 +7,8 @@ export const performanceFixtureParagraphs = 2_000;
 export const performanceFixtureSentinel = 'Performance fixture paragraph 2000';
 
 /** An original, uncompressed OPC package with repeatable mixed-direction content. */
-export function performanceDocxFixture() {
-  const paragraphs = Array.from({ length: performanceFixtureParagraphs }, (_, index) => {
+export function performanceDocxFixture(count = performanceFixtureParagraphs) {
+  const paragraphs = Array.from({ length: count }, (_, index) => {
     const ordinal = index + 1;
     const rtl = ordinal % 10 === 0;
     const text = `Performance fixture paragraph ${ordinal}: editing and layout sample ${String(ordinal).padStart(4, '0')}.`;

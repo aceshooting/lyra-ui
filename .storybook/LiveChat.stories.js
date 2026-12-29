@@ -89,3 +89,105 @@ export const BrowserModeFakeProvider = {
       .examples=${['Show the weather in Paris this week']}></lr-live-chat>`;
   },
 };
+
+const pause = (ms, signal) => new Promise(resolve => {
+  const timer = setTimeout(resolve, ms);
+  signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+});
+
+// Each entry waits for its seconds, then sends its event.
+const activityTransport = script => ({
+  mode: 'server',
+  async *send(request, signal) {
+    for (const [seconds, event] of script) {
+      await pause(seconds * 1000, signal);
+      if (signal.aborted) {
+        yield { type: 'error', code: 'aborted' };
+        return;
+      }
+      yield event;
+    }
+    yield { type: 'done', provider: 'demo', model: 'demo', usage: { input: 812, output: 96 }, usageSource: 'provider', stopReason: 'end' };
+  },
+});
+
+const call = (id, name, seconds, state = 'done') => [[0.4, { type: 'tool', id, name, state: 'running' }], [seconds, { type: 'tool', id, name, state, ms: seconds * 1000 }]];
+const answer = [
+  [3, { type: 'text', text: 'Paris stays mild all week, ' }],
+  [0.4, { type: 'text', text: 'with a peak of 11 °C on Thursday. ' }],
+  [0.4, { type: 'text', text: 'The mail with last week’s report could not be read.' }],
+];
+const title = text => [2, { type: 'reasoning', text: `${text}\n` }];
+
+const threeTools = [
+  title('Working out which days matter'), [4, { type: 'reasoning', text: 'Looking for a forecast\n' }],
+  ...call('1', 'search', 9), title('Checking last week for comparison'),
+  ...call('2', 'mail', 6, 'error'), title('Going on without the report'),
+  ...call('3', 'weather', 8), ...answer,
+];
+const TOOL_NAMES = ['search', 'open_page', 'open_page', 'weather', 'calendar'];
+const thirtyTools = [
+  [2, { type: 'reasoning', text: 'The question covers a whole week, so I compare several sources. ' }],
+  ...Array.from({ length: 30 }, (_, index) => call(`${index}`, TOOL_NAMES[index % TOOL_NAMES.length], 0.8, index === 12 ? 'error' : 'done')).flat(),
+  ...answer,
+];
+
+const TOOL_LABELS = { search: 'Search the web', open_page: 'Open page', mail: 'Read mail', weather: 'Weather service', calendar: 'Calendar' };
+
+const activityStory = script => {
+  // One transport for both the first render and every change of a control: a new one starts a new conversation.
+  const transport = activityTransport(script);
+  return {
+    args: { activity: 'steps', activityRows: 4, activityReasoningLines: 3, activityAfter: 'collapse', withoutActivityTime: false, hideCalendar: false },
+    argTypes: {
+      activity: { control: 'inline-radio', options: ['steps', 'line', 'dots', 'none'] },
+      activityRows: { control: { type: 'range', min: 1, max: 10 } },
+      activityReasoningLines: { control: { type: 'range', min: 0, max: 10 } },
+      activityAfter: { control: 'inline-radio', options: ['collapse', 'open', 'hide'] },
+      withoutActivityTime: { control: 'boolean' },
+      hideCalendar: { control: 'boolean', name: 'toolLabel returns null for the calendar' },
+    },
+    render: args => {
+      return html`<lr-live-chat style=${frameStyle} mode="server" .transport=${transport}
+        .examples=${['How is the weather in Paris this week?']}
+        .activity=${args.activity} .activityRows=${args.activityRows} .activityReasoningLines=${args.activityReasoningLines}
+        .activityAfter=${args.activityAfter} .withoutActivityTime=${args.withoutActivityTime}
+        .toolLabel=${name => (args.hideCalendar && name === 'calendar' ? null : TOOL_LABELS[name])}></lr-live-chat>`;
+    },
+  };
+};
+
+/** Send the example question: 40 seconds with three tools, one of which fails. */
+export const ActivityThreeTools = activityStory(threeTools);
+
+/** Send the example question: 30 tool calls, which never take more room than four lines. */
+export const ActivityThirtyTools = activityStory(thirtyTools);
+
+const weekBoard = {
+  version: '1', catalog: { id: liveDashboardCatalog.id, version: liveDashboardCatalog.version }, surfaceId: 'lyra-live', revision: 1,
+  root: board('board', [
+    { id: 'kpis', type: 'metric-row', children: [stat('high', 'Paris high (°C)', 11), stat('rain', 'Rain (mm)', 4)] },
+    ...STEPS.paris.root.children,
+  ]),
+};
+const phoneTransport = {
+  ...activityTransport([...call('1', 'search', 3), ...call('2', 'weather', 3), [0.4, { type: 'dashboard', title: 'Paris this week', view: weekBoard }], ...answer.slice(0, 2)]),
+  config: async () => ({
+    protocol: 'lyra-live/1', stateful: false, dashboardValidation: 'server', history: false,
+    providers: [{ id: 'demo', label: 'Demo', models: [{ id: 'demo-large', label: 'Demo Large' }, { id: 'demo-small', label: 'Demo Small' }], dataLeavesHost: false }],
+  }),
+};
+
+/** At the width of a phone: conversation or dashboard above the composer, which stays at the bottom. */
+export const NarrowScreen = {
+  args: { narrowLayout: 'switch', width: 390 },
+  argTypes: {
+    narrowLayout: { control: 'inline-radio', options: ['switch', 'stacked'] },
+    width: { control: { type: 'range', min: 320, max: 900 } },
+  },
+  render: ({ narrowLayout, width }) => html`<div style="max-inline-size:${width}px;margin:auto">
+    <lr-live-chat style="display:block;block-size:100dvh;padding:var(--lr-space-xs) var(--lr-space-s) var(--lr-space-s);box-sizing:border-box" mode="server"
+      .catalog=${liveDashboardCatalog} .transport=${phoneTransport} .narrowLayout=${narrowLayout}
+      .examples=${['How is the weather in Paris this week?', 'Will it rain?']} .toolLabel=${name => TOOL_LABELS[name]}></lr-live-chat>
+  </div>`,
+};

@@ -2,9 +2,9 @@
 //! Anthropic content blocks, streams one model call into neutral events, and replays reasoning
 //! and server-tool blocks unchanged so their signatures and encrypted content stay valid.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures::StreamExt;
@@ -18,13 +18,16 @@ use crate::connector::{
 };
 use crate::settings::{ConfigError, MAX_TURN_TIMEOUT, is_plain_http_url};
 use crate::sse::{self, SseEvent};
-use crate::types::{Effort, ErrorCode, Json, Message, Part, Role, Usage};
+use crate::types::{Effort, ErrorCode, Json, Message, Part, Reasoning, Role, Usage};
 
 const PROVIDER: &str = "anthropic";
 const DEFAULT_BASE_URL: &str = "https://api.anthropic.com";
 const PROTECTED_FIELDS: [&str; 5] = ["model", "messages", "system", "tools", "stream"];
 const MAX_BLOCK_CHARS: usize = 4_194_304;
 const MAX_BLOCKS: usize = 256;
+const TITLES_BETA: &str = "thinking-display-titles-2026-12-01";
+/// How many models a connector remembers as refusing titles.
+const MAX_REFUSED_MODELS: usize = 64;
 const MAX_TOOL_CALLS: usize = 64;
 const MAX_MODELS_BYTES: usize = 4_194_304;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -91,6 +94,8 @@ pub struct AnthropicConnector {
     web_fetch: Option<AnthropicServerTool>,
     betas: Option<ModelHook>,
     extra_body: Option<BodyHook>,
+    /// The models that answered 400 to a request for titles, but not to its repeat without them.
+    refused_titles: Arc<Mutex<HashSet<String>>>,
 }
 
 impl fmt::Debug for AnthropicConnector {
@@ -160,6 +165,7 @@ impl AnthropicConnector {
             web_fetch: None,
             betas: None,
             extra_body: None,
+            refused_titles: Arc::default(),
         })
     }
 
@@ -204,7 +210,51 @@ impl AnthropicConnector {
         self
     }
 
-    fn request(&self, method: reqwest::Method, path: &str, model: &str) -> reqwest::RequestBuilder {
+    /// The request of one model call.
+    fn call(&self, req: &ModelRequest) -> reqwest::RequestBuilder {
+        let beta = (req.reasoning == Reasoning::Titles).then_some(TITLES_BETA);
+        self.request(reqwest::Method::POST, "/v1/messages", &req.model, beta)
+            .body(self.body(req).to_string())
+    }
+
+    /// Sends a model call. A model that answers a request for titles with 400 is asked once more
+    /// without them, and never again unless that is refused too.
+    async fn open(self, mut req: ModelRequest) -> Result<reqwest::Response, ProviderError> {
+        let refused = || {
+            self.refused_titles
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+        };
+        if req.reasoning == Reasoning::Titles && refused().contains(&req.model) {
+            req.reasoning = Reasoning::Off;
+        }
+        match send(self.call(&req)).await {
+            Err(error) if req.reasoning == Reasoning::Titles && error.status == Some(400) => {
+                req.reasoning = Reasoning::Off;
+                // Remembered before the repeat: if its connection fails, the turn's retry goes
+                // without titles.
+                let remembered = {
+                    let mut refused = refused();
+                    refused.len() < MAX_REFUSED_MODELS && refused.insert(req.model.clone())
+                };
+                let result = send(self.call(&req)).await;
+                // Refused without titles too, so they were not the reason.
+                if remembered && matches!(&result, Err(error) if error.status.is_some()) {
+                    refused().remove(&req.model);
+                }
+                result
+            }
+            result => result,
+        }
+    }
+
+    fn request(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        model: &str,
+        beta: Option<&str>,
+    ) -> reqwest::RequestBuilder {
         let mut builder = self
             .client
             .request(method, format!("{}{path}", self.base_url))
@@ -214,7 +264,11 @@ impl AnthropicConnector {
             .as_ref()
             .map(|hook| hook(model))
             .unwrap_or_default();
-        let betas: Vec<String> = betas.into_iter().filter(|b| !b.is_empty()).collect();
+        let betas: Vec<String> = betas
+            .into_iter()
+            .chain(beta.map(str::to_owned))
+            .filter(|b| !b.is_empty())
+            .collect();
         if !betas.is_empty() {
             builder = builder.header("anthropic-beta", betas.join(","));
         }
@@ -255,11 +309,18 @@ impl AnthropicConnector {
             Json::Array(to_anthropic_messages(&req.messages)),
         );
         body.insert("cache_control".into(), json!({ "type": "ephemeral" }));
-        if let Some(effort) = req.effort {
+        if req.effort.is_some() || req.reasoning != Reasoning::Off {
+            let display = match req.reasoning {
+                Reasoning::Off => "omitted",
+                Reasoning::Titles => "titles",
+                Reasoning::Summary => "summarized",
+            };
             body.insert(
                 "thinking".into(),
-                json!({ "type": "adaptive", "display": "omitted" }),
+                json!({ "type": "adaptive", "display": display }),
             );
+        }
+        if let Some(effort) = req.effort {
             body.insert("output_config".into(), json!({ "effort": effort.as_str() }));
         }
         if let Some(extra) = self.extra_body.as_ref().and_then(|hook| hook(&req.model)) {
@@ -518,16 +579,20 @@ fn close_block(
     }
 }
 
+/// Adds a delta to its block; returns the reply text or reasoning to show at once.
 fn apply_delta(
     block: &mut OpenBlock,
     delta: &Map<String, Json>,
     chars: &mut usize,
-) -> Result<Option<String>, ProviderError> {
+) -> Result<Option<StreamEvent>, ProviderError> {
+    let kind = block.start.get("type").and_then(Json::as_str);
+    let mut shown = None;
     let text = |key: &str| delta.get(key).and_then(Json::as_str).unwrap_or("");
     match delta.get("type").and_then(Json::as_str) {
         Some("text_delta") => {
-            let is_text = block.start.get("type").and_then(Json::as_str) == Some("text");
-            return Ok(is_text.then(|| text("text").to_owned()));
+            let part = text("text");
+            return Ok((kind == Some("text") && !part.is_empty())
+                .then(|| StreamEvent::TextDelta(part.to_owned())));
         }
         Some("input_json_delta") => {
             let part = text("partial_json");
@@ -538,6 +603,8 @@ fn apply_delta(
             let part = text("thinking");
             block.thinking.push_str(part);
             *chars = chars.saturating_add(part.len());
+            shown = (kind == Some("thinking") && !part.is_empty())
+                .then(|| StreamEvent::ReasoningDelta(part.to_owned()));
         }
         Some("signature_delta") => {
             let part = text("signature");
@@ -550,7 +617,7 @@ fn apply_delta(
     if *chars > MAX_BLOCK_CHARS {
         return Err(failure());
     }
-    Ok(None)
+    Ok(shown)
 }
 
 /// The per-call SSE state machine.
@@ -640,6 +707,14 @@ impl Reader {
                 {
                     out.push(StreamEvent::TextDelta(text.to_owned()));
                 }
+                if start.get("type").and_then(Json::as_str) == Some("thinking")
+                    && let Some(text) = start
+                        .get("thinking")
+                        .and_then(Json::as_str)
+                        .filter(|t| !t.is_empty())
+                {
+                    out.push(StreamEvent::ReasoningDelta(text.to_owned()));
+                }
                 let initial_signature = start
                     .get("signature")
                     .and_then(Json::as_str)
@@ -660,14 +735,21 @@ impl Reader {
                 else {
                     return Err(failure());
                 };
-                if let Some(text) =
-                    apply_delta(block, delta, &mut self.chars)?.filter(|t| !t.is_empty())
-                {
-                    out.push(StreamEvent::TextDelta(text));
-                }
+                out.extend(apply_delta(block, delta, &mut self.chars)?);
             }
             Some("content_block_stop") => {
                 let block = self.blocks.remove(&index).ok_or_else(failure)?;
+                if block.start.get("type").and_then(Json::as_str) == Some("thinking") {
+                    let last = if block.thinking.is_empty() {
+                        block.start.get("thinking").and_then(Json::as_str)
+                    } else {
+                        Some(block.thinking.as_str())
+                    };
+                    // The next block starts on a line of its own.
+                    if last.is_some_and(|text| text.ends_with(|c| c != '\n')) {
+                        out.push(StreamEvent::ReasoningDelta("\n".to_owned()));
+                    }
+                }
                 out.extend(close_block(block, &mut self.ids)?);
             }
             Some("message_delta") => {
@@ -772,10 +854,7 @@ impl Connector for AnthropicConnector {
 
     fn stream(&self, request: ModelRequest) -> EventStream {
         let reader = Reader::after(&request.messages);
-        let builder = self
-            .request(reqwest::Method::POST, "/v1/messages", &request.model)
-            .body(self.body(&request).to_string());
-        let events = futures::stream::once(send(builder))
+        let events = futures::stream::once(self.clone().open(request))
             .map(|response| match response {
                 Ok(response) => sse::decode(
                     Box::pin(response.bytes_stream()),
@@ -822,7 +901,7 @@ impl Connector for AnthropicConnector {
     fn list_models(&self) -> Option<BoxFuture<'_, Result<Vec<ModelInfo>, ProviderError>>> {
         Some(Box::pin(async move {
             let response = send(
-                self.request(reqwest::Method::GET, "/v1/models?limit=1000", "")
+                self.request(reqwest::Method::GET, "/v1/models?limit=1000", "", None)
                     .timeout(MODELS_TIMEOUT),
             )
             .await?;
@@ -862,7 +941,12 @@ async fn read_models(response: reqwest::Response) -> Result<Vec<ModelInfo>, Prov
 
 #[cfg(test)]
 mod tests {
+    use tokio_util::sync::CancellationToken;
+
     use super::*;
+    use crate::agent::{TurnInput, run_turn};
+    use crate::settings::Limits;
+    use crate::types::WireEvent;
 
     fn sse(data: Json) -> SseEvent {
         SseEvent {
@@ -1147,9 +1231,12 @@ mod tests {
             .unwrap();
         assert_eq!(
             block,
-            vec![StreamEvent::ProviderBlock(
-                json!({ "type": "thinking", "thinking": "hm", "signature": "sig" })
-            )]
+            vec![
+                StreamEvent::ReasoningDelta("\n".into()),
+                StreamEvent::ProviderBlock(
+                    json!({ "type": "thinking", "thinking": "hm", "signature": "sig" })
+                )
+            ]
         );
         reader.event(&sse(json!({ "type": "message_delta", "delta": { "stop_reason": "refusal", "stop_details": { "category": "cyber", "explanation": "no" } } }))).unwrap();
         let end = reader
@@ -1206,6 +1293,7 @@ mod tests {
             ],
             max_tokens: 100,
             effort: Some(Effort::High),
+            reasoning: Reasoning::Off,
             server_tools: true,
         });
         assert_eq!(body["model"], "m");
@@ -1217,7 +1305,111 @@ mod tests {
         );
         assert_eq!(body["system"][0]["cache_control"]["ttl"], "1h");
         assert_eq!(body["output_config"]["effort"], "high");
+        assert_eq!(
+            body["thinking"],
+            json!({ "type": "adaptive", "display": "omitted" })
+        );
         assert!(!format!("{connector:?}").contains("\"k\""));
+    }
+
+    #[test]
+    fn asks_for_the_display_the_setting_names() {
+        let connector = AnthropicConnector::new("k", "2023-06-01").unwrap();
+        let adaptive = |display: &str| json!({ "type": "adaptive", "display": display });
+        for (effort, reasoning, thinking, beta) in [
+            (None, Reasoning::Off, Json::Null, None),
+            (
+                Some(Effort::High),
+                Reasoning::Off,
+                adaptive("omitted"),
+                None,
+            ),
+            (None, Reasoning::Summary, adaptive("summarized"), None),
+            (
+                Some(Effort::High),
+                Reasoning::Summary,
+                adaptive("summarized"),
+                None,
+            ),
+            (
+                None,
+                Reasoning::Titles,
+                adaptive("titles"),
+                Some(TITLES_BETA),
+            ),
+        ] {
+            let request = connector.call(&asking(effort, reasoning)).build().unwrap();
+            let body: Json =
+                serde_json::from_slice(request.body().unwrap().as_bytes().unwrap()).unwrap();
+            assert_eq!(body["thinking"], thinking);
+            assert_eq!(body.get("output_config").is_some(), effort.is_some());
+            let sent = request.headers().get("anthropic-beta");
+            assert_eq!(sent.map(|value| value.to_str().unwrap()), beta);
+        }
+        let request = connector
+            .betas(|_| vec!["beta-one".to_owned()])
+            .call(&asking(None, Reasoning::Titles))
+            .build()
+            .unwrap();
+        assert_eq!(
+            request.headers()["anthropic-beta"],
+            format!("beta-one,{TITLES_BETA}")
+        );
+    }
+
+    fn asking(effort: Option<Effort>, reasoning: Reasoning) -> ModelRequest {
+        ModelRequest {
+            model: "model-a".into(),
+            system: "S".into(),
+            messages: vec![Message::text(Role::User, "Hi")],
+            tools: vec![],
+            max_tokens: 100,
+            effort,
+            reasoning,
+            server_tools: false,
+        }
+    }
+
+    #[test]
+    fn thinking_streams_in_pieces_and_stays_whole_in_its_block() {
+        let mut reader = Reader::default();
+        let mut events = Vec::new();
+        for (index, pieces) in [
+            vec!["Reading the question\n", "", "Checking the map\n"],
+            vec!["It asks ", "for a city."],
+            vec![""],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut sent = vec![
+                json!({ "type": "content_block_start", "index": index, "content_block": { "type": "thinking", "thinking": "" } }),
+            ];
+            sent.extend(pieces.iter().map(|piece| {
+                json!({ "type": "content_block_delta", "index": index, "delta": { "type": "thinking_delta", "thinking": piece } })
+            }));
+            sent.push(json!({ "type": "content_block_stop", "index": index }));
+            for data in sent {
+                events.extend(reader.event(&sse(data)).unwrap());
+            }
+        }
+        let shown = |text: &str| StreamEvent::ReasoningDelta(text.to_owned());
+        let block = |text: &str| {
+            StreamEvent::ProviderBlock(json!({ "type": "thinking", "thinking": text }))
+        };
+        assert_eq!(
+            events,
+            vec![
+                shown("Reading the question\n"),
+                shown("Checking the map\n"),
+                block("Reading the question\nChecking the map\n"),
+                shown("It asks "),
+                shown("for a city."),
+                shown("\n"),
+                block("It asks for a city."),
+                block(""),
+            ]
+        );
     }
 
     #[test]
@@ -1250,9 +1442,12 @@ mod tests {
             .unwrap();
         assert_eq!(
             out,
-            vec![StreamEvent::ProviderBlock(
-                json!({ "type": "thinking", "thinking": "a", "signature": "part1-part2" })
-            )]
+            vec![
+                StreamEvent::ReasoningDelta("\n".into()),
+                StreamEvent::ProviderBlock(
+                    json!({ "type": "thinking", "thinking": "a", "signature": "part1-part2" })
+                )
+            ]
         );
 
         // Stream-wide budget counts initial thinking/signature and deltas across blocks.
@@ -1418,6 +1613,142 @@ mod tests {
                 status: Some(200)
             })
         );
+    }
+
+    /// Every request a local upstream received: its beta header and body.
+    type Asked = Arc<Mutex<Vec<(Option<String>, Json)>>>;
+
+    /// A connector to a local upstream that refuses titles for `model-a` and `shaky` and, with
+    /// any setting, everything for `broken`, all with `status`. For `shaky` the second request
+    /// loses its connection before any reply.
+    async fn refusing(status: u16) -> (AnthropicConnector, Asked) {
+        let asked = Asked::default();
+        let log = Arc::clone(&asked);
+        let router = axum::Router::new().fallback(move |request: axum::extract::Request| {
+            let log = Arc::clone(&log);
+            async move {
+                let beta = request.headers().get("anthropic-beta");
+                let beta = beta.map(|value| value.to_str().unwrap().to_owned());
+                let bytes = axum::body::to_bytes(request.into_body(), usize::MAX);
+                let body: Json = serde_json::from_slice(&bytes.await.unwrap()).unwrap();
+                let model = body["model"].as_str().unwrap().to_owned();
+                let refused = model == "broken" || model != "model-b" && beta.is_some();
+                let count = {
+                    let mut log = log.lock().unwrap();
+                    log.push((beta, body));
+                    log.len()
+                };
+                // A handler that panics takes its connection with it.
+                assert!(model != "shaky" || count != 2, "the connection is lost");
+                let (status, reply) = if refused {
+                    (status, "")
+                } else {
+                    (
+                        200,
+                        include_str!("../../test/fixtures/sse/anthropic-text.txt"),
+                    )
+                };
+                (axum::http::StatusCode::from_u16(status).unwrap(), reply)
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        let connector = AnthropicConnector::new("k", "2023-06-01")
+            .and_then(|connector| connector.base_url(&url))
+            .unwrap();
+        (connector, asked)
+    }
+
+    async fn status_of(
+        connector: &AnthropicConnector,
+        model: &str,
+        reasoning: Reasoning,
+    ) -> Option<u16> {
+        let request = ModelRequest {
+            model: model.to_owned(),
+            ..asking(None, reasoning)
+        };
+        let events: Vec<_> = connector.stream(request).collect().await;
+        events
+            .into_iter()
+            .find_map(Result::err)
+            .and_then(|error| error.status)
+    }
+
+    #[tokio::test]
+    async fn a_model_that_refuses_titles_is_asked_once_more_without_them_and_never_again() {
+        let (connector, asked) = refusing(400).await;
+        for model in ["model-a", "model-a", "model-b"] {
+            assert_eq!(status_of(&connector, model, Reasoning::Titles).await, None);
+        }
+        let asked = std::mem::take(&mut *asked.lock().unwrap());
+        let betas: Vec<bool> = asked.iter().map(|(beta, _)| beta.is_some()).collect();
+        assert_eq!(betas, [true, false, false, true]);
+        let plain = connector.body(&asking(None, Reasoning::Off));
+        assert_eq!([&asked[1].1, &asked[2].1], [&plain, &plain]);
+    }
+
+    #[tokio::test]
+    async fn nothing_but_a_refused_titles_request_is_repeated() {
+        for (status, model, reasoning, calls) in [
+            (400, "broken", Reasoning::Off, 1),
+            (400, "broken", Reasoning::Summary, 1),
+            (401, "model-a", Reasoning::Titles, 1),
+            (429, "model-a", Reasoning::Titles, 1),
+            (500, "model-a", Reasoning::Titles, 1),
+            // Refused for another reason: the repeat fails too, and the next turn asks again.
+            (400, "broken", Reasoning::Titles, 2),
+        ] {
+            let (connector, asked) = refusing(status).await;
+            for turn in 1..=2 {
+                let refused = status_of(&connector, model, reasoning).await;
+                assert_eq!(refused, Some(status));
+                assert_eq!(
+                    asked.lock().unwrap().len(),
+                    calls * turn,
+                    "{status} {reasoning:?}"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_turn_asks_for_refused_titles_once_even_if_the_repeat_loses_its_connection() {
+        let (connector, asked) = refusing(400).await;
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&events);
+        let emit: crate::chat::WireEmitter = Arc::new(move |event: WireEvent| {
+            log.lock().unwrap().push(event);
+            Box::pin(std::future::ready(()))
+        });
+        let turn = run_turn(TurnInput {
+            connector: &connector,
+            model: "shaky",
+            effort: None,
+            reasoning: Reasoning::Titles,
+            system: "S",
+            history: &[],
+            prompt: "Hi",
+            view_context: None,
+            locale: None,
+            context: None,
+            tools: &[],
+            limits: &Limits::default(),
+            server_tools: false,
+            owner: None,
+            cancel: &CancellationToken::new(),
+            emit: &emit,
+            on_tool_error: &|_, _| {},
+        })
+        .await;
+        let asked = std::mem::take(&mut *asked.lock().unwrap());
+        let betas: Vec<bool> = asked.iter().map(|(beta, _)| beta.is_some()).collect();
+        assert_eq!(betas, [true, false, false]);
+        assert_eq!((turn.error, turn.history.len()), (None, 2));
+        let events = events.lock().unwrap();
+        assert!(!events.is_empty());
+        assert!(events.iter().all(|e| matches!(e, WireEvent::Text { .. })));
     }
 
     #[tokio::test(start_paused = true)]

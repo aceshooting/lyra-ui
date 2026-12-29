@@ -47,6 +47,7 @@ describe('lr-live-chat lazy parts', () => {
     expect(requested('/lyra-gen/src/persistence.ts')).to.equal(false);
     expect(requested(DEFAULT_CATALOG)).to.equal(false);
     expect(requested('/overlays/dialog/confirm.js')).to.equal(false);
+    expect(requested('/live-chat-activity.ts')).to.equal(false);
   });
 
   it('registers suggestion chips on first render when examples are supplied', async () => {
@@ -129,6 +130,8 @@ describe('lr-live-chat lazy parts', () => {
     const element = await mount(fakeTransport({ turns: [[dashboard(catalog), doneEvent('Weather', 'Here.')]] }), { catalog });
     await sendAndWait(element, 'Weather');
     await registered('lr-chat-message', 'lr-copy-button');
+    expect(requested('/live-chat-activity.ts')).to.equal(true);
+    expect(defined('lr-thinking-panel')).to.equal(false);
     await waitUntil(() => element.liveView !== null, 'view shown', { timeout: 5000 });
     expect((element.liveView as unknown as { catalog: LyraGenCatalog }).catalog === catalog).to.equal(true);
     expect(requested(DEFAULT_CATALOG)).to.equal(false);

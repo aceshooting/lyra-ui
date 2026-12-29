@@ -197,6 +197,31 @@ impl Effort {
     }
 }
 
+/// What the reader sees of the model's reasoning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Reasoning {
+    /// Nothing.
+    #[default]
+    Off,
+    /// Short titles while the model thinks.
+    Titles,
+    /// The provider's summary.
+    Summary,
+}
+
+impl Reasoning {
+    /// Parses `off`, `titles` or `summary`.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "off" => Some(Self::Off),
+            "titles" => Some(Self::Titles),
+            "summary" => Some(Self::Summary),
+            _ => None,
+        }
+    }
+}
+
 macro_rules! error_codes {
     ($($variant:ident => $code:literal),* $(,)?) => {
         /// A protocol error code: the body of every non-2xx response and of every `error` event.
@@ -303,6 +328,13 @@ pub enum WireEvent {
     /// A fragment of the visible reply.
     Text {
         /// The fragment.
+        text: String,
+    },
+    /// A further piece of the model's reasoning, never empty. No record holds it and `done` has
+    /// no member for it, but the provider's own signed block in the history may contain it and
+    /// goes back unchanged.
+    Reasoning {
+        /// The piece.
         text: String,
     },
     /// The named tool started working.

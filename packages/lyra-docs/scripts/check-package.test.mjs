@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -33,7 +33,7 @@ async function repository(context) {
   mkdirSync(resolve(root, '.changeset'), { recursive: true });
   cpSync(resolve(repositoryRoot, 'package.json'), resolve(root, 'package.json'));
   cpSync(resolve(repositoryRoot, '.changeset/config.json'), resolve(root, '.changeset/config.json'));
-  for (const file of ['package.json', 'README.md', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md']) cpSync(resolve(packageRoot, file), resolve(docs, file));
+  for (const file of ['package.json', 'README.md', 'CHANGELOG.md', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'scripts/engine-source.lock.json']) cpSync(resolve(packageRoot, file), resolve(docs, file));
   cpSync(resolve(packageRoot, 'THIRD_PARTY_LICENSES'), resolve(docs, 'THIRD_PARTY_LICENSES'), { recursive: true });
   mkdirSync(resolve(docs, 'src/docx'), { recursive: true });
   for (const file of ['strings.ts', 'docx-editor.class.ts', 'editor-tags.ts', 'editor.ts']) cpSync(resolve(packageRoot, 'src/docx', file), resolve(docs, 'src/docx', file));
@@ -75,6 +75,19 @@ test('a control used by a sibling editor template also requires registration', a
     const result = check(repo);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /Editor entry must register exactly its rendered Lyra controls/u);
+  }
+});
+
+test('a notice that names another engine source commit than the lock file fails the check', async context => {
+  const { commit } = JSON.parse(readFileSync(resolve(packageRoot, 'scripts/engine-source.lock.json'), 'utf8')).upstream;
+  for (const [file, before, after] of [['THIRD_PARTY_NOTICES.md', `tree/${commit}`, `tree/${'0'.repeat(40)}`],
+    ['THIRD_PARTY_NOTICES.md', `\`${commit}\``, `\`${'0'.repeat(40)}\``], ['NOTICE', commit, '0'.repeat(40)]]) {
+    const repo = await repository(context), target = resolve(repo.root, 'packages/lyra-docs', file), source = readFileSync(target, 'utf8');
+    assert.ok(source.includes(before), `${file} names ${before}`);
+    writeFileSync(target, source.replace(before, after));
+    const result = check(repo);
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(`${file} names the locked engine source commit`), result.stderr);
   }
 });
 

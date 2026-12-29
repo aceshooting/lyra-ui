@@ -211,6 +211,8 @@ export async function loadDeferredParts(this: Mocha.Context): Promise<void> {
     import('@aceshooting/lyra-ui/components/lr-input.js'),
     import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
     import('../../src/live-chat-layout-parts.js'),
+    import('../../src/live-chat-activity.js'),
+    import('@aceshooting/lyra-ui/components/lr-thinking-panel.js'),
     import('@aceshooting/lyra-ui/components/lr-details.js'),
     import('@aceshooting/lyra-ui/components/lr-export-button.js'),
     import('@aceshooting/lyra-ui/components/lr-dialog.js'),

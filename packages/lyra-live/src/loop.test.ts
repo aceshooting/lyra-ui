@@ -580,6 +580,20 @@ test('an approval hook that throws denies the call', async () => {
   assert.equal(results(t.connector.requests[1]!.messages.at(-1))[0]!.output, 'tool call denied by user');
 });
 
+test('arguments that cannot be copied are refused without a question, and the running event leaves them out', async () => {
+  let ran = false;
+  let asked = false;
+  const guarded: LiveTool = { ...tool('wipe', async () => { ran = true; return 'x'; }), requiresApproval: true };
+  const input = { q: () => 'all' } as unknown as JsonValue;
+  const t = turn([toolRound([{ id: 'c', name: 'wipe', input }]), textRound('ok')], { tools: [guarded], approveTool: async () => { asked = true; return true; } });
+  await t.run();
+  assert.deepEqual([ran, asked], [false, false]);
+  const steps = t.events.flatMap(event => (event.type === 'tool' ? [event] : []));
+  assert.deepEqual(steps.map(step => step.state), ['running', 'error']);
+  assert.equal(steps[0]!.input, undefined);
+  assert.equal(types(t.events).includes('approval-request'), false);
+});
+
 test('a connector that ends normally after a stop does not finish the turn', async () => {
   const controller = new AbortController();
   const connector: AgentTurnOptions['connector'] = { provider: 'fake', async *stream() { yield { type: 'text-delta', text: 'late' }; controller.abort(); yield { type: 'stop', reason: 'end' }; } };

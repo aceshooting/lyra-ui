@@ -173,7 +173,7 @@ pub struct TurnReport {
     pub usage: Usage,
     /// Wall time.
     pub ms: u64,
-    /// Model calls made, retries included.
+    /// Model calls made, retries included; a request refused for titles and repeated counts once.
     pub rounds: u32,
     /// How it ended.
     pub outcome: Outcome,

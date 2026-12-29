@@ -3,7 +3,7 @@ import { createInputMemo } from '../../../internal/input-memo.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
@@ -19,8 +19,6 @@ import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigatio
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
-import { armClickSuppression, consumeSuppressedClick } from '../../../internal/pointer-capture.js';
-import { PointerDragSession } from '../../../internal/pointer-drag-session.js';
 import { ReadableForegroundResolver } from '../../../internal/readable-foreground.js';
 import { rowWindow } from '../../../internal/row-window.js';
 import { sanitizeCssDeclarationValue, sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -30,7 +28,7 @@ import { TIME_SCALE_UNITS, unitMs } from './time-scale.js';
 import { wheelZoomDelta, WHEEL_NOTCH_PX } from '../../../internal/wheel-zoom.js';
 import type { LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
 import {
-  minimumSpan,
+  inlineScrollOf,
   processGanttResizeEntries,
   readContentInlineSize,
   readUntransformedInlineSize,
@@ -40,16 +38,13 @@ import {
 } from './gantt-layout.js';
 import {
   buildGanttChangeProposal,
-  computeGanttDragPlacement,
   resolveGanttCellBarMove,
   resolveGanttGridKey,
-  resourceIdAtOffset,
-  stepGanttGrabbedPlacement,
-  type GanttGesture,
   type GanttProposal,
   type LyraGanttMoveDetail,
   type LyraGanttResizeDetail,
 } from './gantt-interaction.js';
+import { GanttEditing } from './gantt-editing.js';
 import { GanttSplitter } from './gantt-splitter.js';
 import {
   ancestorsOf,
@@ -101,8 +96,6 @@ import {
 import {
   clampWall,
   ganttTimeline,
-  progressPercent,
-  rebasePlacement,
   renderedSpan,
   todayDelay,
   todayTime,
@@ -428,10 +421,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private readonly announcements = new AnnouncementSinkController(this);
   private readonly foregrounds = new ReadableForegroundResolver(this);
   private readonly scrollFrame = new OwnedFrame(this);
-  private readonly autoscrollFrame = new OwnedFrame(this);
   private readonly measureFrame = new OwnedFrame(this);
   private readonly rangeTimer = new OwnedTimeout(this);
-  private readonly focusCheck = new OwnedTimeout(this);
   private readonly todayTimer = new OwnedTimeout(this);
   private readonly splitter = new GanttSplitter(this, {
     isRtl: () => this.effectiveDirection === 'rtl',
@@ -442,18 +433,29 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     body: () => this.body,
     emitResize: () => this.emit('lr-table-resize', { inlineSize: this.tableInlineSize }),
   });
-  private readonly drag = new PointerDragSession<GanttGesture>((gesture, event) => {
-    gesture.lastX = event.clientX;
-    gesture.lastY = event.clientY;
-    this.updateDrag();
+  private readonly editing = new GanttEditing(this, {
+    preview: () => this.preview,
+    setPreview: proposal => { this.preview = proposal; },
+    pending: () => this.pending,
+    request: proposal => this.requestChange(proposal),
+    nodes: () => this.model.nodes,
+    placementOf: node => this.placementOf(node),
+    isRowShown: id => this.taskRowIndexById.has(id),
+    resourceRows: () => this.resourceRowList,
+    hasResource: id => this.resourceNames.has(id),
+    followBar: (row, id) => this.followBar(row, id),
+    body: () => this.body,
+    unitPx: () => this.unitPx(),
+    rowPx: () => this.rowPx(),
+    tablePx: () => this.tablePx(),
+    rootFontSize: () => this.rootFontSize(),
+    firstDay: () => this.firstDay,
+    isRtl: () => this.effectiveDirection === 'rtl',
+    locale: () => this.effectiveLocale,
+    localize: (key, values) => this.localize(key, undefined, values),
+    taskLabel: (node, placement) => this.taskLabel(node, placement),
+    announce: message => this.announcements.announcePolite(message),
   });
-  private readonly dragClickKey = nextId('gantt-drag');
-  private disarmDragClick?: () => void;
-  /** The click that ends a drag selects nothing, here or in a listener above the chart. */
-  private readonly dragClick = {
-    capture: true,
-    handleEvent: (event: Event): void => { consumeSuppressedClick(event, this.dragClickKey); },
-  };
   private resizeObserver?: ResizeObserver;
   private readonly resizeTracker: GanttResizeTrackerState = { cachedRootFontSize: 0 };
   private wheelAccumulator = 0;
@@ -496,15 +498,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.remProbeElement = undefined;
     this.resizeTracker.observedInline = undefined;
     this.resizeTracker.observedBlock = undefined;
-    this.endGesture();
-    this.preview = undefined;
+    this.editing.disconnect();
     this.scrollFrame.cancel();
     this.measureFrame.cancel();
     this.rangeTimer.cancel();
-    this.focusCheck.cancel();
     this.todayTimer.cancel();
-    this.disarmDragClick?.();
-    this.disarmDragClick = undefined;
     this.splitter.cancel();
     this.wheelAccumulator = 0;
     this.zoomAnchor = undefined;
@@ -745,9 +743,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private rowPx(): number { return this.viewport.rowPx || 36; }
   private tablePx(): number { return this.isTableHidden ? 0 : this.viewport.tablePx; }
 
-  /** Inline scroll offset from the inline start, positive in both directions. */
-  private readInlineScroll(body: HTMLElement): number { return Math.abs(body.scrollLeft); }
-
   private scrollChartTo(px: number, smooth = false): void {
     const body = this.body;
     if (!body) return;
@@ -769,7 +764,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   private syncScroll(body: HTMLElement | null): void {
     this.chartScrollTop = body?.scrollTop ?? 0;
-    this.chartScrollLeft = body ? this.readInlineScroll(body) : 0;
+    this.chartScrollLeft = body ? inlineScrollOf(body) : 0;
   }
 
   private onScroll(): void {
@@ -839,16 +834,15 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       if (!model.nodes.size) this.syncScroll(null);
       const from = this.preview && displayPlacement(this.preview.node, this.pending);
       if (this.pending.size) this.pending = new Map();
-      this.rebindProposal(from);
+      this.editing.rebindProposal(from);
     }
     if (changed.has('view')) {
       this.cursor = { row: 0, col: 0 };
       this.cursorKey = undefined;
-      if (this.preview || this.drag.press) this.cancelPreview(false);
+      if (this.editing.active) this.editing.cancelPreview(false);
     }
-    // A press that has not crossed the drag threshold has a gesture and no preview yet.
-    if (changed.has('editable') && !this.editable && (this.preview || this.drag.press)) this.cancelPreview(false);
-    this.reconcileProposal();
+    if (changed.has('editable') && !this.editable && this.editing.active) this.editing.cancelPreview(false);
+    this.editing.reconcileProposal();
     this.splitter.reconcile();
     const clamped = this.clampedCursor();
     this.cursorKey &&= rowKey(this.displayRows()[clamped.row]);
@@ -1006,55 +1000,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     }
   }
 
-  private cancelPreview(announce: boolean): void {
-    this.preview = undefined;
-    this.endGesture();
-    if (announce) this.announcements.announcePolite(this.localize('ganttCancelled'));
-  }
-
-  /** New data during a drag or pick-up: follow the task, or abandon the gesture when it is gone. */
-  private rebindProposal(from?: Placement): void {
-    const { preview } = this;
-    const current = preview?.node ?? this.drag.press?.node;
-    if (!current) return;
-    const fresh = rebindSubject([...this.model.nodes.values()], current);
-    if (!fresh || fresh.start === undefined) { this.cancelPreview(true); return; }
-    const handle = this.drag.press?.handle;
-    // An edge or progress drag needs its handle, and progress is measured against the bar's length.
-    if (
-      handle && handle !== 'move' &&
-      (fresh.milestone || fresh.children.length || (handle === 'progress' && fresh.end! - fresh.start !== current.end! - current.start!))
-    ) {
-      this.cancelPreview(false);
-      return;
-    }
-    if (preview && from) {
-      const placement = rebasePlacement(preview.placement, from, displayPlacement(fresh, this.pending), minimumSpan(this.scale, fresh.allDay));
-      this.preview = { ...preview, node: fresh, placement };
-    }
-    if (this.drag.press) this.drag.press = { ...this.drag.press, node: fresh };
-  }
-
-  /** What the start values of a pointer drag depend on. New tasks alone leave it as it is. */
-  private gestureLayout(): string {
-    return [this.scale, this.rangeStart, this.rangeEnd, this.firstDay, this.effectiveDirection, this.unitPx(), this.tablePx()].join();
-  }
-
-  /** Ends a drag whose layout changed, and any proposal whose bar or target resource is no longer shown. */
-  private reconcileProposal(): void {
-    const { drag: { press: gesture }, preview } = this;
-    const node = gesture?.node ?? preview?.node;
-    if (!node) return;
-    const target = preview?.placement.resourceId;
-    if (
-      (gesture && gesture.layout !== this.gestureLayout()) ||
-      (target !== undefined && target !== displayPlacement(node, this.pending).resourceId && !this.resourceNames.has(target)) ||
-      !(this.view === 'resources'
-        ? this.resourceRowList.some(row => row.tasks.some(task => task.node.id === node.id))
-        : this.taskRowIndexById.has(node.id))
-    ) this.cancelPreview(Boolean(preview?.grabbed));
-  }
-
   // ---- keyboard ------------------------------------------------------------------------------
 
   private readonly columnsOf = createInputMemo(normalizeGanttColumns);
@@ -1085,6 +1030,17 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     return this.renderRoot.querySelector<HTMLElement>('[data-grid] [tabindex="0"]');
   }
 
+  private followBar(row: number, id: string): void {
+    const keepFocus = captureFocusContinuity(this);
+    this.moveCursor({ row, col: this.lastCol, bar: id });
+    this.scheduleAfterUpdate(() => {
+      const target = this.barElement(id);
+      if (!target) return;
+      this.ensureRowVisible(row, id);
+      if (shadowFocusTarget(this) !== target && keepFocus()) target.focus({ preventScroll: false });
+    }, 'gantt-focus');
+  }
+
   private barElement(id: string): HTMLElement | null {
     for (const element of this.renderRoot.querySelectorAll<HTMLElement>('[data-bar]')) {
       if (element.dataset['bar'] === id) return element;
@@ -1112,7 +1068,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (isHandledOrComposingKey(event)) return;
     const ctrlRowJump = event.ctrlKey && !event.altKey && !event.metaKey && (event.key === 'Home' || event.key === 'End');
     if (shouldIgnoreNavigationKey(event) && !ctrlRowJump) return;
-    if (this.preview?.grabbed) { this.onGrabbedKeyDown(event); return; }
+    if (this.preview?.grabbed) { this.editing.onGrabbedKeyDown(event); return; }
     const rows = this.displayRows();
     if (!rows.length) return;
     const cursor = this.clampedCursor();
@@ -1158,7 +1114,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       case 'zoom': this.zoom(action.direction, this.keyboardAnchor()); break;
       case 'today': this.scrollToDate(Date.now(), { align: 'center' }); break;
       case 'select': this.select(action.node); break;
-      case 'pickup': this.pickUp(action.node); break;
+      case 'pickup': this.editing.pickUp(action.node); break;
       case 'noop-prevent': break;
     }
   }
@@ -1181,7 +1137,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     }
     if (event.key === ' ') {
       event.preventDefault();
-      if (this.editable && !isRepeatedActivationKey(event)) this.pickUp(current.node);
+      if (this.editable && !isRepeatedActivationKey(event)) this.editing.pickUp(current.node);
       return;
     }
     const target = resolveGanttCellBarMove(bars, index, event.key, this.effectiveDirection === 'rtl', node => this.placementOf(node));
@@ -1194,79 +1150,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const row = this.displayRows()[this.cursor.row];
     const node = row && 'node' in row ? row.node : undefined;
     return node?.start !== undefined ? this.placementOf(node).start : undefined;
-  }
-
-  private pickUp(node: GanttNode): void {
-    if (node.start === undefined) return;
-    this.preview = { kind: 'move', node, placement: this.placementOf(node), grabbed: true };
-    this.announcements.announcePolite(this.localize('ganttPickedUp', undefined, { title: node.title }));
-  }
-
-  private onGrabbedKeyDown(event: KeyboardEvent): void {
-    const preview = this.preview!;
-    const node = preview.node;
-    const { placement } = preview;
-    const base = displayPlacement(node, this.pending);
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      if (event.key === 'Escape') event.preventDefault();
-      this.cancelPreview(true);
-      return;
-    }
-    if (event.key === ' ' || event.key === 'Enter') {
-      event.preventDefault();
-      if (isRepeatedActivationKey(event)) return;
-      const movedOrReassigned = placement.start !== base.start || placement.resourceId !== base.resourceId;
-      const resizedEnd = !movedOrReassigned && placement.end !== base.end;
-      const spatialKind: 'move' | 'resize' | undefined = movedOrReassigned ? 'move' : resizedEnd ? 'resize' : undefined;
-      const progressChanged = placement.progress !== base.progress;
-      if (!spatialKind && !progressChanged) { this.cancelPreview(false); return; }
-      if (spatialKind) this.requestChange({ ...preview, kind: spatialKind, edge: 'end' });
-      // A listener of the first request may have removed the chart.
-      if (progressChanged && this.isConnected) this.requestChange({ ...preview, kind: 'progress' });
-      return;
-    }
-    const stepResult = stepGanttGrabbedPlacement({
-      key: event.key,
-      shiftKey: event.shiftKey,
-      isRtl: this.effectiveDirection === 'rtl',
-      scale: this.scale,
-      firstDay: this.firstDay,
-      view: this.view,
-      node,
-      placement,
-      resourceRows: this.resourceRowList,
-    });
-    if (!stepResult.handled) return;
-    event.preventDefault();
-    const { placement: next, reassignedRow } = stepResult;
-    if (next === placement) return;
-    this.preview = { ...preview, placement: next };
-    if (reassignedRow !== undefined) {
-      const targetRowIndex = reassignedRow;
-      const keepFocus = captureFocusContinuity(this);
-      this.moveCursor({ row: targetRowIndex, col: this.lastCol, bar: node.id });
-      this.scheduleAfterUpdate(() => {
-        const target = this.barElement(node.id);
-        if (!target) return;
-        this.ensureRowVisible(targetRowIndex, node.id);
-        if (shadowFocusTarget(this) !== target && keepFocus()) target.focus({ preventScroll: false });
-      }, 'gantt-focus');
-    }
-    const message = stepResult.announce === 'task'
-      ? this.taskLabel(node, next)
-      : stepResult.announce === 'progress'
-        ? this.localize('ganttProgress', undefined, { percent: progressPercent(this.effectiveLocale, next.progress) })
-        : stepResult.resourceName!;
-    this.announcements.announcePolite(message);
-  }
-
-  private onGridFocusOut(): void {
-    if (!this.preview?.grabbed) return;
-    this.focusCheck.schedule(0, () => {
-      if (!this.preview?.grabbed) return;
-      const active = shadowFocusTarget(this);
-      if (!isHtmlElement(active) || active.dataset['bar'] !== this.preview.node.id) this.cancelPreview(true);
-    });
   }
 
   /** Focus landing on a cell or bar moves the grid's tab stop there. */
@@ -1315,7 +1198,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const body = this.body;
     const chart = Math.max(0, this.viewport.inline - this.tablePx());
     const { origin } = this.range;
-    const scroll = body ? this.readInlineScroll(body) : 0;
+    const scroll = body ? inlineScrollOf(body) : 0;
     const offsetPx = anchorPx ?? (anchor === undefined ? chart / 2 : unitOffset(anchor, origin, this.scale) * this.unitPx() - scroll);
     const wall = anchor ?? origin + ((scroll + offsetPx) / this.unitPx()) * unitMs(this.scale);
     this.zoomAnchor = { wall, offsetPx: Math.min(Math.max(offsetPx, 0), chart || offsetPx) };
@@ -1338,136 +1221,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const { x: scaleX } = visualScaleOf(body);
     const rtl = this.effectiveDirection === 'rtl';
     const px = (rtl ? rect.right - event.clientX : event.clientX - rect.left) / scaleX - this.tablePx();
-    const wall = this.range.origin + ((this.readInlineScroll(body) + px) / this.unitPx()) * unitMs(this.scale);
+    const wall = this.range.origin + ((inlineScrollOf(body) + px) / this.unitPx()) * unitMs(this.scale);
     this.zoom(direction, wall, px);
-  }
-
-  // ---- pointer -------------------------------------------------------------------------------
-
-  private onPointerDown(event: PointerEvent): void {
-    if (event.button !== 0 || this.drag.press || this.preview?.grabbed) return;
-    const path = event.composedPath();
-    let element: HTMLElement | undefined;
-    let handle: GanttGesture['handle'] = 'move';
-    for (const node of path) {
-      if (node === event.currentTarget) break;
-      if (!isHtmlElement(node)) continue;
-      if (node.dataset['handle'] && handle === 'move') handle = node.dataset['handle'] as GanttGesture['handle'];
-      if (node.dataset['bar'] !== undefined) { element = node; break; }
-    }
-    if (!element || !this.editable || event.pointerType === 'touch') return;
-    const task = this.model.nodes.get(element.dataset['bar']!);
-    if (!task || task.start === undefined) return;
-    const grid = event.currentTarget as HTMLElement;
-    if ((task.children.length || task.milestone) && handle !== 'move') handle = 'move';
-    const body = this.body!;
-    const { x: scaleX } = visualScaleOf(body);
-    this.drag.press = {
-      pointerId: event.pointerId, node: task, handle, element: grid,
-      x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY,
-      scrollLeft: this.readInlineScroll(body), unitPx: this.unitPx(), layout: this.gestureLayout(),
-      barPx: readUntransformedInlineSize(element) || element.getBoundingClientRect().width / scaleX, moved: false,
-    };
-  }
-
-  private onPointerLeave(event: PointerEvent): void {
-    this.drag.leave(event);
-  }
-
-  private onPointerMove(event: PointerEvent): void {
-    if (this.drag.move(event)) this.autoscroll();
-  }
-
-  /** Recomputes the preview from the gesture's last pointer position and the current scroll. */
-  private updateDrag(): void {
-    const gesture = this.drag.press!;
-    const body = this.body!;
-    const node = gesture.node;
-    const rtl = this.effectiveDirection === 'rtl';
-    const { x: scaleX } = visualScaleOf(body);
-    const dx = ((gesture.lastX - gesture.x) / scaleX) * (rtl ? -1 : 1) + this.readInlineScroll(body) - gesture.scrollLeft;
-    const { kind, edge, placement } = computeGanttDragPlacement({
-      handle: gesture.handle,
-      dx,
-      unitPx: gesture.unitPx,
-      barPx: gesture.barPx,
-      scale: this.scale,
-      firstDay: this.firstDay,
-      view: this.view,
-      node,
-      base: displayPlacement(node, this.pending),
-      targetResourceId: this.view === 'resources' && gesture.handle === 'move' ? this.resourceAt(gesture.lastY) : undefined,
-    });
-    const current = this.preview?.placement;
-    if (!current || current.start !== placement.start || current.end !== placement.end || current.progress !== placement.progress || current.resourceId !== placement.resourceId) {
-      this.preview = { kind, edge, node, placement };
-    }
-  }
-
-  /** The resource id of the row under a client y; unassigned rows keep the current assignment. */
-  private resourceAt(clientY: number): string | undefined {
-    const rowsElement = this.renderRoot.querySelector<HTMLElement>('[part="rows"]')!;
-    const { y: scaleY } = visualScaleOf(rowsElement);
-    return resourceIdAtOffset(this.resourceRowList, (clientY - rowsElement.getBoundingClientRect().top) / scaleY, this.rowPx());
-  }
-
-  /** Scrolls while a drag is within 2rem of the body's edge, proportionally to the depth. */
-  private autoscroll(): void {
-    const gesture = this.drag.press!;
-    const body = this.body!;
-    const rect = body.getBoundingClientRect();
-    const { x: scaleX, y: scaleY } = visualScaleOf(body);
-    const edge = 2 * this.rootFontSize();
-    const localX = (gesture.lastX - rect.left) / scaleX;
-    const localY = (gesture.lastY - rect.top) / scaleY;
-    const start = this.effectiveDirection === 'rtl' ? 0 : this.tablePx();
-    const end = body.clientWidth - (this.effectiveDirection === 'rtl' ? this.tablePx() : 0);
-    const dx = localX < start + edge ? -(start + edge - localX) : localX > end - edge ? localX - (end - edge) : 0;
-    const dy = localY < edge ? -(edge - localY) : localY > body.clientHeight - edge ? localY - (body.clientHeight - edge) : 0;
-    if (!dx && !dy) return;
-    this.autoscrollFrame.schedule(() => {
-      if (this.drag.press !== gesture) return;
-      const beforeLeft = body.scrollLeft;
-      const beforeTop = body.scrollTop;
-      body.scrollBy({ left: Math.round(Math.min(Math.max(dx, -edge), edge) / 2), top: Math.round(Math.min(Math.max(dy, -edge), edge) / 2) });
-      if (body.scrollLeft === beforeLeft && body.scrollTop === beforeTop) return;
-      this.updateDrag();
-      this.autoscroll();
-    });
-  }
-
-  private onPointerUp(event: PointerEvent): void {
-    const gesture = this.drag.release(event);
-    if (!gesture) return;
-    this.autoscrollFrame.cancel();
-    const preview = this.preview;
-    if (!gesture.moved || !preview) { this.preview = undefined; return; }
-    const view = this.ownerDocument.defaultView;
-    if (view) this.disarmDragClick = armClickSuppression(view, this.dragClickKey);
-    const node = gesture.node;
-    const base = displayPlacement(node, this.pending);
-    const { placement } = preview;
-    if (placement.start === base.start && placement.end === base.end && placement.progress === base.progress && placement.resourceId === base.resourceId) {
-      this.preview = undefined;
-      return;
-    }
-    this.requestChange(preview);
-  }
-
-  private onPointerCancel(event: PointerEvent): void {
-    if (this.drag.owns(event)) this.cancelPreview(false);
-  }
-
-  private endGesture(): void {
-    this.drag.end();
-    this.autoscrollFrame.cancel();
-  }
-
-  private onHostKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.drag.press && !shouldIgnoreNavigationKey(event)) {
-      event.preventDefault();
-      this.cancelPreview(true);
-    }
   }
 
   private onBarClick(node: GanttNode): void {
@@ -1537,7 +1292,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       cursor,
       top,
       span,
-      activeBarId: this.drag.press?.node.id ?? this.preview?.node.id,
+      activeBarId: this.editing.nodeId,
       tableHidden: this.isTableHidden,
       lastCol: this.lastCol,
       placementOf: node => this.placementOf(node),
@@ -1561,7 +1316,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const window = tasksView
       ? rowWindow({ scrollTop: this.chartScrollTop / rowPx, viewport: Math.max(0, viewportRows - 2), rowSize: 1, count: rows.length, overscan: OVERSCAN, pinned: cursor.row })
       : { start: 0, endExclusive: rows.length };
-    const draggedId = this.drag.press?.node.id ?? this.preview?.node.id;
+    const draggedId = this.editing.nodeId;
     const { mounted, tops, totalRows } = computeGanttRowMetrics(
       tasksView,
       rows,
@@ -1573,7 +1328,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const safeTableLength = sanitizeCssLength(this.tableInlineSize, 'height');
     const tableWidth = safeTableLength ? sanitizeCssDeclarationValue('inline-size', safeTableLength) : undefined;
     const bounds = this.viewport.inline ? this.splitter.bounds() : { min: 0, max: 0 };
-    return html`<div part="base" @click=${this.dragClick} @keydown=${this.onHostKeyDown} @focusin=${this.onBaseFocusIn} @focusout=${this.onBaseFocusOut}>
+    return html`<div part="base" @click=${this.editing.dragClick} @keydown=${this.editing.onHostKeyDown} @focusin=${this.onBaseFocusIn} @focusout=${this.onBaseFocusOut}>
       <span class="probe" data-probe="rem" aria-hidden="true"></span>
       ${this.limitNotices().map(notice => notice && html`<p part="limit">${notice}</p>`)}
       ${this.renderHeader()}
@@ -1611,12 +1366,12 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         onWheel: event => this.onWheel(event),
         onGridKeyDown: event => this.onGridKeyDown(event),
         onGridFocusIn: event => this.onGridFocusIn(event),
-        onGridFocusOut: () => this.onGridFocusOut(),
-        onPointerDown: event => this.onPointerDown(event),
-        onPointerMove: event => this.onPointerMove(event),
-        onPointerUp: event => this.onPointerUp(event),
-        onPointerLeave: event => this.onPointerLeave(event),
-        onPointerCancel: event => this.onPointerCancel(event),
+        onGridFocusOut: this.editing.onGridFocusOut,
+        onPointerDown: this.editing.onPointerDown,
+        onPointerMove: this.editing.onPointerMove,
+        onPointerUp: this.editing.onPointerUp,
+        onPointerLeave: this.editing.onPointerLeave,
+        onPointerCancel: this.editing.onPointerCancel,
         onSplitterDown: this.splitter.onPointerDown,
         onSplitterKeyDown: this.splitter.onKeyDown,
       })}

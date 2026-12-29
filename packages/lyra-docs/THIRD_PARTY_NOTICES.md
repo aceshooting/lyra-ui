@@ -7,25 +7,25 @@ corresponding full license texts and upstream notices are included in
 
 ## DOCX engine and stylesheet
 
-`@docx-editor.dev/core@2.45.1` is copyright 2026 EigenPal Inc. and is
+`@docx-editor.dev/core@2.46.0` is copyright 2026 EigenPal Inc. and is
 licensed under Apache-2.0. The upstream package source is published at
-[the pinned upstream commit](https://github.com/eigenpal/docx-editor/tree/3a030e91585a4de9cba891157142639e8ec3667d/packages/core),
+[the pinned upstream commit](https://github.com/eigenpal/docx-editor/tree/146bcaa7ff6f55cb073a472246e6eea8a5bdfce1/packages/core),
 and the exact public package is
-[`@docx-editor.dev/core@2.45.1`](https://www.npmjs.com/package/@docx-editor.dev/core/v/2.45.1).
+[`@docx-editor.dev/core@2.46.0`](https://www.npmjs.com/package/@docx-editor.dev/core/v/2.46.0).
 Lyra Docs builds a modified internal engine from the pinned Apache-2.0 source and
 redistributes the package's `dist/editor.css` stylesheet unchanged.
 
-Source commit: `3a030e91585a4de9cba891157142639e8ec3667d`
+Source commit: `146bcaa7ff6f55cb073a472246e6eea8a5bdfce1`
 
 The engine and its feature modules are
 included in the npm package. [NOTICE](NOTICE) describes the modifications and
 reproduction inputs; `scripts/engine-source.lock.json` binds the source, patches,
 maintainer dependencies and generated assets. No upstream Pro package is included.
 The Apache-2.0 license text is included in
-[`THIRD_PARTY_LICENSES/docx-editor-core-2.45.1-Apache-2.0.txt`](THIRD_PARTY_LICENSES/docx-editor-core-2.45.1-Apache-2.0.txt).
+[`THIRD_PARTY_LICENSES/docx-editor-core-2.46.0-Apache-2.0.txt`](THIRD_PARTY_LICENSES/docx-editor-core-2.46.0-Apache-2.0.txt).
 
 The upstream package's
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_LICENSES/docx-editor-core-2.45.1-THIRD_PARTY_NOTICES.md)
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_LICENSES/docx-editor-core-2.46.0-THIRD_PARTY_NOTICES.md)
 is included verbatim. It attributes bundled `harfbuzzjs@1.6.4` to its project
 authors under MIT and identifies the separately distributed HarfBuzz asset.
 The upstream HarfBuzz license is included at
@@ -62,17 +62,14 @@ own license and copyright notices in its separately distributed files.
 The generated engine also includes these packages. Their full license texts are
 included with this distribution; fflate is listed above.
 
-- `@docx-editor.dev/i18n@2.45.1` — Apache-2.0. [License](THIRD_PARTY_LICENSES/docx-editor.dev-i18n-2.45.1-Apache-2.0.txt) and [upstream notices](THIRD_PARTY_LICENSES/docx-editor.dev-i18n-2.45.1-THIRD_PARTY_NOTICES.md).
+- `@docx-editor.dev/i18n@2.46.0` — Apache-2.0. [License](THIRD_PARTY_LICENSES/docx-editor.dev-i18n-2.46.0-Apache-2.0.txt) and [upstream notices](THIRD_PARTY_LICENSES/docx-editor.dev-i18n-2.46.0-THIRD_PARTY_NOTICES.md).
 - `@nodable/entities@3.1.0` — MIT; [license](THIRD_PARTY_LICENSES/nodable-entities-3.1.0-MIT.txt).
 - `anynum@1.0.1` — MIT; [license](THIRD_PARTY_LICENSES/anynum-1.0.1-MIT.txt).
 - `bidi-js@1.1.0` — MIT; [license](THIRD_PARTY_LICENSES/bidi-js-1.1.0-MIT.txt).
-- `fast-xml-parser@5.12.1` — MIT; [license](THIRD_PARTY_LICENSES/fast-xml-parser-5.12.1-MIT.txt).
+- `fast-xml-parser@5.12.2` — MIT; [license](THIRD_PARTY_LICENSES/fast-xml-parser-5.12.2-MIT.txt).
 - `harfbuzzjs@1.6.4` — MIT; [license](THIRD_PARTY_LICENSES/harfbuzzjs-1.6.4-MIT.txt).
-- `is-unsafe@2.0.3` — MIT; [license](THIRD_PARTY_LICENSES/is-unsafe-2.0.3-MIT.txt).
-- `orderedmap@2.1.1` — MIT; [license](THIRD_PARTY_LICENSES/orderedmap-2.1.1-MIT.txt).
-- `pako@1.0.11` — (MIT AND Zlib); [license](THIRD_PARTY_LICENSES/pako-1.0.11--MIT-AND-Zlib-.txt).
+- `is-unsafe@2.0.4` — MIT; [license](THIRD_PARTY_LICENSES/is-unsafe-2.0.4-MIT.txt).
 - `path-expression-matcher@1.6.2` — MIT; [license](THIRD_PARTY_LICENSES/path-expression-matcher-1.6.2-MIT.txt).
-- `prosemirror-model@1.25.13` — MIT; [license](THIRD_PARTY_LICENSES/prosemirror-model-1.25.13-MIT.txt).
 - `strnum@2.5.1` — MIT; [license](THIRD_PARTY_LICENSES/strnum-2.5.1-MIT.txt).
 - `xml-naming@0.3.1` — MIT; [license](THIRD_PARTY_LICENSES/xml-naming-0.3.1-MIT.txt).
 

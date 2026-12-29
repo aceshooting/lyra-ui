@@ -182,6 +182,7 @@ export const CURATED_UTILITY_MODULES = Object.freeze([
   'src/utilities/download.ts',
   'src/utilities/element-from-point.ts',
   'src/utilities/event-target.ts',
+  'src/utilities/follow-tail.ts',
   'src/utilities/form-associated.ts',
   'src/utilities/form-summary.ts',
   'src/utilities/form.ts',

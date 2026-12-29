@@ -1,5 +1,5 @@
 /**
- * Keeps the reader's place in `<lr-live-chat>` when a render removes the control that has focus: an
+ * Keeps the reader's place in `<lr-live-chat>` when a render removes or hides the control that has focus: an
  * example chip and the buttons of the error message hand over to the composer, the key field and
  * Forget key to each other, and a deleted history entry to the last one left or to the filter.
  */
@@ -40,8 +40,8 @@ export class LiveFocusKeeper implements ReactiveController {
     if (target?.matches?.('[data-control="key"]')) event.preventDefault();
   };
 
-  /** `choices` tells whether the chips are scripted choices, which have their own focus rules. */
-  constructor(private readonly host: ReactiveControllerHost & HTMLElement, private readonly choices: () => boolean) {}
+  /** `choices` tells whether the chips are scripted choices, which have their own focus rules; `touch` whether a text field with focus would cover the chat with a keyboard. */
+  constructor(private readonly host: ReactiveControllerHost & HTMLElement, private readonly choices: () => boolean, private readonly touch: () => boolean = () => false) {}
 
   hostConnected(): void {
     const root = this.host.shadowRoot;
@@ -76,7 +76,7 @@ export class LiveFocusKeeper implements ReactiveController {
     const held = this.held;
     this.held = undefined;
     if (this.last?.isConnected === false) this.last = undefined;
-    if (held && !held.control.isConnected && this.host.isConnected) void this.move(held);
+    if (held && this.host.isConnected && (!held.control.isConnected || held.control.closest('[inert]'))) void this.move(held);
   }
 
   private successorOf(control: Element): HeldFocus['successor'] | undefined {
@@ -90,6 +90,19 @@ export class LiveFocusKeeper implements ReactiveController {
       const index = deletes().findIndex(button => conversation.contains(button));
       return () => deletes()[Math.max(0, Math.min(index, deletes().length - 1))] ?? find('[data-control="history-filter"]');
     }
+    const reasoning = control.matches('[part~="reasoning"]');
+    if (reasoning || control.matches('[part~="activity-steps"]')) {
+      // What the same turn keeps of it, never an earlier turn's.
+      const turn = `[data-turn="${control.closest('[data-turn]')?.getAttribute('data-turn')}"]`;
+      return () => (reasoning ? find(`${turn} [part~="reasoning"]`) : null) ?? find(`${turn} [part~="steps"]`) ?? find('[part~="composer"]');
+    }
+    if (control.matches('[part~="panes"]')) return () => find('[part~="composer"]');
+    // What the bar has no room for goes into its menu; without a menu, New conversation is in the bar.
+    const bar = (): HTMLElement | null | undefined => find('.header [data-action="more"]') ?? find('.header [data-action="reset"]');
+    if (control.closest('.header')) return bar;
+    // The dashboard went away, or the conversation covers it.
+    if (control.closest('.canvas-pane')) return () => find('[part~="panes"]') ?? bar();
+    if (control.closest('.dashboard-card')) return () => find('.dashboard-card [data-action]') ?? find('[part~="composer"]');
     if (control.closest('[part~="approval"]')) return () => find('[data-action="approve-tool"]') ?? find('[part~="composer"]');
     if (control.closest('[part~="error"]') || (control.matches('.chips') && !this.choices())) return () => find('[part~="composer"]');
     return undefined;
@@ -97,7 +110,7 @@ export class LiveFocusKeeper implements ReactiveController {
 
   private async move(held: HeldFocus): Promise<void> {
     const target = held.successor() as (HTMLElement & { updateComplete?: Promise<unknown> }) | null | undefined;
-    if (!target || (!held.visible && target.matches(TEXT_FIELDS))) return;
+    if (!target || ((!held.visible || this.touch()) && target.matches(TEXT_FIELDS))) return;
     await this.host.ownerDocument.defaultView?.customElements.whenDefined(target.localName);
     await target.updateComplete;
     // Only a finished focus change shows whether the control it led to is gone as well.
@@ -109,7 +122,8 @@ export class LiveFocusKeeper implements ReactiveController {
   /** Whether nothing the reader chose has focus: only the page, or the dialog around the removed control. */
   private focusLost(): boolean {
     const active = this.host.shadowRoot?.activeElement;
-    if (active) return active.matches(DIALOGS);
+    // A pane that turns inert keeps the focus until the page is painted.
+    if (active) return active.matches(DIALOGS) || active.closest('[inert]') !== null;
     const doc = this.host.ownerDocument;
     return doc.activeElement === null || doc.activeElement === doc.body;
   }

@@ -6,6 +6,7 @@ export type {
   LiveErrorCode,
   LiveMessage,
   LivePart,
+  LiveReasoning,
   LiveRole,
   LiveToolApprovalHandler,
   LiveToolApprovalRequest,

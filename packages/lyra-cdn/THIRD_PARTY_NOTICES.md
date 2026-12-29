@@ -3980,7 +3980,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## prosemirror-commands 1.7.2
+## prosemirror-commands 1.7.3
 
 License: MIT
 
@@ -4084,7 +4084,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## prosemirror-model 1.25.13
+## prosemirror-model 1.26.0
 
 License: MIT
 
@@ -4162,7 +4162,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## prosemirror-transform 1.13.0
+## prosemirror-transform 1.14.0
 
 License: MIT
 
@@ -4188,7 +4188,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## prosemirror-view 1.44.4
+## prosemirror-view 1.46.0
 
 License: MIT
 

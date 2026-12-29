@@ -17,7 +17,7 @@ use axum::http::Request;
 use futures::StreamExt;
 use lyra_live_server::{
     BoxFuture, ConversationStore, Effort, Host, Json, Limits, LiveServer, MemoryStore, ModelInfo,
-    ProviderConfig, RequestInfo, ScriptedConnector, Tool, ToolContext, ToolError,
+    ProviderConfig, Reasoning, RequestInfo, ScriptedConnector, Tool, ToolContext, ToolError,
     validate_history_record,
 };
 use serde_json::{Map, json};
@@ -205,6 +205,9 @@ fn server_for(fixture: &Json) -> LiveServer {
                 .map(|o| o.as_str().unwrap().to_owned())
                 .collect(),
         );
+    }
+    if let Some(reasoning) = server.get("reasoning").and_then(Json::as_str) {
+        builder = builder.reasoning(Reasoning::parse(reasoning).unwrap());
     }
     if let Some(limits) = server.get("limits").and_then(Json::as_object) {
         let mut set = Limits::default();

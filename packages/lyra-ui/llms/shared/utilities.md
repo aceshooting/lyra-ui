@@ -319,6 +319,12 @@ inlineSize: number; blockSize: number }> }`.
   the client-side routing recipe in the forms and accessibility guide.
   Its exact signatures are `isPlainPrimaryClick(event: LyraPlainClickInput): boolean` and
   `LyraPlainClickInput = Pick<MouseEvent, 'button' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'>`.
+- **`follow-tail` → `FollowTailController`** — a Lit reactive controller for a scroller that shows
+  its newest entry until the reader scrolls up, as `lr-activity-feed` and `lr-thinking-panel` do.
+  Construct it with the host and `{ scroller(): HTMLElement | null; shouldFollow?(): boolean; nearPx?: number }`.
+  In your scroll listener read `atTail` (within `nearPx`, 48 by default, of the end) to decide whether
+  to keep following; after new entries call `scrollToTail()`, or `scheduleScrollToTail()` for at most one jump per frame.
+  `pending` tells whether such a jump waits and `cancel()` drops it.
 - **`element-from-point` → `deepElementFromPoint(x, y, options?)`, `composedParentElement(element)`**
   — the deepest element painted at a viewport point, found through open shadow roots and slots
   (`document.elementFromPoint()` stops at the outermost shadow host), with `exclude` making

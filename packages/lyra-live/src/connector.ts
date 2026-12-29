@@ -5,7 +5,7 @@
  * alone, so every provider (Anthropic, OpenAI-compatible, native ones) is interchangeable.
  */
 import type { JsonObjectSchema, JsonSchema } from './tools.js';
-import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveUsage } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveReasoning, LiveUsage } from './types.js';
 
 /** A tool as the model sees it: no `run`, only what is sent to the provider. */
 export interface LiveToolSpec {
@@ -34,6 +34,8 @@ export interface LiveModelRequest {
   tools: LiveToolSpec[];
   maxTokens: number;
   effort?: LiveEffort;
+  /** Reasoning to stream as `reasoning-delta`. A connector whose provider has nothing like it ignores this. */
+  reasoning?: Exclude<LiveReasoning, 'off'>;
   /** `false` leaves the connector's provider-run server tools (web search, fetch) out of this call. */
   serverTools?: boolean;
 }
@@ -42,6 +44,7 @@ export interface LiveModelRequest {
  * What a connector yields while a model call streams, in arrival order.
  *
  * - `text-delta`: visible reply text.
+ * - `reasoning-delta`: reasoning text for the reader, in pieces. The loop drops it unless the turn asked for it.
  * - `tool-call`: one complete call; `input` is the raw string when the model's JSON did not parse.
  * - `provider-block`: an opaque provider block (reasoning, server-tool call or result) to store as a
  *   `provider` part and replay unchanged to the same provider.
@@ -52,6 +55,7 @@ export interface LiveModelRequest {
  */
 export type LiveStreamEvent =
   | { type: 'text-delta'; text: string }
+  | { type: 'reasoning-delta'; text: string }
   | { type: 'tool-call'; id: string; name: string; input: JsonValue | string /* raw if unparseable */ }
   | { type: 'provider-block'; block: JsonValue }
   | { type: 'usage'; usage: Partial<LiveUsage> }

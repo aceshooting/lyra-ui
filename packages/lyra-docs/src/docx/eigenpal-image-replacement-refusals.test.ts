@@ -137,17 +137,19 @@ test('replacement maps engine refusals onto resource, document and engine failur
 test('replacement refuses an updated package that lost its main part, its qualification or the picture it should have kept', async () => {
   const unsupported = { ok: false, code: 'unsupported' } as const;
   // The engine's own result is replaced only once the replacement has settled, so the engine works on the real package.
-  const updatedBy = (change: (updated: OoxmlPackage, target: Fixture['target']) => OoxmlPackage, target: Fixture['target']) =>
-    class extends store.TreePackageStore {
-      #settled = false;
+  const updatedBy = (change: (updated: OoxmlPackage, target: Fixture['target']) => OoxmlPackage, target: Fixture['target']) => {
+    // Not a field: the engine's constructor already reads the current package.
+    let settled = false;
+    return class extends store.TreePackageStore {
       override async replaceImage(...args: Parameters<typeof store.TreePackageStore.prototype.replaceImage>) {
-        const result = await super.replaceImage(...args); this.#settled = true; return result;
+        const result = await super.replaceImage(...args); settled = true; return result;
       }
       override currentPackage(): OoxmlPackage {
         const current = super.currentPackage();
-        return this.#settled ? change(structuredClone(current), target) : current;
+        return settled ? change(structuredClone(current), target) : current;
       }
     };
+  };
   const elementsUnder = (root: OoxmlNode) => {
     const found: OoxmlElement[] = [], stack: OoxmlNode[] = [root];
     while (stack.length) { const next = stack.pop()!; if (next.kind !== 'textValue') { found.push(next); stack.push(...next.children); } }

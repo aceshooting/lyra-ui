@@ -601,6 +601,7 @@ async fn run(
         connector: provider.config.connector.as_ref(),
         model: &chat.body.model,
         effort: chat.body.effort,
+        reasoning: settings.reasoning,
         system: &settings.system,
         history: &chat.history,
         prompt: &chat.body.prompt,

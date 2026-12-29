@@ -178,14 +178,13 @@ it('batches shadow-nested data branch style reads during bulk expandAll()', asyn
   }
 });
 
-it('settles large bulk expandAll() and collapseAll() without post-mutation children style reads and defers off-screen icons', async () => {
+it('settles large bulk expandAll() and collapseAll() without post-mutation children style reads', async () => {
   const data = Array.from({ length: 40 }, (_, branchIndex) => ({
     id: `b-${branchIndex}`,
     label: `Branch ${branchIndex}`,
     children: Array.from({ length: 2 }, (_, leafIndex) => ({
       id: `b-${branchIndex}-l-${leafIndex}`,
       label: `Leaf ${branchIndex}.${leafIndex}`,
-      icon: html`<span class="leaf-icon">F</span>`,
     })),
   }));
   const tree = await fixture<LyraTree>(html`<lr-tree label="Large" data-lr-motion="system" .data=${data}></lr-tree>`);
@@ -210,20 +209,7 @@ it('settles large bulk expandAll() and collapseAll() without post-mutation child
     expect(childrenReads, 'expandAll() hoists tree motion style with zero post-mutation children reads').to.equal(0);
     expect(afterExpandCount).to.equal(40);
 
-    // First rows render icons eagerly while rows past the eager budget defer until content-visibility reveal.
     const roots = [...tree.querySelectorAll<LyraTreeItem>(':scope > lr-tree-item')];
-    const firstLeaf = roots[0]!.childItems()[0]!;
-    const lastLeaf = roots[39]!.childItems()[1]!;
-    expect(firstLeaf.shadowRoot!.querySelector('.leaf-icon') !== null).to.equal(true);
-    expect(lastLeaf.shadowRoot!.querySelector('.leaf-icon') === null).to.equal(true);
-
-    const lastRowItem = lastLeaf.shadowRoot!.querySelector<HTMLElement>('[part~="item"]')!;
-    const reveal = new Event('contentvisibilityautostatechange');
-    Object.defineProperty(reveal, 'skipped', { value: false });
-    lastRowItem.dispatchEvent(reveal);
-    await lastLeaf.updateComplete;
-    expect(lastLeaf.shadowRoot!.querySelector('.leaf-icon')).to.not.equal(null);
-
     await tree.collapseAll();
     expect(childrenReads, 'collapseAll() settles >32 unstyled branches instantly with zero children reads').to.equal(0);
     expect(afterCollapseCount).to.equal(40);

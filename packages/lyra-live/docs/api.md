@@ -38,7 +38,10 @@ The single entry point for provider I/O.
   `name`), left out of any request with `serverTools: false`; `betas` is a list or a
   `(model) => string[]` function; `extraBody(model)` adds request fields but never replaces `model`,
   `messages`, `system`, `tools` or `stream`. Usage reports `cacheWrite1h`, and a refusal stop carries
-  the provider's policy `category` (never its explanation).
+  the provider's policy `category` (never its explanation). A request with `reasoning` (`'titles'` or
+  `'summary'`) asks for adaptive thinking with that display, also without an effort. When one with
+  `'titles'` is refused with status 400, the connector repeats it once without them and, if that works,
+  leaves them out for that model.
 - `createOpenAiCompatibleConnector({ provider, apiKey, baseUrl, includeUsage?, effortParam?, maxTokensParam?, strictCallIds?, fetch? })`:
   Chat Completions streaming for OpenAI, Mistral, OVHcloud, Gemini's compatibility endpoint and
   self-hosted servers. The stream reader tolerates missing tool-call `index`/`id`, whole calls in one
@@ -47,7 +50,8 @@ The single entry point for provider I/O.
   provider only. `strictCallIds` limits call ids to nine letters or digits, which Mistral requires; it
   is on by default for the provider `mistral` and for a `mistral.ai` address.
 - `createGeminiConnector({ apiKey, baseUrl?, fetch? })`: the native `streamGenerateContent` API,
-  key in the `x-goog-api-key` header only, with thought signatures replayed.
+  key in the `x-goog-api-key` header only, with thought signatures replayed. A request with
+  `reasoning: 'summary'` asks for thought summaries; `'titles'` is ignored.
 - `toAnthropicMessages`, `toOpenAiMessages` and `toGeminiContents` show how neutral history maps onto
   each API.
 
@@ -56,12 +60,14 @@ A connector (`LiveConnector`) has `provider`, `stream(request, signal)` and opti
 HTTP status. Tool call ids are unique within a conversation: the built-in connectors number calls that
 arrive without an id or with a used one, and rewrite an id the next provider would refuse. A connector
 should emit `usage` as soon as the provider reports the input, and again when it grows: the last one
-counts, also for a reply that is stopped or breaks off.
+counts, also for a reply that is stopped or breaks off. It may emit `reasoning-delta` events with reasoning
+text when the request has `reasoning`; a connector without such text ignores that member.
 
 ## loop.js
 
 `runAgentTurn(options)` runs one user turn and never rejects. Required: `connector`, `model`,
-`system`, `history`, `prompt`, `tools`, `signal`, `onEvent`. Optional: `effort`, `viewContext`
+`system`, `history`, `prompt`, `tools`, `signal`, `onEvent`. Optional: `effort`, `reasoning`
+(`'off'`, `'titles'` or `'summary'`; [what each provider offers](../README.md#show-the-models-reasoning)), `viewContext`
 (untrusted view state), `locale` (the model is asked to reply in, for example, `French (fr)`),
 `context` (host text, at most 2048 bytes), `limits`, `serverTools` (`false` strips provider-run
 server tools from every call), `usageSource`, `price(provider, model, usage)`, `owner` (handed to
@@ -187,6 +193,7 @@ The handler and the browser transport add both tools themselves; tool names `ren
 | `onTurn(report)` | per-turn metrics (provider, model, usage, `ms`, `rounds`, `outcome`, `errorCode`, `costUsd`, `owner`, `refusalCategory`); never content or keys; synchronous throws and rejected promises are ignored |
 | `onToolError(error, tool)` | the original error of a tool that failed without a `LiveToolError`, for your logs; the model and the page only get `tool failed`; synchronous throws and rejected promises are ignored |
 | `dashboardValidation` | `'server'` (default) or `'client'` |
+| `reasoning` | `'off'` (default), `'titles'` or `'summary'`: streams the model's reasoning as `reasoning` events, at most 32,768 characters per turn; [what each provider offers](../README.md#show-the-models-reasoning) and where its text is kept |
 | `renderWith` | server validation: `{ isolated?, warnings? }` shows boards with isolated components or layout advice as `provisional` while asking the model for a fix |
 | `transcripts` | a `LiveTranscriptStore` (`load(id, scope?)`, `save(id, transcript, scope?)`); makes the handler stateful. A new conversation is saved empty before its first turn, so a turn that fails or is stopped can be sent again |
 | `store` | a `ConversationStore`; enables the history routes |
@@ -263,7 +270,7 @@ with the first turn that needs it.
   the buttons appear when it also has `back()` (and `restart()` for Start over). `step` may return
   `view: null` for an empty step (choices over an empty canvas); choosing it, Back and Start over then empty
   the canvas and focus the first choice, and the next step must return a full view, not a patch.
-- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, price?, onToolError?, surfaceId?, fetch? })`
+- `browserTransport({ keys, catalog, presets?, baseUrls?, anthropicVersion?, tools?, system?, history?, limits?, reasoning?, price?, onToolError?, surfaceId?, fetch? })`
   runs the loop in the page. Default presets: `anthropic`, `openai`, `mistral`, `gemini`. A hosted
   provider without a stored key fails with `provider-auth`. A provider that refuses to list its
   models, or takes longer than 10 seconds, gets that code as `modelsError` in the config. A `context`
@@ -271,7 +278,8 @@ with the first turn that needs it.
   tool that succeeded carries its `result`, up to 64 KiB of JSON; a tool that throws anything but a
   `LiveToolError` only reports `tool failed`, and `onToolError(error, tool)` receives the original. A
   store that fails after `done`, or takes longer than 30 seconds, yields a trailing `status` event
-  `history-failed` (`history-conflict` for a `LiveHistoryConflictError`).
+  `history-failed` (`history-conflict` for a `LiveHistoryConflictError`). `reasoning` is the option of
+  `createLiveChatHandler`.
 - `serverTransport({ url, fetch?, credentials?, catalog?, surfaceId?, maxLineBytes? })` talks to a
   `lyra-live/1` server; `credentials` defaults to `same-origin`. HTTP 401 or 403 yields
   `unauthorized`; `config()` then rejects with a `LiveTransportError`, as it does with `failed` for a
@@ -316,7 +324,7 @@ meanwhile (a reserved box or a working indicator): the top bar's icon buttons an
 switch when two modes are offered, the
 composer's pickers once the configuration offers a choice, the settings dialog when Settings first
 opens (or a key is missing), the history and
-sign-in dialogs when first needed (sign-in content shows in place until its dialog loads), Export with
+sign-in dialogs when first needed (sign-in content shows in place until its dialog loads), the reasoning panel with the first reasoning a provider sends, Export with
 the first dashboard or data, lyra-gen's saved-dashboard validator on the first Save dashboard and the
 provider connectors on the first browser-mode request. The first question starts loading `lr-gen-view`,
 the tool step list, `liveDashboardCatalog` (with no `catalog` set) and, when `/config` declares

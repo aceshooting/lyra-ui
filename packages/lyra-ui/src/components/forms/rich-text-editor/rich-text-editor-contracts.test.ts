@@ -83,13 +83,33 @@ describe('<lr-rich-text-editor> schema, security and ingress contracts', () => {
     const serializer = createRichTextValueSerializer(kit, schema, settings);
 
     for (const badLevel of [0, 7, 2.5, Number.NaN, '1', 'script', null]) {
-      expect(() => schema.nodes['heading']!.create({ level: badLevel }), String(badLevel)).to.throw(RangeError);
+      expect(() => schema.nodes['heading']!.create({ level: badLevel }), String(badLevel)).to.throw('Invalid heading level');
     }
     for (const level of [1, 2, 3, 4, 5, 6]) {
       expect(schema.nodes['heading']!.create({ level }).attrs['level']).to.equal(level);
     }
     for (const badStart of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN, '2', null]) {
-      expect(() => schema.nodes['ordered_list']!.create({ start: badStart }), String(badStart)).to.throw(RangeError);
+      expect(() => schema.nodes['ordered_list']!.create({ start: badStart }), String(badStart)).to.throw('Invalid ordered list start');
+    }
+    const view = new kit.view.EditorView(null, {
+      state: kit.state.EditorState.create({ doc: schema.nodeFromJSON({ type: 'doc', content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Kept' }] },
+      ] }) }),
+    });
+    try {
+      const { doc } = view.state;
+      expect(() => view.dispatch(view.state.tr.setNodeAttribute(0, 'level', 9))).to.throw('Invalid heading level');
+      for (const [type, attrs, error] of [
+        ['heading', { level: 9 }, 'Invalid heading level'],
+        ['ordered_list', { start: -1 }, 'Invalid ordered list start'],
+      ] as const) {
+        expect(() => view.dispatch(view.state.tr.replaceWith(0, doc.content.size, schema.nodeFromJSON({ type, attrs }))), type)
+          .to.throw(error);
+      }
+      expect(view.state.doc === doc, 'the document is untouched').to.equal(true);
+      expect([...view.dom.children].map((block) => `${block.localName} ${block.textContent}`)).to.deep.equal(['h2 Kept']);
+    } finally {
+      view.destroy();
     }
     expect(schema.nodes['ordered_list']!.create({ start: 0 }).attrs['start']).to.equal(0);
     expect(schema.nodes['ordered_list']!.create({ start: 5 }).attrs['start']).to.equal(5);

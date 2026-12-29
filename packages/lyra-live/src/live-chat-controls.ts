@@ -29,7 +29,7 @@ const EFFORT_KEYS: Partial<Record<LiveEffort, LyraLiveStringKey>> = {
   max: 'liveEffortMax',
 };
 
-const MODE_KEYS: Record<LiveChatMode, LyraLiveStringKey> = {
+export const MODE_KEYS: Record<LiveChatMode, LyraLiveStringKey> = {
   scripted: 'liveModeScripted',
   browser: 'liveModeBrowser',
   server: 'liveModeServer',

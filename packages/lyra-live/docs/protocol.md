@@ -236,7 +236,7 @@ lines. When the client disconnects, the server MUST abort the turn (and its prov
    them.
 7. When `done` arrives, no tool call is still running. After an `error`, running calls are void.
 8. `text` events may appear anywhere between `start` and the terminal event; their concatenation is
-   the visible reply.
+   the visible reply. `reasoning` events may appear anywhere between them.
 
 ### `start`
 
@@ -248,6 +248,14 @@ random bits, for example a UUID v4), because `POST {base}/dashboard-result` name
 ### `text`
 
 `{"type":"text","text":"Paris"}`: a non-empty fragment of the reply, appended in order.
+
+### `reasoning`
+
+`{"type":"reasoning","text":"Reading the question\n"}`: a non-empty piece of the model's reasoning, sent only
+by a server that was set up to show it. Pieces are appended in order. A title, and the end of a longer
+passage, end with a newline. The text is untrusted model output for display during the turn: it is no part of
+the reply, and neither `done` nor a history record has a member for it. A provider's own signed
+block in the history may contain it, and goes back to that provider unchanged.
 
 ### `status`
 
@@ -486,6 +494,7 @@ Each `protocol/fixtures/<name>.json` describes one scenario; streamed responses 
 | Fixture | Covers |
 | --- | --- |
 | `plain-text-turn` | A text-only stateless turn |
+| `reasoning-turn` | `reasoning` events before the reply, none of their text in `done.history` |
 | `tool-turn` | A host tool round: `tool`, `status`, then the answer |
 | `server-dashboard` | `dashboardValidation: "server"` and the `dashboard` event |
 | `client-dashboard` | The `dashboard-candidate` → `dashboard-result` round trip, a repair, and a refused second verdict |
@@ -504,10 +513,10 @@ A fixture file has:
 - `server` — how to configure the backend under test: `stateful`, `dashboardValidation`, `history`,
   `providers` (as `/config` lists them), `tools` (scripted tools with a fixed `output` or `error`; the
   name `render_dashboard` means the built-in dashboard tool), `auth` (the header and value the test's
-  authorization accepts), optional `allowedOrigins`, `limits`, `surfaceId`, `catalog` and a `store`
+  authorization accepts), optional `allowedOrigins`, `limits`, `reasoning`, `surfaceId`, `catalog` and a `store`
   of history records to seed.
 - `model` — the scripted model: one array of neutral stream events per model call (`text-delta`,
-  `tool-call`, `usage`, `stop`), plus the fixture-only `{"type":"fail","code":…}` for a provider
+  `reasoning-delta`, `tool-call`, `usage`, `stop`), plus the fixture-only `{"type":"fail","code":…}` for a provider
   failure at that point.
 - `steps` — requests in order. Each has `request` (`method`, `path` relative to `{base}`, `headers`,
   `body`, or `rawBody` for a non-JSON body) and the expected `response` (`status`, `headers` that must

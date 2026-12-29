@@ -239,6 +239,8 @@ export class EditorControllers {
   }
 
   openCommands(): void {
+    // Pointerdown asks for the palette before click does; the first request holds the selection that it was made with.
+    if (this.pendingCommandsIntent) return;
     if (this.commands) { this.commands.openCommands(); return; }
     const doc = this.tools.doc;
     const snapshot = doc.snapshot;
@@ -249,7 +251,6 @@ export class EditorControllers {
     const state = owner?.snapshot();
     const intent: CommandIntent = { session: owner, revision: state?.revision ?? null,
       selectionVersion: state?.selection.version ?? 0, lease: retained?.ok ? retained.value : null };
-    this.pendingCommandsIntent?.lease?.release();
     this.pendingCommandsIntent = intent;
     const generation = ++this.pendingCommandsGen;
     void Promise.all([this.ensureCommands(), loadDocumentControls('command-palette')]).then(([commands, loaded]) => {
@@ -264,6 +265,15 @@ export class EditorControllers {
       if (generation === this.pendingCommandsGen) this.reportMissing();
       intent.lease?.release();
     });
+  }
+
+  /** Escape while the palette or its code still loads: it must not open afterwards. */
+  cancelCommandsOpening(): boolean {
+    if (!this.pendingCommandsIntent) return this.commands?.cancelOpening() ?? false;
+    this.pendingCommandsGen++;
+    this.pendingCommandsIntent.lease?.release();
+    this.pendingCommandsIntent = null;
+    return true;
   }
 
   showFind(): void {

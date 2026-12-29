@@ -81,7 +81,7 @@ describe('lr-live-chat layout', () => {
 
   it('keeps one top bar row when narrow: short mode labels and Save, Export and History in a More menu', async () => {
     const turns: LiveWireEvent[][] = [[{ type: 'dashboard', title: 'Sales by region', view: view('Sales') } as LiveWireEvent, doneEvent('Q', 'A')]];
-    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" .modes=${['scripted', 'browser', 'server']} .history=${memoryStore()} .exportFormats=${['csv', 'json', 'png']} .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns })}></lr-live-chat>`);
+    const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="server" narrow-layout="stacked" .modes=${['scripted', 'browser', 'server']} .history=${memoryStore()} .exportFormats=${['csv', 'json', 'png']} .catalog=${initialCatalog} .transport=${fakeTransport({ config: serverConfig([{ id: 'model-a', label: 'Model A' }]), turns })}></lr-live-chat>`);
     element.style.inlineSize = '320px';
     await waitFor(element, '[data-action="more"]');
     await sendAndWait(element, 'Q');
@@ -141,7 +141,7 @@ describe('lr-live-chat layout', () => {
     // Scripted choices are the transcript's last row; the composer holds only the input.
     expect(shadow(element, '.viewport > .transcript-chips .chips') !== null).to.equal(true);
     expect(shadow(element, '[part~="composer"] .chips') === null).to.equal(true);
-    expect(shadow(element, '.viewport')?.nextElementSibling?.matches('[part~="notices"]')).to.equal(true);
+    expect(shadow(element, '.viewport')?.nextElementSibling?.firstElementChild?.matches('[part~="notices"]')).to.equal(true);
   });
 
   it('keeps the scripted bar (Back, Start over, modes, actions, More) on one centered row at 320px', async () => {

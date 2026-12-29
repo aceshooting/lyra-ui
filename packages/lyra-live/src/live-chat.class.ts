@@ -8,28 +8,33 @@ import type { LyraGenAction, LyraGenCatalog, LyraGenView } from '@aceshooting/ly
 import type { LiveModelInfo } from './connector.js';
 import type { ConversationStore } from './history.js';
 import type { LiveKeyStorage } from './key-storage.js';
+import type { LiveActivityController } from './live-chat-activity.js';
+import { ACTIVITY_AFTER, ACTIVITY_MODES, ACTIVITY_ROWS, countUpToTen, isWaiting, oneOf, REASONING_LINES, type LiveActivityAfter, type LiveActivityMode } from './live-chat-activity-settings.js';
 import { askQuestion, countNodes, EXPORT_FORMATS, readerContext, renderCanvas, type LiveExportFormat, type LiveViewElement, type LiveViewOptions } from './live-chat-canvas.js';
-import { containTypedText, pickSelection, renderComposer, renderNotices, renderSettings, type ControlsOptions, type LiveChatMode } from './live-chat-controls.js';
+import { containTypedText, MODE_KEYS, pickSelection, renderComposer, renderNotices, renderSettings, type ControlsOptions, type LiveChatMode } from './live-chat-controls.js';
 import { LiveAuthController } from './live-chat-auth.js';
 import { LiveFocusKeeper } from './live-chat-focus.js';
 import { LiveSettingsController } from './live-chat-settings.js';
-import { buildTransport, createKeys, defineRendered, lazyHttpStore, loadAhead, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
+import { buildTransport, createKeys, defineRendered, lazyHttpStore, loadActivity, loadAhead, loadDefaultCatalog, loadGenView } from './live-chat-lazy.js';
 import type { LiveHistoryController, RestoredConversation } from './live-chat-history.js';
 import { choiceTarget, isEmptyStep, isScripted, isShownNavigation, navigationView, renderChips, scriptedMessages, scriptedNav, ScriptedFocusLink } from './live-chat-scripted.js';
 import { HeaderSize, renderHeader } from './live-chat-header.js';
+import { BarFit, ICON_STEP, KeyboardInset, NARROW_LAYOUTS, renderDashboardCard, renderPaneSwitch, type LiveNarrowLayout, type LivePane } from './live-chat-narrow.js';
 import { listKeeper, readTurn } from './live-chat-stream.js';
 import { buttonTag, chatViewportTag, splitPanelTag } from './live-chat-tags.js';
 import { boundedContext, detached, isTemplate, runLiveTool, toolCanvas, type LiveQuickTool, type LiveToolResultView, type LiveToolStep } from './live-chat-tools.js';
-import { applyTurnEvent, LIVE_SHARED_STRINGS, isConversationId, isRecord, newConversationId, renderTranscript, spokenReply, type LiveDataTable, type LiveTranslate, type LiveTurnView } from './live-chat-turns.js';
+import { applyTurnEvent, LIVE_SHARED_STRINGS, isConversationId, isRecord, newConversationId, renderTranscript, spokenReply, type LiveDataTable, type LiveTranslate, type LiveTurnView, type TranscriptOptions } from './live-chat-turns.js';
 import { styles } from './live-chat.styles.js';
 import { LIVE_ERROR_KEYS, LYRA_LIVE_STRINGS, type LyraLiveStringKey } from './localization.js';
 import type { LivePresetId } from './providers.js';
 import { orAborted } from './time-limit.js';
 import type { LiveTool, LiveToolResult } from './tools.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transports.js';
-import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveToolApprovalHandler, LiveToolApprovalRequest, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveEffort, LiveErrorCode, LiveMessage, LiveReasoning, LiveToolApprovalHandler, LiveToolApprovalRequest, LiveUsage, LiveUsageSource, LiveWireEvent } from './types.js';
 import { cutText } from './utf8.js';
 
+export type { LiveActivityAfter, LiveActivityMode } from './live-chat-activity-settings.js';
+export type { LiveNarrowLayout } from './live-chat-narrow.js';
 export type { LiveChatMode } from './live-chat-controls.js';
 export type { LiveExportFormat, LiveViewElement, LiveViewOptions } from './live-chat-canvas.js';
 export type { LiveQuickTool, LiveToolResultView, LiveToolStep } from './live-chat-tools.js';
@@ -94,13 +99,16 @@ interface PreparedTurn {
 const MODES: readonly LiveChatMode[] = ['scripted', 'browser', 'server'];
 const normalizeMode = (value: unknown): LiveChatMode =>
   typeof value === 'string' && MODES.includes(value as LiveChatMode) ? (value as LiveChatMode) : 'scripted';
+const choice = <T extends string>(values: readonly T[]) => ({ fromAttribute: (value: string | null): T => oneOf(values, value), toAttribute: (value: T): string => value });
+const count = (fallback: number) => (value: string | null): number => (value?.trim() && Number.isFinite(Number(value)) ? Number(value) : fallback);
+const REASONING: readonly LiveReasoning[] = ['off', 'titles', 'summary'];
 const MAX_PROMPT = 4000;
 const MAX_ERROR_TEXT = 500;
 /** The conversation has no room left; only a new one helps. */
 const FULL_CODES: ReadonlySet<string> = new Set<LiveErrorCode>(['conversation-full', 'context-full', 'too-large']);
 /** Sending the same question again cannot succeed. */
 const FINAL_CODES: ReadonlySet<string> = new Set<LiveErrorCode>(['aborted', 'too-long', 'context-too-large']);
-const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrls', 'anthropicVersion', 'catalog', 'tools', 'history', 'storageNamespace', 'fetch', 'system'] as const;
+const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrls', 'anthropicVersion', 'catalog', 'tools', 'history', 'storageNamespace', 'fetch', 'system', 'reasoning'] as const;
 
 /**
  * `<lr-live-chat>` — a chat beside a live dashboard canvas, in three modes: `scripted` (a host
@@ -135,7 +143,20 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @csspart settings - Settings key controls.
  * @csspart key - API key controls inside settings.
  * @csspart notices - Notices above the composer.
+ * @csspart panes - Switch between conversation and dashboard in a narrow chat.
+ * @csspart dashboard-card - Below the answer that drew the dashboard, in a narrow chat: its title and the button that opens it.
  * @csspart conversation - Chips, transcript, notices and composer column.
+ * @csspart activity - What happens while a reply is awaited: headline, reasoning and steps.
+ * @csspart activity-label - Headline of the activity: the running tool, or that the model thinks.
+ * @csspart activity-time - Time since the question was sent.
+ * @csspart activity-steps - Scrolling window of tool steps in the activity.
+ * @csspart activity-step - One line of that window.
+ * @csspart activity-mark - Mark of a line.
+ * @csspart activity-mark-running - Mark of a running tool (also carries `activity-mark`).
+ * @csspart activity-mark-asking - Mark of a tool that waits for approval (also carries `activity-mark`).
+ * @csspart activity-mark-done - Mark of a finished tool (also carries `activity-mark`).
+ * @csspart activity-mark-error - Mark of a failed tool (also carries `activity-mark`).
+ * @csspart reasoning - The `lr-thinking-panel` with the reasoning a provider offers for display.
  * @csspart steps - Collapsible tool-step list in a reply.
  * @csspart usage - Token-usage line under a reply.
  * @csspart canvas - Dashboard canvas.
@@ -162,6 +183,8 @@ const TRANSPORT_INPUTS = ['mode', 'transport', 'endpoint', 'providers', 'baseUrl
  * @cssprop [--lr-live-chat-radius=max(var(--lr-radius-container),var(--lr-size-0-75rem))] - Tool step and table corners.
  * @cssprop [--lr-live-chat-bubble-radius=max(var(--lr-radius-container),var(--lr-size-1-25rem))] - Corners of message bubbles.
  * @cssprop [--lr-live-chat-assistant-bubble-bg=var(--lr-color-neutral-fill-quiet)] - Reply bubble fill; `transparent` unboxes replies.
+ * @cssprop [--lr-live-chat-activity-row-size=calc(1lh + var(--lr-space-2xs))] - Height of one line of the activity's steps.
+ * @cssprop [--lr-live-chat-activity-shimmer=45%] - Opacity of the band that moves over the activity headline; `100%` turns it off.
  * @cssprop [--lr-live-chat-composer-radius=max(var(--lr-radius-container),var(--lr-size-1-5rem))] - Corners of the composer.
  */
 export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
@@ -231,8 +254,22 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @property({ type: Boolean, attribute: 'with-metrics', reflect: true }) withMetrics = false;
   /** Hide token usage. */
   @property({ type: Boolean, attribute: 'without-usage', reflect: true }) withoutUsage = false;
-  /** Display name of a tool in steps, status and captions; undefined keeps its name. */
-  @property({ attribute: false }) toolLabel?: (name: string) => string | undefined;
+  /** Browser mode: asks the provider for the model's reasoning, as short `titles` or a `summary`; `off` asks for none. From the next question on. A server and a `transport` of the page have their own option. */
+  @property({ reflect: true, converter: choice(REASONING) }) reasoning: LiveReasoning = 'off';
+  /** Below 45rem: `switch` shows the conversation or the dashboard, with the composer always at the bottom; `stacked` puts the dashboard below the composer. */
+  @property({ attribute: 'narrow-layout', reflect: true, converter: choice(NARROW_LAYOUTS) }) narrowLayout: LiveNarrowLayout = 'switch';
+  /** What shows until the first words of a reply: `steps` (headline and tool steps), `line` (headline only), `dots` (typing indicator, closed steps and a status line) or `none`. */
+  @property({ reflect: true, converter: choice(ACTIVITY_MODES) }) activity: LiveActivityMode = 'steps';
+  /** Visible lines of the activity's steps, 1 to 10; older steps scroll. */
+  @property({ attribute: 'activity-rows', converter: count(ACTIVITY_ROWS) }) activityRows = ACTIVITY_ROWS;
+  /** Visible lines of the reasoning a provider offers, 0 to 10; 0 hides it. */
+  @property({ attribute: 'activity-reasoning-lines', converter: count(REASONING_LINES) }) activityReasoningLines = REASONING_LINES;
+  /** What stays of steps and reasoning once the reply begins: `collapse` (a closed list), `open` or `hide`. */
+  @property({ attribute: 'activity-after', reflect: true, converter: choice(ACTIVITY_AFTER) }) activityAfter: LiveActivityAfter = 'collapse';
+  /** Leave out the seconds and the time each tool took. */
+  @property({ type: Boolean, attribute: 'without-activity-time', reflect: true }) withoutActivityTime = false;
+  /** Display name of a tool in steps, status and captions; undefined keeps its name, null keeps the tool out of the activity and the steps. */
+  @property({ attribute: false }) toolLabel?: (name: string) => string | null | undefined;
   /** Renders a finished tool step on the canvas: a view, a template, or undefined for the default table. A tool a server ran in a turn has no `result`. */
   @property({ attribute: false }) toolResultView?: LiveToolResultView;
   /** Tools offered as chips that call `runTool()`; with a tools-only server they replace the composer. */
@@ -255,6 +292,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   @state() private replay = false;
   @state() private data?: LiveDataTable | TemplateResult;
   @state() private provisional = false;
+  /** The pane a narrow chat shows once there is a dashboard. */
+  @state() private pane: LivePane = 'chat';
+  /** The canvas changed while the reader looked at the conversation. */
+  private unseen = false;
+  private wasNarrow = false;
+  /** The turn that drew `view`. */
+  private boardTurn: number | undefined;
   @state() private notSaved?: LyraLiveStringKey;
   @state() private busy = false;
   @state() private error?: ShownError;
@@ -311,7 +355,12 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private readonly keepList = listKeeper();
 
   private readonly t: LiveTranslate = (key, values) => this.localize(key, undefined, values);
+  private activityView?: LiveActivityController;
+  /** The activity could not load: the typing indicator, the closed steps and the status line show instead. */
+  private activityFailed = false;
+  private activityLoading = false;
   private readonly headerSize = new HeaderSize(this);
+  private readonly barFit = new BarFit(this, { holds: () => this.barHolds, first: () => (this.headerSize.compact ? 1 : 0) });
   private historyPanel?: LiveHistoryController;
   private historyRequest = 0;
   private readonly settings = new LiveSettingsController(this, {
@@ -337,7 +386,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
 
   constructor() {
     super();
-    this.addController(new LiveFocusKeeper(this, () => isScripted(this.currentTransport())));
+    this.addController(this.barFit);
+    this.addController(new KeyboardInset(this, () => this.shownPane !== undefined));
+    this.addController(new LiveFocusKeeper(this, () => isScripted(this.currentTransport()), () => this.touch));
   }
 
   /** Stop the running turn; its prompt returns to the composer. */
@@ -364,6 +415,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.turns = [];
     this.messages = [];
     this.view = undefined;
+    this.pane = 'chat';
+    this.unseen = false;
+    this.boardTurn = undefined;
     this.viewTitle = '';
     this.replay = false;
     this.data = undefined;
@@ -380,6 +434,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   private showView(view: LyraGenView | undefined, title: string, provisional = false): LyraGenView | undefined {
     this.clearError('export');
     const shown = this.view = view && this.numbered(view);
+    this.boardTurn = undefined;
     this.viewTitle = title;
     this.replay = false;
     this.provisional = provisional;
@@ -436,6 +491,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.data = undefined;
     const view = navigationView(outcome.view);
     this.showView(view || undefined, outcome.title);
+    this.boardTurn = this.turns.at(-1)?.id;
     if (view) return;
     await this.focusChips(false, undone);
   }
@@ -554,13 +610,16 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     }
   }
 
-  private label(name: string): string {
-    let own: string | undefined;
+  private hostLabel(name: string): string | null | undefined {
     try {
-      own = this.toolLabel?.(name);
+      return this.toolLabel?.(name);
     } catch {
-      own = undefined;
+      return undefined;
     }
+  }
+
+  private label(name: string): string {
+    const own = this.hostLabel(name);
     return typeof own === 'string' && own.trim() ? own : name;
   }
 
@@ -611,8 +670,46 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       this.configStale = true;
       this.followDestination(changed.has('transport'));
     }
+    this.trackPane(changed);
     if (this.view && (!this.viewLoaded || !this.viewCatalog)) this.loadView();
     this.settings.promptForKey(this.settings.keyState());
+  }
+
+  /** A narrow chat under a finger: focus in the composer opens a keyboard over the answer, so only a tap leads there. */
+  private get touch(): boolean {
+    return this.headerSize.narrow && (this.ownerDocument.defaultView?.matchMedia('(pointer: coarse)').matches ?? false);
+  }
+
+  /** The pane a narrow chat shows; undefined while both have room or `narrow-layout` stacks them. */
+  private get shownPane(): LivePane | undefined {
+    if (!this.headerSize.narrow || oneOf(NARROW_LAYOUTS, this.narrowLayout) !== 'switch') return undefined;
+    return this.view || this.data ? this.pane : 'chat';
+  }
+
+  /** What stands beside the pane switch in the top bar; undefined without that switch. */
+  private get barHolds(): string | undefined {
+    if (!this.shownPane || (!this.view && !this.data)) return undefined;
+    const nav = scriptedNav(this.currentTransport());
+    const labels = (['liveConversation', 'liveCanvas', 'liveApiKey', ...this.offeredModes.map(mode => MODE_KEYS[mode])] as const).map(key => this.t(key));
+    return [...labels, !!nav, nav?.canRestart, !!this.view, !!this.settings.keyState(), !!this.historyStore].join('\n');
+  }
+
+  /** Marks a dashboard the reader has not seen, and keeps the pane with the focus when the chat turns narrow. */
+  private trackPane(changed: PropertyValues<this>): void {
+    if (!this.view && !this.data) this.pane = 'chat';
+    const narrow = this.shownPane !== undefined;
+    if (narrow && !this.wasNarrow && this.shadowRoot?.activeElement?.closest('.canvas-pane')) this.pane = 'dashboard';
+    this.wasNarrow = narrow;
+    const updated = changed as ReadonlyMap<PropertyKey, unknown>;
+    if (this.shownPane !== 'chat' || (!this.view && !this.data)) this.unseen = false;
+    else if (updated.has('view') || updated.has('data')) this.unseen = true;
+  }
+
+  private async openDashboard(): Promise<void> {
+    this.pane = 'dashboard';
+    await this.updateComplete;
+    // The card is no longer reachable; the heading names what shows now.
+    this.shadowRoot?.querySelector<HTMLElement>('.canvas-title')?.focus();
   }
 
   private currentDestination(): LiveTransport | string {
@@ -704,11 +801,64 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
   }
 
   protected override updated(): void {
+    void this.prepareActivity();
     void defineRendered(this.renderRoot)?.then(loaded => { this.partsSettled(loaded); });
     if (this.configStale && this.isConnected) void this.loadConfig();
     const transport = this.currentTransport();
     const conversation = isScripted(transport) ? transport.conversation : undefined;
     if (this.isConnected) this.focusLink.sync(conversation, this.liveView, this, choiceId => choiceTarget(this.renderRoot, choiceId));
+  }
+
+  private get transcriptOptions(): TranscriptOptions {
+    const title = this.viewTitle || this.t('liveCanvas');
+    return {
+      turns: this.turns,
+      t: this.t,
+      strings: this.strings,
+      formatNumber: n => this.formatLocaleNumber(n),
+      showUsage: this.activeMode !== 'scripted' && !this.withoutUsage,
+      label: name => this.label(name),
+      hides: name => this.hostLabel(name) === null,
+      toolLabel: this.toolLabel,
+      locale: this.effectiveLocale,
+      activity: {
+        mode: this.activityFailed && this.activity !== 'none' ? 'dots' : oneOf(ACTIVITY_MODES, this.activity),
+        after: oneOf(ACTIVITY_AFTER, this.activityAfter),
+        rows: countUpToTen(this.activityRows, 1, ACTIVITY_ROWS),
+        reasoningLines: countUpToTen(this.activityReasoningLines, 0, REASONING_LINES),
+        time: !this.withoutActivityTime,
+      },
+      view: this.activityView,
+      board: this.shownPane && this.view && this.boardTurn !== undefined
+        ? { turn: this.boardTurn, title, card: renderDashboardCard(title, this.t, this.strings, () => void this.openDashboard()) }
+        : undefined,
+    };
+  }
+
+  private loadActivity(): ReturnType<typeof loadActivity> {
+    return loadActivity();
+  }
+
+  /** Loads the display once there is something for it to show: a wait with a headline, or reasoning. */
+  private async prepareActivity(): Promise<void> {
+    if (this.activityView || this.activityLoading || this.activityFailed || !this.isConnected) return;
+    const mode = oneOf(ACTIVITY_MODES, this.activity);
+    const headline = mode === 'steps' || mode === 'line';
+    if (!this.turns.some(turn => turn.reasoning !== undefined || (headline && isWaiting(turn)))) return;
+    this.activityLoading = true;
+    try {
+      const { LiveActivityController } = await this.loadActivity();
+      // An element that comes back asks again.
+      if (this.isConnected) this.activityView = new LiveActivityController(this, {
+        turn: () => this.turns.at(-1),
+        options: () => this.transcriptOptions,
+        say: text => void this.announcer.announce(text),
+      });
+    } catch {
+      this.activityFailed = true;
+    }
+    this.activityLoading = false;
+    this.requestUpdate();
   }
 
   private get activeMode(): LiveChatMode {
@@ -755,6 +905,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
           anthropicVersion: this.anthropicVersion,
           history: this.history,
           system: this.system,
+          reasoning: oneOf(REASONING, this.reasoning),
           approveTool: this.handleApproval,
         },
         this.keys,
@@ -931,11 +1082,15 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.error = undefined;
     this.notSaved = undefined;
     this.pending = undefined;
-    this.turns = [...this.turns, { id, prompt: text, reply: '', steps: [], status: 'running' }];
+    this.turns = [...this.turns, { id, prompt: text, reply: '', steps: [], status: 'running', startedAt: performance.now() }];
     const composer = this.composer;
+    // The answer appears in the conversation.
+    this.pane = 'chat';
     // The question leaves the composer; a draft beside an example or scripted chip stays.
     if (composer?.value.trim() === text) composer.value = '';
     loadAhead(() => this.resolveCatalog());
+    this.activityFailed = false;
+    if (this.activity === 'none') this.announcer.announce(this.t('liveWorking'));
 
     const prepared = await orAborted(this.prepareTurn(text), signal).catch((): LiveErrorCode => 'failed');
     if (generation !== this.generation) return;
@@ -1040,10 +1195,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (event.type === 'dashboard') {
       if (!isRecord(event.view) || !isRecord(event.view['root'])) return undefined;
       const view = this.showView(event.view as unknown as LyraGenView, event.title, event.provisional === true)!;
+      this.boardTurn = id;
       return countNodes(view);
     }
     if (event.type === 'tool' && event.state === 'done') {
+      const { view } = this;
       this.toolDone({ name: event.name, input: event.input, result: event.result });
+      if (view !== this.view) this.boardTurn = id;
       if (generation !== this.generation || !this.isConnected) return undefined;
     }
     this.turns = this.turns.map(turn => (turn.id === id ? applyTurnEvent(turn, event) : turn));
@@ -1105,7 +1263,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     if (!question || !composer) return;
     composer.value = question;
     this.promptSource = 'ask';
-    composer.focus();
+    if (!this.touch) composer.focus();
   }
 
   private onReady(event: Event): void {
@@ -1237,6 +1395,7 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
     this.messages = restored.messages;
     const view = this.view = restored.view && this.numbered(restored.view);
     this.viewTitle = restored.title;
+    this.boardTurn = restored.boardTurn;
     this.replay = true;
     if (isConversationId(conversationId)) this.conversationId = conversationId;
     if (view) this.emit('lr-live-dashboard', { title: restored.title, view, provisional: false });
@@ -1358,7 +1517,9 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       onPrompt: (text, choiceId) => void this.runTurn(text, 'example', choiceId),
       onTool: tool => void this.runQuickTool(tool),
     });
-    return staticHtml`<div class="base" role="group" aria-label=${this.groupLabel}>
+    const pane = this.shownPane;
+    const board = !!this.view || !!this.data;
+    return staticHtml`<div class="base" data-pane=${pane ?? nothing} ?data-empty=${!board} role="group" aria-label=${this.groupLabel}>
       ${renderHeader({
         t: this.t,
         strings: this.strings,
@@ -1367,7 +1528,8 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
         disabled: this.busy,
         keep: this.keepList,
         onMode: m => this.onMode(m),
-        compact: this.headerSize.compact,
+        step: this.barFit.step,
+        panes: pane && board ? renderPaneSwitch({ t: this.t, strings: this.strings, keep: this.keepList, pane, unseen: this.unseen ? this.viewTitle || this.t('liveCanvas') : undefined, icons: this.barFit.step === ICON_STEP, onPane: next => { this.pane = next; } }) : undefined,
         nav: scriptedNav(transport),
         hasView: !!this.view,
         hasData: !!this.view || !!this.data,
@@ -1383,13 +1545,13 @@ export class LyraLiveChatElement extends LyraElement<LyraLiveChatEventMap> {
       })}
       <${splitPanelTag} class="split" position="40" stack-breakpoint="45rem" .strings=${this.strings}>
         <section slot="start" part="conversation" class="conversation" aria-label=${this.t('liveConversation')}>
-          <${chatViewportTag} class="viewport" label=${this.t('liveConversation')} .strings=${this.strings}>${renderTranscript({ turns: this.turns, t: this.t, strings: this.strings, formatNumber: n => this.formatLocaleNumber(n), showUsage: mode !== 'scripted' && !this.withoutUsage, label: name => this.label(name), toolLabel: this.toolLabel, locale: this.effectiveLocale })}${chips}</${chatViewportTag}>
-          ${this.renderApproval()}
+          <${chatViewportTag} class="viewport" ?inert=${pane === 'dashboard'} label=${this.t('liveConversation')} .strings=${this.strings}>${renderTranscript(this.transcriptOptions)}${chips}</${chatViewportTag}>
+          <div class="foot">${this.renderApproval()}
           ${this.renderAlert()}
           ${renderNotices(controls)}
-          ${this.toolsOnly ? nothing : renderComposer(controls, keyMissing || this.phase === 'unauthorized', this.onSubmit, () => this.stop(), () => { this.promptSource = 'composer'; })}
+          ${this.toolsOnly ? nothing : renderComposer(controls, keyMissing || this.phase === 'unauthorized', this.onSubmit, () => this.stop(), () => { this.promptSource = 'composer'; })}</div>
         </section>
-        <div slot="end" class="canvas-pane">${renderCanvas({
+        <div slot="end" class="canvas-pane" ?inert=${pane === 'chat'}>${renderCanvas({
           t: this.t,
           strings: this.strings,
           conversation: this.generation,

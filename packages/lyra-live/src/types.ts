@@ -40,6 +40,9 @@ export interface LiveUsage {
 /** Requested reasoning effort, mapped by each connector onto its provider's own setting. */
 export type LiveEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
+/** What the reader sees of the model's reasoning: nothing, short titles while it thinks, or the provider's summary. */
+export type LiveReasoning = 'off' | 'titles' | 'summary';
+
 /** Stable failure codes. Hosts map each code to localized text; no provider body is ever surfaced. */
 export type LiveErrorCode =
   | 'aborted'
@@ -87,6 +90,8 @@ export type LiveToolApprovalHandler = (
 /** Events a transport delivers to the element, in order, for one turn. */
 export type LiveWireEvent =
   | { type: 'text'; text: string }
+  /** A further piece of the model's reasoning, never empty: untrusted text to show during the turn. No record holds it and `done` has no member for it, but the provider's own signed block in the history may contain it and goes back unchanged. */
+  | { type: 'reasoning'; text: string }
   | { type: 'status'; tool: string }
   /** `provisional`: shown while the model was asked for a corrected board (isolated nodes or layout advice); a later `dashboard` replaces it. */
   | { type: 'dashboard'; title: string; view: JsonValue; provisional?: boolean }

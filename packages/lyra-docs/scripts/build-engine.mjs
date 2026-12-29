@@ -372,8 +372,10 @@ const IMAGE_EXTENSIONS: ReadonlyMap<string, string> = new Map([
     for (const file of [...outputFiles].sort()) {
       const bytes = await readFile(path.join(outputRoot, 'engine', file));
       if (file.endsWith('.js')) {
-        // Vite's library mode omits its app warning; retain the same 500 kB ceiling as a hard gate.
-        assert(bytes.length <= 500_000, `Engine chunk exceeds the normal 500 kB limit: ${file} (${bytes.length} bytes)`);
+        // Vite's library mode omits its warning about large chunks, so this is a hard limit. It is above
+        // Vite's 500 kB because opening any document loads the largest chunks together: splitting them
+        // would add requests and save no bytes.
+        assert(bytes.length <= 660_000, `Engine chunk exceeds the 660 kB limit: ${file} (${bytes.length} bytes)`);
         assert(!bytes.includes(Buffer.from('__vite__mapDeps')), `Engine contains application preload URLs: ${file}`);
       }
       outputAssets.push({ file, bytes: bytes.length, sha256: sha256(bytes) });

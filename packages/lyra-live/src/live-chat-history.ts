@@ -81,6 +81,8 @@ export interface RestoredConversation {
   messages: LiveMessage[];
   view: LyraGenView | undefined;
   title: string;
+  /** The turn that drew `view`. */
+  boardTurn: number | undefined;
 }
 
 /** Rebuild a conversation from its records; failed turns (no reply) keep only their prompt in the transcript. */
@@ -89,6 +91,7 @@ export function restoreConversation(records: readonly HistoryRecord[], firstId: 
   const messages: LiveMessage[] = [];
   let view: LyraGenView | undefined;
   let title = '';
+  let boardTurn: number | undefined;
   records.forEach((record, i) => {
     turns.push({ id: firstId + i, prompt: record.prompt, reply: record.reply, steps: [], status: 'done', usage: record.usage, usageSource: record.usageSource, ...(record.truncated ? { truncated: true } : {}) });
     if (record.outcome && record.outcome !== 'ok') return;
@@ -98,9 +101,10 @@ export function restoreConversation(records: readonly HistoryRecord[], firstId: 
     if (last && typeof last.view === 'object' && last.view !== null && !Array.isArray(last.view)) {
       view = last.view as unknown as LyraGenView;
       title = last.title;
+      boardTurn = firstId + i;
     }
   });
-  return { turns, messages, view, title };
+  return { turns, messages, view, title, boardTurn };
 }
 
 /** Hooks the element gives the history controller. */

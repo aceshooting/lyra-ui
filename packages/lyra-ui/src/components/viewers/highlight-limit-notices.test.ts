@@ -65,8 +65,9 @@ describe('notices about highlights, chart data and map content that is left out'
     ['lr-histogram-core', 'annotations'], ['lr-lite-chart', 'annotations'], ['lr-lite-chart', 'categoryBands'],
   ] as const) {
     it(`${tag} tells when ${property} were cut`, async () => {
+      // One entry to draw is enough: the limit counts all of them, and drawing thousands takes seconds.
       const entry = property === 'annotations' ? { type: 'line', value: 1 } : { from: 0, to: 0 };
-      const el = mount(tag, { labels: ['a'], values: [1], datasets: [{ label: 'First', data: [1] }], [property]: range(10_001, () => entry) });
+      const el = mount(tag, { labels: ['a'], values: [1], datasets: [{ label: 'First', data: [1] }], [property]: range(10_001, (index) => (index ? { type: 'none' } : entry)) });
       await waitUntil(() => el.shadowRoot!.textContent!.includes('an input limit was reached'), `${tag} notice`);
     });
   }

@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraDataGrid } from './data-grid.class.js';
 import '../../lr-data-grid.js';
 
@@ -27,6 +28,29 @@ for (const label of ['Kundenbezeichnung', 'Customer Name', 'ID']) {
     });
   }
 }
+
+it('draws the filter icon in the centre of its button, in the text colour', async () => {
+  const check = async (dir: string, size: string): Promise<void> => {
+    const grid = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid dir=${dir} size=${size}
+      style="display:block;inline-size:320px;line-height:2.3" aria-label="Customers"></lr-data-grid>`);
+    grid.columns = [{ field: 'name', label: 'Name', filterable: true }];
+    grid.data = rows;
+    await grid.updateComplete;
+    const button = grid.shadowRoot!.querySelector<HTMLElement>('[part="filter-button"]')!;
+    const icon = button.querySelector('svg')!;
+    const [outer, inner] = [button.getBoundingClientRect(), icon.getBoundingClientRect()];
+    const at = `${dir} ${size}`;
+    expect(button.textContent!.trim(), at).to.equal('');
+    expect(icon.getAttribute('aria-hidden'), at).to.equal('true');
+    expect(inner.left + inner.width / 2, `${at} inline`).to.be.closeTo(outer.left + outer.width / 2, 0.5);
+    expect(inner.top + inner.height / 2, `${at} block`).to.be.closeTo(outer.top + outer.height / 2, 0.5);
+    expect(getComputedStyle(icon).stroke, `${at} colour`).to.equal(getComputedStyle(button).color);
+    expect(Math.min(outer.width, outer.height), `${at} hit area`).to.be.at.least(24);
+  };
+  for (const dir of ['ltr', 'rtl']) for (const size of ['xs', 'm', 'xl']) await check(dir, size);
+  if (!(await enterForcedColors())) return;
+  try { await check('ltr', 'm'); } finally { await setForcedColors('none'); }
+});
 
 it('sizes a column to the whole label, not to the part that is visible', async () => {
   const grid = await fixture<LyraDataGrid<Row>>(html`<lr-data-grid style="display:block;inline-size:600px;block-size:220px" aria-label="Customers"></lr-data-grid>`);

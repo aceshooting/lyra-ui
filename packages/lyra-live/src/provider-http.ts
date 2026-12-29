@@ -165,7 +165,7 @@ export async function listProviderModels(
   return data.map(modelInfo).filter((info): info is LiveModelInfo => info !== undefined);
 }
 
-/** Defer request construction until iteration, and guard it as well as HTTP and stream failures. */
+/** Defer request construction until iteration, and guard it as well as HTTP and stream failures. Reasoning nobody asked for is left out. */
 export function providerStream(
   send: FetchLike,
   request: (req: LiveModelRequest) => { url: string; headers: HeadersInit; body: JsonObject },
@@ -186,7 +186,9 @@ export function providerStream(
     const response = await guardedFetch(send, url, init, signal, refine);
     if (!response.body) throw streamFailure();
     try {
-      yield* readEvents(response.body, signal, newCallIds(req.messages));
+      for await (const event of readEvents(response.body, signal, newCallIds(req.messages))) {
+        if (event.type !== 'reasoning-delta' || req.reasoning) yield event;
+      }
     } catch (error) {
       if (error instanceof LiveProviderError) throw error;
       throw endedEarly(signal);

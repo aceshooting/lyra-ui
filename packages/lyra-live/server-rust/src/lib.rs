@@ -86,7 +86,9 @@ pub use settings::{
     ConfigError, DEFAULT_SYSTEM_PROMPT, Limits, LiveServerBuilder, Models, ProviderConfig,
 };
 pub use tool::{Tool, ToolContext, ToolError, ToolResult, is_valid_tool_name, run_tool, truncate};
-pub use types::{Effort, ErrorCode, Json, Message, Part, Role, ToolState, Usage, WireEvent};
+pub use types::{
+    Effort, ErrorCode, Json, Message, Part, Reasoning, Role, ToolState, Usage, WireEvent,
+};
 
 /// The `/config` protocol identifier this server speaks.
 pub const PROTOCOL: &str = "lyra-live/1";

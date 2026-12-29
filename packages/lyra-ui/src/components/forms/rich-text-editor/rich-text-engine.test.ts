@@ -484,13 +484,13 @@ describe('createRichTextEngine', () => {
           { colspan: invalid as unknown as number, rowspan: 1 },
           enabledSchema.nodes['paragraph']!.create(),
         ).check(),
-      ).to.throw(RangeError);
+      ).to.throw('Invalid table span');
       expect(() =>
         enabledSchema.nodes['table_header']!.create(
           { colspan: 1, rowspan: invalid as unknown as number },
           enabledSchema.nodes['paragraph']!.create(),
         ).check(),
-      ).to.throw(RangeError);
+      ).to.throw('Invalid table span');
     }
 
     // Unmarked <li> inside <ul data-type="task-list"> parses via the priority-55 rule, and

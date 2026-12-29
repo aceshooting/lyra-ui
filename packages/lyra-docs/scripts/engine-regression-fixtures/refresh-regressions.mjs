@@ -5,6 +5,7 @@ import { refreshGuardSet } from 'virtual:docx-engine/editor/refresh-write-guard.
 import { capturePointPosition } from 'virtual:docx-engine/editor/editor-point-target.ts';
 import { featureIsPrepared } from 'virtual:docx-engine/features/prepared-runtime.ts';
 import { gateNextPreparation } from 'virtual:docx-preparation-gate';
+import { refusedPlainPasteRegression, stagedFormatRegression } from './staged-format-regressions.mjs';
 import { tablePreparationRegression } from './table-preparation-regressions.mjs';
 function assert(condition, message) {
     if (!condition)
@@ -162,6 +163,10 @@ window.runEngineRegression = async (name) => {
         await imageDropRegression();
     else if (name === 'chart-paste-preparation')
         await chartPasteRegression();
+    else if (name === 'staged-format-preparation')
+        await stagedFormatRegression();
+    else if (name === 'refused-plain-paste')
+        await refusedPlainPasteRegression();
     else if (name === 'table-preparation')
         await tablePreparationRegression();
     else

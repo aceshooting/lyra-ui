@@ -164,6 +164,21 @@ describe('lr-live-chat browser mode', () => {
     expect(element.shadowRoot!.querySelector('[part~="error"]') === null).to.equal(true);
   });
 
+  it('asks its provider for the reasoning the page chose, and for none after a wrong value', async () => {
+    createKeyStorage({ namespace: NAMESPACE }).set('anthropic', FAKE_KEY, false);
+    for (const [reasoning, display] of [[undefined, undefined], ['titles', 'titles'], ['summary', 'summarized'], ['loud', undefined]] as const) {
+      const provider = providerFetch(['']);
+      const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => (String(input).includes('/models') ? Response.json({ data: [{ id: 'model-a' }] }) : provider(input, init))) as typeof fetch;
+      const element = await fixture<LyraLiveChatElement>(html`<lr-live-chat mode="browser" storage-namespace=${NAMESPACE} anthropic-version="2023-06-01" .providers=${['anthropic']} .catalog=${initialCatalog} .fetch=${fetchFn}></lr-live-chat>`);
+      if (reasoning) element.setAttribute('reasoning', reasoning);
+      await waitFor(element, '[data-control="model"]');
+      await submit(element, 'Hello');
+      const asked = () => provider.seen.find(request => request.url.endsWith('/messages'));
+      await waitUntil(asked, 'the provider is asked');
+      expect((JSON.parse(asked()!.body) as { thinking?: { display: string } }).thinking?.display, reasoning).to.equal(display);
+    }
+  });
+
   it('names an oversized requestContext instead of a failed request', async () => {
     createKeyStorage({ namespace: NAMESPACE }).set('openai', FAKE_KEY, false);
     const provider = providerFetch([textStream('Hi.')]);

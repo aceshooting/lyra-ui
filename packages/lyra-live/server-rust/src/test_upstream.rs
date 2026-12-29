@@ -9,7 +9,7 @@ use futures::TryStreamExt;
 use tokio::sync::oneshot;
 
 use crate::connector::{Connector, ModelRequest, ProviderError, StreamEvent};
-use crate::types::{Message, Role};
+use crate::types::{Message, Reasoning, Role};
 
 /// What the connector made by `connect` (given the upstream's URL) streams when the upstream
 /// answers `reply` only after `silence`. Needs `#[tokio::test(start_paused = true)]`.
@@ -57,6 +57,7 @@ pub(crate) async fn events_after<C: Connector>(
         tools: vec![],
         max_tokens: 100,
         effort: None,
+        reasoning: Reasoning::Off,
         server_tools: false,
     };
     let events = tokio::spawn(connect(url).stream(request).try_collect::<Vec<_>>());

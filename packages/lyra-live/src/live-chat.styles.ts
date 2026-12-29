@@ -50,8 +50,13 @@ export const styles = css`
   }
   .header[data-compact],
   .header[data-compact] :is(.header-start, .header-end) { gap: var(--lr-space-2xs); }
-  /* Settings stands out while a key is missing. */
-  [data-action='settings'][data-attention] {
+  /* In a narrow chat every control has its full size in one row; BarFit moves the rest into the menu. */
+  .header[data-panes]:not([data-tight]),
+  .header[data-panes]:not([data-tight]) .header-start { flex-wrap: nowrap; }
+  .header[data-panes]:not([data-tight]) :is(.header-start, .header-end) { flex: none; }
+  .header[data-panes] .header-start { gap: var(--lr-space-s); }
+  /* Settings, or the menu that holds it, stands out while a key is missing. */
+  .live-icon-btn[data-attention] {
     --lr-icon-button-bg: var(--lr-color-brand);
     --lr-icon-button-color: var(--lr-color-on-brand);
     --lr-icon-button-hover-bg: color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-hover));
@@ -72,6 +77,14 @@ export const styles = css`
   .live-select:not(:defined),
   .live-input:not(:defined) { display: block; visibility: hidden; min-block-size: var(--lr-size-3rem); }
   .pickers .live-select:not(:defined) { display: inline-block; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-size-8rem); }
+  /* Segments as large as the icon actions; the frame around them does not make the bar higher. */
+  .panes {
+    flex: none;
+    margin-block: calc(-1 * (var(--lr-size-0-125rem) + var(--lr-border-width-thin)));
+    --lr-segmented-track-padding: var(--lr-size-0-125rem);
+    --lr-segmented-segment-min-size: var(--lr-icon-button-size);
+  }
+  .panes:not(:defined) { visibility: hidden; min-block-size: var(--lr-icon-button-size); }
   .modes:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-size-10rem); }
   .live-checkbox:not(:defined),
   .live-export:not(:defined) { display: inline-block; visibility: hidden; min-block-size: var(--lr-icon-button-size); min-inline-size: var(--lr-icon-button-size); }
@@ -108,6 +121,7 @@ export const styles = css`
     min-block-size: var(--lr-size-10rem);
     --lr-chat-viewport-gap: var(--lr-live-chat-message-gap, var(--lr-space-m));
   }
+  .foot { display: contents; }
   /* Room between each pane and the split divider. */
   .conversation { padding-inline-end: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
   .canvas-pane { padding-inline-start: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
@@ -130,6 +144,7 @@ export const styles = css`
     .message[message-role='assistant'] { --lr-chat-message-bubble-border-width: var(--lr-border-width-thin); }
   }
   /* Quiet text alone is too faint on the reply fill; halfway to the body color keeps it muted and legible. */
+  .message[message-role='assistant']::part(status-text),
   .message[message-role='assistant'] :is(.usage, .status) {
     color: color-mix(in oklab, var(--lr-color-text-quiet), var(--lr-color-text));
   }
@@ -208,6 +223,37 @@ export const styles = css`
     --lr-details-summary-hover-bg: var(--lr-color-surface-container);
     --lr-details-summary-font-weight: var(--lr-font-weight-medium);
     --lr-details-spacing: var(--lr-space-xs);
+  }
+  .dashboard-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lr-space-xs);
+    margin-block: var(--lr-space-xs);
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-radius: ${radius};
+    background: var(--lr-color-surface-container-lowest);
+  }
+  .dashboard-card .live-button { min-inline-size: 0; max-inline-size: 100%; --lr-button-label-wrap: normal; }
+  .dashboard-title { min-inline-size: 0; font-weight: var(--lr-font-weight-medium); overflow-wrap: anywhere; }
+  .canvas-title:focus-visible {
+    outline: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
+    outline-offset: calc(-1 * var(--lr-focus-ring-width));
+  }
+  .settled { display: flow-root; }
+  /* The headline says what happens; "Responding…" would not be true yet. */
+  .message[data-awaiting]::part(footer) { display: none; }
+  /* The dots stay until the activity has loaded, in exactly the room of its headline. */
+  .message[data-awaiting] .working {
+    display: flex;
+    inline-size: var(--lr-size-20rem);
+    block-size: 1lh;
+    min-block-size: 0;
+    margin: 0;
+    font-size: var(--lr-font-size-sm);
+    line-height: inherit;
   }
   .steps ul { margin: 0; padding-inline-start: var(--lr-space-m); }
   .steps li[data-state='error'] .step-state { color: var(--lr-color-danger); }
@@ -374,7 +420,7 @@ export const styles = css`
     .provisional {
       border-inline-start-width: var(--lr-size-3px);
     }
-    [data-action='settings'][data-attention] {
+    .live-icon-btn[data-attention] {
       --lr-icon-button-bg: Highlight;
       --lr-icon-button-color: HighlightText;
       outline: var(--lr-size-2px) solid Highlight;
@@ -395,11 +441,50 @@ export const styles = css`
   @container lr-live-chat (max-width: 45rem) {
     .split:not(:defined) { grid-template-columns: minmax(0, 1fr); }
     .conversation,
-    .canvas-pane { block-size: auto; padding-inline: var(--lr-space-xs); }
-    .conversation { padding-block-end: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
-    .canvas-pane { padding-block-start: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
-    .viewport { min-block-size: var(--lr-size-16rem); }
+    .canvas-pane { padding-inline: var(--lr-space-xs); }
+    .base:not([data-pane]) :is(.conversation, .canvas-pane) { block-size: auto; }
+    .base:not([data-pane]) .conversation { padding-block-end: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
+    .base:not([data-pane]) .canvas-pane { padding-block-start: var(--lr-live-chat-divider-gap, var(--lr-space-m)); }
+    .base:not([data-pane]) .viewport { min-block-size: var(--lr-size-16rem); }
   }
+  /* Narrow: conversation and dashboard share the first row, both laid out, so that each keeps its place and
+     its charts; everything below the conversation is in the second, and the composer ends at the bottom. */
+  .base[data-pane] {
+    box-sizing: border-box;
+    gap: var(--lr-space-2xs);
+    padding-block-end: max(env(safe-area-inset-bottom, 0px), var(--_lr-covered, 0px));
+  }
+  .base[data-pane] .split { flex: 1 1 0; block-size: auto; }
+  .base[data-pane] .split::part(base) {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    block-size: 100%;
+    overflow: hidden auto;
+  }
+  .base[data-pane] .split::part(divider) { display: none; }
+  .base[data-pane] .split::part(start),
+  .base[data-pane] .conversation {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: 1 / -1;
+    grid-column: 1;
+    row-gap: 0;
+    block-size: auto;
+    overflow: visible;
+    padding-block: 0;
+  }
+  .base[data-pane] .foot { display: flex; flex-direction: column; min-inline-size: 0; }
+  .base[data-pane] .foot > *,
+  .base[data-pane] .notices:not(:has(p)) ::slotted(*) { margin-block-start: var(--lr-space-xs); }
+  .base[data-pane] .viewport { min-block-size: 0; }
+  .base[data-pane] .viewport::part(scroll),
+  .base[data-pane] .canvas { overscroll-behavior: contain; }
+  .base[data-pane] .split::part(end) { grid-row: 1; grid-column: 1; }
+  .base[data-pane='chat'] .split::part(end),
+  .base[data-pane='dashboard'] .viewport { visibility: hidden; }
+  .base[data-pane][data-empty] .split::part(end) { display: none; }
+  .base[data-pane='chat'] .split:not(:defined) .canvas-pane { display: none; }
   @media (prefers-reduced-motion: reduce) {
     * { scroll-behavior: auto; }
   }

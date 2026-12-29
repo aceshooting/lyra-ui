@@ -41,7 +41,6 @@ export interface TreeBulkHost {
   readonly hydrating: boolean;
   /** Renders the tree now if it has to, so that its rows are those of the latest data. */
   flush(): void;
-  largeAuthoredTree: boolean;
   bulkExpansions: number;
   bulkExpansionGeneration: number;
   bulkCollapseGeneration: number;
@@ -236,9 +235,6 @@ export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
       }
       if (host.hasAuthoredItems || !current() || (host.dataExpansion.revision === revision && host.window === window)) break;
       host.flush();
-    }
-    if (host.hasAuthoredItems && !host.largeAuthoredTree && seen.size > 100) {
-      host.largeAuthoredTree = true;
     }
   } finally {
     host.bulkExpansions -= 1;

@@ -74,6 +74,9 @@ assert.deepEqual(manifest.imports, {
 assert.equal(manifest.devDependencies['@aceshooting/lyra-ui'], 'workspace:*');
 assert(read('packages/lyra-docs/README.md').includes(`@docx-editor.dev/core@${engine}`), 'README names the engine version');
 const notices = read('packages/lyra-docs/THIRD_PARTY_NOTICES.md');
+const { commit } = JSON.parse(readFileSync(path.join(packageRoot, 'scripts/engine-source.lock.json'), 'utf8')).upstream;
+assert.deepEqual(notices.match(/\b[0-9a-f]{40}(?=\/packages\/core\)|`)/gu), [commit, commit], 'THIRD_PARTY_NOTICES.md names the locked engine source commit');
+assert(read('packages/lyra-docs/NOTICE').includes(`Commit: ${commit}\n`), 'NOTICE names the locked engine source commit');
 const installed = name => path.join(packageRoot, 'node_modules', name);
 for (const name of ['@docx-editor.dev/core', 'fflate', 'lit', 'saxes']) {
   const { version } = JSON.parse(readFileSync(path.join(installed(name), 'package.json'), 'utf8'));

@@ -3,6 +3,7 @@ import { isDocxImageAction, isDocxTableAction, normalizeDocxAction } from './com
 import { hasDocxFragmentAttribute, sanitizeClipboardHtml, sanitizeClipboardHtmlSync } from './clipboard-sanitize.js';
 import { DOCX_FRAGMENT_LIMITS } from './document-operations.js';
 import { captureImageIntent, copyImage, qualifyImageCommand } from './eigenpal-images.js';
+import { createImageHandles } from './eigenpal-image-handles.js';
 import { selectImageTarget } from './eigenpal-image-navigation.js';
 import { qualifyImageLayout } from './eigenpal-image-layout.js';
 import type { ImageCopy, ImageIntent } from './eigenpal-images.js';
@@ -10,12 +11,13 @@ import { tableAvailability, tableContext } from './eigenpal-table-context.js';
 import { loadDocxEngine } from './engine-loader.js';
 import { createEigenpalEditing, eigenpalCommand } from './eigenpal-editing.js';
 import { createDocxInsertions } from './eigenpal-insertions.js';
+import { waitForReadiness } from './eigenpal-readiness.js';
 import { createDocumentInspection } from './eigenpal-document-inspection.js';
 import type { DocxBatchPlanStep } from './eigenpal-batch.js';
 import { isDocxReviewAction, normalizeDocxReviewAction } from './review-types.js';
 import { chartPlacements, type DocxChartPlacement } from './eigenpal-charts.js';
 import type { DocxEngineModule } from './engine-loader.js';
-import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngineImageInsertion, DocxEngineImageReplacement } from './engine-port.js';
+import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort } from './engine-port.js';
 import type { DocxRefusalCode, DocxResult, DocxSelection, DocxSessionOptions, DocxSource } from './types.js';
 
 let tableQualifyMod: typeof import('./eigenpal-tables.js') | null = null;
@@ -38,6 +40,13 @@ const rasterDecodePort = (view: Window | null): NonNullable<DocxEditorConfig['im
     } finally { bitmap.close(); }
   },
 });
+
+/** The engine's own test for its footnote and endnote shortcuts; AltGr types a character instead. */
+const isNoteShortcut = (event: KeyboardEvent): boolean => {
+  const key = event.key.toLowerCase(), letter = /^[a-z]$/u.test(key) ? key : event.code.replace('Key', '').toLowerCase();
+  return (letter === 'f' || letter === 'd') && event.altKey && !event.shiftKey &&
+    (event.metaKey || (event.ctrlKey && (!event.getModifierState('AltGraph') || key === letter)));
+};
 
 /** The engine owns only this child, so teardown never removes later host-authored siblings. */
 export async function openEigenpalDocument(
@@ -95,8 +104,22 @@ export async function openEigenpalDocument(
   let executingGuarded = false;
   /** Whether a save, a command or an insertion holds the document; an insertion may have moved the selection for itself. */
   const writing = (): boolean => saving || executingGuarded || insertions.inserting();
-  let insertionOwner: object | null = null;
-  let releaseInsertion: (() => void) | null = null;
+  const imageHandles = createImageHandles({
+    module,
+    readOnly: operation.readOnly,
+    gone: () => destroyed || !checkOwned(),
+    faulted: () => fault,
+    busy: () => writing() || nativeDispatching(),
+    composing: () => composing,
+    current: () => current(),
+    editor: () => editor,
+    image: () => image,
+    selectionEpoch: () => selectionEpoch,
+    compositionVersion: () => compositionVersion,
+    retained: token => pins.get(token),
+    hold: held => { executingGuarded = held; },
+    clearNativeSettlement: () => clearNativeSettlement(),
+  });
   let nativeSettling = false;
   const nativeInputEvents = new Set<Event>();
   let nativeDispatchOverflow = false;
@@ -263,7 +286,7 @@ export async function openEigenpalDocument(
   const destroy = () => {
     if (destroyed) return;
     destroyed = true;
-    releaseInsertion?.();
+    imageHandles.release();
     clearNativeSettlement();
     clearResourceRefresh();
     mount.inert = true;
@@ -341,6 +364,13 @@ export async function openEigenpalDocument(
     event.preventDefault();
     event.stopImmediatePropagation();
     dispatchSanitizedHtml(plain, html);
+  }, true);
+  // The engine replaces selected text by the note that its shortcuts insert: Ctrl/Cmd+Alt+F and Ctrl/Cmd+Alt+D.
+  // The selection stays when the engine leaves the key alone: claimed, part of a composition, or on pages held read-only.
+  listen('keydown', event => {
+    const key = event as KeyboardEvent, pages = (key.target as Element | null)?.closest<HTMLElement>('.docx-pages');
+    if (isNoteShortcut(key) && !key.defaultPrevented && !composing && !key.isComposing && key.keyCode !== 229 &&
+        !operation.readOnly && pages && pages.contentEditable !== 'false') insertions.keepSelected();
   }, true);
   listen('beforeinput', event => {
     if (destroyed) return;
@@ -430,195 +460,6 @@ export async function openEigenpalDocument(
     ready = true;
     settledInput = engineInput();
 
-    const beginImageInsertion = (): DocxResult<DocxEngineImageInsertion> => {
-      if (destroyed || !checkOwned()) return { ok: false, code: 'destroyed' };
-      if (fault) return { ok: false, code: 'engine-failed' };
-      if (writing() || nativeDispatching()) return { ok: false, code: 'busy' };
-      if (composing) return { ok: false, code: 'composing' };
-      if (operation.readOnly) return { ok: false, code: 'read-only' };
-      const dependencies = module.imageInsertion;
-      if (!dependencies) return { ok: false, code: 'unsupported' };
-      const owner = {}, active = current(), epoch = selectionEpoch, composition = compositionVersion;
-      let terminal = false, executed = false;
-      const release = () => {
-        if (terminal) return;
-        terminal = true;
-        if (insertionOwner === owner) {
-          insertionOwner = null; releaseInsertion = null; executingGuarded = false;
-        }
-      };
-      insertionOwner = owner; releaseInsertion = release; executingGuarded = true;
-      try {
-        const generation = active.mountGeneration, surface = active.surface;
-        if (!surface) { release(); return { ok: false, code: 'unsupported' }; }
-        const session = surface.session, pkg = session.currentPackage(), revision = session.packageRevision(), part = session.part();
-        const state = surface.state(), target = { paragraphId: state.selection.anchor.paragraphId, offset: state.selection.anchor.offset };
-        const validate = (retainedSelection?: object): DocxResult<void> => {
-          const scalar = (): DocxResult<void> => {
-            if (destroyed || !checkOwned()) return { ok: false, code: 'destroyed' };
-            if (fault) return { ok: false, code: 'engine-failed' };
-            if (terminal || insertionOwner !== owner || editor !== active || active.mountGeneration !== generation ||
-                active.surface !== surface || surface.session !== session || selectionEpoch !== epoch ||
-                compositionVersion !== composition) return { ok: false, code: 'stale-selection' };
-            if (composing) return { ok: false, code: 'composing' };
-            return { ok: true, value: undefined };
-          };
-          const before = scalar(); if (!before.ok) return before;
-          const currentPackage = session.currentPackage(), currentRevision = session.packageRevision(), currentPart = session.part();
-          const currentState = surface.state(), scope = surface.storyScope(), drawing = surface.drawingSelectionIntent();
-          const after = scalar(); if (!after.ok) return after;
-          if (currentPackage !== pkg || currentRevision !== revision || currentPart !== part) return { ok: false, code: 'stale-revision' };
-          if (scope.kind !== 'body' || currentState.cellSelection || drawing.kind !== 'none' ||
-              currentState.selection.anchor.paragraphId !== target.paragraphId || currentState.selection.head.paragraphId !== target.paragraphId ||
-              currentState.selection.anchor.offset !== target.offset || currentState.selection.head.offset !== target.offset ||
-              !Number.isSafeInteger(target.offset) || target.offset < 0 || part !== pkg.parts.get(pkg.mainDocumentPart)) {
-            return { ok: false, code: 'unsupported' };
-          }
-          if (retainedSelection !== undefined && pins.get(retainedSelection)?.epoch !== epoch) return { ok: false, code: 'stale-selection' };
-          return { ok: true, value: undefined };
-        };
-        const captured = validate();
-        if (!captured.ok) { release(); return captured; }
-        return { ok: true, value: {
-          validate, release,
-          async execute(source, request) {
-            if (executed) return { ok: false, code: 'stale-selection' };
-            executed = true;
-            const valid = (): DocxResult<void> => {
-              const local = validate(request.retainedSelection);
-              return local.ok ? request.validateOriginal() : local;
-            };
-            try {
-              const original = valid(); if (!original.ok) return original;
-              if (request.signal.aborted) return { ok: false, code: 'aborted' };
-              surface.flushPendingInput();
-              clearNativeSettlement();
-              const settled = valid(); if (!settled.ok) return settled;
-              const [, { preflightImageInsertion }] = await Promise.all([
-                module.prepareFeatures(['drawings']),
-                import('./eigenpal-image-insertion.js'),
-              ]);
-              const ready = valid(); if (!ready.ok) return ready;
-              if (request.signal.aborted) return { ok: false, code: 'aborted' };
-              const decodePort = surface.imageDecodePort();
-              const decoding = valid(); if (!decoding.ok) return decoding;
-              const candidate = await preflightImageInsertion(pkg, target, source, dependencies, decodePort, valid, request.signal);
-              if (!candidate.ok) return candidate;
-              const prepared = valid(); if (!prepared.ok) return prepared;
-              if (request.signal.aborted) return { ok: false, code: 'aborted' };
-              const armed = request.armCommit(); if (!armed.ok) return armed;
-              const result = await surface.insertImage({ ...target, bytes: source.bytes, mime: source.metadata.mimeType,
-                widthPoints: source.widthPoints, heightPoints: source.heightPoints, title: source.title, description: source.description,
-                expectedPackageRevision: revision, commitGuard: () => valid().ok });
-              // A committed change is already latched by the facade. Its new revision
-              // and caret are expected and cannot turn success into a stale refusal.
-              if (result.ok && result.change) return { ok: true, value: undefined };
-              const refused = valid(); if (!refused.ok) return refused;
-              return { ok: false, code: !result.ok && result.reason === 'resource-limit' ? 'resource-limit' :
-                !result.ok && result.reason === 'invalidArgs' && result.detail === 'invalid-image' ? 'invalid-document' : 'engine-failed' };
-            } catch {
-              const refused = valid();
-              return refused.ok ? { ok: false, code: 'engine-failed' } : refused;
-            }
-          }
-        } };
-      } catch {
-        release();
-        return { ok: false, code: destroyed || !checkOwned() ? 'destroyed' : 'engine-failed' };
-      }
-    };
-
-    const beginImageReplacement = (): DocxResult<DocxEngineImageReplacement> => {
-      if (destroyed || !checkOwned()) return { ok: false, code: 'destroyed' };
-      if (fault) return { ok: false, code: 'engine-failed' };
-      if (writing() || nativeDispatching()) return { ok: false, code: 'busy' };
-      if (composing) return { ok: false, code: 'composing' };
-      if (operation.readOnly) return { ok: false, code: 'read-only' };
-      if (!image) return { ok: false, code: 'no-selection' };
-      if (!image.description.ok) return image.description;
-      if (!image.supported || !module.imageInsertion) return { ok: false, code: 'unsupported' };
-      const dependencies = module.imageInsertion;
-      const owner = {}, active = current(), epoch = selectionEpoch, composition = compositionVersion;
-      const intent = captureImageIntent(active, image), surface = active.surface;
-      if (!intent || !surface || !intent.valid()) return { ok: false, code: 'stale-selection' };
-      const generation = active.mountGeneration, session = surface.session;
-      const pkg = session.currentPackage(), revision = session.packageRevision(), part = session.part();
-      let terminal = false, executed = false;
-      const release = () => {
-        if (terminal) return;
-        terminal = true;
-        if (insertionOwner === owner) {
-          insertionOwner = null; releaseInsertion = null; executingGuarded = false;
-        }
-      };
-      insertionOwner = owner; releaseInsertion = release; executingGuarded = true;
-      const validate = (retainedSelection?: object): DocxResult<void> => {
-        const scalar = (): DocxResult<void> => {
-          if (destroyed || !checkOwned()) return { ok: false, code: 'destroyed' };
-          if (fault) return { ok: false, code: 'engine-failed' };
-          if (terminal || insertionOwner !== owner || editor !== active || active.surface !== surface ||
-            active.mountGeneration !== generation || surface.session !== session || selectionEpoch !== epoch ||
-            compositionVersion !== composition) return { ok: false, code: 'stale-selection' };
-          if (composing) return { ok: false, code: 'composing' };
-          return { ok: true, value: undefined };
-        };
-        const before = scalar(); if (!before.ok) return before;
-        if (session.currentPackage() !== pkg || session.packageRevision() !== revision || session.part() !== part)
-          return { ok: false, code: 'stale-revision' };
-        if (!intent.valid()) return { ok: false, code: 'stale-selection' };
-        if (retainedSelection !== undefined) {
-          const retained = pins.get(retainedSelection);
-          if (!retained || retained.epoch !== epoch || retained.image?.id !== intent.id || !retained.image.valid())
-            return { ok: false, code: 'stale-selection' };
-        }
-        return scalar();
-      };
-      try {
-        const captured = validate(); if (!captured.ok) { release(); return captured; }
-        return { ok: true, value: {
-          validate, release,
-          async execute(source, request) {
-            if (executed) return { ok: false, code: 'stale-selection' };
-            executed = true;
-            const valid = (): DocxResult<void> => {
-              const local = validate(request.retainedSelection);
-              return local.ok ? request.validateOriginal() : local;
-            };
-            try {
-              const original = valid(); if (!original.ok) return original;
-              if (request.signal.aborted) return { ok: false, code: 'aborted' };
-              surface.flushPendingInput(); clearNativeSettlement();
-              const settled = valid(); if (!settled.ok) return settled;
-              const [, { preflightImageReplacement }] = await Promise.all([
-                module.prepareFeatures(['drawings']),
-                import('./eigenpal-image-replacement.js'),
-              ]);
-              const ready = valid(); if (!ready.ok) return ready;
-              if (request.signal.aborted) return { ok: false, code: 'aborted' };
-              const decodePort = surface.imageDecodePort();
-              const decoding = valid(); if (!decoding.ok) return decoding;
-              const candidate = await preflightImageReplacement(pkg, { drawingId: intent.id, paragraphId: intent.paragraphId },
-                source, dependencies, decodePort, valid, request.signal);
-              if (!candidate.ok) return candidate;
-              const prepared = valid(); if (!prepared.ok) return prepared;
-              if (request.signal.aborted) return { ok: false, code: 'aborted' };
-              const armed = request.armCommit(); if (!armed.ok) return armed;
-              const result = await surface.replaceImage(intent.id, source.bytes, source.metadata.mimeType,
-                { expectedPackageRevision: revision, commitGuard: () => valid().ok });
-              if (result.ok && result.change) return { ok: true, value: undefined };
-              const refused = valid(); if (!refused.ok) return refused;
-              return { ok: false, code: !result.ok && result.reason === 'resource-limit' ? 'resource-limit' :
-                !result.ok && result.reason === 'invalidArgs' && result.detail === 'invalid-image' ? 'invalid-document' : 'engine-failed' };
-            } catch {
-              const refused = valid(); return refused.ok ? { ok: false, code: 'engine-failed' } : refused;
-            }
-          },
-        } };
-      } catch {
-        release(); return { ok: false, code: destroyed || !checkOwned() ? 'destroyed' : 'engine-failed' };
-      }
-    };
-
     const port: DocxEnginePort = {
       inspect() {
         // Layout-derived public getters flush pending text. Keep the last copied
@@ -650,8 +491,8 @@ export async function openEigenpalDocument(
           if (listeners.size === 0) mount.inert = true;
         };
       },
-      beginImageInsertion: module.imageInsertion ? beginImageInsertion : undefined,
-      beginImageReplacement: module.imageInsertion ? beginImageReplacement : undefined,
+      beginImageInsertion: module.imageInsertion ? imageHandles.beginImageInsertion : undefined,
+      beginImageReplacement: module.imageInsertion ? imageHandles.beginImageReplacement : undefined,
       outline() {
         const ready = documentReadiness();
         return ready.ok ? inspection.outline() : ready;
@@ -1348,77 +1189,4 @@ function selectionPosition(editor: DocxEditorInstance): SelectionPosition | null
 }
 function sameSelection(a: SelectionPosition | null, b: SelectionPosition | null): boolean {
   return a?.anchor === b?.anchor && a?.anchorOffset === b?.anchorOffset && a?.head === b?.head && a?.headOffset === b?.headOffset && a?.cells === b?.cells;
-}
-
-/** How long an open may go without visible progress before it fails. */
-const OPEN_STALL_LIMIT = 30_000;
-/** Fallback readiness probe; engine events wake the check sooner. */
-const OPEN_PROBE_INTERVAL = 250;
-
-/**
- * Settles once the engine reports painted pages, a failure, a cancellation or a lost mount. Engine
- * events wake the check; a coarse timer covers an open that paints without one. The deadline is a
- * stall limit, not a total: it restarts whenever the engine moves (an event, or a change in its
- * loading phase or page count) and whenever the page could not run timers on schedule (a busy main
- * thread or a background tab), so a large document on a slow device is not failed while it opens.
- */
-function waitForReadiness(
-  editor: DocxEditorInstance, signal: AbortSignal, owned: () => boolean, failed: () => boolean,
-): Promise<DocxResult<void>> {
-  return new Promise(resolve => {
-    let finished = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let dueAt = 0;
-    let progress = '';
-    const releases: Array<() => void> = [];
-    const unsubscribe = (release: () => void) => {
-      try { release(); } catch { /* a listener left behind only wakes a check that has already settled */ }
-    };
-    let deadline = Date.now() + OPEN_STALL_LIMIT;
-    const finish = (result: DocxResult<void>) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      signal.removeEventListener('abort', evaluate);
-      for (const release of releases.splice(0)) unsubscribe(release);
-      resolve(result);
-    };
-    const moved = () => { deadline = Date.now() + OPEN_STALL_LIMIT; };
-    function evaluate() {
-      if (finished) return;
-      clearTimeout(timer);
-      if (signal.aborted) { finish({ ok: false, code: 'aborted' }); return; }
-      if (!owned()) { finish({ ok: false, code: 'invalid-mount' }); return; }
-      try {
-        const snapshot = editor.snapshot();
-        if (failed() || snapshot.parseError) { finish({ ok: false, code: 'invalid-document' }); return; }
-        if (!snapshot.isLoading && !snapshot.isOpening && snapshot.page.total > 0) {
-          finish({ ok: true, value: undefined }); return;
-        }
-        const phase = `${snapshot.isLoading}:${snapshot.isOpening ?? false}:${snapshot.page.total}`;
-        if (phase !== progress) { progress = phase; moved(); }
-      } catch { finish({ ok: false, code: 'open-failed' }); return; }
-      if (Date.now() >= deadline) { finish({ ok: false, code: 'open-failed' }); return; }
-      dueAt = Date.now() + OPEN_PROBE_INTERVAL;
-      timer = setTimeout(probe, OPEN_PROBE_INTERVAL);
-    }
-    const probe = () => {
-      // A timer that fired well past its due time means the page was busy or throttled, not idle.
-      const lateBy = Date.now() - dueAt;
-      if (lateBy > OPEN_PROBE_INTERVAL) deadline += lateBy;
-      evaluate();
-    };
-    // An engine event is progress; it also settles the open without waiting for the probe.
-    const check = () => { moved(); evaluate(); };
-    for (const event of ['selectionChange', 'change', 'diagnostic', 'error'] as const) {
-      if (finished) break;
-      const release = editor.on(event, check);
-      // An engine may replay its state while subscribing, settling the open before this returns.
-      if (finished) unsubscribe(release);
-      else releases.push(release);
-    }
-    if (finished) return;
-    signal.addEventListener('abort', evaluate, { once: true });
-    evaluate();
-  });
 }

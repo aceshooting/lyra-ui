@@ -403,7 +403,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     }
     this._data = normalized.data;
     this.dataExpansion.replace(normalized.data);
-    this.eagerIconBudget.remaining = 48;
     this.declaredChildrenAtPath = normalized.declaredChildrenAtPath;
     this.declaredRootCount = normalized.declaredRootCount;
     this._dataTruncated = normalized.truncated;
@@ -489,9 +488,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   /** Whether the tree is being driven by author-written `<lr-tree-item>` children rather than by
    *  `data` (see the class doc's child-model note). Recomputed from the light DOM, never guessed. */
   @state() private hasAuthoredItems = false;
-  /** Flipped when a declarative tree mounts or expands past the large-tree row threshold. */
-  @state() private largeAuthoredTree = false;
-  private readonly eagerIconBudget = { remaining: 48 };
   /** Set by `willUpdate()` when a `data` reassignment displaces the node that currently holds real DOM focus -- either by removing it (refocus the newly-designated `activeId`) or by merely re-indexing it (refocus that same node); consumed by `restorePendingFocus()` once the target is actually focusable again. */
   private pendingFocusId: string | null = null;
   /** The `<lr-tree-item>` elements `syncNodes()` created from `data`. Everything else among this
@@ -774,8 +770,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       get hasAuthoredItems() { return host.hasAuthoredItems; },
       get withoutWindowing() { return host.withoutWindowing; },
       get pointerReorderable() { return host.pointerReorderable; },
-      get isLargeTree() { return host.isLargeTree; },
-      get eagerIconBudget() { return host.eagerIconBudget; },
       get declaredRootCount() { return host.declaredRootCount; },
       get nodeWalkLimit() { return host.nodeWalkLimit; },
       get generatedNodes() { return host.generatedNodes; },
@@ -1139,8 +1133,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   }
 
   private get isLargeTree(): boolean {
-    if (this.hasAuthoredItems) return this.largeAuthoredTree || this.childElementCount > 100;
-    return this.dataExpansion.size > 100;
+    return (this.hasAuthoredItems ? this.getElementsByTagName(tag('tree-item')).length : this.dataExpansion.size) > 100;
   }
 
   /** Children changed: re-derive which child model is in play, and (via the requested update)
@@ -1262,7 +1255,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     this.pendingFocusId = null;
     this.selectionBeforeRefresh = undefined;
     this.dirtyConfigureRoots.clear();
-    this.largeAuthoredTree = false;
     this.pendingReorder = undefined;
     this.activeNode = undefined;
     this.window?.disconnect();
@@ -1469,8 +1461,6 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         if (host.hasUpdated || host.isConnected) host.performUpdate();
       },
       get updateComplete() { return host.updateComplete; },
-      get largeAuthoredTree() { return host.largeAuthoredTree; },
-      set largeAuthoredTree(value) { host.largeAuthoredTree = value; },
       get bulkExpansions() { return host.bulkExpansions; },
       set bulkExpansions(value) { host.bulkExpansions = value; },
       get bulkExpansionGeneration() { return host.bulkExpansionGeneration; },

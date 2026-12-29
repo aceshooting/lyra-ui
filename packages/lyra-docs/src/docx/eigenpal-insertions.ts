@@ -34,6 +34,8 @@ interface InsertionHost {
 export interface DocxInsertions {
   /** Insert content at the selection that the document has now, after the content that was accepted before it. */
   add(plain: string, html: Promise<string | null>): void;
+  /** Put the caret after the selected text of the body, so that what is inserted next does not replace it. */
+  keepSelected(): void;
   /** The document changed: move the places that still wait. */
   documentChanged(): void;
   /** Settles when all accepted content has reached the document. */
@@ -229,6 +231,15 @@ export function createDocxInsertions(host: InsertionHost): DocxInsertions {
       };
       const own: Promise<void> = run().finally(() => { if (last === own) last = null; });
       last = own;
+    },
+    keepSelected() {
+      const surface = host.surface();
+      if (!surface || surface.activeScope().kind !== 'body') return;
+      surface.flushPendingInput();
+      const place = read(surface);
+      if (!place.cells && samePosition(place.anchor, place.head)) return;
+      const [, end] = endsOf(place);
+      surface.setSelection({ anchor: end, head: { ...end } }, { preventScroll: true });
     },
     documentChanged() {
       if (inserting || !waiting.length) return;

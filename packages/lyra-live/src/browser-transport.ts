@@ -14,7 +14,7 @@ import { resolvePreset, type LivePresetId, type LiveProviderPreset } from './pre
 import { askStore, PAGE_STORE_TIMEOUT_MS, withTimeLimit } from './time-limit.js';
 import type { LiveTool } from './tools.js';
 import type { LiveCatalogSource, LiveProviderConfig, LiveSendRequest, LiveTransport, LiveTransportConfig } from './transport-types.js';
-import type { JsonValue, LiveErrorCode, LiveToolApprovalHandler, LiveUsage, LiveWireEvent } from './types.js';
+import type { JsonValue, LiveErrorCode, LiveReasoning, LiveToolApprovalHandler, LiveUsage, LiveWireEvent } from './types.js';
 import { utf8Bytes } from './utf8.js';
 
 /** Options for `browserTransport`. */
@@ -34,6 +34,8 @@ export interface BrowserTransportOptions {
   /** Where finished turns are appended as `byok` records; an append that fails or takes longer than 30 seconds never fails the turn. */
   history?: ConversationStore;
   limits?: LiveLimits;
+  /** Shows the model's reasoning while it works; default `'off'`. Anthropic has titles and summaries, `gemini` summaries; other providers ignore it. */
+  reasoning?: LiveReasoning;
   /** Host price function; a finite, non-negative result becomes `done.costUsd` and the record's `costUsd`. */
   price?(provider: string, model: string, usage: LiveUsage): number | undefined;
   /**
@@ -266,6 +268,7 @@ export function browserTransport(o: BrowserTransportOptions): LiveTransport {
         ...(context === undefined ? {} : { context }),
         tools: [...own, ...(o.tools ?? [])],
         ...(o.limits ? { limits: o.limits } : {}),
+        ...(o.reasoning ? { reasoning: o.reasoning } : {}),
         signal: controller.signal,
         usageSource: 'browser',
         ...(o.price ? { price: o.price } : {}),

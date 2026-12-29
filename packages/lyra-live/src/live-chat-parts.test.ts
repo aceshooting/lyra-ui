@@ -69,6 +69,8 @@ test('a failed stored turn shows its question but does not enter the conversatio
   const record = (extra: Partial<HistoryRecord>) => ({ prompt: 'Q', reply: '', dashboards: [], usage: { input: 0, output: 0 }, usageSource: 'provider', ...extra }) as unknown as HistoryRecord;
   const restored = restoreConversation([record({ outcome: 'error' }), record({ outcome: 'ok', reply: 'A', dashboards: [{ title: 'T', view: 'none' }] })], 5);
   assert.deepEqual([restored.turns.map(turn => turn.id), restored.messages.length, restored.view, restored.title], [[5, 6], 2, undefined, '']);
+  const { view, boardTurn } = restoreConversation([record({ reply: 'A', dashboards: [{ title: 'T', view: { surfaceId: 's' } }] }), record({ reply: 'B' })], 5);
+  assert.deepEqual([view, boardTurn], [{ surfaceId: 's' }, 5]);
 });
 
 /** A window without frames: `readTurn` flushes before each event that is no text. */
@@ -345,9 +347,11 @@ test('controls, canvas and controllers answer when a value, an element or a stor
   roCb([]);
   assert.deepEqual([headerRo.compact, resizes], [false, 0], 'no size is no narrow size');
   roCb([{ contentRect: { width: 511 } } as ResizeObserverEntry]);
-  assert.deepEqual([headerRo.compact, resizes], [true, 1]);
+  assert.deepEqual([headerRo.compact, headerRo.narrow, resizes], [true, true, 1]);
+  roCb([{ contentRect: { width: 719 } } as ResizeObserverEntry]);
+  assert.deepEqual([headerRo.compact, headerRo.narrow, resizes], [false, true, 2]);
   roCb([]);
-  assert.deepEqual([headerRo.compact, resizes], [false, 2]);
+  assert.deepEqual([headerRo.compact, headerRo.narrow, resizes], [false, false, 3]);
   headerRo.hostDisconnected();
   assert.equal(released, 1);
 
