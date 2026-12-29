@@ -16,6 +16,24 @@ function runCli(cwd, ...args) {
   return spawnSync(process.execPath, [cli, 'check-usage', ...args], { cwd, encoding: 'utf8' });
 }
 
+test('identical findings print once with every location, while JSON and counts keep every occurrence', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-check-usage-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const dialog = '<lr-dialog @lr-request-close="close"></lr-dialog>\n';
+  writeFileSync(join(cwd, 'a.html'), dialog.repeat(2));
+  writeFileSync(join(cwd, 'b.html'), dialog);
+  const human = runCli(cwd, '--quiet', '.');
+  assert.equal(human.status, 1);
+  assert.equal(human.stderr.split('[unknown-event]').length - 1, 1);
+  assert.match(human.stdout, /found 3 issue/);
+  const json = runCli(cwd, '--json', '.');
+  assert.equal(json.status, 1);
+  assert.equal(json.stderr, '');
+  const { findings } = JSON.parse(json.stdout);
+  assert.equal(findings.length, 3);
+  for (const { file, line, column } of findings) assert.ok(human.stderr.includes(`${file}:${line}:${column}`));
+});
+
 test('keeps comment offsets exact after characters outside the BMP', () => {
   const emoji = '\u{1F600}';
   const tagsOf = (text) => scanMarkupTags(text, 'page.html').map((entry) => entry.tag);

@@ -202,15 +202,78 @@ test('a change is reported where code can notice it', () => {
   }
 });
 
-test('what one file changes in another is reported, and special cases get one note for the project', () => {
-  const { scratch, invoke } = packagedCli(readRenameLedger(), checkedInventory, readExportDeprecations(), checkedCompatibilityContext);
-  const run = (files, ...flags) => {
+function checkProject(scratch, invoke) {
+  return (files, ...flags) => {
     const directory = fs.mkdtempSync(path.join(scratch, 'case-'));
     for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(directory, name), text);
-    const result = invoke(`--origin=${ORIGIN}`, '--check', `--report=${path.join(directory, 'report.json')}`, ...flags, directory);
-    const report = readJson(path.join(directory, 'report.json'));
-    return { ...result, notes: report.notes ?? [], sites: report.warnings.map((site) => `${path.basename(site.file)} ${site.warningCode}:${site.upstreamMember}`) };
+    const reportPath = path.join(directory, 'report.json');
+    const result = invoke(`--origin=${ORIGIN}`, '--check', `--report=${reportPath}`, ...flags, directory);
+    const report = readJson(reportPath);
+    return { ...result, ...report, notes: report.notes ?? [], sites: report.warnings.map((site) => `${path.basename(site.file)} ${site.warningCode}:${site.upstreamMember}`) };
   };
+}
+
+test('the scanned project narrows possible event senders and groups repeated warnings without merging their sites', (t) => {
+  const { scratch, invoke } = packagedCli(readRenameLedger(), checkedInventory, readExportDeprecations(), checkedCompatibilityContext);
+  t.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+  const run = checkProject(scratch, invoke);
+  const listen = "document.addEventListener('lr-change', save);\n";
+  const page = '<lr-select></lr-select><!-- <lr-chip> -->';
+  const files = { 'a.ts': listen, 'b.html': page, 'c.ts': '// LyraSignaturePad\n/* <lr-tree-select> */' };
+  const helper = 'function mount<T extends HTMLElement>(name: string) { return document.createElement(name); }\n';
+  const clean = run({ ...files, 'extra.ts': helper + "mount<HTMLElement>('app-panel');" });
+  assert.equal(clean.status, 0, clean.stdout);
+  for (const source of [
+    '<LR-TREE-SELECT></LR-TREE-SELECT>',
+    "import '@aceshooting/lyra-ui/components/lr-tree-select.js';",
+    "import '@aceshooting/lyra-ui/components/forms/tree-select/tree-select.class.js';",
+    "document.createElement('lr-tree-select');",
+    'let tree: LyraTreeSelect;',
+  ]) {
+    const result = run({ ...files, 'extra.ts': source });
+    assert.deepEqual(result.warnings.map(({ warningCode, upstreamTag }) => [warningCode, upstreamTag]),
+      [['DETAIL_SHAPE_REVIEW', 'lr-tree-select']], source);
+    assert.doesNotMatch(result.stdout, /lr-signature-pad|lr-chip/);
+  }
+  for (const partial of [
+    { 'a.ts': listen },
+    { ...files, 'extra.ts': 'document.createElement(`lr-${kind}`);' },
+    { ...files, 'extra.ts': 'document.createElement(kind);' },
+    { ...files, 'extra.ts': helper + 'mount(readName());' },
+    { ...files, 'extra.ts': "import '@aceshooting/lyra-ui/all.js';" },
+    { ...files, 'extra.ts': Buffer.from([0xff]) },
+  ]) {
+    const { stdout } = run(partial);
+    assert.match(stdout, /lr-signature-pad:.*lr-tree-select:/);
+    assert.match(stdout, /lr-chip also dispatches/);
+  }
+  const eventOnly = run({ 'a.ts': "const name = 'lr-input'; document.addEventListener(name, save);" });
+  assert.match(eventOnly.stdout, /lr-tree-select:/);
+  const scoped = run({ 'a.ts': "document.createElement(tag('input')).addEventListener('lr-change-request', save);", 'b.html': page });
+  assert.match(scoped.stdout, /DETAIL_SHAPE_REVIEW: .*lr-input:/);
+  const nested = run({ 'a.html': '<lr-radio-group @lr-change-request="save"><lr-radio></lr-radio></lr-radio-group>' });
+  assert.match(nested.stdout, /lr-radio also dispatches/);
+  const grouped = run({
+    'a.ts': listen.repeat(2),
+    'b.html': '<lr-dialog without-close-button></lr-dialog><lr-chip></lr-chip>',
+    'c.ts': `// lyra-migrate-reviewed: NAME_GAINED_OWNER_REVIEW:lr-change\n${listen}${listen}`,
+    'd.ts': "new CustomEvent('lr-request-close');",
+  }, '--diff');
+  assert.equal(grouped.status, 1);
+  assert.match(grouped.stdout, /^--- a\//);
+  assert.doesNotMatch(grouped.stdout, /warning/);
+  assert.equal(grouped.summary.acknowledged, 1);
+  assert.equal(grouped.summary.rewrites, 1);
+  assert.equal(grouped.summary.warnings, 4);
+  assert.equal(grouped.stderr.split('warning NAME_GAINED_OWNER_REVIEW:').length - 1, 1);
+  assert.match(grouped.stderr, /lr-request-close is no longer dispatched by lr-dialog in Lyra 39/);
+  assert.doesNotMatch(grouped.stderr, /lr-drawer/);
+  for (const { file, line, column } of grouped.warnings) assert.ok(grouped.stderr.includes(`${file}:${line}:${column}`));
+});
+
+test('what one file changes in another is reported, and special cases get one note for the project', () => {
+  const { scratch, invoke } = packagedCli(readRenameLedger(), checkedInventory, readExportDeprecations(), checkedCompatibilityContext);
+  const run = checkProject(scratch, invoke);
   try {
     const catalog = { 'fr.ts': "export default { valueInvalid: 'Numéro incorrect.' };\n", 'i18n.ts': "import fr from './fr';\nregisterLyraLocale('fr', fr);\n" };
     assert.deepEqual(run({ ...catalog, 'page.html': '<lr-phone-input></lr-phone-input>\n' }).sites, ['fr.ts GLOBAL_REVIEW:valueInvalid']);

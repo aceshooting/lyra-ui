@@ -26,6 +26,7 @@ import { reportModuleReviews } from './migration-module-reviews.mjs';
 import { SCRIPT_FILE, applyGlobals } from './migration-profile-globals.mjs';
 import {
   LISTENER_CALL_BEFORE,
+  TAG_API_CALL_BEFORE,
   ackName,
   attributeEnd,
   attributeStrings,
@@ -33,6 +34,7 @@ import {
   bindsMember,
   boundMemberNames,
   childSlot,
+  collectEventSources,
   compoundTypeBefore,
   constructedEventNames,
   directChildTokens,
@@ -95,8 +97,6 @@ const DEPRECATED_MEMBER_REVIEW = 'DEPRECATED_MEMBER_REVIEW';
 const DEPRECATED_CONTENT_REVIEW = 'DEPRECATED_CONTENT_REVIEW';
 const RENAME_CONFLICT_REVIEW = 'RENAME_CONFLICT_REVIEW';
 const UNUSED_ACKNOWLEDGEMENT = 'UNUSED_ACKNOWLEDGEMENT';
-const TAG_API_CALL_BEFORE =
-  /(?:\b(?:createElement|querySelector(?:All)?|closest|matches|unsafeStatic|literal)|\bcustomElements\s*\.\s*(?:get|whenDefined|define))\s*(?:<[^>\n]+>)?\(\s*$/;
 const ANCHORED_MEMBER =
   /\b(?:querySelector|closest|createElement)\s*(?:<[^>\n]+>)?\(\s*(['"`])(lr-[a-z0-9]+(?:-[a-z0-9]+)*)\1\s*\)\s*!?\s*(?:\?\.|\.)\s*([A-Za-z_$][\w$]*)/g;
 const ATTRIBUTE_METHODS = new Set(['setAttribute', 'getAttribute', 'hasAttribute', 'removeAttribute', 'toggleAttribute']);
@@ -145,6 +145,7 @@ export function migrateRenameText(original, contract, options) {
   const mentioned = mentionedTags(original, new Set([...profile.tags, ...(profile.reviewUpgrade ? upgradeTags : []), ...profile.data.globals.flatMap((entry) => entry.tag ?? [])]), inComment);
   // What the other scanned files show: the first pass collects it, a single text only knows itself.
   const project = options.project ?? null;
+  if (options.collectEventSources) collectEventSources(original, inComment, options.collectEventSources);
   const nesting = project?.nesting ?? (profile.data.detailChanges.length || profile.data.retiredEvents.length
     ? nestedTags(original, openingTokens, profile.tags, inComment)
     : new Map());
@@ -348,10 +349,16 @@ export function migrateRenameText(original, contract, options) {
    * The entries whose events a listener on `owner` can hear. One that dispatches the event itself is
    * assumed to be listened to for its own, unless the markup shows a changed component inside it.
    */
-  const heardFrom = (entries, own, name, owner, nested) =>
-    own || profile.exposes('event', name, owner)
-      ? entries.filter((entry) => entry === own || nested().has(entry.tag))
-      : entries;
+  const heardFrom = (entries, own, name, owner, nested) => {
+    if (!entries.length) return entries;
+    if (own || profile.exposes('event', name, owner)) return entries.filter((entry) => entry === own || nested().has(entry.tag));
+    // Narrow only speculative reviews, never a rewrite. A fragment with no identifiable
+    // sender for this event, an incomplete scan or a computed tag still needs review.
+    const sources = project?.eventSources;
+    if (!sources || sources.dynamic) return entries;
+    const used = entries.filter(({ tag }) => sources.tags.has(tag) || sources.possible.has(tag));
+    return used.length || profile.exposers('event', name).some((tag) => sources.tags.has(tag)) ? used : entries;
+  };
   const noTags = () => new Set();
   const inside = (token) => tagsInside(original, token, openingTokens, inComment);
   /** What a listener on an element that a script names can hear from: the markup shows it, or else every component of this file counts. */

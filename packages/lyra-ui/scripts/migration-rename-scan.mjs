@@ -8,6 +8,8 @@ const SELECTOR_LOOKBEHIND = 256;
 const STYLESHEET_FILE = /\.(?:css|scss|sass|less|pcss|styl)$/i;
 const MARKUP_FILE = /\.(?:html?|xhtml|md|markdown|vue|svelte)$/i;
 export const LISTENER_CALL_BEFORE = /(?:\b(?:add|remove)EventListener|\bHostListener)\s*\(\s*$/;
+export const TAG_API_CALL_BEFORE =
+  /(?:\b(?:createElement|querySelector(?:All)?|closest|matches|unsafeStatic|literal)|\bcustomElements\s*\.\s*(?:get|whenDefined|define))\s*(?:<[^>\n]+>)?\(\s*$/;
 
 export function mergeRanges(ranges) {
   const merged = [];
@@ -475,6 +477,70 @@ function membersSetOn(text, name, inComment) {
 }
 
 const classTag = (name) => `lr-${kebabCase(name.replace(/^Lyra/, '').replace(/^[A-Z]/, (letter) => letter.toLowerCase()))}`;
+
+/** A local factory may forward a tag parameter. Count its literal arguments only when
+ * every reference calls the function directly. Passing the factory elsewhere is ambiguous. */
+function literalFactoryCalls(text, offset, argument, inComment) {
+  const header = /(?:^|\n)(?:async\s+)?function\s+(\w+)(?:<[^>\n]+>)?\s*\(\s*(\w+)\b[^)\n]*\)[^{\n]*\{\s*(?:return\s+|const\s+\w+\s*=\s*)document\.$/d;
+  const declaration = header.exec(text.slice(0, offset));
+  if (!declaration || declaration[2] !== argument) return false;
+  const reference = new RegExp(`\\b${declaration[1]}\\b(?:<[^>\\n]+>)?\\s*(\\()?`, 'g');
+  let called = false;
+  for (const match of text.matchAll(reference)) {
+    if (match.index === declaration.indices[1][0] || inComment(match.index)) continue;
+    if (!match[1]) return false;
+    const [first] = argumentRanges(text, match.index + match[0].length - 1);
+    if (!first || !staticStrings(text, ...first)) return false;
+    called = true;
+  }
+  return called;
+}
+
+/** Include unchanged senders too. A listener for lr-input alone is not evidence of an input element. */
+export function collectEventSources(text, inComment, sources) {
+  if (sources.dynamic) return;
+  const computed = /(?<![\w-])lr-[\w-]*(?:\$\{|['"`]\s*\+)|(?<!<)<\$\{|\/components\/\$\{|@aceshooting\/lyra-ui\/(?:ssr\/)?all\.js\b/gi;
+  for (const match of text.matchAll(computed)) {
+    if (!inComment(match.index)) {
+      sources.dynamic = true;
+      return;
+    }
+  }
+  for (const match of text.matchAll(/\b(createElement|tag)\s*(?:<[^>\n]+>)?\s*\(/g)) {
+    if (inComment(match.index)) continue;
+    const [first] = argumentRanges(text, match.index + match[0].length - 1);
+    if (!first) continue;
+    const values = staticStrings(text, ...first);
+    if (values) {
+      if (match[1] !== 'tag') continue;
+      for (const { value } of values) if (value) sources.tags.add(`lr-${value}`);
+    } else {
+      const argument = text.slice(...first).trim();
+      if (!/^tag\s*\(/.test(argument) && !literalFactoryCalls(text, match.index, argument, inComment)) {
+        sources.dynamic = true;
+        return;
+      }
+    }
+  }
+  // Tag names cover markup, selectors, createElement and registration imports. Class modules
+  // can be imported without a local Lyra class name, e.g. tree-select/tree-select.class.js.
+  const names = /(?<![\w-])(lr-[a-z0-9-]+)(?![\w-])|\b(Lyra[A-Z]\w*)\b|\/([a-z0-9-]+)\.class\.js\b/gi;
+  for (const match of text.matchAll(names)) {
+    if (inComment(match.index)) continue;
+    const tag = match[1]?.toLowerCase() ?? (match[2] ? classTag(match[2]) : `lr-${match[3]}`);
+    if (match[1] && tag === 'lr-input') {
+      const before = text.slice(Math.max(0, match.index - 120), match.index);
+      if (/(?:@|on:|\s\(|\b(?:addEventListener|removeEventListener|HostListener|CustomEvent)\s*\(\s*['"`](?:\w+:)?)$/.test(before)) continue;
+      // An unanchored literal could be either a tag or an event name. It can keep a
+      // warning about the input but cannot rule out other senders of its events.
+      if (/['"`]$/.test(before) && !TAG_API_CALL_BEFORE.test(before.slice(0, -1))) {
+        sources.possible.add(tag);
+        continue;
+      }
+    }
+    sources.tags.add(tag);
+  }
+}
 
 /** The elements that the declarations of `receiver` name, by a selector, a tag or a class such as `LyraTable`. */
 function declaredTags(text, receiver, inComment) {

@@ -6,6 +6,7 @@ import {
   contentRanges, filledSlots, hasOpaqueContent, ownEventNames, readRemovedNames, svelteShorthands, templateBinding,
 } from './check-usage-members.mjs';
 import { collectConsumerSourceFiles } from './consumer-tokens.mjs';
+import { printDiagnostics } from './lib/diagnostic-locations.mjs';
 import { OPTIONAL_PEER_ENHANCEMENTS } from './optional-peer-enhancements.mjs';
 
 const usage = `Usage: lyra-ui check-usage [options] [path or glob ...]
@@ -13,6 +14,7 @@ Check HTML, TypeScript, JSX, Vue, Svelte and Astro sources for unknown <lr-*> ta
 unknown attributes, properties and events, removed slots, deprecated usage, missing registration imports and missing
 optional peers. Attributes and events are read in the syntax of Lit, React, Vue, Svelte and Angular templates.
 Directories are scanned recursively. Quote globs to expand them inside the CLI.
+Identical findings print once with all locations. JSON keeps each occurrence.
 With no paths, scan the current directory. Exit 0 when clean, 1 for findings, 2 for input errors.
 
 Options:
@@ -1495,14 +1497,9 @@ export function runCheckUsage(args, options = {}) {
     if (json) {
       console.log(JSON.stringify(report, null, 2));
     } else {
-      for (const finding of report.findings) {
-        console.error(`${finding.file}:${finding.line}:${finding.column} [${finding.rule}] ${finding.message}`);
-      }
-      if (!quiet) {
-        for (const advisory of report.advisories) {
-          console.log(`${advisory.file}:${advisory.line}:${advisory.column} [${advisory.rule}] ${advisory.message}`);
-        }
-      }
+      const describe = (entry) => ` [${entry.rule}] ${entry.message}`;
+      printDiagnostics(report.findings, describe, console.error);
+      if (!quiet) printDiagnostics(report.advisories, describe, console.log);
       if (!quiet || report.findings.length > 0) {
         const advisorySuffix = report.summary.advisories > 0
           ? ` and ${report.summary.advisories} advisory(s)`

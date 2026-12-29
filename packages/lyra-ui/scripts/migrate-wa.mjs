@@ -14,6 +14,7 @@ import {
   readExportDeprecations,
   readRenameLedger,
 } from './migration-contract.mjs';
+import { printDiagnostics } from './lib/diagnostic-locations.mjs';
 import { decodeUtf8 } from './lib/utf8-text.mjs';
 import { upgradeNotes } from './migration-upgrade-reviews.mjs';
 import { migrateText } from './migration-transforms.mjs';
@@ -361,11 +362,14 @@ export function migrateFiles({
     const blockedLocalMigrations = new Set();
     const constructedEvents = new Set();
     const scriptedDefaults = new Set();
-    const project = { mentioned: new Map(), nesting: new Map(), registersLocale: false, signs: new Map() };
+    const eventSources = contract.renameProfiles.get(origin)?.reviewUpgrade && !unreadable.length
+      ? { tags: new Set(), possible: new Set(), dynamic: false } : null;
+    const project = { mentioned: new Map(), nesting: new Map(), registersLocale: false, signs: new Map(), eventSources };
     for (const [file, original] of originals) {
       const analysis = migrateText(original, contract, {
         file: reportPathName(file, cwd),
         origin,
+        collectEventSources: eventSources,
       });
       for (const key of analysis.blockedLocalMigrations) blockedLocalMigrations.add(key);
       for (const name of analysis.constructedEvents ?? []) constructedEvents.add(name);
@@ -589,7 +593,8 @@ function printUsage() {
 
 Only exact and fully rewritten inventory mappings change automatically. Conceptual, unsafe,
 unsupported, unknown, and unresolved deep-import uses remain unchanged with source-located
-warnings. The optional JSON report has a stable schema for CI and review tooling.
+warnings. Identical warnings print once with all locations. The optional JSON report
+keeps each site separately in a stable schema for CI and review tooling.
 
 Without --origin, only Web Awesome and Shoelace migrations run: tags, members, package and
 registration imports, theme/native/utility stylesheet imports, the autoloader entry, and the
@@ -606,8 +611,9 @@ reports removed localization keys, and runs the theme-scopes rule. --origin=lyra
 listeners of events removed in Lyra 32, detail and default changes, with each replacement.
 --origin=lyra-v32 rewrites custom properties folded in Lyra 33 and reports changed property
 semantics. --origin=lyra-v38 migrates names that change from Lyra 38 to Lyra 39 and reports
-changed events, details, values and package exports. Lyra profiles never rewrite
-tags. Run a Lyra profile with the CLI of the installed release, after upgrading.
+changed events, details, values and package exports. Scan the component sources and
+listeners together so the v38 profile can narrow the possible event senders.
+Lyra profiles never rewrite tags. Run a Lyra profile with the CLI of the installed release, after upgrading.
 
   --dry-run, -n        report changes without writing source files
   --check              exit nonzero when rewrites or warnings remain; never write source files
@@ -726,6 +732,8 @@ export function collectFiles(targets, extensions) {
   return [...files].sort();
 }
 
+const describeWarning = (entry) => `  warning ${entry.warningCode}: ${entry.message}`;
+
 export function run(argv, { compatibilityContext = null, currentExportDeprecations = null } = {}) {
   let options;
   try {
@@ -759,7 +767,7 @@ export function run(argv, { compatibilityContext = null, currentExportDeprecatio
       const log = options.diff ? console.error : console.log;
       if (options.diff) process.stdout.write(report.diff);
       for (const entry of report.changes) log(`${entry.file}:${entry.line}:${entry.column}  ${entry.action}: ${entry.message}`);
-      for (const entry of report.warnings) log(`${entry.file}:${entry.line}:${entry.column}  warning ${entry.warningCode}: ${entry.message}`);
+      printDiagnostics(report.warnings, describeWarning, log);
       log(`${report.filesScanned} file(s) scanned, ${report.filesChanged} changed, ${report.summary.rewrites} rewrite(s), ${report.summary.warnings} warning(s).`);
       if (options.dryRun && report.filesChanged) log('Dry run only -- no source files were written.');
       if (options.report) log(`JSON report written to ${options.report}.`);
@@ -795,9 +803,7 @@ export function run(argv, { compatibilityContext = null, currentExportDeprecatio
     for (const entry of report.changes) {
       log(`${entry.file}:${entry.line}:${entry.column}  ${entry.action}: ${entry.message}`);
     }
-    for (const entry of report.warnings) {
-      log(`${entry.file}:${entry.line}:${entry.column}  warning ${entry.warningCode}: ${entry.message}`);
-    }
+    printDiagnostics(report.warnings, describeWarning, log);
     for (const { tag, member, files: count, message } of report.notes ?? []) log(`note ${tag}${tag.startsWith('@') ? '/' : '.'}${member}, used in ${count} file(s): ${message}`);
     log(
       `${report.filesScanned} file(s) scanned, ${report.filesChanged} changed, ` +
