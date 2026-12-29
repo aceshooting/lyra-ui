@@ -10,4 +10,3 @@
 - `lr-flow-controls`, `lr-flow-minimap` and `lr-flow-run-status` find a canvas that a scoped registry defines later, and wait for it once.
 - `prepareLyraSeriesData()` with `maxTotalEntries` drops other samples of every series before the lowest or highest sample of one, in any order of the series.
 - `FormErrorSummaryController` keeps its errors when any listener cancels the reset, not only one that was added earlier, and ignores a control that belongs to another form through its `form` attribute.
-- `addEventListener('constructor', ...)` on a component no longer logs a warning about a removed event.

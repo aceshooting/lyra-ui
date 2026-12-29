@@ -6,7 +6,7 @@ Fixes in `lr-select`, `lr-combobox`, `lr-date-picker` and `lr-date-input`.
 
 Change that can need an edit in your application:
 
-- TypeScript code that constructs an `lr-filter` event passes `{ query, value }` in its detail, and `{ query, searchTerm }` for the `lr-search-change` of `lr-data-grid`. Listeners need no change.
+- TypeScript code that constructs an `lr-filter` event for `lr-combobox` passes `{ query, value }` in its detail, and `{ query, searchTerm }` for the `lr-search-change` of `lr-data-grid`. Listeners need no change.
 
 Fixes:
 

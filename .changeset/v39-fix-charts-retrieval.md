@@ -9,13 +9,11 @@
 - `lr-lite-chart`: a server render contains the points of a scatter chart and its reference lines, and the browser keeps them when it hydrates the page.
 - `lr-lite-chart`: when the code for a scatter plot, an annotation or another plot part cannot load, the chart shows and announces a localized message (`part="error"`). The next chart update tries again.
 - `lr-lite-chart`: `legend-display="value-percentage"` uses the localized `chartValuePercentageLabel` message instead of fixed brackets.
-- `lr-box-plot`: `exportData('csv')` works without `labels`.
+- `lr-box-plot` exports CSV rows with a blank category when you set `labels` to `null` or `undefined`.
 - `lr-graph`: when its own 2D, 3D or source code cannot load, the graph shows and announces a localized message instead of loading for ever, `updateComplete` resolves, and a later update tries again.
 - `lr-lite-chart`: the reading line of the canvas renderer is hidden while a pointer selects or moves a range.
 - `lr-retrieval-results`: the selection checkboxes appear in a long list that was first rendered while hidden.
-- `lr-chart`: `exportData()` and `snapshotPng()` use the latest `preparedData` when it was replaced several times within one frame.
-- `lr-chart` and its typed charts: when the chart's own code cannot load, the chart shows and announces a localized message and keeps its data table instead of loading for ever; the next update tries again. When only the zoom, data-label or annotation code cannot load, the chart is drawn without that feature and says so. `revealSourcePoint()` resolves `false` instead of rejecting.
-- `lr-chart`, `lr-scatter-chart` and `lr-bubble-chart`: spatial `preparedData` no longer shows an error when its code arrives before the canvas code.
+- If the rendering code for `lr-chart` or a typed chart fails to load, the chart displays and announces a localized message, keeps its data table and retries on the next update. If only the zoom, data-label or annotation code fails to load, the chart draws without that feature and says so. If the prepared data code fails to load, `revealSourcePoint()` resolves to `false`.
 - `lr-lite-chart`: when the canvas code cannot load, the marks are drawn as SVG instead of leaving the plot empty. When the zoom or time-axis code cannot load, the chart says so.
 - `lr-lite-chart`: bars with `bar-slot-width` stay aligned with their labels in dense charts and with `renderer="canvas"`; such a chart is drawn as SVG.
 - `lr-lite-chart`: under RTL, the arrow keys on a canvas scatter chart move in the direction of the key, as they do on the SVG chart.
@@ -24,7 +22,7 @@
 - `lr-choropleth`: a map whose coordinates pass ±180° or ±90° by a rounding error is drawn instead of refused.
 - `lr-knowledge-graph-explorer`: when the code of the path or of the node details cannot load, it shows and announces a localized message (part `load-error`) that clears with the activation it belongs to, and the next path or node tries again.
 - `lr-heatmap` and `lr-sequence-strip`: when the code for a source cannot load, other updates no longer wait for another download. A new source, a reveal, a reconnection or Retry asks again.
-- `lr-chart` and its typed charts: from the assignment of `preparedData` on, `exportData()` no longer returns the preceding `labels` and `datasets`, also while the code for prepared data loads or after it failed to load. `snapshotPng()` rejects in that failure instead of returning the preceding picture.
+- `lr-chart` and its typed charts: from the assignment of `preparedData` on, `exportData()` no longer returns the preceding `labels` and `datasets`, also while the code for prepared data loads or after it failed to load. `snapshotPng()` rejects if that code fails to load.
 - `lr-heatmap`: when a `matrixSource` or its code cannot load, the message has a Retry button (`part="source-retry"`).
 - `lr-lite-chart`: on the canvas renderer, a missing value or a hidden series is no longer hovered or activated, and the arrow keys announce a missing value as "No data". Points are announced with the text of the value formatter, as on the SVG chart.
 - `lr-lite-chart`: the percentages in the legend of a pie or doughnut chart that shows a sample are shares of the whole data.
@@ -35,14 +33,12 @@
 - `lr-knowledge-graph-explorer`: details whose popover code arrives late do not open when a search has replaced their record.
 - `lr-knowledge-base`: a click on the actions of a row opens the menu also when its code is still loading, and a failed download is announced.
 - `lr-rag-answer`: when the focused citation or source disappears, keyboard focus moves to the same citation in the grounding summary, to its neighbor, or to the answer.
-- `lr-claim-evidence`: a claim shows its first 20 citations, the selected claim its first 500, with a note when it has more.
-- `lr-grounding-summary`: the claim activated last is marked as selected and shows all its citations and quotes, up to 500, instead of the first 20. It is no longer selected once it is not shown any more.
-- `lr-source-picker` and `lr-ingestion-queue`: color tokens set with `::part()` apply again.
+- `lr-claim-evidence` initially shows up to 20 citations per claim. Selecting or expanding a claim shows up to 500, with a note when there are more.
+- `lr-grounding-summary` selects the last claim you activated and clears the selection when that claim leaves the list.
 - Retrieval components: a `label` that holds only spaces keeps the default name.
 - `lr-graph` with `layout="layered"`: a free node is never placed on a fixed node whose coordinate is close to the largest safe integer. The layout refuses a coordinate that leaves no room, as it does for larger ones. Nodes keep the whole gap where half a node is lost in rounding, and a graph of fixed nodes only is never refused for space that no free node needs.
 - `lr-knowledge-graph-explorer`: `revealSourceKey()` works when it is called before the source code has loaded, and yields to a search or type filter that changes meanwhile.
 - `lr-graph`: a `focusNode()` call in the 2D or 3D view that waits for the source code to load yields to a page, page size, search or type filter that changes meanwhile.
-- `lr-graph`: a `graphSource` assigned together with its own `sourcePageNumber` and `sourcePageSize` after the last source was cleared starts at that page, also before the source code has loaded.
 - `lr-knowledge-graph-explorer` and `lr-graph`: a `sourcePageNumber` assigned before the source code has loaded is kept, also in the markup of the explorer. A new search or type filter starts at page 1.
 - `lr-knowledge-graph-explorer`: moving the element in the page keeps its `sourcePageNumber`. A source, page size, search or type filter that changed meanwhile still starts at page 1.
 - `lr-category-bar`: the first and last value of the scale stay readable in a wide bar when their range is very narrow.

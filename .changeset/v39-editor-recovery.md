@@ -3,4 +3,4 @@
 ---
 
 - `lr-code-editor`: when the syntax highlighter or a grammar could not be loaded, the editor tries again on the next focus and with later edits.
-- `lr-rich-text-editor`: Escape closes the link editor from the text and the toolbar too when its popup code could not be loaded, and the focus returns to the text.
+- `lr-rich-text-editor` loads the link overlay on demand. Escape closes the link editor and returns focus to the text even while that code is loading or if it fails.

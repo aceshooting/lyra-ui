@@ -24,7 +24,7 @@ Also changed in `@aceshooting/lyra-3d/graph-gl2`:
 - Translucent nodes and edges have their own opacity. Before, the page showed through an opaque background.
 - `setCamera()`, `fit()` and `focus()` are no longer reported to the host when they follow a drag or a wheel turn within one frame.
 - The item under a pointer that comes to rest is always reported, also while earlier lookups are still running.
-- A repeated `webglcontextrestored` event, or an engine disposed inside `wheelZoom`, no longer leaks GPU objects or a timer.
+- Repeated `webglcontextrestored` events no longer leak GPU objects.
 - White nodes and edges are white. White, and other colors with full green and blue and at least half red, was drawn black or dark.
 - An edge that passes behind the camera is drawn up to the camera, also when its other end is very far behind it. Before, it vanished or flipped.
 - Hits follow a new `pointSize` or `lineWidth` from `setStyle()` at once.

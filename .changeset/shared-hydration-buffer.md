@@ -2,4 +2,4 @@
 '@aceshooting/lyra-ui': patch
 ---
 
-An element that hydrates before its recovery code has loaded keeps its waiting data in one place. Nothing changes for applications.
+Hydration recovery loads on demand. Elements buffer early property writes and callbacks while it loads.

@@ -2,7 +2,7 @@
 "@aceshooting/lyra-ui": major
 ---
 
-- `lr-filter-bar`: `defaultValue` of a built-in filter has the shape of its value: a string array for `checkbox-menu` and a `combobox` with `multiple`, a string for the others. Another shape is a type error and is ignored; before, `reset()` stored a value that the control could not show. Write `defaultValue: 'x'` instead of `['x']` for a text filter.
+- In `lr-filter-bar`, use a string array for `defaultValue` on a `checkbox-menu` or a multiple `combobox`. Use a string for `text`, `select`, `date`, `date-range` and a single-value `combobox`. The wrong shape is a type error and is ignored. Previously, `reset()` could store a value the control could not show. Use `defaultValue: 'x'` instead of `['x']` for a text filter. The `chip` and `custom` types still accept a string, a string array or a boolean.
 - `lr-filter-bar`: `filters` reads as `readonly LyraFilterBarFilterDefinition[]`, no longer as the type of the assigned tuple, because invalid and repeated definitions are left out and the array is frozen. Find a definition by its `filterId`. In `LyraFilterBarValueFor`, a `combobox` whose `multiple` is a `boolean` variable gives `string | readonly string[]`; narrow it with `typeof value === 'string'`.
 - `LyraFilterBarComboboxDefinition` is a union. Use an intersection to add fields in place of extending or merging the interface. When setting a default, branch on a dynamic `multiple` flag so each definition has the matching default.
 - `lr-filter-bar`: a callback of a replaced custom filter no longer changes a pending edit of the new one.

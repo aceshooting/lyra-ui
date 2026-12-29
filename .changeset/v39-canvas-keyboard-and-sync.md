@@ -10,6 +10,5 @@ Fixes in the charts, the timeline and the table.
 - `lr-lite-chart` keeps the band of two visible series when another series is hidden, totals the plotted points in the legend of a scatter chart, and spreads very large values on a logarithmic scatter axis.
 - `lr-lite-chart` applies the shared limit on values to every series when only some of them are typed arrays.
 - `snapshotPng({ includeLegend: true })` shows the legend swatch of a dashed line.
-- `revealSourcePoint()` of `lr-chart` finds a point of the latest `preparedData` when it was replaced twice within one frame.
 - In `lr-timeline` with `marker-alignment="center"`, forced colors no longer cover the markers, and connectors end outside large ordered markers.
 - Sortable headers of `lr-table` show the pointer cursor.

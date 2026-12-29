@@ -8,7 +8,7 @@
 - `data-dialog` and `data-drawer` buttons work inside a closed shadow root that holds the dialog or drawer.
 - `lr-dialog` and `lr-drawer` return focus to the first opener after a `lr-hide` listener reopened them. `prompt()` resolves with the value that `validate` accepted, also when a listener clears the field while the dialog closes.
 - `lr-action-bar` sends no `lr-clear` for a selection that a `lr-clear-request` or `lr-close` listener opened the bar for.
-- `lr-notification-list` ignores a read button that is still visible after `without-read-actions` was set. `toggle()` of `lr-help` counts each call before the first render.
+- `lr-notification-list` ignores a read button that is still visible after `without-read-actions` was set.
 - `lr-empty` and `lr-app-rail-group` follow a heading `role` that is added or removed in place.
 - `lr-kbd`, `lr-empty`, `lr-badge` and other components that treat an empty default slot differently follow text that is written into an existing text node.
 - `lr-sheet`: a panel that you drag away leaves from where you release it, and the drag no longer sizes a sheet inside it.

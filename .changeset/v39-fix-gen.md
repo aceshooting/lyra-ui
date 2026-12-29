@@ -20,7 +20,7 @@
 - `exportLyraTemplate()` still accepts a mapping that lists `withoutFocusButton` for `entity-card`; the property is now `withoutFocus`.
 - `lyra-gen init` writes nothing when one of its file names is taken by a broken link. It left some of its files behind.
 - The dashboard example shows a detail from the current records when a refresh ends first, and returns to the overview when the record is gone. The saved dashboard example clears the revision history when another dashboard opens.
-- The `gauge` and `sparkline` roles set the current names of the element properties, so they no longer cause deprecation warnings. Views keep `showThresholds` and `appearance`.
+- The `gauge` and `sparkline` roles map `showThresholds` and `appearance` to `withThresholds` and `fillStyle`. Views keep their existing property names.
 - `exportLyraTemplate()` refuses a URL with a backslash, a tab or a line break, which could lead to another host.
 - `createModelContext()` fails for a context over the snapshot limits instead of returning no value.
 - `<lr-gen-devtools>`: focus stays on its node when nodes are added or removed above it.
@@ -29,7 +29,7 @@
 - An isolated view that was prepared once can be validated, patched and rendered again: the isolation markers no longer count against the allowed children of a container, and validating it again reports no extra warning for them.
 - `diffDashboardDefinitions()` compares a value under a key such as `toString` or `valueOf` correctly when only one of the two definitions has it.
 - `whenSettled()` of `<lr-gen-view>` resolves with `superseded` when its document is replaced or removed before the first frame. It stayed pending when the replacement belonged to another surface.
-- `exportDisplayedView()` keeps `slot` and `a11y`, leaves out empty `props`, and gives repeated nodes ids that `validateView()` accepts (`row:a` instead of `row@a`).
+- `exportDisplayedView()` keeps `slot` and `a11y`, leaves out empty `props`, and gives repeated nodes ids that `validateView()` accepts (`row:sa` instead of `row@sa` for the string key `a`).
 - `exportLyraTemplate()` accepts a view whose component takes its accessible name from an ancestor, such as a heatmap in a panel.
 - A2UI: deleting an array item no longer leaves an empty component, and a surface id that no view can have is refused with `a2ui-surface-id`. AG-UI: a patch that removes the whole state container clears the state.
 - `DashboardApplication.refresh()` gives way to a navigation that `onChange` or a cleanup hook starts while it takes the old dashboard down. It mounted the old one again.

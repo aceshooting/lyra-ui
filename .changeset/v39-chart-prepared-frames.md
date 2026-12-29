@@ -2,6 +2,6 @@
 "@aceshooting/lyra-ui": patch
 ---
 
-A line `lr-chart` whose `preparedData` is replaced several times within one frame draws the first
-replacement at once and only the latest of the others, in the next frame. `prepareLyraSeriesData()`
+When a line chart can update in place, `lr-chart` batches repeated assignments to `preparedData`. It draws the first
+replacement immediately and the latest of the others on the next frame. `prepareLyraSeriesData()`
 creates objects only for the points it may keep, so preparing a long series takes less time.

@@ -17,7 +17,7 @@
 - `lr-tree-select`: in single mode `defaultValue` reports the first of `defaultValues` when they are set, the value a form reset restores.
 - `lr-table`: focus inside an end-aligned cell stays when a table with `stack="auto"` starts or stops stacking.
 - `lr-condition-builder`: the nested-group button, labels and announcements (`queryBuilderAddGroup`, `queryBuilderRemoveGroup`, `queryBuilderGroupLabel`, `queryBuilderGroupAdded`, `queryBuilderGroupRemoved`) are translated in every locale instead of always being English.
-- Translations: 237 messages in 47 locales are corrected, among them the workbook editor's formula help, the org chart's dotted-line relation, and the word for a spreadsheet cell in Hausa and Igbo.
+- Translations include the workbook editor's formula help, the org chart's dotted-line relation and the word for a spreadsheet cell in Hausa and Igbo.
 - `lr-scheduler` and `lr-gantt`: with `editable`, clicking an event or a task bar with a mouse or pen selects it again. Until now only touch and the keyboard could select.
 - `lr-data-grid`: a failed load of an on-demand part no longer leaves the grid without an answer. A copy always ends in `lr-copy` or `lr-copy-error`, editing is tried again after a reconnect, and `error` and `groupBy` show their text at once, also in server-rendered markup. A checkbox or expand button used before the selection code has arrived takes effect when it does.
 - `lr-data-view`: SVG and PNG export of a visible chart works after the element moves in the document.
@@ -27,7 +27,7 @@
 - `lr-select`, `lr-tree-select`: when an `lr-show` or `lr-hide` listener reverses the request while the opposite transition still runs, that transition finishes and fires its `lr-after-hide` or `lr-after-show`. A `hide()` promise no longer stays pending after disabling the control interrupted an earlier opening.
 - `lr-tree-select`, `lr-search-query-input`: a popup whose positioning code cannot load closes instead of staying open unseen. `show()` settles, and Enter in the query input runs the search instead of picking an invisible suggestion.
 - `lr-tree-select`: the arrow key that enters an expanded branch reaches its first visible child while a filter hides earlier ones.
-- `lr-input`: when the code for `keypad`, `mask` or `formatValue` cannot load, the field stays usable and the load is tried again on focus or reconnect, not on every keystroke.
+- `lr-input` loads its keypad and mask formatting on demand. While they are unavailable, the field still parses typed text and applies `formatValue`. A failed load is tried again on focus or reconnect.
 - `lr-input`: with a `mask` whose literal text has letters or digits, such as `+1 (999) 999-9999`, a typed character equal to one of them is kept. With `mask`, `formatValue` or `parseValue`, text composed with an input method is formatted once the composition ends.
 - `lr-button`: the first Enter in a form with one native field submits once, through the button.
 - `lr-time-input`: the picker keeps to `min` and `max` with `step="any"`.
@@ -41,7 +41,7 @@
 - `lr-date-input`: with `granularity="week"`, a changed `first-day-of-week` or `locale` moves the value to the new week at once. A form submitted in the same task no longer sends the old week or skips its limits.
 - `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`: `:state(blank)` matches from the first render. The text fields, `lr-code-editor`, `lr-date-input`, `lr-time-input`, `lr-otp-input`, `lr-phone-input`, `lr-select`, `lr-model-select` and `lr-voice-picker` drop their invalid look (`data-invalid`) in the same task as a form reset.
 - `lr-time-range`: `:state(disabled)` matches, also inside a disabled fieldset. `lr-checkbox`: an unknown `size` reads as `m`.
-- `lr-tree-select`: assigning a string or `null` to `defaultValue` replaces `defaultValues`, as assigning an array already does. Before, the assignment was ignored while `defaultValues` was set.
+- `lr-tree-select`: assigning a string, an array or `null` to `defaultValue` replaces `defaultValues`.
 - `lr-key-value-input`: `key-pattern` checks nested repetition such as `(a+)+` in linear time instead of ignoring it. Lookarounds and large counts are checked in linear time too. A pattern with a backreference is still ignored, and so is a counted group with thousands of copies.
 - `lr-log-viewer`: with `regex`, a pattern whose parts differ only in upper and lower case can no longer freeze the page.
 - `lr-log-viewer`: with `regex`, a search that takes longer than one second over all entries stops, shows the invalid-pattern notice and searches for the plain text. Before, a slow pattern could stop the page for minutes on a long log. One long line no longer takes more than a fraction of that second.
@@ -57,15 +57,13 @@
 - Form controls: a constraint such as `pattern`, `min` or `readonly` that changes right before the control gets a form, for example through its `form` attribute, counts for a submission in the same task.
 - Form controls: a required server-rendered field that was emptied or filled before its component arrived has the right validity at once.
 - `lr-token-input`, `lr-key-value-input`, `lr-date-input`, `lr-file-input`: their own limits (`minTags`, `maxTags`, `maxEntries`, `keyPattern`, `allowDuplicates`, `disabledDates`, `minRange` and others) also count for a form submission in the same task.
-- `lr-slider`: `value`, `max` and `step` written in one task inside a form are applied together, so `value = 0.25` with `max = 1` and `step = 0.01` stays 0.25.
 - `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker` and `lr-unit-picker`: `with-clear` (`withClear`) shows the clear button, as on `lr-select`. `clearable` stays as a second name.
 - `lr-key-value-input`: `spellcheck`, `autocapitalize` and `autocorrect` reach the key and value inputs.
 - `lr-code-editor`: a screen reader says the severity of warnings and notes in the diagnostic list, not only of errors.
 - `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-model-select` and `lr-voice-picker`: on a Turkish or Azerbaijani page, a search with a plain `i` finds codes that contain an `I`, such as `INR` and `Europe/Istanbul`.
 - `lr-log-viewer`, `lr-flame-graph` and `lr-search-query-input`: a search reads `I`, `ı`, `İ` and `i` as the same letter, so `istanbul` finds `İstanbul` and `ığdır` finds `Iğdır`. `lr-search-query-input` also suggests a facet when the typed part of its label mixes ASCII and other letters, such as `işl` for `İşlem` or `grö` for `Größe`.
 - `lr-otp-input`, `lr-phone-input`, `lr-number-input` with `localized` and `lr-time-input` accept the decimal digits of every script in every page language, among them Arabic and Persian digits on a page in plain `ar`.
-- `lr-input`: with `mask`, text entered while the formatting code is missing is read as typed, so a digit equal to one of the mask's literals is not lost. `lr-change` reports the value of the edit it ends.
-- `lr-input`: `formatValue` applies also while the code for `mask` and `keypad` is missing, so typed text that `parseValue` reads back is right. Text entered after leaving the field or a form reset is parsed again when it equals the last value.
+- In `lr-input`, `lr-change` reports the value of the edit it ends.
 - `lr-date-input`, `lr-time-input` and `lr-color-picker`: an open popup moves to the other side of the field when the text direction changes.
 - `lr-data-grid`: a long word in a column header is cut with an ellipsis. Before, it pushed the filter and menu buttons out of the header cell, where they could not be clicked.
 - `lr-input`, `lr-date-input`, `lr-date-picker`, `lr-period-picker` and `lr-rubric-form` show a message and a Retry button (parts `load-error` and `load-retry`) when the keypad, calendar, time fields or category controls cannot be loaded.
@@ -105,12 +103,12 @@
 - `lr-rating`: `label-placement="start"` puts the label of `with-label` beside the symbols, in line with other form fields, and `label-display="hidden"` hides it and keeps the accessible name.
 - `lr-date-time-input`: Enter in a date or time field submits the form, and the clock offers the times that `step` allows from `min`, for example 09:30 and 10:30.
 - `lr-model-select`, `lr-voice-picker` and the other pickers with free text: Enter in the closed field submits the form.
-- `lr-input`: with `mask` or `parseValue`, text typed before the formatting code has loaded gives the right value, and text typed into a server-rendered field is kept.
+- With `mask` or `parseValue`, `lr-input` keeps text typed into a server-rendered field.
 - `lr-input`, `lr-textarea`: when an `lr-input-settled` listener replaces the value, the replaced edit fires no `change`. `lr-recurrence-input`: `value` and `valid` of `lr-change` always describe the same expression.
 - `lr-prompt-input`: the first message about suggestions or catalog entries left out at an input limit is announced when the lists were complete before.
 - `lr-transfer-list`, `lr-tree-select`: after the list shrank, keys act on the row that is marked. In `lr-transfer-list`, Space and Enter first scroll back to an active row that is out of view.
 - `lr-tree-select`: the rows of a closed tree are not rendered, so a large tree is cheap until it opens.
-- `lr-option`: a text-only option that changes while it is out of the document joins the shared mutation observer of its field again. In a document without a window, `label` and `defaultLabel` follow the current text.
+- In a document without a window, `label` and `defaultLabel` of `lr-option` follow its current text.
 - `lr-combobox`: the list shows the current text that a wrapper forwards into an option, also when it changed while the combobox was out of the document or was moved.
 - `lr-combobox`: closing the list ends a delayed or running server search and its loading state, and the next opening searches again. A form reset ends a search for empty or discarded text, and a search that an abort listener starts while `source` changes is kept.
 - `lr-combobox`: the `start` and `end` content of an option that changed while the combobox was out of the document is listed as it is now.
@@ -124,7 +122,6 @@
 - `lr-time-range`: a form reset reads a blank `start` or `end` attribute as 0 or 100, as the first render does.
 - `lr-combobox` and `lr-duration-input`: an unsupported `size`, `label-display` or `label-placement` attribute reads as the default instead of leaving the field without a size or layout.
 - `lr-combobox`: an option label inside a `<form>` with a control named `parentElement` is read correctly.
-- `lr-org-chart`: the branch of an assistant with several reports no longer covers the line from the manager to the reports.
 - `typeIntoControl()` from `@aceshooting/lyra-ui/testing`: a listener can refuse the time of an `lr-date-time-input` on its own `beforeinput`, also when the date does not change.
 - Form controls: a value or checked state that a page assigns before the element is defined stays when the markup also has a `value` or `checked` attribute. The attribute replaced it before.
 - `lr-input`, `lr-checkbox`, `lr-chat-composer` and `lr-dialog`: a host `aria-describedby` that is set during the first update reaches the inner control.
@@ -137,7 +134,7 @@
 - `lr-tree`: an `expanded` set on an item right after its data was refreshed, for example in an `lr-expand` listener, is kept. Before, the next render could undo it.
 - `lr-tree`: `expandAll()` and `collapseAll()` right after new `data` act on that data, also before the first render. `expandAll()` goes on with the data that a listener assigns, for example a lazy branch filled at once in a tree of more than 500 nodes. It does not reopen a branch that a listener closed.
 - `lr-tree`: when a listener removes the tree, `expandAll()`, `collapseAll()` and `updateComplete` end, and no more row events are sent.
-- `lr-tree`: `collapseAll()` in a tree of more than 500 nodes also sends the row events of open branches with `hidden`.
+- In windowed trees, `collapseAll()` sends collapse events even for open branches marked `hidden`.
 - `lr-tree`: an item kept from before no longer changes another branch that takes over its `id` after the data was cleared in the same task.
 - `lr-transfer-list`: in forced colors, a checked row of a disabled list has the disabled system color. It kept the highlight color before.
 - `lr-data-grid`: when a long grid is scrolled after the focus left it, Tab still reaches a cell. Before, no cell was a tab stop once the row of the last focused cell was scrolled away.

@@ -16,5 +16,5 @@ Fixed:
 
 - `lr-app-rail-item`: light and dark hover and active states now use `--lr-color-brand-on-quiet` for current items so foreground contrast meets WCAG AA in both color schemes.
 - `lyra-ui-migrate`: accurately parses nested Lit template string interpolations when rewriting or reporting migrated markup.
-- `lyra-ui check-usage --check-peers`: classifies extra-feature optional peers (such as `dompurify` on plain `lr-combobox` or `maplibre-gl` on `lr-map`) as non-failing advisories instead of missing required peers.
+- `lyra-ui check-usage --check-peers`: classifies extra-feature optional peers (such as `dompurify` on a plain `lr-combobox` or `lr-map`) as non-failing advisories instead of missing required peers.
 - `lyra-ui check-tokens`: accepts documented runtime-published custom properties (`--lr-app-rail-inline-footprint` and `--lr-overlay-stack-index`) while continuing to report unknown token names.

@@ -2,7 +2,7 @@
 "@aceshooting/lyra-ui": patch
 ---
 
-- `lr-virtual-list`: a jump to a row ends when the reader or the page scrolls (also towards its target and with `scroll-behavior: smooth`), when its row or the data goes away, and when a newer jump starts. The content height stays the same during a smooth jump, reduced motion overrides CSS `scroll-behavior: smooth` on internal scrollports, reduced-motion and instant jumps under CSS `scroll-behavior: smooth` no longer stall or lose their focused row, and once a page scroll has moved after an instant or reduced-motion jump, auto-height measurement anchoring ends the jump instead of canceling it.
+- `lr-virtual-list`: a jump to a row ends on reader input, when the row or data disappears or when another jump starts. Page scrolls usually end it too. When replacing a smooth jump, a small step towards the new target or a same-task move towards the old one can count as part of the jump. The content height stays the same during a smooth jump, reduced motion overrides CSS `scroll-behavior: smooth` on internal scrollports, reduced-motion and instant jumps under CSS `scroll-behavior: smooth` no longer stall or lose their focused row, and once a page scroll has moved after an instant or reduced-motion jump, auto-height measurement anchoring ends the jump instead of canceling it.
 - `lr-virtual-list`, `lr-trace-tree`, `lr-span-waterfall`: a jump to a row whose data loads afterwards shows the whole row, not a place above it.
 - `lr-virtual-list`: replacing a focused row again and again no longer uses more memory.
 - `lr-page-rail`: when the document gets shorter during a jump to a page it no longer has, focus stays where it was.
@@ -20,16 +20,16 @@
 - `lr-virtual-list`: a render during `scrollToIndex()` no longer stops the scroll short of its row. In `lr-page-rail`, the End and PageDown keys reach their page in Safari again.
 - `lr-virtual-list`: when rows above the view turn out taller than estimated near the end of the list, the view keeps its place.
 - `lr-stepper`: hidden steps no longer count in the total after a step change.
-- `lr-help`: the `open` attribute matches `open` after a refused change.
+- `lr-help` now exposes `open`, `show()`, `hide()` and `toggle()`. The attribute follows the accepted state and successive toggles count before the first render.
 - `lr-message-actions`: the reveal has no transition with reduced motion.
 - A dialog, drawer, alert, timeline, maximized widget, date picker, time range or tree select inside another component no longer takes over internal styles from it.
 - Size tokens set through a part work again for `lr-button`, `lr-checkbox`, `lr-switch`, `lr-progress-ring`, `lr-help`, `lr-time-input` and the controls and legend of `lr-map`.
 - `lr-sheet`: `show(index)` called from an `lr-show` or `lr-close-request` listener now applies the snap point it asks for.
 - Names and announcements read from slotted content no longer contain extra spaces where a template split the text: `Files (${count})` is read as "Files (3)", not "Files ( 3 )".
 - `lr-lightbox`, `lr-tour`: when an `lr-hide` listener opens them again, they no longer report `lr-close` (and `lr-tour-end`) while they are open.
-- `lr-streaming-text`: in a scoped element registry, Markdown is no longer shown twice, once as source text.
+- In a scoped element registry, `lr-streaming-text` uses Markdown once the renderer is registered in that scope.
 - `lr-tour`: `start()` called while an end is being proposed keeps the tour open and starts it at that step. Before, the tour reported `lr-tour-start` and then closed.
-- `lr-markdown`: when a new answer starts to stream before the streaming code has loaded, its text is shown at once instead of the former answer. Replacing the text while it streams no longer hides a closing code fence. A `scrollToAnchor()` call that a newer one replaced no longer scrolls.
+- `lr-markdown`: when a new answer starts to stream before the streaming code has loaded, its text is shown at once. Replacing the text while it streams no longer hides a closing code fence. A `scrollToAnchor()` call that a newer one replaced no longer scrolls.
 - `lr-message-parts`: text and reasoning show their source text until the Markdown element has loaded, also when it cannot be loaded. In a scoped element registry it uses the elements of that registry and registers nothing globally.
 - `lr-prompt-input`: a value that a native `change` listener sets stays.
 - `lr-chat-viewport`: with `live-settle`, a message with `status="streaming"` is announced only when it ends, also after a long stream with a pause.
@@ -39,10 +39,10 @@
 - `lr-stream-status` and `lr-message-parts`: `::part(resume)` styles only the button, not also the element around it, so a border or padding is drawn once. The new part `resume-host` is the element around it: use it for a margin or the place of the button.
 - `lr-markdown`: when the code for progressive streaming cannot be loaded, the streamed text stays visible as plain text, `lr-render-error` is dispatched once and the code is not asked for again with every token.
 - `lr-markdown`: a view that was shown as plain text because its parser or sanitizer could not be loaded renders Markdown once the code is available.
-- `lr-markdown`: `lr-text-select` no longer reports text that was replaced while the code for quotes was loading or failed to load.
+- If the selected text changes while quote support loads, `lr-markdown` skips the stale `lr-text-select` event.
 - A select, menu or other popup inside a dialog, sheet, tour or command palette paints its own surface level (`--lr-color-surface-container-high`) instead of the level of the dialog. This is visible only in themes where both levels differ; `--lr-overlay-surface` still sets both.
 - `lr-context-menu`: `--lr-context-menu-min-inline-size` no longer widens a popup that is opened inside the menu.
-- `lr-popover`, `lr-dropdown`, `lr-tooltip`, `lr-help`, `lr-details`, `lr-accordion-item`, `lr-time-input`, `lr-date-input` and `lr-context-menu`: a listener of the cancelable open or close event can ask for the opposite state. Before, `hide()` or `open = false` during `lr-show` was ignored and the element opened anyway, and the same happened to a reopening during `lr-hide`.
+- `lr-popover`, `lr-dropdown`, `lr-tooltip`, `lr-details`, `lr-accordion-item`, `lr-time-input`, `lr-date-input` and `lr-context-menu`: a listener of the cancelable open or close event can ask for the opposite state. Before, `hide()` or `open = false` during `lr-show` was ignored and the element opened anyway, and the same happened to a reopening during `lr-hide`.
 - `lr-calendar`, `lr-flame-graph`, `lr-log-viewer` and `lr-org-chart`: when a listener of a change event changes the date, zoom, selection, branch, row or following state again, screen readers hear one message, about the state that shows at the end. A change that the listener undoes in the log viewer, or for a branch of the org chart, is not announced.
 - `lr-sheet`: two `detents` that are 0.0001 apart are both kept, and a fast drag can move from one to the other.
 - `lr-sheet`: when a listener of `lr-snap-change` moves the sheet again or replaces `detents`, screen readers hear one size, the one that shows at the end.
@@ -58,11 +58,11 @@
 - `lr-time-input` and `lr-date-input`: a listener of `lr-show` that moves the field to another document ends the opening.
 - `lr-chat-viewport`: adding a message to a long transcript no longer checks every earlier message again.
 - `lr-org-chart`: a zoom that a listener takes back is not announced, and neither is a disabled person whom a listener selects.
-- `lr-org-chart`: a branch that was closed during a search is shown for its match again after `collapsedKeys` has been set without it, or `expandAll()`, `expandTo()`, `focusNode()` or the `*` key has opened it.
+- In `lr-org-chart`, expanding a matching branch during search reveals it even after a manual collapse.
 - `lr-dialog`: when a script clicks somewhere else while the user presses the backdrop, only the popup that owns the press closes. Before, the dialog could close together with it.
 - `lr-popover`, `lr-tooltip` and `lr-sheet`: one that finishes opening below another popup no longer takes the focus out of it.
 - When a popup or dialog closes while a text tooltip is open below it, the focus goes to the next popup or, if the opener was removed, near its old place. Before, it could be lost.
 - The focus return after a popup or dialog has closed no longer takes the focus from a third-party modal, or from the trigger of a popup, that opened in the meantime.
 - `lr-tooltip`, `lr-popover` and `lr-help`: when the pointer leaves the trigger, or keyboard focus that opens them moves away, during `lr-show`, they close again. Before, they could stay open.
 - `lr-select`, `lr-combobox` and `lr-locale-picker`: when a listener of `lr-show` moves the focus away, the list still opens. Before, that blur closed it again.
-- `lr-virtual-list`: `scrollToIndex()` also works before the first render, for example in the task that adds the list. A smooth jump ends when the list is moved or removed, or gets another `scrollElement`. Before, an outer scroller went on to the target, and in Firefox a moved list did too. A scroll of the reader or the page goes on. A smooth jump that replaces another one also reaches its row when Chromium drops it after its first step, and in Safari it stops with the list on a busy page too. In Firefox, the list measures its rows again after the page has stopped such a jump.
+- `lr-virtual-list`: `scrollToIndex()` also works before the first render, for example in the task that adds the list. A smooth jump ends when the list is moved or removed, or gets another `scrollElement`. Before, an outer scroller went on to the target, and in Firefox a moved list did too. Reader input continues. Removing the list can also stop a script scroll that resembles a running or recently replaced smooth jump. A smooth jump that replaces another one also reaches its row when Chromium drops it after its first step, and in Safari it stops with the list on a busy page too. In Firefox, the list measures its rows again after the page has stopped such a jump.

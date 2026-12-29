@@ -8,7 +8,7 @@
 - `lr-copy-button`: a click right after a new `value`, `from` or `valueProvider` reports the result of that copy.
 - `lr-diff-view`: in `layout="split"`, a highlight button no longer shifts one side against the other. A windowed split diff names the old and new side of each cell, and the cells have the part `side`. Text over the limits is refused without splitting all of it first.
 - `lr-mention-popover`: a click on a row of a closing list, or on a row that is no longer offered, selects nothing. `lr-mention-close` stays silent when a `lr-mention-select` listener closes the list.
-- `lr-export-button`: an export that the application takes over clears an earlier error also when it sets `loading` at once. Opening and closing the menu in one step sends no event and cannot open it. A format at any place of a sparse list is offered. `size` and `appearance` accept `undefined` again under `exactOptionalPropertyTypes`.
+- `lr-export-button`: an export that the application takes over clears an earlier error also when it sets `loading` at once. Opening and closing the menu in one step sends no event and cannot open it. A format at any place of a sparse list is offered.
 - `lr-icon`: a page whose `<base>` points to another origin can use sprite sheets of its own origin.
 - `lr-counter`: a new `duration` that the date or `direction="up"` leaves unused no longer resets the running time or a pause.
 - `lr-number-ticker`: value changes during the delay no longer start the delay again.

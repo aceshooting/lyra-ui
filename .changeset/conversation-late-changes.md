@@ -10,6 +10,6 @@
 - `lr-model-select` and `lr-voice-picker`: a `label` or `placeholder` of spaces no longer leaves the field without an accessible name.
 - `lr-chat-composer`: a changed `wrap` fits the height to the draft again.
 - `lr-chat-message`: focus moves to the message also when a failure form with a field named `contains` disappears.
-- `lr-comment-thread`: a thread stays as it is when an `lr-thread-resolve-request` listener disables it, makes it readonly or clears `allowResolve`. A comment with more than 64 reactions says that only the first 64 are shown.
+- In `lr-comment-thread`, an `lr-thread-resolve-request` listener can stop a thread from being resolved or reopened by disabling the thread or making it read-only. Clearing `allowResolve` prevents resolving the thread but still allows reopening it.
 - `lr-generation-metrics`: removing `startedAt` during a run no longer loses the time since the last tick.
 - `lr-model-settings-panel`: a temperature too small for 20 decimals is shown in scientific notation instead of as 0.

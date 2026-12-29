@@ -9,7 +9,7 @@
 - `lr-color-picker`: with `opacity` off, an enabled swatch is shown as selected before a disabled one that differs from it only in opacity.
 - `lr-checkbox-group`: an option that is added and checked in the same task is part of `value` and the form at once, and checking an option that has just arrived wins over a `value` that still waits for its options.
 - `lr-key-value-input`: a quoted value over several lines in pasted or assigned `.env` text is read in full.
-- `lr-markdown` and `lr-markdown-core`: the copy button of a code block that is still arriving also follows an edit that only replaces spaces with a tab.
+- In `lr-markdown` and `lr-markdown-core`, the copy button of a streaming code block preserves tabs and spaces even while the block is still arriving.
 - `lr-prompt-input`: a pick inserts nothing when the suggestions were replaced and the new ones are not shown yet.
 - `lr-diff-view`: a long comparison is no longer empty after a reconnect when the code of its list failed to load while it was away.
 - Search and anchor jumps to a text that starts in a scrolling box and ends after it scroll that box too.

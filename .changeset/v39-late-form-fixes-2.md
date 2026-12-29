@@ -9,6 +9,6 @@
 - `lr-time-range`: handles always move in the direction of the value, also on the first step from an end, and their hit area stays inside the control.
 - `lr-checkbox` keeps its invalid border under the pointer.
 - `lr-select`: the documentation says that `selectedOptions` has no entry for a value without a matching option. Read such a value from `value`.
-- `FormErrorSummaryController` clears its errors when only the second of two resets is canceled, and when a reset listener disconnects it. After a reset, `onChange` runs just after `form.reset()` returns, or in a task after a click on a reset button, no longer inside the call.
+- `FormErrorSummaryController` keeps its errors if a later listener cancels the reset. After a successful reset, `onChange` runs just after `form.reset()` returns or in a task after a click on a reset button.
 - Dropping a folder together with files no longer adds the folder itself as a file on systems where a folder has a size.
 - `findUnscopedThemeInputs()` also reports a form with a field named `style`.

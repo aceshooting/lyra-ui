@@ -11,4 +11,4 @@ Fixes in the conversation components:
 - `lr-prompt-input` and `lr-chat-composer`: when a listener for the native `input` or `change` event replaces the value, the value stays and `lr-input` or `lr-change` still reports the text of the user.
 - `lr-message-actions`: a failed copy no longer sends `lr-error` to capturing listeners either, and settling feedback returns false while the feedback control is still loading.
 - `lr-message-feedback`: with `keep-comment`, removing a rating without a panel clears the kept comment and reasons.
-- `lr-markdown` and `lr-markdown-core`: the copy button of a code block that is still arriving keeps tabs, a missing part for the code headers fires `lr-render-error` once instead of being requested with every streamed update, a fence shows its code while a replacement renderer is pending, and changing an object from `getHeadingTree()` no longer affects navigation.
+- In `lr-markdown` and `lr-markdown-core`, a failed download of the code header module triggers `lr-render-error` once per stream. A fence shows its code while a replacement renderer is pending, and changing an object from `getHeadingTree()` no longer affects navigation.

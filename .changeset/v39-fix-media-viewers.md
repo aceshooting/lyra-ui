@@ -7,7 +7,7 @@
 - `lr-highlight-layer`: a highlight with 10,000 or more rectangles keeps its first 1,000 instead of vanishing together with the highlights after it. `itemsTruncated` stays false for an ignored item with a repeated or blank ID and for a value that is no list.
 - `lr-highlight-layer`: hit areas sized in container units follow the size of their container.
 - `lr-attachment-trigger`, `lr-av-player`, `lr-image-editor`, `lr-map`, `lr-document-compare`, `lr-document-preview`, `lr-document-viewer`, `lr-docx-viewer`, `lr-notebook-viewer`, `lr-openapi-viewer`, `lr-pdf-viewer`, `lr-pptx-viewer` and `lr-spreadsheet-viewer`: when the code of one of their parts cannot be loaded, they show and announce a message, and the next use tries again. The message goes away once the part is loaded or no longer needed. `lr-attachment-trigger`, `lr-document-compare` and `lr-image-editor` have a new part `error` for it.
-- `lr-attachment-trigger`: when its menu loads slowly, it no longer takes the focus back from a field the user moved to.
+- `lr-attachment-trigger` loads its menu on first opening and leaves focus in a field the user moved to while it loaded.
 - `lr-dataset-viewer`: a Parquet column that is stored in several pages shows every row; before, later pages replaced the first rows and left the last ones empty. Booleans in version 2 data pages are read correctly.
 - `lr-dataset-viewer`, `lr-svg-viewer` and `lr-email-viewer`: Parquet files, Windows metafiles, Visio drawings and Outlook messages are recognized by their content, so an object URL or a download address without a file name works, also when the optional package for the other format is not installed.
 - `lr-spreadsheet-viewer`: a date before 1900 shows as a date; before, only its time was shown.
@@ -21,14 +21,12 @@
 - `lr-av-player` and `lr-video`: `play()` and `toggle()` on a player that was removed from the document no longer start playback nobody can see or stop. They resolve without playing, as in `lr-audio-waveform`.
 - `lr-av-player`: a listener of `lr-render-error` for a refused `src` can set another `src` and call `play()` right away.
 - `lr-video-playlist`: when an `ended` listener removes the playlist, the next video no longer starts.
-- `lr-audio-waveform`: when a listener of `lr-seek-request` replaces `media`, the new clip keeps its position.
 - `lr-archive-viewer`: when a changed `max-bytes` makes the archive fail to load, `searchNext()` and `searchPrevious()` no longer step through the matches of the earlier listing. The query is kept and runs again after a successful load.
 - `lr-csv-viewer` and `lr-dataset-viewer`: a search that an `lr-load` listener starts or clears during a reload stays; before, the earlier query came back over it.
-- `lr-docx-viewer`: `clearSearch()` right after `search()` keeps the search cleared; before, the matches came back. A search is also dropped when the document is replaced before it ran.
 - `lr-notebook-viewer` and `lr-xml-viewer`: `clearSearch()` right after `search()` also stops the scroll to the match.
 - `lr-attachment-trigger`: its menu opens in a scoped element registry.
 - `lr-audio-player`: at the first or last track, keyboard focus moves from the disabled Previous or Next button to another button of the player.
-- `lr-map`: a `mapStyle` that arrives after the stylesheets of the map have loaded builds the map. When the stylesheet of the map engine cannot load, the map shows its error and `whenControlsReady()` rejects; a new style tries again.
+- If the engine stylesheet fails to load, `lr-map` shows an error and `whenControlsReady()` rejects. A new style tries again.
 - `lr-map`: a `jumpTo()`, `flyTo()` or `fitBounds()` called while optional code loads no longer lands after a later camera command.
 - `lr-map`: a camera command that a listener calls while an older command runs no longer lands before a newer command.
 - `lr-ebook-viewer`: only the viewer itself sets the outside address of a link in a chapter, also for links that appear when the browser reads the chapter as HTML. Each chapter opens only the addresses of its own links.
@@ -39,14 +37,13 @@
 - `lr-dataset-viewer`: unsigned Parquet integers are no longer shown as negative numbers, and times before 1970 are no longer rounded up.
 - `lr-email-viewer`: names that contain a comma in quotes stay one recipient in Outlook messages, also with quotes in the middle of the name, escaped quotes or a quoted address. Angle brackets inside a quoted address stay in the address, and an inch mark at the end of a name is kept.
 - EMF pictures: text with negative character spacing keeps its width. Bitmaps with their own alpha mask, of any width and with 16 or 32 bits a pixel, keep their transparency.
-- `lr-pdf-viewer`: `getPageText()` rejects with `AbortError` when another document replaces the requested one while the text code loads; before, it returned the text of the new document.
 - `lr-document-viewer`: removing the `links` attribute gives the viewer inside its own default back.
 - `lr-document-viewer`: with `links="native"`, a link is no longer opened when a listener of `lr-link-activate` has replaced the document.
 - `lr-csv-viewer`: a cleared, empty or failed document releases the rows of the previous one.
 - `lr-diagram-viewer`: the button that switches between diagram and source is announced by the view that it shows next, without a contradicting pressed state.
-- `lr-pdf-viewer`: `getOutline()` resolves with an empty list instead of rejecting when the code that reads the outline cannot be loaded.
+- In `lr-pdf-viewer`, `getOutline()` resolves with an empty list when the outline cannot be read.
 - `lr-icon`, `lr-image-viewer` and `lr-video`: the error page of a failed request, an answer that is no longer needed and a file that announces more than the size limit are no longer downloaded.
-- `lr-barcode-scanner`: `label` is `undefined` again after its attribute is removed, as its type says, not `null`.
+- Removing `label` restores the default label on `lr-barcode-scanner`.
 - `lr-barcode-scanner`: after a move to another window, also during a scan, the next scan uses the barcode detector of the new window.
 - `lr-pptx-viewer`: when slide changes, anchor jumps and searches overlap, the one started last decides the slide, however long each takes. Scrolling by the reader counts too, and so does a slide chosen in an `lr-search-change` listener. A late failure of an older request no longer closes the presentation, and a search highlight that arrives late is dropped.
 - `lr-pptx-viewer`: when a listener of `lr-slide-change` chooses another slide during a search, the older match is no longer highlighted there. A slide event of the replaced presentation no longer fires `lr-slide-change` after new `data` or `src`.
@@ -54,9 +51,8 @@
 - `lr-map`: camera commands keep their order when a listener of a running command completes the update of the map itself.
 - `lr-docx-viewer`: when anchor jumps, searches, search steps and highlight actions overlap, the one started last decides the place, however long the text code takes to load. An assigned `anchor` counts from its assignment. A search that a newer one replaces resolves `0` and fires no event, and a jump that was replaced or cleared no longer scrolls.
 - `lr-pdf-viewer`: a viewer with annotations or forms no longer freezes the browser tab when it is moved in the document while its pages are shown.
-- `lr-docx-viewer`, `lr-ebook-viewer`, `lr-email-viewer`, `lr-html-viewer` and `lr-openapi-viewer`: when a listener of `lr-link-activate` replaces the document, the link of the old document no longer opens.
+- `lr-docx-viewer`, `lr-ebook-viewer`, `lr-email-viewer`, `lr-html-viewer` and `lr-openapi-viewer`: when a listener of `lr-link-activate` replaces the document, the link of the old document stays closed.
 - `lr-pdf-viewer`: a viewer that is moved in the document keeps its page, its form fields and the highlights of scanned pages, closes an open signature dialog and draws each page only once.
 - `lr-pdf-viewer`: when page changes, anchor jumps and searches overlap, the one started last decides the page, however long each takes. Scrolling by the reader counts too, also with the scrollbar or assistive technology, and so does a page chosen in an `lr-search-change` listener. A search that is still running when another document replaces its own resolves with 0, not with the matches of the new document.
 - `lr-pdf-viewer`: a jump to a quote also finds it when the text of its page arrives after the jump has started, and a jump to a quote or region stays there while the pages above it take their real height.
-- `lr-pdf-viewer`: `strings`, `lang`, `annotations`, `forms` and `links` can change while the code of the page list is missing; before, the update failed.
 - `lr-graph` and `lr-pdf-viewer`: when the page controls of a graph source or the signature dialog cannot be loaded, they show and announce a message. The next update, or asking for the signature again, tries again. `lr-graph` has a new part `load-error` for it.

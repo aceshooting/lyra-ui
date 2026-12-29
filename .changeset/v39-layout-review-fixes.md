@@ -12,4 +12,4 @@ Navigation, stepper, split and reorder components handle more page states correc
 - `lr-stepper` ignores the activation of a step that was just replaced or disabled. `data-stepper` buttons also work inside a closed shadow root, and a removed stepper no longer listens to the page. An `lr-step` that leaves its stepper becomes a plain standalone step.
 - `lr-tab-group` shows a tab without a panel once the external label of that tab gets text.
 - `lr-multi-split` restores a layout whose folded panel had no share, shares the space equally when the only panel with a size leaves, and keeps the options of a `collapsePane()` call when the caller changes the object later.
-- On the server, `lr-accordion-item`, `lr-timeline-item`, `lr-tab` and `lr-tab-panel` inside another component, such as an `lr-card`, no longer count as items of the outer accordion, timeline or tab group.
+- During server rendering, `lr-accordion-item`, `lr-timeline-item`, `lr-tab` and `lr-tab-panel` take their group state from their own component. An intervening custom element such as `lr-card` separates them from an outer group.

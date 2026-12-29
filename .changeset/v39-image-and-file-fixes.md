@@ -10,7 +10,7 @@ Fixes:
 - `lr-image-editor`: a redaction or other shape that you left unfinished disappears from the preview when its tool is removed or the crop box, the split comparison or another preview canvas takes over, so the preview no longer shows a box that the export lacks. The Export button finishes a shape started with the keyboard.
 - `lr-image-editor` names its preview while the crop box makes it focusable, also with `alt=""`.
 - `lr-file-input` rejects the files of a selection past the 10,000 it can hold, instead of reporting them as accepted and leaving them out of the form.
-- `lr-file-input`, `lr-attachment-trigger` and `lr-barcode-scanner` no longer let the `input` event of the native file picker out.
+- `lr-file-input` and `lr-attachment-trigger` no longer let the `input` event of the native file picker out.
 - `lr-lightbox`: `lr-index-change` and `lr-item-change` name the same slide when a listener changes `index`; an edited caption or a lower `max-zoom` no longer leaves the zoom button out of step; and caption text that is edited in place is shown.
 - `lr-image-viewer` shows TIFF pages with separate CMYK or grayscale planes in their real colours, and the keyboard no longer finishes a region that the pointer is still drawing.
 - `lr-file-icon` and `getFileTypeMetadata()` recognize a MIME type with a space before its parameters.

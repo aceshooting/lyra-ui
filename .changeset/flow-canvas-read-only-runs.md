@@ -13,4 +13,4 @@ Fixed:
 
 - The state from `decorations` is part of the accessible name of a node, on the canvas and in the list. Override the wording with the new message `flowNodeWithStatus`.
 - A predecessor is named by its visible `data.label` before its `accessibleLabel`, so a long accessible name does not repeat in later nodes.
-- The viewport of a `readonly` canvas is no longer a tab stop beside its nodes; its keys did nothing there.
+- The viewport of a `readonly` canvas leaves the tab order when a node can take focus and `pan-while-readonly` is off.

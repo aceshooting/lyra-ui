@@ -7,7 +7,7 @@ Event names and safer defaults in the agent, conversation, viewer and media comp
 - **Breaking:** `lr-tool-timeline` reports an opened and a closed review as `lr-approval-open` and `lr-approval-close`, the names `lr-approval-queue` already uses. `lr-tool-approval-open` and `lr-tool-approval-close` never fire any more. The details are the same, and `reason` has the exported type `ToolTimelineApprovalCloseReason`. Reason: a page with both elements needs one listener.
   - Before: `timeline.addEventListener('lr-tool-approval-close', save)`
   - After: `timeline.addEventListener('lr-approval-close', save)`
-- **Breaking:** `lr-tool-call-chip` fires only `lr-tool-call-chip-select` when it is activated, no longer `lr-tool-activate` as well. Its detail also has `invocationId`. `lr-tool-timeline` keeps its own `lr-tool-activate`. Reason: one activation is one event.
+- **Breaking:** `lr-tool-call-chip` fires only `lr-tool-call-chip-select` when it is activated, no longer `lr-tool-activate` as well. Its detail still includes `invocationId`. `lr-tool-timeline` keeps its own `lr-tool-activate`. Reason: one activation is one event.
   - Before: `chip.addEventListener('lr-tool-activate', (event) => open(event.detail.invocationId))`
   - After: `chip.addEventListener('lr-tool-call-chip-select', (event) => open(event.detail.invocationId))`
 - **Breaking:** `lr-tool-result-dialog` reports a committed maximize or restore as `lr-maximize-change` instead of `lr-after-maximize-change`, with the same detail. The cancelable `lr-maximize-change-request` is unchanged. Reason: `lr-after-*` means the end of a show or hide transition everywhere else.

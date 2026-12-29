@@ -26,7 +26,7 @@
 
 `lyra-ui-migrate --origin=lyra-v38` names the right new text key when a date-time field and a phone field in one file both set `valueInvalid`, and no longer reports an Angular `[clearable]` binding on `lr-input` as a selector.
 
-`lr-map`: a coordinate menu that could not be loaded no longer leaves an error on the map after `coordinate-menu` is turned off.
+`lr-map` shows an error when the coordinate menu fails to load. Turning off `coordinate-menu` clears the error.
 
 `lyra-ui-migrate --origin=lyra-v38` reports far fewer places that need no work. Row reuse in `lr-table`, unmounted rows in `lr-tree` and `lr-file-tree`, the row height of `lr-data-grid` and the separator of `lr-time-strip` are reported where code depends on them, not at every binding of the data, and each gets one `note` line for the whole project, in the JSON report under `notes`, because an observer or a test helper cannot be recognized. A note does not fail `--check`. The renamed default `variant` of `lr-alert`, `lr-menu-item` and `lr-dropdown-item` is reported only where it is read, also by a two-way binding, `const { variant } = alert`, `alert['variant']` or a selector such as `.note[variant="primary"]`. `streaming-render="plain"` is added to Markdown and streaming text only where `streaming` is set; if a script in any scanned file sets it on an element that the source does not name, all of them get it, and a class that extends such a component is reported. A listener on a variable that holds a known element is judged by that element and by the components inside it, and an event name in a sentence is not reported.
 
