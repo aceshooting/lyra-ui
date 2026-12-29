@@ -31,6 +31,33 @@ export function findMessage(rows: readonly HTMLElement[], target: ChatViewportMe
   return element && isInTranscript(rows, element as HTMLElement) ? element as HTMLElement : undefined;
 }
 
+/** What `rowOfKey()` finds the row again by: its key, or without a `keyFunction` the object in `items`. */
+export function keyOfRow(list: LyraVirtualList, index: number): unknown {
+  const source = list.source ?? list.items;
+  const { keyFunction } = list;
+  if (!isIndex(index, virtualCount(list))) return undefined;
+  if (Array.isArray(source)) {
+    const item: unknown = source[index];
+    // Equal texts or numbers are not the same row.
+    return keyFunction ? String(keyFunction(item, index)) : item && typeof item === 'object' ? item : undefined;
+  }
+  const { keyAt, indexOfKey } = source as LyraVirtualListIndexedSource;
+  return keyFunction || !keyAt || !indexOfKey ? undefined : keyAt.call(source, index);
+}
+
+/** The row with `key`, which a `keyFunction` for `items` has to give as text. */
+export function rowOfKey(list: LyraVirtualList, key: unknown): number | undefined {
+  const source = list.source ?? list.items;
+  const { keyFunction } = list;
+  const row = Array.isArray(source)
+    ? keyFunction
+      ? (source as readonly unknown[]).findIndex((item, index) => String(keyFunction(item, index)) === key)
+      : typeof key === 'object' ? source.indexOf(key) : undefined
+    // Like the list itself, no search through an indexed source, whatever its size.
+    : keyFunction ? undefined : (source as LyraVirtualListIndexedSource).indexOfKey?.(key as string | number);
+  return isIndex(row, virtualCount(list)) ? row : undefined;
+}
+
 /** The row of a virtual list that `target` stands for; an id is compared with the row keys. */
 export function findVirtualRow(list: LyraVirtualList, target: ChatViewportMessageTarget): number | undefined {
   const count = virtualCount(list);
@@ -40,11 +67,9 @@ export function findVirtualRow(list: LyraVirtualList, target: ChatViewportMessag
     const row = [...list.renderedRows, ...list.projectedRows].find(each => isInTranscript([each], target as HTMLElement));
     return row && valid(Number(row.getAttribute('data-row-index')));
   }
-  const source = list.source ?? list.items;
-  const { keyFunction } = list;
-  // Like the list itself, no search through an indexed source, whatever its size.
-  if (!Array.isArray(source)) return keyFunction ? undefined : valid((source as LyraVirtualListIndexedSource).indexOfKey?.(target));
-  return keyFunction && valid((source as readonly unknown[]).findIndex((item, index) => String(keyFunction(item, index)) === target));
+  // The keys of an indexed source can be numbers.
+  const number = Number(target);
+  return rowOfKey(list, target) ?? (Number.isFinite(number) && String(number) === target ? rowOfKey(list, number) : undefined);
 }
 
 /** The scroll offset that puts `message` at the start or end edge of `scroller`. */

@@ -51,6 +51,7 @@ import './components/lr-selection-toolbar.js';
 import './components/lr-suggestion-chips.js';
 import './components/lr-thread-list.js';
 import './components/lr-transcript-feed.js';
+import './components/lr-transcript-minimap.js';
 import './components/lr-voice-picker.js';
 import './components/lr-calendar.js';
 import './components/lr-condition-builder.js';
@@ -157,6 +158,7 @@ export const APP_OWNED_ARRAY_PROPERTY_CASES: readonly CollectionPropertyCase[] =
   { tag: 'lr-thread-list', property: 'collapsedGroupIds' },
   { tag: 'lr-thread-list', property: 'rowActions' },
   { tag: 'lr-transcript-feed', property: 'entries' },
+  { tag: 'lr-transcript-minimap', property: 'items' },
   { tag: 'lr-context-meter', property: 'segments' },
   { tag: 'lr-heatmap', property: 'annotations' },
   { tag: 'lr-heatmap', property: 'legendStops' },

@@ -74,5 +74,10 @@ describe('chat viewport: messages in view', () => {
     list.scrollToIndex(300, { align: 'start', behavior: 'auto' });
     await waitUntil(() => seen.at(-1)?.start === 300);
     expect(seen.at(-1)!.end).to.be.within(302, 303);
+
+    list.items = [];
+    await waitUntil(() => seen.at(-1) === null, 'an empty list shows nothing');
+    list.items = [1, 2];
+    await waitUntil(() => seen.at(-1)?.end === 1, 'the rows are back');
   });
 });

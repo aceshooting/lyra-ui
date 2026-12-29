@@ -22,6 +22,13 @@ const DEPRECATED = new Set([
   'showToolbar',
 ]);
 
+// Accessors that throw, or warn about a fixed value, as their native field does. early-accessor-values.test.ts tests such accessors.
+const NATIVE_VIEWS: Readonly<Record<string, readonly string[]>> = {
+  'lr-input': ['valueAsDate', 'valueAsNumber'],
+  'lr-number-input': ['selectionDirection', 'selectionEnd', 'selectionStart', 'type', 'valueAsDate'],
+  'lr-recurrence-input': ['type', 'valueAsDate', 'valueAsNumber'],
+};
+
 /** Deprecated alias keys declared through `static deprecatedAliases` along the prototype chain. */
 function deprecatedAliasesOf(el: SampleComponent): Set<string> {
   const aliases = new Set<string>();
@@ -49,7 +56,7 @@ function publicProperties(el: SampleComponent): string[] {
   const aliases = deprecatedAliasesOf(el);
   return [...declared].flatMap(([name, { state }]) => (
     typeof name === 'string' && !state && !name.startsWith('_') &&
-      !DEPRECATED.has(name) && !aliases.has(name) && isWritableProperty(el, name)
+      !DEPRECATED.has(name) && !aliases.has(name) && !NATIVE_VIEWS[el.localName]?.includes(name) && isWritableProperty(el, name)
       ? [name] : []
   ));
 }

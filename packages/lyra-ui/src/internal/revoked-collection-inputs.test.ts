@@ -12,6 +12,7 @@ import '../components/lr-source-picker.js';
 import '../components/lr-provenance-panel.js';
 import '../components/lr-eval-dataset.js';
 import '../components/lr-flow-canvas.js';
+import '../components/lr-transcript-minimap.js';
 
 function revoked<T extends object>(target: T): T {
   const { proxy, revoke } = Proxy.revocable(target, {});
@@ -28,6 +29,7 @@ const cases: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['provenance-panel', ['types']],
   ['eval-dataset', ['examples', 'exportFormats']],
   ['flow-canvas', ['nodes', 'edges']],
+  ['transcript-minimap', ['items']],
 ];
 
 for (const [name, properties] of cases) {

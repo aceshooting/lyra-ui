@@ -4,10 +4,12 @@ import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { declaredDefaultConverter, literalSetConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
+import { applyComposedFocusRepair, captureComposedFocusRepair, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
-import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
+import { getNumberFormat, getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
@@ -20,6 +22,7 @@ import { styles } from './transcript-minimap.styles.js';
 import { firstTurnOf, tickCount, tickOfTurn, turnsInView } from './turn-ticks.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_transcriptFeedInputLimit } from '../../../internal/default-strings/conversation.generated.js';
 import { LYRA_DEFAULT_navigation } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -41,7 +44,7 @@ export interface TranscriptMinimapItem {
 
 export interface TranscriptMinimapSelectDetail {
   id: string;
-  /** Position in `items`. */
+  /** Position in the array assigned to `items`. */
   index: number;
 }
 
@@ -73,6 +76,9 @@ const PREVIEW_LEAVE_MS = 200;
  * keeps the messages and the scroll position; this component reads and moves it through
  * `observeVisibleRange()` and `scrollToMessage()` only.
  *
+ * `items` keeps a copy of the newest 10,000 turns, of at most 50,000 values altogether. Earlier turns
+ * then have no mark, which the first preview and the description of the toolbar say.
+ *
  * Hidden where the primary pointer is a finger, whose touch is larger than a mark, unless
  * `show-on-touch` is set.
  *
@@ -91,6 +97,7 @@ const PREVIEW_LEAVE_MS = 200;
  * @csspart preview-title - The title in the preview.
  * @csspart preview-range - The numbers of the turns that share the mark.
  * @csspart preview-snippet - The snippet in the preview.
+ * @csspart limit - In the first preview, how many of the turns have a mark when `items` is over the limit.
  * @cssprop [--lr-transcript-minimap-inline-size=1.5rem] - Width of the minimap.
  * @cssprop [--lr-transcript-minimap-mark-size=var(--lr-border-width-medium)] - Thickness of a mark.
  * @cssprop [--lr-transcript-minimap-mark-color=var(--lr-color-border)] - Color of a mark.
@@ -106,8 +113,13 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     navigation: LYRA_DEFAULT_navigation,
+    transcriptFeedInputLimit: LYRA_DEFAULT_transcriptFeedInputLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
+  protected static override collectionSupport = collectionSupport;
+
+  protected static override readonly ownedCollectionProperties = Object.freeze(['items']);
+  protected static readonly appendOrderedCollectionProperties = Object.freeze(['items']);
 
   static override styles = [LyraElement.styles, srOnly, styles];
 
@@ -135,10 +147,12 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
   @state() private previewOpen = false;
 
   /** Set while the focused mark is one that a shorter list no longer has. */
-  private repairFocus = false;
+  private focusRepair: ComposedFocusRepairSnapshot | null = null;
 
   @query('[part="base"]') private baseEl?: HTMLElement;
 
+  /** The usable turns with their position in the assigned array. */
+  private turns: readonly { readonly item: TranscriptMinimapItem; readonly position: number }[] = [];
   private rows: readonly number[] = [];
   private range: { start: number; end: number } | null = null;
   private attached: MinimapViewport | null = null;
@@ -191,7 +205,7 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
   }
 
   private get ticks(): number {
-    return tickCount(this.items.length, this.height);
+    return tickCount(this.turns.length, this.height);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -199,14 +213,18 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
     if (changed.has('for')) this.target.syncTargetId();
     if (changed.has('viewport')) this.attach();
     if (changed.has('items')) {
-      this.items = Array.isArray(this.items) ? this.items : [];
-      this.rows = this.items.map((item, position) => finiteCount(item.index ?? position));
+      if (!Array.isArray(this.items)) this.items = [];
+      const { items } = this;
+      const left = (publicCollectionTruncation(this, 'items')?.source ?? items.length) - items.length;
+      // An entry that cannot be copied leaves a hole.
+      this.turns = items.flatMap((item, index) => item && typeof item === 'object' ? { item, position: left + index } : []);
+      this.rows = this.turns.map(({ item, position }) => finiteCount(item.index ?? position));
       this.updateTurnsInView();
     }
     const last = this.ticks - 1;
     if (this.focusedTick > last) {
-      this.focusedTick = last;
-      this.repairFocus = last >= 0;
+      this.focusRepair = captureComposedFocusRepair(this, this.baseEl);
+      this.focusedTick = this.focusRepair ? last : -1;
     }
     if (this.previewTick > last) this.closePreview();
   }
@@ -214,11 +232,13 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const buttons = this.baseEl?.children;
-    if (this.repairFocus) (buttons?.[this.focusedTick] as HTMLElement | undefined)?.focus({ preventScroll: true });
-    this.repairFocus = false;
+    if (this.focusRepair) {
+      applyComposedFocusRepair(this.focusRepair, [buttons?.[this.focusedTick] as HTMLElement | undefined, this.baseEl], { preventScroll: true });
+      this.focusRepair = null;
+    }
     const tooltip = this.renderRoot.querySelector<LyraTooltip>(tag('tooltip'));
     if (!tooltip) return;
-    if (this.previewOpen) tooltip.anchor = buttons?.[this.previewTick] ?? null;
+    if (this.previewOpen || !tooltip.anchor?.isConnected) tooltip.anchor = (this.previewOpen && buttons?.[this.previewTick]) || null;
     tooltip.open = this.previewOpen;
   }
 
@@ -250,13 +270,13 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
   };
 
   private readonly onFocusIn = (event: FocusEvent): void => {
-    if (this.repairFocus) return;
+    if (this.focusRepair) return;
     this.focusedTick = this.tickOf(event);
-    if (isKeyboardFocusEvent(event)) this.openPreview(this.focusedTick);
+    if (this.focusedTick >= 0 && isKeyboardFocusEvent(event)) this.openPreview(this.focusedTick);
   };
 
   private readonly onFocusOut = (event: FocusEvent): void => {
-    if (this.repairFocus || this.baseEl?.contains(event.relatedTarget as Node | null)) return;
+    if (this.focusRepair || this.baseEl?.contains(event.relatedTarget as Node | null)) return;
     this.focusedTick = -1;
     this.closePreview();
   };
@@ -273,9 +293,11 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
   private readonly onClick = (event: MouseEvent): void => {
     const tick = this.tickOf(event);
     if (tick < 0) return;
-    const index = firstTurnOf(tick, this.ticks, this.items.length);
-    const allowed = this.emit('lr-turn-select', { id: this.items[index]!.id, index }, { cancelable: true });
-    if (!allowed.defaultPrevented) this.attached?.scrollToMessage(this.rows[index]!);
+    const turn = firstTurnOf(tick, this.ticks, this.turns.length);
+    const { item, position } = this.turns[turn]!;
+    const row = this.rows[turn]!;
+    const allowed = this.emit('lr-turn-select', { id: item.id, index: position }, { cancelable: true });
+    if (!allowed.defaultPrevented) this.attached?.scrollToMessage(row);
   };
 
   /** The preview is an internal part: its events are not this component's. */
@@ -285,23 +307,31 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
     if (event.type === 'lr-hide' && this.previewOpen) this.closePreview();
   };
 
-  private turnTitle(index: number): string {
-    return normalizeLabel(this.items[index]!.title) ?? this.formatLocaleNumber(index + 1);
+  private turnTitle(turn: number): string {
+    const { item, position } = this.turns[turn]!;
+    return normalizeLabel(item.title) ?? this.formatLocaleNumber(position + 1);
+  }
+
+  private get limitNotice(): string | undefined {
+    const loss = publicCollectionTruncation(this, 'items');
+    if (!loss) return undefined;
+    const format = getNumberFormat(this.effectiveLocale);
+    return this.localize('transcriptFeedInputLimit', undefined, { count: format.format(loss.retained), total: format.format(loss.source) });
   }
 
   /** The numbers of the turns behind a mark that stands for several, for example "12–15". */
   private rangeOf(tick: number): string | undefined {
-    const first = firstTurnOf(tick, this.ticks, this.items.length);
-    const end = firstTurnOf(tick + 1, this.ticks, this.items.length);
+    const first = firstTurnOf(tick, this.ticks, this.turns.length);
+    const end = firstTurnOf(tick + 1, this.ticks, this.turns.length);
     if (end - first < 2) return undefined;
     // Not in the TypeScript library this package compiles against.
     const format = getPlainNumberFormat(this.effectiveLocale) as Intl.NumberFormat & { formatRange(start: number, end: number): string };
-    return format.formatRange(first + 1, end);
+    return format.formatRange(this.turns[first]!.position + 1, this.turns[end - 1]!.position + 1);
   }
 
   private renderTick(tick: number, stop: number, from: number, to: number): TemplateResult {
-    const turn = firstTurnOf(tick, this.ticks, this.items.length);
-    const { role, snippet } = this.items[turn]!;
+    const turn = firstTurnOf(tick, this.ticks, this.turns.length);
+    const { role, snippet } = this.turns[turn]!.item;
     const range = this.rangeOf(tick);
     const inView = tick >= from && tick <= to;
     const parts = ['mark'];
@@ -321,18 +351,20 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
   }
 
   private renderPreview(): TemplateResult {
-    const turn = firstTurnOf(this.previewTick, this.ticks, this.items.length);
-    const snippet = normalizeLabel(this.items[turn]!.snippet);
+    const turn = firstTurnOf(this.previewTick, this.ticks, this.turns.length);
+    const snippet = normalizeLabel(this.turns[turn]!.item.snippet);
+    const limit = this.previewTick === 0 && this.limitNotice;
     const range = this.rangeOf(this.previewTick);
     return html`<div part="preview" aria-hidden="true"
       ><div part="preview-title">${this.turnTitle(turn)}</div
       >${range ? html`<div part="preview-range">${range}</div>` : nothing
-      }${snippet ? html`<div part="preview-snippet">${snippet}</div>` : nothing}</div>`;
+      }${snippet ? html`<div part="preview-snippet">${snippet}</div>` : nothing
+      }${limit ? html`<div part="limit">${limit}</div>` : nothing}</div>`;
   }
 
   override render(): TemplateResult {
     const { ticks } = this;
-    const turns = this.items.length;
+    const turns = this.turns.length;
     const shown = ticks > 0 && this.firstInView >= 0;
     const from = shown ? tickOfTurn(this.firstInView, ticks, turns) : -1;
     const to = shown ? tickOfTurn(this.lastInView, ticks, turns) : -1;
@@ -341,8 +373,10 @@ export class LyraTranscriptMinimap extends LyraElement<LyraTranscriptMinimapEven
     return html`<div
         part="base"
         role="toolbar"
+        tabindex="-1"
         aria-orientation="vertical"
         aria-label=${label}
+        aria-description=${this.limitNotice ?? nothing}
         @pointerover=${this.onPointerOver}
         @pointerleave=${this.onPointerLeave}
         @focusin=${this.onFocusIn}

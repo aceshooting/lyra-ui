@@ -401,6 +401,10 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
     layoutMeasurement: 'after-hydration', // scales viewport bounds from the measured canvas allocation
     observers: 'after-hydration', // ResizeObserver tracks minimap bounds
   },
+  [tag('transcript-minimap')]: {
+    layoutMeasurement: 'after-hydration', // the number of marks follows the measured height, so the server renders none
+    observers: 'after-hydration', // ResizeObserver reports the height; the chat viewport reports its visible range
+  },
   [tag('mcp-app')]: {
     remoteContent: 'client-only', // awaits client MessageChannel handshake with the embedded sandbox frame
   },

@@ -1,5 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys, setViewport } from '@web/test-runner-commands';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { twoFrames as nextFrame } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
@@ -111,6 +113,39 @@ describe('<lr-transcript-minimap>', () => {
     expect([focused(), ...stops(minimap)]).to.deep.equal([4, 4]);
   });
 
+  it('keeps the focus when no mark is left, and takes none that is elsewhere', async () => {
+    for (const change of ['items', 'height'] as const) {
+      const { minimap } = await setUp();
+      await focusByKeyboard(ticks(minimap)[15]!);
+      await waitUntil(() => tooltip(minimap).open);
+      if (change === 'items') minimap.items = [];
+      else minimap.style.cssText = 'min-block-size:0;block-size:4px;align-self:start';
+      await waitUntil(() => ticks(minimap).length === 0);
+      await minimap.updateComplete;
+      expect(minimap.shadowRoot!.activeElement?.getAttribute('part'), change).to.equal('base');
+      expect([tooltip(minimap).open, tooltip(minimap).anchor === null], change).to.deep.equal([false, true]);
+      minimap.items = itemsOf(5);
+      minimap.style.cssText = '';
+      await waitUntil(() => ticks(minimap).length === 5);
+      await sendKeys({ press: 'Tab' });
+      expect(ticks(minimap).indexOf(minimap.shadowRoot!.activeElement as HTMLButtonElement), change).to.equal(0);
+    }
+
+    const { minimap } = await setUp();
+    const other = document.createElement('button');
+    minimap.parentElement!.append(other);
+    await focusByKeyboard(ticks(minimap)[15]!);
+    await waitUntil(() => tooltip(minimap).open);
+    // The focus can leave without an event reaching the marks.
+    const swallow = (event: Event): void => event.stopImmediatePropagation();
+    window.addEventListener('focusout', swallow, { capture: true });
+    try { other.focus(); } finally { window.removeEventListener('focusout', swallow, { capture: true }); }
+    minimap.items = itemsOf(5);
+    await minimap.updateComplete;
+    await minimap.updateComplete;
+    expect([document.activeElement === other, stops(minimap), tooltip(minimap).anchor === null]).to.deep.equal([true, [0], true]);
+  });
+
   it('previews the turn under the pointer until the pointer has left mark and preview', async () => {
     const { minimap } = await setUp(20, itemsOf(20).map((item, index) => index === 4 ? { id: 'x', title: '<b>x</b>' } : item));
     const over = (target: Element, type: string, pointerType = 'mouse'): boolean =>
@@ -161,6 +196,47 @@ describe('<lr-transcript-minimap>', () => {
       Element.prototype.getBoundingClientRect = original;
     }
     expect(reads, 'no read for each turn').to.be.lessThan(3000);
+  });
+
+  it('marks the newest turns of a longer transcript, each with its own row and number', async () => {
+    expectDevWarning(collectionTruncationWarningKey('lr-transcript-minimap', 'items'));
+    const { minimap, viewport } = await setUp();
+    minimap.items = Array.from({ length: 10_005 }, (_, index) => ({ id: `t${index}`, title: '' }));
+    await minimap.updateComplete;
+    const events: unknown[] = [];
+    const rows: unknown[] = [];
+    minimap.addEventListener('lr-turn-select', event => events.push(event.detail));
+    viewport.scrollToMessage = target => { rows.push(target); return true; };
+    const first = ticks(minimap)[0]!;
+    first.click();
+    expect([events, rows]).to.deep.equal([[{ id: 't5', index: 5 }], [5]]);
+    expect(first.textContent!.trim()).to.match(/^6 6\D/);
+    const notice = 'Only the newest 10,000 of 10,005 entries are retained.';
+    expect(minimap.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-description')).to.equal(notice);
+    await focusByKeyboard(first);
+    await waitUntil(() => tooltip(minimap).open);
+    expect(preview(minimap)).to.contain(notice);
+
+    minimap.items = itemsOf(5);
+    await minimap.updateComplete;
+    expect(minimap.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('aria-description')).to.equal(false);
+  });
+
+  it('leaves out entries that are no turns, without moving the others', async () => {
+    const { minimap } = await setUp();
+    const items: unknown[] = itemsOf(4);
+    items[1] = null;
+    items[2] = 5;
+    delete items[0];
+    minimap.items = items as TranscriptMinimapItem[];
+    await minimap.updateComplete;
+    const events: unknown[] = [];
+    minimap.addEventListener('lr-turn-select', event => events.push(event.detail.index));
+    for (const tick of ticks(minimap)) tick.click();
+    expect(events).to.deep.equal([3]);
+    minimap.items = null as unknown as TranscriptMinimapItem[];
+    await minimap.updateComplete;
+    expect(ticks(minimap).length).to.equal(0);
   });
 
   it('finds a viewport that is added later or given as a property, and lets go of the old one', async () => {

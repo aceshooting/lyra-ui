@@ -23,7 +23,7 @@ import type { LyraVirtualList, LyraVirtualListRange } from '../../layout/virtual
 import { styles } from './chat-viewport.styles.js';
 import { rangeInView, VisibleRange } from './visible-range.js';
 import { findReadingRow, isInTranscript } from './reading-row.js';
-import { ReleasedScroll } from './released-scroll.js';
+import { ReleasedScroll, rowInView } from './released-scroll.js';
 import {
   findMessage, findVirtualRow, offsetOfMessage, virtualCount, type ChatViewportMessageTarget, type ChatViewportScrollBlock,
 } from './scroll-target.js';
@@ -321,7 +321,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private nativeAnchoringInert = false;
   /** Scroll offset last written by `keepReadingPosition()`, until its scroll event arrives. */
   private correctedTop?: number;
-  private readonly released = new ReleasedScroll(this);
+  private readonly released = new ReleasedScroll(this, el => rowInView(this.virtualListEl, el, this.messageElements));
   private readonly contentResizeObserver = new OwnedResizeObserver(this, () => {
     const first = !this.contentSizeMeasured;
     this.contentSizeMeasured = true;
@@ -962,7 +962,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   private markUserIntent = (): void => {
     this.clearKeyboardScrollIntent();
-    this.released.end();
+    this.released.end(this.listenedVirtualList?.scrollContainer ?? this.scrollEl);
     this.pendingUserIntent = true;
     this.cancelPendingUserIntentExpiry();
     // A gesture that actually produced a scroll is consumed by onScroll()/onVirtualScroll()
@@ -1025,7 +1025,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (!inGutter) return;
     // The drag owns scrolling from here; a key pressed earlier must not claim its movement.
     this.clearKeyboardScrollIntent();
-    this.released.end();
+    this.released.end(scroll);
     this.scrollbarDragActive = true;
     const owner = this.ownerDocument.defaultView;
     if (!owner || this.scrollbarDragWindow === owner) return;
@@ -1055,7 +1055,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const owner = this.listenedVirtualList?.scrollContainer ?? this.scrollEl;
     const win = this.ownerDocument.defaultView;
     if (shouldIgnoreNavigationKey(e) || !owner || !win) return;
-    if (/^(?:End|PageDown|ArrowDown| )$/.test(e.key) && !keyEventOwnedByInnerControl(e, { container: owner })) this.released.end();
+    if (/^(?:End|PageDown|ArrowDown| )$/.test(e.key) && !keyEventOwnedByInnerControl(e, { container: owner })) this.released.end(owner);
     if (e.key !== 'PageUp' && e.key !== 'ArrowUp' && e.key !== 'Home' && !(e.key === ' ' && e.shiftKey)) return;
     if (keyEventOwnedByInnerControl(e, { container: owner })) return;
     for (const target of e.composedPath()) {
@@ -1234,7 +1234,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private scheduleGrowthTick(): void {
     if (this.growthFrame.pending) return;
     this.growthFrame.schedule(() => {
-      this.released.resized(this.listenedVirtualList?.scrollContainer);
+      const list = this.listenedVirtualList;
+      this.released.resized(list?.scrollContainer);
+      // An empty list has no range to report.
+      if (list && virtualCount(list) === 0) this.visibleRange.set(null);
       this.updateUnreadDividerPosition();
       const keyboard = this.keyboardScrollIntent;
       // Following now would pull back a reader whose key press is still scrolling up.

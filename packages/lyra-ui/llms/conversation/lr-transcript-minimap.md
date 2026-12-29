@@ -26,8 +26,13 @@ at, counted as in its `scrollToMessage()`: `items` row, slotted element, or, whe
 messages, child of it. It defaults to the position in `items`; set it when a turn has several rows or
 there are date lines between messages.
 
+`items` is copied, so changes to the assigned array do not reach the minimap. The newest 10,000 turns
+are kept, of at most 50,000 values altogether (one for each turn and each of its fields). Marks still
+open the right rows; earlier turns have no mark, and the first preview (part `limit`) and the
+toolbar's description say so through `transcriptFeedInputLimit`.
+
 **Events:** `lr-turn-select` (cancelable) — a mark was activated. Its `detail` is
-`TranscriptMinimapSelectDetail { id: string; index: number }`; `index` is the position in `items`.
+`TranscriptMinimapSelectDetail { id: string; index: number }`; `index` is the position in the assigned array.
 Canceling it leaves the viewport where it is.
 
 **Keyboard:** one tab stop. ArrowUp and ArrowDown move by one mark, Home and End to the first and
@@ -35,7 +40,7 @@ last, Enter or Space activates, Escape closes the preview.
 
 **CSS parts:** `base` (the toolbar), `tick` (the button of a mark), `mark` (its visible line, with the
 aliases `mark-in-view`, `mark-user`, `mark-assistant`, `mark-system`), `tooltip__base` (the surface of
-the preview), `preview`, `preview-title`, `preview-range`, `preview-snippet`.
+the preview), `preview`, `preview-title`, `preview-range`, `preview-snippet`, `limit`.
 
 **Themeable custom properties:** `--lr-transcript-minimap-inline-size` (default `1.5rem`),
 `--lr-transcript-minimap-mark-size` (thickness), `--lr-transcript-minimap-mark-color`,

@@ -4,13 +4,26 @@ import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { html } from 'lit';
 import { replaceHtmlComments } from './html-comments.mjs';
 
+/** The markup without its style blocks. A block without an end fails, so that it cannot hide what follows. */
+function withoutStyleBlocks(markup) {
+  let kept = '';
+  let from = 0;
+  for (let start = markup.indexOf('<style'); start >= 0; start = markup.indexOf('<style', from)) {
+    const end = markup.indexOf('</style>', start);
+    assert.notEqual(end, -1, 'every style block of the server markup has an end');
+    kept += markup.slice(from, start);
+    from = end + '</style>'.length;
+  }
+  return kept + markup.slice(from);
+}
+
 /** Verify populated public inputs whose combinations are absent from the single-attribute crawl. */
 export async function assertPublicSsrInputFixtures(elementRenderers) {
   const renderFixture = async (template) => {
     const markup = replaceHtmlComments(await collectResult(render(template, { elementRenderers })), () => '');
     assert.match(markup, /<template shadowroot="open" shadowrootmode="open">/);
     // The coverage run serves uncompacted styles, whose comments can name elements and attributes.
-    return markup.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '');
+    return withoutStyleBlocks(markup);
   };
 
   const displayName = Intl.DisplayNames.prototype.of;

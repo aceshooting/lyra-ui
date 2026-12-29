@@ -149,6 +149,198 @@ describe('chat viewport: scrolling to a place', () => {
     expect(el.follow, 'virtual').to.equal(false);
   });
 
+  const block = (height: number): HTMLElement => {
+    const row = document.createElement('div');
+    row.style.cssText = `block-size:${height}px;flex:none`;
+    return row;
+  };
+  const wheel = (view: HTMLElement): boolean =>
+    view.dispatchEvent(new WheelEvent('wheel', { deltaY: 10, bubbles: true, composed: true }));
+
+  it('stays released for every way in which content above a view near the end is made up for', async () => {
+    for (const change of ['a gesture first', 'more below in the same task'] as const) {
+      const el = await slotted();
+      const view = scroller(el);
+      el.scrollToMessage('m19', { behavior: 'instant' });
+      await nextFrame();
+      if (change === 'a gesture first') wheel(view);
+      else el.append(block(15));
+      el.prepend(block(60));
+      await nextFrame();
+      await nextFrame();
+      expect(el.follow, change).to.equal(false);
+      view.scrollTop = view.scrollHeight;
+      if (change === 'a gesture first') el.append(block(30));
+      await nextFrame();
+      view.scrollTop = view.scrollHeight;
+      await waitUntil(() => el.follow, `${change}: the reader arrives`);
+      el.remove();
+    }
+  });
+
+  for (const [change, gesture, late, keys] of [
+    ['a gesture first', true, false, true], ['a frame later', false, true, true],
+    ['no keys, a gesture first', true, false, false], ['no keys, a frame later', false, true, false],
+  ] as const) {
+    it(`stays released when a virtual list gets older rows: ${change}`, async () => {
+      const { el, list, view } = await virtual();
+      if (!keys) list.keyFunction = undefined;
+      await list.updateComplete;
+      expect(el.scrollToMessage(199, { behavior: 'instant' })).to.equal(true);
+      // wait-reason: the jump of the list counts as finished after a rest of 500 ms.
+      await new Promise(resolve => setTimeout(resolve, 700));
+      if (gesture) wheel(view);
+      const before = view.scrollTop;
+      // More rows than the list renders.
+      list.items = [...Array.from({ length: 50 }, (_, index) => ({ id: `older${index}` })), ...(list.items as readonly unknown[])];
+      await list.updateComplete;
+      if (late) for (let frame = 0; frame < 2; frame++) await nextFrame();
+      view.scrollTop = before + 2000;
+      await nextFrame();
+      await nextFrame();
+      expect([el.follow, Math.round(view.scrollTop - before)], change).to.deep.equal([false, 2000]);
+      list.items = [...(list.items as readonly unknown[]), { id: 'new1' }, { id: 'new2' }];
+      await list.updateComplete;
+      await nextFrame();
+      expect(el.follow, 'more below').to.equal(false);
+      view.scrollTop = view.scrollHeight;
+      await waitUntil(() => el.follow, 'the reader arrives');
+    });
+  }
+
+  /** A transcript whose last message fills the view alone, or whose first visible row starts above it. */
+  const growing = async (mode: 'slotted' | 'virtual', last: number) => {
+    const heights = [...Array<number>(19).fill(45), last];
+    const message = (height: number, index: number) => html`<div id=${`m${index}`} style="flex:none">
+      <div style="block-size:10px"></div><div style=${`block-size:${height - 20}px`}></div><div style="block-size:10px"></div></div>`;
+    const el = await fixture<LyraChatViewport>(html`<lr-chat-viewport style="block-size:120px;--lr-chat-viewport-padding:10px">${mode === 'slotted'
+      ? heights.map(message)
+      : html`<lr-virtual-list row-height="auto" .items=${heights} .keyFunction=${(_: unknown, index: number) => `m${index}`}
+          .renderItem=${(height: unknown, index: number) => message(height as number, index)}></lr-virtual-list>`}</lr-chat-viewport>`);
+    const list = el.querySelector('lr-virtual-list');
+    await waitUntil(() => el.follow && (list ? list.scrollContainer : scroller(el))!.scrollTop > 700, `${mode} opens at the end`);
+    const view = (list ? list.scrollContainer : scroller(el))!;
+    el.scrollToMessage('m19', { block: 'end', behavior: 'instant' });
+    // wait-reason: the jump of the list counts as finished after a rest of 500 ms.
+    await new Promise(resolve => setTimeout(resolve, 700));
+    expect([el.follow, view.scrollHeight - view.clientHeight - view.scrollTop <= 11], mode).to.deep.equal([false, true]);
+    const inside = (id: string): HTMLElement => (list?.shadowRoot ?? el).querySelector<HTMLElement>(`#${id}`)!;
+    const height = list?.offsetForIndex(20);
+    const measured = async (): Promise<void> => {
+      for (let frame = 0; list?.offsetForIndex(20) === height && list && frame < 60; frame++) await nextFrame();
+    };
+    return { el, view, inside, measured };
+  };
+
+  for (const [mode, change, last] of [
+    ['slotted', 'a gesture first', 45], ['slotted', 'more below', 45], ['slotted', 'a gesture first', 400],
+    ['slotted', 'more below', 400], ['virtual', 'a gesture first', 45], ['virtual', 'a frame later', 45],
+  ] as const) {
+    it(`stays released when the row at the top of the view grows above it: ${mode}, ${change}, last message ${last}`, async () => {
+      const { el, view, inside, measured } = await growing(mode, last);
+      const before = view.scrollTop;
+      if (change === 'a gesture first') wheel(view);
+      (inside(last === 45 ? 'm17' : 'm19').firstElementChild as HTMLElement).style.blockSize = '70px';
+      if (change === 'more below') inside('m19').append(block(10));
+      await measured();
+      if (change === 'a frame later') await nextFrame();
+      if (mode === 'virtual') view.scrollTop = before + 60;
+      await nextFrame();
+      expect(Math.round(view.scrollTop - before)).to.equal(60);
+      expect(view.scrollHeight - view.clientHeight - view.scrollTop).to.be.at.most(24);
+      expect(el.follow).to.equal(false);
+      wheel(view);
+      view.scrollTop -= 5;
+      await nextFrame();
+      view.scrollTop = view.scrollHeight;
+      await waitUntil(() => el.follow, 'the reader arrives');
+    });
+  }
+
+  for (const [mode, last, gesture] of [
+    ['slotted', 45, false], ['slotted', 400, false], ['slotted', 400, true], ['virtual', 400, true],
+  ] as const) {
+    it(`follows again at the end of a message still being written: ${mode}, ${last}, gesture ${gesture}`, async () => {
+      const { el, view, inside, measured } = await growing(mode, last);
+      if (gesture) wheel(view);
+      inside('m19').append(block(30));
+      await measured();
+      await nextFrame();
+      expect(el.follow).to.equal(false);
+      view.scrollTop = view.scrollHeight;
+      await waitUntil(() => el.follow);
+    });
+  }
+
+  it('follows again when the view goes to a new end in the task that adds it', async () => {
+    const el = await slotted();
+    const view = scroller(el);
+    el.scrollToMessage('m19', { behavior: 'instant' });
+    await nextFrame();
+    el.append(block(30));
+    view.scrollTop = view.scrollHeight;
+    await waitUntil(() => el.follow);
+  });
+
+  it('follows again after one pixel down to the end, also in a scaled page', async () => {
+    for (const scale of [1, 0.9, 0.7, 0.5]) {
+      const el = await slotted();
+      const view = scroller(el);
+      el.scrollToMessage('m19', { behavior: 'instant' });
+      el.style.transform = `scale(${scale})`;
+      await nextFrame();
+      const end = view.scrollTop;
+      for (const by of [-1, 1]) {
+        view.dispatchEvent(new WheelEvent('wheel', { deltaY: by, bubbles: true, composed: true }));
+        view.scrollTop += by;
+        await nextFrame();
+        if (by < 0) expect([el.follow, view.scrollTop], `up at scale ${scale}`).to.deep.equal([false, end - 1]);
+      }
+      expect([el.follow, view.scrollTop], `down at scale ${scale}`).to.deep.equal([true, end]);
+      el.remove();
+    }
+  });
+
+  describe('with an indexed source whose keys are numbers', () => {
+    const sourceOf = (first: number, count: number) => {
+      const rows = new Map<string | number, number>(Array.from({ length: count }, (_, index) => [first + index, index]));
+      return {
+        count, itemAt: (index: number) => ({ id: `m${first + index}` }), keyAt: (index: number) => first + index,
+        // Answers a key it cannot have, too.
+        indexOfKey: (key: string | number) => typeof key === 'number' && !Number.isFinite(key) ? 0 : rows.get(key) ?? -1,
+      };
+    };
+    const indexed = async () => {
+      const made = await virtual();
+      made.list.keyFunction = undefined;
+      made.list.source = sourceOf(1000, 200);
+      await made.list.updateComplete;
+      return made;
+    };
+
+    it('stays released when older rows are added in front', async () => {
+      const { el, list, view } = await indexed();
+      el.scrollToMessage(199, { behavior: 'instant' });
+      // wait-reason: the jump of the list counts as finished after a rest of 500 ms.
+      await new Promise(resolve => setTimeout(resolve, 700));
+      const before = view.scrollTop;
+      list.source = sourceOf(950, 250);
+      await list.updateComplete;
+      for (let frame = 0; frame < 2; frame++) await nextFrame();
+      view.scrollTop = before + 2000;
+      await nextFrame();
+      await nextFrame();
+      expect([el.follow, Math.round(view.scrollTop - before)]).to.deep.equal([false, 2000]);
+    });
+
+    it('finds a row by the text of its key', async () => {
+      const { el, view } = await indexed();
+      expect(el.scrollToMessage('1100', auto)).to.equal(true);
+      await waitUntil(() => Math.abs(view.scrollTop - 4000) <= 1);
+      for (const target of ['01100', '1100.0', '', '1200', 'NaN', 'Infinity']) expect(el.scrollToMessage(target), target).to.equal(false);
+    });
+  });
+
   it('jumps at once with "instant" where a style asks for smooth scrolling', async () => {
     const el = await slotted();
     const view = scroller(el);
