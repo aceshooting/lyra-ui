@@ -432,9 +432,9 @@ export class FailedParts {
     }
     if (!changed) return;
     // Every missing part is asked for in that update, which runs in this task.
-    const repeated = this.#parts.filter((part) => part.shown);
-    for (const part of repeated) part.repeats = true;
-    setTimeout(() => { for (const part of repeated) part.repeats = false; });
+    for (const part of this.#parts) part.repeats = part.shown;
+    // The parts of that moment: a second record of one failure replaces its part.
+    setTimeout(() => { for (const part of this.#parts) part.repeats = false; });
     this.#requestUpdate();
   }
 

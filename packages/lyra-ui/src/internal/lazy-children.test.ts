@@ -1,6 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LitElement } from 'lit';
-import { awaitLazyChildren, ensureLazyChildren, hasMissingLazyChildren, loadLazyChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, FailedParts, hasMissingLazyChildren, loadLazyChildren, trackLazyChildLoad, type LazyChildLoaders } from './lazy-children.js';
 import { tag } from './prefix.js';
 import { sinkTexts } from '../../test/announcements.js';
 import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
@@ -341,4 +341,21 @@ it('drops the failure of an inner root that was replaced, and keeps the one of a
     await waitUntil(() => !hasMissingLazyChildren(host), 'nothing is missing');
     expect(updates, 'the host is told').to.equal(1);
   });
+});
+
+it('asks again after the update that shows a failure, also when two waits recorded that failure', async () => {
+  const requests: unknown[] = [];
+  const host = Object.assign(document.createElement('div'), { requestUpdate: (name: unknown) => { requests.push(name); } });
+  document.body.append(host);
+  try {
+    const parts = new FailedParts(host, () => {});
+    const root = undefined as unknown as ParentNode;
+    parts.record('part', () => true);
+    parts.record('part', () => true);
+    expect(requests.length, 'one update shows it').to.equal(1);
+    await new Promise((resolve) => { setTimeout(resolve); });
+    expect(parts.takeRepeat('part', root), 'a later update loads again').to.equal(false);
+  } finally {
+    host.remove();
+  }
 });

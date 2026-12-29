@@ -9,7 +9,9 @@ import { collectionSupport, publicCollectionTruncation, writeNormalizedOwnedColl
 import { pruneOwnedSelection } from '../../../internal/selection-pruning.js';
 import { projectRetrievalChunk } from './retrieval-results-model.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { isDefinedForRoot } from '../../../internal/definition-registry.js';
+import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -213,6 +215,7 @@ function readRevision(source: RetrievalResultsSource): unknown {
  *   non-empty errors are announced through a shared assertive light-DOM region; initial and
  *   reconnect content is not replayed unless `announce` is set, which reads the state present at
  *   first mount once.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart spinner - The initial-load `<lr-spinner>`, shown while `loading` is true and `chunks`
  * is still empty; also replaces the non-virtualized `load-more` button while `loading` is true.
  * @csspart empty - The `<lr-empty>` wrapper, shown when `chunks` is empty and neither `errorText` nor
@@ -295,7 +298,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     'groupOrder',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-selection-change',
     'lr-chunk-open',
@@ -752,9 +755,9 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     }) : '';
   }
 
-  private renderInputLimit(): TemplateResult | typeof nothing {
+  private renderNotices(): TemplateResult {
     const text = this.inputLimitText();
-    return text ? html`<p part="limit" role="note">${text}</p>` : nothing;
+    return html`${renderMissingNotice(this)}${text ? html`<p part="limit" role="note">${text}</p>` : nothing}`;
   }
 
 
@@ -912,22 +915,24 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   }
 
   private ensureVirtualListLazyChildren(): Promise<unknown> | undefined {
-    if (this.withoutSelection || (typeof customElements !== 'undefined' && customElements.get(tag('checkbox')))) {
-      return undefined;
-    }
+    if (this.withoutSelection || isDefinedForRoot(this.renderRoot, tag('checkbox'))) return undefined;
     const virtualList = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(
       tag('virtual-list'),
     );
     if (!virtualList) return undefined;
-    return Promise.resolve(virtualList.updateComplete).then(() =>
-      virtualList.shadowRoot ? loadLazyChildren('retrieval-results', virtualList.shadowRoot) : undefined,
-    );
+    return Promise.resolve(virtualList.updateComplete).then(() => {
+      if (this.isConnected && virtualList.isConnected && virtualList.shadowRoot) {
+        ensureLazyChildren(this, 'retrieval-results', true, virtualList.shadowRoot);
+      }
+    });
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     const pending = loadLazyChildren('retrieval-results', this.renderRoot);
     if (pending) {
+      // Joins the load above and shows the notice when it fails.
+      ensureLazyChildren(this, 'retrieval-results', true);
       trackLazyChildLoad(
         this,
         pending.then(() => this.ensureVirtualListLazyChildren()),
@@ -1368,7 +1373,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     const context = this.rowContext();
     return html`<div part="base" tabindex="-1" role=${retrievalSemanticRole(this, 'group') ?? nothing}
       aria-label=${retrievalSemanticLabel(this, retrievalLabelOr(this.label, this.localize('chunkInspectorLabel'))) ?? nothing}>
-      ${this.errorText ? html`<div part="error">${this.errorText}</div>` : state.pending ? html`<p part="source-status">${this.localize('loading')}</p>`
+      ${renderMissingNotice(this)}${this.errorText ? html`<div part="error">${this.errorText}</div>` : state.pending ? html`<p part="source-status">${this.localize('loading')}</p>`
         : !state.result ? html`<p part="source-status">${this.localize('tableLoadFailed')} <button type="button" part="source-retry" @click=${() => {
           if (current()) { this.syncSource(true); this.requestUpdate('sourceStateVersion', null); }
         }}>${this.localize('retry')}</button></p>`
@@ -1406,7 +1411,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
 
     if (this.errorText) {
       return html`<div part="base" tabindex="-1">
-        ${this.renderInputLimit()}
+        ${this.renderNotices()}
         <div part="error">${this.errorText}</div>
       </div>`;
     }
@@ -1416,12 +1421,12 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     if (processed.chunks.length === 0) {
       if (this.loading) {
         return html`<div part="base" tabindex="-1">
-          ${this.renderInputLimit()}
+          ${this.renderNotices()}
           <lr-spinner part="spinner" .strings=${this.strings}></lr-spinner>
         </div>`;
       }
       return html`<div part="base" tabindex="-1">
-        ${this.renderInputLimit()}
+        ${this.renderNotices()}
         <lr-empty
           part="empty"
           heading=${this.localize('chunkInspectorEmpty')}
@@ -1455,7 +1460,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
         tabindex="-1"
         aria-label=${label ?? nothing}
       >
-        ${this.renderInputLimit()}
+        ${this.renderNotices()}
         ${useVirtualList
           ? html`<lr-virtual-list
               exportparts="row:row, group:group-header, select:select, row-body:row-body, row-body-selected:row-body-selected, metadata:metadata, metadata-entry:metadata-entry, metadata-term:metadata-term, metadata-value:metadata-value, chunk:chunk, chunk-current:chunk-current, chunk-score:chunk-score, chunk-score-current:chunk-score-current, chunk-score-bar:chunk-score-bar, chunk-score-fill:chunk-score-fill, chunk-score-fill-success:chunk-score-fill-success, chunk-score-fill-warning:chunk-score-fill-warning, chunk-score-fill-danger:chunk-score-fill-danger, chunk-open-button:chunk-open-button, chunk-title:chunk-title, chunk-text:chunk-text, chunk-text-clamped:chunk-text-clamped, chunk-toggle:chunk-toggle"

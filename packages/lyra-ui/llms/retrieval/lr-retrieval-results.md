@@ -208,7 +208,7 @@ region. Initial empty content, loading intermediates, and reconnects are not rep
 
 **Slots:** none.
 
-**CSS parts:** `base`, `error` (neutral visible message while `errorText` is non-empty), `spinner`
+**CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded), `base`, `error` (neutral visible message while `errorText` is non-empty), `spinner`
 (initial-load `lr-spinner`, while `loading` and `chunks` is still empty; also replaces the
 `load-more` button while `loading`), `empty` (when `chunks` is
 empty and neither `errorText` nor `loading` is set), `row` (a plain element in this shadow root below the

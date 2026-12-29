@@ -21,7 +21,8 @@ import { resolveCssLength } from '../../../internal/css-length.js';
 import { blankNumberConverter, lengthOrNumberConverter } from '../../../internal/converters.js';
 import { createElementFor } from '../../../internal/definition-registry.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import { nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
@@ -253,6 +254,7 @@ export interface LyraDashboardGridEventMap {
  * @event lr-layout-change - `detail: { layout }` — the full proposed layout after any accepted
  *   move/resize (including a `'push'` cascade); the host's persistence hook.
  * @csspart base - The grid root.
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next change of the layout tries again.
  * @csspart empty - The `lr-empty` shown when `layout` is empty.
  * @csspart cell - A single cell's positioned wrapper.
  * @csspart resize-handle - The pointer resize grip in a cell's trailing/bottom corner (only
@@ -306,7 +308,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     'lr-layout-change',
   ]);
 
-  static override styles = [LyraElement.styles, styles, srOnly];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles, srOnly];
 
   /** Projects a host-authored `aria-describedby` onto the shadow element that owns the role. */
   private readonly hostDescription = new HostDescriptionController(
@@ -712,15 +714,12 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     // queued are dropped by re-arming the observer instead of triggering a second pass.
     if (childListChanged) this.observeChildren();
     // Default cells live in light DOM, so their deferred registrations are found on the host.
-    this.childRegistration = loadLazyChildren('dashboard-grid', this) ?? this.childRegistration;
+    ensureLazyChildren(this, 'dashboard-grid', true, this);
   }
-
-  private childRegistration?: Promise<unknown>;
 
   /** Settles after the default-cell widgets and renderers this grid created have rendered too. */
   protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
+    const complete = await awaitLazyChildren(this, super.getUpdateComplete());
     await Promise.all(Array.from(
       this.querySelectorAll(`:scope > [data-dashboard-grid-default-cell], :scope > [data-dashboard-grid-default-cell] > ${tag('widget-renderer')}`),
       (child) => Promise.resolve((child as Element & { updateComplete?: Promise<unknown> }).updateComplete),
@@ -1525,7 +1524,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       retainedIndex >= 0
         ? retainedIndex
         : Math.min(this.activeCellIndex, cells.length - 1);
-    return html`<div
+    return html`${renderMissingNotice(this)}<div
       part="base"
       role="region"
       aria-label=${label}

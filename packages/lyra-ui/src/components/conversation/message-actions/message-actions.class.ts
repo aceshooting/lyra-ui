@@ -6,7 +6,8 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
-import { awaitLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren, loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
+import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import {
   html,
@@ -272,6 +273,7 @@ export interface LyraMessageActionsEventMap {
  *   `revertPendingSubmit()` on this wrapper. Slotted collisions are contained at the slot boundary.
  * @cssprop [--lr-message-actions-gap=var(--lr-space-2xs)] - Gap between message actions.
  * @csspart base - The toolbar (`role="toolbar"`).
+ * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart copy-button - The embedded `lr-copy-button`.
  * @csspart regenerate-button - The built-in regenerate action, a composed `<lr-icon-button>` as of
  *   16.0.0. It still owns the accessible name, the activation and the toolbar tab stop; its
@@ -305,7 +307,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     'feedbackReasonIds',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, missingNoticeStyles, styles];
   private readonly hostDescription = new HostDescriptionController(
     this, () => this.renderRoot.querySelector<HTMLElement>('[part="base"][role="toolbar"]'),
   );
@@ -610,6 +612,8 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     for (const root of roots) {
       const pending = loadLazyChildren('message-actions', root);
       if (pending) {
+        // Joins the load above and shows the notice when it fails.
+        ensureLazyChildren(this, 'message-actions', true, root);
         trackLazyChildLoad(
           this,
           pending.then(async () => {
@@ -1129,6 +1133,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           @lr-feedback-withdraw-request=${this.containSlottedFeedbackEvent}
         ></slot>
       </div>
+      ${renderMissingNotice(this)}
     `;
   }
 }
