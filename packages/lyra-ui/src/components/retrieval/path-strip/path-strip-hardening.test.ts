@@ -82,3 +82,21 @@ it('discloses a valid entry dropped behind an entirely invalid prefix', async ()
   await el.updateComplete;
   expect(limit()).to.equal(undefined);
 });
+
+it('creates no number format for an empty strip', async () => {
+  const { NumberFormat } = Intl;
+  let created = 0;
+  Intl.NumberFormat = new Proxy(NumberFormat, {
+    construct(target, args: ConstructorParameters<typeof NumberFormat>) { created += 1; return new target(...args); },
+  });
+  try {
+    // A locale no other test uses, since formats are kept per locale.
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip lang="en-u-nu-thai"></lr-path-strip>`);
+    expect(created).to.equal(0);
+    el.path = [node('a')];
+    await el.updateComplete;
+    expect(created).to.be.greaterThan(0);
+  } finally {
+    Intl.NumberFormat = NumberFormat;
+  }
+});

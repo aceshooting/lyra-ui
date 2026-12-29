@@ -324,6 +324,20 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
     </span>`;
   }
 
+  /** States how many entries are shown when some were left out. */
+  private renderLimit(shown: number): TemplateResult | typeof nothing {
+    // Entries the collection boundary dropped on assignment are part of the disclosed total too.
+    const loss = publicCollectionTruncation(this, 'path');
+    const total = this.pathOccurrenceTotal + (loss ? Math.max(0, loss.source - loss.retained) : 0);
+    if (total <= shown) return nothing;
+    // The first number format of a page is slow to create, so nothing asks for one it does not show.
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
+    return html`<p part="limit" role="note">${this.localize('graphDataListLimit', undefined, {
+      shown: numberFormat.format(shown),
+      total: numberFormat.format(total),
+    })}</p>`;
+  }
+
   override render(): TemplateResult {
     const path = this.pathOccurrences;
     this.renderedOccurrences = path;
@@ -333,17 +347,6 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
       retrievalLabelOr(this.label, this.localize('pathStripLabel'))
     );
     const role = retrievalSemanticRole(this, 'group');
-    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
-    const total = numberFormat.format(path.length);
-    // Entries the collection boundary dropped on assignment are part of the disclosed total too.
-    const loss = publicCollectionTruncation(this, 'path');
-    const disclosedTotal = this.pathOccurrenceTotal + (loss ? Math.max(0, loss.source - loss.retained) : 0);
-    const limit = disclosedTotal > path.length
-      ? html`<p part="limit" role="note">${this.localize('graphDataListLimit', undefined, {
-          shown: total,
-          total: numberFormat.format(disclosedTotal),
-        })}</p>`
-      : nothing;
     if (path.length === 0) {
       return html`<div
         part="base"
@@ -352,9 +355,11 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
         tabindex="-1"
       >
         <div part="empty">${this.localize('noData')}</div>
-        ${limit}
+        ${this.renderLimit(0)}
       </div>`;
     }
+    const numberFormat = getPlainNumberFormat(this.effectiveLocale);
+    const total = numberFormat.format(path.length);
     return html`
       <div
         part="base"
@@ -372,7 +377,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
               : this.renderEdge(element, i, activate);
           })}
         </lr-scroller>
-        ${limit}
+        ${this.renderLimit(path.length)}
       </div>
     `;
   }
