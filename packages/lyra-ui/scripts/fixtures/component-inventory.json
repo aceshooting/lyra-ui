@@ -63202,6 +63202,12 @@
             "default": "var(--lr-details-summary-color)"
           },
           {
+            "name": "--lr-details-summary-margin-block-end",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "--lr-details-summary-margin-inline-start",
             "deprecated": null,
             "hasDefault": true,
@@ -109278,6 +109284,12 @@
             "default": 0
           },
           {
+            "name": "--lr-knowledge-graph-explorer-toolbar-border-block-end",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-knowledge-graph-explorer-toolbar-border, 0)"
+          },
+          {
             "name": "--lr-knowledge-graph-explorer-toolbar-gap",
             "deprecated": null,
             "hasDefault": true,
@@ -119641,6 +119653,18 @@
             "default": "var(--lr-font-size-xs)"
           },
           {
+            "name": "--lr-map-attribution-inset-block",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "--lr-map-attribution-inset-inline",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
             "name": "--lr-map-attribution-line-height",
             "deprecated": null,
             "hasDefault": true,
@@ -119765,6 +119789,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "none"
+          },
+          {
+            "name": "--lr-map-attribution-position",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "relative"
           },
           {
             "name": "--lr-map-attribution-radius",
@@ -119980,6 +120010,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-map-controls-bottom-left-attribution-expanded-visibility",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
             "name": "--lr-map-controls-bottom-left-direction",
             "deprecated": null,
             "hasDefault": true,
@@ -120002,6 +120038,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-map-control-corner-direction)"
+          },
+          {
+            "name": "--lr-map-controls-bottom-right-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-map-control-corner-gap)"
           },
           {
             "name": "--lr-map-controls-bottom-right-inset-block",
@@ -122307,6 +122349,18 @@
             "default": "var(--lr-color-text-quiet)"
           },
           {
+            "name": "--lr-markdown-blockquote-margin-block",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "0 var(--lr-markdown-block-gap)"
+          },
+          {
+            "name": "--lr-markdown-blockquote-margin-inline",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "--lr-markdown-blockquote-padding-block",
             "deprecated": null,
             "hasDefault": true,
@@ -122522,6 +122576,12 @@
             "default": "var(--lr-font-weight-bold)"
           },
           {
+            "name": "--lr-markdown-heading-margin-block-end",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-markdown-block-gap)"
+          },
+          {
             "name": "--lr-markdown-heading-margin-block-start",
             "deprecated": null,
             "hasDefault": true,
@@ -122586,6 +122646,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-markdown-link-color)"
+          },
+          {
+            "name": "--lr-markdown-link-text-decoration",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "underline"
           },
           {
             "name": "--lr-markdown-list-gap",
@@ -123386,6 +123452,18 @@
             "default": "var(--lr-color-text-quiet)"
           },
           {
+            "name": "--lr-markdown-blockquote-margin-block",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "0 var(--lr-markdown-block-gap)"
+          },
+          {
+            "name": "--lr-markdown-blockquote-margin-inline",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "--lr-markdown-blockquote-padding-block",
             "deprecated": null,
             "hasDefault": true,
@@ -123601,6 +123679,12 @@
             "default": "var(--lr-font-weight-bold)"
           },
           {
+            "name": "--lr-markdown-heading-margin-block-end",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-markdown-block-gap)"
+          },
+          {
             "name": "--lr-markdown-heading-margin-block-start",
             "deprecated": null,
             "hasDefault": true,
@@ -123665,6 +123749,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-markdown-link-color)"
+          },
+          {
+            "name": "--lr-markdown-link-text-decoration",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "underline"
           },
           {
             "name": "--lr-markdown-list-gap",
@@ -190716,6 +190806,12 @@
             "default": "var(--lr-font-size-sm)"
           },
           {
+            "name": "--lr-stat-caption-margin-block-start",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
             "name": "--lr-stat-column-gap",
             "deprecated": null,
             "hasDefault": true,
@@ -190804,6 +190900,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "inherit"
+          },
+          {
+            "name": "--lr-stat-label-margin-block-start",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "--lr-stat-label-text-transform",
@@ -190902,6 +191004,12 @@
             "default": "var(--lr-space-xs)"
           },
           {
+            "name": "--lr-stat-row-label-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text-quiet)"
+          },
+          {
             "name": "--lr-stat-row-label-overflow-wrap",
             "deprecated": null,
             "hasDefault": true,
@@ -190912,6 +191020,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "normal"
+          },
+          {
+            "name": "--lr-stat-row-value-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
           },
           {
             "name": "--lr-stat-row-value-font-family",
@@ -190935,6 +191049,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-size-0-125rem)"
+          },
+          {
+            "name": "--lr-stat-rows-margin-block-start",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "--lr-stat-shadow",
@@ -190965,6 +191085,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-font-size-sm)"
+          },
+          {
+            "name": "--lr-stat-sub-margin-block-start",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "--lr-stat-trend-bad-bg",
@@ -207263,8 +207389,7 @@
           {
             "name": "--lr-time-input-action-inline-size",
             "deprecated": null,
-            "hasDefault": true,
-            "default": "var(--lr-icon-button-size)"
+            "hasDefault": false
           },
           {
             "name": "--lr-time-input-border-color",
@@ -207331,8 +207456,7 @@
           {
             "name": "--lr-time-input-expand-button-size",
             "deprecated": null,
-            "hasDefault": true,
-            "default": "var(--lr-time-input-action-inline-size,var(--lr-icon-button-size))"
+            "hasDefault": false
           },
           {
             "name": "--lr-time-input-fill",

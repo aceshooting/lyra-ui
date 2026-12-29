@@ -9,8 +9,8 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
 - **Optional peers** `d3-drag`, `d3-force`, `d3-selection`, `d3-zoom`; `@aceshooting/lyra-3d` only for extra features — see `llms/peers.md`
-- **Themeable via** 20 parts, 13 custom properties — see `@csspart`/`@cssprop` below
-- **Tokens by part** (prefer these over a `::part()` rule) `toolbar`: `--lr-knowledge-graph-explorer-toolbar-bg`, `--lr-knowledge-graph-explorer-toolbar-border`, `--lr-knowledge-graph-explorer-toolbar-padding`, `--lr-knowledge-graph-explorer-toolbar-radius`
+- **Themeable via** 20 parts, 14 custom properties — see `@csspart`/`@cssprop` below
+- **Tokens by part** (prefer these over a `::part()` rule) `toolbar`: `--lr-knowledge-graph-explorer-toolbar-bg`, `--lr-knowledge-graph-explorer-toolbar-border`, `--lr-knowledge-graph-explorer-toolbar-border-block-end`, `--lr-knowledge-graph-explorer-toolbar-padding`, `--lr-knowledge-graph-explorer-toolbar-radius`
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -317,6 +317,7 @@ the composed graph too. `--lr-knowledge-graph-explorer-source-action-hover-bg` (
 its pressed state mixes from the same value. Style the toolbar and its search field directly with
 `--lr-knowledge-graph-explorer-toolbar-bg` (default `transparent`),
 `--lr-knowledge-graph-explorer-toolbar-border` (default `0`),
+`--lr-knowledge-graph-explorer-toolbar-border-block-end` (default `var(--lr-knowledge-graph-explorer-toolbar-border, 0)`; a line below the toolbar only),
 `--lr-knowledge-graph-explorer-toolbar-padding` (default `0`),
 `--lr-knowledge-graph-explorer-toolbar-radius` (default `0`),
 `--lr-knowledge-graph-explorer-toolbar-gap` (default `var(--lr-space-s)`), and the search input

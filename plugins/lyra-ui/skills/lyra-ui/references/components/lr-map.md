@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** any one of `@aceshooting/lyra-map`; `maplibre-gl`; `dompurify` only for extra features — see `llms/peers.md`
-- **Themeable via** 106 parts, 194 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 106 parts, 199 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `legend-stack`: `--lr-map-legend-stack-gap`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -116,7 +116,9 @@ wider than the map less the control gaps), `--lr-map-attribution-popover-max-inl
 `none`), `--lr-map-attribution-content-white-space` (default `normal`),
 `--lr-map-attribution-font-family` (default `inherit`),
 `--lr-map-attribution-font-size` (default `var(--lr-font-size-xs)`) and
-`--lr-map-attribution-line-height` (default `inherit`). Its compact toggle takes
+`--lr-map-attribution-line-height` (default `inherit`). `--lr-map-attribution-position` (default
+`relative`; `absolute` takes it out of its corner's stack), `--lr-map-attribution-inset-block` and
+`--lr-map-attribution-inset-inline` (both default `auto`) place it, before and after construction. Its compact toggle takes
 `--lr-map-attribution-toggle-size` (default `--lr-map-control-size`, then `--lr-icon-button-size`;
 the compact control reserves the same room), `--lr-map-attribution-toggle-radius` (default
 `--lr-map-control-radius`, then a pill), `--lr-map-attribution-toggle-icon-size` (default
@@ -149,7 +151,10 @@ var(--lr-color-border)`; `none` removes it) draws the line between buttons. The 
 `--lr-map-controls-top-left-direction`, `--lr-map-controls-top-right-direction`,
 `--lr-map-controls-bottom-left-direction` and `--lr-map-controls-bottom-right-direction` (each
 defaulting to `var(--lr-map-control-corner-direction)`) orient individual corners independently
-before and after construction.
+before and after construction. `--lr-map-controls-bottom-right-gap` (default
+`var(--lr-map-control-corner-gap)`) spaces the bottom-right corner alone, and
+`--lr-map-controls-bottom-left-attribution-expanded-visibility` (default `inherit`) set to `hidden`
+hides the bottom-left corner while credits in another corner are expanded.
 
 **Legend title, multi-card stacking and obstacle clearance:** set `legendTitle?: string` (attribute
 `legend-title`) to replace the localized `mapLegend` title on `legend-disclosure` and the `legend`

@@ -72,7 +72,7 @@ wrapped around an `lr-*` element, and wrapper element or class named like a work
 `<button>`, `<input>`, `<select>`, `<textarea>`, `<dialog>`, `<details>`, `<table>` in files that
 import an `lr-*` component; hand-rolled pickers, tables, dialogs, toasts, tabs, menus, charts, trees
 and debounced search boxes; leftover `<wa-*>`/`<sl-*>` (list them, point at `/lyra-ui:migrate`).
-Run `npx lyra-ui check-tokens <source dir>` and add its unknown names to the inventory; if the
+Run `npx --package @aceshooting/lyra-ui lyra-ui check-tokens <source dir>` and add its unknown names to the inventory; if the
 project's check script lacks it, that is a `local-misuse` finding.
 
 Create `/tmp/lyra-review-<yyyymmdd>-<project>/` and write `brief.md` there: reviewers don't see this

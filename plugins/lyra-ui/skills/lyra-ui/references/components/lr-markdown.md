@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 24 parts, 69 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 24 parts, 73 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `code-block`: `--lr-code-block-tab-size`, `--lr-markdown-code-bg`, `--lr-markdown-code-block-color`, `--lr-markdown-code-block-font-size`, `--lr-markdown-code-block-line-height`, `--lr-markdown-code-block-padding`, `--lr-markdown-code-block-radius`; `content`: `--lr-markdown-font-mono`, `--lr-markdown-max-height`; `table`: `--lr-markdown-table-header-bg`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -299,7 +299,8 @@ The `streaming-tail` part marks the end of a progressive stream while it can onl
 Prefer tokens over part rules for routine prose and code styling: `--lr-markdown-block-gap`
 (default `var(--lr-space-s)` — space after every paragraph, list, heading, blockquote, code block
 and table), `--lr-markdown-heading-margin-block-start` (default `var(--lr-space-l)` — space before
-every heading; a leading heading keeps none), `--lr-markdown-heading-1-font-size` (default
+every heading; a leading heading keeps none), `--lr-markdown-heading-margin-block-end` (default
+`var(--lr-markdown-block-gap)` — space after every heading; a closing heading keeps none), `--lr-markdown-heading-1-font-size` (default
 `calc(var(--lr-size-1em) * 2)`),
 `--lr-markdown-heading-2-font-size` (default `var(--lr-size-1-5em)`),
 `--lr-markdown-heading-3-font-size` (default `calc(var(--lr-size-1em) * 1.17)`) and
@@ -307,11 +308,15 @@ every heading; a leading heading keeps none), `--lr-markdown-heading-1-font-size
 browser scale — `--lr-markdown-heading-font-weight`
 (default `var(--lr-font-weight-bold)`), `--lr-markdown-heading-color` (default `inherit`, so
 headings take the content colour), `--lr-markdown-link-color` (default `var(--lr-color-brand)`)
-and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-blockquote-border-color` (default `var(--lr-color-border-subtle)`),
+and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-link-text-decoration` (default `underline`),
+`--lr-markdown-blockquote-border-color` (default `var(--lr-color-border-subtle)`),
 `--lr-markdown-blockquote-border-width` (default `var(--lr-border-width-thick)`),
 `--lr-markdown-blockquote-bg` (default `transparent`),
 `--lr-markdown-blockquote-padding-block` (default `0`),
 `--lr-markdown-blockquote-padding-inline` (default `var(--lr-space-m) 0`),
+`--lr-markdown-blockquote-margin-block` (default `0 var(--lr-markdown-block-gap)`; a quote that
+starts or ends the content keeps none on that side),
+`--lr-markdown-blockquote-margin-inline` (default `0`),
 `--lr-markdown-blockquote-radius` (default `0`),
 `--lr-markdown-blockquote-color` (default
 `var(--lr-color-text-quiet)`) and `--lr-markdown-list-indent` (default `var(--lr-size-2-5rem)`).

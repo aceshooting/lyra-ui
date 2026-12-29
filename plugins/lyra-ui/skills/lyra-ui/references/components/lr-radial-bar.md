@@ -27,8 +27,9 @@ The drawing is `aria-hidden`. Assistive technology reads a `<ul role="list">` na
 "label: value of max" (localized `radialBarSegment`; a segment without a value or scale reads
 "label: value"). With `withLegend` the same list is the visible legend with color swatches; without
 it the list is visually hidden but still read. Numbers are formatted for the effective locale.
-`segments` is an owned collection (frozen snapshot, at most 10,000 entries); entries without a
-string `label` are skipped. An empty chart renders the `empty` part.
+`segments` is an owned collection with a frozen snapshot of at most 10,000 entries and 50,000
+values. Entries without a string `label` are skipped. An empty chart renders the `empty` part.
+If the snapshot is truncated, a localized notice appears even on an empty chart.
 
 Arcs without a `variant` take the categorical palette `--lr-color-chart-1` to `--lr-color-chart-8` by
 position; a `variant` uses `--lr-color-<variant>-fill-loud`. In a narrow allocation the legend

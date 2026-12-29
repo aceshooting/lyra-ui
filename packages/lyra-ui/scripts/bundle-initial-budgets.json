@@ -20,13 +20,13 @@
     ]
   },
   "$routeGzipKb": {
-    "dist/autoloader-cdn.js": 17.1875,
-    "dist/autoloader.js": 17.0625,
+    "dist/autoloader-cdn.js": 17.25,
+    "dist/autoloader.js": 17.125,
     "dist/locale-loader.js": 1.3125,
-    "dist/utilities/lyra-element.js": 21.875,
-    "dist/utilities/scoped-registry-loader.js": 14.75,
-    "kit/button": 39.25,
-    "kit/small-form": 104.8125
+    "dist/utilities/lyra-element.js": 22.625,
+    "dist/utilities/scoped-registry-loader.js": 14.8125,
+    "kit/button": 40.0625,
+    "kit/small-form": 105.6875
   },
   "$marginalGzipKb": {
     "dist/components/lr-tool-call-chip.js": 10.875,
@@ -34,10 +34,10 @@
     "dist/components/lr-model-select.js": 37.625,
     "dist/components/lr-usage-badge.js": 5.6875,
     "dist/components/lr-voice-picker.js": 40,
-    "dist/components/lr-color-picker.js": 38.25,
+    "dist/components/lr-color-picker.js": 38.3125,
     "dist/components/lr-combobox.js": 60.3125,
     "dist/components/lr-date-input.js": 55.5625,
-    "dist/components/lr-time-input.js": 38.25,
+    "dist/components/lr-time-input.js": 38.3125,
     "dist/components/lr-locale-picker.js": 41.6875,
     "dist/components/lr-select.js": 49.75,
     "dist/components/lr-app-rail-item.js": 13.625,

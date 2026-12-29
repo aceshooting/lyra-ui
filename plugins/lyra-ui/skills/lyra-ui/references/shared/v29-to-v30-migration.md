@@ -16,7 +16,7 @@ updating production. Public tags remain unchanged. For import, style, event and 
    for acknowledgement comments:
 
    ```sh
-   npx lyra-ui-migrate --rule=immutable-collections --check \
+   npx --package @aceshooting/lyra-ui lyra-ui-migrate --rule=immutable-collections --check \
      --report=lyra-immutable-collections.json src
    ```
 
@@ -27,7 +27,7 @@ updating production. Public tags remain unchanged. For import, style, event and 
 ## Removed deprecated names
 
 V30 removes the 36 deprecated names whose compatibility window ended. Every replacement already
-works in v29, so update first, then upgrade. Run `npx lyra-ui-migrate --origin=lyra-v25 --check src`
+works in v29, so update first, then upgrade. Run `npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v25 --check src`
 to preview safe event renames and report changed payloads, slot content, and listeners whose reach would widen; a `wa-`/`sl-` project is migrated by the upstream
 run, which now maps the removed part names and `auto-width`. `wa-file-input` still requires manual review; use its canonical parts after completing that review.
 

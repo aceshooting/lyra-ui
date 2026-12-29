@@ -71,9 +71,24 @@ dialog.addEventListener('lr-close-request', (event) => {
 });
 ```
 
+A guard without a condition on the source needs one more check. Otherwise it also stops your own `close()`, and buttons
+with `data-dialog="close"` or `data-drawer="close"`, which did not ask before (reason `'close-action'`):
+
+```ts
+// Before
+dialog.addEventListener('lr-request-close', (event) => {
+  if (saving) event.preventDefault();
+});
+// After
+dialog.addEventListener('lr-close-request', (event) => {
+  const byUser = ['escape', 'backdrop', 'close-button'].includes(event.detail.reason);
+  if (byUser && saving) event.preventDefault();
+});
+```
+
 On `lr-dialog`, `lr-drawer` and `lr-sheet`, `'keyboard'` is now `'escape'` and `'overlay'` is `'backdrop'`. `close()`,
-`hide()` and `open = false` ask too, with the reason `'api'`, or the text that you pass to `close()`. A guard that must
-let your own code close the surface returns early for `'api'` and for your own texts.
+`hide()` and `open = false` ask too, with the reason `'api'`, or the text that you pass to `close()`. The check above lets
+all of these pass.
 
 On the three tool dialogs only the name changes: read `detail.reason` where you read `detail.source`. `LyraSheetCloseSource`
 now accepts any text, so give a table of reasons a fallback.
@@ -103,6 +118,8 @@ null on the others.
 These related changes are easy to miss:
 
 - `lr-task-select` and `lr-task-toggle` on `lr-gantt` and `lr-event-select` on `lr-scheduler` keep their names.
+- `lr-event-move-request` preserves an event shorter than one slot. Use the supplied `start` and `end`
+  when saving a move. If your application requires a full slot, validate the duration before accepting it.
 - `lr-tool-approval-dialog` still sends `lr-approve-request` and `lr-deny-request`.
 - A checkbox or toggle inside its group no longer asks by itself; the group sends one `lr-change-request`.
 - On `lr-input`, writing `value` in an `lr-change-request` listener now cancels the change, even if you write
@@ -166,10 +183,10 @@ dock.addEventListener('lr-resize', (event: LyraDockPanelEventMap['lr-resize']) =
   if (event.target === dock) save(event.detail.extent);
 });
 ```
-The type `LyraBoxPlotPointDetail` went with `lr-point-activate`: use `LyraBoxPlotEventMap['lr-datum-activate']`, whose
-readonly detail adds `kind: 'box'`.
-`LyraLogCopyDetail` now describes a success only. Type an `lr-copy-error` listener of `lr-log-viewer` with
-`LyraLogCopyErrorDetail`, and a shared handler with both.
+The type `LyraBoxPlotPointDetail` went with `lr-point-activate`: use
+`LyraBoxPlotEventMap['lr-datum-activate']['detail']`, which is readonly and adds `kind: 'box'`.
+`LyraLogCopyDetail` now describes a success only. Type the event of an `lr-copy-error` listener of `lr-log-viewer` as
+`CustomEvent<LyraLogCopyErrorDetail>`, and a shared handler with both details.
 
 These events have stopped in some cases:
 
@@ -212,8 +229,9 @@ These events carry other data:
 
 ### Convert stored page numbers
 
-Every page now counts from 1. Convert numbers that you saved, and send `page - 1` to a back end that counts
-from 0. `offset` in a grid request has not changed.
+Every page now counts from 1. Convert the numbers that you saved from `lr-data-grid` and from the source pages below, and
+send the number minus 1 to a back end that counts from 0. `lr-table` and `lr-pagination` already counted from 1: leave their
+numbers. In a grid request, `page` keeps its name and `offset` has not changed.
 
 ```ts
 // lr-data-grid: getState() writes formatVersion since 39, so a state without it was saved by v38.
@@ -238,11 +256,14 @@ Many elements now load the elements inside them only when they need them. If you
 inner element without importing it, it stays empty and **no error appears**. List the missing imports:
 
 ```bash
-npx lyra-ui check-usage --check-imports src
+npx --package @aceshooting/lyra-ui lyra-ui check-usage --check-imports src
 ```
 
 The same command reports removed events, properties and slots that templates still use, with their new names where
 available. Use the migration tool for listeners added by scripts.
+
+Always name the package as shown here: the bare npm name `lyra-ui` belongs to somebody else. In a workspace, run the
+command in the package that depends on Lyra UI.
 
 An import anywhere in the scanned files counts for all of them. If your application has several pages or loads parts
 on demand, run the command for the files of each one.
@@ -259,6 +280,11 @@ import '@aceshooting/lyra-ui/components/lr-badge.js';
 
 You need no change if you use `all.js` or the autoloader, or if your markup uses only the outer element. In
 the table, a name such as `badge` stands for `<lr-badge>`, imported from `components/lr-badge.js`.
+
+Loading inner elements later makes the first download smaller, but one that is always visible then arrives after extra
+network requests. If you know that a page shows it, import it together with the outer element. For example,
+`lr-entity-card` loads `lr-result-field`, `lr-badge`, `lr-chip`, `lr-button` and `lr-empty` only when needed, and
+`lr-knowledge-base` loads `lr-badge`, `lr-stat`, `lr-dropdown` and `lr-button` only when needed.
 
 With the autoloader, `optionalPeers` now also decides about inner elements. If you got `lr-markdown` through
 `lr-dashboard-grid`, install `dompurify` and `marked` and name both in `optionalPeers`. `all.js` covers only the elements of
@@ -305,8 +331,8 @@ on the server too if your own markup uses it.
 ### Entries that load more or less
 
 - `all.js` now also registers the charts, `lr-map`, `lr-graph`, `lr-knowledge-graph-explorer` and
-  `lr-geojson-viewer`, about 163 KB (gzip) more. Delete their separate imports, or import single
-  components to stay small. If you define one of these tags yourself, stop importing `all.js`.
+  `lr-geojson-viewer`. With the other additions it first loads about 350 KB (gzip) more, 2.78 MB in place of 2.42 MB. Delete
+  the separate imports of these elements, or import single components to stay small. If you define one of these tags yourself, stop importing `all.js`.
 - If your bundler stops at a missing optional package, install or mark these eleven additional peers as external for `all.js`:
   `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom`,
   `@sgratzl/chartjs-chart-boxplot`, `d3-drag`, `d3-force`, `d3-selection`, `d3-zoom`, `maplibre-gl` and
@@ -322,7 +348,8 @@ on the server too if your own markup uses it.
 - The loader modules of optional packages are closed, among them `markdown-loader`, `code-loader`,
   `graph-loader`, `map-loader` and `pptx-loader`, and so are functions such as `loadSheetJs()`. Import the
   package itself, or use the two helpers that remain, `preloadCharts()` and `preloadMarkdown()`. Both are available from the
-  root entry. You can also import the chart helper directly.
+  root entry. You can also import the chart helper directly, and the Markdown one from `components/lr-markdown.js` or,
+  in an app that uses only the core element, from `components/lr-markdown-core.js`.
 
   ```ts
   const xlsx = await import('xlsx'); // before: await loadSheetJs()
@@ -347,6 +374,10 @@ const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
 
 - The menu of `lr-attachment-trigger` is rendered at its first opening too, so `::part(menu)` matches nothing and
   `querySelector('[part="menu"]')` returns null before.
+- With `layout="launcher"`, `lr-style-panel` now also builds its accent and light/dark popups when they first open, as it
+  already did with the design dialog. Open the popup before you look up its `lr-swatch-picker` or parts.
+- The selects of `lr-style-panel` render only the chosen option until somebody uses them. A test or script opens a select
+  before it reads the other options.
 - The close button of `lr-dialog` and `lr-drawer` is one native `<button>` with all the earlier part names.
   Rules for `close-button` and `close-button__button` now meet on the same element: keep one.
 - While a modal surface is open, `overflow: hidden` is usually on `<body>` instead of `<html>`. Code that
@@ -367,10 +398,14 @@ const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
 - **Scrollable regions** get their `tabindex`, `role` and scroll edges up to one frame after `updateComplete`. Let tests wait
   for the attribute itself.
 
+- **Generated chart descriptions** say "number of values 5" instead of "5 values". Update tests that compare the text.
+- **`resolveLyraString(host, key)`** needs a real element as its host. A plain object with a `getAttribute` method no longer
+  works, in tests either.
+
 ### Tables, trees and transcripts
 
 - **`lr-claim-evidence`** shows the first 20 citations of a claim, and up to 500 of the selected claim. The user can show the
-  others with a button, `::part(evidence-toggle)`. Code that counts citations must read your own data.
+  others of these with a button, `::part(evidence-toggle)`. Code that counts citations must read your own data.
 - **`lr-table` reuses rows** that hold only native content, so a `<tr>` can show another record later. Ask
   `rowElement()` for a row instead of keeping one that you found, or set `without-row-reuse`.
 - **`lr-tree` and `lr-file-tree` with more than 500 nodes** and **`lr-transcript-feed` with more than 200
@@ -401,8 +436,8 @@ const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
 
 ### Arrays that you change in place
 
-`highlights` of `lr-code-block` and `lr-code-block-core`, `diagnostics` of `lr-code-editor`, and `path` and `types` of
-`lr-drilldown-panel` ignore an array they already have:
+`highlights` of `lr-code-block` and `lr-code-block-core`, `diagnostics` of `lr-code-editor`, `items` of
+`lr-highlight-layer`, and `path` and `types` of `lr-drilldown-panel` ignore an array they already have:
 
 ```ts
 diagnostics.push(next); editor.diagnostics = diagnostics;                      // before
@@ -411,7 +446,7 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
 ## Appearance
 
-- **`lr-button`** with text is at least 24px wide, and 44px on touch screens. Links, circles and icon buttons keep their size.
+- **`lr-button`** with text is at least 24px wide, and 44px on touch screens. Circles, icon buttons and `appearance="link"` keep their size.
   For the earlier width:
 
   ```css
@@ -424,8 +459,20 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   made before, use `rotateIn` or `rotateOut`.
 - **`lr-heatmap`**: with `row-label-width="auto"` or `col-label-height="auto"` and only blank labels, the space for the
   labels is gone. It was at least 60px wide or 20px high. Set a number to keep it.
+- **`lr-segmented`** is a little wider: each segment keeps room for its bold label, so the control no longer changes its
+  width with the selection. For narrower segments, set `--lr-segmented-selected-font-weight` to the weight of your other
+  labels, such as `400`; the selected label is then not bold.
 - **`lr-combobox`**: a selected tag is as high as its remove button, 36px, or 44px on touch screens. Leave room
   for a taller field.
+- **`lr-chip`**: a toggleable or removable chip with an `--lr-chip-height` below `--lr-icon-button-size` keeps room for its
+  full click area, so rows with `--lr-chip-height: 1.5rem` are 12px further apart, or 20px on touch screens. To keep dense rows for mouse
+  users, lower both. The click area is then only as high as the chip:
+
+  ```css
+  @media (pointer: fine) {
+    lr-chip { --lr-chip-height: 1.5rem; --lr-icon-button-size: 1.5rem; }
+  }
+  ```
 - **`lr-command-palette`, `lr-tour` and the popup of `lr-tree-select`** are translucent on pages without a Lyra
   theme stylesheet. To keep them opaque, set `data-lr-surface="solid"` on the element itself, or call
   `setLyraStyle({ surface: 'solid' })` for the whole page. To use the attribute on an ancestor, load `theme.css`,
@@ -472,7 +519,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   `--lr-pdf-viewer-search-match-active-bg` to translucent ones, because the marks lie over the text.
 - **`lr-app-rail-item`**: while a current item is pressed, `--lr-app-rail-item-active-color` wins over
   `--lr-app-rail-item-current-color`.
-- **`lr-data-grid`**: rows with a formatter are exactly as high as `--row-height`, one pixel less than before.
+- **`lr-data-grid`**: rows with a formatter are as high as `--row-height`, one pixel less than before. Content or a
+  density that needs more space still makes a row higher.
 - **`lr-rubric-form`**: the fields have the space of `--lr-space-l` between them again, so a long form is higher. Remove a
   margin that you added to replace it.
 - **`lr-ingestion-queue`**: `--lr-ingestion-queue-max-height` no longer limits a virtualized list (more items than
@@ -523,8 +571,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   the current shapes in place. Check the list length before restoring a document. Keep the original
   document if it is too large to restore, since trimming the list could discard redactions.
 - **`lr-document-viewer`** now types the model and audio/video payloads it already forwards through
-  `lr-load`. In exhaustive TypeScript listeners, check for `null`, then handle `'format' in detail`
-  for models and `'kind' in detail` for audio/video before assuming the remaining case is a notebook.
+  `lr-load`. In exhaustive TypeScript listeners, check for `null`, then for `'format' in detail`
+  (models), `'kind' in detail` (audio/video), `'pageCount' in detail` (PDF), `'slideCount' in detail` (presentations) and
+  `'cellCount' in detail` (notebooks).
 - **`lr-openapi-viewer`**: links in descriptions fire the cancelable `lr-link-activate` instead of opening. Set
   `links="native"` to open them as before. Images in descriptions are not shown, and no option changes that.
   The parameters that your `operationFetcher` gets can also carry `schema`, `style` and `explode`. If you send them on whole, pick
@@ -565,7 +614,7 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **AG-UI message snapshots**: `AgUiStreamAdapter` gives `developer` messages the role `system`, no longer `assistant`. Tool
   messages are no longer in the list: read them from the `tool-call` part of the assistant message, in
   `part.invocation.result` or `.error`. If you filter by role or removed these messages yourself, update that code.
-- **`click()` before the first render** is applied once the component has rendered; before, many components
+- **`click()` before the first render** of a connected, enabled component is applied once it has rendered; before, many components
   ignored it. Remove a second `click()` that you added to repeat the lost one, because both now count.
   A `click()` on a disabled `lr-tab` no longer sends a click event.
 - **`lr-heatmap`**: `cellGapX`, `cellGapY` and `cellRadius` are `undefined` until you set them, instead of 1, 1 and 0, and
@@ -581,16 +630,14 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
   Assigning `defaultValue` now also replaces a `defaultValues` list that you set. Assign only `defaultValues` to keep it.
 
-- **`lr-tool-param-form`**: a form reset restores the `value` of the first render, and only the schema's
-  `required` list makes a field required.
-  A pattern with a named backreference (`\k<name>`) makes its field invalid, as `\1` did already: check such a rule yourself.
+- **`lr-tool-param-form`**: a pattern with a named backreference (`\k<name>`) makes its field invalid, as `\1` did already: check such a rule yourself.
   A submission has at most 50,000 entries, defaults of the schema included; a larger one shows an error and is not sent.
   If a field named `a.b` stands beside a field `b` inside `a`, `errors['a.b']` belongs to the first and
   `errors['["a","b"]']` to the second.
 - **`lr-number-input`, `lr-native-time-input` and `lr-recurrence-input`** ignore `type` and do not reflect it.
   Select them by tag name in CSS. All three lost password reveal, with its icon slots and parts: use
   `lr-input type="password"`. `lr-number-input` keeps `keypad` and `noSpinButtons`, but lost `keypadCommit`, `mask`, `formatValue`
-  and `parseValue`. `lr-recurrence-input` lost its keypad, mask and format members and
+  and `parseValue`. `lr-recurrence-input` lost its keypad, mask, format and spin button members (`no-spin-buttons` too) and
   `--lr-keypad-key-min-size`: drop that property from its typed theme map, keep it for `lr-input` and `lr-number-input`.
   `instanceof LyraInput` is false for it and for `lr-number-input`.
 - **`lr-known-date`** shows `hint` and `error-text` together with slotted content. Set one of the two. Its native `input`
@@ -598,9 +645,10 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **The slot `error-text`** of `lr-tree-select`, `lr-transfer-list`, `lr-key-value-input` and
   `lr-search-query-input` shows only while the slot `error` is empty. Put all error content into `error`.
 - **`lr-transfer-list`** fires `input` before `lr-input`, and `change` before `lr-change`.
-- **`lr-input`**: the clear button sends `lr-change-request` before `input` and `lr-input`, no longer after them.
+- **`lr-input` and `lr-recurrence-input`**: the clear button sends `lr-change-request` before `input` and `lr-input`, no longer after them.
 - **`defaultValue` in the `filters` of `lr-filter-bar`** must fit the filter: a string array for `checkbox-menu` and for a
-  `combobox` with `multiple`, a string for the other built-in types. Another shape is a type error and is ignored:
+  `combobox` with `multiple`, a string for `text`, `select`, `date`, `date-range` and other `combobox` filters. `chip` and
+  `custom` also take booleans and string arrays. Another shape is a type error and is ignored:
 
   ```ts
   { type: 'text', filterId: 'q', label: 'Query', defaultValue: ['x'] } // before
@@ -613,14 +661,15 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   supply the matching pair of `multiple` and `defaultValue`.
 
 - **`computeMasonryLayout()`** reads own data fields of a plain object. For a class instance or getters,
-  name each value: `{ itemHeights: options.itemHeights, columns: options.columns }`. A spread leaves the getters of a class out.
+  pass a new object that names all eight: `containerWidth`, `columns`, `minColumnWidth`, `columnGap`, `rowGap`, `packing`,
+  `itemHeights` and `rtl`. A spread leaves the getters of a class out.
   It stops at the 10,000th missing entry of `itemHeights`, so write `0` for empty places.
 - **`lr-random-content`**: `randomize()` and `lr-content-change` list the items in the order they are shown. Before, a
   sequence that wrapped listed the last item first, and a random selection had a random order.
 - **`lr-data-grid`** refuses a paste of more than 1,000,000 characters or 100,000 cells as a whole, with a message. Before,
   it pasted a part.
 - **Setting `debounce` to 0 or removing the attribute** cancels a pending `lr-input-settled` on `lr-input`,
-  `lr-number-input`, `lr-native-time-input` and `lr-textarea`.
+  `lr-number-input`, `lr-native-time-input`, `lr-recurrence-input` and `lr-textarea`.
 - **English count texts** put the number after a label, for example "Pending approvals: 1" instead of
   "1 pending approvals". Update tests that compare them.
 - **Message keys.** `lr-phone-input` reads `phoneInputInvalid` and `lr-date-time-input` reads
@@ -688,6 +737,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 - **Types of `lr-filter-bar`.** `filters` reads as a readonly array of definitions, no longer as your tuple, because
   invalid and repeated definitions are left out. Find one by its id and handle its absence. The value of a `combobox` whose
   `multiple` is a `boolean` variable is `string | readonly string[]`.
+  A helper whose `type` is a variable, such as `'combobox' | 'select'`, no longer matches one definition. Give each type its
+  own object: `{ ...(type === 'combobox' ? { type } : { type }), filterId, label, options }`.
 
   ```ts
   bar.filters[0].label;                                   // before
@@ -744,7 +795,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
 ## Companion packages
 
-- **`@aceshooting/lyra-gen`**: `<lr-gen-view>` needs a `catalog`, and `lr-gen-error` reports failures only. Follow its
+- **`@aceshooting/lyra-gen`**: `<lr-gen-view>` needs a `catalog`, and `lr-gen-error` reports failures only.
+  `exportSnapshot()` is `exportDisplayedView()`, also in your own objects that you pass to `exportViewData()`. Follow its
   [upgrade notes](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/compatibility.md#from-2x-to-3x).
   `lr-gen-devtools` keeps the newest 100,000 events at most, whatever `logCapacity` says.
 - **`@aceshooting/lyra-3d`**: install `three` (`>=0.188.0 <1`) yourself unless you use only `graph-gl2`,
@@ -781,6 +833,9 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   createLiveChatHandler({ ...options, store, sharedHistory: true }); // after: one shared history
   ```
 
+  With `identify`, a history store of your own must save the `owner` that `append()` gets and apply the `scope` in every other
+  call. Records without an owner stay open to callers that `identify` does not name, so give old records an owner first.
+
   When a call needs approval, `POST /tools` answers 403 unless `approveTool` approves it. `POST /history` bypasses
   `authorize` only with `historyAppend: 'public'`. A connector `baseUrl` holds only the origin and path. Use the final
   address because redirects are refused. On Node, `GET /history/:id/export` answers 404 for an unknown conversation
@@ -789,12 +844,12 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   `ProtocolSchemaKind`, add `'approval-decision'`. With the starter history store, begin a new conversation id when you
   change between browser and hosted turns, as `lr-live-chat` does.
 
-  The `args` of an approval (`requiresApproval`, `approveTool` and the `approval-request` event) can be any JSON
-  value: they are what the tool runs with, where a string, a list or `null` was `{}` before. Check for an object
+  The `args` of `requiresApproval` and `approveTool` can be any JSON value, as those of the `approval-request` event
+  already could: they are what the tool runs with, where a string, a list or `null` was `{}` before. Check for an object
   before you read a field, and ask for everything else. The `code` of an `error` event can be one of your own
   backend, so look it up with a fallback.
   Changing `args` in `requiresApproval`, `approveTool` or an `approval-request` listener no longer changes what runs: return
-  the changed value from `validate`. For a tool that can ask, that value must be one that `structuredClone()` can copy.
+  `{ ok: true, value: changedArgs }` from `validate`, which then replaces the check against `inputSchema`. For a tool that can ask, that value must be one that `structuredClone()` can copy.
 
   ```ts
   const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -853,7 +908,7 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   must reach the lowest zoom of the archive.
   A style has at most 100,000 values, excluding inline GeoJSON `data`, which has at most 5,000,000.
 - **`@aceshooting/lyra-ide`**: in `custom-elements.json`, read `rationale` and `graduationCriteria` from
-  `maturityProfiles[element.maturity.profile]`.
+  `element.maturity`, and what is missing there from `maturityProfiles[element.maturity.profile]`.
 - **`@aceshooting/lyra-docs`**: `<lr-docx-editor>` uses `readonly`; `read-only` still works, but a selector must name
   the new attribute. Links other than HTTP(S), `mailto:` and places in the document are inactive, and so are those
   with a user name or password: give relative links their full address. Replace compressed SVG pictures (`.svgz`) with plain

@@ -34,8 +34,8 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
   [upgrade v36 to v37](./llms/shared/v36-to-v37-migration.md).
 - For v38, review the link policy for [presentations](./llms/components/lr-pptx-viewer.md)
   and [notebooks](./llms/components/lr-notebook-viewer.md).
-- For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check src`, then
-  [upgrade v38 to v39](./llms/shared/v38-to-v39-migration.md).
+- For v39, follow [upgrade v38 to v39](./llms/shared/v38-to-v39-migration.md), which starts with the
+  migration tool.
 - [Events and TypeScript contracts](./llms/shared/events-and-types.md).
 - [Data, preparation and AI contracts](./llms/shared/data-and-ai-contracts.md) covers collection
   sources, data preparation helpers and `@aceshooting/lyra-ui/ai` types.
@@ -70,10 +70,9 @@ npm install @aceshooting/lyra-live @aceshooting/lyra-ui @aceshooting/lyra-gen
 
 ## Use with AI coding agents
 
-AI coding agents: run `npx lyra-ui init-agents` (add `--agent <name>` if not auto-detected) to install
-the Lyra UI skill for yourself. Humans: `npm i @aceshooting/lyra-ui && npx lyra-ui init-agents`
-(a terminal asks which agents). Plugin marketplaces: `/plugin marketplace add aceshooting/lyra-ui`
-(Claude Code), `codex plugin marketplace add aceshooting/lyra-ui` (Codex). pnpm skills notice:
+Install the Lyra UI skill with `npx --package @aceshooting/lyra-ui lyra-ui init-agents`. Agents add
+`--agent <name>` if not auto-detected; people run `npm i @aceshooting/lyra-ui` first and pick theirs.
+Plugin marketplaces: `/plugin marketplace add aceshooting/lyra-ui` (Claude Code), `codex plugin marketplace add aceshooting/lyra-ui` (Codex). pnpm skills notice:
 `pnpm approve @aceshooting/lyra-ui`.
 
 For Lyra Live tasks, prefer the installed `node_modules/@aceshooting/lyra-live/README.md`,

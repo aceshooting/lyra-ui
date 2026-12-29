@@ -125,7 +125,7 @@ In v38, check `lr-pptx-viewer` and `lr-notebook-viewer`. Both now emit
 `lr-link-activate` by default without opening external links. Review `event.detail.href`
 before opening a destination. Reserve `links="native"` for trusted files.
 
-For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check <path>`, then follow the
+For v39, run `npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v38 --check <path>`, then follow the
 [v38-to-v39 guide](./llms/shared/v38-to-v39-migration.md). It covers what the tool cannot do, above all inner
 elements that you must now import yourself.
 
@@ -12755,16 +12755,17 @@ ancestor theme wrapper or direct-host value overrides those fallbacks. Also avai
 appearance surface; `--lr-time-input-focus-border-color`;
 `--lr-time-input-segment-hover-bg`, `--lr-time-input-segment-active-bg`, and
 `--lr-time-input-segment-focus-bg`; `--lr-time-input-action-color` (the resting clear/expand
-glyphs), `--lr-time-input-action-inline-size` (minimum inline size of the clear and expand buttons,
-default `var(--lr-icon-button-size)`), `--lr-time-input-expand-button-size` (minimum inline and
-block size of `[part='expand-button']`, defaulting to `--lr-time-input-action-inline-size` /
-`var(--lr-icon-button-size)`), `--lr-time-input-action-hover-color`, `--lr-time-input-action-hover-bg`, and
+glyphs), `--lr-time-input-action-inline-size` (minimum inline size of the clear and expand buttons),
+`--lr-time-input-expand-button-size` (overrides both minimum dimensions of the expand button,
+including an explicit shared inline size), `--lr-time-input-action-hover-color`, `--lr-time-input-action-hover-bg`, and
 `--lr-time-input-action-active-bg`; `--lr-time-input-placeholder-color` (an empty segment's `--`,
 falling back to the action color); and `--lr-time-input-column-hover-bg`,
 `--lr-time-input-column-active-bg`, `--lr-time-input-column-selected-bg`,
 `--lr-time-input-column-selected-color`, `--lr-time-input-column-selected-font-weight`,
 `--lr-time-input-column-selected-hover-bg`, and `--lr-time-input-column-selected-active-bg`.
-Outer row height is a pair, not one knob: `--lr-time-input-control-min-height` (default
+By default both actions use `--lr-icon-button-size` capped by the space between the field borders,
+with a 24px minimum. This keeps time and date fields aligned at the same size.
+The `--lr-time-input-control-min-height` property (default
 `var(--lr-form-control-height)`) is the row's height **floor**, taken from the active `size` tier of
 the shared form-control ladder, so a time field is exactly as tall as an `lr-input` or `lr-select`
 at the same tier; `--lr-time-input-control-height` is **unset by default** and, given a length,
@@ -19874,7 +19875,8 @@ It adds no table, CSV or source-selection event.
 **Slots:** none.
 
 **CSS parts:** `sparkline` is the outer SVG, `fill` is the
-area path for solid/gradient fill style, `line` is the stroke path, and the additive `bar` is each
+area: a path for the solid fill style, a group with the gradient and its path for the gradient one (color it
+with the fill color tokens, on the host or on this part; a `fill` property on the part changes only a solid area), `line` is the stroke path, and the additive `bar` is each
 extension-mode rectangle up to 64 samples. From 65 samples on, one `bar` path draws all bars, so `fill` still
 applies but the geometry of a rectangle, such as `rx`, does not. `status` is the visible invalid-prepared-input message.
 
@@ -20123,7 +20125,13 @@ value font token, and `--lr-stat-row-gap` (default `var(--lr-space-xs)`, or `0` 
 `row-wrap="nowrap"`), `--lr-stat-row-label-white-space` (default `normal`),
 `--lr-stat-row-label-overflow-wrap` (default `anywhere`), `--lr-stat-row-value-white-space`
 (default `normal`), and `--lr-stat-row-value-overflow-wrap` (default `anywhere`) fine-tune
-breakdown row wrapping.
+breakdown row wrapping. `--lr-stat-row-label-color` (default `var(--lr-color-text-quiet)`) and
+`--lr-stat-row-value-color` (default `inherit`) colour the breakdown labels and values.
+
+`--lr-stat-label-margin-block-start`, `--lr-stat-sub-margin-block-start`,
+`--lr-stat-caption-margin-block-start` and `--lr-stat-rows-margin-block-start` (each default `0`) add
+space above one part, on top of `--lr-stat-gap`; an empty part takes no room. `fill` still moves a
+stacked caption to the block end. For the headline value use `--lr-stat-value-margin`.
 
 Typography follows the application type scale through `--lr-stat-value-font-size` (default
 `var(--lr-font-size-2xl)`), `--lr-stat-value-font-weight` (default `var(--lr-font-weight-bold)`),
@@ -28095,8 +28103,9 @@ The drawing is `aria-hidden`. Assistive technology reads a `<ul role="list">` na
 "label: value of max" (localized `radialBarSegment`; a segment without a value or scale reads
 "label: value"). With `withLegend` the same list is the visible legend with color swatches; without
 it the list is visually hidden but still read. Numbers are formatted for the effective locale.
-`segments` is an owned collection (frozen snapshot, at most 10,000 entries); entries without a
-string `label` are skipped. An empty chart renders the `empty` part.
+`segments` is an owned collection with a frozen snapshot of at most 10,000 entries and 50,000
+values. Entries without a string `label` are skipped. An empty chart renders the `empty` part.
+If the snapshot is truncated, a localized notice appears even on an empty chart.
 
 Arcs without a `variant` take the categorical palette `--lr-color-chart-1` to `--lr-color-chart-8` by
 position; a `variant` uses `--lr-color-<variant>-fill-loud`. In a narrow allocation the legend
@@ -28841,11 +28850,11 @@ and `LyraKanbanCardRenderer = (card: LyraKanbanCard, context: LyraKanbanCardCont
 the target cell without the moved card. `lr-card-move` — the same detail, fired after the board
 assigned the new `cards` array.
 
-A moving card returns to where it started when the host disables it or the board, or truncates
-`cards`, mid-move. Its preview index follows a target cell that shrinks, and a move into a column or
-lane the host removed is never committed. A disabled card never paints the hover fill. A move keeps
-repeated references to the same card object and any skipped records that share the moved card's
-id, so the moved card stays the one admitted.
+A moving card returns to where it started when the host disables it or the board, or a board
+collection is truncated mid-move. Its preview index follows a target cell that shrinks, and a move
+into a column or lane the host removed is never committed. A disabled card never paints the hover
+fill. A move keeps repeated references to the same card object and any skipped records that share
+the moved card's id, so the moved card stays the one admitted.
 
 **CSS parts:** `base`, `board`, `column`, `column-over-limit`, `column-header`, `column-label`,
 `column-count`, `limit-status`, `cell`, `lane-label`, `cards`, `card`, `card-grabbed`,
@@ -28869,8 +28878,9 @@ A card sits in the cell named by its `column` and, while `lanes` is non-empty, i
 first column, lane and card per id wins; a record without a nonblank string id is skipped, a card
 naming an unknown column (or, with lanes, an unknown lane) is not shown, and a blank label falls
 back to the id. The card's `label` names it in every announcement, including with `renderCard`.
-When `cards` exceeds the 10,000-entry collection limit, the first 10,000 render with a localized
-`limit` note, and no card can be moved: a commit would drop the entries past the limit.
+When the collection limit cuts off `columns`, `lanes` or `cards`, the board shows a localized
+`limit` note for each shortened collection and prevents moves. Each array keeps its first 10,000
+entries at most. Columns and lanes may reach the 50,000-value snapshot limit sooner.
 A board has at most 10,000 cells (columns times lanes). With more, it shows the leading lanes that fit
 and a `limit` note with their number, counts only the cards of those lanes, and moves no card.
 
@@ -28979,8 +28989,9 @@ segment per day.
   change itself and a repeated one to its earlier instant, so later wall times never map to earlier
   instants; skipped slots are `aria-disabled`, show no hover or press feedback, and the keyboard
   steps over them (the slot grid's tab stop rests on the nearest slot that was not skipped, also
-  after a change of zone, day range or slot length), and
-  every request ends at least one slot after it starts.
+  after a change of zone, day range or slot length). Creating or resizing a timed event requires
+  at least one slot. Moving a shorter event keeps its length. When clocks turn back and
+  the end reads no later than the start, moves use elapsed time.
 - `slotDuration: number = 30` (attribute `slot-duration`) — minutes per slot, normalized to the
   nearest of 5, 10, 15, 20, 30 or 60. Drags and picked-up events snap to it; the keyboard slot grid's
   rows are never shorter than 15 minutes (96 rows a day).
@@ -35801,6 +35812,9 @@ in left-to-right and right-to-left text alike:
   style="--lr-details-summary-flex: 0 1 auto; --lr-details-summary-margin-inline-start: auto"
 >Panel content</lr-details>
 ```
+
+`--lr-details-summary-margin-block-end` (default `0`) adds space below the summary inside the header,
+open or closed; `--lr-details-content-padding-block-start` adds it inside the open panel only.
 
 When the
 `header-actions` slot is empty, its wrapper is hidden from layout and the summary spans the full
@@ -45574,7 +45588,7 @@ Place application actions for the design dialog, such as preset export and impor
 application's own setting, in `slot="design-actions"`, for example
 `<lr-button slot="design-actions">Export</lr-button>`. They render in a wrapping row at the end of the
 dialog, after the reset button; the row is hidden while the slot is empty. The design dialog builds
-its axis controls when it first opens and keeps them afterwards, so a launcher that is never opened
+its axis controls when it first opens and keeps them afterwards, as do the accent and light/dark popups, so a launcher that is never opened
 renders only its buttons; open it before reading those controls from script.
 The default
 `layout="panel"` displays the appearance controls inline.
@@ -46761,7 +46775,9 @@ wider than the map less the control gaps), `--lr-map-attribution-popover-max-inl
 `none`), `--lr-map-attribution-content-white-space` (default `normal`),
 `--lr-map-attribution-font-family` (default `inherit`),
 `--lr-map-attribution-font-size` (default `var(--lr-font-size-xs)`) and
-`--lr-map-attribution-line-height` (default `inherit`). Its compact toggle takes
+`--lr-map-attribution-line-height` (default `inherit`). `--lr-map-attribution-position` (default
+`relative`; `absolute` takes it out of its corner's stack), `--lr-map-attribution-inset-block` and
+`--lr-map-attribution-inset-inline` (both default `auto`) place it, before and after construction. Its compact toggle takes
 `--lr-map-attribution-toggle-size` (default `--lr-map-control-size`, then `--lr-icon-button-size`;
 the compact control reserves the same room), `--lr-map-attribution-toggle-radius` (default
 `--lr-map-control-radius`, then a pill), `--lr-map-attribution-toggle-icon-size` (default
@@ -46794,7 +46810,10 @@ var(--lr-color-border)`; `none` removes it) draws the line between buttons. The 
 `--lr-map-controls-top-left-direction`, `--lr-map-controls-top-right-direction`,
 `--lr-map-controls-bottom-left-direction` and `--lr-map-controls-bottom-right-direction` (each
 defaulting to `var(--lr-map-control-corner-direction)`) orient individual corners independently
-before and after construction.
+before and after construction. `--lr-map-controls-bottom-right-gap` (default
+`var(--lr-map-control-corner-gap)`) spaces the bottom-right corner alone, and
+`--lr-map-controls-bottom-left-attribution-expanded-visibility` (default `inherit`) set to `hidden`
+hides the bottom-left corner while credits in another corner are expanded.
 
 **Legend title, multi-card stacking and obstacle clearance:** set `legendTitle?: string` (attribute
 `legend-title`) to replace the localized `mapLegend` title on `legend-disclosure` and the `legend`
@@ -63927,7 +63946,8 @@ The `streaming-tail` part marks the end of a progressive stream while it can onl
 Prefer tokens over part rules for routine prose and code styling: `--lr-markdown-block-gap`
 (default `var(--lr-space-s)` — space after every paragraph, list, heading, blockquote, code block
 and table), `--lr-markdown-heading-margin-block-start` (default `var(--lr-space-l)` — space before
-every heading; a leading heading keeps none), `--lr-markdown-heading-1-font-size` (default
+every heading; a leading heading keeps none), `--lr-markdown-heading-margin-block-end` (default
+`var(--lr-markdown-block-gap)` — space after every heading; a closing heading keeps none), `--lr-markdown-heading-1-font-size` (default
 `calc(var(--lr-size-1em) * 2)`),
 `--lr-markdown-heading-2-font-size` (default `var(--lr-size-1-5em)`),
 `--lr-markdown-heading-3-font-size` (default `calc(var(--lr-size-1em) * 1.17)`) and
@@ -63935,11 +63955,15 @@ every heading; a leading heading keeps none), `--lr-markdown-heading-1-font-size
 browser scale — `--lr-markdown-heading-font-weight`
 (default `var(--lr-font-weight-bold)`), `--lr-markdown-heading-color` (default `inherit`, so
 headings take the content colour), `--lr-markdown-link-color` (default `var(--lr-color-brand)`)
-and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-blockquote-border-color` (default `var(--lr-color-border-subtle)`),
+and `--lr-markdown-link-hover-color` (default the link colour), `--lr-markdown-link-text-decoration` (default `underline`),
+`--lr-markdown-blockquote-border-color` (default `var(--lr-color-border-subtle)`),
 `--lr-markdown-blockquote-border-width` (default `var(--lr-border-width-thick)`),
 `--lr-markdown-blockquote-bg` (default `transparent`),
 `--lr-markdown-blockquote-padding-block` (default `0`),
 `--lr-markdown-blockquote-padding-inline` (default `var(--lr-space-m) 0`),
+`--lr-markdown-blockquote-margin-block` (default `0 var(--lr-markdown-block-gap)`; a quote that
+starts or ends the content keeps none on that side),
+`--lr-markdown-blockquote-margin-inline` (default `0`),
 `--lr-markdown-blockquote-radius` (default `0`),
 `--lr-markdown-blockquote-color` (default
 `var(--lr-color-text-quiet)`) and `--lr-markdown-list-indent` (default `var(--lr-size-2-5rem)`).
@@ -64273,13 +64297,16 @@ anchor-jump message), `content` (respects `max-height`), `heading`, `paragraph`,
 **Themeable custom properties:** identical to `<lr-markdown>`'s own tokens, including
 `--lr-markdown-content-min-size`, the three `--lr-markdown-code-copy-bg*` state tokens and the prose
 tokens (`--lr-markdown-block-gap`, `--lr-markdown-heading-margin-block-start`,
+`--lr-markdown-heading-margin-block-end`,
 `--lr-markdown-heading-1-font-size`,
 `--lr-markdown-heading-2-font-size`, `--lr-markdown-heading-3-font-size`,
 `--lr-markdown-heading-4-font-size`,
 `--lr-markdown-heading-font-weight`, `--lr-markdown-heading-color` (default `inherit`, so headings take the content colour), `--lr-markdown-code-color` (inline `code` text colour, default `var(--lr-markdown-color, var(--lr-color-brand-on-quiet))`), `--lr-markdown-code-block-border-color` (default `var(--lr-color-border-subtle)`) and `--lr-markdown-code-block-border-width` (default `0` on the plain fenced block, `var(--lr-border-width-thin)` on the framed block with a header), `--lr-markdown-link-color`, `--lr-markdown-link-hover-color`,
+`--lr-markdown-link-text-decoration`,
 `--lr-markdown-blockquote-border-color`, `--lr-markdown-blockquote-border-width`,
 `--lr-markdown-blockquote-bg`, `--lr-markdown-blockquote-padding-block`,
-`--lr-markdown-blockquote-padding-inline`, `--lr-markdown-blockquote-radius`,
+`--lr-markdown-blockquote-padding-inline`, `--lr-markdown-blockquote-margin-block`,
+`--lr-markdown-blockquote-margin-inline`, `--lr-markdown-blockquote-radius`,
 `--lr-markdown-blockquote-color`,
 `--lr-markdown-list-indent`).
 `--lr-markdown-max-height` (default `none` — cap on `[part="content"]`'s block size; the
@@ -79257,6 +79284,7 @@ the composed graph too. `--lr-knowledge-graph-explorer-source-action-hover-bg` (
 its pressed state mixes from the same value. Style the toolbar and its search field directly with
 `--lr-knowledge-graph-explorer-toolbar-bg` (default `transparent`),
 `--lr-knowledge-graph-explorer-toolbar-border` (default `0`),
+`--lr-knowledge-graph-explorer-toolbar-border-block-end` (default `var(--lr-knowledge-graph-explorer-toolbar-border, 0)`; a line below the toolbar only),
 `--lr-knowledge-graph-explorer-toolbar-padding` (default `0`),
 `--lr-knowledge-graph-explorer-toolbar-radius` (default `0`),
 `--lr-knowledge-graph-explorer-toolbar-gap` (default `var(--lr-space-s)`), and the search input

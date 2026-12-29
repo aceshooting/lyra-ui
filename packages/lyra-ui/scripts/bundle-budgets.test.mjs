@@ -487,12 +487,14 @@ test('the small-form kit and one button keep their first-load ceilings', () => {
   // limits and visitor input of fields the server rendered (native-input-probe, server-control-gate);
   // masks of lr-input from the first key on (input-mask); descriptions that survive hydration
   // (host-description); and a visible notice when a later part fails to load (load-notice).
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 104.8125 * 1024);
-  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40 * 1024);
+  // Every element also paints its first frame with the rules for reduced motion, more contrast and forced
+  // colors (host-preference-tokens).
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/small-form'], 'kit') <= 105.6875 * 1024);
+  assert.ok(budgetKilobytesToBytes(initialBudgets.$routeGzipKb['kit/button'], 'button') <= 40.0625 * 1024);
   // Every element also carries: properties a page sets before the element is defined, focus inside a closed
   // shadow root (active-element), and working on when a later part fails to load (lyra-element-chunk-fallback).
   assert.ok(
-    budgetKilobytesToBytes(initialBudgets.$routeGzipKb['dist/utilities/lyra-element.js'], 'lyra-element') <= 21.875 * 1024,
+    budgetKilobytesToBytes(initialBudgets.$routeGzipKb['dist/utilities/lyra-element.js'], 'lyra-element') <= 22.625 * 1024,
     'bare LyraElement initial route must remain bounded by its reviewed floor ceiling',
   );
   assert.match(
@@ -521,7 +523,7 @@ for (const [component, measurement, reviewedCeiling] of [
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 55_762, 55_808],
-  ['dist/components/lr-select.js', 124_098, 124_160],
+  ['dist/components/lr-select.js', 124_294, 124_352],
   ['dist/components/lr-input.js', 79_978, 80_000],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {

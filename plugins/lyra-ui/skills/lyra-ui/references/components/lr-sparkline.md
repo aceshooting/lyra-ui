@@ -95,7 +95,8 @@ It adds no table, CSV or source-selection event.
 **Slots:** none.
 
 **CSS parts:** `sparkline` is the outer SVG, `fill` is the
-area path for solid/gradient fill style, `line` is the stroke path, and the additive `bar` is each
+area: a path for the solid fill style, a group with the gradient and its path for the gradient one (color it
+with the fill color tokens, on the host or on this part; a `fill` property on the part changes only a solid area), `line` is the stroke path, and the additive `bar` is each
 extension-mode rectangle up to 64 samples. From 65 samples on, one `bar` path draws all bars, so `fill` still
 applies but the geometry of a rectangle, such as `rx`, does not. `status` is the visible invalid-prepared-input message.
 

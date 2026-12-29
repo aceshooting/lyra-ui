@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 8 parts, 41 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 8 parts, 42 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `header`: `--lr-details-header-bg`, `--lr-details-header-border`, `--lr-details-header-border-block-end`, `--lr-details-header-border-block-start`, `--lr-details-header-border-inline-end`, `--lr-details-header-border-inline-start`; `header-actions`: `--lr-details-disabled-summary-display`, `--lr-details-header-actions-flex`, `--lr-details-header-actions-order`; `summary`: `--lr-details-disabled-summary-display`, `--lr-details-summary-bg`, `--lr-details-summary-font-family`
 - **Documented with** `lr-accordion`, `lr-accordion-item` (same section below)
 - [Shared guides](../index.md#library-wide-topics)
@@ -268,6 +268,9 @@ in left-to-right and right-to-left text alike:
   style="--lr-details-summary-flex: 0 1 auto; --lr-details-summary-margin-inline-start: auto"
 >Panel content</lr-details>
 ```
+
+`--lr-details-summary-margin-block-end` (default `0`) adds space below the summary inside the header,
+open or closed; `--lr-details-content-padding-block-start` adds it inside the open panel only.
 
 When the
 `header-actions` slot is empty, its wrapper is hidden from layout and the summary spans the full

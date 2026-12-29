@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 17 parts, 74 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 17 parts, 80 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-stat-column-gap`, `--lr-stat-gap`, `--lr-stat-padding`; `row`: `--lr-stat-rows-gap`; `rows`: `--lr-stat-rows-gap`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -214,7 +214,13 @@ value font token, and `--lr-stat-row-gap` (default `var(--lr-space-xs)`, or `0` 
 `row-wrap="nowrap"`), `--lr-stat-row-label-white-space` (default `normal`),
 `--lr-stat-row-label-overflow-wrap` (default `anywhere`), `--lr-stat-row-value-white-space`
 (default `normal`), and `--lr-stat-row-value-overflow-wrap` (default `anywhere`) fine-tune
-breakdown row wrapping.
+breakdown row wrapping. `--lr-stat-row-label-color` (default `var(--lr-color-text-quiet)`) and
+`--lr-stat-row-value-color` (default `inherit`) colour the breakdown labels and values.
+
+`--lr-stat-label-margin-block-start`, `--lr-stat-sub-margin-block-start`,
+`--lr-stat-caption-margin-block-start` and `--lr-stat-rows-margin-block-start` (each default `0`) add
+space above one part, on top of `--lr-stat-gap`; an empty part takes no room. `fill` still moves a
+stacked caption to the block end. For the headline value use `--lr-stat-value-margin`.
 
 Typography follows the application type scale through `--lr-stat-value-font-size` (default
 `var(--lr-font-size-2xl)`), `--lr-stat-value-font-weight` (default `var(--lr-font-weight-bold)`),

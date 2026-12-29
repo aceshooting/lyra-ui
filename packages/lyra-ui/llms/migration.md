@@ -70,8 +70,8 @@ applies only the entries the installed release ships, so running it again after 
 picks up the rest:
 
 ```bash
-npx lyra-ui-migrate --origin=lyra-v21 --diff src > lyra-v21.patch
-npx lyra-ui-migrate --origin=lyra-v21 --check --report=lyra-v21-migration.json src
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v21 --diff src > lyra-v21.patch
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v21 --check --report=lyra-v21-migration.json src
 ```
 
 `--diff` prints a patch and writes nothing. The profile rewrites a name only where the rewrite
@@ -808,8 +808,8 @@ applies only the entries the installed release ships, so running it again after 
 picks up the rest:
 
 ```bash
-npx lyra-ui-migrate --origin=lyra-v22 --diff src > lyra-v22.patch
-npx lyra-ui-migrate --origin=lyra-v22 --check --report=lyra-v22-migration.json src
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v22 --diff src > lyra-v22.patch
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v22 --check --report=lyra-v22-migration.json src
 ```
 
 `--diff` prints a patch and writes nothing. The profile rewrites a name only where the rewrite
@@ -1531,8 +1531,8 @@ applies only the entries the installed release ships, so running it again after 
 picks up the rest:
 
 ```bash
-npx lyra-ui-migrate --origin=lyra-v25 --diff src > lyra-v25.patch
-npx lyra-ui-migrate --origin=lyra-v25 --check --report=lyra-v25-migration.json src
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v25 --diff src > lyra-v25.patch
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v25 --check --report=lyra-v25-migration.json src
 ```
 
 `--diff` prints a patch and writes nothing. The profile rewrites a name only where the rewrite
@@ -1613,8 +1613,8 @@ applies only the entries the installed release ships, so running it again after 
 picks up the rest:
 
 ```bash
-npx lyra-ui-migrate --origin=lyra-v26 --diff src > lyra-v26.patch
-npx lyra-ui-migrate --origin=lyra-v26 --check --report=lyra-v26-migration.json src
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v26 --diff src > lyra-v26.patch
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v26 --check --report=lyra-v26-migration.json src
 ```
 
 `--diff` prints a patch and writes nothing. The profile rewrites a name only where the rewrite
@@ -1712,8 +1712,8 @@ applies only the entries the installed release ships, so running it again after 
 picks up the rest:
 
 ```bash
-npx lyra-ui-migrate --origin=lyra-v31 --diff src > lyra-v31.patch
-npx lyra-ui-migrate --origin=lyra-v31 --check --report=lyra-v31-migration.json src
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v31 --diff src > lyra-v31.patch
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v31 --check --report=lyra-v31-migration.json src
 ```
 
 `--diff` prints a patch and writes nothing. The profile rewrites a name only where the rewrite
@@ -1912,8 +1912,8 @@ applies only the entries the installed release ships, so running it again after 
 picks up the rest:
 
 ```bash
-npx lyra-ui-migrate --origin=lyra-v32 --diff src > lyra-v32.patch
-npx lyra-ui-migrate --origin=lyra-v32 --check --report=lyra-v32-migration.json src
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v32 --diff src > lyra-v32.patch
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v32 --check --report=lyra-v32-migration.json src
 ```
 
 `--diff` prints a patch and writes nothing. The profile rewrites a name only where the rewrite
@@ -1978,8 +1978,8 @@ applies only the entries the installed release ships, so running it again after 
 picks up the rest:
 
 ```bash
-npx lyra-ui-migrate --origin=lyra-v38 --diff src > lyra-v38.patch
-npx lyra-ui-migrate --origin=lyra-v38 --check --report=lyra-v38-migration.json src
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v38 --diff src > lyra-v38.patch
+npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v38 --check --report=lyra-v38-migration.json src
 ```
 
 `--diff` prints a patch and writes nothing. The profile rewrites a name only where the rewrite
@@ -2234,12 +2234,12 @@ events with the same name, and check nested event targets and existing canonical
 | `<lr-context-inspector>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-data-grid>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error. A failure to load the editing module fires lr-editing-error. |
 | `<lr-diagram-viewer>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
-| `<lr-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. |
+| `<lr-dialog>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. Veto only 'escape', 'backdrop' and 'close-button' to let your own code and buttons close it as before. |
 | `<lr-diff-view>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-dock-panel>` | `lr-resize-input` | `lr-resize` | Listen for lr-resize and check event.target === panel before reading event.detail.extent. Nested elements such as lr-split-panel also fire lr-resize. The old second event was skipped if an earlier listener changed the extent, collapsed the panel or disabled resizing. Coordinate those listeners before saving the extent. |
 | `<lr-document-compare>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-doughnut-chart>` | `lr-point-activate` | `lr-datum-activate` | The replacement carries the same detail and adds kind. The element fired both names before, so a page that listens to both must drop one listener. |
-| `<lr-drawer>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. |
+| `<lr-drawer>` | `lr-request-close` | `lr-close-request` | The detail is { reason } instead of { source }; 'keyboard' is now 'escape' and 'overlay' is now 'backdrop'. Move preventDefault() to the replacement listener, which also covers close() and open = false. Veto only 'escape', 'backdrop' and 'close-button' to let your own code and buttons close it as before. |
 | `<lr-env-list>` | `lr-error` | `lr-copy-error` | A failed copy fires only lr-copy-error, with { ok, text, reason, error } in its detail. |
 | `<lr-eval-run>` | `lr-example-tool-approval-decide-request` | `lr-approval-decision-request` | Every approve or deny proposal is one cancelable lr-approval-decision-request. detail.exampleId still names the example. |
 | `<lr-gantt>` | `lr-task-move` | `lr-task-move-request` | Cancelable task-move proposals now use the -request suffix with the same detail; move preventDefault() to lr-task-move-request. |
@@ -2558,8 +2558,8 @@ A subpath, export or base-class member marked Removed has no one-to-one successo
 | locale-key | `<lr-phone-input> valueInvalid` | `phoneInputInvalid` | Reported only. The message for an invalid value has its own key; other components still read valueInvalid. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-core-loader.js` | Removed | Reported only. The loader is internal; call preloadCharts() from components/charts/chart/chart-preload.js, or import chart.js itself. Import the type ChartJsModule from components/charts/chart/box-plot.class.js. |
 | module | `@aceshooting/lyra-ui/components/charts/chart/chart-feature-loader.js` | Removed | Reported only. The loaders are internal; call preloadCharts({ zoom, dataLabels, annotations }) from components/charts/chart/chart-preload.js, or import the Chart.js plugin itself. |
-| module | `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js` | Removed | Reported only. The loader is internal; import shiki itself, and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the type ShikiHighlighter from the package root. |
-| module | `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js` | Removed | Reported only. The loader is internal; call preloadMarkdown() from components/lr-markdown.js, which also exports MarkdownDeps, MarkedModule and the Marked types. |
+| module | `@aceshooting/lyra-ui/components/conversation/code-block/code-loader.js` | Removed | Reported only. The loader is internal. Import shiki itself and pass grammars with languages, languageLoaders or registerCodeGrammar(). Import the types ShikiHighlighter and ShikiLanguageInput from the package root. ShikiLanguageInput is also exported by components/lr-code-block.js. |
+| module | `@aceshooting/lyra-ui/components/conversation/markdown/markdown-loader.js` | Removed | Reported only. The loader is internal; call preloadMarkdown() from components/lr-markdown.js, or from components/lr-markdown-core.js without the full lr-markdown. Both also export MarkdownDeps, MarkedModule and the Marked types. |
 | module | `@aceshooting/lyra-ui/components/media/map/map-loader.js` | Removed | Reported only. The loader is internal; set engine on lr-map, or import maplibre-gl or @aceshooting/lyra-map itself. Import MapLibreSourceDataDiff, MapLibreGeoJsonDiff and LyraMapFeatureRequirements from components/lr-map.js. |
 | module | `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js` | Removed | Reported only. The loader and its D3 types are internal; install the d3 peers and let lr-graph load them, or import the d3 packages directly. |
 | module | `@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js` | Removed | Reported only. The loader and its Pptx adapter types are internal; install @aiden0z/pptx-renderer and let lr-pptx-viewer load it, or import that package itself. |

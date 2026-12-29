@@ -57,7 +57,7 @@ instead of guessing.
 
 Verify each name in the component file before use.
 
-- Invented `--lr-*` names (silent no-ops) → `npx lyra-ui check-tokens <src>` in the app's check script.
+- Invented `--lr-*` names (silent no-ops) → `npx --package @aceshooting/lyra-ui lyra-ui check-tokens <src>` in the app's check script.
 - `::part()`/`!important`/`shadowRoot` reach-ins (lose hover/press) → the documented token, attribute or slot.
 - App CSS reading `--lr-theme-*` inputs or raw `z-index` → resolved `--lr-color-*` roles, `--lr-layer-*`.
 - Full `theme.css` for one fixed look → `theme-core.css` + that look's sheets + `data-lr-look`.

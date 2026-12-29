@@ -43,11 +43,11 @@ and `LyraKanbanCardRenderer = (card: LyraKanbanCard, context: LyraKanbanCardCont
 the target cell without the moved card. `lr-card-move` — the same detail, fired after the board
 assigned the new `cards` array.
 
-A moving card returns to where it started when the host disables it or the board, or truncates
-`cards`, mid-move. Its preview index follows a target cell that shrinks, and a move into a column or
-lane the host removed is never committed. A disabled card never paints the hover fill. A move keeps
-repeated references to the same card object and any skipped records that share the moved card's
-id, so the moved card stays the one admitted.
+A moving card returns to where it started when the host disables it or the board, or a board
+collection is truncated mid-move. Its preview index follows a target cell that shrinks, and a move
+into a column or lane the host removed is never committed. A disabled card never paints the hover
+fill. A move keeps repeated references to the same card object and any skipped records that share
+the moved card's id, so the moved card stays the one admitted.
 
 **CSS parts:** `base`, `board`, `column`, `column-over-limit`, `column-header`, `column-label`,
 `column-count`, `limit-status`, `cell`, `lane-label`, `cards`, `card`, `card-grabbed`,
@@ -71,8 +71,9 @@ A card sits in the cell named by its `column` and, while `lanes` is non-empty, i
 first column, lane and card per id wins; a record without a nonblank string id is skipped, a card
 naming an unknown column (or, with lanes, an unknown lane) is not shown, and a blank label falls
 back to the id. The card's `label` names it in every announcement, including with `renderCard`.
-When `cards` exceeds the 10,000-entry collection limit, the first 10,000 render with a localized
-`limit` note, and no card can be moved: a commit would drop the entries past the limit.
+When the collection limit cuts off `columns`, `lanes` or `cards`, the board shows a localized
+`limit` note for each shortened collection and prevents moves. Each array keeps its first 10,000
+entries at most. Columns and lanes may reach the 50,000-value snapshot limit sooner.
 A board has at most 10,000 cells (columns times lanes). With more, it shows the leading lanes that fit
 and a `limit` note with their number, counts only the cards of those lanes, and moves no card.
 

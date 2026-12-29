@@ -65,7 +65,7 @@ In v38, check `lr-pptx-viewer` and `lr-notebook-viewer`. Both now emit
 `lr-link-activate` by default without opening external links. Review `event.detail.href`
 before opening a destination. Reserve `links="native"` for trusted files.
 
-For v39, run `npx lyra-ui-migrate --origin=lyra-v38 --check <path>`, then follow the
+For v39, run `npx --package @aceshooting/lyra-ui lyra-ui-migrate --origin=lyra-v38 --check <path>`, then follow the
 [v38-to-v39 guide](./v38-to-v39-migration.md). It covers what the tool cannot do, above all inner
 elements that you must now import yourself.
 

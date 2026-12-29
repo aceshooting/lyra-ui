@@ -1,7 +1,7 @@
 ---
 description: Review a consumer project's lyra-ui usage for correctness, tokens and native-element adoption, a11y/i18n/RTL, and performance
 argument-hint: [path]
-allowed-tools: Read, Grep, Glob, Bash(grep:*), Bash(npx lyra-ui check-tokens:*)
+allowed-tools: Read, Grep, Glob, Bash(grep:*), Bash(npx --package @aceshooting/lyra-ui lyra-ui check-tokens:*)
 ---
 
 Review the frontend at `$1` (default: the current working directory) for how it uses
@@ -9,7 +9,7 @@ Review the frontend at `$1` (default: the current working directory) for how it 
 
 Every claim is checked against `node_modules/@aceshooting/lyra-ui/llms/components/<lr-tag>.md`
 (path derived from the tag) or the matching `node_modules/@aceshooting/lyra-ui/llms/shared/<topic>.md`, never against memory.
-Start with `npx lyra-ui check-tokens <source dir>` (unknown `--lr-*` names are silent no-ops) and
+Start with `npx --package @aceshooting/lyra-ui lyra-ui check-tokens <source dir>` (unknown `--lr-*` names are silent no-ops) and
 the skill's **Pitfalls** list, then check, in order:
 
 1. **API correctness.** Nonexistent attributes, missing required attributes or slots, listeners for
