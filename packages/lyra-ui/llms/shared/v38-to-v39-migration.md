@@ -265,6 +265,11 @@ import '@aceshooting/lyra-ui/components/lr-badge.js';
 You need no change if you use `all.js` or the autoloader, or if your markup uses only the outer element. In
 the table, a name such as `badge` stands for `<lr-badge>`, imported from `components/lr-badge.js`.
 
+Loading inner elements later makes the first download smaller, but one that is always visible then arrives after extra
+network requests. If you know that a page shows it, import it together with the outer element. For example,
+`lr-entity-card` loads `lr-result-field`, `lr-badge`, `lr-chip`, `lr-button` and `lr-empty` only when needed, and
+`lr-knowledge-base` loads `lr-badge`, `lr-stat`, `lr-dropdown` and `lr-button` only when needed.
+
 With the autoloader, `optionalPeers` now also decides about inner elements. If you got `lr-markdown` through
 `lr-dashboard-grid`, install `dompurify` and `marked` and name both in `optionalPeers`. `all.js` covers only the elements of
 `lyra-ui`, not those of companions such as `lr-live-chat`.
@@ -441,6 +446,15 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   labels, such as `400`; the selected label is then not bold.
 - **`lr-combobox`**: a selected tag is as high as its remove button, 36px, or 44px on touch screens. Leave room
   for a taller field.
+- **`lr-chip`**: a toggleable or removable chip with an `--lr-chip-height` below `--lr-icon-button-size` keeps room for its
+  full click area, so rows with `--lr-chip-height: 1.5rem` are 12px further apart, or 20px on touch screens. To keep dense rows for mouse
+  users, lower both. The click area is then only as high as the chip:
+
+  ```css
+  @media (pointer: fine) {
+    lr-chip { --lr-chip-height: 1.5rem; --lr-icon-button-size: 1.5rem; }
+  }
+  ```
 - **`lr-command-palette`, `lr-tour` and the popup of `lr-tree-select`** are translucent on pages without a Lyra
   theme stylesheet. To keep them opaque, set `data-lr-surface="solid"` on the element itself, or call
   `setLyraStyle({ surface: 'solid' })` for the whole page. To use the attribute on an ancestor, load `theme.css`,
@@ -759,7 +773,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
 
 ## Companion packages
 
-- **`@aceshooting/lyra-gen`**: `<lr-gen-view>` needs a `catalog`, and `lr-gen-error` reports failures only. Follow its
+- **`@aceshooting/lyra-gen`**: `<lr-gen-view>` needs a `catalog`, and `lr-gen-error` reports failures only.
+  `exportSnapshot()` is `exportDisplayedView()`, also in your own objects that you pass to `exportViewData()`. Follow its
   [upgrade notes](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/compatibility.md#from-2x-to-3x).
   `lr-gen-devtools` keeps the newest 100,000 events at most, whatever `logCapacity` says.
 - **`@aceshooting/lyra-3d`**: install `three` (`>=0.188.0 <1`) yourself unless you use only `graph-gl2`,
