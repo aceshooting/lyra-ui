@@ -533,7 +533,11 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   private get labelText(): string {
     const nodes = Array.from(this.childNodes).filter(node =>
       node.nodeType === 3 || (node.nodeType === 1 && !attributeOf(node, 'slot')));
-    return composedAccessibilityText(nodes, { skipRootAncestorValidation: true, requireRendered: false }).trim();
+    return composedAccessibilityText(nodes, {
+      ancestorBoundary: this,
+      skipRootAncestorValidation: true,
+      requireRendered: false,
+    }).trim();
   }
 
   private get tooltipText(): string {

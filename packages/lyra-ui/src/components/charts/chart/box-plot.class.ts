@@ -477,6 +477,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   @query('canvas') private canvasEl?: HTMLCanvasElement;
   private chart?: BoxPlotChartRuntime;
+  #drawnSample?: ReturnType<LyraBoxPlot['dataTableSample']>;
   #stopAnnotationRegistrationWatch?: () => void;
   private chartJsModule?: ChartJsModule;
   #loadGeneration = 0;
@@ -742,7 +743,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     beforeTooltipDraw: tooltipIsolationHook(() => this.effectiveDirection),
   };
 
-  private buildConfig(): BoxPlotChartConfiguration {
+  private buildConfig(sample = this.dataTableSample()): BoxPlotChartConfiguration {
     this.forcedColorPatterns.clear();
     this.forcedColorSurface = undefined;
     const theme = this.themeColors();
@@ -756,7 +757,6 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       resolvedSurface ??= forced
         ? (this.forcedColorSurface ??= this.styleColor('--lr-color-surface', FALLBACK_TOOLTIP_BG))
         : this.styleColor('--lr-color-surface', FALLBACK_TOOLTIP_BG);
-    const sample = this.dataTableSample();
     // Tick labels and titles are drawn in their own first-strong direction, so a number-first
     // formatted tick keeps its order on an RTL canvas; see chart-bidi.ts.
     const direction: ChartTextDirection = this.effectiveDirection === 'rtl' ? 'rtl' : 'ltr';
@@ -903,6 +903,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.#appliedLegendVisibility = undefined;
     const retiring = this.chart;
     this.chart = undefined;
+    this.#drawnSample = undefined;
     disposeChart(retiring);
   }
 
@@ -922,12 +923,14 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       return;
     }
     this.canvasTokens.beginThemeDraw();
-    const config = this.buildConfig();
+    const sample = this.dataTableSample();
+    const config = this.buildConfig(sample);
     if (this.chart) {
       this.chart.data = config.data;
       this.chart.options = config.options;
       this.applyDatasetVisibility();
       this.chart.update('none');
+      this.#drawnSample = sample;
       this.canvasTokens.rememberTheme();
       return;
     }
@@ -945,6 +948,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       return;
     }
     this.chart = candidate;
+    this.#drawnSample = sample;
     this.setCanvasUnavailable(false);
     if (this.hiddenDatasets !== undefined) {
       this.applyDatasetVisibility();
@@ -1327,7 +1331,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.keyboardDatumIndex = Math.min(this.keyboardDatumIndex, datums.length - 1);
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (isRepeatedActivationKey(event)) return;
+      if (isRepeatedActivationKey(event) || (this.#drawnSample && this.#drawnSample !== this.dataTableSample())) return;
       this.activateBox(datums[this.keyboardDatumIndex]!);
       return;
     }

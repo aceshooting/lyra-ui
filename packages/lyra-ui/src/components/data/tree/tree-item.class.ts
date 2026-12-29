@@ -615,6 +615,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
         const target = nodeTypeOf(node) === 1 ? node as Element : parentElementOf(node);
         return target === null || !isAccessibilityVisible(target);
       },
+      ancestorBoundary: this,
       skipRootAncestorValidation: true,
     })
       .replace(/\s+/g, ' ')

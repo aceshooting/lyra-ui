@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
+import { loadLiteChartStreamBuffer } from './lite-chart-inputs.js';
 
 const chart = () => fixture<LyraLiteChart>(html`<lr-lite-chart style="inline-size:320px;block-size:200px"
   .labels=${['A']} .datasets=${[{ label: 'S', data: [1] }]}></lr-lite-chart>`);
@@ -47,5 +48,16 @@ for (const renderer of ['svg', 'canvas'] as const) {
     await el.updateComplete;
     activate();
     expect(activated.slice(2)).to.deep.equal(['B2', 'B2']);
+
+    await loadLiteChartStreamBuffer();
+    activated.length = 0;
+    el.appendData('C', [3], 1);
+    activate();
+    // A direct canvas stream paints on activation. SVG still shows the previous window.
+    expect(activated, 'activation before the streamed chart updates').to.deep.equal(renderer === 'canvas' ? ['C3', 'C3'] : []);
+    await el.updateComplete;
+    activated.length = 0;
+    activate();
+    expect(activated).to.deep.equal(['C3', 'C3']);
   });
 }

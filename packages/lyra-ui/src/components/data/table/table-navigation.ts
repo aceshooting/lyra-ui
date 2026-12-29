@@ -1,6 +1,7 @@
 import type { PropertyValues } from 'lit';
 import { closestOf, matchesOf } from '../../../internal/safe-dom-read.js';
 import { isElementNode, isHtmlElement, isShadowRoot } from '../../../internal/dom-guards.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -300,7 +301,7 @@ export class TableNavigation<T> {
     };
     const ready = typeof empty.updateComplete?.then === 'function'
       ? empty.updateComplete
-      : this.host.ownerDocument.defaultView?.customElements.whenDefined(empty.localName).then(() => empty.updateComplete);
+      : ownRegistry(empty)?.whenDefined(empty.localName).then(() => empty.updateComplete);
     if (ready) void ready.then(focus);
   }
 

@@ -1,5 +1,6 @@
-import { expect } from '@open-wc/testing';
+import { expect, oneEvent } from '@open-wc/testing';
 import type { ReactiveControllerHost } from 'lit';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../test/wtr-mouse.js';
 import { VALIDITY_ANCHOR } from './anchored-validity.js';
 import { EXTERNAL_LABEL_HOST_SEMANTICS, ExternalLabelController, installFormControlLabelSupport, type ExternalLabelHostSemanticOperation, type ExternalLabelHost } from './form-control-labels.js';
 import { captureFormInternals, resolveExternalLabels, resolveExternalLabelText, loadExternalLabelAssociation } from './form-control-label-core.js';
@@ -973,6 +974,38 @@ describe('external FACE label contract', () => {
       container.remove();
     }
   });
+
+  for (const cancelAt of ['label', 'form', null] as const) {
+    const outcome = cancelAt ? `is canceled on the ${cancelAt}` : 'activates exactly once';
+    it(`a pointer click on the external label ${outcome}`, async () => {
+      const { container, control, label } = mountFace({ name: 'checkbox' });
+      try {
+        await settle(control);
+        let changes = 0;
+        control.addEventListener('lr-change', () => { changes++; });
+        if (cancelAt) {
+          const target: HTMLElement = cancelAt === 'label' ? label : container.querySelector('form')!;
+          target.addEventListener('click', (event) => {
+            if (event.target === label) event.preventDefault();
+          });
+        }
+        await hoverUntilMatched(label, 'the pointer never reached the external label');
+        const click = oneEvent(label, 'click');
+        await sendMouse({ type: 'down' });
+        await sendMouse({ type: 'up' });
+        const event = await click;
+        await settle(control);
+        const canceled = cancelAt !== null;
+        expect(event.defaultPrevented).to.equal(canceled);
+        expect(control.checked).to.equal(!canceled);
+        expect(changes).to.equal(canceled ? 0 : 1);
+        if (canceled) expect(isComposedDescendant(control, deepestActiveElement())).to.be.false;
+      } finally {
+        container.remove();
+        await resetMouse();
+      }
+    });
+  }
 
   it('does not activate a label retargeted before its mutation observer delivers', async () => {
     const testCase = FACE_CASES.find(({ name }) => name === 'checkbox')!;

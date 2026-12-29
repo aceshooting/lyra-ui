@@ -669,6 +669,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     // `hidden`, `aria-hidden`, `inert` or its own `display: none`, on itself or an ancestor inside
     // the header) names the panel; a visible heading still wins even when blank.
     return composedAccessibilityTextResult(exposedHeading(nodes) ?? nodes, {
+      ancestorBoundary: this.shadowRoot?.querySelector('slot[name="header"]') ?? this,
       skipRootAncestorValidation: true,
       requireRendered: false,
     });

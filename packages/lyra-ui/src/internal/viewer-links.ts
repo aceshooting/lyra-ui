@@ -1,6 +1,7 @@
 import { nothing, type ElementPart } from 'lit';
 import { AsyncDirective } from 'lit/async-directive.js';
 import { directive, type DirectiveResult } from 'lit/directive.js';
+import { ownRegistry } from './definition-registry.js';
 import { safeDocumentNavigationUrl } from './safe-url.js';
 import { isElementNode, isHtmlElement } from './dom-guards.js';
 
@@ -333,7 +334,7 @@ export class ViewerLinks {
       binding.observer = observer;
       if (surface === 'markdown' && !element.shadowRoot) {
         refreshRoot(element);
-        const registry = view?.customElements;
+        const registry = ownRegistry(element);
         if (registry && typeof registry.whenDefined === 'function') {
           const resolveUpgradedRoot = (): void => {
             if (binding.disposed || binding.observer !== observer || element.ownerDocument.defaultView !== view) return;

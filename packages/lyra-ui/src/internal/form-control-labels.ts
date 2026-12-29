@@ -501,10 +501,13 @@ export class ExternalLabelController implements ReactiveController {
       if (isInteractiveLabelDescendant(target)) return;
     }
 
-    // Label activation is a default action: a listener anywhere later in this click's propagation
-    // may cancel it. A microtask observes the event's final `defaultPrevented` state instead of
-    // activating eagerly from whichever label listener happened to be registered first.
-    queueMicrotask(() => {
+    // A real click can run a microtask between listeners. Wait for dispatch to finish so a
+    // later listener on the label or an ancestor can still cancel the default action.
+    const activate = (): void => {
+      if (event.eventPhase !== Event.NONE) {
+        setTimeout(activate);
+        return;
+      }
       if (event.defaultPrevented || !this.host.isConnected || this.barred) return;
       if (!isCurrentlyAssociatedLabel(source, this.host)) {
         this.refresh();
@@ -523,7 +526,8 @@ export class ExternalLabelController implements ReactiveController {
       } finally {
         this.activating = false;
       }
-    });
+    };
+    queueMicrotask(activate);
   };
 }
 

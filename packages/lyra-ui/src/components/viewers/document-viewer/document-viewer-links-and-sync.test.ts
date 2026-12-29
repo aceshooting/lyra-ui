@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import '../../lr-document-viewer.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../../../utilities/scoped-registry.js';
 import type { LyraDocumentViewer, LyraViewerLinks } from '../../lr-document-viewer.js';
 import { clearDocumentRenderers, createDocumentRendererRegistry } from './registry.js';
 
@@ -411,4 +412,24 @@ describe('lr-document-viewer renderer prop sync, raw link interception, and stal
     expect(await pendingScroll).to.equal(false);
     viewer.removeEventListener('lr-anchor-result', countAnchors);
   });
+});
+
+it('forwards strings and links when the renderer upgrades in its own scope', async function () {
+  if (!supportsScopedRegistries()) this.skip();
+  const scope = createScopedRegistry({});
+  const root = scope.attachShadow(document.createElement('div'));
+  root.innerHTML = '<scoped-preview></scoped-preview>';
+  const preview = root.firstElementChild!;
+  const registry = createDocumentRendererRegistry([['text/x-scoped', { render: () => html`${preview}` }]]);
+  const viewer = await fixture<LyraDocumentViewer>(html`<lr-document-viewer inline links="event" name="sample.txt"
+    mime-type="text/x-scoped" src="https://example.test/sample.txt" .registry=${registry}
+    .strings=${{ download: 'Fetch' }}></lr-document-viewer>`);
+  await waitUntil(() => viewer.shadowRoot!.contains(preview), 'the renderer is mounted');
+  class Preview extends HTMLElement {
+    links: LyraViewerLinks = 'off';
+    strings: Record<string, string> | undefined = undefined;
+  }
+  scope.registry.define('scoped-preview', Preview);
+  await waitUntil(() => preview instanceof Preview && preview.links === 'event', 'the scoped renderer receives links');
+  expect((preview as Preview).strings?.['download']).to.equal('Fetch');
 });

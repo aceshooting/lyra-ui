@@ -262,6 +262,7 @@ export class LyraUsageBadge extends LyraElement {
     const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot[name="details"]');
     const assigned = slot ? assignedConsumerNodes(slot).slice(0, 64) : [];
     this.detailsText = composedAccessibilityText(assigned, {
+      ancestorBoundary: slot ?? this,
       skipRootAncestorValidation: true,
       requireRendered: false,
       maxCharacters: 4096,

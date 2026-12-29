@@ -1,4 +1,5 @@
 import { expect, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { trustedTypesFrame } from '../../test/trusted-types-frame.js';
 import { captureConsoleWarnings } from '../../test/expected-dev-warnings.js';
 import { createScopedRegistry, supportsScopedRegistries, type LyraScopedAcceptedConstructor } from '../utilities/scoped-registry.js';
@@ -267,18 +268,23 @@ describe('parts that load on first use, in a scoped registry', () => {
     it('shows the notice of an empty table until its message element is added', async () => {
       const scope = createScopedRegistry({ 'lr-table': LyraTable });
       const el = scope.createElement('lr-table');
-      Object.assign(el, { caption: 'Names', columns: [{ key: 'name', label: 'Name' }], rows: [] });
+      Object.assign(el, { caption: 'Names', columns: [{ key: 'name', label: 'Name', cell: (row: { name: string }) => row.name }], rows: [{ name: 'Ada' }] });
       const report = console.error;
       const errors: string[] = [];
       console.error = (...args: unknown[]) => void errors.push(args.map(String).join(' '));
       try {
         document.body.append(el);
+        await el.updateComplete;
+        await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('tbody tr[data-row-key]')!);
+        el.rows = [];
         await waitUntil(() => el.shadowRoot!.querySelector('[part="load-error"]'), 'the notice is shown');
         await waitUntil(() => errors.length > 0, 'the element is named');
         expect(errors.join()).to.include('<lr-table> needs <lr-empty>');
         scope.define('lr-empty', LyraEmpty);
         await waitUntil(() => !el.shadowRoot!.querySelector('[part="load-error"]'), 'the notice goes');
-        expect(el.shadowRoot!.querySelector('lr-empty') instanceof LyraEmpty).to.equal(true);
+        const empty = el.shadowRoot!.querySelector('lr-empty')!;
+        expect(empty instanceof LyraEmpty).to.equal(true);
+        await waitUntil(() => empty.shadowRoot?.activeElement?.getAttribute('part') === 'heading', 'the empty heading gets focus');
         missing('lr-table', 'lr-empty');
       } finally {
         console.error = report;

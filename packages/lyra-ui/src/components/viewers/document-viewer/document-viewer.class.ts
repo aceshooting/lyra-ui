@@ -1,5 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
-import { isDefinedForRoot } from '../../../internal/definition-registry.js';
+import { isDefinedForRoot, ownRegistry } from '../../../internal/definition-registry.js';
 import { collectionSupport, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -565,7 +565,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
       this.syncedPdfFill = undefined;
     }
     if (!supportsStrings && !supportsLinks && !supportsPdfLayout && element.localName.includes('-')) {
-      const registry = this.ownerDocument.defaultView?.customElements;
+      const registry = ownRegistry(element);
       if (
         registry
         && typeof registry.get === 'function'

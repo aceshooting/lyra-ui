@@ -37,6 +37,7 @@ export function createDividerLabelRuntime(
         }
       }
       const text = composedAccessibilityText(nodes, {
+        ancestorBoundary: host,
         skipRootAncestorValidation: true,
         requireRendered: false,
       });

@@ -81,14 +81,17 @@ dialog.addEventListener('lr-request-close', (event) => {
 });
 // After
 dialog.addEventListener('lr-close-request', (event) => {
-  const byUser = ['escape', 'backdrop', 'close-button'].includes(event.detail.reason);
+  const byUser = ['escape', 'backdrop', 'close-button', 'drag'].includes(event.detail.reason);
   if (byUser && saving) event.preventDefault();
 });
 ```
 
+In a test that dispatches this event itself, include a reason in `detail` and make the event cancelable:
+`new CustomEvent('lr-close-request', { detail: { reason: 'escape' }, cancelable: true })`.
+
 On `lr-dialog`, `lr-drawer` and `lr-sheet`, `'keyboard'` is now `'escape'` and `'overlay'` is `'backdrop'`. `close()`,
 `hide()` and `open = false` ask too, with the reason `'api'`, or the text that you pass to `close()`. The check above lets
-all of these pass.
+these pass, unless you call `close()` with one of its four names.
 
 On the three tool dialogs only the name changes: read `detail.reason` where you read `detail.source`. `LyraSheetCloseSource`
 now accepts any text, so give a table of reasons a fallback.

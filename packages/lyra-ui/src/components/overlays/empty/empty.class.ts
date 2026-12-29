@@ -223,7 +223,11 @@ export class LyraEmpty extends LyraElement {
       // empty or accessibility-hidden. Keep that fact separate from the text extractor.
       assigned: true,
       // The wrapper's `hidden` lags the slot assignment by a render, so it must not gate the text.
-      text: composedAccessibilityText(direct, { skipRootAncestorValidation: true, requireRendered: false }),
+      text: composedAccessibilityText(direct, {
+        ancestorBoundary: slot ?? this,
+        skipRootAncestorValidation: true,
+        requireRendered: false,
+      }),
     };
   }
 

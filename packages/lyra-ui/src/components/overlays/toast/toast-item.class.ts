@@ -958,6 +958,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
           attributeOf(element, 'tabindex') !== '-1'
         );
       },
+      ancestorBoundary: slot ?? this,
       skipRootAncestorValidation: true,
     });
     this.messageText = result.text.trim().replace(/\s+/g, ' ');

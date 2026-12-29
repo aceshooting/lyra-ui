@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { render } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
+import { createScopedRegistry, supportsScopedRegistries } from '../utilities/scoped-registry.js';
 import { disableThumbnailLinks, ViewerLinks, type LyraViewerLinks } from './viewer-links.js';
 
 let vlTagSeq = 0;
@@ -473,4 +474,24 @@ describe('ViewerLinks retired bindings', () => {
     current.dispose();
     host.remove();
   });
+});
+
+it('applies the link policy when Markdown upgrades in its own scope', async function () {
+  if (!supportsScopedRegistries()) this.skip();
+  const scope = createScopedRegistry({});
+  const host = await fixture<TestHost>(html`<div></div>`);
+  host.links = 'event';
+  const root = scope.attachShadow(host);
+  root.innerHTML = '<scoped-markdown></scoped-markdown>';
+  const markdown = root.firstElementChild!;
+  const gate = new ViewerLinks(host, () => host, () => false);
+  const binding = gate.attachSurface(markdown, 'markdown', '');
+  try {
+    scope.registry.define('scoped-markdown', class extends HTMLElement {
+      connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<a href="https://example.test/">Visit</a>'; }
+    });
+    const link = markdown.shadowRoot!.querySelector('a')!;
+    await waitUntil(() => !link.hasAttribute('href'), 'the scoped Markdown link is neutralized');
+    expect(link.part.contains('link')).to.equal(true);
+  } finally { binding.dispose(); }
 });

@@ -1107,10 +1107,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.plot.handleSvgMarkClick(event);
   };
 
-  /** Whether the plot still shows data that was replaced since, so its marks name other values. A
-   *  streamed point is drawn before it is activated. */
+  /** A pending render can change which values the old marks name. Direct canvas streams flush
+   *  before activation and do not advance this generation. */
   #dataReplaced(): boolean {
-    return this.isUpdatePending && !this.inputs.streamBuffer && this.interaction.shownData !== this.interaction.dataGeneration;
+    return this.isUpdatePending && this.interaction.shownData !== this.interaction.dataGeneration;
   }
 
   readonly #onSvgKeyDown = (event: KeyboardEvent): void => {

@@ -650,6 +650,22 @@ describe('per-box interactivity', () => {
     expect((details[1] as { index: number }).index).to.equal(1);
   });
 
+  it('activates replacement boxes with Enter and Space only after they are drawn', async () => {
+    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot .labels=${['A', 'B']} .datasets=${twoSeries()}></lr-box-plot>`);
+    await waitUntil(() => (el as unknown as { chart?: unknown }).chart != null, 'initial boxes drawn');
+    const canvas = el.shadowRoot!.querySelector('canvas')!;
+    await focusByKeyboard(canvas);
+    await el.updateComplete;
+    const medians: number[] = [];
+    el.addEventListener('lr-datum-activate', (event) => medians.push((event as CustomEvent).detail.value.median));
+    el.datasets = twoSeries().reverse();
+    for (const key of ['Enter', ' ']) canvas.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    expect(medians, 'replacement boxes are not drawn yet').to.deep.equal([]);
+    await el.updateComplete;
+    for (const key of ['Enter', ' ']) canvas.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    expect(medians).to.deep.equal([30, 30]);
+  });
+
   it('emits lr-datum-activate from the wired pointer handler and stays silent on a miss', async () => {
     const el = (await fixture(html`<lr-box-plot></lr-box-plot>`)) as LyraBoxPlot;
     el.labels = ['A', 'B'];

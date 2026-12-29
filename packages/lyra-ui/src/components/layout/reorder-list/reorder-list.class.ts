@@ -5,6 +5,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { ownRegistry } from '../../../internal/definition-registry.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { tag } from '../../../internal/prefix.js';
 import { isHandledOrComposingKey } from '../../../internal/key-guards.js';
@@ -345,34 +346,29 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     );
   }
 
-  private itemUpgradePending = false;
+  private pendingItemRegistries = new WeakSet<CustomElementRegistry>();
   /** Un-upgraded items already waited for once, so one that never upgrades cannot re-arm forever. */
   private awaitedItems = new WeakSet<Element>();
-  /** Bumped on adoption: a wait on the previous document's registry may never settle. */
-  private upgradeGeneration = 0;
 
-  /** Re-syncs once the item definition is available, when a direct item has not upgraded yet. */
+  /** Slotted items may come from different scopes. Each definition can arrive independently. */
   private awaitItemUpgrade(directItems: readonly LyraReorderItem[]): void {
-    if (this.itemUpgradePending || directItems.length === this.children.length) return;
+    if (directItems.length === this.children.length) return;
     const itemTag = tag('reorder-item');
-    // The server host has no document, and no upgrades to wait for either.
-    const registry = (this as Partial<Element>).ownerDocument?.defaultView?.customElements;
-    if (!registry) return;
     const upgraded = new Set<Element>(directItems);
-    const waiting = [...this.children].filter((element) => element.localName === itemTag &&
-      !upgraded.has(element) &&
-      !this.awaitedItems.has(element));
-    if (waiting.length === 0) return;
-    for (const element of waiting) this.awaitedItems.add(element);
-    this.itemUpgradePending = true;
-    const generation = this.upgradeGeneration;
-    const settled = (defined: boolean): void => {
-      if (generation !== this.upgradeGeneration) return;
-      this.itemUpgradePending = false;
-      if (defined && this.isConnected) this.onSlotChange();
-    };
-    // A defined tag resolves on the next microtask, after the upgrade pass that is still running.
-    void registry.whenDefined(itemTag).then(() => settled(true), () => settled(false));
+    const pending = this.pendingItemRegistries;
+    for (const element of this.children) {
+      if (element.localName !== itemTag || upgraded.has(element) || this.awaitedItems.has(element)) continue;
+      const registry = ownRegistry(element);
+      if (!registry) continue;
+      this.awaitedItems.add(element);
+      if (pending.has(registry)) continue;
+      pending.add(registry);
+      // A defined tag resolves on the next microtask, after the upgrade pass that is still running.
+      void registry.whenDefined(itemTag).then(() => {
+        pending.delete(registry);
+        if (pending === this.pendingItemRegistries && this.isConnected) this.onSlotChange();
+      }, () => { pending.delete(registry); });
+    }
   }
 
   /** The effective window; neutral unless `controlled`. */
@@ -455,7 +451,12 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     const current = this.directItemElements;
     if (current.length !== this.boundarySnapshot.length || current.some((item, index) =>
       item !== this.boundarySnapshot[index]?.[0] || item.value !== this.boundarySnapshot[index]?.[1] ||
-      item.locked !== this.boundarySnapshot[index]?.[2])) this.syncBoundaryState();
+      item.locked !== this.boundarySnapshot[index]?.[2])) {
+      this.syncBoundaryState();
+    } else {
+      // Adding items before they upgrade leaves the boundary snapshot unchanged.
+      this.awaitItemUpgrade(current);
+    }
   };
 
   /** Checks whether the current light-DOM order now matches a controlled move's expected value
@@ -587,8 +588,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.detached.flush();
     // The new document's registry decides upgrades now; wait on it afresh for any item still
     // un-upgraded, even one already awaited in the previous document.
-    this.upgradeGeneration += 1;
-    this.itemUpgradePending = false;
+    this.pendingItemRegistries = new WeakSet();
     this.awaitedItems = new WeakSet();
     super.adoptedCallback();
     this.hostDescription.adopted();

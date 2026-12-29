@@ -87,6 +87,7 @@ export class LyraProgressBar extends LyraProgressBase {
     try {
       return joinAccessibleVisibleText(nodes, {
         requireRendered: false,
+        ancestorBoundary: this,
         skipRootAncestorValidation: true,
       });
     } finally {

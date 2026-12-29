@@ -1095,7 +1095,11 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     if (!hasSlotContent(this, 'label')) return undefined;
     // The label part is still hidden when its first content arrives, so nothing outside the
     // assigned nodes counts.
-    return composedAccessibilityText(assigned, { skipRootAncestorValidation: true, requireRendered: false })
+    return composedAccessibilityText(assigned, {
+      ancestorBoundary: this.shadowRoot?.querySelector('slot[name="label"]') ?? this,
+      skipRootAncestorValidation: true,
+      requireRendered: false,
+    })
       .replace(/\s+/g, ' ').trim() || undefined;
   }
 
