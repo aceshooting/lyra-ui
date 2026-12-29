@@ -34,6 +34,7 @@ import {
   canRequestFullscreen,
   rejectNotSupported,
   canRequestPictureInPicture,
+  mediaSourceSignature,
 } from '../../../internal/media-controller.js';
 import {
   MediaSessionController,
@@ -52,8 +53,9 @@ import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { relayFocusEvent } from '../../../internal/focus-relay.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { discardBody, readResponseText, resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
+import { HeldPlayback } from '../../../internal/held-playback.js';
 import type { ThumbnailCue } from './video-thumbnails.js';
+import { VideoThumbnailLoader } from './video-thumbnail-loader.js';
 import { styles } from './video.styles.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, literalSetConverter, declaredDefaultConverter } from '../../../internal/converters.js';
@@ -105,8 +107,6 @@ interface CaptionTrack {
   label: string | undefined;
   language: string;
 }
-
-const MAX_THUMBNAIL_BYTES = 256 * 1024;
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 const VIDEO_CONTROLS = literalSetConverter<LyraVideoControls>(['none', 'standard', 'full'], 'standard');
@@ -605,8 +605,10 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
    *  `load()` discards a queued 'volumechange', so a counted echo could stay armed and swallow the
    *  next genuine change. The first observed unmute, or a mute toggle, ends the hold. */
   private autoplayMuteHeld = false;
-  private thumbnailGeneration = 0;
-  private thumbnailAbort?: AbortController;
+  private readonly thumbnailLoader = new VideoThumbnailLoader(this, (cues) => {
+    if (cues.length || this.thumbnailCues.length) this.thumbnailCues = cues;
+    if (!cues.length && this.activeThumbnail) this.activeThumbnail = undefined;
+  });
   private readonly visibilityObserver = new OwnedIntersectionObserver(this, (entries) => this.onVisibilityEntries(entries));
   private visibilityPaused = false;
   private captionListeners: Array<{ track: TextTrack; listener: EventListener }> = [];
@@ -691,6 +693,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     // Custom element reactions run after a move's insertion, so `isConnected` cannot tell a
     // move from a removal here; flag the host-driven ref unset instead.
     this.hostDisconnecting = true;
+    this.heldPlay.cancel();
     try { super.disconnectedCallback(); } finally { this.hostDisconnecting = false; }
     this.detached.schedule();
   }
@@ -705,9 +708,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.thumbnailResize.clear();
     this.panorama.disconnect();
     this.mediaController.disconnect();
-    this.thumbnailGeneration += 1;
-    this.thumbnailAbort?.abort();
-    this.thumbnailAbort = undefined;
+    this.thumbnailLoader.cancel();
     this.visibilityObserver.clear();
     this.pendingNativeEcho.timeupdate = false;
     this.unbindCaptionTracks();
@@ -812,29 +813,18 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.mediaController.muted = true;
   }
 
-  private sourceSignature(kinds: readonly string[] = ['source', 'track']): string {
-    const nodes = [...this.children]
-      .filter((child) => kinds.includes(child.localName))
-      .map((child) => ({
-        tag: child.localName,
-        src: child.getAttribute('src'),
-        type: child.getAttribute('type'),
-        media: child.getAttribute('media'),
-        kind: child.getAttribute('kind'),
-        srclang: child.getAttribute('srclang'),
-        label: child.getAttribute('label'),
-        default: child.hasAttribute('default'),
-      }));
-    return JSON.stringify({ src: this.src, nodes });
+  /** The media alone: a changed caption track must not restart it. */
+  private mediaSignature(): string {
+    return mediaSourceSignature(this.src, this.children, ['source']);
   }
 
   private syncSources(force = false): void {
     const video = this.videoEl;
     if (!video) return;
-    const signature = this.sourceSignature();
+    const signature = mediaSourceSignature(this.src, this.children);
     if (!force && signature === this.lastSourceSignature) return;
     this.lastSourceSignature = signature;
-    this.lastMediaSignature = this.sourceSignature(['source']);
+    this.lastMediaSignature = this.mediaSignature();
     this.onPanoramaMediaReset();
     this.visibilityPaused = false;
     // A seek echo guard belongs to the source it was armed for.
@@ -895,25 +885,39 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     }
   }
 
+  private readonly heldPlay = new HeldPlayback(() => this.mediaSignature());
+
+  /** Hydrates a served player, so that a play request finds its video element. Returns a promise only
+   *  while that first update has to wait, for its code say. */
+  private commitHydration(): Promise<unknown> | undefined {
+    if (!this.hydratingRender || !this.isConnected || this.committingUpdate || this.hasAttribute('defer-hydration')) return undefined;
+    const held = this.scheduleUpdate();
+    return this.hasUpdated || !held ? undefined : held;
+  }
+
   private preparePlayback(): void {
-    if (!this.isConnected) return;
+    if (!this.isConnected || (!this.hasUpdated && this.hasAttribute('defer-hydration'))) return;
     // Keep the browser's user activation and native promise. A synchronous media relay
     // may itself call play while Lit is committing the new controls or media properties.
     if (this.isUpdatePending && !this.committingUpdate) this.performUpdate();
     // Only a changed media resource needs loading first; caption-only edits must not restart it.
-    if (this.sourceSignature(['source']) !== this.lastMediaSignature) this.syncSources();
+    if (this.mediaSignature() !== this.lastMediaSignature) this.syncSources();
   }
 
   /** Applies pending media and playback preferences before returning the exact native play promise.
-   *  Resolves without playing while the player is not in a document. */
+   *  Resolves without playing while the player is not in a document. A server-rendered player that is
+   *  still loading its code starts once it has hydrated. */
   play(): Promise<void> {
     if (!this.isConnected) return Promise.resolve();
+    const held = this.commitHydration();
+    if (held) return this.heldPlay.after(held, () => this.play());
     this.preparePlayback();
     return this.mediaController.play();
   }
 
   /** Pauses the private native video. */
   pause(): void {
+    this.heldPlay.cancel();
     this.visibilityPaused = false;
     this.mediaController.pause();
   }
@@ -1044,6 +1048,9 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   /** Plays when paused and pauses when playing. */
   togglePlay(): void {
+    if (this.heldPlay.pending) return this.pause();
+    const held = this.commitHydration();
+    if (held) return void this.heldPlay.after(held, () => this.togglePlay());
     this.preparePlayback();
     if (this.videoEl?.paused ?? true) this.playFromControl();
     else this.pause();
@@ -1339,38 +1346,8 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     this.syncActiveCaption();
   };
 
-  private async loadThumbnails(): Promise<void> {
-    const generation = ++this.thumbnailGeneration;
-    this.thumbnailAbort?.abort();
-    this.thumbnailAbort = undefined;
-    if (this.thumbnailCues.length) this.thumbnailCues = [];
-    if (this.activeThumbnail) this.activeThumbnail = undefined;
-    const source = this.thumbnails;
-    const fetchTarget = resolveOwnerFetchTarget(this, source);
-    const AbortControllerCtor = fetchTarget?.view.AbortController;
-    if (!fetchTarget || !AbortControllerCtor) return;
-    const controller = new AbortControllerCtor();
-    this.thumbnailAbort = controller;
-    const isCurrent = () => generation === this.thumbnailGeneration && this.isConnected
-      && this.thumbnails === source && this.ownerDocument.defaultView === fetchTarget.view;
-    try {
-      const response = await fetchTarget.view.fetch(fetchTarget.url, { signal: controller.signal });
-      if (!isCurrent() || !response.ok) {
-        discardBody(response);
-        return;
-      }
-      const text = await readResponseText(response, MAX_THUMBNAIL_BYTES);
-      if (!isCurrent()) return;
-      const { parseThumbnailVtt } = await import('./video-thumbnails.js');
-      if (!isCurrent()) return;
-      this.thumbnailCues = parseThumbnailVtt(text, fetchTarget.url, fetchTarget.view.URL, fetchTarget.view.location);
-    } catch {
-      if (!isCurrent()) return;
-      this.thumbnailCues = [];
-      this.activeThumbnail = undefined;
-    } finally {
-      if (generation === this.thumbnailGeneration) this.thumbnailAbort = undefined;
-    }
+  private loadThumbnails(): Promise<void> {
+    return this.thumbnailLoader.load();
   }
 
   private onTimelinePointerMove = (event: PointerEvent): void => {

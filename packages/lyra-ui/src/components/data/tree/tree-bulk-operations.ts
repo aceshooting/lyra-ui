@@ -37,6 +37,8 @@ export interface TreeBulkHost {
   readonly dataSyncPending: boolean;
   readonly window?: TreeWindow;
   readonly updateComplete: Promise<boolean>;
+  /** Whether served items still show only their server markup. The tree itself is not served. */
+  readonly hydrating: boolean;
   /** Renders the tree now if it has to, so that its rows are those of the latest data. */
   flush(): void;
   largeAuthoredTree: boolean;
@@ -180,9 +182,20 @@ async function expandNestedTree(
   }
 }
 
+/** Waits until served items have hydrated: their first render has to repeat the markup. */
+async function hydrated(host: TreeBulkHost): Promise<void> {
+  await host.updateComplete;
+  const waiting = host.allNodeElements().filter((node) => !node.hasUpdated && !node.hasAttribute('defer-hydration'));
+  await Promise.all(waiting.map((node) => node[TREE_ITEM_OWN_UPDATE_COMPLETE]()));
+}
+
 /** Recursively expands every enabled branch in either nested or windowed mode. */
 export async function expandAllTreeNodes(host: TreeBulkHost): Promise<void> {
   if (host.treeSource !== undefined) return;
+  if (host.hydrating) {
+    await hydrated(host);
+    if (host.treeSource !== undefined || !host.element.isConnected) return;
+  }
   host.flush();
   const generation = host.bulkExpansionGeneration;
   const connection = host.connectionGeneration;
@@ -312,6 +325,10 @@ function flushedTreeNodes(host: TreeBulkHost): LyraTreeItem[] {
 /** Recursively collapses every branch in either nested or windowed mode. */
 export async function collapseAllTreeNodes(host: TreeBulkHost): Promise<void> {
   if (host.treeSource !== undefined) return;
+  if (host.hydrating) {
+    await hydrated(host);
+    if (host.treeSource !== undefined || !host.element.isConnected) return;
+  }
   if (host.activeCollapse) {
     host.activeCollapse.reentered = true;
     return host.activeCollapse.wait();

@@ -65,6 +65,23 @@ export interface NativeMediaControllerOptions {
   onEvent?: (event: Event, controller: NativeMediaController) => void;
 }
 
+/** Identifies what `setSources()` would load, so that an unchanged source is not loaded again. */
+export function mediaSourceSignature(src: string, children: Iterable<Element>, kinds: readonly string[] = ['source', 'track']): string {
+  const nodes = [...children]
+    .filter((child) => kinds.includes(child.localName))
+    .map((child) => ({
+      tag: child.localName,
+      src: child.getAttribute('src'),
+      type: child.getAttribute('type'),
+      media: child.getAttribute('media'),
+      kind: child.getAttribute('kind'),
+      srclang: child.getAttribute('srclang'),
+      label: child.getAttribute('label'),
+      default: child.hasAttribute('default'),
+    }));
+  return JSON.stringify({ src, nodes });
+}
+
 function isValidVolume(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 }

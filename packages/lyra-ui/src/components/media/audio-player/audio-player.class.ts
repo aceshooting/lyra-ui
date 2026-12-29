@@ -7,6 +7,7 @@ import { installServerControlSupport } from '../../../internal/server-control-ga
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { HeldPlayback } from '../../../internal/held-playback.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import {
@@ -533,7 +534,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   private sourceGeneration = 0;
   /** The source generation whose load failure a rejected `play()` reported before the error event. */
   private loadFailureFromPlay = -1;
-  private heldPlay?: Promise<unknown>;
+  private readonly heldPlay = new HeldPlayback(() => this.activeRawSrc);
   private hasCompletedInitialUpdate = false;
   private applyingUpdate = false;
   /** The list whose rows are on screen. */
@@ -600,7 +601,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
   }
 
   override disconnectedCallback(): void {
-    this.heldPlay = undefined;
+    this.heldPlay.cancel();
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -699,7 +700,7 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
    *  `lr-render-error` instead. Resolves without playing while the player is not in a document. */
   play(): Promise<void> {
     const held = this.commitFirstUpdate();
-    if (held) return this.waitForPlay(held, () => this.play());
+    if (held) return this.heldPlay.after(held, () => this.play());
     const audio = this.preparePlay();
     return audio ? this.startNativePlay(audio) : Promise.resolve();
   }
@@ -715,20 +716,10 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
     return this.hasCompletedInitialUpdate || !held ? undefined : held;
   }
 
-  private async waitForPlay(held: Promise<unknown>, start: () => Promise<void>): Promise<void> {
-    this.heldPlay = held;
-    try {
-      await held;
-      if (this.heldPlay === held) return start();
-    } finally {
-      if (this.heldPlay === held) this.heldPlay = undefined;
-    }
-  }
-
   /** Plays, and reports a refused start with `lr-render-error` instead of rejecting. */
   private playReported(): Promise<void> {
     const held = this.commitFirstUpdate();
-    if (held) return this.waitForPlay(held, () => this.playReported());
+    if (held) return this.heldPlay.after(held, () => this.playReported());
     const audio = this.preparePlay();
     return audio ? this.invokeNativePlay(audio, this.sourceGeneration) : Promise.resolve();
   }
@@ -761,14 +752,14 @@ export class LyraAudioPlayer extends LyraElement<LyraAudioPlayerEventMap> {
 
   /** Pauses playback. */
   pause(): void {
-    this.heldPlay = undefined;
+    this.heldPlay.cancel();
     this.getAudioElement()?.pause();
   }
 
   /** Toggles between playing and paused states. A refused start is reported with `lr-render-error`
    *  and does not reject. */
   togglePlay(): Promise<void> {
-    if (this.isPlaying || this.heldPlay) {
+    if (this.isPlaying || this.heldPlay.pending) {
       this.pause();
       return Promise.resolve();
     }

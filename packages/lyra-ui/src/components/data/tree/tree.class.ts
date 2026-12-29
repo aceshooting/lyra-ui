@@ -1408,6 +1408,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
       get isUpdatePending() { return host.isUpdatePending; },
       get dataSyncPending() { return host.dataSyncPending; },
       get window() { return host.window; },
+      get hydrating() { return host.nodeElements.some((node) => node.hydratingServerShadow === true && !node.hasUpdated); },
       flush: () => {
         if (!host.isUpdatePending || host.performing || host.hasAttribute('defer-hydration')) return;
         if (host.hasUpdated || host.isConnected) host.performUpdate();

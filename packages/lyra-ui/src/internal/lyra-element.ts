@@ -322,7 +322,7 @@ function flushBufferedHydrationState(host: LyraElement<any>, mod: HydrationModul
   }
 }
 
-/** Replaces the server markup when the hydration module could not be loaded. */
+/** Replaces the server markup when the first render cannot use the hydration module. */
 function dropServerRender(host: LyraElement<any>): void {
   const { seeds, stale } = takeHydrationBuffer(host) ?? {};
   host.hydratingServerShadow = false;
@@ -1057,11 +1057,6 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
         if (!this.isUpdatePending) return;
         if (crossDocMod) this.flushPendingCrossDocStyles(crossDocMod);
         if (hydrationMod) flushBufferedHydrationState(this, hydrationMod);
-        else if (needsHydration) {
-          // The markup is replaced, so what the visitor entered into it is read first.
-          this.handOverServerControls();
-          dropServerRender(this);
-        }
         return super.scheduleUpdate();
       });
     }
@@ -1301,6 +1296,11 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   protected override performUpdate(): void {
     this._lf &= ~FLAG_UPGRADING_ATTRS;
+    if (!hydrationMod && this.hydratingRender) {
+      // Only the first render replaces the markup, after what the visitor entered into it is read.
+      this.handOverServerControls();
+      dropServerRender(this);
+    }
     if (DEV_DIAGNOSTICS && (this._lf & FLAG_CONSTRUCTED) === 0) {
       this._lf |= FLAG_CONSTRUCTED;
       deprecatedAliasConstructHook?.(this);
@@ -1346,7 +1346,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   protected override update(changedProperties: PropertyValues): void {
     let hydratingCtx: HydratingUpdateContext | undefined;
-    if (hydrationMod && (this.hydratingServerShadow === true || !this.hasUpdated)) {
+    if (hydrationMod && !this.hasUpdated) {
       flushBufferedHydrationState(this, hydrationMod);
       hydratingCtx = hydrationMod.beginHydratingUpdate(this as unknown as HydrationHost, this.hydratingRender);
     }

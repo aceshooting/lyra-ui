@@ -10,19 +10,20 @@ export interface NewPageOptions {
   readonly production?: boolean;
   /** Markup placed in the page before any module runs. */
   readonly head?: string;
+  /** Load the build instead of `src/`. Server markup comes from the build, and only the same templates adopt it. */
+  readonly built?: boolean;
 }
-
-const sourceUrl = (path: string): string => new URL(`../src/${path}`, import.meta.url).href;
 
 /**
  * Runs `body`, the text of an async function, as a module in a new same-origin page and returns its
  * structured-cloneable result. For library state that belongs to the page and never goes back: a
  * registered locale, an on-demand chunk that has loaded.
  *
- * In `body`, `releaseChunk()` lets a held chunk go, `load(path)` imports a module from `src/`, and `settle(element)` waits until an
+ * In `body`, `releaseChunk()` lets a held chunk go, `load(path)` imports a module from `src/` (or the build), and `settle(element)` waits until an
  * element has no update left, including one that a late chunk requests.
  */
-export async function inNewPage<T>(body: string, { blocked = [], held, offline, production, head = '' }: NewPageOptions = {}): Promise<T> {
+export async function inNewPage<T>(body: string, { blocked = [], held, offline, production, head = '', built = false }: NewPageOptions = {}): Promise<T> {
+  const sourceUrl = (path: string): string => new URL(`../${built ? 'dist' : 'src'}/${path}`, import.meta.url).href;
   const frame = document.createElement('iframe');
   document.body.append(frame);
   try {

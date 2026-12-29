@@ -823,7 +823,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   /** @internal */
   [TREE_ITEM_FLUSH](): void {
-    if (this.isUpdatePending && !this.performing && this.isConnected && !this.hasAttribute('defer-hydration')) {
+    if (this.isUpdatePending && !this.performing && this.isConnected && !this.hydratingRender && !this.hasAttribute('defer-hydration')) {
       this.performUpdate();
     }
   }
