@@ -1,4 +1,5 @@
 import type { PropertyValues } from 'lit';
+import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { closestOf, matchesOf } from '../../../internal/safe-dom-read.js';
 import { isElementNode, isHtmlElement, isShadowRoot } from '../../../internal/dom-guards.js';
 import { ownRegistry } from '../../../internal/definition-registry.js';
@@ -24,12 +25,15 @@ export function elementWithAttribute(
   return [...root.querySelectorAll<HTMLElement>(selector)].find(element => element.getAttribute(attribute) === value);
 }
 
+interface LoadingFocus { readonly snapshot: TableRovingFocusSnapshot; readonly holder: HTMLElement; used: boolean }
+
 /** Roving tab stops and focus recovery for the header, row, and editable cell targets. */
 export class TableNavigation<T> {
   constructor(
     private readonly host: TableSurface<T> & {
       readonly priorityColumnsVisible: boolean;
       readonly hasMore: boolean;
+      readonly loading: boolean;
       readonly moreFocusTarget?: TableMoreFocusTarget<T, string | number>;
     },
     private readonly view: TableView<T>,
@@ -68,6 +72,8 @@ export class TableNavigation<T> {
 
   /** Resolve the captured key before render so the new tab stop is ready when focus returns. */
   #rovingFocusSnapshot: TableRovingFocusSnapshot | null = null;
+  /** Row focus that a load displaced, until the load ends or the reader does something at `holder`. */
+  #loadingFocus: LoadingFocus | null = null;
   /** Focus held inside the grid as a row update starts; it moves to the empty state if the grid goes. */
   #gridFocusBeforeUpdate: Element | null = null;
   /** Snapshot captured when `hasMore` hides `[part='more-button']` while it owns focus. */
@@ -143,24 +149,45 @@ export class TableNavigation<T> {
     }
 
     if (!this.view.rowsChanged(changed)) return;
+    this.#rovingFocusSnapshot = this.#snapshotRowFocus(active);
+  }
+
+  #snapshotRowFocus(active: HTMLElement): TableRovingFocusSnapshot | null {
     const cell = matchesOf(active, BODY_CELL_SELECTOR) ? active : null;
-    const row = cell ? (cell.parentNode as Element | null) : active;
-    if (!row || !matchesOf(row, 'tbody tr[data-row-key]')) return;
-    const renderedRows = [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
-    const key = (row as HTMLElement).dataset['rowKey'];
-    const index = renderedRows.indexOf(row as HTMLElement);
-    if (key === undefined || index < 0) return;
+    const row = closestOf(active, 'tbody tr:is([data-row-key], [data-expanded-row-key])') as HTMLElement | null;
+    if (!row || matchesOf(active, '[part="cell-editor"]')) return null;
+    const key = row.dataset['rowKey'] ?? row.dataset['expandedRowKey']!;
+    const index = this.#bodyRows().findIndex((candidate) => candidate.dataset['rowKey'] === key);
+    if (index < 0) return null;
+    if (active !== row && active !== cell) {
+      return { kind: 'control', key, index, targetKey: null, element: active, counterpart: this.#counterpartOf(active, row) };
+    }
     const columnKey = cell?.dataset['colKey'];
-    this.#rovingFocusSnapshot = cell && columnKey !== undefined
+    return cell && columnKey !== undefined
       ? { kind: 'cell', key, index, targetKey: null, element: active, columnKey }
       : { kind: 'row', key, index, targetKey: null, element: active };
+  }
+
+  #bodyRows(): HTMLElement[] {
+    return [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+  }
+
+  /** Finds the control of the same kind at the same place of the same column in another row. */
+  #counterpartOf(control: HTMLElement, row: HTMLElement): (other: HTMLElement) => HTMLElement | undefined {
+    const position = [...row.children].findIndex((cell) => cell.contains(control));
+    const kind = (element: Element): string => `${element.getAttribute('part')} ${element.className}`;
+    const own = kind(control);
+    const alike = (cells: Element): HTMLElement[] =>
+      [...(cells.children[position]?.querySelectorAll<HTMLElement>(control.localName) ?? [])].filter((element) => kind(element) === own);
+    const ordinal = alike(row).indexOf(control);
+    return (other) => row.hasAttribute('data-row-key') ? alike(other)[ordinal] : undefined;
   }
 
   /** Resolves the captured key against the new controlled collection before render, so the new
    * DOM immediately assigns `tabindex="0"` to the member `updated()` will focus. */
   resolveTarget(): void {
     const snapshot = this.#rovingFocusSnapshot;
-    if (snapshot === null) return;
+    if (snapshot === null || snapshot.kind === 'control') return;
     // Exclude priority-hidden headers because display:none prevents focus.
     const keys = snapshot.kind === 'header' ? this.displayedColumnKeys() : [...this.view.rowsByKey.keys()];
     snapshot.targetKey = keys.includes(snapshot.key)
@@ -185,6 +212,10 @@ export class TableNavigation<T> {
       this.#focusHeader(exact ?? headers[Math.min(snapshot.index, headers.length - 1)] ?? null);
       return;
     }
+    if (snapshot.kind === 'control') {
+      this.#restoreControlFocus(snapshot);
+      return;
+    }
     // A focused cell returns to the same cell when its row survived, else to the nearest row.
     if (snapshot.kind === 'cell' && snapshot.targetKey === snapshot.key && snapshot.columnKey !== undefined) {
       const cell = this.cellElementForToken(snapshot.key, snapshot.columnKey);
@@ -195,6 +226,36 @@ export class TableNavigation<T> {
       }
     }
     this.focusRowNear(snapshot.targetKey, snapshot.index);
+  }
+
+  /** After a render moved, replaced or removed a focused control: the same control in its row or,
+   *  without that row, in the nearest later and then earlier row. */
+  #restoreControlFocus({ element, key, index, counterpart, loaded }: TableRovingFocusSnapshot): void {
+    if (shadowFocusTarget(this.host) === element && closestOf(element, 'tbody')) return;
+    const rows = this.#bodyRows();
+    const own = rows.find((row) => row.dataset['rowKey'] === key);
+    for (const row of own ? [own] : [...rows.slice(index), ...rows.slice(0, index).reverse()]) {
+      if (!focusFirstAvailable([counterpart!(row)])) continue;
+      this.activeRowKey = row.dataset['rowKey']!;
+      return;
+    }
+    // Whatever replaced the control in its row, such as a confirmation, places the focus itself.
+    if (!own || loaded) this.focusRowNear(key, index);
+  }
+
+  #holdLoadingFocus(snapshot: TableRovingFocusSnapshot, holder: HTMLElement): void {
+    const held: LoadingFocus = { snapshot, holder, used: false };
+    this.#loadingFocus = held;
+    for (const type of ['keydown', 'pointerdown']) holder.addEventListener(type, () => { held.used = true; }, { once: true });
+  }
+
+  /** The table itself takes a focus that has nowhere else to go; with a snapshot until a load ends. */
+  #focusBase(snapshot?: TableRovingFocusSnapshot): void {
+    const base = this.host.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    if (!base) return;
+    if (base.tabIndex < 0) base.tabIndex = -1;
+    base.focus({ preventScroll: true });
+    if (snapshot) this.#holdLoadingFocus(snapshot, base);
   }
 
   /** Relocates focus cleanly when `hasMore` transitions from `true` to `false` while
@@ -289,15 +350,23 @@ export class TableNavigation<T> {
    *  focus moves to the empty state's heading, which becomes programmatically focusable. Focus the
    *  user moved anywhere else is left alone. */
   focusEmptyState(): void {
+    if (this.#loadingFocus && mayRestoreHostFocus(this.host, null)) this.#focusBase(this.#loadingFocus.snapshot);
     const origin = this.#gridFocusBeforeUpdate;
     this.#gridFocusBeforeUpdate = null;
     if (!origin || this.view.canonicalRowEntries().length > 0 || this.host.renderRoot.querySelector('[role="grid"]')) return;
     const empty = this.host.renderRoot.querySelector<HTMLElementTagNameMap['lr-empty']>('[part="empty"]');
-    if (!empty) return;
+    if (!empty) {
+      if (mayRestoreHostFocus(this.host, origin)) this.#focusBase();
+      return;
+    }
     const focus = (): void => {
       if (!this.host.isConnected || !empty.isConnected || this.host.renderRoot.querySelector('[role="grid"]') ||
-        !mayRestoreHostFocus(this.host, origin) || typeof empty.focusHeading !== 'function') return;
-      empty.focusHeading({ preventScroll: true });
+        !mayRestoreHostFocus(this.host, origin)) return;
+      const slotted = (empty.parentNode as Partial<HTMLSlotElement>).assignedElements?.()[0];
+      const shown = (slotted ?? empty) as typeof empty;
+      if (shown.focusHeading?.({ preventScroll: true })) return;
+      if (slotted && shown.tabIndex < 0) shown.tabIndex = -1;
+      shown.focus({ preventScroll: true });
     };
     const ready = typeof empty.updateComplete?.then === 'function'
       ? empty.updateComplete
@@ -309,7 +378,7 @@ export class TableNavigation<T> {
    *  the first visible header, else the grid itself -- so focus displaced from the body always
    *  stays in the table. A row that cannot take focus (inert, hidden) is passed over. */
   focusRowNear(token: string | null, index: number): void {
-    const rows = [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+    const rows = this.#bodyRows();
     const start = Math.min(index, rows.length - 1);
     const row = [
       rows.find((candidate) => candidate.dataset['rowKey'] === token),
@@ -552,6 +621,9 @@ export class TableNavigation<T> {
   beforeUpdate(changed: PropertyValues): void {
     if (!this.host.renderRoot) return;
     let gridFocus = shadowFocusTarget(this.host);
+    let held = this.#loadingFocus;
+    if (held && (held.used || (gridFocus ? gridFocus !== held.holder : held.holder.isConnected))) held = this.#loadingFocus = null;
+    const displaced = changed.has('loading') && this.host.loading && isHtmlElement(gridFocus) ? this.#snapshotRowFocus(gridFocus) : null;
     if ((changed.has('loading') || changed.has('loadingAppearance')) && this.actions.retainsRowsDuringLoad() &&
         gridFocus && closestOf(gridFocus, 'tbody')) {
       const grid = this.host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
@@ -564,6 +636,7 @@ export class TableNavigation<T> {
       target?.focus({ preventScroll: true });
       gridFocus = shadowFocusTarget(this.host);
     }
+    if (displaced && isHtmlElement(gridFocus)) this.#holdLoadingFocus(displaced, gridFocus);
     const moreButton = this.host.renderRoot.querySelector<HTMLElement>('[part="more-button"]');
     const moreButtonFocused = moreButton !== null && gridFocus === moreButton;
     this.#gridFocusBeforeUpdate =
@@ -585,5 +658,10 @@ export class TableNavigation<T> {
       if (!this.host.hasMore) this.#morePreAppendTokens = null;
     }
     this.#captureRovingFocus(changed, gridFocus);
+    if (held && !this.host.loading) {
+      this.#rovingFocusSnapshot = { ...held.snapshot, element: held.holder, loaded: true };
+      this.#gridFocusBeforeUpdate = held.holder;
+      this.#loadingFocus = null;
+    }
   }
 }

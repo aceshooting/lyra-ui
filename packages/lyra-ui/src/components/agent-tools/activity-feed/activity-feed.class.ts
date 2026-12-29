@@ -11,9 +11,10 @@ import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraVariant, type LyraSize } from '../../../internal/variants.js';
+import { frameConverter, requiredSizeConverter, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import type { LyraTranscriptMode } from '../../../internal/shared-unions.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { srOnly } from '../../../internal/a11y.styles.js';
 import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import {
   acquireResolvedAriaRelationship,
@@ -32,6 +33,7 @@ import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { announceVia } from '../../../internal/live-region-announcement.js';
 import type { LyraVirtualList, LyraVirtualListRange } from '../../layout/virtual-list/virtual-list.class.js';
+import { renderActivityEntry, type ActivityEntry, type ActivityEntryView } from './activity-entry.js';
 import { styles } from './activity-feed.styles.js';
 import {
   literalSetConverter,
@@ -39,32 +41,17 @@ import {
   blankNumberConverter,
   optionalStringConverter,
 } from '../../../internal/converters.js';
-import { callerFormatted, callerFormattedText } from '../../../internal/caller-format.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { resolveDateSource } from '../../../internal/locale-date.js';
 import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_activityFeedCompletedSteps, LYRA_DEFAULT_activityFeedInputLimit, LYRA_DEFAULT_activityFeedLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-export interface ActivityEntry {
-  id: string;
-  text: string;
-  /** Literal icon hint (e.g. an emoji), like `<lr-tool-call-chip>`'s `icon`. A small variant dot
-   *  renders in its place when omitted. */
-  icon?: string;
-  /** Invalid strings are treated as unset. */
-  timestamp?: Date | string;
-  /** Token-mapped, the library's shared `variant` vocabulary. */
-  variant?: LyraVariant;
-  /** Opaque caller payload (e.g. the source record this entry summarizes). Never read or
-   *  rendered by `<lr-activity-feed>` itself -- carried through the owned `entries` snapshot and
-   *  handed back to `renderText` by reference, never deep-cloned, so a consumer can look up
-   *  richer per-entry context without re-scanning its own source array by id on every render. */
-  data?: unknown;
-}
+export type { ActivityEntry, ActivityEntryKind } from './activity-entry.js';
 
 /** Whether the feed is streaming a run live or replaying a finished one -- the library's shared
  *  transcript-mode vocabulary, identical to `<lr-thinking-panel>`'s `ThinkingPanelMode`. */
@@ -80,7 +67,13 @@ export interface ActivityFeedFollowChangeDetail {
   following: boolean;
 }
 
+export interface ActivityFeedEntryToggleDetail {
+  id: string;
+  expanded: boolean;
+}
+
 export interface LyraActivityFeedEventMap {
+  'lr-entry-toggle': CustomEvent<ActivityFeedEntryToggleDetail>;
   'lr-toggle-request': CustomEvent<ActivityFeedToggleDetail>;
   'lr-toggle': CustomEvent<ActivityFeedToggleDetail>;
   'lr-follow-change': CustomEvent<ActivityFeedFollowChangeDetail>;
@@ -95,32 +88,11 @@ function isNonBlankString(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-/** The variant dot's `part` list: the shared `variant-dot` name plus a variant-specific one. Shadow
- *  Parts forbids an attribute selector after `::part()`, so
- *  `::part(variant-dot)[data-variant='success']` is invalid CSS and the variant would be unstylable
- *  once the entry renders inside `<lr-virtual-list>`'s shadow root. A part *list* carries the state
- *  in the part name instead (`::part()` matches with `part~=` semantics, so both names select the
- *  same element). Spelled as a ternary over literals rather than a lookup table so every rendered
- *  part name stays statically resolvable from this file, the same shape `<lr-code-block-core>`'s
- *  line parts use. */
-function variantDotPart(variant: LyraVariant): string {
-  const part =
-    variant === 'brand'
-      ? 'variant-dot variant-dot-brand'
-      : variant === 'success'
-      ? 'variant-dot variant-dot-success'
-      : variant === 'warning'
-      ? 'variant-dot variant-dot-warning'
-      : variant === 'danger'
-      ? 'variant-dot variant-dot-danger'
-      : 'variant-dot variant-dot-neutral';
-  return part;
-}
-
 /**
  * `<lr-activity-feed>` — an append-only streaming log of granular agent actions ("Searching the
  * web…", "Read src/index.ts"), collapsing to a localized "Completed N steps" summary once the run
- * is over. Entries never change state once added (a step whose status mutates in place belongs to
+ * is over. Entries stay in the order they were added; to change one, such as its `status`, assign a
+ * new list with a new object for it (a list of steps that all change in place belongs to
  * `<lr-task-list>` instead). Implements the shared follow (stick-to-bottom) contract: `follow`
  * is a component-managed, host-assignable property, released on user scroll-up and re-engaged at
  * the bottom. `lr-follow-change` reports user-driven transitions only; direct host assignments are
@@ -137,6 +109,10 @@ function variantDotPart(variant: LyraVariant): string {
  * or rendered by this component -- carried through by reference (never deep-cloned) and handed
  * back to `renderText`, so a host needing the original source record behind a rendered line does
  * not have to re-derive it by re-scanning its own source array on every render.
+ *
+ * An entry with `detail` or `children` is a disclosure: one line that opens in place. Its body is
+ * created when it first opens and then kept; children form a nested list. `expandedEntryIds` holds
+ * the open entries, and `lr-entry-toggle` reports a change made by the user.
  *
  * `size="s"` tightens the header and entry-row padding for dense transcript rows. `frame="plain"`
  * removes the outside card chrome when a containing message or panel already supplies it; the
@@ -164,6 +140,8 @@ function variantDotPart(variant: LyraVariant): string {
  *   expanded }`.
  * @event lr-follow-change - A user scroll released or re-engaged `follow`. `detail: {
  *   following }`. Direct property/attribute assignments never echo an event.
+ * @event lr-entry-toggle - The user opened or closed an entry; `expandedEntryIds` already holds the
+ *   new state. `detail: { id, expanded }`. Not emitted for programmatic writes.
  * @cssprop [--lr-activity-feed-header-hover-bg] - Hover fill of the header.
  * @cssprop [--lr-activity-feed-header-active-bg] - Pressed fill of the header.
  * @csspart limit - Notice of input entries omitted by retention limits.
@@ -180,7 +158,22 @@ function variantDotPart(variant: LyraVariant): string {
  *   While the plain list overflows its capped height it is a tab stop so a keyboard user can
  *   scroll it; a short list adds none, and the virtual list owns its own keyboard target.
  * @csspart entry - One entry row; carries `data-variant`.
- * @csspart entry-icon - The literal `icon` hint, or a variant dot when unset.
+ * @csspart entry-disclosure - An entry with `detail` or `children` (also carries `entry`).
+ * @csspart entry-header - The button of a disclosure entry.
+ * @csspart entry-toggle - The chevron of a disclosure entry.
+ * @csspart entry-toggle-expanded - The chevron while the entry is open (also carries `entry-toggle`).
+ * @csspart entry-body - What a disclosure entry opens; created on first opening.
+ * @csspart entry-detail - The wrapper around `detail` or the `renderDetail` output.
+ * @csspart entry-detail-text - The plain `detail` text (also carries `entry-detail`).
+ * @csspart entry-children - The nested list of `children`.
+ * @csspart entry-status - The status glyph, only with a valid `status`.
+ * @csspart entry-status-running - The glyph of a running entry (also carries `entry-status`).
+ * @csspart entry-status-success - The glyph of a successful entry (also carries `entry-status`).
+ * @csspart entry-status-error - The glyph of a failed entry (also carries `entry-status`).
+ * @csspart entry-status-denied - The glyph of a denied entry (also carries `entry-status`).
+ * @csspart entry-status-text - The text of the status, visible only for `incomplete`.
+ * @csspart entry-duration - The formatted `durationMs`.
+ * @csspart entry-icon - The literal `icon` hint, the glyph of `kind`, or a variant dot.
  * @csspart variant-dot - The variant dot rendered inside `entry-icon` when the entry sets no
  *   literal `icon`. Its own named part rather than an internal class, so it stays styleable in both
  *   the plain and virtualized rendering paths and reachable from a consumer's `::part()`. Also
@@ -230,21 +223,29 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     activityFeedInputLimit: LYRA_DEFAULT_activityFeedInputLimit,
     activityFeedLabel: LYRA_DEFAULT_activityFeedLabel,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
+    durationSeconds: LYRA_DEFAULT_durationSeconds,
+    statusDenied: LYRA_DEFAULT_statusDenied,
+    statusError: LYRA_DEFAULT_statusError,
+    statusIncomplete: LYRA_DEFAULT_statusIncomplete,
+    statusPending: LYRA_DEFAULT_statusPending,
+    statusRunning: LYRA_DEFAULT_statusRunning,
+    statusSuccess: LYRA_DEFAULT_statusSuccess,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
 
-  protected static override readonly ownedCollectionProperties = Object.freeze(['entries']);
+  protected static override readonly ownedCollectionProperties = Object.freeze(['entries', 'expandedEntryIds']);
   protected static readonly appendOrderedCollectionProperties = Object.freeze(['entries']);
   /** Entries may carry opaque caller `data`. Keep each admitted entry's identity only, rather
    *  than deep-cloning unknown data -- the same policy `<lr-prompt-queue>`'s `items` uses for its
    *  own opaque `metadata` field. */
   protected static override readonly identityCollectionProperties = Object.freeze(['entries']);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, srOnly, styles];
 
   /** Append-only: stable ids, new entries at the end. The newest 10,000 caller-owned entry
-   *  identities are retained; a localized limit notice discloses omitted history. Entries never change state once added.
+   *  identities are retained; a localized limit notice discloses omitted history. Give a changed entry a new object with the same id.
    *  Empty/blank ids are omitted and duplicates normalize first-wins before summary,
    *  virtualization, and rendering. Assign a new array to update: mutating an array and assigning it again does not. */
   @property({ attribute: false }) entries: readonly ActivityEntry[] = [];
@@ -305,8 +306,20 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
    *  paths, since both render every entry through the same internal template. A returned anchor
    *  is given the `--lr-activity-feed-entry-text-link-color` hook (see below) since it otherwise
    *  renders inside a shadow root neither page CSS nor `::part()` can reach past the wrapper;
-   *  other descendant markup stays reachable only by inheritance or an inline style. */
+   *  other descendant markup stays reachable only by inheritance or an inline style. In a disclosure
+   *  entry this content sits inside a button, so it must not be interactive there. */
   @property({ attribute: false }) renderText?: (entry: ActivityEntry) => TemplateResult;
+
+  /** Replaces the plain `detail` text of an entry with rich content. Called when the entry first
+   *  opens and on later updates. */
+  @property({ attribute: false }) renderDetail?: (entry: ActivityEntry) => TemplateResult;
+
+  /** Ids of the open disclosure entries, children included. A user toggle assigns a new list and then
+   *  emits `lr-entry-toggle`; assign your own list to control it. */
+  @property({ attribute: false }) expandedEntryIds: readonly string[] = [];
+
+  private expandedEntries: ReadonlySet<string> = new Set();
+  private readonly openedEntries = new Set<string>();
 
   /** Above this entry count, the body renders through an internal `<lr-virtual-list>`. */
   @property({ converter: blankNumberConverter(199), attribute: 'virtualize-at' }) virtualizeAt = 199;
@@ -502,6 +515,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       // willUpdate/updated split rationale to lr-generation-metrics's elapsedMs computation.
       this.follow = true;
     }
+    if (changed.has('expandedEntryIds')) this.syncExpandedEntries();
     if (changed.has('expanded') && changed.get('expanded') === true && !this.expanded) {
       this.repairFocusOnCollapse();
     }
@@ -542,6 +556,8 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       changed.has('withTimestamps') ||
       changed.has('formatTimestamp') ||
       changed.has('renderText') ||
+      changed.has('renderDetail') ||
+      changed.has('expandedEntryIds') ||
       changed.has('locale') ||
       changed.has('strings') ||
       changed.has(LYRA_CONTEXT_UPDATE)
@@ -842,26 +858,53 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     return this.timeFormatter.format(date);
   }
 
-  private readonly renderEntry = (item: unknown): TemplateResult => this.entryTemplate(item as ActivityEntry, false);
+  private readonly renderEntry = (item: unknown): TemplateResult =>
+    renderActivityEntry(item as ActivityEntry, this.entryView(), false);
 
-  private entryTemplate(entry: ActivityEntry, ownRole: boolean): TemplateResult {
+  private entryView(): ActivityEntryView {
+    return {
+      expanded: this.expandedEntries,
+      opened: this.openedEntries,
+      renderText: this.renderText,
+      renderDetail: this.renderDetail,
+      renderTimestamp: this.timestampTemplate,
+      localize: this.localize.bind(this),
+      locale: this.effectiveLocale,
+      toggle: this.toggleEntry,
+    };
+  }
+
+  private readonly timestampTemplate = (entry: ActivityEntry): TemplateResult | typeof nothing => {
     const ts = this.withTimestamps ? this.normalizedTimestamp(entry.timestamp) : undefined;
-    const variant = entry.variant ?? 'neutral';
-    const dotPart = variantDotPart(variant);
-    const content = this.renderText ? callerFormatted(this.renderText, [entry], () => entry.text) : entry.text;
-    return html`
-      <div part="entry" role=${ownRole ? 'listitem' : nothing} data-variant=${variant}>
-        <span part="entry-icon" aria-hidden="true"
-          >${entry.icon ? entry.icon : html`<span part=${dotPart} data-variant=${variant}></span>`}</span
-        >
-        <span part="entry-text" data-lr-virtual-list-link>${content}</span>
-        ${ts
-          ? html`<time part="entry-timestamp" datetime=${ts.toISOString()}>${this.formatTimestamp
-              ? callerFormattedText(this.formatTimestamp, [ts], () => this.formatDefaultTimestamp(ts))
-              : this.formatDefaultTimestamp(ts)}</time>`
-          : nothing}
-      </div>
-    `;
+    return ts
+      ? html`<time part="entry-timestamp" datetime=${ts.toISOString()}>${this.formatTimestamp
+          ? callerFormattedText(this.formatTimestamp, [ts], () => this.formatDefaultTimestamp(ts))
+          : this.formatDefaultTimestamp(ts)}</time>`
+      : nothing;
+  };
+
+  private readonly toggleEntry = (id: string): void => {
+    // Not `expandedEntries`, which misses a toggle made since the last update.
+    const ids = this.requestedEntries();
+    const expanded = !ids.delete(id);
+    if (expanded) ids.add(id);
+    this.expandedEntryIds = [...ids];
+    this.emit('lr-entry-toggle', { id, expanded });
+  };
+
+  private requestedEntries(): Set<string> {
+    return new Set(Array.isArray(this.expandedEntryIds) ? this.expandedEntryIds : []);
+  }
+
+  /** Takes over `expandedEntryIds`. Focus inside a body that closes moves to the button of its entry. */
+  private syncExpandedEntries(): void {
+    this.expandedEntries = this.requestedEntries();
+    for (const id of this.expandedEntries) this.openedEntries.add(id);
+    if (!this.hasUpdated) return;
+    const rows = this.virtualListEl?.renderRoot ?? this.renderRoot;
+    for (const body of rows.querySelectorAll<HTMLElement>('[part="entry-body"]:not([hidden])')) {
+      if (!this.expandedEntries.has(body.dataset['entryId']!)) repairComposedFocus(body, () => body.previousElementSibling as HTMLElement);
+    }
   }
 
   private lastInputNotice = '';
@@ -889,6 +932,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     const headerAriaLabel = `${label} ${headerText}`.trim() ? nothing : fallbackLabel;
     const virtualized = entries.length > this.effectiveVirtualizeAt;
     const inputLimit = this.inputLimitMessage();
+    const view = this.entryView();
 
     return html`
       <div part="base">
@@ -919,7 +963,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
         >
           ${virtualized
             ? html`<lr-virtual-list
-                exportparts="entry:entry, entry-icon:entry-icon, variant-dot:variant-dot, variant-dot-neutral:variant-dot-neutral, variant-dot-brand:variant-dot-brand, variant-dot-success:variant-dot-success, variant-dot-warning:variant-dot-warning, variant-dot-danger:variant-dot-danger, entry-text:entry-text, entry-timestamp:entry-timestamp"
+                exportparts="entry:entry, entry-disclosure:entry-disclosure, entry-header:entry-header, entry-toggle:entry-toggle, entry-toggle-expanded:entry-toggle-expanded, entry-body:entry-body, entry-detail:entry-detail, entry-detail-text:entry-detail-text, entry-children:entry-children, entry-status:entry-status, entry-status-running:entry-status-running, entry-status-success:entry-status-success, entry-status-error:entry-status-error, entry-status-denied:entry-status-denied, entry-status-text:entry-status-text, entry-duration:entry-duration, entry-icon:entry-icon, variant-dot:variant-dot, variant-dot-neutral:variant-dot-neutral, variant-dot-brand:variant-dot-brand, variant-dot-success:variant-dot-success, variant-dot-warning:variant-dot-warning, variant-dot-danger:variant-dot-danger, entry-text:entry-text, entry-timestamp:entry-timestamp"
                 .items=${guard([this.entries], () => entries)}
                 .renderItem=${this.renderEntry}
                 .keyFunction=${this.activityEntryKey}
@@ -930,7 +974,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
             : repeat(
                 entries,
                 (entry) => entry.id,
-                (entry) => this.entryTemplate(entry, true),
+                (entry) => renderActivityEntry(entry, view, true),
               )}
         </div>
         <lr-live-region></lr-live-region>

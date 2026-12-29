@@ -62,6 +62,64 @@ describe('chat viewport: scrolling to a place', () => {
     expect([scroller(short).scrollTop, short.follow]).to.deep.equal([0, false]);
   });
 
+  it('stays released where its own scroll ends near the end, until the reader moves down again', async function () {
+    this.timeout(20_000);
+    const settled = async (view: HTMLElement): Promise<void> => {
+      for (let last = -1, rest = 0; rest < 10; last = view.scrollTop) {
+        await nextFrame();
+        rest = view.scrollTop === last ? rest + 1 : 0;
+      }
+    };
+    const modes: [string, () => Promise<{ el: LyraChatViewport; view: HTMLElement }>, string][] = [
+      ['slotted', async () => { const el = await slotted(); return { el, view: scroller(el) }; }, 'm19'],
+      // 10 + 3 * 40 + 10 in a view of 120.
+      ['short', async () => { const el = await slotted(3); return { el, view: scroller(el) }; }, 'm2'],
+      ['virtual', virtual, 'm199'],
+    ];
+    for (const [mode, make, last] of modes) {
+      for (const behavior of ['instant', 'auto', 'smooth'] as const) {
+        const name = `${mode} ${behavior}`;
+        const { el, view } = await make();
+        el.scrollToTop({ behavior: 'instant' });
+        await settled(view);
+        let changes = 0;
+        el.addEventListener('lr-follow-change', () => { changes += 1; });
+        expect(el.scrollToMessage(last, { behavior }), name).to.equal(true);
+        await waitUntil(() => view.scrollHeight - view.scrollTop - view.clientHeight <= 24 && view.scrollTop > 0, name, { timeout: 5000 });
+        await settled(view);
+        expect([el.follow, changes], name).to.deep.equal([false, 0]);
+
+        view.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, bubbles: true, composed: true }));
+        view.scrollTop = 0;
+        await settled(view);
+        expect(el.follow, name).to.equal(false);
+        view.dispatchEvent(new WheelEvent('wheel', { deltaY: 10, bubbles: true, composed: true }));
+        view.scrollTop = view.scrollHeight;
+        await waitUntil(() => el.follow, `${name}: the reader returns`);
+        expect(changes, name).to.equal(1);
+        // The next one has the same ids.
+        el.remove();
+      }
+    }
+  });
+
+  it('jumps at once with "instant" where a style asks for smooth scrolling', async () => {
+    const el = await slotted();
+    const view = scroller(el);
+    view.style.scrollBehavior = 'smooth';
+    el.scrollToTop({ behavior: 'instant' });
+    expect(view.scrollTop).to.equal(0);
+    el.scrollToMessage(5, { behavior: 'instant' });
+    expect(view.scrollTop).to.be.closeTo(210, 1);
+    el.unreadStartIndex = 10;
+    await el.updateComplete;
+    el.scrollToUnread({ behavior: 'instant' });
+    expect(view.scrollTop).to.be.greaterThan(380);
+    el.scrollToBottom({ behavior: 'instant' });
+    await el.updateComplete;
+    expect(view.scrollHeight - view.scrollTop - view.clientHeight).to.be.at.most(1);
+  });
+
   it('finds a message by element, id and index and places it in its own scroll container only', async () => {
     const el = await slotted();
     const pageTop = window.scrollY;
@@ -156,6 +214,7 @@ describe('chat viewport: scrolling to a place', () => {
       ['alone', () => {}, top => near(top, 200)],
       ['then the top', el => el.scrollToTop(auto), top => top === 0],
       ['then the end', el => el.scrollToBottom(auto), top => top > 600],
+      ['then following', el => { el.follow = true; }, top => top > 600],
       ['then another message', el => el.scrollToMessage(8, auto), top => near(top, 320)],
     ];
     for (const [name, then, reached] of after) {
@@ -180,6 +239,75 @@ describe('chat viewport: scrolling to a place', () => {
     late.style.blockSize = '40px';
     await nextFrame();
     expect(scroller(el).scrollTop).to.equal(100);
+  });
+
+  it('does not wait for ever for a message that is removed or stays hidden', async function () {
+    this.timeout(8000);
+    const el = await slotted();
+    const [removed, hidden] = [document.createElement('div'), document.createElement('div')];
+    removed.style.cssText = hidden.style.cssText = 'block-size:40px;flex:none';
+    for (const late of [removed, hidden]) {
+      late.style.display = 'none';
+      el.append(late);
+      expect(el.scrollToMessage(late, auto)).to.equal(true);
+      if (late === removed) late.remove();
+      scroller(el).scrollTop = 100;
+      // wait-reason: the request ends after two seconds.
+      await new Promise(resolve => setTimeout(resolve, 2100));
+      late.style.display = 'block';
+      if (late === removed) el.append(late);
+      await nextFrame();
+      await nextFrame();
+      expect(scroller(el).scrollTop).to.equal(100);
+    }
+
+    // Older messages arriving in the meantime do not move the reader.
+    const pending = document.createElement('div');
+    el.append(pending);
+    el.scrollToMessage(pending, auto);
+    scroller(el).scrollTop = 200;
+    await nextFrame();
+    const read = el.querySelector('#m6')!;
+    const before = read.getBoundingClientRect().top;
+    for (let index = 0; index < 3; index++) {
+      el.insertAdjacentHTML('afterbegin', '<div style="block-size:40px;flex:none"></div>');
+      await nextFrame();
+    }
+    expect(read.getBoundingClientRect().top).to.be.closeTo(before, 1);
+
+    // Dragging the scrollbar and leaving the page end the request.
+    const view = scroller(el);
+    const ends: [string, () => void][] = [
+      ['drag', () => {
+        Object.defineProperty(view, 'offsetWidth', { configurable: true, value: view.clientWidth + 20 });
+        const { right, top } = view.getBoundingClientRect();
+        view.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: right - 1, clientY: top + 5, bubbles: true, composed: true }));
+        Reflect.deleteProperty(view, 'offsetWidth');
+        window.dispatchEvent(new PointerEvent('pointerup'));
+      }],
+      ['disconnect', () => { const parent = el.parentElement!; el.remove(); parent.append(el); }],
+    ];
+    for (const [name, end] of ends) {
+      const late = document.createElement('div');
+      el.append(late);
+      el.scrollToMessage(late, auto);
+      end();
+      view.scrollTop = 100;
+      await nextFrame();
+      late.style.cssText = 'block-size:40px;flex:none';
+      await nextFrame();
+      expect(view.scrollTop, name).to.equal(100);
+    }
+
+    // Following again in the meantime wins, too.
+    const waiting = document.createElement('div');
+    el.append(waiting);
+    el.scrollToMessage(waiting, auto);
+    el.follow = true;
+    await el.updateComplete;
+    waiting.style.cssText = 'block-size:40px;flex:none';
+    await nextFrame();
+    expect(el.follow).to.equal(true);
   });
 
   it('works on the rows of a virtual list, rendered or not', async () => {

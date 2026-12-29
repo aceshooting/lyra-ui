@@ -235,7 +235,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
   private readonly hostDescription = new HostDescriptionController(
     this, () => this.renderRoot.querySelector<HTMLElement>('[part~="select-button"][role="button"]'),
     // Named from its content, the region already includes the status text.
-    () => this.hasAttribute('aria-label') ? [...this.renderRoot.querySelectorAll('[part="status"]')] : [],
+    () => this.hostLabel ? [...this.renderRoot.querySelectorAll('[part="status"]')] : [],
   );
 
   /** Disables row selection and rename controls and discards an open rename draft. */
@@ -279,6 +279,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
 
   /** Milliseconds shown next to the `status` glyph; omit for none. The application updates it: the
    *  row runs no timer. */
+  // numeric-guard-exempt: safeDurationMs() omits a non-finite value and raises a negative one to 0.
   @property({ converter: blankNumberConverter<number | undefined>(undefined) }) elapsed?: number;
 
   /** Whether this is the currently-selected/open session. Drives the
@@ -534,11 +535,16 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     });
   };
 
+  /** The host's `aria-label` when it names the row; a blank one leaves the row named by its content. */
+  private get hostLabel(): string | undefined {
+    return normalizeLabel(this.getAttribute('aria-label'));
+  }
+
   private renderStatus(): TemplateResult | typeof nothing {
     const status = CONVERSATION_ITEM_STATUS.normalize(this.status);
     if (status === 'idle') return nothing;
     const elapsed = safeDurationMs(this.elapsed);
-    return html`<span part="status">
+    return html`<span id="status" part="status">
       ${STATUS_ICON[status]()}
       <span class="sr-only">${normalizeLabel(this.statusLabel) ?? this.localize(STATUS_LABEL_KEY[status])}</span>
       ${elapsed === null
@@ -551,8 +557,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     const ts = this.normalizedTimestamp;
     const displayLabel = normalizeLabel(this.label) ?? this.localize('untitledConversation');
     const showRenameButton = !this.withoutRename && !this.renaming;
-    const hostLabel = this.getAttribute('aria-label');
-    const selectionLabel = hostLabel === '' ? '' : normalizeLabel(hostLabel) ?? nothing;
+    const selectionLabel = this.hostLabel ?? (this.getAttribute('aria-label') === '' ? '' : nothing);
     // Shared between the rename button and the input it opens: the input is
     // where focus actually lands, so it needs the same row-specific
     // accessible name (not a generic one) to disambiguate which row a

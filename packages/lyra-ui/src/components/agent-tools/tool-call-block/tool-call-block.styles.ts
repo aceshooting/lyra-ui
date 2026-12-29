@@ -1,6 +1,7 @@
+import { activityRow } from '../activity-row.styles.js';
 import { toolStatusKeyframes } from '../tool-status.styles.js';
-import { containerHost, disclosureHeader } from '../../../internal/layout-fragments.styles.js';
-import { activeFill, disclosureChevron, focusRingInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { containerHost, disclosureHeader, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
+import { activeFill, disclosureChevron, focusRingInset } from '../../../internal/interactive-control.styles.js';
 import { css, type CSSResultGroup } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
@@ -45,16 +46,13 @@ export const styles: CSSResultGroup = [css`
     background: var(--lr-tool-call-block-bg, var(--lr-color-surface));
     overflow: clip;
   }
+  :host([frame='plain']) [part='base'] {
+    ${plainFrameSurface}
+  }
 
   [part='header'] {
     ${disclosureHeader}
-    flex-wrap: wrap;
-
-    ${iconHitTarget}
-
-    font-size: var(--lr-font-size-md-sm);
-    font-weight: var(--lr-font-weight-semibold);
-
+    ${activityRow}
     transition: var(--lr-transition-interactive);
   }
 
@@ -162,7 +160,8 @@ export const styles: CSSResultGroup = [css`
   }
 
   @container ${compactContainerQuery} {
-    [part='header'],
+    /* A plain header keeps the row box it shares with the entries around it. */
+    :host(:not([frame='plain'])) [part='header'],
     [part='body'] {
       padding: var(--lr-space-xs) var(--lr-space-s);
     }

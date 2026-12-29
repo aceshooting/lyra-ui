@@ -5,7 +5,7 @@
 
 // Agent tools
 export type {
-  ActivityEntry, ActivityFeedMode, ActivityFeedToggleDetail, ActivityFeedFollowChangeDetail,
+  ActivityEntry, ActivityEntryKind, ActivityFeedEntryToggleDetail, ActivityFeedMode, ActivityFeedToggleDetail, ActivityFeedFollowChangeDetail,
   LyraActivityFeedEventMap,
 } from './components/agent-tools/activity-feed/activity-feed.class.js';
 export type {

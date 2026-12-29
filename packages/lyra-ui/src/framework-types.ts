@@ -549,12 +549,14 @@ export interface LyraComponentTypeMap {
       LyraActivityFeed,
       | 'entries'
       | 'expanded'
+      | 'expandedEntryIds'
       | 'follow'
       | 'formatTimestamp'
       | 'frame'
       | 'label'
       | 'locale'
       | 'mode'
+      | 'renderDetail'
       | 'renderText'
       | 'size'
       | 'strings'
@@ -563,7 +565,8 @@ export interface LyraComponentTypeMap {
       {}
     >;
     events: LyraActivityFeedEventMap;
-    eventNames:       | 'lr-follow-change'
+    eventNames:       | 'lr-entry-toggle'
+      | 'lr-follow-change'
       | 'lr-toggle'
       | 'lr-toggle-request';
     cssNames:       | '--lr-activity-feed-bg'
@@ -18145,6 +18148,8 @@ export interface LyraComponentTypeMap {
       | '--lr-table-caption-padding'
       | '--lr-table-caption-text-align'
       | '--lr-table-caption-text-transform'
+      | '--lr-table-cell-actions-confirm-max-inline-size'
+      | '--lr-table-cell-actions-gap'
       | '--lr-table-cell-border-color'
       | '--lr-table-cell-color'
       | '--lr-table-cell-editor-border-color'
@@ -19570,6 +19575,7 @@ export interface LyraComponentTypeMap {
       | 'durationMs'
       | 'errorText'
       | 'expanded'
+      | 'frame'
       | 'label'
       | 'locale'
       | 'name'

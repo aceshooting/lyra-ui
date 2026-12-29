@@ -38,6 +38,28 @@ export const LiveExpanded: Story = {
     html`<lr-activity-feed style="max-width: 32rem;" mode="live" expanded .entries=${entries}></lr-activity-feed>`,
 };
 
+export const DisclosureEntries: Story = {
+  render: () => html`<lr-activity-feed
+    style="max-width: 32rem; --lr-activity-feed-max-height: 24rem"
+    mode="post-hoc"
+    expanded
+    .expandedEntryIds=${['agent']}
+    .entries=${[
+      { id: 'plan', text: 'Planned the change', kind: 'reasoning', durationMs: 4200, detail: 'The parser drops the last row.\nFix the parser before the view.' },
+      { id: 'say', text: 'I will start with the parser.', kind: 'narration' },
+      { id: 'read', text: 'Read parser.ts', kind: 'tool', status: 'success', durationMs: 120, detail: '214 lines' },
+      {
+        id: 'agent', text: 'Reviewed the tests', kind: 'subagent', status: 'running',
+        children: [
+          { id: 'agent-1', text: 'Read parser.test.ts', kind: 'tool', status: 'success', durationMs: 90 },
+          { id: 'agent-2', text: 'Run the suite', kind: 'tool', status: 'error', detail: '1 of 48 failed' },
+          { id: 'agent-3', text: 'Write the summary', kind: 'tool', status: 'incomplete' },
+        ],
+      },
+    ] satisfies ActivityEntry[]}
+  ></lr-activity-feed>`,
+};
+
 export const HeaderMethods: Story = {
   render: () => {
     const feed = createRef<LyraActivityFeed>();

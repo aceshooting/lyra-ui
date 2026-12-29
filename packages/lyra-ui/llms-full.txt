@@ -20845,6 +20845,13 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (non-string results are ignored; no wrapper renders when `cellPart` is omitted, and none inside
   an open inline editor), and a `part` attribute written inside a `cell()` template is equally a
   part of the table. Prefix those names (`cell-…`) so they never collide with the table's own parts.
+  **Row action buttons:** render them as `<div part="cell-actions">…</div>` in `cell()`. The table
+  docks them to the inline end in one row without wrapping; `--lr-table-cell-actions-gap` sets the
+  gap. While the cell shows an inline confirmation, write `part="cell-actions cell-actions-confirm"`:
+  the content wraps within `--lr-table-cell-actions-confirm-max-inline-size` (default 20rem), so a
+  sticky column does not grow. Stacked rows always wrap. When the row of a focused button is removed,
+  also by a reload with `loading`, focus goes to the same button of the next row, else of the row
+  before, else to a row, the empty state or the table. Focus that the reader moves meanwhile stays.
   **Reserved part names:** names under Parts belong to the table. Reusing one still applies
   its `::part()` rules and warns once per colliding name in development. For text wrapping,
   clamping or overflow, use `cellPart` and `::part()` to style only the value. `cellStyle` styles
@@ -67536,10 +67543,11 @@ and releases `follow`. `scrollToMessage(target, options?)` — scrolls a message
 `follow`; returns `false` and does nothing when the transcript does not hold it. `target` is an element of the
 transcript, also deep inside a wrapper around the messages, an index as in `unreadStartIndex`, or a message id: the `id` of a slotted element, the
 row key of a slotted virtual list (`keyFunction` with `items`, `indexOfKey` of an indexed `source`). `options` are
-`block: 'start' | 'end' | 'nearest' = 'start'` (the edge of the scroll area the message is aligned to) and `behavior: 'auto' | 'smooth' = 'smooth'`. Only the
-transcript scrolls, never the page. A message that has no height yet is scrolled to
-as soon as it has one. Neither method emits `lr-follow-change`, but a view that moves down to the end
-follows again, as after any other scroll.
+`block: 'start' | 'end' | 'nearest' = 'start'` (the edge of the scroll area the message is aligned to) and `behavior: ScrollBehavior = 'smooth'`; `'instant'` jumps even where a style sets `scroll-behavior: smooth`, as in all four scroll methods. Only the
+transcript scrolls, never the page. A message that has no height yet is waited for
+only shortly: it is scrolled to when it gets one within two seconds. Neither method emits `lr-follow-change`, and
+`follow` stays off where they end, even at the end of the transcript; it resumes when the view later
+moves down to the end.
 
 **Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
 change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct
@@ -72765,8 +72773,8 @@ against the new tint as well.
 
 An append-only streaming log of granular agent actions ("Searching the web…", "Read the
 application entry point"), collapsing to a localized "Completed N steps" summary once the run is over. Entries
-never change state once added — a step whose status mutates in place belongs to `<lr-task-list>`
-instead. Implements the shared follow (stick-to-bottom) contract. Focus is repaired rather than
+stay in the order they were added; to change one, such as its `status`, assign a new list with a new
+object for it — a list of steps that all change in place belongs to `<lr-task-list>` instead. Implements the shared follow (stick-to-bottom) contract. Focus is repaired rather than
 silently dropped when the control holding it disappears: collapsing (`expanded` becoming `false`)
 moves focus already inside the body to `[part="header"]` before the body is hidden, and removing
 the specific `entries` row that held focus does the same once that render (and, while virtualized,
@@ -72782,7 +72790,7 @@ before the first render waits for the button. Host `click()` activates the rende
 honors cancellation of `lr-toggle-request`.
 
 `--lr-activity-feed-header-hover-bg` and `--lr-activity-feed-header-active-bg`
-set the header's pointer feedback.
+set the header's pointer feedback, and that of the disclosure entries.
 
 `entries` retains the newest 10,000 identities. The visible `limit` part discloses omitted entries
 through `activityFeedInputLimit`, with `count` and `total` placeholders. The existing follow and
@@ -72791,7 +72799,8 @@ tail controls reach the newest retained entry. After changing external state rea
 `formatTimestamp` that throws, or returns `null`/`undefined`, falls back to the default time.
 
 **Properties:** `entries: ActivityEntry[] = []` (attribute: false) — `ActivityEntry { id: string;
-text: string; icon?: string; timestamp?: Date | string; variant?: LyraVariant; data?: unknown }`
+text: string; icon?: string; timestamp?: Date | string; variant?: LyraVariant; kind?: ActivityEntryKind; status?:
+ToolStatus; durationMs?: number; detail?: string; children?: readonly ActivityEntry[]; data?: unknown }`
 (exported here). `icon` is a literal glyph hint (e.g. an emoji), the same convention
 `lr-tool-call-chip.icon` uses; a small variant dot renders in its place when omitted. Empty/blank
 ids and later duplicate ids are omitted before the summary, keyed render, or virtualization path is
@@ -72829,7 +72838,28 @@ border, background, and corner radius so a feed nested inside existing message c
 double it. The header/body divider and entry-row padding are unaffected by `frame` — only the
 outer card goes.
 
-**Events:** cancelable `lr-toggle-request` (`detail: { expanded }`, the requested state), `lr-toggle` (`detail: { expanded }`, the header was activated) and
+**Disclosure entries:** an entry with `detail` (plain text) or `children` (more entries) renders as a
+button with a chevron that opens its body in place.
+
+- `kind?: 'reasoning' | 'narration' | 'tool' | 'subagent'` — each kind
+  brings its own glyph while `icon` is unset. An entry needs no `status` for it.
+- `status?: ToolStatus` (`'pending' | 'running' | 'success' | 'error' | 'denied' | 'incomplete'`) — a
+  glyph with a text equivalent. `incomplete` is a step that was stopped; its text is visible too.
+  `durationMs` adds the formatted duration. Both also work on an entry
+  without a disclosure.
+- `renderDetail?: (entry: ActivityEntry) => TemplateResult` (property only) — rich content in place of
+  the plain `detail` text. An entry still needs a `detail`; an empty string is enough. It is not
+  called before the entry first opens.
+- `children` show one level as a nested list; deeper levels are ignored, with a development warning.
+  A child can have its own `detail`. Ids must be unique across the feed, children included.
+- `expandedEntryIds: readonly string[] = []` (property only) — the open entries. A user toggle assigns
+  a new list, then emits `lr-entry-toggle`; assign your own list to control it. A body is created when
+  its entry first opens and is kept while closed (a virtualized row that scrolls away is recreated).
+- In a disclosure entry the `renderText` content sits inside a button, so keep it non-interactive and
+  put links or controls in `renderDetail`.
+
+**Events:** `lr-entry-toggle` (`detail: ActivityFeedEntryToggleDetail = { id: string; expanded:
+boolean }`, the user opened or closed an entry), cancelable `lr-toggle-request` (`detail: { expanded }`, the requested state), `lr-toggle` (`detail: { expanded }`, the header was activated) and
 `lr-follow-change` (`detail: { following }`, `follow` released or re-engaged).
 
 **Toggle request, follow and threshold:** `lr-toggle-request` (`detail: { expanded }`) is a cancelable proposal dispatched before the header toggles. `follow` reflects like every `true`-defaulting boolean: absent while following, `follow="false"` once released. The body virtualizes when entries exceed (not equal) `virtualize-at`.
@@ -72842,7 +72872,11 @@ and retries on the next update.
 `summary`, `toggle`, `limit` (input-loss notice), `body` (the scrollable region, or the internal virtual-list), `entry` (carries
 `data-variant`), `entry-icon`, `variant-dot` (the dot rendered inside `entry-icon` when the entry
 sets no literal `icon`), `variant-dot-neutral`/`variant-dot-brand`/`variant-dot-success`/
-`variant-dot-warning`/`variant-dot-danger` (each also carries `variant-dot`), `entry-text`, and
+`variant-dot-warning`/`variant-dot-danger` (each also carries `variant-dot`), `entry-text`,
+`entry-status` (also `entry-status-running`/`entry-status-success`/`entry-status-error`/
+`entry-status-denied`), `entry-status-text` (visible only for `incomplete`), `entry-duration`, for a disclosure entry `entry-disclosure` (beside `entry`),
+`entry-header`, `entry-toggle` (also `entry-toggle-expanded` while open), `entry-body`,
+`entry-detail` (also `entry-detail-text` for plain text) and `entry-children`, and
 `entry-timestamp` (only while `with-timestamps` and a valid `timestamp` is set). Every entry-level
 part is reachable in both rendering paths, virtualized or not.
 
@@ -75007,12 +75041,24 @@ These named interfaces and helper signatures are available to typed integrations
     icon?: string;
     timestamp?: Date | string;
     variant?: LyraVariant;
+    kind?: ActivityEntryKind;
+    status?: ToolStatus;
+    durationMs?: number;
+    detail?: string;
+    children?: readonly ActivityEntry[];
     data?: unknown;
   }`
   `data` is an opaque caller payload, never read or rendered by `<lr-activity-feed>` itself. It is
   carried through the owned `entries` snapshot and handed back to `renderText` **by reference,
   never deep-cloned** — the whole point of the field is that a consumer can look up richer
   per-entry context without re-scanning its own source array by id on every render.
+  Import: `@aceshooting/lyra-ui/components/agent-tools/activity-feed/activity-feed.class.js`.
+  `ActivityEntryKind = 'reasoning' | 'narration' | 'tool' | 'subagent'`
+  Import: `@aceshooting/lyra-ui/components/agent-tools/activity-feed/activity-feed.class.js`.
+  `ActivityFeedEntryToggleDetail {
+    id: string;
+    expanded: boolean;
+  }`
   Import: `@aceshooting/lyra-ui/components/agent-tools/activity-feed/activity-feed.class.js`.
   `ActivityFeedFollowChangeDetail {
     following: boolean;
@@ -75642,6 +75688,10 @@ before server rendering.
   cancelled run): it reads `Did not finish using {name}` (`toolCallBlockHeaderIncomplete`), or
   `Incomplete` (`statusIncomplete`) in `status-text` beside a `label`, with a static glyph and the
   neutral accent. Values outside the set normalize and reflect as `pending`
+- `frame: LyraFrame = 'card'` (reflected; `'card' | 'plain'`) — `plain` drops the border, fill and
+  rounded corners. The row then has the same box as `<lr-thinking-panel frame="plain">` and the
+  disclosure entries of `<lr-activity-feed>`, so a mixed stream lines up. The divider above an
+  expanded body stays
 - `expanded: boolean = false` (reflected) — whether the details are shown
 - `label?: string` — header override, used verbatim (including `''`); when set, the localized
   status text renders beside it in `status-text`. Unset renders the localized status verb

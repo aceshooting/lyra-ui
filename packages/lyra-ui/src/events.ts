@@ -1547,6 +1547,12 @@ export type LyraEntryAddEvent = LyraKeyValueInputEventMap['lr-entry-add'];
 export type LyraEntryRemoveEvent = LyraKeyValueInputEventMap['lr-entry-remove'];
 
 /**
+ * `lr-entry-toggle` — dispatched by `<lr-activity-feed>`; detail
+ * `LyraActivityFeedEventMap['lr-entry-toggle']`.
+ */
+export type LyraEntryToggleEvent = LyraActivityFeedEventMap['lr-entry-toggle'];
+
+/**
  * `lr-error` — dispatched by 11 components: `<lr-animated-image>`, `<lr-avatar>`,
  * `<lr-barcode-scanner>`, `<lr-barcode>`, `<lr-code-block-core>`, `<lr-code-block>`,
  * `<lr-copy-button>`, `<lr-icon>`, `<lr-image-editor>`, `<lr-include>`, `<lr-openapi-viewer>`;
@@ -4899,6 +4905,7 @@ export interface LyraGlobalEventMap {
   'lr-entity-select': LyraEntitySelectEvent;
   'lr-entry-add': LyraEntryAddEvent;
   'lr-entry-remove': LyraEntryRemoveEvent;
+  'lr-entry-toggle': LyraEntryToggleEvent;
   'lr-error': LyraErrorEvent;
   'lr-event-create-request': LyraEventCreateRequestEvent;
   'lr-event-move-request': LyraEventMoveRequestEvent;

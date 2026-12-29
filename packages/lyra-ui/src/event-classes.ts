@@ -1546,6 +1546,17 @@ export class LyraEntryRemoveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobal
 }
 
 /**
+ * Class of every `lr-entry-toggle` event; `event instanceof LyraEntryToggleEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraEntryToggleEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-entry-toggle']>> {
+  static override get eventName(): 'lr-entry-toggle' { return 'lr-entry-toggle'; }
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-entry-toggle']>, options?: LyraEventOptions) {
+    super('lr-entry-toggle', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-error` event; `event instanceof LyraErrorEvent` is true for the events
  * components dispatch and narrows `detail`.
  */

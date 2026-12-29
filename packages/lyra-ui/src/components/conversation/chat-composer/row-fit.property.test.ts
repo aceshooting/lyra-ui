@@ -17,8 +17,8 @@ describe('composer row fit', () => {
     expect(rowWidth([10, 0, 20], 8)).to.equal(38);
   });
 
-  it('shows what has room, folds from the end and never folds a pinned control', () => {
-    fc.assert(fc.property(controls, row, (items, size) => {
+  it('shows what has room, folds from the end and never folds a pinned control', async () => {
+    await fc.assert(fc.property(controls, row, (items, size) => {
       const fit = fitToolbar(items, size, START);
       const shown = shownControls(items, fit.folded);
       const free = items.filter(item => !item.pinned);
@@ -31,8 +31,8 @@ describe('composer row fit', () => {
     }), propertyRuns());
   });
 
-  it('keeps its answer while the row changes by less than the slack', () => {
-    fc.assert(fc.property(controls, row, fc.integer({ min: 0, max: GROW_SLACK - 1 }), (items, size, more) => {
+  it('keeps its answer while the row changes by less than the slack', async () => {
+    await fc.assert(fc.property(controls, row, fc.integer({ min: 0, max: GROW_SLACK - 1 }), (items, size, more) => {
       const narrow = fitToolbar(items, size, START);
       const wider = fitToolbar(items, { ...size, available: size.available + more }, narrow);
       expect(wider).to.deep.equal(narrow);

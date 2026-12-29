@@ -9,6 +9,7 @@ import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { literalSetConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { nextId } from '../../../internal/a11y.js';
+import { frameConverter, type LyraFrame } from '../../../internal/variants.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
@@ -128,7 +129,7 @@ function argsPresent(args: unknown): boolean {
  * @event lr-copy - Passthrough from the composed arguments JSON viewer.
  * @event lr-copy-error - Passthrough from the composed arguments JSON viewer.
  * @event lr-search-change - Passthrough from the composed arguments JSON viewer.
- * @csspart base - The card.
+ * @csspart base - The card, or the bare row while `frame` is `plain`.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
  * @csspart header - The disclosure button.
  * @csspart toggle - The chevron, first in the header.
@@ -202,6 +203,12 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
    *  normalize and reflect as `pending`. */
   @property({ reflect: true, converter: TOOL_CALL_BLOCK_STATUS })
   status: ToolStatus = 'pending';
+
+  /** Visual chrome. `card` (the default) draws a border, a fill and rounded corners; `plain` leaves
+   *  one row whose box matches `<lr-thinking-panel frame="plain">` and the disclosure entries of
+   *  `<lr-activity-feed>`. The divider above an expanded body stays.
+   *  @default 'card' */
+  @property({ reflect: true, useDefault: true, converter: frameConverter }) frame: LyraFrame = 'card';
 
   /** Whether the details are shown. Starts collapsed. */
   @property({ type: Boolean, reflect: true })

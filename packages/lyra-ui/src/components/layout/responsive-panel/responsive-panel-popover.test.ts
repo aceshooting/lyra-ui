@@ -3,6 +3,7 @@ import { sendKeys, setViewport } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { pageOverflow } from '../../../../test/scroll-lock-state.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-responsive-panel.js';
 import type { LyraResponsivePanel } from '../../lr-responsive-panel.js';
 
@@ -160,6 +161,7 @@ describe('<lr-responsive-panel shape="popover">', () => {
   });
 
   it('is modal without an anchor and follows one that appears or is assigned', async () => {
+    expectDevWarning('lr-responsive-panel:popover-anchor');
     const { box, panel, other } = await setup('for="later" open');
     const shape = (): string => part(panel, 'base')!.className;
     expect([shape(), part(panel, 'panel')!.getAttribute('aria-modal')]).to.deep.equal(['overlay fullscreen', 'true']);

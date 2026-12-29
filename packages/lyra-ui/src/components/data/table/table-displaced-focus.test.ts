@@ -1,7 +1,9 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
 import '../../lr-table.js';
+import '../../lr-confirm-bar.js';
 
 interface Row { id: string; name: string }
 const columns: TableColumn<Row>[] = [{ key: 'name', label: 'Name', cell: (row) => row.name }];
@@ -42,6 +44,178 @@ describe('lr-table focus when the focused row leaves', () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('tbody tr[data-row-key][tabindex="0"]').length).to.equal(1);
   });
+});
+
+describe('lr-table focus when a control in a row goes', () => {
+  interface Item { id: string; locked?: boolean }
+  const items: Item[] = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const buttons = (row: Item) => html`<div part="cell-actions">
+    <button class="edit">Edit ${row.id}</button><button class="delete" ?disabled=${row.locked ?? false}>Delete ${row.id}</button></div>`;
+  const actions: TableColumn<Item>[] = [
+    { key: 'id', label: 'Id', cell: (row) => row.id },
+    { key: 'actions', label: 'Actions', cell: (row) => buttons(row) },
+  ];
+  const table = async (from: string): Promise<LyraTable<Item>> => {
+    const el = await fixture<LyraTable<Item>>(html`<lr-table aria-label="Items" expansion-mode="multiple"
+      .columns=${actions} .rows=${items} .rowKey=${(row: Item) => row.id}
+      .expandedContent=${(row: Item) => html`<a href="#x">More ${row.id}</a>`} .expandedRowKeys=${['b']}></lr-table>`);
+    await el.updateComplete;
+    await focusByKeyboard([...el.shadowRoot!.querySelectorAll<HTMLElement>('tbody button, tbody a')].find((control) => control.textContent === from)!);
+    return el;
+  };
+  const focused = (el: LyraTable<Item>): string | undefined => el.shadowRoot!.activeElement?.textContent?.trim();
+  const only = (...ids: string[]): Item[] => items.filter((row) => ids.includes(row.id));
+
+  for (const [name, from, rows, to] of [
+    ['to the same control of the next row', 'Delete b', only('a', 'c', 'd'), 'Delete c'],
+    ['to the same control of the row before when the last one goes', 'Edit d', only('a', 'b', 'c'), 'Edit c'],
+    ['past a disabled control', 'Delete b', only('a', 'd').concat({ id: 'c', locked: true }).sort((x, y) => x.id.localeCompare(y.id)), 'Delete d'],
+    ['back to the control that a new order moved', 'Delete a', [...items].reverse(), 'Delete a'],
+  ] as const) {
+    it(`goes ${name}`, async () => {
+      const el = await table(from);
+      el.rows = rows;
+      await el.updateComplete;
+      expect(focused(el)).to.equal(to);
+      await expect(el).to.be.accessible();
+    });
+  }
+
+  it('goes to the nearest row when no row has such a control', async () => {
+    const el = await table('More b');
+    el.rows = only('a', 'c', 'd');
+    await el.updateComplete;
+    expect((el.shadowRoot!.activeElement as HTMLElement).dataset['rowKey']).to.equal('string:c');
+  });
+
+  it('goes to the empty state with the last row', async () => {
+    const el = await table('Delete a');
+    el.rows = [];
+    await el.updateComplete;
+    await waitUntil(() => active(el as unknown as LyraTable<Row>)?.getAttribute('part') === 'empty');
+  });
+
+  it('stays where the reader or a listener put it', async () => {
+    const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`);
+    const el = await table('Delete b');
+    outside.focus();
+    el.rows = only('a', 'c');
+    await el.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
+  describe('across a reload', () => {
+    const reload = async (el: LyraTable<Item>, rows: Item[], meanwhile?: () => unknown): Promise<void> => {
+      el.loading = true;
+      await el.updateComplete;
+      expect(el.shadowRoot!.activeElement !== null, 'focus stays in the table while it loads').to.equal(true);
+      await meanwhile?.();
+      el.rows = rows;
+      await el.updateComplete;
+      el.loading = false;
+      await el.updateComplete;
+      await nextFrame();
+    };
+    for (const appearance of ['refresh', 'spinner', 'skeleton'] as const) {
+      for (const filterable of [false, true]) {
+        const start = async (from: string): Promise<LyraTable<Item>> => {
+          const el = await table(from);
+          el.loadingAppearance = appearance;
+          el.filterable = filterable;
+          await el.updateComplete;
+          return el;
+        };
+        it(`goes to the same button of the next row, then of the row before: ${appearance}, filter ${filterable}`, async () => {
+          const el = await start('Delete c');
+          await reload(el, only('a', 'b', 'd'));
+          expect(focused(el)).to.equal('Delete d');
+          await reload(el, only('a', 'b'));
+          expect(focused(el)).to.equal('Delete b');
+          await reload(el, only('a', 'b'));
+          expect(focused(el), 'the same row after a reload that keeps it').to.equal('Delete b');
+        });
+
+        it(`never leaves focus on the page when the last row goes: ${appearance}, filter ${filterable}`, async () => {
+          const el = await start('Delete a');
+          await reload(el, []);
+          await waitUntil(() => active(el as unknown as LyraTable<Row>)?.getAttribute('part') === 'empty');
+          expect(el.shadowRoot!.querySelector('lr-empty')!.shadowRoot!.activeElement?.getAttribute('part')).to.equal('heading');
+        });
+      }
+    }
+
+    it('follows a confirmation in the action cell and the reload after it', async () => {
+      const el = await table('Delete b');
+      const button = (name: string) => [...el.shadowRoot!.querySelectorAll('button')].find((candidate) => candidate.textContent === name);
+      const confirming = { ...actions[1]!, cell: (row: Item) => row.id === 'b'
+        ? html`<div part="cell-actions cell-actions-confirm"><lr-confirm-bar autofocus heading="Delete b?"
+            .returnFocusTo=${() => button('Delete b') ?? null}></lr-confirm-bar></div>`
+        : buttons(row) };
+      el.loadingAppearance = 'refresh';
+      el.columns = [actions[0]!, confirming];
+      await el.updateComplete;
+      const bar = el.shadowRoot!.querySelector('lr-confirm-bar')!;
+      await waitUntil(() => bar.shadowRoot?.activeElement);
+      bar.addEventListener('lr-approve-request', () => { el.columns = actions; });
+      bar.shadowRoot!.querySelector<HTMLElement>('[part~="approve-button"]')!.click();
+      await waitUntil(() => focused(el) === 'Delete b');
+      await reload(el, only('a', 'c', 'd'));
+      expect(focused(el)).to.equal('Delete c');
+    });
+
+    it('goes to the row when a reload removes only the control', async () => {
+      const el = await table('Delete b');
+      el.loadingAppearance = 'refresh';
+      await reload(el, items.map((row) => ({ ...row, locked: true })));
+      expect((el.shadowRoot!.activeElement as HTMLElement).dataset['rowKey']).to.equal('string:b');
+    });
+
+    it('goes to a slotted empty state', async () => {
+      const el = await table('Delete a');
+      el.insertAdjacentHTML('beforeend', '<p slot="empty">Nothing here</p>');
+      el.loadingAppearance = 'refresh';
+      await reload(el, []);
+      await waitUntil(() => document.activeElement === el.querySelector('p'));
+    });
+
+    it('leaves focus that the reader moved or used meanwhile', async () => {
+      const el = await table('Delete b');
+      const outside = document.createElement('button');
+      el.after(outside);
+      el.loadingAppearance = 'refresh';
+      await reload(el, only('a', 'c'), () => outside.focus());
+      expect(document.activeElement === outside).to.equal(true);
+      outside.remove();
+
+      el.filterable = true;
+      await el.updateComplete;
+      await focusByKeyboard([...el.shadowRoot!.querySelectorAll('button')].find((button) => button.textContent === 'Delete a')!);
+      await reload(el, only('c'), () => sendKeys({ press: 'End' }));
+      expect(active(el as unknown as LyraTable<Row>)?.getAttribute('part')).to.equal('filter');
+    });
+  });
+
+  for (const direction of ['ltr', 'rtl']) {
+    it(`docks action buttons in one row and bounds a confirmation, ${direction}`, async () => {
+      const el = await table('Edit a');
+      el.setAttribute('dir', direction);
+      el.style.inlineSize = '320px';
+      const box = (selector: string): DOMRect => el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+      const [edit, remove] = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="cell-actions"] button')].map((button) => button.getBoundingClientRect());
+      expect(edit!.top).to.equal(remove!.top);
+      expect(direction === 'ltr' ? remove!.left - edit!.right : edit!.left - remove!.right).to.be.closeTo(8, 0.5);
+      const cell = box('td[data-col-key="actions"]');
+      const padding = parseFloat(getComputedStyle(el.shadowRoot!.querySelector('td[data-col-key="actions"]')!).paddingInlineEnd);
+      expect(direction === 'ltr' ? cell.right - remove!.right : remove!.left - cell.left).to.be.closeTo(padding, 1);
+
+      el.style.inlineSize = '900px';
+      el.columns = [actions[0]!, { ...actions[1]!, sticky: 'end', cell: (row) => html`<div part="cell-actions cell-actions-confirm">
+        <span>Delete ${row.id} and everything that belongs to it? This cannot be undone and removes all of its history.</span><button>Yes</button></div>` }];
+      await el.updateComplete;
+      expect(box('[part~="cell-actions-confirm"]').width).to.be.at.most(320);
+      expect(box('td[data-col-key="actions"]').width).to.be.lessThan(900);
+    });
+  }
 });
 
 describe('lr-table resize while the columns change', () => {

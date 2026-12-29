@@ -887,7 +887,10 @@ const actionColumns: TableColumn<DemoRow>[] = [
   {
     key: 'actions',
     label: 'Actions',
-    cell: (r) => html`<button type="button" @click=${() => alert(`Editing ${r.name}`)}>Edit</button>`,
+    cell: (r) => html`<div part="cell-actions">
+      <button type="button" @click=${() => alert(`Editing ${r.name}`)}>Edit</button>
+      <button type="button" @click=${() => alert(`Deleting ${r.name}`)}>Delete</button>
+    </div>`,
   },
 ];
 

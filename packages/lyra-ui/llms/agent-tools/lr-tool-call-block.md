@@ -35,6 +35,10 @@ before server rendering.
   cancelled run): it reads `Did not finish using {name}` (`toolCallBlockHeaderIncomplete`), or
   `Incomplete` (`statusIncomplete`) in `status-text` beside a `label`, with a static glyph and the
   neutral accent. Values outside the set normalize and reflect as `pending`
+- `frame: LyraFrame = 'card'` (reflected; `'card' | 'plain'`) — `plain` drops the border, fill and
+  rounded corners. The row then has the same box as `<lr-thinking-panel frame="plain">` and the
+  disclosure entries of `<lr-activity-feed>`, so a mixed stream lines up. The divider above an
+  expanded body stays
 - `expanded: boolean = false` (reflected) — whether the details are shown
 - `label?: string` — header override, used verbatim (including `''`); when set, the localized
   status text renders beside it in `status-text`. Unset renders the localized status verb

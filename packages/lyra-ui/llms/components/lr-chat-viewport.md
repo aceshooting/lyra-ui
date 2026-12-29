@@ -102,10 +102,11 @@ and releases `follow`. `scrollToMessage(target, options?)` — scrolls a message
 `follow`; returns `false` and does nothing when the transcript does not hold it. `target` is an element of the
 transcript, also deep inside a wrapper around the messages, an index as in `unreadStartIndex`, or a message id: the `id` of a slotted element, the
 row key of a slotted virtual list (`keyFunction` with `items`, `indexOfKey` of an indexed `source`). `options` are
-`block: 'start' | 'end' | 'nearest' = 'start'` (the edge of the scroll area the message is aligned to) and `behavior: 'auto' | 'smooth' = 'smooth'`. Only the
-transcript scrolls, never the page. A message that has no height yet is scrolled to
-as soon as it has one. Neither method emits `lr-follow-change`, but a view that moves down to the end
-follows again, as after any other scroll.
+`block: 'start' | 'end' | 'nearest' = 'start'` (the edge of the scroll area the message is aligned to) and `behavior: ScrollBehavior = 'smooth'`; `'instant'` jumps even where a style sets `scroll-behavior: smooth`, as in all four scroll methods. Only the
+transcript scrolls, never the page. A message that has no height yet is waited for
+only shortly: it is scrolled to when it gets one within two seconds. Neither method emits `lr-follow-change`, and
+`follow` stays off where they end, even at the end of the transcript; it resumes when the view later
+moves down to the end.
 
 **Events:** `lr-follow-change` (`detail: { following: boolean }`) reports a reader's follow-state
 change after mount: scrolling releases or resumes it, or the user activates the jump button. Direct

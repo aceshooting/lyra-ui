@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
+import '../../lr-thinking-panel.js';
 import '../../lr-tool-call-block.js';
 import type { LyraToolCallBlock } from '../../lr-tool-call-block.js';
 
@@ -57,6 +58,16 @@ export const Statuses: Story = {
       <lr-tool-call-block name="run_python" status="error" duration-ms="300" error-text="Request timed out"></lr-tool-call-block>
       <lr-tool-call-block name="delete_file" status="denied"></lr-tool-call-block>
       <lr-tool-call-block name="read_file" status="incomplete" .args=${{ path: 'notes.md' }}></lr-tool-call-block>
+    </div>
+  `,
+};
+
+export const PlainFrameInMixedStream: Story = {
+  render: () => html`
+    <div style="max-inline-size: 36rem;">
+      <lr-thinking-panel frame="plain" mode="post-hoc" duration-ms="4200">Check the lockfile first.</lr-thinking-panel>
+      <lr-tool-call-block frame="plain" name="read_file" status="success" duration-ms="120" .args=${{ path: 'notes.md' }}></lr-tool-call-block>
+      <lr-tool-call-block frame="plain" name="run_tests" status="running"></lr-tool-call-block>
     </div>
   `,
 };

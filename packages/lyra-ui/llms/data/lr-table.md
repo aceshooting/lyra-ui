@@ -47,6 +47,13 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (non-string results are ignored; no wrapper renders when `cellPart` is omitted, and none inside
   an open inline editor), and a `part` attribute written inside a `cell()` template is equally a
   part of the table. Prefix those names (`cell-…`) so they never collide with the table's own parts.
+  **Row action buttons:** render them as `<div part="cell-actions">…</div>` in `cell()`. The table
+  docks them to the inline end in one row without wrapping; `--lr-table-cell-actions-gap` sets the
+  gap. While the cell shows an inline confirmation, write `part="cell-actions cell-actions-confirm"`:
+  the content wraps within `--lr-table-cell-actions-confirm-max-inline-size` (default 20rem), so a
+  sticky column does not grow. Stacked rows always wrap. When the row of a focused button is removed,
+  also by a reload with `loading`, focus goes to the same button of the next row, else of the row
+  before, else to a row, the empty state or the table. Focus that the reader moves meanwhile stays.
   **Reserved part names:** names under Parts belong to the table. Reusing one still applies
   its `::part()` rules and warns once per colliding name in development. For text wrapping,
   clamping or overflow, use `cellPart` and `::part()` to style only the value. `cellStyle` styles

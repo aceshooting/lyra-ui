@@ -305,6 +305,8 @@ export class LiveHistoryController implements ReactiveController {
       filter: this.filter,
       formatDate: iso => this.formatDate(iso),
       onClose: () => {
+        // The dialog reports its own close too, also the one the host's render asked for.
+        if (!this.open) return;
         this.reads += 1;
         this.set({ open: false });
       },

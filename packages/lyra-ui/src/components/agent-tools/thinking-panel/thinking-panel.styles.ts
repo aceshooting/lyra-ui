@@ -3,8 +3,8 @@ import { disclosurePanelChromeStyles } from '../../../internal/disclosure-panel.
 import {
   disclosureChevron,
   focusRingOffsetFrom,
-  iconHitTarget,
 } from '../../../internal/interactive-control.styles.js';
+import { activityRow } from '../activity-row.styles.js';
 import { composeStyleGroup } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = composeStyleGroup(
@@ -41,10 +41,7 @@ export const styles = composeStyleGroup(
       font-size: var(--lr-thinking-panel-compact-body-font-size, var(--lr-font-size-sm));
     }
     [part='header'] {
-      flex-wrap: wrap;
-      ${iconHitTarget}
-      font-weight: var(--lr-font-weight-semibold);
-      font-size: var(--lr-font-size-md-sm);
+      ${activityRow}
     }
     [part='label'] {
       flex: 1 1 auto;

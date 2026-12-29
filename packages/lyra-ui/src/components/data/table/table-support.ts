@@ -271,14 +271,19 @@ export interface TableResizeState {
 }
 
 export interface TableRovingFocusSnapshot {
-  /** `cell` is a row's own editable cell focus stop; `key` is then its row token. */
-  kind: 'header' | 'row' | 'cell';
+  /** `cell` is a row's own editable cell focus stop, `control` anything focused inside a row or its
+   *  expanded content; `key` is then its row token. */
+  kind: 'header' | 'row' | 'cell' | 'control';
   key: string;
   index: number;
   targetKey: string | null;
   element: HTMLElement;
   /** The focused editable cell's column, for `kind: 'cell'`. */
   columnKey?: string;
+  /** The same control in another row, for `kind: 'control'`. */
+  counterpart?: (row: HTMLElement) => HTMLElement | undefined;
+  /** Focus had waited elsewhere for a load to end. */
+  loaded?: boolean;
 }
 
 export interface TableRowEntry<T> {

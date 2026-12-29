@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 12 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 34 parts, 12 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-activity-feed-bg`; `entry`: `--lr-activity-feed-compact-entry-padding`; `header`: `--lr-activity-feed-compact-header-padding`; `status-dot`: `--lr-activity-feed-live-status-color`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -19,8 +19,8 @@
 
 An append-only streaming log of granular agent actions ("Searching the web…", "Read the
 application entry point"), collapsing to a localized "Completed N steps" summary once the run is over. Entries
-never change state once added — a step whose status mutates in place belongs to `<lr-task-list>`
-instead. Implements the shared follow (stick-to-bottom) contract. Focus is repaired rather than
+stay in the order they were added; to change one, such as its `status`, assign a new list with a new
+object for it — a list of steps that all change in place belongs to `<lr-task-list>` instead. Implements the shared follow (stick-to-bottom) contract. Focus is repaired rather than
 silently dropped when the control holding it disappears: collapsing (`expanded` becoming `false`)
 moves focus already inside the body to `[part="header"]` before the body is hidden, and removing
 the specific `entries` row that held focus does the same once that render (and, while virtualized,
@@ -36,7 +36,7 @@ before the first render waits for the button. Host `click()` activates the rende
 honors cancellation of `lr-toggle-request`.
 
 `--lr-activity-feed-header-hover-bg` and `--lr-activity-feed-header-active-bg`
-set the header's pointer feedback.
+set the header's pointer feedback, and that of the disclosure entries.
 
 `entries` retains the newest 10,000 identities. The visible `limit` part discloses omitted entries
 through `activityFeedInputLimit`, with `count` and `total` placeholders. The existing follow and
@@ -45,7 +45,8 @@ tail controls reach the newest retained entry. After changing external state rea
 `formatTimestamp` that throws, or returns `null`/`undefined`, falls back to the default time.
 
 **Properties:** `entries: ActivityEntry[] = []` (attribute: false) — `ActivityEntry { id: string;
-text: string; icon?: string; timestamp?: Date | string; variant?: LyraVariant; data?: unknown }`
+text: string; icon?: string; timestamp?: Date | string; variant?: LyraVariant; kind?: ActivityEntryKind; status?:
+ToolStatus; durationMs?: number; detail?: string; children?: readonly ActivityEntry[]; data?: unknown }`
 (exported here). `icon` is a literal glyph hint (e.g. an emoji), the same convention
 `lr-tool-call-chip.icon` uses; a small variant dot renders in its place when omitted. Empty/blank
 ids and later duplicate ids are omitted before the summary, keyed render, or virtualization path is
@@ -83,7 +84,28 @@ border, background, and corner radius so a feed nested inside existing message c
 double it. The header/body divider and entry-row padding are unaffected by `frame` — only the
 outer card goes.
 
-**Events:** cancelable `lr-toggle-request` (`detail: { expanded }`, the requested state), `lr-toggle` (`detail: { expanded }`, the header was activated) and
+**Disclosure entries:** an entry with `detail` (plain text) or `children` (more entries) renders as a
+button with a chevron that opens its body in place.
+
+- `kind?: 'reasoning' | 'narration' | 'tool' | 'subagent'` — each kind
+  brings its own glyph while `icon` is unset. An entry needs no `status` for it.
+- `status?: ToolStatus` (`'pending' | 'running' | 'success' | 'error' | 'denied' | 'incomplete'`) — a
+  glyph with a text equivalent. `incomplete` is a step that was stopped; its text is visible too.
+  `durationMs` adds the formatted duration. Both also work on an entry
+  without a disclosure.
+- `renderDetail?: (entry: ActivityEntry) => TemplateResult` (property only) — rich content in place of
+  the plain `detail` text. An entry still needs a `detail`; an empty string is enough. It is not
+  called before the entry first opens.
+- `children` show one level as a nested list; deeper levels are ignored, with a development warning.
+  A child can have its own `detail`. Ids must be unique across the feed, children included.
+- `expandedEntryIds: readonly string[] = []` (property only) — the open entries. A user toggle assigns
+  a new list, then emits `lr-entry-toggle`; assign your own list to control it. A body is created when
+  its entry first opens and is kept while closed (a virtualized row that scrolls away is recreated).
+- In a disclosure entry the `renderText` content sits inside a button, so keep it non-interactive and
+  put links or controls in `renderDetail`.
+
+**Events:** `lr-entry-toggle` (`detail: ActivityFeedEntryToggleDetail = { id: string; expanded:
+boolean }`, the user opened or closed an entry), cancelable `lr-toggle-request` (`detail: { expanded }`, the requested state), `lr-toggle` (`detail: { expanded }`, the header was activated) and
 `lr-follow-change` (`detail: { following }`, `follow` released or re-engaged).
 
 **Toggle request, follow and threshold:** `lr-toggle-request` (`detail: { expanded }`) is a cancelable proposal dispatched before the header toggles. `follow` reflects like every `true`-defaulting boolean: absent while following, `follow="false"` once released. The body virtualizes when entries exceed (not equal) `virtualize-at`.
@@ -96,7 +118,11 @@ and retries on the next update.
 `summary`, `toggle`, `limit` (input-loss notice), `body` (the scrollable region, or the internal virtual-list), `entry` (carries
 `data-variant`), `entry-icon`, `variant-dot` (the dot rendered inside `entry-icon` when the entry
 sets no literal `icon`), `variant-dot-neutral`/`variant-dot-brand`/`variant-dot-success`/
-`variant-dot-warning`/`variant-dot-danger` (each also carries `variant-dot`), `entry-text`, and
+`variant-dot-warning`/`variant-dot-danger` (each also carries `variant-dot`), `entry-text`,
+`entry-status` (also `entry-status-running`/`entry-status-success`/`entry-status-error`/
+`entry-status-denied`), `entry-status-text` (visible only for `incomplete`), `entry-duration`, for a disclosure entry `entry-disclosure` (beside `entry`),
+`entry-header`, `entry-toggle` (also `entry-toggle-expanded` while open), `entry-body`,
+`entry-detail` (also `entry-detail-text` for plain text) and `entry-children`, and
 `entry-timestamp` (only while `with-timestamps` and a valid `timestamp` is set). Every entry-level
 part is reachable in both rendering paths, virtualized or not.
 

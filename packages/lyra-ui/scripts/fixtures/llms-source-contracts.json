@@ -1139,10 +1139,10 @@
       }
     },
     {
-      "module": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
+      "module": "src/components/agent-tools/activity-feed/activity-entry.ts",
       "exportName": "ActivityEntry",
       "kind": "interface",
-      "fingerprint": "b9941de4e400004906c5",
+      "fingerprint": "5f5996eba2bf544dfdcc",
       "routes": [
         "src/all.ts",
         "src/components/agent-tools/activity-feed/activity-feed.class.ts",
@@ -5524,7 +5524,7 @@
       "module": "src/components/conversation/thread-list/thread-list-model.ts",
       "exportName": "ThreadGroupContext",
       "kind": "interface",
-      "fingerprint": "2b1e3ca825169d5817f3",
+      "fingerprint": "bfa574365c66605c1e1a",
       "routes": [
         "src/all.ts",
         "src/components/conversation/index.ts",
@@ -5547,7 +5547,7 @@
       "module": "src/components/conversation/thread-list/thread-list-types.ts",
       "exportName": "LyraChatThread",
       "kind": "interface",
-      "fingerprint": "3649f6fedd489a14c1a2",
+      "fingerprint": "c2378d2d6465e36c92ee",
       "routes": [
         "src/all.ts",
         "src/components/conversation/index.ts",
@@ -20591,7 +20591,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "8345aec719dc5d065579",
+      "fingerprint": "45d9a7d29d50a6fdc457",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -21346,7 +21346,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "43ee040feee979c1752e",
+      "fingerprint": "b46ff477edfdd75df818",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -26558,7 +26558,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "aa1ce3dd19b4b0a0e0dc",
+      "fingerprint": "fc961d9984189d5f618c",
       "routes": [
         "src/svelte.ts"
       ],
@@ -26575,7 +26575,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "d342a1317ec25a9ff520",
+      "fingerprint": "fca9c094cb09ad01762a",
       "routes": [
         "src/svelte.ts"
       ],
@@ -26592,7 +26592,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "b54304fdfc5d65577450",
+      "fingerprint": "cf38e71aafd45f9a56fc",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -29524,7 +29524,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "47b245dc480b2c5e64e3",
+      "fingerprint": "6f64b4561f83abbe4e37",
       "routes": [
         "src/vue.ts"
       ],
@@ -30414,6 +30414,29 @@
         "kind": "component",
         "tag": "lr-openapi-viewer",
         "declaration": "OpenapiOperationRequest"
+      }
+    },
+    {
+      "module": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
+      "exportName": "ActivityFeedEntryToggleDetail",
+      "kind": "interface",
+      "fingerprint": "7e21c90e63f3ef717d1c",
+      "routes": [
+        "src/all.ts",
+        "src/components/agent-tools/activity-feed/activity-feed.class.ts",
+        "src/components/agent-tools/index.ts",
+        "src/components/lr-activity-feed.ts",
+        "src/lyra.ts",
+        "src/ssr/activity-feed.ts",
+        "src/ssr/all.ts",
+        "src/ssr/family-agent-tools.ts"
+      ],
+      "document": "llms/agent-tools.md",
+      "family": "agent-tools",
+      "locator": {
+        "kind": "utility",
+        "name": "components-agent-tools-activity-feed-activity-feed-contracts",
+        "declaration": "ActivityFeedEntryToggleDetail"
       }
     }
   ],

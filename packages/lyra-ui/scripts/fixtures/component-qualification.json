@@ -723,6 +723,18 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/agent-tools/activity-feed/activity-feed-disclosure.test.ts",
+              "test": "gives every kind its glyph without a status and shows the word of a stopped step",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/agent-tools/activity-feed/activity-feed-disclosure.test.ts",
+              "test": "shows children as a nested list whose entries open too (${path})",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/agent-tools/activity-feed/activity-feed-external-list-relationships.test.ts",
               "test": "is accessible while populated with external relationships in the ${path} path",
               "target": "el",
@@ -772,8 +784,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/activity-feed/activity-feed-follow.test.ts",
-              "test": "mirrors the collapsed-state toggle chevron under dir=\"rtl\"",
+              "file": "src/components/agent-tools/activity-feed/activity-feed-disclosure.test.ts",
+              "test": "mirrors the closed chevron and the nested indent in a right-to-left page",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -794,8 +806,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/activity-feed/activity-feed.test.ts",
-              "test": "keeps a long public label contained without collapsing the live summary at 320px",
+              "file": "src/components/agent-tools/activity-feed/activity-feed-disclosure.test.ts",
+              "test": "mirrors the closed chevron and the nested indent in a right-to-left page",
               "kind": "320px allocation test signal"
             }
           ]
@@ -869,7 +881,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 649,
+              "line": 665,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -907,6 +919,7 @@
         "tests": [
           "src/components/agent-tools/activity-feed/activity-feed-contracts.test.ts",
           "src/components/agent-tools/activity-feed/activity-feed-coverage.test.ts",
+          "src/components/agent-tools/activity-feed/activity-feed-disclosure.test.ts",
           "src/components/agent-tools/activity-feed/activity-feed-edge-cases.test.ts",
           "src/components/agent-tools/activity-feed/activity-feed-external-list-relationships.test.ts",
           "src/components/agent-tools/activity-feed/activity-feed-follow.test.ts",
@@ -12233,7 +12246,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1319,
+              "line": 1384,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18305,7 +18318,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 525,
+              "line": 526,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68945,6 +68958,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/table/table-displaced-focus.test.ts",
+              "test": "goes ${name}",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/table/table-editing.test.ts",
               "test": "is accessible with a column of persistent editors rendered",
               "target": "el",
@@ -73822,6 +73841,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/agent-tools/tool-call-block/tool-call-block-frame.test.ts",
+              "test": "keeps the card by default and drops only its chrome with frame=\"plain\"",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/agent-tools/tool-call-block/tool-call-block.test.ts",
               "test": "is accessible collapsed, expanded with every section, and with a label override",
               "target": "el",
@@ -73987,6 +74012,7 @@
         "tests": [
           "src/components/agent-tools/tool-call-block/tool-call-block-coverage-opaque-args.test.ts",
           "src/components/agent-tools/tool-call-block/tool-call-block-coverage.test.ts",
+          "src/components/agent-tools/tool-call-block/tool-call-block-frame.test.ts",
           "src/components/agent-tools/tool-call-block/tool-call-block-loading.test.ts",
           "src/components/agent-tools/tool-call-block/tool-call-block-scale.test.ts",
           "src/components/agent-tools/tool-call-block/tool-call-block-toggle-request.test.ts",

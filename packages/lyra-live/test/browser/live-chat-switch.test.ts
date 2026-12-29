@@ -553,6 +553,29 @@ describe('lr-live-chat history reads', () => {
     expect(transcript(element)).to.deep.equal(['Question stored-2', 'Answer stored-2']);
   });
 
+  it('closes the dialog of an opened entry without asking for another update during that render', async () => {
+    const store = memoryStore([summary('stored-1', 'hosted')]);
+    store.read = async id => [record(id)];
+    const element = await openHistory(store);
+    const internals = element as unknown as { performUpdate(): void; requestUpdate(...args: unknown[]): void; isUpdatePending: boolean };
+    const { performUpdate, requestUpdate } = internals;
+    let rendering = false;
+    let extra = 0;
+    internals.performUpdate = () => {
+      rendering = true;
+      try { performUpdate.call(element); } finally { rendering = false; }
+    };
+    internals.requestUpdate = (...args) => {
+      if (rendering && !internals.isUpdatePending) extra += 1;
+      requestUpdate.apply(element, args);
+    };
+    shadow(element, '[part~="history-open"]')!.click();
+    await waitUntil(() => transcript(element).length === 2);
+    await waitUntil(() => !(shadow(element, '[part~="history"]') as HTMLElement & { open: boolean }).open);
+    await settle();
+    expect(extra).to.equal(0);
+  });
+
   it('opens no entry whose dialog was closed, and reports no failed read over a new conversation', async () => {
     for (const ending of ['close', 'reset'] as const) {
       const slow = gate();

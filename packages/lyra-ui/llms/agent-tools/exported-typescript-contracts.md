@@ -10,12 +10,24 @@ These named interfaces and helper signatures are available to typed integrations
     icon?: string;
     timestamp?: Date | string;
     variant?: LyraVariant;
+    kind?: ActivityEntryKind;
+    status?: ToolStatus;
+    durationMs?: number;
+    detail?: string;
+    children?: readonly ActivityEntry[];
     data?: unknown;
   }`
   `data` is an opaque caller payload, never read or rendered by `<lr-activity-feed>` itself. It is
   carried through the owned `entries` snapshot and handed back to `renderText` **by reference,
   never deep-cloned** — the whole point of the field is that a consumer can look up richer
   per-entry context without re-scanning its own source array by id on every render.
+  Import: `@aceshooting/lyra-ui/components/agent-tools/activity-feed/activity-feed.class.js`.
+  `ActivityEntryKind = 'reasoning' | 'narration' | 'tool' | 'subagent'`
+  Import: `@aceshooting/lyra-ui/components/agent-tools/activity-feed/activity-feed.class.js`.
+  `ActivityFeedEntryToggleDetail {
+    id: string;
+    expanded: boolean;
+  }`
   Import: `@aceshooting/lyra-ui/components/agent-tools/activity-feed/activity-feed.class.js`.
   `ActivityFeedFollowChangeDetail {
     following: boolean;

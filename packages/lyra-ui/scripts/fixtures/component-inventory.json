@@ -3344,6 +3344,16 @@
             "default": false
           },
           {
+            "name": "expandedEntryIds",
+            "attribute": null,
+            "type": "readonly string[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
             "name": "follow",
             "attribute": "follow",
             "type": "boolean",
@@ -3402,6 +3412,15 @@
             "default": "live"
           },
           {
+            "name": "renderDetail",
+            "attribute": null,
+            "type": "(entry: ActivityEntry) => TemplateResult | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "renderText",
             "attribute": null,
             "type": "(entry: ActivityEntry) => TemplateResult | undefined",
@@ -3444,6 +3463,12 @@
         "slots": [],
         "events": [
           {
+            "name": "lr-entry-toggle",
+            "type": "CustomEvent<ActivityFeedEntryToggleDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-follow-change",
             "type": "CustomEvent<ActivityFeedFollowChangeDetail>",
             "cancelable": "never",
@@ -3476,7 +3501,59 @@
             "deprecated": null
           },
           {
+            "name": "entry-body",
+            "deprecated": null
+          },
+          {
+            "name": "entry-children",
+            "deprecated": null
+          },
+          {
+            "name": "entry-detail",
+            "deprecated": null
+          },
+          {
+            "name": "entry-detail-text",
+            "deprecated": null
+          },
+          {
+            "name": "entry-disclosure",
+            "deprecated": null
+          },
+          {
+            "name": "entry-duration",
+            "deprecated": null
+          },
+          {
+            "name": "entry-header",
+            "deprecated": null
+          },
+          {
             "name": "entry-icon",
+            "deprecated": null
+          },
+          {
+            "name": "entry-status",
+            "deprecated": null
+          },
+          {
+            "name": "entry-status-denied",
+            "deprecated": null
+          },
+          {
+            "name": "entry-status-error",
+            "deprecated": null
+          },
+          {
+            "name": "entry-status-running",
+            "deprecated": null
+          },
+          {
+            "name": "entry-status-success",
+            "deprecated": null
+          },
+          {
+            "name": "entry-status-text",
             "deprecated": null
           },
           {
@@ -3485,6 +3562,14 @@
           },
           {
             "name": "entry-timestamp",
+            "deprecated": null
+          },
+          {
+            "name": "entry-toggle",
+            "deprecated": null
+          },
+          {
+            "name": "entry-toggle-expanded",
             "deprecated": null
           },
           {
@@ -32623,7 +32708,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ behavior?: 'auto' | 'smooth' | undefined }",
+                    "type": "{ behavior?: ScrollBehavior | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -32645,7 +32730,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "{ block?: ChatViewportScrollBlock | undefined; behavior?: 'auto' | 'smooth' | undefined }",
+                    "type": "{ block?: ChatViewportScrollBlock | undefined; behavior?: ScrollBehavior | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -32661,7 +32746,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ behavior?: 'auto' | 'smooth' | undefined }",
+                    "type": "{ behavior?: ScrollBehavior | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -32677,7 +32762,7 @@
                 "parameters": [
                   {
                     "name": "options",
-                    "type": "{ behavior?: 'auto' | 'smooth' | undefined }",
+                    "type": "{ behavior?: ScrollBehavior | undefined }",
                     "optional": true,
                     "hasDefault": false
                   }
@@ -200367,6 +200452,18 @@
             "default": "inherit"
           },
           {
+            "name": "--lr-table-cell-actions-confirm-max-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-20rem)"
+          },
+          {
+            "name": "--lr-table-cell-actions-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
+          },
+          {
             "name": "--lr-table-cell-border-color",
             "deprecated": null,
             "hasDefault": true,
@@ -215495,6 +215592,16 @@
             "default": false
           },
           {
+            "name": "frame",
+            "property": "frame",
+            "type": "LyraFrame",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "card"
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string | undefined",
@@ -215590,6 +215697,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "frame",
+            "attribute": "frame",
+            "type": "LyraFrame",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "card"
           },
           {
             "name": "label",

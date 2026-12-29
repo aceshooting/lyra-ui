@@ -573,8 +573,10 @@ assert.ok(
   budgets['dist/autoloader.js'] <= budgets['dist/all.js'],
   'the autoloader carries the components of all.js and no more',
 );
-assert.ok(
-  budgets['dist/autoloader-cdn.js'] >= budgets['dist/autoloader.js'],
+// The wrapper adds so little that compression noise can make it the smaller one, so its import counts.
+assert.match(
+  readFileSync(path.join(packageDir, 'src/autoloader-cdn.ts'), 'utf8'),
+  /^import \{ start\b[^}]*\} from '\.\/autoloader\.js';$/mu,
   'the CDN startup wrapper includes the complete manual-autoloader graph',
 );
 assert.ok(

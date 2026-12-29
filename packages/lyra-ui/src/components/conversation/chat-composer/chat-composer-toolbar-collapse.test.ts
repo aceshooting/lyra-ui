@@ -1,6 +1,6 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-button.js';
@@ -57,6 +57,8 @@ function expectOneRow(el: LyraChatComposer): void {
 }
 
 describe('lr-chat-composer toolbar-overflow', () => {
+  afterEach(resetMouse);
+
   it('changes nothing unless it is set', async () => {
     const el = await composer(160, { overflow: 'wrap' });
     expect(el.toolbarOverflow).to.equal('wrap');

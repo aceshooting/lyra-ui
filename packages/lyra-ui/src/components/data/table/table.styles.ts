@@ -483,6 +483,25 @@ export const styles: CSSResultGroup = [css`
     --lr-color-text-quiet: currentColor;
     background: var(--_lr-table-cell-bg);
   }
+  [part~='cell-actions'] {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--lr-table-cell-actions-gap, var(--lr-space-s));
+    min-inline-size: max-content;
+  }
+  /* Bounded, so that a confirmation beside or instead of the buttons does not widen the column. */
+  [part~='cell-actions-confirm'] {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    max-inline-size: var(--lr-table-cell-actions-confirm-max-inline-size, var(--lr-size-20rem));
+    margin-inline-start: auto;
+    white-space: normal;
+  }
+  [part='base'][data-stacked] [part~='cell-actions'] {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
   [part='bar-cell'] {
     display: flex;
     align-items: center;

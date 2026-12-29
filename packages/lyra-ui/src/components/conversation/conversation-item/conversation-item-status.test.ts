@@ -51,9 +51,18 @@ it('describes the row with the status while a host aria-label names it', async (
   await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
   expect(accessibleName(selectButtonEl(el))).to.equal('Session');
   expect(describedBy(el)).to.equal('Error');
+  expect(selectButtonEl(el).getAttribute('aria-describedby'), 'also without element references').to.equal('status');
   el.status = 'idle';
   await el.updateComplete;
   expect(describedBy(el)).to.equal('');
+});
+
+it('keeps the status in the name only while the host aria-label is blank', async () => {
+  for (const blank of ['', '   ']) {
+    const el = await fixture<LyraConversationItem>(html`<lr-conversation-item
+      label="Build" aria-label=${blank} status="error"></lr-conversation-item>`);
+    expect(describedBy(el), JSON.stringify(blank)).to.equal('');
+  }
 });
 
 it('takes the text from status-label, then strings', async () => {

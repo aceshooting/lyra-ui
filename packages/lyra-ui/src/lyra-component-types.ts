@@ -383,7 +383,7 @@ export type {
   LyraReorderCrossWindow, LyraReorderDetail, LyraReorderListEventMap,
 } from './components/layout/reorder-list/reorder-list.class.js';
 export type {
-  LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode, LyraResponsivePanelShape,
+  LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode, LyraResponsivePanelNarrowShape, LyraResponsivePanelShape,
   LyraResponsivePanelCloseReason, LyraResponsivePanelModeChangeDetail, LyraResponsivePanelCloseDetail,
   LyraResponsivePanelEventMap,
 } from './components/layout/responsive-panel/responsive-panel.class.js';

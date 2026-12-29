@@ -4,7 +4,7 @@ import {
   assignedSlotOf, attributeOf, boundingRectOf, childNodesOf, elementsByTagNameOf, hasAttributeOf, isConnectedOf, localNameOf, matchesOf,
   nodeTypeOf, parentNodeOf, querySelectorOf, shadowRootOf,
 } from '../../../internal/safe-dom-read.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -66,6 +66,10 @@ export interface LyraChatViewportEventMap {
 
 /** Consecutive `aria-busy` settle samples tolerated before the message's text is announced anyway. */
 const MAX_BUSY_SETTLE_SAMPLES = 60;
+/** How long a requested scroll waits for its message to get a height, in milliseconds. */
+const MESSAGE_SCROLL_WAIT_MS = 2000;
+/** How long the view rests before a scroll that a method started counts as finished, in milliseconds. */
+const OWN_SCROLL_REST_MS = 500;
 /** Consecutive empty non-busy settle samples tolerated before polling stops. */
 const MAX_EMPTY_SETTLE_SAMPLES = 10;
 
@@ -319,15 +323,18 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private nativeAnchoringInert = false;
   /** Scroll offset last written by `keepReadingPosition()`, until its scroll event arrives. */
   private correctedTop?: number;
-  /** Where the view was when a scroll method released `follow`. Until the view moves down from there, being
-   *  near the end is no arrival. */
+  /** Where a scroll method that released `follow` has put the view. Until the view moves down from there,
+   *  being near the end is no arrival. */
   private releasedAt?: number | undefined;
+  /** Pending while that method's own scroll may still move the view. */
+  private readonly ownScrollRest = new OwnedTimeout(this);
   /** A requested scroll to a message that has no height yet. */
-  private pendingMessageScroll?: (() => void) | undefined;
+  private pendingMessageScroll?: { readonly message: HTMLElement; readonly block: ChatViewportScrollBlock } | undefined;
+  private readonly messageScrollExpiry = new OwnedTimeout(this);
   private readonly contentResizeObserver = new OwnedResizeObserver(this, () => {
     const first = !this.contentSizeMeasured;
     this.contentSizeMeasured = true;
-    this.pendingMessageScroll?.();
+    this.retryMessageScroll();
     if (!this.follow) this.keepReadingPosition();
     if (!first) {
       // The layout is clean here. A frame callback would read it after a streaming child has written
@@ -467,6 +474,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     super.disconnectedCallback();
     this.listUpgrade = undefined;
     this.messageElementsCache = null;
+    this.endOwnScroll();
+    this.releasedAt = undefined;
     this.teardownObservers();
     // Safety net for a drag still in progress (pointerdown fired, no matching pointerup/
     // pointercancel/lostpointercapture yet) when this element is disconnected -- without this the
@@ -538,6 +547,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         const behavior = wasMounting
           ? 'auto'
           : (this.pendingScrollBehavior ?? motionScrollBehavior(this));
+        this.dropMessageScroll();
         if (!wasMounting) this.replaceScroll();
         if (!wasMounting || !this.landAtUnreadRow()) this.performScrollToEnd(behavior);
       } else if (wasMounting) {
@@ -564,7 +574,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   /** Scrolls to the end and re-engages `follow`. Default `smooth`, forced to `instant` under
    *  `prefers-reduced-motion`. */
-  scrollToBottom(options?: { behavior?: 'auto' | 'smooth' | undefined }): void {
+  scrollToBottom(options?: { behavior?: ScrollBehavior | undefined }): void {
     this.replaceScroll();
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
     if (this.follow) {
@@ -578,7 +588,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   /** Scrolls the unread divider to the top of the view; `false` when `unreadStartIndex` is
    *  `null`/out of range. Does not re-engage `follow`. See the class doc for why virtual mode uses
    *  `align: 'start'` and what that trades off. */
-  scrollToUnread(options?: { behavior?: 'auto' | 'smooth' | undefined }): boolean {
+  scrollToUnread(options?: { behavior?: ScrollBehavior | undefined }): boolean {
     const unreadStartIndex = this.effectiveUnreadStartIndex;
     if (unreadStartIndex == null) return false;
     this.messageElementsCache = null;
@@ -604,13 +614,13 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   /** Scrolls to the start of the transcript and releases `follow`. Default `smooth`, forced to
    *  `instant` under `prefers-reduced-motion`. */
-  scrollToTop(options?: { behavior?: 'auto' | 'smooth' | undefined }): void {
+  scrollToTop(options?: { behavior?: ScrollBehavior | undefined }): void {
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
     this.messageElementsCache = null;
     const list = this.virtualListEl;
-    this.releaseFollow(list);
-    if (list) list.scrollToIndex(0, { align: 'start', behavior });
-    else this.scrollEl?.scrollTo({ top: 0, behavior });
+    this.releaseFollow();
+    if (list) this.scrollListTo(list, 0, 'start', behavior);
+    else if (this.scrollEl) this.scrollReleased(this.scrollEl, 0, behavior);
   }
 
   /**
@@ -622,7 +632,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
    */
   scrollToMessage(
     target: ChatViewportMessageTarget,
-    options?: { block?: ChatViewportScrollBlock | undefined; behavior?: 'auto' | 'smooth' | undefined },
+    options?: { block?: ChatViewportScrollBlock | undefined; behavior?: ScrollBehavior | undefined },
   ): boolean {
     const block = options?.block ?? 'start';
     const behavior = motionScrollBehavior(this, options?.behavior ?? 'smooth');
@@ -631,18 +641,19 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (list) {
       const index = findVirtualRow(list, target);
       if (index === undefined) return false;
-      this.releaseFollow(list);
-      list.scrollToIndex(index, { align: block === 'nearest' ? 'auto' : block, behavior });
+      this.releaseFollow();
+      this.scrollListTo(list, index, block === 'nearest' ? 'auto' : block, behavior);
       return true;
     }
     const message = findMessage(this.messageElements, target);
     if (!message) return false;
-    this.releaseFollow(null);
+    this.releaseFollow();
     const rect = boundingRectOf(message);
     if (this.scrollEl && rect.height > 0) {
-      this.scrollEl.scrollTo({ top: offsetOfMessage(this.scrollEl, rect, block), behavior });
+      this.scrollReleased(this.scrollEl, offsetOfMessage(this.scrollEl, rect, block), behavior);
     } else {
-      this.pendingMessageScroll = () => this.scrollToMessage(message, { block, behavior: 'auto' });
+      this.pendingMessageScroll = { message, block };
+      this.retryMessageScroll();
     }
     return true;
   }
@@ -654,15 +665,62 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.landing = false;
     this.pendingScrollBehavior = undefined;
     this.releasedAt = undefined;
-    this.pendingMessageScroll = undefined;
+    this.endOwnScroll();
   }
 
-  private releaseFollow(list: LyraVirtualList | null): void {
-    const el = list ? list.scrollContainer : this.scrollEl;
+  /** Scrolls to a waiting message that has a height by now. One that gets it much later, because it was
+   *  hidden or removed, must not move the reader any more. */
+  private retryMessageScroll(): void {
+    const pending = this.pendingMessageScroll;
+    if (!pending) return;
+    if (this.scrollEl && boundingRectOf(pending.message).height > 0) {
+      this.scrollToMessage(pending.message, { block: pending.block, behavior: 'instant' });
+    } else if (!this.messageScrollExpiry.pending) {
+      this.messageScrollExpiry.schedule(MESSAGE_SCROLL_WAIT_MS, () => this.dropMessageScroll());
+    }
+  }
+
+  private dropMessageScroll(): void {
+    this.pendingMessageScroll = undefined;
+    this.messageScrollExpiry.cancel();
+  }
+
+  /** The reader takes over, or another scroll does: what a scroll method still wanted ends. */
+  private endOwnScroll(): void {
+    this.dropMessageScroll();
+    this.ownScrollRest.cancel();
+  }
+
+  private releaseFollow(): void {
     this.replaceScroll();
     this.setReadingAnchor(undefined);
-    this.releasedAt = el?.scrollTop ?? 0;
+    this.releasedAt = (this.virtualListEl?.scrollContainer ?? this.scrollEl)?.scrollTop ?? 0;
     this.follow = false;
+  }
+
+  private scrollReleased(el: HTMLElement, top: number, behavior: ScrollBehavior): void {
+    el.scrollTo({ top, behavior });
+    this.releasedAt = el.scrollTop;
+    const goal = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
+    if (Math.abs(el.scrollTop - goal) >= 1) this.awaitOwnScroll(el);
+  }
+
+  private scrollListTo(list: LyraVirtualList, index: number, align: 'start' | 'end' | 'auto', behavior: ScrollBehavior): void {
+    list.scrollToIndex(index, { align, behavior });
+    const el = list.scrollContainer;
+    if (!el) return;
+    this.releasedAt = el.scrollTop;
+    // Even an instant jump of the list is corrected once it has measured the rows there.
+    this.awaitOwnScroll(el);
+  }
+
+  private awaitOwnScroll(el: HTMLElement): void {
+    this.ownScrollRest.schedule(OWN_SCROLL_REST_MS, () => {
+      // On a busy page the timer can come before the event of a movement.
+      if (el.scrollTop === this.releasedAt) return;
+      this.releasedAt = el.scrollTop;
+      this.awaitOwnScroll(el);
+    });
   }
 
   /** Positions a followed transcript after a layout change: at the end, or at the unread divider
@@ -944,7 +1002,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   private markUserIntent = (): void => {
     this.clearKeyboardScrollIntent();
-    this.pendingMessageScroll = undefined;
+    this.endOwnScroll();
     this.pendingUserIntent = true;
     this.cancelPendingUserIntentExpiry();
     // A gesture that actually produced a scroll is consumed by onScroll()/onVirtualScroll()
@@ -1007,6 +1065,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (!inGutter) return;
     // The drag owns scrolling from here; a key pressed earlier must not claim its movement.
     this.clearKeyboardScrollIntent();
+    this.endOwnScroll();
     this.scrollbarDragActive = true;
     const owner = this.ownerDocument.defaultView;
     if (!owner || this.scrollbarDragWindow === owner) return;
@@ -1036,6 +1095,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const owner = this.listenedVirtualList?.scrollContainer ?? this.scrollEl;
     const win = this.ownerDocument.defaultView;
     if (shouldIgnoreNavigationKey(e) || !owner || !win) return;
+    if (/^(?:End|PageDown|ArrowDown| )$/.test(e.key) && !keyEventOwnedByInnerControl(e, { container: owner })) this.endOwnScroll();
     if (e.key !== 'PageUp' && e.key !== 'ArrowUp' && e.key !== 'Home' && !(e.key === ' ' && e.shiftKey)) return;
     if (keyEventOwnedByInnerControl(e, { container: owner })) return;
     for (const target of e.composedPath()) {
@@ -1132,10 +1192,15 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       keyboard.moving(el.scrollTop);
     }
     const edges = this.edgesOf(el);
-    if (this.releasedAt !== undefined) this.releasedAt = el.scrollTop > this.releasedAt ? undefined : el.scrollTop;
-    const atBottom = edges.end && this.releasedAt === undefined;
     const corrected = this.correctedTop !== undefined && Math.abs(el.scrollTop - this.correctedTop) < 1;
     this.correctedTop = undefined;
+    if (this.releasedAt !== undefined) {
+      const own = this.ownScrollRest.pending;
+      if (own) this.awaitOwnScroll(el);
+      if (own || corrected) this.releasedAt = el.scrollTop;
+      else this.releasedAt = el.scrollTop - this.releasedAt >= 1 ? undefined : Math.min(this.releasedAt, el.scrollTop);
+    }
+    const atBottom = edges.end && this.releasedAt === undefined;
     if (corrected) {
       // Keeping the reading position is not a reader's arrival and never re-engages `follow`.
       this.reachedEdges = edges;

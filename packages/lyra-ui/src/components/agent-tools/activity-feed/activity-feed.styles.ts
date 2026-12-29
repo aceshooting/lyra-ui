@@ -1,10 +1,14 @@
 import { css, type CSSResultGroup } from 'lit';
 import { limitNoticeStyles } from '../../../internal/data-state-renderer.styles.js';
 import { disclosurePanelChromeStyles } from '../../../internal/disclosure-panel.styles.js';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { disclosureChevron } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsInteractiveOutline, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { activeFill, disclosureChevron, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
+import { disclosureHeader } from '../../../internal/layout-fragments.styles.js';
+import { activityRow } from '../activity-row.styles.js';
+import { toolStatusKeyframes } from '../tool-status.styles.js';
 
 export const styles: CSSResultGroup = [
+  toolStatusKeyframes,
   disclosurePanelChromeStyles,
   limitNoticeStyles,
   disclosureChevron({
@@ -44,6 +48,12 @@ export const styles: CSSResultGroup = [
         var(--lr-space-2xs) var(--lr-space-s)
       );
       gap: var(--lr-activity-feed-compact-entry-gap, var(--lr-space-2xs));
+    }
+    :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) [part='entry-header'],
+    :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) lr-virtual-list::part(entry-header) {
+      padding: var(--lr-activity-feed-compact-entry-padding, var(--lr-space-2xs) var(--lr-space-s));
+      gap: var(--lr-activity-feed-compact-entry-gap, var(--lr-space-2xs));
+      font-size: var(--lr-font-size-sm);
     }
     [part='status-dot'] {
       flex: 0 0 auto;
@@ -155,7 +165,7 @@ export const styles: CSSResultGroup = [
       flex: 1 1 auto;
       min-inline-size: var(--lr-size-3ch);
       overflow-wrap: anywhere;
-      font-size: var(--lr-font-size-sm);
+      font-size: var(--_lr-activity-entry-text-size, var(--lr-font-size-sm));
     }
     [part='entry-text'] a:where(:any-link) {
       color: var(--lr-activity-feed-entry-text-link-color, var(--lr-color-brand));
@@ -164,7 +174,102 @@ export const styles: CSSResultGroup = [
     lr-virtual-list::part(entry-timestamp) {
       flex: 0 0 auto;
       font-size: var(--lr-font-size-xs);
+      color: var(--_lr-activity-entry-quiet, var(--lr-color-text-quiet));
+    }
+    [part='entry-status-text'],
+    lr-virtual-list::part(entry-status-text),
+    [part='entry-duration'],
+    lr-virtual-list::part(entry-duration) {
+      flex: 0 0 auto;
+      font-size: var(--lr-font-size-sm);
+      font-weight: var(--lr-font-weight-normal);
+      font-variant-numeric: tabular-nums;
+      color: var(--_lr-activity-entry-quiet, var(--lr-color-text-quiet));
+    }
+    /* The padding moves from the entry to its button, which then fills the row. */
+    lr-virtual-list::part(entry-disclosure),
+    :host(:is([size='2xs'], [size='xs'], [size='s'], [size='small'])) lr-virtual-list::part(entry-disclosure) {
+      display: block;
+      padding: 0;
+    }
+    [part='entry-header'],
+    lr-virtual-list::part(entry-header) {
+      ${disclosureHeader}
+      ${activityRow}
+      --_lr-activity-entry-text-size: var(--lr-size-1em);
+      transition: var(--lr-transition-interactive);
+    }
+    /* The quiet colour fails contrast on the hover and pressed fills. */
+    :where([part='entry-header']):hover,
+    lr-virtual-list::part(entry-header):hover {
+      --_lr-activity-entry-quiet: currentColor;
+      background: var(--lr-activity-feed-header-hover-bg, var(--lr-color-brand-quiet));
+      color: var(--lr-color-brand);
+    }
+    :where([part='entry-header']):active,
+    lr-virtual-list::part(entry-header):active {
+      background: var(
+        --lr-activity-feed-header-active-bg,
+        ${activeFill('var(--lr-activity-feed-header-hover-bg, var(--lr-color-brand-quiet))')}
+      );
+      color: var(--lr-color-text);
+    }
+    [part='entry-header']:focus-visible,
+    lr-virtual-list::part(entry-header):focus-visible {
+      ${focusRingInsetOffset}
+    }
+    [part~='entry-toggle'],
+    lr-virtual-list::part(entry-toggle) {
+      display: inline-flex;
+      flex: 0 0 auto;
+      transition: var(--_lr-motion-animation, transform var(--lr-transition-fast));
+    }
+    :host(:dir(rtl)) [part~='entry-toggle'],
+    :host(:dir(rtl)) lr-virtual-list::part(entry-toggle) {
+      transform: scaleX(-1);
+    }
+    :host(:is(:dir(ltr), :dir(rtl))) [part~='entry-toggle-expanded'],
+    :host(:is(:dir(ltr), :dir(rtl))) lr-virtual-list::part(entry-toggle-expanded) {
+      transform: rotate(90deg);
+    }
+    [part~='entry-status'],
+    lr-virtual-list::part(entry-status) {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-self: center;
       color: var(--lr-color-text-quiet);
+    }
+    [part~='entry-status-running'],
+    lr-virtual-list::part(entry-status-running) {
+      color: var(--lr-color-brand);
+      animation: var(--_lr-motion-animation, lr-tool-status-spin var(--lr-duration-ambient) var(--lr-easing-linear) infinite);
+    }
+    [part~='entry-status-success'],
+    lr-virtual-list::part(entry-status-success) {
+      color: var(--lr-color-success);
+    }
+    [part~='entry-status-error'],
+    lr-virtual-list::part(entry-status-error) {
+      color: var(--lr-color-danger);
+    }
+    [part~='entry-status-denied'],
+    lr-virtual-list::part(entry-status-denied) {
+      color: var(--lr-color-warning);
+    }
+    [part~='entry-detail'],
+    lr-virtual-list::part(entry-detail) {
+      padding: var(--lr-space-2xs) var(--lr-space-m) var(--lr-space-s);
+      overflow-wrap: anywhere;
+      color: var(--lr-color-text-quiet);
+      font-size: var(--lr-font-size-sm);
+    }
+    [part~='entry-detail-text'],
+    lr-virtual-list::part(entry-detail-text) {
+      white-space: pre-wrap;
+    }
+    [part='entry-children'],
+    lr-virtual-list::part(entry-children) {
+      padding-inline-start: var(--lr-space-m);
     }
     @keyframes lr-activity-feed-pulse {
       0%,
@@ -203,6 +308,8 @@ export const styles: CSSResultGroup = [
       }
     }
   `,
+  forcedColorsInteractiveOutline("[part='entry-header']"),
+  forcedColorsInteractiveOutline('lr-virtual-list::part(entry-header)'),
   forcedColorsPart("[part='header']:is(:hover, :active)"),
   /* The shared header outline has the color of this fill. */
   css`
