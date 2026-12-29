@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Vestlus',
   agentWorkspaceDetails: 'Käivituse üksikasjad',
   agentWorkspaceRun: 'Agendi käivitus',
-  agentWorkspaceTools: 'Tööriistad',
   agentWorkspaceRetrieval: 'Hangitud kontekst',
   agentWorkspaceGrounding: 'Alusandmed',
   agentWorkspaceContext: 'Kontekst',

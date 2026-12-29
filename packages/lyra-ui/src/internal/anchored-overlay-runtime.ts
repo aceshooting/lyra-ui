@@ -1,3 +1,4 @@
+import { animationFinishes } from './css-motion-time.js';
 import { afterFrameOrHidden } from './owner-animation-frame.js';
 import type {
   AnchoredSurfaceOptions,
@@ -290,17 +291,6 @@ export async function waitForDeferredPlacement(
   return true;
 }
 
-/** Whether the animation ends by itself: a loop, a paused one and one at rate 0 never do. */
-function finishes(animation: Animation): boolean {
-  if (animation.playState === 'paused' || animation.playbackRate === 0) return false;
-  try {
-    const end = animation.effect?.getComputedTiming().endTime;
-    return end === undefined || Number.isFinite(Number(end));
-  } catch {
-    return true;
-  }
-}
-
 /** @internal Waits for the next paint and the popup's current animations without settling a superseded open. */
 export async function awaitPopupAnimations(
   host: HTMLElement,
@@ -314,7 +304,7 @@ export async function awaitPopupAnimations(
   if (host.ownerDocument !== ownerDocument || !isCurrent()) return false;
   const element = popup();
   const animations = (typeof element?.getAnimations === 'function' ? element.getAnimations({ subtree: true }) : undefined) ?? [];
-  await Promise.all(animations.filter(finishes).map(animation => animation.finished.catch(() => undefined)));
+  await Promise.all(animations.filter(animationFinishes).map(animation => animation.finished.catch(() => undefined)));
   return host.ownerDocument === ownerDocument && isCurrent();
 }
 

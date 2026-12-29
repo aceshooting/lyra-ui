@@ -1,6 +1,6 @@
 // The occurrence index: case folding, query scanning and the per-content match cache. Kept apart
 // from the scope and anchor builders so a view can build selection anchors without loading search.
-import { resolveIntlLocale } from './intl-cache.js';
+import { caseFold } from './search-haystack.js';
 import {
   incrementalScopeChanges,
   mapExpandedOffset,
@@ -173,19 +173,6 @@ function mergeFuzzyWindows(
 
 
 type FoldedText = TextOffsetMapping;
-
-/** The caseless form every index compares; a prefilter over raw names must fold the same way. */
-export function caseFold(value: string, locale?: string): string {
-  let lowered: string;
-  if (!locale) {
-    lowered = value.toLowerCase();
-  } else {
-    lowered = value.toLocaleLowerCase(resolveIntlLocale(locale));
-  }
-  // Locale lower-casing preserves an already-lowercase final sigma (`ς`) while a standalone
-  // uppercase/medial sigma query becomes `σ`. Unicode caseless matching treats both as equivalent.
-  return lowered.replaceAll('ς', 'σ');
-}
 
 interface CaseMappingSegment {
   text: string;

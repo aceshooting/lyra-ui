@@ -174,7 +174,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Реальный размер',
   imageViewerAnnotate: 'Разметить',
   imageViewerHighlightsLabel: 'Выделенные области',
-  imageViewerHighlightsLimited: 'Показано выделений: {shown} из {total}.',
   imageViewerUnlabeledHighlight: 'Выделение {index}',
   imageViewerAnnotationHint: 'Режим разметки включён. Нажмите Enter, чтобы поставить область, затем перемещайте её стрелками, изменяйте размер стрелками с Shift, сохраните на Enter или отмените на Escape.',
   imageViewerAnnotationBoxPosition: 'Область: {x}% по горизонтали, {y}% по вертикали, ширина {width}%, высота {height}%.',

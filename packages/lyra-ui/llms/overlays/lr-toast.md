@@ -145,10 +145,10 @@ lower unscrimmed `--lr-shadow-l` as its default. A `toast({ action })` button's 
 accent color.
 
 The close button's four inherited state hooks are `--lr-toast-close-button-hover-bg` (default
-`transparent`), `--lr-toast-close-button-hover-color` (default `var(--lr-color-text)`),
+`transparent`), `--lr-toast-close-button-hover-color` (default `var(--lr-icon-button-color, var(--lr-color-text))`),
 `--lr-toast-close-button-active-bg` (default `color-mix(in oklab,
 var(--lr-toast-close-button-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
-`--lr-toast-close-button-active-color` (default `var(--lr-color-text)`). Each is an inline fallback
+`--lr-toast-close-button-active-color` (default `var(--lr-toast-close-button-hover-color)`). Each is an inline fallback
 at the relevant state, so setting one on the item or an ancestor rethemes only that close-button
 state rather than the item surface, other close states, or the region stack.
 

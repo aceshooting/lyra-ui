@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Tényleges méret',
   imageViewerAnnotate: 'Jegyzetelés',
   imageViewerHighlightsLabel: 'Kiemelt területek',
-  imageViewerHighlightsLimited: '{shown} megjelenítve a(z) {total} kiemelésből.',
   imageViewerUnlabeledHighlight: '{index}. kiemelés',
   imageViewerAnnotationHint: 'Jegyzetelési mód bekapcsolva. Nyomja meg az Enter billentyűt egy terület elhelyezéséhez, majd a nyílbillentyűkkel mozgassa, a Shift és a nyílbillentyűk együttes lenyomásával méretezze át, az Enter billentyűvel mentse, vagy az Escape billentyűvel szakítsa meg.',
   imageViewerAnnotationBoxPosition: 'Terület pozíciója: {x} százalék, {y} százalék, mérete: {width} × {height} százalék.',

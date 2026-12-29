@@ -177,7 +177,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Fíormhéid',
   imageViewerAnnotate: 'Anótáil',
   imageViewerHighlightsLabel: 'Réigiúin aibhsithe',
-  imageViewerHighlightsLimited: 'Ag taispeáint {shown} as {total} aibhsiú.',
   imageViewerUnlabeledHighlight: 'Aibhsiú {index}',
   imageViewerAnnotationHint: 'Mód anótála ar siúl. Brúigh Enter chun réigiún a chur, ansin úsáid na saigheadeochracha chun é a bhogadh, Shift móide saigheadeochracha chun a mhéid a athrú, Enter chun é a shábháil, nó Escape chun cealú.',
   imageViewerAnnotationBoxPosition: 'Réigiún ag {x} faoin gcéad, {y} faoin gcéad, {width} faoi {height} faoin gcéad.',

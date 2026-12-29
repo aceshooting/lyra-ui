@@ -32,6 +32,7 @@ describe('lr-docx-viewer with more highlights than it paints', () => {
     const el = await open(130);
     expect(painted(el).length).to.equal(100);
     expect(painted(el)).to.not.include(word(125));
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Showing 100 of 130 highlights.');
     el.activeHighlightId = 'h125';
     await waitUntil(() => painted(el).includes(word(125)), 'active highlight painted');
     expect(painted(el).length).to.equal(100);

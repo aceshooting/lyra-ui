@@ -137,7 +137,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Разговор',
   agentWorkspaceDetails: 'Детаљи извршавања',
   agentWorkspaceRun: 'Извршавање агента',
-  agentWorkspaceTools: 'Алати',
   agentWorkspaceRetrieval: 'Пронађени контекст',
   agentWorkspaceGrounding: 'Утемељеност',
   agentWorkspaceContext: 'Контекст',

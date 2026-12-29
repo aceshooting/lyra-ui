@@ -11,6 +11,7 @@ import { normalizeSourcePageNumber, normalizeSourcePageSize } from '../../../int
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { projectEvalSourceRun, projectEvalSourceReview } from './eval-result-source.js';
 import { collectionSupport, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import {
@@ -27,7 +28,7 @@ import { blankNumberConverter, optionalStringConverter } from '../../../internal
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_evaluationDashboardRunsLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_sourceSelectionFailed, LYRA_DEFAULT_sourceSelectionLoading } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_sourceSelectionFailed, LYRA_DEFAULT_sourceSelectionLoading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -117,6 +118,7 @@ export interface LyraEvalResultEventMap {
  * @csspart review - The `<lr-rubric-form>` scoring the selected run.
  * @csspart diff - The wrapper around the diff caption and `<lr-diff-view>`.
  * @csspart diff-labels - The caption row naming the two compared runs (only rendered while comparing two distinct runs).
+ * @csspart limit - Localized notice shown when an input limit cut `runs`.
  * @csspart diff-label-old - The baseline run's caption.
  * @csspart diff-label-new - The selected run's caption.
  * @csspart diff-view - The `<lr-diff-view>` comparing the baseline and selected runs' output.
@@ -130,6 +132,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     ...super.defaultStrings,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     evaluationDashboardRunsLabel: LYRA_DEFAULT_evaluationDashboardRunsLabel,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     loading: LYRA_DEFAULT_loading,
     noData: LYRA_DEFAULT_noData,
     retry: LYRA_DEFAULT_retry,
@@ -567,8 +570,9 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     const current = () => this.isConnected && this.sourceMode && this.sourceVersion === version && this.sourceRows === runs;
     if (source && !state.pending && !this.sourcePriming && (this.sourceResult || state.error || this.sourceFailure)) this.sourceTableShown = true;
     if (source && !this.sourceTableShown) return html`<div part="base" tabindex="-1"><p part="source-status">${this.localize('loading')}</p></div>`;
+    const limit = source ? nothing : renderInputLimit(this, 'runs', () => this.localize('evaluationDashboardRunsLabel'));
     if (!source && runs.length === 0) {
-      return html`<div part="base" tabindex="-1"><p part="empty">${this.localize('noData')}</p></div>`;
+      return html`<div part="base" tabindex="-1"><p part="empty">${this.localize('noData')}</p>${limit}</div>`;
     }
     const selected = this.selectedRun;
     const review = selected && !this.pairFailure && !state.selectionPending ? this.renderReview(selected) : nothing;
@@ -639,6 +643,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
           @lr-before-page-change=${this.stopOwnedEvent}
           @lr-column-resize-request=${this.stopOwnedEvent}
         ></lr-table>
+        ${limit}
         ${selectionLoading || selectionFailed ? html`<div part="selection-status">${this.localize(selectionFailed ? 'sourceSelectionFailed' : 'sourceSelectionLoading')}${selectionFailed ? html`<button part="selection-retry" data-agent-action type="button" @click=${() => { if (current() && this.pairVersion === pairVersion) this.syncPair(true); }}>${this.localize('retry')}</button>` : nothing}</div>` : nothing}
         ${review}
         ${selected && !selectionFailed && !selectionLoading ? this.renderDiff(selected, this.baselineRun) : nothing}

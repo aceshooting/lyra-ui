@@ -128,6 +128,12 @@ class PackedDataTexture {
     return { minRow: this.dirtyMinRow, maxRow: this.dirtyMaxRow };
   }
 
+  /** Binds the rows of the last upload, without the changes since then. */
+  bind(gl: WebGL2RenderingContext, unit: number): void {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture);
+  }
+
   /** Uploads full texture on first bind/resize, or coalesced dirty row runs via `texSubImage2D`. */
   sync(gl: WebGL2RenderingContext, unit: number): WebGLTexture | null {
     if (gl.isContextLost()) return null;

@@ -52,11 +52,11 @@ leaves untouched items' positioning styles alone. Time mode reuses item geometry
 resize notifications; allocation, timestamp placement, structural and orientation changes can
 remeasure the complete mounted list.
 
-Horizontal time layouts using `collision="overlap"` or `collision="stack"` allocate their block size
+Horizontal time layouts allocate their block size
 from the actual item content and lane offsets. The height follows content growth, shrinkage, and
 changes in lane count. `--lr-timeline-time-extent` still controls only the main-axis distance, and
-horizontal scrolling retains clipping on the cross axis. Cluster mode keeps its existing sizing
-behavior. Vertical time layouts keep the `--lr-timeline-time-extent` axis and reserve room after it
+horizontal scrolling retains clipping on the cross axis. The end of that distance, `var(--lr-size-8rem)`
+or half of it when it is shorter, is room for the latest item. Vertical time layouts keep the `--lr-timeline-time-extent` axis and reserve room after it
 for the latest item, which sits at the axis end, so it never overlaps the content that follows.
 
 **`lr-timeline` properties:** `orientation: 'vertical' | 'horizontal' | 'auto' = 'vertical'` (type

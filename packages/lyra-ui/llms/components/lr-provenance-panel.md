@@ -72,7 +72,8 @@ panel.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {
 `base`, `section`, `header` (a section's disclosure `<button>`), `toggle` (the header's
 chevron; rotated while expanded, mirrored under RTL), `count` (a section's
 full item-count badge), `body` (stable `aria-controls` target; heavy rows mount only while expanded),
-`limit` (localized notice above 500 rows per section), `entity-row` (the wrapping row of entity chips
+`limit` (localized notice above 500 rows per section, or when `provenance` exceeds the collection input
+limit), `entity-row` (the wrapping row of entity chips
 inside the entities section), `empty` (shown when every section is empty).
 
 **Themeable custom properties:** `--lr-provenance-panel-entity-justify` (default `flex-start`) —

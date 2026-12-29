@@ -63,16 +63,16 @@ export const styles = css`
   ${iconActionStyles("[part='pause-button']", {
     color: 'inherit',
     hoverBackground: 'var(--lr-poll-status-pause-hover-bg, var(--lr-color-brand-quiet))',
-    hoverColor: 'var(--lr-poll-status-pause-hover-color, var(--lr-color-brand))',
+    hoverColor: 'var(--lr-poll-status-pause-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))',
     activeBackground: `var(--lr-poll-status-pause-active-bg, ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-poll-status-pause-hover-bg, var(--lr-color-brand-quiet)))').cssText})`,
-    activeColor: 'var(--lr-poll-status-pause-active-color, var(--lr-icon-button-hover-color, var(--lr-poll-status-pause-hover-color, var(--lr-color-brand))))',
+    activeColor: 'var(--lr-poll-status-pause-active-color, var(--lr-icon-button-hover-color, var(--lr-poll-status-pause-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))))',
   })}
   ${iconActionStyles("[part='refresh-button']", {
     color: 'inherit',
     hoverBackground: 'var(--lr-poll-status-refresh-hover-bg, var(--lr-color-brand-quiet))',
-    hoverColor: 'var(--lr-poll-status-refresh-hover-color, var(--lr-color-brand))',
+    hoverColor: 'var(--lr-poll-status-refresh-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))',
     activeBackground: `var(--lr-poll-status-refresh-active-bg, ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-poll-status-refresh-hover-bg, var(--lr-color-brand-quiet)))').cssText})`,
-    activeColor: 'var(--lr-poll-status-refresh-active-color, var(--lr-icon-button-hover-color, var(--lr-poll-status-refresh-hover-color, var(--lr-color-brand))))',
+    activeColor: 'var(--lr-poll-status-refresh-active-color, var(--lr-icon-button-hover-color, var(--lr-poll-status-refresh-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))))',
   })}
   [part='pause-button'],
   [part='refresh-button'] {

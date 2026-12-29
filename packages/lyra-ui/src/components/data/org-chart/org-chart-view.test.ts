@@ -158,6 +158,20 @@ describe('<lr-org-chart> view', () => {
     }
   });
 
+  for (const orientation of ['vertical', 'horizontal'] as const) {
+    it(`never leaves an empty view when the chart gets smaller (${orientation})`, async () => {
+      const el = await chart(people(2));
+      el.orientation = orientation;
+      await settle(el);
+      viewport(el).dispatchEvent(new WheelEvent('wheel', { deltaX: -400, bubbles: true, cancelable: true }));
+      await settle(el);
+      const shown = (): number => Math.max(...['root', 'r0', 'r1'].map((id) => overlap(el, id)));
+      expect(shown(), 'before').to.be.greaterThan(0);
+      el.parentElement!.style.width = '300px';
+      await waitUntil(() => shown() > 0.5, 'a card in the smaller view');
+    });
+  }
+
   const transform = (el: LyraOrgChart): string =>
     el.shadowRoot!.querySelector<HTMLElement>('[part="canvas"]')!.style.transform;
   const pointer = (el: LyraOrgChart, type: string, clientX: number, buttons = 1): void => {

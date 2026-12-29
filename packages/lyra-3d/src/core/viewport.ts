@@ -21,6 +21,7 @@ import {
   type Lyra3dOrbitCamera,
 } from './orbit.js';
 import { Lyra3dIdPicker } from './picking.js';
+import { CLICK_SLOP, createShownItem, placeHit } from './shown-item.js';
 import { guardContextEpoch } from './context-epoch.js';
 import { resolveLyra3dStyle, type Lyra3dRgba, type ResolvedLyra3dStyle } from './style.js';
 import type { Lyra3dGlow } from './glow.js';
@@ -38,9 +39,9 @@ import {
 } from './viewport-sizing.js';
 export { LYRA_3D_MAX_BACKING_PIXELS, cappedPixelRatio, clientLayoutScale };
 
-/** Pointer movement, in CSS pixels, below which a press counts as a click rather than a drag. */
-const CLICK_SLOP = 5;
 const ORBIT_RADIANS_PER_PIXEL = 0.008;
+/** A second click within this time, in milliseconds, makes a double click. */
+const DOUBLE_CLICK_MS = 500;
 /** Camera transitions; reduced motion replaces them with an immediate jump. */
 const TRANSITION_MS = 320;
 
@@ -221,6 +222,10 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     ownedPicker = undefined;
     restoreContextMethods = () => {};
     const clear = new Color();
+    const shown = createShownItem();
+    /** The camera and size of the last frame; a record made under others says nothing about the picture. */
+    let shownView: { readonly orbit: Lyra3dOrbitCamera; readonly width: number; readonly height: number } | undefined;
+    const viewShown = () => shownView?.orbit === cell.orbit && shownView.width === cell.width && shownView.height === cell.height;
     const maxBackingAxis = backingStoreAxisLimit(gl);
     /** The style's ratio, lowered so the backing store stays within GPU limits and a pixel budget. */
     const pixelRatio = (): number => cappedPixelRatio(cell.width, cell.height, cell.style.devicePixelRatio, maxBackingAxis);
@@ -229,6 +234,8 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       const custom = application?.pickAt;
       return custom ? custom(x, y) : viewport.pickAt(x, y);
     };
+    /** The pick scene carries the node count of its own graph, if it shows one. */
+    const hitAt = (x: number, y: number) => placeHit(pick(x, y), pickWorld.userData['nodeCount'] as number | undefined);
     const constrain = (value: Lyra3dOrbitCamera) => (application?.constrain ? normalizeOrbitCamera(application.constrain(value), value) : value);
 
     const cell: ViewportState = {
@@ -245,6 +252,9 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     let hoverPoint: { x: number; y: number } | undefined;
     /** The last pointer position over the canvas, re-picked after a restored context, new content or a new size. */
     let pointer: { x: number; y: number } | undefined;
+    /** The last press. A lifted finger leaves the canvas before the second tap of a double click. */
+    let press: { x: number; y: number; time: number } | undefined;
+    const recentPress = () => (press && now() - press.time < DOUBLE_CLICK_MS ? press : undefined);
     /** The item last reported; `undefined` once new content made its index meaningless. */
     let hovered: number | null | undefined = null;
     let suppressContextMenu = false;
@@ -397,16 +407,22 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       }
       applyCamera();
       if (!renderOperation(() => { if (resources.glow) resources.glow.render(scene, camera); else renderer.render(scene, camera); })) return;
+      const replaced = shown.pending;
+      if (replaced || !viewShown()) shown.drawn();
+      shownView = { orbit: cell.orbit, width: cell.width, height: cell.height };
       if (cell.cameraChanged) {
         cell.cameraChanged = false;
         application?.camera(cell.orbit);
         if (disposed || cell.lost) return;
       }
-      if (hoverPoint && !cell.gesture && application?.pickAt !== null) {
-        const item = pick(hoverPoint.x, hoverPoint.y);
+      const hovering = hoverPoint && !cell.gesture ? hoverPoint : undefined;
+      const point = hovering ?? (replaced && !cell.gesture?.moved ? pointer ?? recentPress() : undefined);
+      if (point && application?.pickAt !== null) {
+        const hit = hitAt(point.x, point.y), { item } = hit;
         if (disposed || cell.lost) return;
-        hoverPoint = undefined;
-        if (item !== hovered) {
+        shown.record(hit, point.x, point.y);
+        if (hovering) hoverPoint = undefined;
+        if (hovering && item !== hovered) {
           hovered = item;
           application?.hover(item);
         }
@@ -425,6 +441,15 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     };
     function invalidate(contentChanged?: boolean): void {
       if (disposed || cell.lost) return;
+      if (contentChanged === true) {
+        // The canvas still shows the content before: its item under a press is read now, once.
+        const point = cell.gesture ? pointer : recentPress();
+        if (point && !shown.pending && !cell.gesture?.moved && !cell.restoring && viewShown() && !shown.at(point.x, point.y)) {
+          shown.record(hitAt(point.x, point.y), point.x, point.y);
+          if (disposed || cell.lost) return;
+        }
+        shown.replaced();
+      }
       if (contentChanged === true && pointer) {
         if (hovered !== null) hovered = undefined;
         if (!cell.gesture) hoverPoint = pointer;
@@ -440,6 +465,15 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       cell.orbit = target;
       cell.cameraChanged = true;
       invalidate();
+    };
+    const pressAt = (x: number, y: number) => {
+      pointer = { x, y };
+      press = { x, y, time: now() };
+    };
+    const clickedItem = (x: number, y: number) => {
+      const hit = shown.clicked(x, y, () => hitAt(x, y));
+      if (hit && viewShown()) shown.record(hit, x, y);
+      return hit?.item;
     };
     const local = (event: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
@@ -470,6 +504,11 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         scaleY,
       };
       suppressContextMenu = event.button === 2;
+      // A touch has no move before it.
+      if (application?.pickAt !== null) {
+        const point = local(event);
+        pressAt(point.x, point.y);
+      }
       try {
         canvas.setPointerCapture(event.pointerId);
       } catch {
@@ -507,8 +546,8 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       }
       if (!disposed && !cell.lost && activate && event.button === 0 && !current.moved && application?.pickAt !== null) {
         const point = local(event);
-        const item = pick(point.x, point.y);
-        if (!disposed && !cell.lost) application?.pick(item, modifiers(event, false));
+        const item = clickedItem(point.x, point.y);
+        if (item !== undefined && !disposed && !cell.lost) application?.pick(item, modifiers(event, false));
       }
     };
     const pointerUp = (event: PointerEvent) => endGesture(event, true);
@@ -524,8 +563,8 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     const doubleClick = (event: MouseEvent) => {
       if (application?.pickAt === null || disposed || cell.lost) return;
       const point = local(event);
-      const item = pick(point.x, point.y);
-      if (!disposed && !cell.lost) application?.pick(item, modifiers(event, true));
+      const item = clickedItem(point.x, point.y);
+      if (item !== undefined && !disposed && !cell.lost) application?.pick(item, modifiers(event, true));
     };
     const wheel = (event: WheelEvent) => {
       if (disposed || cell.lost || !application?.wheelZoom?.(event)) return;
@@ -556,6 +595,9 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       // the clear color, so every setting is applied again before the first restored frame.
       if (disposed || cell.failed || !cell.lost) return;
       cell.lost = false;
+      // The restored canvas is blank.
+      shown.drawn();
+      shown.replaced();
       invalidateViewportXr(viewport);
       if (!renderOperation(applyRendererState)) return;
       cell.restoring = cell.glowRequested && !cell.style.forcedColors && glowAllocated();
@@ -679,6 +721,10 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         if (disposed) return () => {};
         frameCallbacks.add(callback);
         return () => frameCallbacks.delete(callback);
+      },
+      clickedItem(x, y) {
+        pressAt(x, y);
+        return clickedItem(x, y);
       },
       pickAt(x, y) {
         if (disposed || cell.lost || cell.restoring) return null;

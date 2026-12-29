@@ -46,6 +46,7 @@ interface SearchHost extends HTMLElement {
   readonly highlights: readonly LyraHighlight[];
   readonly activeHighlightId: string | null;
   readonly updateComplete: Promise<boolean>;
+  requestUpdate(): void;
   getPageText(page: number): Promise<string>;
 }
 
@@ -60,6 +61,8 @@ export class PdfSearch {
   ) {}
 
   readonly highlights = new Map<number, HighlightLayerItem[]>();
+  /** The counts of the last pass on the mounted pages, while a limit ended it early. */
+  highlightsCut?: { readonly shown: number; readonly total: number } | undefined;
   readonly #layers = new Map<number, LyraHighlightLayer>();
   #generation = 0;
   private anchorGeneration = 0;
@@ -393,8 +396,13 @@ export class PdfSearch {
     this.state.reset();
   }
 
-  clearResources(): void {
+  clearHighlights(): void {
     this.highlights.clear();
+    this.#setHighlightsCut(0, 0);
+  }
+
+  clearResources(): void {
+    this.clearHighlights();
     this.#layers.clear();
     this.#layerRefs.clear();
     this.#matchPagesCache = undefined;
@@ -571,6 +579,7 @@ export class PdfSearch {
         if (layer.items.length > 0) layer.items = [];
       }
       if (this.highlights.size > 0) this.highlights.clear();
+      this.#setHighlightsCut(0, 0);
       return;
     }
     const pages = [...this.pages.canvases.keys()]
@@ -675,6 +684,10 @@ export class PdfSearch {
         continue candidateLoop;
       }
     }
+    const full = budget.remainingItems <= 0 || budget.remainingRects <= 0;
+    // Only the candidates were looked at: with more highlights nobody knows how many belong here.
+    this.#setHighlightsCut(VIEWER_PAINTED_HIGHLIGHT_LIMIT - budget.remainingItems,
+      full && candidates.length < this.host.highlights.length ? Infinity : full ? plans.filter(({ options }) => options.length > 0).length : 0);
     for (const [pageNumber, pageItems] of results) {
       this.highlights.set(pageNumber, pageItems);
       const layer = this.#layers.get(pageNumber);
@@ -683,6 +696,14 @@ export class PdfSearch {
     const searchPage = this.#activeSearchPage();
     if (searchPage !== undefined && searchPaintPages.has(searchPage)) this.#repaintMountedSearchPages(searchPage);
     else for (const pageNumber of searchPaintPages) this.paintSearchMatches(pageNumber);
+  }
+
+  #setHighlightsCut(shown: number, total: number): void {
+    const next = total > shown ? { shown, total } : undefined;
+    if (next?.shown === this.highlightsCut?.shown && next?.total === this.highlightsCut?.total) return;
+    this.highlightsCut = next;
+    // The pass runs at the end of an update; the notice needs the next one.
+    queueMicrotask(() => this.host.requestUpdate());
   }
 
   #activeSearchPage(): number | undefined {
@@ -753,6 +774,7 @@ export class PdfSearch {
 
   releaseHighlights(pageNumber: number): void {
     this.highlights.delete(pageNumber);
+    if (this.highlights.size === 0) this.#setHighlightsCut(0, 0);
   }
 
   updateActiveHighlight(): void {

@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Pag-uusap',
   agentWorkspaceDetails: 'Mga detalye ng run',
   agentWorkspaceRun: 'Run ng agent',
-  agentWorkspaceTools: 'Mga tool',
   agentWorkspaceRetrieval: 'Nakuhang konteksto',
   agentWorkspaceGrounding: 'Pagpapatibay',
   agentWorkspaceContext: 'Konteksto',

@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'কথোপকথন',
   agentWorkspaceDetails: 'রানের বিবরণ',
   agentWorkspaceRun: 'এজেন্ট রান',
-  agentWorkspaceTools: 'টুল',
   agentWorkspaceRetrieval: 'পুনরুদ্ধার করা প্রসঙ্গ',
   agentWorkspaceGrounding: 'তথ্যসূত্র',
   agentWorkspaceContext: 'প্রসঙ্গ',

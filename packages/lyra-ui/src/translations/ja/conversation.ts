@@ -133,7 +133,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: '会話',
   agentWorkspaceDetails: '実行の詳細',
   agentWorkspaceRun: 'エージェントの実行',
-  agentWorkspaceTools: 'ツール',
   agentWorkspaceRetrieval: '取得したコンテキスト',
   agentWorkspaceGrounding: '根拠',
   agentWorkspaceContext: 'コンテキスト',

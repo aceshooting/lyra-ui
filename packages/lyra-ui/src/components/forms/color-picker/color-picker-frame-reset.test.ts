@@ -103,6 +103,30 @@ describe('lr-color-picker inline frame', () => {
     }
   });
 
+  it('keeps the keyboard focus ring of the slider handles inside the popup at both ends', async () => {
+    const el = await fixture<LyraColorPicker>(html`<lr-color-picker label="Accent" opacity value="#ff0000"></lr-color-picker>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part~="trigger"]')!);
+    const shown = oneEvent(el, 'lr-after-show');
+    el.show();
+    await shown;
+    const clip = panel(el);
+    for (const name of ['hue-slider-handle', 'opacity-slider-handle']) {
+      const handle = el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
+      await focusByKeyboard(handle);
+      for (const key of ['Home', 'End']) {
+        handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+        await el.updateComplete;
+        const style = getComputedStyle(handle);
+        expect(parseFloat(style.outlineWidth), name).to.be.greaterThan(0);
+        const out = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+        const box = handle.getBoundingClientRect();
+        const left = clip.getBoundingClientRect().left + clip.clientLeft;
+        expect(box.left - out, `${name} ${key}`).to.be.at.least(left - 0.1);
+        expect(box.right + out, `${name} ${key}`).to.be.at.most(left + clip.clientWidth + 0.1);
+      }
+    }
+  });
+
   it('fills the panel inner width with the saturation/brightness grid in open and inline modes and outlines handles', async () => {
     for (const [label, template] of [
       ['open popup LTR', html`<lr-color-picker label="Accent" value="#4f8ff7" open></lr-color-picker>`],

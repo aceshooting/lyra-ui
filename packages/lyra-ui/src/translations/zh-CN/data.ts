@@ -254,7 +254,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: '良好',
   statTrendBad: '不佳',
   statTrendAnnouncement: '{trend}，{polarity}',
-  fileTreeLabel: '文件',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: '环境变量',
   envListReveal: '显示{name}',

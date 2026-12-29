@@ -114,10 +114,11 @@ function defaultHistogramLabel(bucket: HistogramBucket): string {
   return bucket.label.replace(/^⁦|⁩$/gu, '');
 }
 
-/** @internal Whether the input limit cut the colors that `host` draws with: category colors for
- *  stacked samples, else zones. */
+/** @internal Whether the input limit cut the annotations or the colors that `host` draws with:
+ *  category colors for stacked samples, else zones. */
 export function histogramOptionsCut(host: HistogramHost): boolean {
-  return publicCollectionTruncation(host, host.distribution == null && host.samples != null ? 'categoryColors' : 'zones') !== undefined;
+  return ['annotations', host.distribution == null && host.samples != null ? 'categoryColors' : 'zones']
+    .some((property) => publicCollectionTruncation(host, property));
 }
 
 function mappedCategoryColors(entries: HistogramHost['categoryColors']): Map<string, string> | undefined {

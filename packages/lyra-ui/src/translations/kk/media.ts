@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Нақты өлшем',
   imageViewerAnnotate: 'Аннотация жасау',
   imageViewerHighlightsLabel: 'Бөлектелген аймақтар',
-  imageViewerHighlightsLimited: '{total} бөлектеудің {shown} бөлектеуі көрсетілуде.',
   imageViewerUnlabeledHighlight: 'Бөлектеу {index}',
   imageViewerAnnotationHint: 'Аннотация режимі қосулы. Аймақты орналастыру үшін Enter пернесін басыңыз, содан кейін оны жылжыту үшін көрсеткі пернелерін, өлшемін өзгерту үшін Shift пен көрсеткі пернелерін, сақтау үшін Enter, бас тарту үшін Escape пернесін пайдаланыңыз.',
   imageViewerAnnotationBoxPosition: 'Аймақ: {x} пайыз, {y} пайыз, өлшемі {width} × {height} пайыз.',

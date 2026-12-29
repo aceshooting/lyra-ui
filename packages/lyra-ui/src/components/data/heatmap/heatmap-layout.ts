@@ -58,6 +58,8 @@ interface LayoutHost extends HTMLElement {
 interface LayoutOptions {
   fit(size: number): number;
   spacing(name: CalendarSpacingProperty): number | undefined;
+  /** Whether the canvas still shows other cells than the present ones. */
+  outdated(): boolean;
   customShape(): boolean;
 }
 
@@ -224,7 +226,7 @@ export class HeatmapLayout {
     return (this.paintRows ?? this.dayOrigins())[weekday] ?? CAL_LABEL_H;
   }
 
-  weekOrigins(spacing = this.calendarSpacing()): readonly number[] {
+  weekOrigins(spacing: { cellSize: number; gapX: number } = this.calendarSpacing()): readonly number[] {
     const { cellSize, gapX: gap } = spacing;
     const weekCount = this.cells.calendar.weekCount;
     const callback = this.cells.columnX;
@@ -245,7 +247,7 @@ export class HeatmapLayout {
     return positions;
   }
 
-  dayOrigins(spacing = this.calendarSpacing()): readonly number[] {
+  dayOrigins(spacing: { cellSize: number; gapY: number } = this.calendarSpacing()): readonly number[] {
     const { cellSize, gapY: gap } = spacing;
     const callback = this.cells.rowY;
     const cached = this.cachedRowGeometry;
@@ -313,8 +315,9 @@ export class HeatmapLayout {
     return radius > 0 ? { w: size, h: size, radius: Math.min(radius, size / 2), custom: true } : undefined;
   }
 
-  /** Hit test canvas-local CSS pixels. */
+  /** Hit test canvas-local CSS pixels; nothing is hit while the picture shows other cells. */
   hitTest(x: number, y: number): CellPos | null {
+    if (this.options.outdated()) return null;
     return this.cells.mode === 'calendar'
       ? this.hitTestCalendar(x, y)
       : this.hitTestMatrix(x, y);
@@ -382,7 +385,11 @@ export class HeatmapLayout {
   private hitTestCalendar(x: number, y: number): CalendarCellPos | null {
     const weekCount = this.cells.calendar.weekCount;
     if (weekCount === 0) return null;
-    const spacing = this.calendarSpacing();
+    // After a resize the old picture stays for a frame, so its sizes count and not the new width.
+    const painted = this.paintedCalendar;
+    const spacing = painted
+      ? { cellSize: painted.cellWidth, gapX: painted.cellGapX, gapY: painted.cellGapY }
+      : this.calendarSpacing();
     const columnPositions = this.weekOrigins(spacing);
     return hitTestCalendarGrid(
       x,

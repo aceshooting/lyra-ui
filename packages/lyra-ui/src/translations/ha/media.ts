@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Girman asali',
   imageViewerAnnotate: 'Ƙara bayani',
   imageViewerHighlightsLabel: 'Yankunan da aka haskaka',
-  imageViewerHighlightsLimited: 'Ana nuna {shown} daga cikin haskakawa {total}.',
   imageViewerUnlabeledHighlight: 'Haskakawa {index}',
   imageViewerAnnotationHint: 'An kunna yanayin ƙara bayani. Danna Enter don sanya yanki, sannan yi amfani da maɓallan kibiya don matsar da shi, Shift tare da maɓallan kibiya don canza girmansa, Enter don ajiyewa, ko Escape don sokewa.',
   imageViewerAnnotationBoxPosition: 'Yanki a kashi {x}, {y}, faɗi {width} da tsawo {height} cikin ɗari.',

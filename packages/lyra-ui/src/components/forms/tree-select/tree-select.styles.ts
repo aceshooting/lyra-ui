@@ -1,4 +1,5 @@
 import { css, type CSSResultGroup } from 'lit';
+import { noticeText } from '../../../internal/layout-fragments.styles.js';
 import { emptyStateStyles } from '../../../internal/data-state-renderer.styles.js';
 import {
   forcedColorsInteractiveOutline,
@@ -740,6 +741,9 @@ export const styles: CSSResultGroup = [
         border-color: GrayText;
         color: GrayText;
       }
+    }
+    [part='limit'] {
+      ${noticeText}
     }
   `,
 ];

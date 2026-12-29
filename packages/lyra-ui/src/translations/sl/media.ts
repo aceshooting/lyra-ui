@@ -174,7 +174,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Dejanska velikost',
   imageViewerAnnotate: 'Označi',
   imageViewerHighlightsLabel: 'Poudarjena območja',
-  imageViewerHighlightsLimited: 'Prikazanih je {shown} od {total} poudarkov.',
   imageViewerUnlabeledHighlight: 'Poudarek {index}',
   imageViewerAnnotationHint: 'Način označevanja je vklopljen. Pritisnite Enter, da postavite območje, nato ga premikajte s puščičnimi tipkami, velikost spreminjajte s Shift in puščičnimi tipkami, shranite z Enter ali prekličite z Escape.',
   imageViewerAnnotationBoxPosition: 'Območje pri {x} %, {y} %, velikosti {width} × {height} %.',

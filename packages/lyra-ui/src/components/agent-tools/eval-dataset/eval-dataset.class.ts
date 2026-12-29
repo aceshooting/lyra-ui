@@ -14,7 +14,7 @@ import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../
 import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController, sourceFailure } from '../../../internal/source-page-controller.js';
 
 import { normalizeSourcePageNumber, normalizeSourcePageSize, SourceQueryInputs } from '../../../internal/source-paging.js';
-import { createHaystackMemo } from '../../../internal/search-haystack.js';
+import { caseFold, createHaystackMemo } from '../../../internal/search-haystack.js';
 import { indexByKey } from '../../../internal/keyed-index.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type { LyraInput } from '../../forms/input/input.class.js';
@@ -25,7 +25,7 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AutocorrectHint } from '../../../internal/autocorrect-hint.js';
 import { warnDeprecatedUsage } from '../../../internal/dev-mode-attribute-warning.js';
-import { getCollator, getListFormat, getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getCollator, getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { trueDefaultSpellcheckConverter as spellcheckConverter, blankNumberConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import type { LyraTableEventMap, TableColumn } from '../../data/table/table.class.js';
 import type { ChipSelectDetail } from '../../overlays/chip/chip.class.js';
@@ -613,7 +613,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
         if (typeof tag === 'string') parts.push(tag);
       }
     }
-    return parts.join(' ').toLocaleLowerCase(resolveIntlLocale(locale));
+    return caseFold(parts.join(' '), locale);
   });
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
@@ -681,7 +681,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   private visibleExamples: EvalExample[] = [];
 
   private filterExamples(): EvalExample[] {
-    const query = this.searchText.trim().toLocaleLowerCase(this.effectiveLocale);
+    const query = caseFold(this.searchText.trim(), this.effectiveLocale);
     const corpus = query ? this.searchCorpus(this.normalizedExamples, this.effectiveLocale) : undefined;
     return this.normalizedExamples.filter((example, index) => {
       if (this.activeTags.size > 0 && !(example.tags ?? []).some((tag) => this.activeTags.has(tag))) return false;

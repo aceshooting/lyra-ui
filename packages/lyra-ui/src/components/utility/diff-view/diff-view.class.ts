@@ -1538,11 +1538,15 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     );
     const virtualize = viewport.bounded;
     const baseClass = this.legacyVirtual.baseClass(virtualize, viewport) ?? nothing;
+    const baseStyle = {
+      '--_lr-diff-view-direction': this.effectiveDirection,
+      ...(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {}),
+    };
     if (this.diffTooLarge) {
       return html`<div
         part="base"
         ${ref(this.legacyVirtual.bindBase)}
-        style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
+        style=${styleMap(baseStyle)}
       ><div part="limit">${this.localize('diffViewTooLarge')}</div></div>${this.renderAnchorLiveRegion()}`;
     }
     return html`<div
@@ -1550,7 +1554,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       class=${baseClass}
       ${ref(this.legacyVirtual.bindBase)}
       data-dark-theme=${this.isDarkTheme ? 'true' : nothing}
-      style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
+      style=${styleMap(baseStyle)}
     >${this.copyable
       ? html`<button
           part="copy-button"

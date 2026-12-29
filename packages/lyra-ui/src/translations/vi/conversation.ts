@@ -133,7 +133,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Cuộc trò chuyện',
   agentWorkspaceDetails: 'Chi tiết lượt chạy',
   agentWorkspaceRun: 'Lượt chạy tác tử',
-  agentWorkspaceTools: 'Công cụ',
   agentWorkspaceRetrieval: 'Ngữ cảnh đã truy xuất',
   agentWorkspaceGrounding: 'Căn cứ',
   agentWorkspaceContext: 'Ngữ cảnh',

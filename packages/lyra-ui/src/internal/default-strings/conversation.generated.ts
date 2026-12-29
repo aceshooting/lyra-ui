@@ -10,7 +10,6 @@ export const LYRA_DEFAULT_agentWorkspaceInputLimit: LyraMessage = '{collection}:
 export const LYRA_DEFAULT_agentWorkspaceLabel: LyraMessage = 'Agent workspace';
 export const LYRA_DEFAULT_agentWorkspaceRetrieval: LyraMessage = 'Retrieved context';
 export const LYRA_DEFAULT_agentWorkspaceRun: LyraMessage = 'Agent run';
-export const LYRA_DEFAULT_agentWorkspaceTools: LyraMessage = 'Tools';
 export const LYRA_DEFAULT_archiveConversation: LyraMessage = 'Archive conversation';
 export const LYRA_DEFAULT_audioVisualizerIdle: LyraMessage = 'Idle';
 export const LYRA_DEFAULT_audioVisualizerLabel: LyraMessage = 'Voice activity: {state}';

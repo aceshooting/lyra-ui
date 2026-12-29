@@ -16,6 +16,7 @@ import {
   type Lyra3dWorldPoint,
 } from '../core/contract.js';
 import { disposeAll } from '../core/dispose.js';
+import { CLICK_SLOP, createShownItem, placeHit, type PlaceHit } from '../core/shown-item.js';
 import {
   DEFAULT_ORBIT_CAMERA,
   LYRA_3D_FIELD_OF_VIEW,
@@ -123,7 +124,6 @@ export interface GraphGl2Engine extends Lyra3dEngine<GraphGl2Data, Lyra3dOrbitCa
   setAppearance(appearance: GraphGl2Appearance): void;
 }
 
-const CLICK_SLOP_PX = 5;
 const ORBIT_RADIANS_PER_PIXEL = 0.008;
 const BATCH_THRESHOLD = 64;
 const EDGE_PICK_THRESHOLD = 1024;
@@ -382,6 +382,11 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
   /** The window that owns `rafId`; the container may be gone when the frame is cancelled. */
   let frameWindow: Pick<typeof globalThis, 'requestAnimationFrame' | 'cancelAnimationFrame'> = globalThis;
   let needsDraw = false;
+  const shown = createShownItem();
+  /** What the canvas shows. New data waits for its frame, and until then the textures hold the old rows. */
+  let drawn: { readonly graph: StoredGraph; readonly camera: Lyra3dOrbitCamera; readonly width: number; readonly height: number } | undefined;
+  /** The graph whose rows the textures hold. */
+  let uploaded: StoredGraph | undefined;
   let needsLabelDraw = false;
   let pendingCameraNotify = false;
   /** `undefined` once new data made the reported index meaningless. */
@@ -830,6 +835,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
 
   const drawVisualPass = (context: WebGL2RenderingContext): void => {
     if (!gpu || !graph) return;
+    uploaded = graph;
     const { nodeCount, edgeCount, spatialAppearance, hasCurvature } = graph;
     if (nodeCount === 0 && edgeCount === 0) return;
 
@@ -919,16 +925,17 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     context.bindVertexArray(null);
   };
 
-  const drawPickPass = (context: WebGL2RenderingContext): void => {
-    if (!gpu || !graph) return;
-    const { nodeCount, edgeCount, spatialAppearance } = graph;
+  const drawPickPass = (context: WebGL2RenderingContext, scene: StoredGraph, view: Lyra3dOrbitCamera, upload: boolean): void => {
+    if (!gpu) return;
+    const { nodeCount, edgeCount, spatialAppearance } = scene;
     if (nodeCount === 0 && edgeCount === 0) return;
 
     const pickEdges = edgeCount > 0 && edgeCount <= EDGE_PICK_THRESHOLD;
-    if (nodeCount > 0) nodeTex.sync(context, 0);
-    if (pickEdges) edgeTex.sync(context, 1);
+    if (nodeCount > 0) nodeTex[upload ? 'sync' : 'bind'](context, 0);
+    if (pickEdges) edgeTex[upload ? 'sync' : 'bind'](context, 1);
+    uploaded = scene;
 
-    buildOrbitViewProj(camera, cssWidth, cssHeight, viewProj);
+    buildOrbitViewProj(view, cssWidth, cssHeight, viewProj);
     const sizeMode = spatialAppearance?.sizeUnits === 'world' ? 1 : 0;
     const viewW = Math.max(1, cssWidth);
     const viewH = Math.max(1, cssHeight);
@@ -936,7 +943,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     // Dense graphs (> EDGE_PICK_THRESHOLD edges) skip Pass 1 completely in the pick FBO, cutting
     // pick-pass rasterization by ~70%+; small interactive graphs retain full edge picking.
     if (pickEdges) {
-      drawRibbons(context, gpu, graph, true);
+      drawRibbons(context, gpu, scene, true);
     }
 
     if (nodeCount > 0) {
@@ -999,12 +1006,14 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       gl!.clearColor(bg.r * bg.a, bg.g * bg.a, bg.b * bg.a, bg.a);
       gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
       drawVisualPass(gl!);
+      shown.drawn();
+      drawn = graph ? { graph, camera, width: cssWidth, height: cssHeight } : undefined;
     }, undefined);
   };
 
   const renderPickPass = (): void => {
-    if (!gl || contextLost || failed || gl.isContextLost()) return;
-    drawPickPass(gl);
+    if (!gl || !graph || contextLost || failed || gl.isContextLost()) return;
+    drawPickPass(gl, graph, camera, true);
   };
 
   const drawLabels = (): void => {
@@ -1087,12 +1096,29 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
   };
 
-  const pickAt = (x: number, y: number): number | null => {
+  const pickAt = (x: number, y: number, renderPass = renderPickPass): number | null => {
     if (disposed || !gl || contextLost || failed) return null;
     return renderOperation(
-      () => picker.pickSync(gl!, x, y, cssWidth, cssHeight, effectivePixelRatio(), renderPickPass),
+      () => picker.pickSync(gl!, x, y, cssWidth, cssHeight, effectivePixelRatio(), renderPass),
       null,
     );
+  };
+
+  /** What the canvas shows at a place while a new graph waits, as long as that graph is not uploaded.
+   *  Only a lookup in that time costs a readback, so data that changes on every frame costs none. */
+  const readDrawn = (x: number, y: number): PlaceHit | undefined => {
+    // A resize blanks the canvas.
+    if (!drawn || uploaded !== drawn.graph || drawn.width !== cssWidth || drawn.height !== cssHeight) return undefined;
+    const { graph: scene, camera: view } = drawn;
+    picker.markDirty();
+    const item = pickAt(x, y, () => { if (gl && !gl.isContextLost()) drawPickPass(gl, scene, view, false); });
+    picker.markDirty();
+    return placeHit(item, scene.nodeCount);
+  };
+
+  const clickedItem = (event: MouseEvent): number | null | undefined => {
+    const { x, y } = canvasCoords(event.clientX, event.clientY);
+    return shown.clicked(x, y, () => placeHit(pickAt(x, y), graph?.nodeCount), () => readDrawn(x, y))?.item;
   };
 
   const onContextMenu = (event: MouseEvent): void => {
@@ -1111,6 +1137,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       ? clientLayoutScale(canvas.getBoundingClientRect(), { width: cssWidth, height: cssHeight })
       : { scaleX: 1, scaleY: 1 };
     suppressContextMenu = event.button === 2;
+    // A touch has no move before it.
+    hoverPointer = { x: event.clientX, y: event.clientY };
     drag = {
       id: event.pointerId,
       button: event.button,
@@ -1132,7 +1160,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     if (drag && drag.id === event.pointerId) {
       const totalDx = event.clientX - drag.startX;
       const totalDy = event.clientY - drag.startY;
-      if (!drag.moved && Math.hypot(totalDx, totalDy) <= CLICK_SLOP_PX) return;
+      if (!drag.moved && Math.hypot(totalDx, totalDy) <= CLICK_SLOP) return;
       drag.moved = true;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
@@ -1167,9 +1195,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       return;
     }
     if (event.type === 'pointerup' && ended.button === 0 && gl && !contextLost && !failed) {
-      const coords = canvasCoords(event.clientX, event.clientY);
-      const hit = pickAt(coords.x, coords.y);
-      if (!disposed && !failed) {
+      const hit = clickedItem(event);
+      if (hit !== undefined && !disposed && !failed) {
         host?.pick(hit, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, double: false });
       }
     }
@@ -1177,9 +1204,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
 
   const onDblClick = (event: MouseEvent): void => {
     if (disposed || contextLost || failed || !gl) return;
-    const coords = canvasCoords(event.clientX, event.clientY);
-    const hit = pickAt(coords.x, coords.y);
-    if (!disposed && !failed) {
+    const hit = clickedItem(event);
+    if (hit !== undefined && !disposed && !failed) {
       host?.pick(hit, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, double: true });
     }
   };
@@ -1220,6 +1246,9 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     labelOverlay.clear();
     cameraInteracting = false;
     disposeGpu(null);
+    drawn = undefined;
+    shown.drawn();
+    uploaded = undefined;
     nodeTex.resetContext();
     edgeTex.resetContext();
     picker.resetContext();
@@ -1232,6 +1261,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       maxBackingAxis = backingStoreAxisLimit(gl);
       gpu = initGpu(gl);
       contextLost = false;
+      shown.replaced();
       syncCanvasBackingSize();
       picker.markDirty();
       restartHover();
@@ -1313,6 +1343,8 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
     container = null;
     host = undefined;
     graph = null;
+    drawn = undefined;
+    uploaded = undefined;
     teardownRuntime(currentCanvas, currentGl);
   };
 
@@ -1377,6 +1409,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
         host.rendering?.({ software });
         if (disposed) return;
         if (graph) populateTextures(graph, true);
+        shown.replaced();
         requestRedraw(true, true);
       } catch (error) {
         const currentCanvas = canvas ?? nextCanvas;
@@ -1501,6 +1534,7 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       clearLabelSettle();
       cameraInteracting = false;
       populateTextures(graph, true);
+      shown.replaced();
       requestRedraw(true, true);
     },
 
@@ -1667,7 +1701,13 @@ export function createGraphGl2Engine(options: GraphGl2EngineOptions = {}): Graph
       return camera;
     },
 
-    pick: pickAt,
+    // A click on the waiting graph may have uploaded it; what it found in the picture before is kept.
+    pick(x, y) {
+      if (!shown.pending || !drawn || !graph) return pickAt(x, y);
+      const { edge = false, row = null } = readDrawn(x, y) ?? shown.at(x, y) ?? {};
+      if (row === null || row >= (edge ? graph.edgeCount : graph.nodeCount)) return null;
+      return edge ? row + graph.nodeCount : row;
+    },
     project,
     positionOf,
 

@@ -4,6 +4,7 @@ import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { forcedColorsInteractiveOutline } from '../../../internal/forced-colors.styles.js';
 import { highlightToneStyles } from '../../../internal/text-highlight.styles.js';
+import { noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -168,4 +169,7 @@ export const styles = css`
     }
   }
   ${viewerFillStyles('[part="body"]')}
+  [part='limit'] {
+    ${noticeText}
+  }
 `;

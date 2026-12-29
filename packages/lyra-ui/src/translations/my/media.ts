@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'မူရင်းအရွယ်အစား',
   imageViewerAnnotate: 'မှတ်ချက်ရေးရန်',
   imageViewerHighlightsLabel: 'အသားပေးထားသော နေရာများ',
-  imageViewerHighlightsLimited: 'အသားပေးချက် {total} ခုအနက် {shown} ခုကို ပြသနေသည်။',
   imageViewerUnlabeledHighlight: 'အသားပေးချက် {index}',
   imageViewerAnnotationHint: 'မှတ်ချက်ရေးမုဒ် ဖွင့်ထားသည်။ နေရာတစ်ခု သတ်မှတ်ရန် Enter နှိပ်ပါ။ ရွှေ့ရန် မြှားခလုတ်များ၊ အရွယ်အစားပြောင်းရန် Shift နှင့် မြှားခလုတ်များကို သုံးပါ။ သိမ်းရန် Enter၊ ပယ်ဖျက်ရန် Escape နှိပ်ပါ။',
   imageViewerAnnotationBoxPosition: 'နေရာမှာ {x} ရာခိုင်နှုန်း၊ {y} ရာခိုင်နှုန်း၊ အကျယ် {width} နှင့် အမြင့် {height} ရာခိုင်နှုန်း။',

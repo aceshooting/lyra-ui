@@ -171,7 +171,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Tamaño real',
   imageViewerAnnotate: 'Anotar',
   imageViewerHighlightsLabel: 'Regiones resaltadas',
-  imageViewerHighlightsLimited: 'Mostrando {shown} de {total} elementos destacados.',
   imageViewerUnlabeledHighlight: 'Resaltado {index}',
   imageViewerAnnotationHint: 'Modo de anotación activado. Intro coloca una región, las flechas la mueven, Mayús más las flechas la redimensionan, Intro la guarda y Escape cancela.',
   imageViewerAnnotationBoxPosition: 'Región al {x} por ciento, {y} por ciento, {width} por {height} por ciento.',

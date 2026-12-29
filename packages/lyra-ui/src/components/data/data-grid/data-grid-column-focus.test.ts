@@ -232,6 +232,34 @@ for (const count of [20, 200]) {
       });
     }
 
+    it('keeps the focus on a row checkbox far out of view, also when the row gets another kind of rendering', async () => {
+      const grid = await gridWith(count, columnsOf());
+      await focusByKeyboard(cellAt(grid, 6, 'name').closest('[part~="row"]')!.querySelector('input')!);
+      bodyOf(grid).scrollTop = 2400;
+      await settle(grid);
+      const checkbox = (): string | undefined => {
+        const active = grid.shadowRoot!.activeElement;
+        return active?.localName === 'input' ? active.closest<HTMLElement>('[data-visible-index]')?.dataset['visibleIndex'] : undefined;
+      };
+      await sendKeys({ press: 'Space' });
+      await settle(grid);
+      expect(grid.selectedRowKeys, 'the row that Space selects').to.deep.equal([7]);
+      expect(checkbox(), 'scrolled').to.equal('6');
+      for (const [name, update] of [
+        ['one selected row', () => { grid.selectable = 'single'; }],
+        ['other columns', () => { grid.columns = columnsOf().reverse(); }],
+        ['a row class', () => { grid.rowClass = () => 'marked'; }],
+        ['several selected rows', () => { grid.selectable = 'multiple'; }],
+        ['no scrolling', () => { bodyOf(grid).scrollTop = 0; }],
+        ['scrolling again', () => { bodyOf(grid).scrollTop = 2400; }],
+        ['no row class', () => { grid.rowClass = null; }],
+      ] as const) {
+        update();
+        await settle(grid);
+        expect(checkbox(), name).to.equal('6');
+      }
+    });
+
     it('does not move the focus to the row checkbox when an editor closes', async () => {
       const grid = await gridWith(count, columnsOf());
       grid.editable = true;

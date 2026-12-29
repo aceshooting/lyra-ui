@@ -42,6 +42,55 @@ function recordingGraphEngine() {
   return { engine, tasks };
 }
 
+for (const [name, create, data] of [
+  ['graph', () => recordingGraphEngine().engine, () => ({ nodeCount: 2, positions: new Float32Array([-60, 0, 0, 60, 0, 0]), pinned: new Uint8Array(2), source: new Uint32Array(), target: new Uint32Array() })],
+  ['points', () => createPointsEngine(), () => ({ positions: new Float32Array([-60, 0, 0, 60, 0, 0]) })],
+  ['model', () => createModelEngine()],
+  ['panorama', () => createPanoramaEngine()],
+]) {
+  test(`the ${name} engine takes clicks from its first picture on${data ? ', also when data arrives between press and release' : ''}`, async (t) => {
+    t.mock.method(console, 'log', () => {});
+    t.mock.method(console, 'warn', () => {});
+    const browser = installFakeBrowser({ context2d: true }), engine = create(), { calls, host } = hostRecorder();
+    t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
+    if (data) engine.setData(data(), 1);
+    await engine.mount(browser.container, host);
+    engine.resize(400, 300);
+    const { canvas, gl } = browser;
+    gl.pixel = data ? idPixel(0) : [0, 0, 0, 0];
+    press(canvas, 10, 10);
+    release(canvas, 10, 10);
+    assert.deepEqual(calls.pick, []);
+    browser.flushFrames();
+    press(canvas, 120, 150);
+    if (data) engine.setData(data(), 2);
+    release(canvas, 120, 150);
+    // Node does not run capture listeners first, so the viewport also reports the press that the graph's own listener would keep from it.
+    assert.deepEqual([...new Set(calls.pick.map(({ item }) => item))], [data ? 0 : null]);
+  });
+}
+
+for (const [item, expected] of [[2, []], [3, [3]]]) {
+  test(`the graph engine ${expected.length ? 'takes a click on an edge that has another number in new data' : 'does not take a new node for the edge that had its number'}`, async (t) => {
+    t.mock.method(console, 'log', () => {});
+    t.mock.method(console, 'warn', () => {});
+    const browser = installFakeBrowser({ context2d: true }), { engine } = recordingGraphEngine(), { calls, host } = hostRecorder();
+    t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
+    const show = (nodeCount, revision) => engine.setData({ nodeCount, positions: new Float32Array(nodeCount * 3), pinned: new Uint8Array(nodeCount), source: new Uint32Array([0]), target: new Uint32Array([1]) }, revision);
+    show(2, 1);
+    await engine.mount(browser.container, host);
+    engine.resize(400, 300);
+    browser.gl.pixel = idPixel(2);
+    move(browser.canvas, 200, 150);
+    browser.flushFrames();
+    press(browser.canvas, 200, 150);
+    show(3, 2);
+    browser.gl.pixel = idPixel(item);
+    release(browser.canvas, 200, 150);
+    assert.deepEqual(calls.pick.map((entry) => entry.item), expected);
+  });
+}
+
 test('the graph engine relays viewport events, lets edges pick through the viewport and restarts layout on a restored context', async (t) => {
   t.mock.method(console, 'log', () => {});
   t.mock.method(console, 'warn', () => {});

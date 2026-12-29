@@ -60,6 +60,79 @@ function source(): LyraGraphSource<LyraGraphNode, LyraGraphEdge & { readonly id:
 }
 
 describe('graph optional engine component integration', () => {
+  for (const columns of [false, true]) {
+    it(`takes an engine click for a ${columns ? 'column' : 'object'} node only when its canvas shows that node`, async () => {
+      const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d'; value.graph.edges = [];
+      const show = (...ids: string[]): void => {
+        if (columns) value.graph.graphColumns = { ids, source: new Uint32Array(), target: new Uint32Array() };
+        else value.graph.nodes = ids.map((id) => ({ id }));
+      };
+      show('a', 'b');
+      await fixture(value.graph); const engine = await mounted(value); await settle(value.graph);
+      const seen: string[] = []; value.graph.addEventListener('lr-node-activate', (event) => seen.push(event.detail.nodeId));
+      const click = (): void => { for (const row of [0, 1]) engine.callbacks().pick(row, { ctrl: false, shift: false, double: false }); };
+      const setData = engine.engine.setData.bind(engine.engine);
+      // The engine has the new rows, and its canvas shows them a frame later.
+      engine.engine.setData = (...input) => { setData(...input); queueMicrotask(click); };
+      for (const [ids, expected] of [[['a', 'b'], ['a', 'b']], [['b', 'a'], []], [['b', 'c'], ['b']]] as const) {
+        const pushes = engine.data.length;
+        show(...ids);
+        await waitUntil(() => engine.data.length > pushes, 'the engine has the new rows');
+        await settle(value.graph);
+        expect(seen.splice(0), ids.join()).to.deep.equal(expected);
+      }
+      click();
+      expect(seen).to.deep.equal(['b', 'c']);
+    });
+  }
+
+  for (const columns of [false, true]) {
+    it(`takes an engine click for ${columns ? 'a column' : 'an object'} edge that has another number after a new node`, async () => {
+      const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d';
+      const show = (...ids: string[]): void => {
+        if (columns) value.graph.graphColumns = { ids, source: new Uint32Array([0]), target: new Uint32Array([1]) };
+        else value.graph.nodes = ids.map((id) => ({ id }));
+      };
+      if (!columns) value.graph.edges = [{ id: 'a-b', source: 'a', target: 'b' }];
+      show('a', 'b');
+      await fixture(value.graph); const engine = await mounted(value); await settle(value.graph);
+      const seen: string[] = [];
+      value.graph.addEventListener('lr-edge-activate', (event) => seen.push(`${event.detail.sourceNodeId}-${event.detail.targetNodeId}`));
+      value.graph.addEventListener('lr-node-activate', (event) => seen.push(event.detail.nodeId));
+      const click = (row: number): void => engine.callbacks().pick(row, { ctrl: false, shift: false, double: false });
+      const setData = engine.engine.setData.bind(engine.engine);
+      // The engine counts in the new rows, and its canvas shows them a frame later.
+      engine.engine.setData = (...input) => { setData(...input); queueMicrotask(() => { click(3); click(2); }); };
+      const pushes = engine.data.length;
+      show('a', 'b', 'c');
+      await waitUntil(() => engine.data.length > pushes, 'the engine has the new rows');
+      await settle(value.graph);
+      expect(seen.splice(0)).to.deep.equal(['a-b']);
+      click(2);
+      expect(seen).to.deep.equal(['c']);
+    });
+  }
+
+  it('lets go of replaced rows while its engine is hidden', async () => {
+    const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d'; value.graph.edges = [];
+    value.graph.nodes = [{ id: 'a' }];
+    await fixture(value.graph); const engine = await mounted(value); await settle(value.graph);
+    const seen: string[] = []; value.graph.addEventListener('lr-node-activate', (event) => seen.push(event.detail.nodeId));
+    const click = (): string[] => { engine.callbacks().pick(0, { ctrl: false, shift: false, double: false }); return seen.splice(0); };
+    expect(click()).to.deep.equal(['a']);
+    value.graph.style.display = 'none';
+    await settle(value.graph);
+    const pushes = engine.data.length;
+    value.graph.nodes = [{ id: 'a' }];
+    await settle(value.graph);
+    expect(engine.data.length).to.equal(pushes);
+    expect(click()).to.deep.equal([]);
+    value.graph.style.display = 'block';
+    await waitUntil(() => engine.data.length > pushes, 'the engine has the new rows', { timeout: 3000 });
+    await settle(value.graph);
+    expect(click()).to.deep.equal(['a']);
+  });
+
   it('keeps filtered curvature through typed appearance refresh and list fallback', async () => {
     const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d';
     const edgeCurvature = new Float32Array([0.25, -2]);

@@ -135,6 +135,37 @@ test('drag moves at node depth, cancellation restores its original pin and repla
 });
 
 
+test('a press goes on when the graph is replaced before it ends, but no longer drags', async () => {
+  const { engine, viewport, host } = harness();
+  // Unlike browsers, the event target of Node 22 keeps a capture listener that is removed with `true`.
+  const { canvas } = viewport, remove = canvas.removeEventListener;
+  canvas.removeEventListener = (type, listener, capture) => remove.call(canvas, type, listener, { capture });
+  const picks = []; host.pick = (item) => picks.push(item);
+  let revision = 0, item = 0;
+  const replace = () => engine.setData({ ...data(), pinned: new Uint8Array(2) }, revision++);
+  viewport.pickAt = () => item;
+  replace();
+  await engine.mount({}, host);
+  const start = engine.project(0);
+  const pointer = (type, dx = 0) => {
+    const event = new Event(type, { cancelable: true });
+    Object.assign(event, { pointerId: 1, button: 0, isPrimary: true, clientX: start.x + dx, clientY: start.y, shiftKey: false, ctrlKey: false, metaKey: false });
+    viewport.canvas.dispatchEvent(event);
+  };
+  pointer('pointerdown'); replace(); pointer('lostpointercapture'); replace(); pointer('pointerup');
+  assert.deepEqual(picks.splice(0), [0]);
+  pointer('pointerdown'); replace(); item = 1; pointer('pointerup');
+  assert.deepEqual(picks.splice(0), [1], 'the present item is meant');
+  item = 0;
+  const before = engine.positionOf(0);
+  pointer('pointerdown'); replace(); pointer('pointermove', 20); pointer('pointerup', 20);
+  assert.deepEqual([picks, engine.positionOf(0)], [[], before]);
+  viewport.clickedItem = () => undefined;
+  pointer('pointerdown'); pointer('pointerup');
+  assert.deepEqual(picks, []);
+  engine.dispose();
+});
+
 test('a pointer that cannot be captured still drags, releases and leaves later presses working', async () => {
   const { engine, viewport, host } = harness();
   const picks = []; host.pick = (item) => picks.push(item);

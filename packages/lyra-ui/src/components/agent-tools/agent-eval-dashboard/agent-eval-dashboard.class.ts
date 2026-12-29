@@ -1,5 +1,6 @@
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -32,7 +33,7 @@ import { containShadowChildEvents } from '../../../internal/child-event-containm
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_evaluationDashboardLabel, LYRA_DEFAULT_evaluationDashboardMetricUnavailable, LYRA_DEFAULT_evaluationDashboardNoRuns, LYRA_DEFAULT_evaluationDashboardRunsLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_noData, LYRA_DEFAULT_radialBarSegment, LYRA_DEFAULT_ragEvalDashboardRunsLimit, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_noData, LYRA_DEFAULT_radialBarSegment, LYRA_DEFAULT_ragEvalDashboardRunsLimit, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type EvaluationMetricFormat = 'number' | 'percent' | 'milliseconds' | 'currency';
@@ -89,7 +90,7 @@ function ownMetricValue(run: AgentEvaluationDashboardRun, metricId: string): num
  * @csspart run-label - A run label.
  * @csspart run-meta - Status and metric value.
  * @csspart run-status - A run status badge.
- * @csspart limit - Visible notice when the run history exceeds `maxRenderedRuns`.
+ * @csspart limit - Visible notice when the run history exceeds `maxRenderedRuns`, or when an input limit cut `runs`.
  * @csspart run-status-message - Optional caller-supplied detail for a run status.
  * @csspart empty - The empty history message.
  * @cssprop [--lr-agent-eval-dashboard-active-border-color=var(--lr-color-brand)] - Active metric border.
@@ -118,6 +119,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
     evaluationDashboardMetricUnavailable: LYRA_DEFAULT_evaluationDashboardMetricUnavailable,
     evaluationDashboardNoRuns: LYRA_DEFAULT_evaluationDashboardNoRuns,
     evaluationDashboardRunsLabel: LYRA_DEFAULT_evaluationDashboardRunsLabel,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     noData: LYRA_DEFAULT_noData,
     radialBarSegment: LYRA_DEFAULT_radialBarSegment,
     ragEvalDashboardRunsLimit: LYRA_DEFAULT_ragEvalDashboardRunsLimit,
@@ -327,6 +329,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
             count: this.formatLocaleNumber(runs.length),
           })}</p>`
         : nothing}
+      ${renderInputLimit(this, 'runs', () => this.localize('evaluationDashboardRunsLabel'))}
     </section>`;
   }
 }

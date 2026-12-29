@@ -61,6 +61,7 @@ export interface PdfSearchBridgeHost extends HTMLElement {
   readonly activeHighlightId: string | null;
   readonly updateComplete: Promise<boolean>;
   getPageText(page: number): Promise<string>;
+  requestUpdate(): void;
 }
 
 /** Lazy host bridge for `PdfPageText` and `PdfSearch` (text-quote indexing, highlights, search). */
@@ -136,6 +137,10 @@ export class PdfSearchBridge {
 
   get searchController(): PdfSearch | undefined {
     return this.#search;
+  }
+
+  get highlightsCut(): PdfSearch['highlightsCut'] {
+    return this.#search?.highlightsCut;
   }
 
   get highlights(): Map<number, HighlightLayerItem[]> {
@@ -221,7 +226,7 @@ export class PdfSearchBridge {
   }
 
   clearHighlights(): void {
-    this.#search?.highlights.clear();
+    this.#search?.clearHighlights();
   }
 
   clearResources(): void {
@@ -719,6 +724,10 @@ export class PdfAnnotationsBridge {
 
   redo(): boolean {
     return this.#store.redo();
+  }
+
+  renderAnnotationLimit(): TemplateResult | typeof nothing {
+    return this.#store.renderLimit();
   }
 
   renderAnnotationToolbar(): TemplateResult | typeof nothing {

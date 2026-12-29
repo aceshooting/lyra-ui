@@ -24,11 +24,11 @@ export const styles = css`
     );
     --_lr-dialog-close-color-hover: var(
       --lr-drawer-close-hover-color,
-      var(--lr-dialog-close-hover-color, var(--lr-color-brand))
+      var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))
     );
     --_lr-dialog-close-color-active: var(
       --lr-icon-button-hover-color,
-      var(--lr-drawer-close-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand)))
+      var(--lr-drawer-close-hover-color, var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand))))
     );
   }
   :host([contained]) {

@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Πραγματικό μέγεθος',
   imageViewerAnnotate: 'Σχολιασμός',
   imageViewerHighlightsLabel: 'Επισημασμένες περιοχές',
-  imageViewerHighlightsLimited: 'Εμφάνιση {shown} από {total} επισημάνσεις.',
   imageViewerUnlabeledHighlight: 'Επισήμανση {index}',
   imageViewerAnnotationHint: 'Η λειτουργία σχολιασμού είναι ενεργή. Πατήστε Enter για να τοποθετήσετε μια περιοχή. Χρησιμοποιήστε τα βέλη για μετακίνηση, Shift μαζί με τα βέλη για αλλαγή μεγέθους, Enter για αποθήκευση ή Escape για ακύρωση.',
   imageViewerAnnotationBoxPosition: 'Περιοχή στο {x} τοις εκατό, {y} τοις εκατό, με διαστάσεις {width} επί {height} τοις εκατό.',

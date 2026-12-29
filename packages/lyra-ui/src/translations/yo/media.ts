@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Ìwọ̀n gidi',
   imageViewerAnnotate: 'Fi àlàyé kún un',
   imageViewerHighlightsLabel: 'Àwọn agbègbè tí a ṣe àfihàn',
-  imageViewerHighlightsLimited: 'A ń fi {shown} nínú {total} àfihàn hàn.',
   imageViewerUnlabeledHighlight: 'Àfihàn {index}',
   imageViewerAnnotationHint: 'Ipò àlàyé ti wà ní títàn. Tẹ Enter láti gbé agbègbè kan síbẹ̀, lo àwọn bọ́tìnì ọfà láti gbé e, Shift pẹ̀lú àwọn bọ́tìnì ọfà láti yí ìwọ̀n rẹ̀ padà, Enter láti fi pamọ́, tàbí Escape láti fagilé.',
   imageViewerAnnotationBoxPosition: 'Agbègbè wà ní {x}%, {y}%, ìwọ̀n {width} sí {height}%.',

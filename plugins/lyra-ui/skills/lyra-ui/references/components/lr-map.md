@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** any one of `@aceshooting/lyra-map`; `maplibre-gl`; `dompurify` only for extra features — see `llms/peers.md`
-- **Themeable via** 106 parts, 199 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 107 parts, 199 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `legend-stack`: `--lr-map-legend-stack-gap`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -1813,7 +1813,7 @@ hit routing and `lr-map-click` events. For queries outside that routing, narrow 
 selected engine's type and call `queryRenderedFeatures(point, { layers: [...] })`; `point` is a
 screen position available from `project([longitude, latitude])`.
 
-`markersTruncated: boolean` (read-only) is true when authored marker entries exceed the 2,000-entry
+`markersTruncated: boolean` (read-only) is true, and the map shows a `limit` notice, when authored marker entries exceed the 2,000-entry
 inspection ceiling; it does not count malformed rows skipped within that prefix.
 
 The modular engine automatically prepares initial and replacement style requirements, including
@@ -2212,7 +2212,8 @@ duration), `playback-rate` (speed selector), `playback-follow-button` (camera-fo
 `geolocate-icon`, `geolocate-waiting`, `geolocate-active`, `geolocate-background`, `geolocate-error`,
 `globe-control`, `globe-button`, `globe-icon`, `terrain-control`, `terrain-button`, `terrain-icon`,
 `attribution-link`, `attribution-expanded`, `controls-attribution-expanded`,
-`configuration-error`, `error`, `scene-panel`, `scene-toggle`, `scene-list`, `scene-item`,
+`configuration-error`, `limit` (localized notice shown while only the first 2,000 markers or the first 16 open
+`lr-map-anchor` children are placed), `error`, `scene-panel`, `scene-toggle`, `scene-list`, `scene-item`,
 `scene-pagination`, `scene-status`.
 
 | Scene part | Description |

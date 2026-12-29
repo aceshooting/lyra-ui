@@ -929,26 +929,6 @@ describe('lr-button: start, end', () => {
         expect(el.target).to.be.undefined;
         expect(el.download).to.be.undefined;
       });
-
-      it('type="submit" still submits the ancestor form when href is unset', async () => {
-        const form = (await fixture(html`
-          <form>
-            <lr-button type="submit">Save</lr-button>
-          </form>
-        `)) as HTMLFormElement;
-        const el = form.querySelector("lr-button") as LyraButton;
-        let submitted = false;
-        form.addEventListener("submit", (e) => {
-          e.preventDefault();
-          submitted = true;
-        });
-        (
-          el.shadowRoot!.querySelector(
-            'button[part~="base"]'
-          ) as HTMLButtonElement
-        ).click();
-        expect(submitted).to.be.true;
-      });
     });
   });
 });

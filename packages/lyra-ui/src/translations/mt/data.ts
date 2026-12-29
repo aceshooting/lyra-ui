@@ -284,7 +284,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'tajjeb',
   statTrendBad: 'ħażin',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Fajls',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Varjabbli tal-ambjent',
   envListReveal: 'Uri {name}',

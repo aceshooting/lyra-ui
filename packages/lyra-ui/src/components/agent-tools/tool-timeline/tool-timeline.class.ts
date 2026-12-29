@@ -2,7 +2,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import type { LyraToolApprovalDialog, ToolApprovalDialogCloseReason } from '../tool-approval-dialog/tool-approval-dialog.class.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
 import { approvalRequestsAreForwarded } from '../../../internal/approval-request-scope.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -505,11 +505,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
   }
 
   private inputLimitText(): string {
-    const truncation = publicCollectionTruncation(this, 'entries')!;
-    const number = getNumberFormat(this.effectiveLocale);
-    return this.localize('toolTimelineInputLimit', undefined, {
-      count: number.format(truncation.retained), total: number.format(truncation.source),
-    });
+    return this.localize('toolTimelineInputLimit', undefined, inputLimitCounts(this, 'entries'));
   }
   private redactionCache = new WeakMap<CanonicalToolTimelineEntry, RedactedToolDetail>();
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });

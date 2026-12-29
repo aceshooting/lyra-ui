@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `@aceshooting/lyra-3d` only for extra features — see `llms/peers.md`
-- **Themeable via** 27 parts, 30 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 28 parts, 30 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `annotate-toggle`: `--lr-image-viewer-annotate-active-bg`, `--lr-image-viewer-annotate-active-border-color`; `annotation-box`: `--lr-image-viewer-annotation-box-border`, `--lr-image-viewer-annotation-box-bg`; `highlight`: `--lr-image-viewer-highlight-active-color`, `--lr-image-viewer-highlight-active-border-width`, `--lr-image-viewer-highlight-active-outline-width`, `--lr-image-viewer-highlight-active-outline-offset`, `--lr-image-viewer-annotation-box-border`, `--lr-image-viewer-highlight-fill`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -123,7 +123,7 @@ text.
 when a decoded TIFF has more than one page; chevrons mirror under RTL), `frame` (the
 embedded `lr-pan-zoom`), forwarded aliases `frame-viewport`, `frame-content`, `frame-controls`,
 `rotation-frame` (the axis-swapped 90°/270° layout footprint), `image-wrapper`, `image`,
-`highlight-layer`, `highlight` (carries `data-tone`/`data-active`), `highlight-label`,
+`highlight-layer`, `limit` (localized notice shown while only the first highlights are drawn), `highlight` (carries `data-tone`/`data-active`), `highlight-label`,
 `annotation-box`, `error`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
 latest anchor-jump message; the spoken copy is appended to the shared document-level polite sink
 only while the viewer and its composed ancestors are exposed to the accessibility tree).

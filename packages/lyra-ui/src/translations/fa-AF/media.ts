@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'اندازهٔ اصلی',
   imageViewerAnnotate: 'حاشیه‌نویسی',
   imageViewerHighlightsLabel: 'ناحیه‌های برجسته',
-  imageViewerHighlightsLimited: 'نمایش {shown} از {total} مورد برجسته.',
   imageViewerUnlabeledHighlight: 'برجسته‌سازی {index}',
   imageViewerAnnotationHint: 'حالت حاشیه‌نویسی فعال است. برای قراردادن ناحیه Enter را بزنید؛ برای جابه‌جایی از کلیدهای پیکان، برای تغییر اندازه Shift همراه کلیدهای پیکان، برای ذخیره Enter و برای لغو Escape را بزنید.',
   imageViewerAnnotationBoxPosition: 'ناحیه در {x} درصد، {y} درصد، به اندازهٔ {width} در {height} درصد است.',

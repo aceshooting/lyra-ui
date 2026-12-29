@@ -10,11 +10,11 @@ import { installFakeBrowser, pointerEvent, recordBackingSizes, wheelEvent } from
 async function setup(t, options) {
   const parameters = { MAX_RENDERBUFFER_SIZE: 8192, MAX_TEXTURE_SIZE: 8192 };
   const browser = installFakeBrowser({ pixel: [0, 0, 0, 0], context2d: true, parameters });
-  const engine = createEngine(options), cameras = [], lost = [];
+  const engine = createEngine(options), cameras = [], lost = [], picks = [];
   t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
-  await engine.mount(browser.container, { hover() {}, pick() {}, camera: (camera) => cameras.push(camera), lost: (reason) => lost.push(reason) });
+  await engine.mount(browser.container, { hover() {}, pick: (item, { double }) => picks.push(double), camera: (camera) => cameras.push(camera), lost: (reason) => lost.push(reason) });
   engine.resize(640, 480);
-  return { browser, engine, cameras, lost };
+  return { browser, engine, cameras, lost, picks };
 }
 const pair = (extra) => ({ nodeCount: 2, positions: new Float32Array([0, 0, 0, 0, 0, 100]), source: new Uint32Array([0]), target: new Uint32Array([1]), ...extra });
 const camera = { yaw: 0.3, pitch: 0.2, distance: 321, target: { x: 1, y: 2, z: 3 } };
@@ -40,6 +40,120 @@ test('a camera from the host is not reported back in place of a gesture', async 
     cameras.length = 0;
   }
 });
+
+test('a click does nothing until the canvas shows the first graph', async (t) => {
+  const { browser, engine, picks } = await setup(t);
+  const press = () => { for (const type of ['pointerdown', 'pointerup', 'dblclick']) browser.canvas.dispatchEvent(pointerEvent(type, { clientX: 50, clientY: 50 })); };
+  engine.setData(pair(), 1);
+  press();
+  assert.deepEqual(picks, []);
+  browser.flushFrames();
+  press();
+  assert.deepEqual(picks, [false, true]);
+});
+
+for (const [name, prepare] of [
+  ['without data', () => {}],
+  ['after its context was restored', ({ browser, engine }) => {
+    engine.setData(pair(), 1);
+    browser.flushFrames();
+    for (const type of ['webglcontextlost', 'webglcontextrestored']) browser.canvas.dispatchEvent(new Event(type));
+  }],
+  ['resized while a new graph waits', ({ browser, engine }) => {
+    engine.setData(pair(), 1);
+    browser.flushFrames();
+    engine.setData(pair(), 2);
+    engine.resize(320, 240);
+  }],
+]) {
+  test(`a click on a blank canvas ${name} does nothing`, async (t) => {
+    const context = await setup(t), { browser, picks } = context;
+    const press = () => { for (const type of ['pointerdown', 'pointerup']) browser.canvas.dispatchEvent(pointerEvent(type, { clientX: 50, clientY: 50 })); };
+    prepare(context);
+    press();
+    assert.deepEqual(picks, []);
+    browser.flushFrames();
+    press();
+    assert.deepEqual(picks, [false]);
+  });
+}
+
+test('a click counts while the graph is replaced on every frame, but only on the item that was shown', async (t) => {
+  const { browser, engine, picks } = await setup(t);
+  let revision = 1;
+  const replace = () => engine.setData(pair(), revision++);
+  const frame = () => { browser.flushFrames(); replace(); };
+  const press = (between) => {
+    for (const type of ['pointerdown', 'pointerup', 'dblclick']) { browser.canvas.dispatchEvent(pointerEvent(type, { clientX: 50, clientY: 50 })); between(); }
+  };
+  replace();
+  browser.canvas.dispatchEvent(pointerEvent('pointermove', { clientX: 50, clientY: 50 }));
+  frame();
+  const { calls } = browser.gl;
+  calls.length = 0;
+  replace();
+  assert.deepEqual(calls.filter(([name]) => name === 'readPixels'), [], 'new data alone reads nothing back');
+  press(frame);
+  assert.deepEqual(picks.splice(0), [false, true]);
+  let reads = 0;
+  Object.defineProperty(browser.gl, 'pixel', { get: () => [0, 0, ++reads === 1 ? 1 : 2, 0] });
+  press(() => {});
+  assert.deepEqual(picks, [], 'another item came to that place');
+});
+
+test('lookups between new data and its frame read the drawn graph, and the click after them still counts', async (t) => {
+  const { browser, engine, picks } = await setup(t);
+  const send = (...types) => { for (const type of types) browser.canvas.dispatchEvent(pointerEvent(type, { clientX: 50, clientY: 50 })); };
+  const uploads = () => browser.gl.calls.filter(([name]) => name === 'texSubImage2D').length;
+  engine.setData(pair(), 1);
+  browser.flushFrames();
+  send('pointerdown');
+  engine.setData(pair(), 2);
+  const before = uploads();
+  engine.pick(50, 50);
+  assert.equal(uploads(), before, 'the waiting graph is not uploaded');
+  send('pointerup', 'dblclick');
+  assert.deepEqual(picks, [false, true]);
+});
+
+test('a lookup before the next frame gives the row that the shown edge has in the new data', async (t) => {
+  const { browser, engine } = await setup(t);
+  Object.defineProperty(browser.gl, 'pixel', { get: () => [0, 0, 3, 255] });
+  engine.setData(pair(), 1);
+  browser.flushFrames();
+  assert.equal(engine.pick(50, 50), 2);
+  engine.setData(pair({ nodeCount: 3, positions: new Float32Array(9) }), 2);
+  assert.equal(engine.pick(50, 50), 3);
+  engine.setData(pair({ source: new Uint32Array(), target: new Uint32Array() }), 3);
+  assert.equal(engine.pick(50, 50), null, 'the new data has no such edge');
+});
+
+test('a click on a canvas restored after another click does not count while new data waits', async (t) => {
+  const { browser, engine, picks } = await setup(t);
+  const click = () => { for (const type of ['pointerdown', 'pointerup']) browser.canvas.dispatchEvent(pointerEvent(type, { clientX: 50, clientY: 50 })); };
+  engine.setData(pair(), 1);
+  browser.flushFrames();
+  engine.setData(pair(), 2);
+  click();
+  assert.deepEqual(picks, [false]);
+  for (const type of ['webglcontextlost', 'webglcontextrestored']) browser.canvas.dispatchEvent(new Event(type));
+  click();
+  assert.deepEqual(picks, [false]);
+});
+
+for (const [name, nodeCount, item, expected] of [['another kind of item with the same number', 3, 2, []], ['the same edge with another number', 3, 3, [false]]]) {
+  test(`a click on an edge ${expected.length ? 'counts for' : 'is not taken for'} ${name}`, async (t) => {
+    const { browser, engine, picks } = await setup(t);
+    const items = [2, item];
+    engine.setData(pair(), 1);
+    browser.flushFrames();
+    engine.setData(pair({ nodeCount, positions: new Float32Array(nodeCount * 3) }), 2);
+    Object.defineProperty(browser.gl, 'pixel', { get: () => [0, 0, items.shift() + 1, 255] });
+    for (const type of ['pointerdown', 'pointerup']) browser.canvas.dispatchEvent(pointerEvent(type, { clientX: 50, clientY: 50 }));
+    assert.deepEqual(picks, expected);
+    assert.equal(items.length, 0);
+  });
+}
 
 test('no step of a resize requests a graph or label canvas over the limits', async (t) => {
   const { browser, engine } = await setup(t);

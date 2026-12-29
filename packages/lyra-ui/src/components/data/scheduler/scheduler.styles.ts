@@ -60,6 +60,7 @@ export const styles = css`
   [part~='day-header']:focus-visible { ${focusRingInwardOffset} }
   [part~='day-header-today'] { color: var(--lr-scheduler-today-color, var(--lr-color-brand)); }
   [part~='day-header-today'] [part='day-header-date'] { font-weight: var(--lr-font-weight-semibold); }
+  [part='day-header-weekday'], [part='day-header-date'] { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   [part='day-header-weekday'] { font-size: var(--lr-font-size-xs); color: inherit; }
   [part='day-header-date'] { font-size: var(--lr-font-size-lg); }
 
@@ -199,7 +200,9 @@ export const styles = css`
 
   /* A narrow allocation shows one day: the headers stay as a compact strip of day toggles. */
   @container ${mediumContainerQuery} {
-    [data-collapsible='true'] [part='day-headers'] { grid-template-columns: repeat(var(--_lr-scheduler-days), minmax(0, 1fr)); }
+    /* Above one column there is nothing to align with, and every day has to fit. */
+    [data-collapsible='true'] [part='day-headers'] { grid-template-columns: repeat(var(--_lr-scheduler-days), minmax(0, 1fr)); scrollbar-gutter: auto; }
+    [data-collapsible='true'] [part~='day-header'] { min-inline-size: 0; }
     [data-collapsible='true'] [part='corner'] { display: none; }
     [data-collapsible='true'] [part='day-header-date'] { font-size: var(--lr-font-size-m); }
     [data-collapsible='true'] [part~='day-header-active'] { background: var(--lr-scheduler-day-header-active-bg, var(--lr-color-brand-quiet)); }

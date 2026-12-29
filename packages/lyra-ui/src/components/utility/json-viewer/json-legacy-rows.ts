@@ -262,12 +262,11 @@ function walkJsonRows(
 /**
  * Projects an admitted JSON snapshot into a flat preorder row list (opening/scalar rows plus
  * closing bracket rows for expanded containers) in a single pass, returning `null` when total
- * visible rows stay at or below `threshold` so small trees render direct nested DOM.
+ * visible rows stay at or below `JSON_LEGACY_VIRTUAL_THRESHOLD` so small trees render direct nested DOM.
  */
 export function flattenJsonRowsIfLarge(
   root: JsonSnapshotValue,
   deps: JsonFlattenDeps,
-  threshold = JSON_LEGACY_VIRTUAL_THRESHOLD,
 ): JsonFlatProjection | null {
   const { rows, truncated, remaining } = walkJsonRows([{
     kind: 'visit',
@@ -277,7 +276,7 @@ export function flattenJsonRowsIfLarge(
     keyLabel: undefined,
     depth: 0,
   }], new WeakSet(), deps.maxNodes, deps, false);
-  if (rows.length <= threshold) return null;
+  if (rows.length <= JSON_LEGACY_VIRTUAL_THRESHOLD) return null;
   return { rows, truncated, nodeCount: deps.maxNodes - remaining, ...buildJsonRowIndexes(rows) };
 }
 
@@ -299,14 +298,13 @@ function buildJsonRowIndexes(rows: readonly JsonFlatRow[]): {
  * Incrementally splices a single container expand/collapse into an existing untruncated flat JSON
  * projection so toggling one node avoids re-flattening the entire tree from root. Returns
  * `undefined` when a full flatten is required (truncated budget, missing target, or overflow), and
- * `null` when collapsing drops the row count at or below `threshold`.
+ * `null` when collapsing drops the row count at or below `JSON_LEGACY_VIRTUAL_THRESHOLD`.
  */
 export function patchJsonFlatProjection(
   previous: JsonFlatProjection,
   pathKey: string,
   expanded: boolean,
   deps: JsonFlattenDeps,
-  threshold = JSON_LEGACY_VIRTUAL_THRESHOLD,
 ): JsonFlatProjection | null | undefined {
   if (previous.truncated) return undefined;
   const headIndex = previous.rowIndexByPath.get(pathKey);
@@ -331,7 +329,7 @@ export function patchJsonFlatProjection(
     }
     if (closeIndex < 0) return undefined;
     const nextLength = previous.rows.length - (closeIndex - headIndex);
-    if (nextLength <= threshold) return null;
+    if (nextLength <= JSON_LEGACY_VIRTUAL_THRESHOLD) return null;
     const collapsed: JsonFlatRow = { ...head, expanded: false, total: deps.containerSize(head.value) };
     const nextRows = previous.rows.slice(0, headIndex).concat(collapsed, previous.rows.slice(closeIndex + 1));
     return {

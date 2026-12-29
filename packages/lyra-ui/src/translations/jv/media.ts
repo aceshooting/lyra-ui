@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Ukuran asli',
   imageViewerAnnotate: 'Wenehi anotasi',
   imageViewerHighlightsLabel: 'Area sing disorot',
-  imageViewerHighlightsLimited: 'Nampilake {shown} saka {total} sorotan.',
   imageViewerUnlabeledHighlight: 'Sorotan {index}',
   imageViewerAnnotationHint: 'Mode anotasi aktif. Pencet Enter kanggo nyelehake area, banjur gunakake tombol panah kanggo mindhah, Shift lan tombol panah kanggo ngowahi ukurane, Enter kanggo nyimpen, utawa Escape kanggo mbatalake.',
   imageViewerAnnotationBoxPosition: 'Area ing {x} persen, {y} persen, amba {width} lan dhuwur {height} persen.',

@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'ውይይት',
   agentWorkspaceDetails: 'የአሂድ ዝርዝሮች',
   agentWorkspaceRun: 'የወኪል አሂድ',
-  agentWorkspaceTools: 'መሣሪያዎች',
   agentWorkspaceRetrieval: 'የተመለሰ አውድ',
   agentWorkspaceGrounding: 'መሠረት ማድረግ',
   agentWorkspaceContext: 'አውድ',

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated property** `autoCorrect` since `unreleased`; use property `autocorrect`; removal not before `41.0.0` — The native autocorrect property is a boolean, and other controls use it.
 - **Optional peers** none
-- **Themeable via** 20 parts, 5 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 21 parts, 5 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -83,7 +83,8 @@ save and run events still carry the workspace in full.
 
 **CSS parts:** `base`, `toolbar`, `editor`, `size-notice`, `messages`, `message`, `message-role`,
 `message-content`, `message-actions`, `move-message-up`, `move-message-down`, `remove-message`,
-`add-message`, `variables`, `variable`, `versions`, `version`, `preview`, `save`, `run`.
+`add-message`, `variables`, `variable`, `versions`, `version`, `preview`, `save`, `run`,
+`limit` (localized notice shown when `versions` exceeds the collection input limit).
 
 Each `message-content` textarea deliberately keeps native vertical resizing. Prompt Studio exposes
 neither a configurable `resize` surface nor auto-grow behavior; use a dedicated editor when either

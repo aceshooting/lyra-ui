@@ -176,9 +176,11 @@ function optionalFiniteNumber(value: unknown, positive = false): number | undefi
   return !positive || normalized > 0 ? normalized : undefined;
 }
 
-function normalizeOptions(value: unknown): readonly ConditionBuilderFieldOption[] {
+function normalizeOptions(value: unknown, cut: (limit: number) => void): readonly ConditionBuilderFieldOption[] {
   if (!isRuntimeArray(value)) return EMPTY_OPTIONS;
-  return normalizeLabeledOptions(value, MAX_OPTIONS, MAX_TEXT);
+  const options = normalizeLabeledOptions(value, MAX_OPTIONS, MAX_TEXT);
+  if ((readOwnArrayLength(value) ?? 0) > MAX_OPTIONS) cut(options.length);
+  return options;
 }
 
 function normalizeOperators(value: unknown): readonly ConditionBuilderOperator[] | undefined {
@@ -201,7 +203,7 @@ function normalizeOperators(value: unknown): readonly ConditionBuilderOperator[]
   return result.length > 0 ? Object.freeze(result) : undefined;
 }
 
-export function normalizeFields(value: unknown): readonly ConditionBuilderField[] {
+export function normalizeFields(value: unknown, cut: (limit: number) => void = () => {}): readonly ConditionBuilderField[] {
   if (!isRuntimeArray(value)) return EMPTY_FIELDS;
   const length = readOwnArrayLength(value);
   if (length === undefined) return EMPTY_FIELDS;
@@ -219,7 +221,7 @@ export function normalizeFields(value: unknown): readonly ConditionBuilderField[
     names.add(name);
     const label = boundedString(readOwnDataValue(candidate, 'label'));
     const placeholder = boundedString(readOwnDataValue(candidate, 'placeholder'));
-    const options = normalizeOptions(readOwnDataValue(candidate, 'options'));
+    const options = normalizeOptions(readOwnDataValue(candidate, 'options'), cut);
     const operators = normalizeOperators(readOwnDataValue(candidate, 'operators'));
     const min = type === 'number'
       ? optionalFiniteNumber(readOwnDataValue(candidate, 'min'))
@@ -244,6 +246,7 @@ export function normalizeFields(value: unknown): readonly ConditionBuilderField[
       ...(step !== undefined ? { step } : {}),
     }));
   }
+  if (length > limit) cut(result.length);
   return Object.freeze(result);
 }
 

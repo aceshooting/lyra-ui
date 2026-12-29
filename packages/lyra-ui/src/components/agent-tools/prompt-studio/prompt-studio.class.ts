@@ -4,6 +4,7 @@ import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -29,7 +30,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_promptStudioAddMessage, LYRA_DEFAULT_promptStudioLabel, LYRA_DEFAULT_promptStudioLargeWorkspace, LYRA_DEFAULT_promptStudioMessageContent, LYRA_DEFAULT_promptStudioMessageRole, LYRA_DEFAULT_promptStudioMessages, LYRA_DEFAULT_promptStudioMoveMessageDown, LYRA_DEFAULT_promptStudioMoveMessageUp, LYRA_DEFAULT_promptStudioPreview, LYRA_DEFAULT_promptStudioPreviewLimit, LYRA_DEFAULT_promptStudioRemoveMessage, LYRA_DEFAULT_promptStudioRemoveMessageNumbered, LYRA_DEFAULT_promptStudioRoleTool, LYRA_DEFAULT_promptStudioRun, LYRA_DEFAULT_promptStudioSave, LYRA_DEFAULT_promptStudioVariableName, LYRA_DEFAULT_promptStudioVariableValue, LYRA_DEFAULT_promptStudioVariables, LYRA_DEFAULT_promptStudioVersions } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_promptStudioRoleAssistant, LYRA_DEFAULT_promptStudioRoleSystem, LYRA_DEFAULT_promptStudioRoleUser } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_promptStudioRoleAssistant, LYRA_DEFAULT_promptStudioRoleSystem, LYRA_DEFAULT_promptStudioRoleUser } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Conversation message roles plus the tool-result role needed by prompt authoring. */
@@ -144,6 +145,7 @@ const WORKSPACE_SIZE_NOTICE_THRESHOLD = 500;
  * @csspart variable - One variable row.
  * @csspart versions - Saved-version controls.
  * @csspart version - One saved version.
+ * @csspart limit - Localized notice shown when an input limit cut `versions`.
  * @csspart preview - Resolved read-only preview.
  * @csspart save - The save action.
  * @csspart run - The run action.
@@ -160,6 +162,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     promptStudioAddMessage: LYRA_DEFAULT_promptStudioAddMessage,
     promptStudioLabel: LYRA_DEFAULT_promptStudioLabel,
     promptStudioLargeWorkspace: LYRA_DEFAULT_promptStudioLargeWorkspace,
@@ -946,6 +949,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                 )}
               </nav>`
             : nothing}
+          ${renderInputLimit(this, 'versions', () => this.localize('promptStudioVersions'))}
         </div>
         <section part="preview" aria-label=${this.localize('promptStudioPreview')}>${this.renderSubheading(this.localize('promptStudioPreview'))}${previews === null
           ? html`<p>${this.localize('promptStudioPreviewLimit')}</p>`

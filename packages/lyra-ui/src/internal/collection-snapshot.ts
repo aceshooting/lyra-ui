@@ -11,6 +11,7 @@ import {
 } from './data-descriptors.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-mode-attribute-warning.js';
 import { registerReadonlyDateSnapshot } from './dom-guards.js';
+import { getPlainNumberFormat } from './intl-cache.js';
 import { isRuntimeArray } from './object-guards.js';
 
 /** Maximum number of plain-record properties retained across one snapshot. */
@@ -1526,6 +1527,14 @@ export function publicCollectionTruncation(
   property: PropertyKey
 ): CollectionTruncation | undefined {
   return collectionTruncations.get(host)?.get(property);
+}
+
+/** Values for a localized notice about an owned collection; `undefined` while nothing was cut. */
+export function inputLimitCounts(host: object, property: string): { count: string; total: string } | undefined {
+  const loss = publicCollectionTruncation(host, property);
+  if (!loss) return undefined;
+  const number = getPlainNumberFormat((host as { readonly effectiveLocale: string }).effectiveLocale);
+  return { count: number.format(loss.retained), total: number.format(loss.source) };
 }
 
 /** Snapshots an emitted detail when the emitting class enrolls the event as immutable. */

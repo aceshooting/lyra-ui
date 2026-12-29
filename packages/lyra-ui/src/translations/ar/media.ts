@@ -180,7 +180,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'الحجم الفعلي',
   imageViewerAnnotate: 'إضافة تعليق توضيحي',
   imageViewerHighlightsLabel: 'المناطق المميّزة',
-  imageViewerHighlightsLimited: 'عرض {shown} من {total} تمييزًا.',
   imageViewerUnlabeledHighlight: 'تمييز {index}',
   imageViewerAnnotationHint: 'وضع التعليقات التوضيحية مُفعَّل. اضغط Enter لوضع منطقة، ثم استخدم مفاتيح الأسهم لتحريكها، وShift مع مفاتيح الأسهم لتغيير حجمها، وEnter للحفظ، أو Escape للإلغاء.',
   imageViewerAnnotationBoxPosition: 'منطقة عند {x} بالمئة، {y} بالمئة، بأبعاد {width} × {height} بالمئة.',

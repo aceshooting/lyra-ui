@@ -74,8 +74,9 @@ export interface CanvasNodeLabel {
   x: number;
   y: number;
   text: string;
-  /** Higher values win cell slots in dense graphs (`selected > hovered > degree/radius`). */
+  /** Higher values win cell slots in dense graphs (`hovered > degree/radius`), after every selected label. */
   priority?: number;
+  selected?: boolean;
 }
 interface CanvasRing {
   x: number;
@@ -119,6 +120,8 @@ export interface CanvasScene {
   keyboardFocusLink?: CanvasFocusLink;
   keyboardFocusHull?: CanvasFocusHull;
   showNodeLabels: boolean;
+  /** The zoom level shows and hides the node labels, so `showNodeLabels` can change within a gesture. */
+  nodeLabelsFollowZoom?: boolean;
   haloColor: string;
   selectedColor: string;
   dimmedOpacity?: number;
@@ -206,6 +209,8 @@ function inGridRange(from: number, to: number): boolean {
   return from >= -GRID_CELL_LIMIT && to < GRID_CELL_LIMIT;
 }
 
+const labelRank = (label: CanvasNodeLabel): number => (label.priority ?? 0) + (label.selected ? 1_000_000 : 0);
+
 /**
  * World-space spatial grid built per layout revision to bucket node labels by cell and priority
  * (`selected > hovered > degree/radius`). Pan/zoom frames query only visible cells and cap labels
@@ -254,7 +259,7 @@ export class LabelGrid {
     }
     for (const bucket of this.buckets.values()) {
       if (bucket.length > 1) {
-        bucket.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+        bucket.sort((a, b) => labelRank(b) - labelRank(a));
       }
     }
   }
@@ -304,7 +309,7 @@ export class LabelGrid {
         const cy = Math.floor(first.y * inv);
         if (cx < startCx || cx > endCx || cy < startCy || cy > endCy) continue;
         if (stride > 1 && ((cx - startCx) % stride !== 0 || (cy - startCy) % stride !== 0)) {
-          if ((first.priority ?? 0) < 500_000) continue;
+          if (labelRank(first) < 500_000) continue;
         }
         const limit = Math.min(bucket.length, perCell);
         for (let i = 0; i < limit; i++) {
@@ -323,7 +328,7 @@ export class LabelGrid {
         if (!bucket) continue;
         if (rowStrided || (stride > 1 && (cx - startCx) % stride !== 0)) {
           const top = bucket[0]!;
-          if ((top.priority ?? 0) >= 500_000) {
+          if (labelRank(top) >= 500_000) {
             visit(top);
             if (++drawn >= maxDrawn) return drawn;
           }
@@ -532,21 +537,29 @@ function traceShape(
   path.closePath();
 }
 
+const ARROW_HALF_WIDTH = 0.4;
+const arrowSize = (link: CanvasLink): number => Math.max(6, link.width * 3);
+
+/** The farthest a link paints from its line, with its stroke and the corners of its arrowhead. */
+const linkReach = (link: CanvasLink, thick: number): number =>
+  Math.max(thick * 3, arrowSize(link) * Math.hypot(1, ARROW_HALF_WIDTH));
+
 function drawArrowhead(ctx: CanvasRenderingContext2D, link: CanvasLink): void {
   const dx = link.x2 - link.x1;
   const dy = link.y2 - link.y1;
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len;
   const uy = dy / len;
-  const size = Math.max(6, link.width * 3);
+  const size = arrowSize(link);
   const bx = link.x2 - ux * size;
   const by = link.y2 - uy * size;
   const px = -uy;
   const py = ux;
   ctx.beginPath();
   ctx.moveTo(link.x2, link.y2);
-  ctx.lineTo(bx + px * size * 0.4, by + py * size * 0.4);
-  ctx.lineTo(bx - px * size * 0.4, by - py * size * 0.4);
+  const half = size * ARROW_HALF_WIDTH;
+  ctx.lineTo(bx + px * half, by + py * half);
+  ctx.lineTo(bx - px * half, by - py * half);
   ctx.closePath();
   ctx.fillStyle = ctx.strokeStyle as string;
   ctx.fill();
@@ -588,12 +601,45 @@ function drawKeyboardFocusCue(
     drawRing(ctx, scene.keyboardFocusRing, scene.haloColor, scene.borderWidths?.[1] ?? 2);
 }
 
+interface SceneView {
+  readonly hasViewport: boolean;
+  readonly invK: number;
+  readonly viewMinX: number;
+  readonly viewMinY: number;
+  readonly viewMaxX: number;
+  readonly viewMaxY: number;
+}
+
+/** The part of the world a viewport shows; without a viewport, all of it. */
+function sceneView(camera: CanvasCamera, viewport?: { width: number; height: number }): SceneView {
+  const invK = camera.k > 0 ? 1 / camera.k : 1;
+  return {
+    hasViewport: Boolean(viewport),
+    invK,
+    viewMinX: viewport ? -camera.x * invK : -Infinity,
+    viewMinY: viewport ? -camera.y * invK : -Infinity,
+    viewMaxX: viewport ? (viewport.width - camera.x) * invK : Infinity,
+    viewMaxY: viewport ? (viewport.height - camera.y) * invK : Infinity,
+  };
+}
+
+function outsideView(view: SceneView, left: number, right: number, y: number, padding: number): boolean {
+  return view.hasViewport && (
+    right + padding < view.viewMinX || y + padding < view.viewMinY ||
+    left - padding > view.viewMaxX || y - padding > view.viewMaxY
+  );
+}
+
+/** One cull margin per frame: the font size does not change between labels. */
+const labelFontPx = (scene: CanvasScene): number => parseFloat(scene.font) || 12;
+
 /**
  * Draws one full frame: hulls -> links (+arrowheads) -> edge labels (halo then fill) -> nodes
  * (+selection stroke) -> node labels -> expand badges -> focus halo -> keyboard focus ring. `ctx` is expected to
  * already have the caller's own DPR scale applied; this function applies `camera` (pan/zoom) on
  * top via `ctx.transform()`, scoped to a `save()`/`restore()` pair so it never leaks into the
  * caller's own transform state.
+ * @internal
  */
 export function drawGraphScene(
   ctx: CanvasRenderingContext2D,
@@ -601,13 +647,23 @@ export function drawGraphScene(
   scene: CanvasScene,
   viewport?: { width: number; height: number },
 ): void {
-  const hasViewport = Boolean(viewport);
-  const invK = camera.k > 0 ? 1 / camera.k : 1;
-  const viewMinX = hasViewport ? -camera.x * invK : -Infinity;
-  const viewMinY = hasViewport ? -camera.y * invK : -Infinity;
-  const viewMaxX = hasViewport ? (viewport!.width - camera.x) * invK : Infinity;
-  const viewMaxY = hasViewport ? (viewport!.height - camera.y) * invK : Infinity;
+  const view = sceneView(camera, viewport);
+  ctx.save();
+  ctx.transform(camera.k, 0, 0, camera.k, camera.x, camera.y);
+  drawSceneMarks(ctx, camera, scene, view);
+  drawSceneLabels(ctx, camera, scene, view);
+  drawSceneFocus(ctx, scene);
+  ctx.restore();
+}
 
+/** Everything below the node labels: hulls, links, edge labels and nodes. */
+function drawSceneMarks(
+  ctx: CanvasRenderingContext2D,
+  camera: CanvasCamera,
+  scene: CanvasScene,
+  view: SceneView,
+): void {
+  const { hasViewport, invK, viewMinX, viewMinY, viewMaxX, viewMaxY } = view;
   const segmentOutside = (x1: number, y1: number, x2: number, y2: number, padding: number): boolean => {
     if (!hasViewport) return false;
     const minX = viewMinX - padding;
@@ -643,14 +699,6 @@ export function drawGraphScene(
     );
   };
 
-  const outside = (left: number, right: number, y: number, padding: number): boolean => {
-    if (!hasViewport) return false;
-    return right + padding < viewMinX || y + padding < viewMinY || left - padding > viewMaxX || y - padding > viewMaxY;
-  };
-
-  ctx.save();
-  ctx.transform(camera.k, 0, 0, camera.k, camera.x, camera.y);
-
   const hullOpacity = scene.hullOpacity ?? 0.12;
   for (const hull of scene.hulls) {
     const path = hullPath(hull);
@@ -666,7 +714,7 @@ export function drawGraphScene(
   }
 
   const dimmedOpacity = scene.dimmedOpacity ?? 1;
-  const [thin, medium, thick] = scene.borderWidths ?? [1, 2, 3];
+  const [, medium, thick] = scene.borderWidths ?? [1, 2, 3];
   const styleLink = (link: CanvasLink): void => {
     ctx.strokeStyle = link.selected ? scene.selectedColor : link.color;
     ctx.lineWidth = link.selected ? thick : link.width;
@@ -716,7 +764,7 @@ export function drawGraphScene(
   if (hasDirected) {
     for (let i = 0; i < scene.links.length; i++) {
       const link = scene.links[i]!;
-      if (link.width <= 0 || !link.directed || segmentOutside(link.x1, link.y1, link.x2, link.y2, Math.max(6, link.width * 3))) continue;
+      if (link.width <= 0 || !link.directed || segmentOutside(link.x1, link.y1, link.x2, link.y2, linkReach(link, thick))) continue;
       styleLink(link);
       drawArrowhead(ctx, link);
     }
@@ -724,8 +772,7 @@ export function drawGraphScene(
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
 
-  // One cull margin per frame: the font size does not change between labels.
-  const fontPx = parseFloat(scene.font) || 12;
+  const fontPx = labelFontPx(scene);
   const labelCullMargin = Math.max(16, fontPx);
   if (scene.edgeLabels.length) {
     ctx.font = scene.font;
@@ -744,7 +791,7 @@ export function drawGraphScene(
         if (label.x + approxHalf < viewMinX || label.x - approxHalf > viewMaxX) continue;
       }
       const width = measuredLabelWidth(ctx, label.text, scene.font);
-      if (outside(label.x - width / 2, label.x + width / 2, label.y, edgePad)) continue;
+      if (outsideView(view, label.x - width / 2, label.x + width / 2, label.y, edgePad)) continue;
       ctx.strokeText(label.text, label.x, label.y);
       ctx.fillText(label.text, label.x, label.y);
     }
@@ -754,7 +801,7 @@ export function drawGraphScene(
   let lastNodeAlpha = -1;
   for (let i = 0; i < scene.nodes.length; i++) {
     const node = scene.nodes[i]!;
-    if (outside(node.x, node.x, node.y, node.r * Math.SQRT2 + medium)) continue;
+    if (outsideView(view, node.x, node.x, node.y, node.r * Math.SQRT2 + medium)) continue;
     const alpha = node.dimmed ? dimmedOpacity : 1;
     if (alpha !== lastNodeAlpha) {
       ctx.globalAlpha = alpha;
@@ -774,7 +821,19 @@ export function drawGraphScene(
     }
   }
   ctx.globalAlpha = 1;
+}
 
+/** The node labels and the expand badges above them. */
+function drawSceneLabels(
+  ctx: CanvasRenderingContext2D,
+  camera: CanvasCamera,
+  scene: CanvasScene,
+  view: SceneView,
+): void {
+  const { hasViewport, viewMinX, viewMinY, viewMaxX, viewMaxY } = view;
+  const [thin, , thick] = scene.borderWidths ?? [1, 2, 3];
+  const fontPx = labelFontPx(scene);
+  const labelCullMargin = Math.max(16, fontPx);
   if (scene.showNodeLabels && scene.nodeLabels.length) {
     ctx.font = scene.font;
     // Label coordinates are physical canvas positions immediately after each node. `start`
@@ -795,7 +854,7 @@ export function drawGraphScene(
         if (label.x + maxWidth < viewMinX) return;
       }
       const width = measuredLabelWidth(ctx, label.text, scene.font);
-      if (outside(label.x, label.x + width, label.y, labelCullMargin)) return;
+      if (outsideView(view, label.x, label.x + width, label.y, labelCullMargin)) return;
       ctx.strokeText(label.text, label.x, label.y);
       ctx.fillText(label.text, label.x, label.y);
     };
@@ -826,7 +885,7 @@ export function drawGraphScene(
     for (const indicator of expandIndicators) {
       const bx = indicator.x + indicator.r * EXPAND_BADGE_OFFSET;
       const by = indicator.y - indicator.r * EXPAND_BADGE_OFFSET;
-      if (outside(bx, bx, by, EXPAND_BADGE_R + thin)) continue;
+      if (outsideView(view, bx, bx, by, EXPAND_BADGE_R + thin)) continue;
       const path = new Path2D();
       path.arc(bx, by, EXPAND_BADGE_R, 0, Math.PI * 2);
       ctx.fillStyle = scene.expandBadgeFill ?? '';
@@ -842,11 +901,12 @@ export function drawGraphScene(
       ctx.stroke();
     }
   }
+}
 
-  if (scene.focusHalo) drawRing(ctx, scene.focusHalo, scene.haloColor, medium);
+/** The focus halo and the keyboard cue, above everything else. */
+function drawSceneFocus(ctx: CanvasRenderingContext2D, scene: CanvasScene): void {
+  if (scene.focusHalo) drawRing(ctx, scene.focusHalo, scene.haloColor, scene.borderWidths?.[1] ?? 2);
   drawKeyboardFocusCue(ctx, scene);
-
-  ctx.restore();
 }
 
 /** `0` (`rgb(0,0,0)`, a cleared/transparent canvas's default readback) is reserved for "no hit" --
@@ -1054,83 +1114,220 @@ export interface BitmapCacheDrawOptions {
   readonly createSurface?: (pixelWidth: number, pixelHeight: number) => BitmapCacheSurface | undefined;
 }
 
+interface SceneBounds { minX: number; minY: number; maxX: number; maxY: number }
+
+/** World box around everything a bitmap holds, or `undefined` where only drawing would tell. The box
+ *  may be too large, never too small: a view beyond it is known to be empty. */
+function sceneBounds(scene: CanvasScene): SceneBounds | undefined {
+  if (scene.hulls.length || scene.edgeLabels.length || scene.expandIndicators?.length) return undefined;
+  const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  const add = (x: number, y: number, pad: number, right = pad): void => {
+    if (x - pad < box.minX) box.minX = x - pad;
+    if (x + right > box.maxX) box.maxX = x + right;
+    if (y - pad < box.minY) box.minY = y - pad;
+    if (y + pad > box.maxY) box.maxY = y + pad;
+  };
+  const [, medium, thick] = scene.borderWidths ?? [1, 2, 3];
+  for (const node of scene.nodes) add(node.x, node.y, node.r * Math.SQRT2 + medium);
+  for (const link of scene.links) {
+    const pad = linkReach(link, thick);
+    add(link.x1, link.y1, pad);
+    add(link.x2, link.y2, pad);
+  }
+  const fontPx = labelFontPx(scene);
+  const pad = Math.max(16, fontPx) + thick;
+  // Two ems per character is a generous bound without measuring each label.
+  for (const label of scene.nodeLabels) add(label.x, label.y, pad, label.text.length * fontPx * 2 + pad);
+  return Number.isFinite(box.minX + box.minY + box.maxX + box.maxY) ? box : undefined;
+}
+
+interface BitmapCacheLayer {
+  surface?: BitmapCacheSurface | undefined;
+  ctx?: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | undefined;
+}
+
+function releaseLayer(layer: BitmapCacheLayer): void {
+  if (layer.surface) {
+    layer.surface.width = 0;
+    layer.surface.height = 0;
+  }
+  layer.surface = undefined;
+  layer.ctx = undefined;
+}
+
+/** Drawing into a lost context does nothing, so its surface has no picture. Not every engine can tell. */
+const isLost = (layer: BitmapCacheLayer): boolean =>
+  (layer.ctx as Partial<CanvasRenderingContext2D> | undefined)?.isContextLost?.() === true;
+
+/** What a painted surface shows: the state it was painted from and the camera it was painted with. */
+interface BitmapPicture {
+  readonly scene: CanvasScene;
+  readonly layoutRevision: number;
+  /** Undefined while the surface has no node labels. */
+  readonly bakedNodeLabels: boolean | undefined;
+  readonly hasEdgeLabels: boolean;
+  readonly viewW: number;
+  readonly viewH: number;
+  readonly scaleX: number;
+  readonly scaleY: number;
+  readonly camera: CanvasCamera;
+  readonly padX: number;
+  readonly padY: number;
+  readonly bounds?: SceneBounds | undefined;
+}
+
 /**
  * Offscreen viewport bitmap cache for large 2D canvas graphs (`>= 500` nodes).
  *
  * During continuous rapid wheel-zoom or pointer-drag panning, rasterizes the full scene once into
  * an overscanned offscreen surface and blits subsequent interactive frames with an exact affine
- * `drawImage()` transform. Any data, layout, selection, dimming, hover, focus, label-gate, size,
- * or theme change invalidates the snapshot immediately; settling repaints crisply directly onto
+ * `drawImage()` transform. Node labels that the zoom level shows and hides go into a second surface,
+ * a copy of the first with the labels on top, so crossing that zoom level only switches between
+ * the two. A gesture that starts from a settled frame copies that frame instead of rasterizing again,
+ * as long as it holds everything the view shows. Any other data, layout, selection, dimming, hover, focus, label-gate, size, or theme
+ * change invalidates the snapshot immediately; settling repaints crisply directly onto
  * the visible canvas.
  */
 export class ViewportBitmapCache {
-  #surface?: BitmapCacheSurface;
-  #ctx?: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-  #valid = false;
-  #scene?: CanvasScene;
-  #layoutRevision = -1;
-  #showNodeLabels = false;
-  #hasEdgeLabels = false;
-  #camera: CanvasCamera = { k: 1, x: 0, y: 0 };
-  #viewW = 0;
-  #viewH = 0;
-  #padX = 0;
-  #padY = 0;
-  #scaleX = 1;
-  #scaleY = 1;
-  #lastBlitDriftFree = true;
+  readonly #main: BitmapCacheLayer = {};
+  readonly #labelled: BitmapCacheLayer = {};
+  /** Undefined until this gesture needs the labelled surface; `missing` when it could not be painted. */
+  #labels?: 'painted' | 'missing' | undefined;
+  /** What the main surface shows. */
+  #picture?: BitmapPicture | undefined;
+  /** What the visible canvas shows, unless it has something the main surface must not contain. */
+  #settled?: BitmapPicture | undefined;
+  /** False after a frame that was moved, stretched, or lacks its labels. */
+  #lastFrameExact = true;
 
-  /** Whether a settle pass should re-rasterize crisply because at least one transformed blit ran. */
+  /** Whether a settle pass should re-rasterize crisply because the last frame was not exact. */
   needsSettleRepaint(): boolean {
-    return this.#valid && !this.#lastBlitDriftFree;
+    return !this.#lastFrameExact;
   }
 
-  /** Marks the cached bitmap stale while retaining the offscreen allocation for the next burst. */
+  /** Drops the labelled copy, which is only worth its memory during a gesture. */
+  releaseLabels(): void {
+    this.#labels = undefined;
+    releaseLayer(this.#labelled);
+  }
+
+  /** Marks the cached bitmap stale while retaining the main offscreen allocation for the next burst.
+   *  A repaint that the last frame still needs stays due. */
   invalidate(): void {
-    this.#valid = false;
-    this.#scene = undefined;
-    this.#lastBlitDriftFree = true;
+    this.releaseLabels();
+    this.#picture = undefined;
+    this.#settled = undefined;
   }
 
-  /** Releases the offscreen surface backing store on disconnect or renderer teardown. */
+  /** Releases the offscreen backing stores on disconnect or renderer teardown. */
   dispose(): void {
     this.invalidate();
-    if (this.#surface) {
-      this.#surface.width = 0;
-      this.#surface.height = 0;
-    }
-    this.#surface = undefined;
-    this.#ctx = undefined;
+    this.#lastFrameExact = true;
+    this.#dropSurfaces();
+  }
+
+  /** The next build starts with new surfaces. A repaint that the last frame still needs stays due. */
+  #dropSurfaces(): void {
+    this.releaseLabels();
+    this.#picture = undefined;
+    releaseLayer(this.#main);
   }
 
   #ensureContext(
+    layer: BitmapCacheLayer,
     pixelWidth: number,
     pixelHeight: number,
     createSurface?: BitmapCacheDrawOptions['createSurface'],
   ): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | undefined {
-    if (!this.#surface) {
+    if (!layer.surface) {
       if (createSurface) {
-        this.#surface = createSurface(pixelWidth, pixelHeight);
+        layer.surface = createSurface(pixelWidth, pixelHeight);
       } else if (typeof OffscreenCanvas === 'function') {
-        this.#surface = new OffscreenCanvas(pixelWidth, pixelHeight);
+        layer.surface = new OffscreenCanvas(pixelWidth, pixelHeight);
       }
-      if (!this.#surface) return undefined;
-      this.#ctx = (this.#surface.getContext('2d') as
+      if (!layer.surface) return undefined;
+      layer.ctx = (layer.surface.getContext('2d') as
         | CanvasRenderingContext2D
         | OffscreenCanvasRenderingContext2D
         | null) ?? undefined;
-      if (!this.#ctx) {
-        this.#surface = undefined;
+      if (!layer.ctx) {
+        layer.surface = undefined;
         return undefined;
       }
+      const { surface } = layer;
+      surface.addEventListener('contextlost', () => {
+        if (layer.surface === surface) this.#dropSurfaces();
+      });
     }
-    if (this.#surface.width !== pixelWidth || this.#surface.height !== pixelHeight) {
-      this.#surface.width = pixelWidth;
-      this.#surface.height = pixelHeight;
+    if (layer.surface.width !== pixelWidth || layer.surface.height !== pixelHeight) {
+      layer.surface.width = pixelWidth;
+      layer.surface.height = pixelHeight;
     }
-    return this.#ctx;
+    return layer.ctx;
   }
 
+  /** The surface to show, and whether it is complete. Without a second surface the labels are missing until the view settles. */
+  #source(picture: BitmapPicture, createSurface: BitmapCacheDrawOptions['createSurface']): [surface: BitmapCacheSurface, complete: boolean] {
+    const main = this.#main.surface!;
+    const { scene } = picture;
+    if (picture.bakedNodeLabels !== undefined || !scene.showNodeLabels || !scene.nodeLabels.length) return [main, true];
+    if (this.#labels === 'painted' && isLost(this.#labelled)) this.releaseLabels();
+    this.#labels ??= this.#paintLabels(picture, main, createSurface) ? 'painted' : 'missing';
+    return this.#labels === 'painted' ? [this.#labelled.surface!, true] : [main, false];
+  }
+
+  /** Copies the main surface and paints the node labels on top. */
+  #paintLabels({ scene, viewW, viewH, padX, padY, camera: at }: BitmapPicture, main: BitmapCacheSurface, createSurface: BitmapCacheDrawOptions['createSurface']): boolean {
+    const ctx = this.#ensureContext(this.#labelled, main.width, main.height, createSurface) as CanvasRenderingContext2D | undefined;
+    if (!ctx) return false;
+    const width = viewW + padX * 2;
+    const height = viewH + padY * 2;
+    const camera = { k: at.k, x: at.x + padX, y: at.y + padY };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, main.width, main.height);
+    ctx.drawImage(main, 0, 0);
+    ctx.setTransform(main.width / width, 0, 0, main.height / height, 0, 0);
+    ctx.transform(camera.k, 0, 0, camera.k, camera.x, camera.y);
+    drawSceneLabels(ctx, camera, scene, sceneView(camera, { width, height }));
+    if (!isLost(this.#labelled)) return true;
+    releaseLayer(this.#labelled);
+    return false;
+  }
+
+  /** Where `picture` lies in the view at `camera`, when it holds everything the view then contains. */
+  #place(picture: BitmapPicture, camera: CanvasCamera): [x: number, y: number, width: number, height: number] | undefined {
+    const { viewW: w, viewH: h, padX, padY } = picture;
+    const ratio = camera.k / picture.camera.k;
+    if (!(ratio >= BITMAP_CACHE_MIN_ZOOM_RATIO && ratio <= BITMAP_CACHE_MAX_ZOOM_RATIO)) return undefined;
+    const x = camera.x - (picture.camera.x + padX) * ratio;
+    const y = camera.y - (picture.camera.y + padY) * ratio;
+    const width = (w + padX * 2) * ratio;
+    const height = (h + padY * 2) * ratio;
+    // Only the part of the view that shows something has to lie on the bitmap.
+    const box = picture.bounds;
+    const left = box ? Math.max(0, box.minX * camera.k + camera.x) : 0;
+    const top = box ? Math.max(0, box.minY * camera.k + camera.y) : 0;
+    const right = box ? Math.min(w, box.maxX * camera.k + camera.x) : w;
+    const bottom = box ? Math.min(h, box.maxY * camera.k + camera.y) : h;
+    const holds = x <= left + 0.5 && y <= top + 0.5 && x + width >= right - 0.5 && y + height >= bottom - 0.5;
+    return holds ? [x, y, width, height] : undefined;
+  }
+
+  /** Copies the settled frame from the visible canvas into the main surface. */
+  #adoptSettled(ctx: CanvasRenderingContext2D, picture: BitmapPicture, createSurface: BitmapCacheDrawOptions['createSurface']): boolean {
+    const { width, height } = ctx.canvas;
+    const copy = this.#ensureContext(this.#main, width, height, createSurface);
+    if (!copy) return false;
+    copy.setTransform(1, 0, 0, 1, 0, 0);
+    copy.clearRect(0, 0, width, height);
+    copy.drawImage(ctx.canvas, 0, 0);
+    if (isLost(this.#main)) return false;
+    this.#picture = picture;
+    if (this.#labels === 'painted') this.#labels = undefined;
+    return true;
+  }
+
+  /** Paints one frame, from a bitmap where possible. Clears `ctx` first. */
   draw(
     ctx: CanvasRenderingContext2D,
     camera: CanvasCamera,
@@ -1140,41 +1337,61 @@ export class ViewportBitmapCache {
   ): BitmapCacheDrawMode {
     const w = viewport.width;
     const h = viewport.height;
-    if (
-      !options.interactive ||
-      scene.nodes.length < BITMAP_CACHE_NODE_THRESHOLD ||
-      !(w > 0 && h > 0 && camera.k > 0)
-    ) {
+    const { createSurface } = options;
+    // Zooming across the label threshold only changes the labels, so they get their own surface. Expand
+    // badges lie above the labels and show without them too; a graph with badges bakes both.
+    const bakedNodeLabels = scene.nodeLabelsFollowZoom && !scene.expandIndicators?.length
+      ? undefined
+      : scene.showNodeLabels;
+    const state = {
+      scene, layoutRevision: options.layoutRevision, bakedNodeLabels, hasEdgeLabels: scene.edgeLabels.length > 0,
+      viewW: w, viewH: h, scaleX: options.scaleX, scaleY: options.scaleY,
+    };
+    const paint = (): BitmapCacheDrawMode => {
+      this.#lastFrameExact = true;
+      ctx.clearRect(0, 0, w, h);
       drawGraphScene(ctx, camera, scene, viewport);
       return 'direct';
+    };
+    const cacheable = scene.nodes.length >= BITMAP_CACHE_NODE_THRESHOLD && w > 0 && h > 0 && camera.k > 0;
+    const focused = scene.focusHalo || scene.keyboardFocusRing || scene.keyboardFocusLink || scene.keyboardFocusHull;
+    if (!options.interactive || !cacheable) {
+      const labelsApart = bakedNodeLabels !== undefined || !scene.showNodeLabels || !scene.nodeLabels.length;
+      this.#settled = cacheable && labelsApart && !focused
+        ? { ...state, camera: { ...camera }, padX: 0, padY: 0 }
+        : undefined;
+      return paint();
     }
 
-    const hasEdgeLabels = scene.edgeLabels.length > 0;
-    if (
-      this.#valid &&
-      this.#surface &&
-      this.#scene === scene &&
-      this.#layoutRevision === options.layoutRevision &&
-      this.#showNodeLabels === scene.showNodeLabels &&
-      this.#hasEdgeLabels === hasEdgeLabels &&
-      this.#viewW === w &&
-      this.#viewH === h &&
-      this.#scaleX === options.scaleX &&
-      this.#scaleY === options.scaleY &&
-      this.#camera.k > 0
-    ) {
-      const ratio = camera.k / this.#camera.k;
-      if (ratio >= BITMAP_CACHE_MIN_ZOOM_RATIO && ratio <= BITMAP_CACHE_MAX_ZOOM_RATIO) {
-        const dx = camera.x - (this.#camera.x + this.#padX) * ratio;
-        const dy = camera.y - (this.#camera.y + this.#padY) * ratio;
-        const dw = (w + this.#padX * 2) * ratio;
-        const dh = (h + this.#padY * 2) * ratio;
-        if (dx <= 0.5 && dy <= 0.5 && dx + dw >= w - 0.5 && dy + dh >= h - 0.5) {
-          ctx.drawImage(this.#surface, dx, dy, dw, dh);
-          this.#lastBlitDriftFree =
-            ratio === 1 && Math.abs(dx + this.#padX) < 0.01 && Math.abs(dy + this.#padY) < 0.01;
-          return 'cached-blit';
-        }
+    const show = (picture: BitmapPicture, [x, y, width, height]: [number, number, number, number]): void => {
+      const [source, complete] = this.#source(picture, createSurface);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(source, x, y, width, height);
+      // The cursor can move during a gesture, so the focus cues never go into a bitmap.
+      ctx.save();
+      ctx.transform(camera.k, 0, 0, camera.k, camera.x, camera.y);
+      drawSceneFocus(ctx, scene);
+      ctx.restore();
+      this.#lastFrameExact = complete && camera.k === picture.camera.k &&
+        Math.abs(x + picture.padX) < 0.01 && Math.abs(y + picture.padY) < 0.01;
+    };
+    const current = (picture: BitmapPicture | undefined): picture is BitmapPicture =>
+      picture !== undefined && (Object.keys(state) as (keyof typeof state)[]).every((key) => picture[key] === state[key]);
+    if (isLost(this.#main)) this.#dropSurfaces();
+    const settled = this.#settled;
+    this.#settled = undefined;
+    if (current(this.#picture)) {
+      const place = this.#place(this.#picture, camera);
+      if (place) {
+        show(this.#picture, place);
+        return 'cached-blit';
+      }
+    } else if (current(settled)) {
+      const picture = { ...settled, bounds: sceneBounds(scene) };
+      const place = this.#place(picture, camera);
+      if (place && this.#adoptSettled(ctx, picture, createSurface)) {
+        show(picture, place);
+        return 'cached-blit';
       }
     }
 
@@ -1205,35 +1422,28 @@ export class ViewportBitmapCache {
       });
     }
 
-    const bufCtx = this.#ensureContext(bufAlloc.pixelWidth, bufAlloc.pixelHeight, options.createSurface);
-    if (!bufCtx || !this.#surface) {
-      drawGraphScene(ctx, camera, scene, viewport);
-      return 'direct';
-    }
+    const bufCtx = this.#ensureContext(this.#main, bufAlloc.pixelWidth, bufAlloc.pixelHeight, createSurface);
+    if (!bufCtx) return paint();
 
     bufCtx.setTransform(bufAlloc.scaleX, 0, 0, bufAlloc.scaleY, 0, 0);
     bufCtx.clearRect(0, 0, bufCssW, bufCssH);
-    drawGraphScene(
-      bufCtx as CanvasRenderingContext2D,
-      { k: camera.k, x: camera.x + padX, y: camera.y + padY },
-      scene,
-      { width: bufCssW, height: bufCssH },
-    );
-    ctx.drawImage(this.#surface, -padX, -padY, bufCssW, bufCssH);
+    const bufCamera = { k: camera.k, x: camera.x + padX, y: camera.y + padY };
+    const bufView = sceneView(bufCamera, { width: bufCssW, height: bufCssH });
+    const buffer = bufCtx as CanvasRenderingContext2D;
+    buffer.save();
+    buffer.transform(bufCamera.k, 0, 0, bufCamera.k, bufCamera.x, bufCamera.y);
+    drawSceneMarks(buffer, bufCamera, scene, bufView);
+    if (bakedNodeLabels !== undefined) drawSceneLabels(buffer, bufCamera, scene, bufView);
+    buffer.restore();
+    if (isLost(this.#main)) {
+      this.#dropSurfaces();
+      return paint();
+    }
 
-    this.#valid = true;
-    this.#scene = scene;
-    this.#layoutRevision = options.layoutRevision;
-    this.#showNodeLabels = scene.showNodeLabels;
-    this.#hasEdgeLabels = hasEdgeLabels;
-    this.#camera = { k: camera.k, x: camera.x, y: camera.y };
-    this.#viewW = w;
-    this.#viewH = h;
-    this.#padX = padX;
-    this.#padY = padY;
-    this.#scaleX = options.scaleX;
-    this.#scaleY = options.scaleY;
-    this.#lastBlitDriftFree = true;
+    if (this.#labels === 'painted') this.#labels = undefined;
+    const picture = { ...state, camera: { ...camera }, padX, padY, bounds: sceneBounds(scene) };
+    this.#picture = picture;
+    show(picture, [-padX, -padY, bufCssW, bufCssH]);
     return 'cached-build';
   }
 }

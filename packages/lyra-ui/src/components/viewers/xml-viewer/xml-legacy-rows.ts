@@ -165,7 +165,7 @@ export function flattenXmlRowsIfLarge(
  * Incrementally splices a single element expand/collapse into an existing untruncated flat XML
  * projection so toggling one node avoids re-flattening the entire document from root. Returns
  * `undefined` when a full flatten is required (truncated budget, missing target, or overflow), and
- * `null` when collapsing drops the row count at or below `threshold`.
+ * `null` when collapsing drops the row count at or below `XML_LEGACY_VIRTUAL_THRESHOLD`.
  */
 export function patchXmlFlatProjection(
   previous: XmlFlatProjection,
@@ -174,9 +174,8 @@ export function patchXmlFlatProjection(
   maxRows: number,
   childCounts: WeakMap<Node, number>,
   isExpanded: (pathKey: string, depth: number) => boolean,
-  threshold = XML_LEGACY_VIRTUAL_THRESHOLD,
 ): XmlFlatProjection | null | undefined {
-  if (previous.truncated || maxRows <= threshold) return undefined;
+  if (previous.truncated || maxRows <= XML_LEGACY_VIRTUAL_THRESHOLD) return undefined;
   const headIndex = previous.rowIndexByPath.get(pathKey);
   if (headIndex === undefined) return undefined;
   const head = previous.rows[headIndex];
@@ -196,7 +195,7 @@ export function patchXmlFlatProjection(
       end += 1;
     }
     const nextLength = previous.rows.length - (end - headIndex - 1);
-    if (nextLength <= threshold) return null;
+    if (nextLength <= XML_LEGACY_VIRTUAL_THRESHOLD) return null;
     const nextRows = new Array<XmlFlatRow>(nextLength);
     for (let i = 0; i < headIndex; i += 1) nextRows[i] = previous.rows[i]!;
     nextRows[headIndex] = { ...head, expanded: false };

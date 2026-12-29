@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'യഥാർത്ഥ വലുപ്പം',
   imageViewerAnnotate: 'കുറിപ്പ് ചേർക്കുക',
   imageViewerHighlightsLabel: 'ഹൈലൈറ്റ് ചെയ്ത പ്രദേശങ്ങൾ',
-  imageViewerHighlightsLimited: '{total} ഹൈലൈറ്റുകളിൽ {shown} കാണിക്കുന്നു.',
   imageViewerUnlabeledHighlight: 'ഹൈലൈറ്റ് {index}',
   imageViewerAnnotationHint: 'കുറിപ്പ് മോഡ് ഓണാണ്. പ്രദേശം സ്ഥാപിക്കാൻ Enter അമർത്തുക; നീക്കാൻ അമ്പടയാള കീകൾ ഉപയോഗിക്കുക; വലുപ്പം മാറ്റാൻ Shift-ഉം അമ്പടയാള കീകളും അമർത്തുക; സംരക്ഷിക്കാൻ Enter, റദ്ദാക്കാൻ Escape അമർത്തുക.',
   imageViewerAnnotationBoxPosition: 'പ്രദേശം x {x} ശതമാനം, y {y} ശതമാനം സ്ഥാനത്ത്; വീതി {width}, ഉയരം {height} ശതമാനം.',

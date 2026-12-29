@@ -139,7 +139,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Pokalbis',
   agentWorkspaceDetails: 'Paleidimo informacija',
   agentWorkspaceRun: 'Agento paleidimas',
-  agentWorkspaceTools: 'Įrankiai',
   agentWorkspaceRetrieval: 'Gautas kontekstas',
   agentWorkspaceGrounding: 'Pagrindimas',
   agentWorkspaceContext: 'Kontekstas',

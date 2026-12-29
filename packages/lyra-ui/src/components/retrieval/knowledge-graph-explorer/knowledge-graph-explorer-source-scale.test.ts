@@ -17,13 +17,13 @@ afterEach(() => resetMouse());
 type Explorer = LyraKnowledgeGraphExplorer & { graphSource: GraphSource | undefined; sourcePageNumber: number; sourcePageSize: number; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
 function provider() {
  const ids = new Uint32Array(1_000_000); for(let i=0;i<ids.length;i++) ids[i]=i;
- const queries: {query: LyraGraphSourceQuery; pageNumber: number; pageSize: number}[] = []; const lookups: readonly string[][] = []; let scenes = 0, read = 0;
+ const queries: {query: LyraGraphSourceQuery; pageNumber: number; pageSize: number}[] = []; const lookups: readonly string[][] = []; const locates: LyraGraphSourceQuery[] = []; let scenes = 0, read = 0;
  const row = (key: string) => key.startsWith('node:') ? {key,order:Number(key.slice(5)),value:{kind:'node' as const,value:{id:key.slice(5),label:`Node ${key.slice(5)}`}}} : {key,order:Number(key.slice(5)),value:{kind:'edge' as const,value:{id:key.slice(5),source:'0',target:'1'}}};
  const source: GraphSource = {revision:1,records:{revision:1,
  query:async request=>{queries.push(request); const total=request.query.search ? 777 : ids.length; const start=(request.pageNumber - 1) * request.pageSize; read+=Math.max(0,Math.min(total-start,request.pageSize)); return {rows:Array.from(ids.subarray(start,Math.min(total,start+request.pageSize)),i=>row(`${request.query.kind==='nodes'?'node':'edge'}:${i}`)),total,summary:{nodes:ids.length,edges:ids.length}};},
- lookup:async keys=>{(lookups as string[][]).push([...keys]);return keys.filter(key=>key!=='node:missing').map(row);},locate:async key=>Number(key.slice(5))},
+ lookup:async keys=>{(lookups as string[][]).push([...keys]);return keys.filter(key=>key!=='node:missing').map(row);},locate:async(key,query)=>{locates.push(query);const index=Number(key.slice(5));return (query.search&&index>=777)||(query.nodeTypes.length&&!query.nodeTypes.includes('place'))?null:index;}},
  scene:async request=>{scenes++; const keys=request.includeKeys.filter(key=>key.startsWith('node:')); return {nodes:keys.map(key=>({key,value:{id:key.slice(5),label:`Node ${key.slice(5)}`,position:{x:0,y:0,z:0}}})),edges:[],total:{nodes:ids.length,edges:ids.length},coverage:'neighborhood',worldBounds:null};}};
- return {source,queries,lookups,get scenes(){return scenes;},get read(){return read;}};
+ return {source,queries,lookups,locates,get scenes(){return scenes;},get read(){return read;}};
 }
 function graph(el: Explorer){return el.shadowRoot!.querySelector<LyraGraph>('[part="graph"]')!;}
 for (const renderer of ['svg', 'canvas'] as const) {
@@ -96,6 +96,91 @@ it('suppresses all-hidden source work and restores the global filter on clear',a
  const data=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" .graphSource=${data.source} .nodeTypes=${[{id:'person',label:'Person'}]} .hiddenTypes=${['person']}></lr-knowledge-graph-explorer>`);
  await el.updateComplete;await graph(el).updateComplete;expect(el.sourceTotal).to.equal(0);expect(data.queries.length).to.equal(0);expect(data.scenes).to.equal(0);
  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-clear-types]')!.click();await ready(el);expect(el.sourceTotal).to.equal(1_000_000);expect(data.queries.length).to.equal(1);
+});
+it('asks before the button shows all types',async()=>{
+ const data=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" .graphSource=${data.source} .nodeTypes=${[{id:'person',label:'Person'}]} .hiddenTypes=${['person']}></lr-knowledge-graph-explorer>`);
+ await el.updateComplete;const log:unknown[]=[];
+ el.addEventListener('lr-hidden-types-change-request',event=>{log.push(event.detail);event.preventDefault();});el.addEventListener('lr-hidden-types-change',()=>log.push('changed'));
+ el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-clear-types]')!.click();await el.updateComplete;
+ expect([...el.hiddenTypes]).to.deep.equal(['person']);expect(log).to.deep.equal([{hiddenTypes:[],previousHiddenTypes:['person']}]);
+});
+it('keeps the types of a source that a listener puts in while the button asks',async()=>{
+ const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" .graphSource=${provider().source} .nodeTypes=${[{id:'person',label:'Person'}]} .hiddenTypes=${['person']}></lr-knowledge-graph-explorer>`);
+ await el.updateComplete;let changes=0;
+ el.addEventListener('lr-hidden-types-change-request',()=>{el.graphSource=provider().source;});el.addEventListener('lr-hidden-types-change',()=>{changes++;});
+ el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-clear-types]')!.click();await el.updateComplete;
+ expect([[...el.hiddenTypes],changes]).to.deep.equal([['person'],0]);
+});
+const filterEvents=['lr-selection-change-request','lr-hidden-types-change-request','lr-selection-change','lr-hidden-types-change','lr-search-change'] as const;
+/** A list filtered by search and type, where `listen` answers each event that opening an entity sends. */
+async function openOutside(entityId:string,listen:(name:string,event:Event,el:Explorer)=>void=()=>{}){
+ const data=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" query="match" .graphSource=${data.source} .nodeTypes=${[{id:'person',label:'Person'},{id:'place',label:'Place'}]} .hiddenTypes=${['place']}></lr-knowledge-graph-explorer>`);
+ await waitUntil(()=>el.sourceTotal===777,'filtered source ready');const queries=data.queries.length,lookups=data.lookups.length;const log:string[]=[];
+ for(const name of filterEvents) el.addEventListener(name,event=>{log.push(name);listen(name,event,el);});
+ el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new CustomEvent('lr-entity-select',{detail:{entityId},bubbles:true,composed:true}));
+ await waitUntil(()=>data.lookups.length>lookups,'entity looked up');for(let turn=0;turn<5;turn++) await new Promise(resolve=>setTimeout(resolve));await el.updateComplete;
+ return {el,log,locates:data.locates,queries:data.queries.slice(queries),state:()=>[el.selectedNodeId,el.query,[...el.hiddenTypes]]};
+}
+for(const refused of ['lr-selection-change-request','lr-hidden-types-change-request',undefined] as const){
+ it(`clears the filters for an entity outside the list only as far as allowed (refused: ${refused??'nothing'})`,async()=>{
+  const {log,queries,state}=await openOutside('5000',(name,event)=>{if(name===refused) event.preventDefault();});
+  const kept=refused==='lr-selection-change-request',locked=refused==='lr-hidden-types-change-request';
+  if(!kept) await waitUntil(()=>log.includes('lr-search-change'),'search reported');
+  expect(state()).to.deep.equal([kept?null:'5000',kept?'match':'',kept||locked?['place']:[]]);
+  if(kept) expect(queries.length).to.equal(0);
+  expect(log).to.deep.equal(kept?['lr-selection-change-request']:filterEvents.filter(name=>!locked||name!=='lr-hidden-types-change'));
+ });
+}
+it('asks for nothing and clears nothing for an entity that the source does not have',async()=>{
+ const {log,queries,state}=await openOutside('missing');expect(state()).to.deep.equal([null,'match',['place']]);expect(log).to.deep.equal([]);expect(queries.length).to.equal(0);
+});
+for(const [when,change,expected] of [
+ ['lr-selection-change-request',(el:Explorer)=>{el.query='custom';},['5000','custom',[]]],
+ ['lr-selection-change-request',(el:Explorer)=>{el.graphSource=provider().source;},[null,'match',['place']]],
+ ['lr-selection-change-request',(el:Explorer)=>{el.hiddenTypes=['person'];},['5000','',['person']]],
+ ['lr-selection-change-request',(el:Explorer)=>{el.hiddenTypes=el.hiddenTypes;},['5000','',['place']]],
+ ['lr-selection-change-request',(el:Explorer)=>{el.nodeTypes=[{id:'place',label:'Place'},{id:'thing',label:'Thing'}];},['5000','',['place']]],
+ ['lr-hidden-types-change-request',(el:Explorer)=>{el.selectedNodeId='7';},['7','match',['place']]],
+ ['lr-hidden-types-change-request',(el:Explorer)=>{el.selectedNodeId=el.selectedNodeId;},[null,'match',['place']]],
+ ['lr-hidden-types-change-request',(el:Explorer)=>{el.hiddenTypes=['person'];},['5000','',['person']]],
+ ['lr-hidden-types-change',(el:Explorer)=>{el.selectedNodeId='7';},['7','',[]]],
+] as const) it(`keeps what a listener of ${when} sets: ${String(change).replace(/\s+/g,' ')}`,async()=>{
+ const {state}=await openOutside('5000',(name,_event,el)=>{if(name===when) change(el);});expect(state()).to.deep.equal(expected);
+});
+for(const types of [undefined,['person']]) it(`reports no types for a source that a listener of the selection puts in (with types: ${Boolean(types)})`,async()=>{
+ const {log}=await openOutside('5000',(name,_event,el)=>{if(name!=='lr-selection-change') return;el.graphSource=provider().source;if(types) el.hiddenTypes=types;});
+ expect(log).to.deep.equal(filterEvents.slice(0,3));
+});
+for(const [filter,listen,expected] of [
+ ['the types when their change is refused',(name:string,event:Event)=>{if(name==='lr-hidden-types-change-request') event.preventDefault();},['',['person']]],
+ ['a search that a listener sets',(name:string,_event:Event,el:Explorer)=>{if(name==='lr-selection-change-request') el.query='custom';},['custom',[]]],
+] as const) it(`asks the source for no more than the filter allows, and opens no details of an entity that it leaves out: ${filter}`,async()=>{
+ const {el,locates,queries}=await openOutside('5000',listen);
+ await waitUntil(()=>locates.length>0,'entity located');for(let turn=0;turn<5;turn++) await new Promise(resolve=>setTimeout(resolve));await el.updateComplete;
+ const last=queries.at(-1)!.query;
+ expect([locates,[last]].map(asked=>asked.map(query=>[query.search,[...query.nodeTypes]]))).to.deep.equal([[expected],[expected]]);
+ expect(queries.filter(({query})=>!query.search&&!query.nodeTypes.length).length,'unfiltered requests').to.equal(0);
+ expect([el.selectedNodeId,el.shadowRoot!.querySelector<LyraPopover>('[part="detail-popover"]')?.open??false]).to.deep.equal(['5000',false]);
+});
+it('keeps the filter in the list of the edges of one entity',async()=>{
+ const data=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" query="match" .graphSource=${data.source} .nodeTypes=${[{id:'person',label:'Person'},{id:'place',label:'Place'}]} .hiddenTypes=${['place']}></lr-knowledge-graph-explorer>`);
+ await waitUntil(()=>graph(el).shadowRoot!.querySelector('[data-source-incident="node:0"]'),'the edge action is shown');
+ graph(el).shadowRoot!.querySelector<HTMLButtonElement>('[data-source-incident="node:0"]')!.click();
+ await waitUntil(()=>data.queries.at(-1)!.query.kind==='edges','the edges are requested');
+ const {centerKey,search,nodeTypes}=data.queries.at(-1)!.query;expect([centerKey,search,[...nodeTypes]]).to.deep.equal(['node:0','match',['person']]);
+});
+it('reports no search for a later assignment after a listener has cleared it',async()=>{
+ const {el,log}=await openOutside('5000',(name,_event,explorer)=>{if(name==='lr-selection-change-request') explorer.query='';});
+ el.query='later';await el.updateComplete;await waitUntil(()=>el.sourceTotal===777);expect(log).to.not.include('lr-search-change');
+});
+it('shows the filters unchanged while it asks, and opens the details when a listener writes the types back',async()=>{
+ const seen:unknown[]=[];
+ const {el}=await openOutside('5000',(name,event,explorer)=>{
+  if(name.endsWith('-request')) seen.push([explorer.query,[...explorer.hiddenTypes],explorer.sourceTotal]);
+  if(name==='lr-hidden-types-change') explorer.hiddenTypes=(event as CustomEvent<{hiddenTypes:string[]}>).detail.hiddenTypes;
+ });
+ expect(seen).to.deep.equal([['match',['place'],777],['match',['place'],777]]);
+ await waitUntil(()=>el.shadowRoot!.querySelector<LyraPopover>('[part="detail-popover"]')!.open,'details open');
 });
 it('opens current user details only after scene acceptance and queries neighbors only while open',async()=>{
  const data=provider();const el=await fixture<Explorer>(html`<lr-knowledge-graph-explorer view="list" .graphSource=${data.source}></lr-knowledge-graph-explorer>`);await ready(el);

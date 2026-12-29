@@ -87,3 +87,14 @@ export function parseCssTimeToken(value: string): { ms: number; rest: string } |
   const ms = match && Number(match[1]) * (match[2]!.toLowerCase() === 's' ? 1000 : 1);
   return match && Number.isFinite(ms) ? { ms: ms!, rest: match[3]?.trim() ?? '' } : undefined;
 }
+
+/** Whether the animation ends by itself: a loop, a paused one and one at rate 0 never do. */
+export function animationFinishes(animation: Animation): boolean {
+  if (animation.playState === 'paused' || animation.playbackRate === 0) return false;
+  try {
+    const end = animation.effect?.getComputedTiming().endTime;
+    return end === undefined || Number.isFinite(Number(end));
+  } catch {
+    return true;
+  }
+}

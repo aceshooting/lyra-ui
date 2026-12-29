@@ -136,7 +136,8 @@ export const styles = css`
     --_lr-icon-button-background-default: var(--_lr-code-block-copy-bg);
     --_lr-icon-button-background-hover-default: var(--_lr-code-block-copy-bg-hover);
     --_lr-icon-button-color-default: var(--_lr-code-block-copy-color);
-    --_lr-icon-button-color-hover-default: var(--_lr-code-block-copy-color-hover);
+    --_lr-icon-button-color-hover-default: initial;
+    --_lr-icon-button-color-hover-base: var(--_lr-code-block-copy-color-hover);
     --_lr-icon-button-radius-default: var(--_lr-code-block-copy-radius);
   }
   /* The text appearance needs inline padding around its label; the icon appearance is a square

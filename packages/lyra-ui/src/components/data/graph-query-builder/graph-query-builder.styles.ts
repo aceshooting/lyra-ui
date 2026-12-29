@@ -2,7 +2,7 @@ import { iconActionStyles, outlinedActionStyles } from '../../../internal/icon-a
 import { formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 import { css, type CSSResultGroup } from 'lit';
 
 export const styles: CSSResultGroup = [css`
@@ -216,5 +216,8 @@ export const styles: CSSResultGroup = [css`
   [part='saved-empty'] {
     margin: 0;
     color: var(--lr-color-text-quiet);
+  }
+  [part='limit'] {
+    ${noticeText}
   }
 `];

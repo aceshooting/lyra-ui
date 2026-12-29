@@ -21,6 +21,7 @@ import {
 } from '../../../internal/anchored-overlay-runtime.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { AutocorrectState, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { srOnly } from '../../../internal/a11y.styles.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -1351,7 +1352,7 @@ export class LyraLocalePicker extends FormAssociated(LyraLocalePickerBase) {
     const previewTag = this.previewTag;
     const previewEntry = this.entryFor(previewTag);
     const flagOnly = this.triggerDisplay === 'flag' && !this.withoutFlags;
-    const hasLabel = this.slotPresence.has('label') || (this.label ?? '').length > 0;
+    const hasLabel = this.slotPresence.has('label') || normalizeLabel(this.label) !== undefined;
     const supporting = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: 'locale-picker',

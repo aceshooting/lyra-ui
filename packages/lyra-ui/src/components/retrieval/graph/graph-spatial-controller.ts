@@ -48,7 +48,7 @@ import { watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { makeScrollRegionFocusable, type ScrollRegionHandle } from '../../../internal/scroll-region.js';
 import { wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
-import { GraphSpatialEngineSync } from './graph-spatial-engine-sync.js';
+import { GraphSpatialEngineSync, type SpatialRows } from './graph-spatial-engine-sync.js';
 import {
   renderGraphSpatial,
   SPATIAL_ORBIT_STEP,
@@ -56,6 +56,8 @@ import {
 } from './graph-spatial-render.js';
 
 export type { GraphSpatialHost, GraphSpatialOptions } from './graph-spatial-columns.js';
+
+const COLUMN_EDGE = 'column-edge-';
 
 /** Owns only the opt-in spatial/list branches. It never starts a force simulation or binds d3. */
 export class GraphSpatialController {
@@ -89,6 +91,8 @@ export class GraphSpatialController {
   private canvas?: HTMLCanvasElement;
   private context?: CanvasRenderingContext2D;
   private builtin?: GraphBuiltin3dEngine;
+  /** What the canvas shows. New data replaces the scene at once, but the picture a frame later. */
+  #drawn?: Pick<GraphBuiltin3dFrame, 'world' | 'edges'> & Partial<Pick<GraphBuiltin3dFrame, 'paint'>>;
   #builtinCtor?: typeof GraphBuiltin3dEngine;
   #builtinLoad?: Promise<void>;
   #builtinEpoch = 0;
@@ -135,7 +139,8 @@ export class GraphSpatialController {
       visibilityReported: () => this.#visibilityReported,
       columns: () => this.columns,
       columnScene: () => this.#columnScene,
-      columnItem: (index) => this.#columnItem(index),
+      rows: () => this.#rows(),
+      present: (hit) => this.#present(hit),
       source: () => this.source,
       hiddenTypes: () => this.hiddenTypes,
       world: () => this.world,
@@ -216,8 +221,23 @@ export class GraphSpatialController {
     return this.#columnScene?.itemCount ?? this.items.length;
   }
 
-  #columnItem(index: number): SpatialListItem | undefined {
-    const item = this.#columnScene?.item(index);
+  /** Reads engine rows of the present graph, also once newer data replaced it. */
+  #rows(): SpatialRows {
+    const { world, edges, columns } = this, scene = this.#columnScene;
+    return {
+      nodeCount: (scene?.nodeRows ?? world).length,
+      item: (index) => {
+        const item: SpatialListItem | undefined = scene ? this.#columnItem(index, scene, columns)
+          : world[index] ? { kind: 'node', node: world[index].node }
+          : edges[index - world.length] && { kind: 'link', edge: edges[index - world.length]! };
+        if (item?.kind === 'node') return { kind: 'node', id: item.node.id, node: item.node };
+        return item?.kind === 'link' ? { kind: 'link', id: graphLinkIdentity(item.edge), edge: item.edge } : undefined;
+      },
+    };
+  }
+
+  #columnItem(index: number, scene = this.#columnScene, columns = this.columns): SpatialListItem | undefined {
+    const item = scene?.item(index);
     if (!item) return undefined;
     if (item.kind === 'node') {
       return {
@@ -225,13 +245,13 @@ export class GraphSpatialController {
         node: {
           id: item.id,
           label: item.label,
-          type: this.columns?.columns.category
-            ? this.columns.columns.categories?.[this.columns.columns.category[item.row]!]
+          type: columns?.columns.category
+            ? columns.columns.categories?.[columns.columns.category[item.row]!]
             : undefined,
         },
       };
     }
-    return { kind: 'link', edge: { id: `column-edge-${item.row}`, source: item.source, target: item.target } };
+    return { kind: 'link', edge: { id: `${COLUMN_EDGE}${item.row}`, source: item.source, target: item.target } };
   }
 
   #pageItems(): SpatialListItem[] {
@@ -393,6 +413,7 @@ export class GraphSpatialController {
       this.#cancelGesture();
       this.builtin?.dispose();
       this.builtin = undefined;
+      this.#drawn = undefined;
       this.canvas = next;
       this.#fitInitialCanvas();
       try {
@@ -528,6 +549,7 @@ export class GraphSpatialController {
     this.#builtinLoad = undefined;
     this.builtin?.dispose();
     this.builtin = undefined;
+    this.#drawn = undefined;
     this.#cancelGesture();
     this.frame.cancel();
     this.#notifyCamera = false;
@@ -693,13 +715,21 @@ export class GraphSpatialController {
     this.schedule();
   }
 
+  /** Replaced data is not kept for a picture nobody sees. */
+  #dropReplaced(): void {
+    if (this.#drawn && this.#drawn.world !== this.world) this.#drawn = { world: [], edges: [] };
+    this.#engineSync.dropReplaced();
+  }
+
   private schedule(): void {
+    if (!this.visible) this.#dropReplaced();
     if (!this.host.isConnected || this.host.view === '2d' || this.frame.pending || (!this.visible && !this.#notifyCamera)) {
       return;
     }
     this.frame.schedule(() => {
       if (!this.host.isConnected || this.host.view === '2d') return;
       if (this.visible) this.draw();
+      else this.#dropReplaced();
       if (this.#notifyCamera) {
         this.#notifyCamera = false;
         this.options.cameraChanged(this.#normalizeCamera(this.currentCamera));
@@ -733,15 +763,37 @@ export class GraphSpatialController {
       this.#engineSync.drawEngine();
       return;
     }
-    this.builtin?.draw(this.builtinFrame());
+    if (!this.builtin) return;
+    const frame = this.builtinFrame();
+    this.builtin.draw(frame);
+    this.#drawn = { world: frame.world, edges: frame.edges, paint: frame.paint };
+  }
+
+  /** The present item for one the canvas shows, if the newest data still has it. */
+  #present(hit: SpatialHit | undefined): SpatialHit | undefined {
+    const scene = this.#columnScene;
+    if (hit?.kind === 'node') {
+      if (!scene) return this.#worldById.has(hit.id) ? { ...hit, node: this.#worldById.get(hit.id)!.node } : undefined;
+      const index = scene.nodeIndex(hit.id);
+      return index === undefined ? undefined : this.#rows().item(index);
+    }
+    if (!hit) return undefined;
+    const same = (edge: LyraGraphEdge) => graphLinkIdentity(edge) === hit.id && edge.source === hit.edge.source && edge.target === hit.edge.target;
+    if (!scene) {
+      const edge = this.edges.find(same);
+      return edge && { ...hit, edge };
+    }
+    const row = scene.edgeRows.indexOf(Number(hit.id.slice(COLUMN_EDGE.length)));
+    const found = row < 0 ? undefined : this.#rows().item(scene.nodeRows.length + row);
+    return found?.kind === 'link' && same(found.edge) ? found : undefined;
   }
 
   private hit(clientX: number, clientY: number): SpatialHit | undefined {
     if (this.#engineSync.selection.renderer === 'webgl' && this.#engineSync.engineSurface) {
       const point = spatialSurfacePoint(this.#engineSync.engineSurface, clientX, clientY);
-      return point ? this.#engineSync.engineHit(this.#engineSync.engine?.pick?.(point.x, point.y) ?? null) : undefined;
+      return point ? this.#engineSync.engineHit(this.#engineSync.engine?.pick?.(point.x, point.y) ?? null, true) : undefined;
     }
-    return this.builtin?.hit(clientX, clientY, this.builtinFrame());
+    return this.#present(this.builtin?.hit(clientX, clientY, { ...this.builtinFrame(), ...this.#drawn }));
   }
 
   #cancelHover(): void {

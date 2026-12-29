@@ -86,9 +86,10 @@ import { PdfPageRenderer, MIN_ZOOM, MAX_ZOOM, virtualListScrollContainer, type P
 import type { PdfSearchMatch } from './pdf-search.js';
 import { PdfAnnotationsBridge, PdfFormsBridge, PdfSearchBridge } from './pdf-lazy-bridges.js';
 import { keepPdfToolbarFocus, renderPdfToolbar } from './pdf-toolbar.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_cancel, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_loading, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_cancel, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_pdfViewerAnnotationAdded, LYRA_DEFAULT_pdfViewerAnnotationHighlight, LYRA_DEFAULT_pdfViewerAnnotationInk, LYRA_DEFAULT_pdfViewerAnnotationLimit, LYRA_DEFAULT_pdfViewerAnnotationName, LYRA_DEFAULT_pdfViewerAnnotationNote, LYRA_DEFAULT_pdfViewerAnnotationRect, LYRA_DEFAULT_pdfViewerAnnotationRedone, LYRA_DEFAULT_pdfViewerAnnotationRemoved, LYRA_DEFAULT_pdfViewerAnnotationSignature, LYRA_DEFAULT_pdfViewerAnnotationTools, LYRA_DEFAULT_pdfViewerAnnotationUndone, LYRA_DEFAULT_pdfViewerAnnotationUpdated, LYRA_DEFAULT_pdfViewerAnnotationsOnPage, LYRA_DEFAULT_pdfViewerAnnotationsUnavailable, LYRA_DEFAULT_pdfViewerComment, LYRA_DEFAULT_pdfViewerDeleteAnnotation, LYRA_DEFAULT_pdfViewerDrawingInstructions, LYRA_DEFAULT_pdfViewerDrawingSurface, LYRA_DEFAULT_pdfViewerEditComment, LYRA_DEFAULT_pdfViewerFormFieldLimit, LYRA_DEFAULT_pdfViewerFormFieldUnnamed, LYRA_DEFAULT_pdfViewerFormFieldsOnPage, LYRA_DEFAULT_pdfViewerHighlightSelection, LYRA_DEFAULT_pdfViewerLabel, LYRA_DEFAULT_pdfViewerMissingLibrary, LYRA_DEFAULT_pdfViewerNextPage, LYRA_DEFAULT_pdfViewerNoTextSelected, LYRA_DEFAULT_pdfViewerPageFailed, LYRA_DEFAULT_pdfViewerPageHighlights, LYRA_DEFAULT_pdfViewerPageOf, LYRA_DEFAULT_pdfViewerPlaceSignature, LYRA_DEFAULT_pdfViewerPreviousPage, LYRA_DEFAULT_pdfViewerRedo, LYRA_DEFAULT_pdfViewerSaveComment, LYRA_DEFAULT_pdfViewerSignField, LYRA_DEFAULT_pdfViewerSignatureDialog, LYRA_DEFAULT_pdfViewerToolSelect, LYRA_DEFAULT_pdfViewerUndo, LYRA_DEFAULT_pdfViewerZoomIn, LYRA_DEFAULT_pdfViewerZoomOut } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -271,6 +272,7 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * @csspart form-limit - The notice shown when a page has more fields than are rendered.
  * @csspart link-layer - The per-page overlay hosting external PDF link targets.
  * @csspart pdf-link - One external PDF link annotation button.
+ * @csspart limit - Localized notice shown while only the first highlights of the mounted pages are drawn, or while annotations were left out.
  * @cssprop [--lr-pdf-viewer-annotation-highlight-color=var(--lr-color-warning)] - Highlight fill.
  * @cssprop [--lr-pdf-viewer-annotation-ink-color=var(--lr-color-danger)] - Drawing and rectangle stroke.
  * @cssprop [--lr-pdf-viewer-annotation-note-color=var(--lr-color-brand)] - Note pin fill.
@@ -302,6 +304,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     documentPreviewResourceTooLarge: LYRA_DEFAULT_documentPreviewResourceTooLarge,
     documentPreviewTypeDocument: LYRA_DEFAULT_documentPreviewTypeDocument,
     documentPreviewUrlNotAllowed: LYRA_DEFAULT_documentPreviewUrlNotAllowed,
+    imageViewerHighlightsLimited: LYRA_DEFAULT_imageViewerHighlightsLimited,
     loading: LYRA_DEFAULT_loading,
     loadingDocument: LYRA_DEFAULT_loadingDocument,
     pdfViewerAnnotationAdded: LYRA_DEFAULT_pdfViewerAnnotationAdded,
@@ -346,6 +349,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     pdfViewerUndo: LYRA_DEFAULT_pdfViewerUndo,
     pdfViewerZoomIn: LYRA_DEFAULT_pdfViewerZoomIn,
     pdfViewerZoomOut: LYRA_DEFAULT_pdfViewerZoomOut,
+    treeLimit: LYRA_DEFAULT_treeLimit,
     viewerSearchActiveMatch: LYRA_DEFAULT_viewerSearchActiveMatch,
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
     viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
@@ -1492,7 +1496,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
           onNext: () => this.nextPage(),
           onZoomOut: () => this.zoomOut(),
           onZoomIn: () => this.zoomIn(),
-        })}${this.annotationsController.renderAnnotationToolbar()}<lr-virtual-list part="pages" exportparts="page:page, page-canvas:page-canvas, page-error:page-error, page-error-visible:page-error-visible, text-layer:text-layer, text-span:text-span, search-match:search-match, search-match-active:search-match-active, annotation-layer:annotation-layer, annotation-highlight:annotation-highlight, annotation-ink:annotation-ink, annotation-rect:annotation-rect, annotation-note:annotation-note, annotation-signature:annotation-signature, annotation-active:annotation-active, annotation-targets:annotation-targets, annotation:annotation, annotation-surface:annotation-surface, annotation-draft:annotation-draft, annotation-marker:annotation-marker, form-layer:form-layer, form-field:form-field, form-field-text:form-field-text, form-field-checkbox:form-field-checkbox, form-field-radio:form-field-radio, form-field-choice:form-field-choice, form-field-signature:form-field-signature, form-limit:form-limit, link-layer:link-layer, pdf-link:pdf-link" .source=${this.#indexedPages(this.loadState.pageCount)} .renderItem=${this.#renderPageItem} ${ref(this.#holdShownPage)} .activeItemId=${this.scrollDrivenPage ? '' : this.page} @lr-visible-range-change=${this.#onVisibleRangeChanged} @lr-virtual-scroll=${this.#stopInternalEvent}></lr-virtual-list>`;
+        })}${this.annotationsController.renderAnnotationToolbar()}${this.annotationsController.renderAnnotationLimit()}${renderHighlightLimit(this, this.finder.highlightsCut?.shown ?? 0, this.finder.highlightsCut?.total ?? 0)}<lr-virtual-list part="pages" exportparts="page:page, page-canvas:page-canvas, page-error:page-error, page-error-visible:page-error-visible, text-layer:text-layer, text-span:text-span, search-match:search-match, search-match-active:search-match-active, annotation-layer:annotation-layer, annotation-highlight:annotation-highlight, annotation-ink:annotation-ink, annotation-rect:annotation-rect, annotation-note:annotation-note, annotation-signature:annotation-signature, annotation-active:annotation-active, annotation-targets:annotation-targets, annotation:annotation, annotation-surface:annotation-surface, annotation-draft:annotation-draft, annotation-marker:annotation-marker, form-layer:form-layer, form-field:form-field, form-field-text:form-field-text, form-field-checkbox:form-field-checkbox, form-field-radio:form-field-radio, form-field-choice:form-field-choice, form-field-signature:form-field-signature, form-limit:form-limit, link-layer:link-layer, pdf-link:pdf-link" .source=${this.#indexedPages(this.loadState.pageCount)} .renderItem=${this.#renderPageItem} ${ref(this.#holdShownPage)} .activeItemId=${this.scrollDrivenPage ? '' : this.page} @lr-visible-range-change=${this.#onVisibleRangeChanged} @lr-virtual-scroll=${this.#stopInternalEvent}></lr-virtual-list>`;
       }
       case 'loading': return renderViewerLoading(this.localize('loadingDocument'));
       case 'error': return html`<div part="error">${this.loadState.message()}</div>`;

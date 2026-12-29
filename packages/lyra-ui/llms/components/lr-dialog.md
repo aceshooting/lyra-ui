@@ -296,7 +296,7 @@ still win, so `flex: none` keeps a heading or toolbar at its natural size. On `<
 `--lr-dialog-heading-font-family` (default `var(--lr-font-heading)`) style the visible header title (`[part~="heading"]`), including
 `confirm()`'s, and `--lr-dialog-heading-line-height` (default `inherit`) sets its line height.
 `--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`) sets the panel's text colour,
-`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`) style the built-in close button's resting/hover/press foreground and hover/press background without cascading `--lr-icon-button-*` into slotted body buttons,
+`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-icon-button-color, var(--lr-color-brand))`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`) style the built-in close button's resting/hover/press foreground and hover/press background without cascading `--lr-icon-button-*` into slotted body buttons,
 `--lr-dialog-close-size` (default `var(--lr-icon-button-size)`, never below `1.5rem`) and
 `--lr-dialog-close-radius` (default `var(--lr-overlay-radius, var(--lr-radius-container))`) size and round that button alone, and
 `--lr-dialog-header-wrap` (default `wrap`) controls `flex-wrap` on the header row.

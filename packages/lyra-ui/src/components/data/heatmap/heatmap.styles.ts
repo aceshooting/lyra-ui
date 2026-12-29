@@ -222,9 +222,16 @@ export const styles = css`
   .cell-row {
     display: contents;
   }
-  /* A top legend precedes the surface; this frame restores the canvas origin for the overlays. */
+  /* The overlays' origin: the canvas alone, whichever side the legend is on. */
   .surface-frame {
     position: relative;
+    /* The overlays start at its left edge, so a canvas of another width does as well. */
+    direction: ltr;
+  }
+  /* As wide as a canvas that does not fit, so it overflows to the end side of the page direction. */
+  [part="base"]:where(:not([data-fit-frame-contained])) .surface-frame {
+    inline-size: max-content;
+    min-inline-size: 100%;
   }
   /* axisSelection label buttons: transparent targets laid over the painted labels, physical LTR
      like the grid they describe. Inside the stickyLabels stack a frozen axis keeps its buttons. */

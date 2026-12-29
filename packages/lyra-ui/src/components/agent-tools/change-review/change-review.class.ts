@@ -1,6 +1,7 @@
 import { declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -22,6 +23,7 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_changeReviewDiscard, LYRA_DEFAULT_changeReviewDiscardHunk, LYRA_DEFAULT_changeReviewDiscarded, LYRA_DEFAULT_changeReviewEmpty, LYRA_DEFAULT_changeReviewHunk, LYRA_DEFAULT_changeReviewHunkInFile, LYRA_DEFAULT_changeReviewKeep, LYRA_DEFAULT_changeReviewKeepHunk, LYRA_DEFAULT_changeReviewKept, LYRA_DEFAULT_changeReviewLabel, LYRA_DEFAULT_changeReviewLimit, LYRA_DEFAULT_changeReviewPending } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_knowledgeBaseAdminInputLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -77,7 +79,7 @@ const MAX_CHANGES = 200;
  * @cssprop [--lr-change-review-header-hover-bg=var(--lr-color-surface-raised)] - File header hover fill; the
  *   pressed fill mixes from it.
  * @csspart empty - Empty review copy.
- * @csspart limit - Render-limit notice.
+ * @csspart limit - Render-limit notice, or the notice that an input limit cut `files`.
  * @status stable
  * @since 22.0.0
  */
@@ -98,6 +100,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
     changeReviewLabel: LYRA_DEFAULT_changeReviewLabel,
     changeReviewLimit: LYRA_DEFAULT_changeReviewLimit,
     changeReviewPending: LYRA_DEFAULT_changeReviewPending,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -275,6 +278,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
         </details>`;
       })}
       ${limited ? html`<p part="limit" role="note">${this.localize('changeReviewLimit', undefined, { count: getPlainNumberFormat(this.effectiveLocale).format(MAX_CHANGES) })}</p>` : nothing}
+      ${renderInputLimit(this, 'files', () => this.localize('changeReviewLabel'))}
     </div>`;
   }
 }

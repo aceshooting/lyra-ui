@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'உண்மையான அளவு',
   imageViewerAnnotate: 'குறிப்பிடு',
   imageViewerHighlightsLabel: 'தனிப்படுத்திய பகுதிகள்',
-  imageViewerHighlightsLimited: '{total} தனிப்படுத்தல்களில் {shown} காட்டப்படுகின்றன.',
   imageViewerUnlabeledHighlight: 'தனிப்படுத்தல் {index}',
   imageViewerAnnotationHint: 'குறிப்பு முறை இயக்கத்தில் உள்ளது. ஒரு பகுதியை வைக்க Enter அழுத்தவும்; அம்புக்குறிகளால் நகர்த்தவும்; Shift மற்றும் அம்புக்குறிகளால் அளவை மாற்றவும்; சேமிக்க Enter அல்லது ரத்து செய்ய Escape அழுத்தவும்.',
   imageViewerAnnotationBoxPosition: 'பகுதி {x}%, {y}% இடத்தில்; அகலம் {width}%, உயரம் {height}%.',

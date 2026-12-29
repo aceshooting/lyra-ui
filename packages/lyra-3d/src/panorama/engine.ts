@@ -178,6 +178,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
     ]);
   };
   const build = () => {
+    viewport?.invalidate(true);
     clear(); if (!viewport || !data || disposed) return;
     const video = data.media.kind === 'video';
     const created: (() => void)[] = [];
@@ -223,7 +224,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       for (let i = 0; i < count; i++) nextPicks.setColorAt(i, scratchColor.setRGB(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!));
       viewport.scene.add(nextSphere); viewport.world.add(nextHotspots); viewport.pickWorld.add(nextPicks);
       texture = nextTexture; sphere = nextSphere; hotspots = nextHotspots; picks = nextPicks; hotspotPoints = nextPoints;
-      matricesDirty = true; colorsDirty = true; dirtyColorRows = null; frame(); startVideo(); viewport.invalidate(true);
+      matricesDirty = true; colorsDirty = true; dirtyColorRows = null; frame(); startVideo(); viewport.invalidate();
     } catch (error) {
       if (!sphere && !texture && !hotspots && !picks) {
         try { disposeAll(created); } catch { /* Preserve the build failure. */ }

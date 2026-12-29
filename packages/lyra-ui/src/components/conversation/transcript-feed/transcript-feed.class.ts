@@ -1,7 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { newestCollectionWindow } from '../../../internal/collection-window.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
-import { collectionSupport, getCollectionDateTime, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, getCollectionDateTime, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -903,8 +903,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   }
 
   private inputLimitMessage(): string {
-    const loss = publicCollectionTruncation(this, 'entries');
-    return loss ? this.localize('transcriptFeedInputLimit', undefined, { count: getNumberFormat(this.effectiveLocale).format(loss.retained), total: getNumberFormat(this.effectiveLocale).format(loss.source) }) : '';
+    const counts = inputLimitCounts(this, 'entries');
+    return counts ? this.localize('transcriptFeedInputLimit', undefined, counts) : '';
   }
 
   private get logLabel(): string {

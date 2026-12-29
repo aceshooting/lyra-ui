@@ -174,7 +174,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Rzeczywisty rozmiar',
   imageViewerAnnotate: 'Dodaj adnotację',
   imageViewerHighlightsLabel: 'Wyróżnione obszary',
-  imageViewerHighlightsLimited: 'Wyświetlono {shown} z {total} wyróżnień.',
   imageViewerUnlabeledHighlight: 'Wyróżnienie {index}',
   imageViewerAnnotationHint: 'Tryb adnotacji jest włączony. Naciśnij Enter, aby umieścić obszar, użyj strzałek, aby go przesunąć, Shift ze strzałkami, aby zmienić rozmiar, Enter, aby zapisać, lub Escape, aby anulować.',
   imageViewerAnnotationBoxPosition: 'Obszar na {x} procent, {y} procent, {width} na {height} procent.',

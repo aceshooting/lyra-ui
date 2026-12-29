@@ -2,6 +2,7 @@ import { css, type CSSResultGroup } from 'lit';
 import { focusRingShorthandInset } from '../../../internal/interactive-control.styles.js';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { regionHighlightStyles } from '../region-highlight.styles.js';
+import { noticeText } from '../../../internal/layout-fragments.styles.js';
 
 const svgRegionHighlights = regionHighlightStyles('svg-viewer', {
   action: css`
@@ -59,5 +60,8 @@ export const styles: CSSResultGroup = [
 `,
   svgRegionHighlights,
   css`  ${viewerFillStyles('[part="body"]')}
+  [part='limit'] {
+    ${noticeText}
+  }
 `,
 ];

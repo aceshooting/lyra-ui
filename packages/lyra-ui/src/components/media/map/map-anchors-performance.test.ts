@@ -486,6 +486,7 @@ describe('map anchor bounded document-order admission', () => {
       const host: MapAnchorChildrenHost = {
         element: Object.assign(element, {
           isUpdatePending: false,
+          requestUpdate() {},
           project(_coordinates: readonly [number, number]): readonly [number, number] | undefined { return undefined; },
         }),
         container: () => undefined, map: () => undefined, generations: () => [0, 0],

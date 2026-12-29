@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Todellinen koko',
   imageViewerAnnotate: 'Lisää merkintä',
   imageViewerHighlightsLabel: 'Korostetut alueet',
-  imageViewerHighlightsLimited: 'Näytetään {shown}/{total} korostusta.',
   imageViewerUnlabeledHighlight: 'Korostus {index}',
   imageViewerAnnotationHint: 'Merkintätila käytössä. Sijoita alue painamalla Enter, siirrä sitä nuolinäppäimillä, muuta sen kokoa Shift- ja nuolinäppäimillä, tallenna painamalla Enter tai peruuta painamalla Escape.',
   imageViewerAnnotationBoxPosition: 'Alue kohdassa {x} prosenttia, {y} prosenttia, koko {width} × {height} prosenttia.',

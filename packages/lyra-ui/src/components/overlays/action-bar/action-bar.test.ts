@@ -1114,3 +1114,20 @@ it('reports no clear when an lr-close listener moved the bar to another document
   el.addEventListener('lr-close', () => frame.contentDocument!.body.append(el), { once: true });
   expect([el.clear(), clears]).to.deep.equal([false, 0]);
 });
+
+it('emits lr-after-show while an animation that never ends decorates the toolbar', async () => {
+  for (const decoration of ['infinite', 'paused']) {
+    const root = await fixture<HTMLElement>(html`<div>
+      <style>
+        lr-action-bar::part(toolbar) { animation: lr-action-bar-test-loop 1s linear ${decoration}; }
+        @keyframes lr-action-bar-test-loop { to { opacity: 0.9; } }
+      </style>
+      <lr-action-bar count="1"><button type="button">Archive</button></lr-action-bar>
+    </div>`);
+    const el = root.querySelector<LyraActionBar>('lr-action-bar')!;
+    let shown = false;
+    el.addEventListener('lr-after-show', () => { shown = true; });
+    el.open = true;
+    await waitUntil(() => shown, `lr-after-show never came (${decoration})`);
+  }
+});

@@ -12,7 +12,8 @@ import { TextViewerTarget, type LyraTextViewerTargetEventMap } from '../../../in
 import { fileIcon, folderIcon } from '../../../internal/icons.js';
 import { buildQuoteAnchor, scopeFromElement, type TextQuoteScope } from '../../../internal/text-quote.js';
 import { normalizeQuoteText, TEXT_QUOTE_LIMITS } from '../../../internal/text-selection.js';
-import { caseFold, createTextQuoteIndex, type TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
+import { caseFold } from '../../../internal/search-haystack.js';
+import { createTextQuoteIndex, type TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
 import { formatFileSize } from '../../../internal/bytes.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';

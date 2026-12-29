@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Ingxoxo',
   agentWorkspaceDetails: 'Imininingwane yokuqalisa',
   agentWorkspaceRun: 'Ukuqalisa kwe-ejenti',
-  agentWorkspaceTools: 'Amathuluzi',
   agentWorkspaceRetrieval: 'Umongo otholiwe',
   agentWorkspaceGrounding: 'Ukwesekelwa ngemithombo',
   agentWorkspaceContext: 'Umongo',

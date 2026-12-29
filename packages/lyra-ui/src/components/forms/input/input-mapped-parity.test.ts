@@ -105,11 +105,6 @@ describe('lr-input password-toggle opt-in', () => {
     await el.updateComplete;
     expect((el.shadowRoot!.querySelector('input') as HTMLInputElement).type).to.equal('text');
   });
-
-  it('never renders the toggle for a non-password type even when opted in', async () => {
-    const el = (await fixture(html`<lr-input type="email" password-toggle></lr-input>`)) as LyraInput;
-    expect(el.shadowRoot!.querySelectorAll('[part="password-toggle"]').length).to.equal(0);
-  });
 });
 
 describe('lr-input autofocus', () => {

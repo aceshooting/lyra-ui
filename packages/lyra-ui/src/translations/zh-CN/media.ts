@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: '实际大小',
   imageViewerAnnotate: '标注',
   imageViewerHighlightsLabel: '高亮区域',
-  imageViewerHighlightsLimited: '正在显示 {total} 个高亮中的 {shown} 个。',
   imageViewerUnlabeledHighlight: '高亮{index}',
   imageViewerAnnotationHint: '标注模式已开启。按回车放置区域，然后用方向键移动，Shift 加方向键调整大小，按回车保存，按 Esc 取消。',
   imageViewerAnnotationBoxPosition: '区域位于横向{x}%、纵向{y}%，宽{width}%、高{height}%。',

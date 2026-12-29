@@ -1190,6 +1190,19 @@ describe("anchor-target adoption", () => {
       };
       expect(layer.items.length).to.be.at.most(100);
       expect(layer.items.some((item) => item.id === "h1000")).to.be.true;
+      const notice = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
+      await waitUntil(() => notice() !== undefined, "limit notice");
+      expect(notice(), "more than it looks at").to.equal("Only the first 100 items are shown.");
+      el.highlights = el.highlights.slice(0, 150);
+      await waitUntil(() => notice() === "Showing 100 of 150 highlights.", "counted notice");
+      const { finder } = el as unknown as { finder: { highlightsCut?: object } };
+      el.src = "";
+      await el.updateComplete;
+      expect(finder.highlightsCut === undefined, "nothing left of the former document").to.equal(true);
+      el.src = "https://example.test/report.pdf";
+      await waitUntil(() => notice() !== undefined, "limit notice again");
+      el.highlights = el.highlights.slice(0, 5);
+      await waitUntil(() => notice() === undefined, "no limit notice");
     } finally {
       restore();
     }

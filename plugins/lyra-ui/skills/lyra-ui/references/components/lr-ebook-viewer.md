@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `epubjs` — see `llms/peers.md`
-- **Themeable via** 10 parts, 9 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 11 parts, 9 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -81,7 +81,7 @@ Selection text is capped at 4,096 code units and selection rectangles at 1,000.
 **CSS parts:** `base` (explicit `aria-busy="true"|"false"`; visible loading text is ordinary
 non-live shadow content and later loading transitions use the shared document-level polite sink),
 `toolbar`, `previous-button`, `next-button`, `previous-icon`, `next-icon`,
-`mount`, `spinner` (the shared loading treatment), and `error` (ordinary visible text; later error transitions use the shared document-level
+`mount`, `limit` (localized notice shown while only the first highlights are drawn), `spinner` (the shared loading treatment), and `error` (ordinary visible text; later error transitions use the shared document-level
 assertive sink), plus `anchor-live-region` (an aria-hidden, non-live shadow mirror of the latest
 anchor-jump message; the spoken copy is appended to the shared document-level polite sink only
 while the viewer and its composed ancestors are exposed to the accessibility tree). Search state is

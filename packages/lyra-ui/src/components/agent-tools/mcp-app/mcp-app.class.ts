@@ -21,13 +21,12 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './mcp-app.styles.js';
 import { McpAppSession, MCP_APP_PROXY_DOCUMENT, mcpRecord } from './mcp-app-protocol.js';
 import type { McpAppProtocol, McpAppHostCapabilities, McpAppRequestDetail, McpAppRequestId, McpAppResponseOptions, McpAppNotificationMethod } from './mcp-app-protocol.js';
-export type { McpAppProtocol, McpAppHostCapabilities, McpAppRequestDetail, McpAppRequestId, McpAppResponseOptions, McpAppRequestMethod, McpAppNotificationMethod } from './mcp-app-protocol.js';
-import { purposeAccessibleLabel } from '../semantic-owner.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_mcpAppLabel, LYRA_DEFAULT_mcpAppLoading, LYRA_DEFAULT_mcpAppUnavailable } from '../../../internal/default-strings/agent-tools.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+export type { McpAppProtocol, McpAppHostCapabilities, McpAppRequestDetail, McpAppRequestId, McpAppResponseOptions, McpAppRequestMethod, McpAppNotificationMethod } from './mcp-app-protocol.js';
 
 const MCP_APP_PROTOCOL = literalSetConverter<McpAppProtocol>(['legacy', 'mcp-apps'], 'mcp-apps');
 
@@ -857,8 +856,7 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
     const propertyLabel = !this.hasAttribute('aria-label') && typeof this.accessibleLabel === 'string'
       ? this.accessibleLabel
       : '';
-    const fallbackLabel = normalizeLabel(propertyLabel) ?? normalizeLabel(this.label) ?? normalizeLabel(resource.resource.title) ?? this.localize('mcpAppLabel');
-    const label = purposeAccessibleLabel(this, fallbackLabel);
+    const label = normalizeLabel(propertyLabel) ?? normalizeLabel(this.label) ?? normalizeLabel(resource.resource.title) ?? this.localize('mcpAppLabel');
     const frameGeneration = this.frameGeneration;
     return html`<div part="base">
       ${this.loaded ? nothing : html`<p part="loading">${this.localize('mcpAppLoading')}</p>`}

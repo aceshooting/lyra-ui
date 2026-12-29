@@ -1,8 +1,9 @@
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { projectFrozenRows, projectStringList, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { projectFrozenRows, projectStringList, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
@@ -46,7 +47,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphQueryBuilderLabel, LYRA_DEFAULT_graphQueryDeleteWithContext, LYRA_DEFAULT_graphQueryDirectionLabel, LYRA_DEFAULT_graphQueryEndLabel, LYRA_DEFAULT_graphQueryHopRangeInvalid, LYRA_DEFAULT_graphQueryLoadWithContext, LYRA_DEFAULT_graphQueryMaxHopsLabel, LYRA_DEFAULT_graphQueryMinHopsLabel, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_graphQueryRelationshipTypeLabel, LYRA_DEFAULT_graphQueryRun, LYRA_DEFAULT_graphQuerySaveButton, LYRA_DEFAULT_graphQuerySaveNameLabel, LYRA_DEFAULT_graphQuerySavedQueriesLabel, LYRA_DEFAULT_graphQueryStartLabel } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_noData, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_noData, LYRA_DEFAULT_select, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Traversal direction relative to the matched node(s): `'out'` (outgoing edges), `'in'`
@@ -180,9 +181,11 @@ function normalizeGraphQuery(value: unknown): GraphQuery {
   });
 }
 
-function normalizeTypeOptions(value: unknown): readonly GraphQueryTypeOption[] {
+function normalizeTypeOptions(value: unknown, cut: (limit: number) => void): readonly GraphQueryTypeOption[] {
   if (!isRuntimeArray(value)) return EMPTY_OPTIONS;
-  return normalizeLabeledOptions(value, MAX_TYPES, MAX_TEXT);
+  const options = normalizeLabeledOptions(value, MAX_TYPES, MAX_TEXT);
+  if ((readOwnArrayLength(value) ?? 0) > MAX_TYPES) cut(options.length);
+  return options;
 }
 
 /** The saved-query row actions that can own focus when their row is removed. */
@@ -194,8 +197,8 @@ function sameMessages(a: Readonly<Record<string, string>>, b: Readonly<Record<st
 }
 
 /** Descriptor-only, bounded projection: the first `MAX_SAVED_QUERIES` entries, first id wins. */
-function normalizeSavedQueries(value: unknown): readonly GraphQuerySavedItem[] {
-  return projectFrozenRows<GraphQuerySavedItem>(
+function normalizeSavedQueries(value: unknown, cut: (limit: number) => void): readonly GraphQuerySavedItem[] {
+  const rows = projectFrozenRows<GraphQuerySavedItem>(
     value,
     (candidate) => {
       if (!isSafeNonArrayObject(candidate)) return undefined;
@@ -211,6 +214,8 @@ function normalizeSavedQueries(value: unknown): readonly GraphQuerySavedItem[] {
     EMPTY_SAVED,
     (item) => item.id
   );
+  if (isRuntimeArray(value) && (readOwnArrayLength(value) ?? 0) > MAX_SAVED_QUERIES) cut(rows.length);
+  return rows;
 }
 
 export interface LyraGraphQueryBuilderEventMap {
@@ -385,6 +390,7 @@ const graphQueryFormValueAdapter: FormValueAdapter<GraphQuery> = {
  * @csspart save-row - The row containing the save-name input and Save button.
  * @csspart save-name-input - The new-saved-query name `<lr-input>`.
  * @csspart save-button - The Save button.
+ * @csspart limit - Localized notice under a type filter or the saved queries when only their first entries are kept.
  * @csspart saved-empty - The message shown when `savedQueries` has no entries.
  * @csspart saved-list - The list of saved queries.
  * @csspart saved-item - One saved query's row.
@@ -470,6 +476,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
     neighborDirectionOut: LYRA_DEFAULT_neighborDirectionOut,
     noData: LYRA_DEFAULT_noData,
     select: LYRA_DEFAULT_select,
+    treeLimit: LYRA_DEFAULT_treeLimit,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -839,6 +846,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
   private addRelationshipType(type: string): void {
     const { relationshipTypes } = this.currentQuery;
     if (!type || relationshipTypes.length >= MAX_TYPES || relationshipTypes.includes(type)) return;
+    this.captureFullPickerFocus('relationship', type, relationshipTypes.length + 1);
     this.setValue({
       ...this.currentQuery,
       relationshipTypes: [...relationshipTypes, type],
@@ -855,6 +863,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
   private addNodeType(type: string): void {
     const { nodeTypes } = this.currentQuery;
     if (!type || nodeTypes.length >= MAX_TYPES || nodeTypes.includes(type)) return;
+    this.captureFullPickerFocus('node-type', type, nodeTypes.length + 1);
     this.setValue({
       ...this.currentQuery,
       nodeTypes: [...nodeTypes, type],
@@ -867,6 +876,13 @@ export class LyraGraphQueryBuilder extends FormAssociated(
       ...this.currentQuery,
       nodeTypes: this.currentQuery.nodeTypes.filter((t) => t !== type),
     });
+  }
+
+  /** The last type that fits disables the picker, so a focused picker hands its focus to the new chip. */
+  private captureFullPickerFocus(group: 'relationship' | 'node-type', targetValue: string, count: number): void {
+    if (count < MAX_TYPES || shadowFocusTarget(this)?.getAttribute('part') !== `${group}-picker`) return;
+    this.pendingRemovalFocus = { kind: 'chip', group, targetValue, retainsFocus: captureFocusContinuity(this) };
+    this.removalFocusGeneration++;
   }
 
   private captureChipRemovalFocus(group: 'relationship' | 'node-type', value: string, selected: readonly string[]): void {
@@ -1212,6 +1228,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
       this.typeFilterMemo.set(kind, memo);
     }
     const { selectedValues, available, selectedLabels } = memo;
+    const { cutAt } = kind === 'relationship' ? this.relationshipTypeOptionsSnapshot : this.nodeTypeOptionsSnapshot;
     const onSelectChange = kind === 'relationship' ? this.onRelationshipPickerChange : this.onNodeTypePickerChange;
     const onRemove = kind === 'relationship' ? this.onRelationshipChipRemove : this.onNodeTypeChipRemove;
     return html`<div part="filter-group" data-kind=${kind}><lr-select
@@ -1233,7 +1250,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
                 >${selectedLabels.get(t) ?? t}</lr-chip
               >`
             )}</lr-chip-group>`
-          : nothing}</div>`;
+          : nothing}${renderItemLimit(this, cutAt)}</div>`;
   }
 
   override render(): TemplateResult {
@@ -1359,7 +1376,7 @@ export class LyraGraphQueryBuilder extends FormAssociated(
                       aria-label=${this.localize('graphQueryDeleteWithContext', undefined, { name })}
                     >${closeIcon()}</button></li>`;
                 }
-                )}</ul>`}</div></div></div></div>`;
+                )}</ul>`}${renderItemLimit(this, this.savedQueriesSnapshot.cutAt)}</div></div></div></div>`;
   }
 }
 

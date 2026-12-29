@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Nha mbụ',
   imageViewerAnnotate: 'Tinye nkọwa',
   imageViewerHighlightsLabel: 'Mpaghara pụtara ìhè',
-  imageViewerHighlightsLimited: 'Na-egosi {shown} n’ime ihe pụtara ìhè {total}.',
   imageViewerUnlabeledHighlight: 'Ihe pụtara ìhè {index}',
   imageViewerAnnotationHint: 'Agbanyela ọnọdụ itinye nkọwa. Pịa Enter iji debe mpaghara, jiri igodo akụ bugharịa ya, jiri Shift na igodo akụ gbanwee nha ya, Enter iji chekwaa, ma ọ bụ Escape iji kagbuo.',
   imageViewerAnnotationBoxPosition: 'Mpaghara na {x} pasent, {y} pasent, obosara {width} na ịdị elu {height} pasent.',

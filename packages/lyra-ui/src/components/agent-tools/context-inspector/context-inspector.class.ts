@@ -1,5 +1,6 @@
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -27,7 +28,7 @@ import { blankNumberConverter, declaredDefaultConverter, optionalStringConverter
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_contextInspectorCopyLabel, LYRA_DEFAULT_contextInspectorEmpty, LYRA_DEFAULT_contextInspectorLabel, LYRA_DEFAULT_contextInspectorLimit, LYRA_DEFAULT_contextInspectorRedacted, LYRA_DEFAULT_contextInspectorSegmentTokens, LYRA_DEFAULT_contextInspectorTruncatedCount } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_contextInspectorTruncated } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_contextInspectorTruncated, LYRA_DEFAULT_knowledgeBaseAdminInputLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -170,7 +171,7 @@ export interface LyraContextInspectorEventMap
  * @csspart redaction - One redacted range within a segment's text (a `<mark>`).
  * @csspart truncation-boundary - The marker appended after a `truncated` segment's text.
  * @csspart empty - The empty state, shown when `segments` is empty.
- * @csspart limit - Localized notice shown when `segments` exceeds the 500-row render ceiling.
+ * @csspart limit - Localized notice shown when `segments` exceeds the 500-row render ceiling, or when an input limit cut `segments`; the meter, copy and export then hold only the kept segments.
  * @status stable
  * @since 4.1.0
  */
@@ -188,6 +189,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     contextInspectorSegmentTokens: LYRA_DEFAULT_contextInspectorSegmentTokens,
     contextInspectorTruncated: LYRA_DEFAULT_contextInspectorTruncated,
     contextInspectorTruncatedCount: LYRA_DEFAULT_contextInspectorTruncatedCount,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -384,11 +386,13 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     const groupRole = overallSemanticRole(this, 'group');
 
     const segments = this.normalizedSegments;
+    const inputLimit = renderInputLimit(this, 'segments', () => this.localize('contextInspectorLabel'));
     if (segments.length === 0) {
       return html`
         <div part="base" role=${groupRole ?? nothing} aria-label=${groupLabel ?? nothing}>
           ${this.loadNotice()}
           <lr-empty part="empty" heading=${this.localize('contextInspectorEmpty')}></lr-empty>
+          ${inputLimit}
         </div>
       `;
     }
@@ -427,6 +431,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
         ${limit
           ? html`<p part="limit" role="note">${limit}</p>`
           : nothing}
+        ${inputLimit}
       </div>
     `;
   }

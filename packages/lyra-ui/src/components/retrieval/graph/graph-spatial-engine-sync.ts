@@ -10,6 +10,7 @@ import { observeAncestorFences } from '../../../internal/engine-admission.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { isErrorLike } from '../../../internal/object-guards.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { yieldViewerTask } from '../../../internal/resource-loader.js';
 import { GraphEngineAdapter, type GraphComponentEngine } from './graph-engine-adapter.js';
 import type { GraphEngineColumns } from './graph-engine-columns.js';
@@ -35,7 +36,6 @@ import type {
   GraphEngineColumnScene,
   GraphSpatialHost,
   GraphSpatialOptions,
-  SpatialListItem,
 } from './graph-spatial-columns.js';
 import { drawSpatialEngineLabels } from './graph-spatial-labels.js';
 import { graphPositionValue } from './graph-spatial-model.js';
@@ -93,6 +93,12 @@ function yieldGraphNodeRendererTask(view: Window | null, signal: AbortSignal): P
   return yieldViewerTask(view, () => !signal.aborted);
 }
 
+/** The rows of one graph as its engine counts them: the nodes, then the edges. */
+export interface SpatialRows {
+  readonly nodeCount: number;
+  item(index: number): SpatialHit | undefined;
+}
+
 export interface SpatialEngineSyncHooks {
   readonly preference: () => string | undefined;
   readonly visible: () => boolean;
@@ -100,7 +106,8 @@ export interface SpatialEngineSyncHooks {
   readonly visibilityReported: () => boolean;
   readonly columns: () => GraphEngineColumns | undefined;
   readonly columnScene: () => GraphEngineColumnScene | undefined;
-  readonly columnItem: (index: number) => SpatialListItem | undefined;
+  readonly rows: () => SpatialRows;
+  readonly present: (hit: SpatialHit | undefined) => SpatialHit | undefined;
   readonly source: () => NormalizedGraphModel | undefined;
   readonly hiddenTypes: () => readonly string[] | undefined;
   readonly world: () => SpatialWorldNode[];
@@ -141,6 +148,10 @@ export class GraphSpatialEngineSync {
   enginePending = false;
   engineEpoch = 0;
   engineDataKey?: object;
+  /** Rows of the data the engine holds, and of the data its canvas shows. */
+  #engineRows?: SpatialRows;
+  #shownRows?: SpatialRows;
+  readonly #shownFrame: OwnedFrame;
   fallback?: Engine3dFallbackDetail;
   pendingEngineFit?: { readonly padding: number | undefined };
   meshFailed = false;
@@ -175,6 +186,7 @@ export class GraphSpatialEngineSync {
     private readonly hooks: SpatialEngineSyncHooks,
   ) {
     this.adapter = new GraphEngineAdapter(options.engineServices);
+    this.#shownFrame = new OwnedFrame(host);
   }
 
   /**
@@ -202,24 +214,22 @@ export class GraphSpatialEngineSync {
     );
   }
 
-  engineHit(index: number | null): SpatialHit | undefined {
-    const columnScene = this.hooks.columnScene();
-    const world = this.hooks.world();
-    if (this.engineDataKey !== (columnScene ?? world) || index === null || !Number.isInteger(index) || index < 0) {
-      return undefined;
-    }
-    if (columnScene) {
-      const item = this.hooks.columnItem(index);
-      return item?.kind === 'node'
-        ? { kind: 'node', id: item.node.id, node: item.node }
-        : item?.kind === 'link'
-          ? { kind: 'link', id: graphLinkIdentity(item.edge), edge: item.edge }
-          : undefined;
-    }
-    const node = world[index]?.node;
-    if (node) return { kind: 'node', id: node.id, node };
-    const edge = this.hooks.edges()[index - world.length];
-    return edge ? { kind: 'link', id: graphLinkIdentity(edge), edge } : undefined;
+  /** The present item for an engine row. A click or lookup also needs the canvas to show the same item
+   *  in that row, because the engine draws new data a frame after it got them. The engine counts in
+   *  the new data, so an edge has another index in the shown data when the number of nodes changed. */
+  engineHit(index: number | null, click = false): SpatialHit | undefined {
+    if (index === null || !Number.isInteger(index) || index < 0) return undefined;
+    const rows = this.#engineRows, before = this.#shownRows;
+    const hit = rows?.item(index);
+    const shown = click && rows && before
+      ? before.item(index < rows.nodeCount ? index : index - rows.nodeCount + before.nodeCount)
+      : hit;
+    return shown?.id === hit?.id && shown?.kind === hit?.kind ? this.hooks.present(hit) : undefined;
+  }
+
+  /** Forgets replaced rows while the engine is out of view and does not get the new ones. */
+  dropReplaced(): void {
+    if (this.#engineRows && this.enginePendingScene()) this.#engineRows = this.#shownRows = { nodeCount: 0, item: () => undefined };
   }
 
   snapshotEnginePositions(engine = this.engine): void {
@@ -268,6 +278,8 @@ export class GraphSpatialEngineSync {
     this.#releaseFences?.();
     this.#releaseFences = undefined;
     this.engineDataKey = this.#enginePaintKey = undefined;
+    this.#engineRows = this.#shownRows = undefined;
+    this.#shownFrame.cancel();
     this.#engineStyleKey = this.#engineSizeKey = '';
     this.#stateInputs = undefined;
     this.#edgeRowsKey = undefined;
@@ -410,7 +422,7 @@ export class GraphSpatialEngineSync {
           },
           pick: (item, modifiers) => {
             if (!current() || this.selection.renderer !== 'webgl') return;
-            const hit = this.engineHit(item);
+            const hit = this.engineHit(item, true);
             if (!hit) return;
             if (modifiers.double && hit.kind === 'node') {
               this.options.expand(hit.id);
@@ -583,6 +595,7 @@ export class GraphSpatialEngineSync {
     const engine = this.engine;
     if (!engine || this.selection.renderer !== 'webgl') return;
     if (!this.#spatialEligible()) {
+      this.dropReplaced();
       this.syncVisibility();
       return;
     }
@@ -615,6 +628,9 @@ export class GraphSpatialEngineSync {
         if (key !== this.engineDataKey) {
           engine.setData(input, this.#engineRevision++);
           pushed = true;
+          this.#engineRows = this.hooks.rows();
+          // A frame already asked for is kept: data on every frame would put it off forever.
+          if (!this.#shownFrame.pending) this.#shownFrame.schedule(() => { this.#shownRows = this.#engineRows; });
         } else {
           engine.setAppearance({
             spatialAppearance: {

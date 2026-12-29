@@ -246,18 +246,12 @@ function projectChartPoints(
   return projectSnapshotArray(admission, projectChartPoint, { missing: null });
 }
 
-export function projectChartStrings(
-  value: unknown,
-  admission = admitChartArray(value),
-): readonly string[] | undefined {
-  return projectSnapshotArray(admission, entry => typeof entry === 'string' ? entry : '', { missing: '' });
+export function projectChartStrings(value: unknown): readonly string[] | undefined {
+  return projectSnapshotArray(admitChartArray(value), entry => typeof entry === 'string' ? entry : '', { missing: '' });
 }
 
-export function projectChartPointRadii(
-  value: unknown,
-  admission = admitChartArray(value),
-): readonly number[] | undefined {
-  return projectSnapshotArray(admission,
+export function projectChartPointRadii(value: unknown): readonly number[] | undefined {
+  return projectSnapshotArray(admitChartArray(value),
     entry => typeof entry === 'number' && Number.isFinite(entry) ? entry : Number.NaN,
     { missing: Number.NaN });
 }
@@ -754,11 +748,8 @@ function projectChartDatasetConfiguration(
   return dataset;
 }
 
-function projectChartDatasetConfigurations(
-  value: unknown,
-  admission = admitChartArray(value),
-): readonly LyraChartDatasetConfiguration[] {
-  return projectSnapshotArray(admission, projectChartDatasetConfiguration, { compact: true }) ?? Object.freeze([]);
+function projectChartDatasetConfigurations(value: unknown): readonly LyraChartDatasetConfiguration[] {
+  return projectSnapshotArray(admitChartArray(value), projectChartDatasetConfiguration, { compact: true }) ?? Object.freeze([]);
 }
 
 /**

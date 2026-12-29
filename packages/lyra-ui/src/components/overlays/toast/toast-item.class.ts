@@ -175,11 +175,11 @@ export interface LyraToastItemEventMap {
  * recoloring the item surface or the stack.
  * @cssprop [--lr-toast-close-button-hover-bg=transparent] - Background of the enabled close button
  *   while hovered.
- * @cssprop [--lr-toast-close-button-hover-color=var(--lr-color-text)] - Foreground of the enabled
+ * @cssprop [--lr-toast-close-button-hover-color=var(--lr-icon-button-color, var(--lr-color-text))] - Foreground of the enabled
  *   close button while hovered.
  * @cssprop [--lr-toast-close-button-active-bg=color-mix(in oklab, var(--lr-toast-close-button-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of the enabled close button
  *   while pressed.
- * @cssprop [--lr-toast-close-button-active-color=var(--lr-color-text)] - Foreground of the enabled
+ * @cssprop [--lr-toast-close-button-active-color=var(--lr-toast-close-button-hover-color)] - Foreground of the enabled
  *   close button while pressed.
  * @cssprop [--lr-toast-show-duration=var(--lr-transition-base, 180ms ease-out)] - Opacity/transform
  *   transition used while showing.

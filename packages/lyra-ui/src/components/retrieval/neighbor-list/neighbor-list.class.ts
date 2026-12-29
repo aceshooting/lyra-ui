@@ -46,7 +46,7 @@ function sourceSummary(raw: unknown): LyraGraphSourceSummary {
 }
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { revealWithinScrollParent } from '../../../internal/scroll-region.js';
 import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -423,10 +423,6 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
       }
       return;
     }
-    if (this.hasUpdated && changed.has('rows')) {
-      const message = this.inputLimitMessage();
-      if (message) this.announcements.announcePolite(message);
-    }
     // Inherited locale changes can invalidate the sort without a changed property.
     const signature = `${this.effectiveLocale} ${this.groupByRelation}`;
     if (
@@ -439,6 +435,10 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
       this.hasComputedRows = true;
       this.processedSignature = signature;
       this.sortedRowsCache = this.computeSortedRows();
+    }
+    if (this.hasUpdated && changed.has('rows')) {
+      const message = this.inputLimitMessage();
+      if (message) this.announcements.announcePolite(message);
     }
     const groupDeps = [this.sortedRowsCache, this.effectiveLocale, this.strings,
       lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh];
@@ -730,12 +730,8 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
   }
 
   private inputLimitMessage(): string {
-    const loss = publicCollectionTruncation(this, 'rows');
-    if (!loss) return '';
-    const format = getNumberFormat(this.effectiveLocale);
-    return this.localize('graphDataListLimit', undefined, {
-      shown: format.format(loss.retained), total: format.format(loss.source),
-    });
+    const counts = inputLimitCounts(this, 'rows');
+    return counts ? this.localize('graphDataListLimit', undefined, { shown: this.formatLocaleNumber(this.sortedRows().length), total: counts.total }) : '';
   }
 
   private renderInputLimit(): TemplateResult | typeof nothing {

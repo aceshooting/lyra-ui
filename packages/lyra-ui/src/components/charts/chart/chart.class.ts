@@ -5,7 +5,7 @@ import type { LyraSpatialBounds } from '../../../utilities/data-spatial.js';
 import type { LyraChartPreparedData } from './chart-prepared-data.js';
 import type { LyraSeriesPointRef } from '../../../utilities/data-preparation.js';
 import { LazyChartSyncController } from './chart-sync-lazy.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -988,7 +988,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   protected descriptionDependencies(): readonly unknown[] { return []; }
 
   protected inputLimitMessage(): string {
-    return this.lifecycle.inputLimitMessage();
+    return this.lifecycle.inputLimitMessage()
+      || (publicCollectionTruncation(this, 'annotations') || publicCollectionTruncation(this, 'datumKeys')
+        ? this.localize('chartInputLimit') : '');
   }
 
   /** Keep only stream-originated invalidations inside a coalesced table refresh. */

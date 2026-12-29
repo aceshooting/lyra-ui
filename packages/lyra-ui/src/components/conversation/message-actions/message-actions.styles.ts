@@ -46,7 +46,8 @@ export const styles = css`
     --_lr-icon-button-background-default: var(--_lr-message-actions-button-bg);
     --_lr-icon-button-background-hover-default: var(--_lr-message-actions-button-bg-hover);
     --_lr-icon-button-color-default: var(--_lr-message-actions-button-color);
-    --_lr-icon-button-color-hover-default: var(--_lr-message-actions-button-color-hover);
+    --_lr-icon-button-color-hover-default: initial;
+    --_lr-icon-button-color-hover-base: var(--_lr-message-actions-button-color-hover);
     --_lr-icon-button-radius-default: var(--_lr-message-actions-button-radius);
   }
 `;

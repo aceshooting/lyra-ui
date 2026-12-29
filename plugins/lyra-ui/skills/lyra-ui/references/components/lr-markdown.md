@@ -382,7 +382,7 @@ rendered as authored, not neutralized.
 on both logical axes (default `0`, so a one-line reply keeps its own line box). `--lr-markdown-code-copy-bg`,
 `--lr-markdown-code-copy-hover-bg`, and `--lr-markdown-code-copy-active-bg` set the fenced copy
 button background for its resting, hovered, and pressed states. Shared icon-button state tokens
-take precedence when specified. `--lr-markdown-code-copy-hover-color` (default `var(--lr-color-brand)`)
+take precedence when specified. `--lr-markdown-code-copy-hover-color` (default `var(--lr-icon-button-color, var(--lr-color-brand))`)
 and `--lr-markdown-code-copy-active-color` (default `var(--lr-markdown-code-copy-hover-color)`) set
 the copy glyph color while hovered and pressed, and `--lr-markdown-code-copy-success-color` /
 `--lr-markdown-code-copy-error-color` (defaults `var(--lr-color-success)` / `var(--lr-color-danger)`)

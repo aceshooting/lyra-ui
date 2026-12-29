@@ -19206,7 +19206,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 
 ### CSS parts
 
-`form-control`, `form-control-label`, `label`, `trigger`, `display-input`, `start`, `end`, `expand-icon`, `tags`, `tag`, `tag-label`, `tag-remove`, `tag-overflow`, `clear-button`, `popup`, `search`, `search-input`, `search-clear`, `load-error`, `retry-button`, `tree`, `node`, `toggle`, `checkbox`, `node-label`, `node-description`, `empty`, `hint`, `error`.
+`form-control`, `form-control-label`, `label`, `trigger`, `display-input`, `start`, `end`, `expand-icon`, `tags`, `tag`, `tag-label`, `tag-remove`, `tag-overflow`, `clear-button`, `popup`, `search`, `search-input`, `search-clear`, `load-error`, `retry-button`, `tree`, `node`, `toggle`, `checkbox`, `node-label`, `node-description`, `empty`, `hint`, `error`, `limit` (shown when `nodes` has more than 10,000 entries).
 
 ### CSS custom properties
 
@@ -19580,7 +19580,7 @@ Form-associated dual-pane shuttle transfer picker for assigning 50–1,000+ item
 
 ### CSS parts
 
-`form-control`, `form-control-label`, `label`, `base`, `pane`, `available-pane`, `selected-pane`, `pane-header`, `select-all`, `select-all-checkbox`, `pane-title`, `pane-count`, `reorder-actions`, `reorder-button`, `move-up`, `move-down`, `reorder-icon`, `search`, `search-icon`, `search-input`, `search-clear`, `list-viewport`, `list`, `available-list`, `selected-list`, `group`, `group-label`, `item`, `item-checkbox`, `item-checkbox-checked` (legacy alias `item-checkbox--checked`), `item-checkbox-icon`, `item-content`, `item-label`, `item-description`, `item-group`, `empty`, `actions`, `action-button`, `move-selected-right`, `move-all-right`, `move-selected-left`, `move-all-left`, `action-icon`, `hint`, `error`.
+`form-control`, `form-control-label`, `label`, `base`, `pane`, `available-pane`, `selected-pane`, `pane-header`, `select-all`, `select-all-checkbox`, `pane-title`, `pane-count`, `reorder-actions`, `reorder-button`, `move-up`, `move-down`, `reorder-icon`, `search`, `search-icon`, `search-input`, `search-clear`, `list-viewport`, `list`, `available-list`, `selected-list`, `group`, `group-label`, `item`, `item-checkbox`, `item-checkbox-checked` (legacy alias `item-checkbox--checked`), `item-checkbox-icon`, `item-content`, `item-label`, `item-description`, `item-group`, `empty`, `actions`, `action-button`, `move-selected-right`, `move-all-right`, `move-selected-left`, `move-all-left`, `action-icon`, `hint`, `error`, `limit` (shown when `items` has more than 10,000 entries).
 
 ### CSS custom properties
 
@@ -23824,7 +23824,7 @@ press treatment, and `[data-selected]` when
 it is `selectedIndex`), `marker` (the small bottom
 marker on a cell whose item sets `marker: true`), `tooltip` (the detail tooltip showing the active
 item's label, hidden until a cell is hovered or keyboard-focused), `empty` (visible localized "No
-items" text, rendered only while `items` is empty),
+items" text, rendered only while `items` is empty), `limit` (localized notice shown when `items` has more than 10,000 entries),
 `legend` (the static category key rendered below the strip when `withLegend` is set — `aria-hidden`,
 as it repeats the strip's own `aria-label`), `legend-item` (one swatch + label pair, one per
 `categories` entry, plus one trailing marker row when `markerLabel` is set), `legend-swatch` (the
@@ -25849,11 +25849,11 @@ leaves untouched items' positioning styles alone. Time mode reuses item geometry
 resize notifications; allocation, timestamp placement, structural and orientation changes can
 remeasure the complete mounted list.
 
-Horizontal time layouts using `collision="overlap"` or `collision="stack"` allocate their block size
+Horizontal time layouts allocate their block size
 from the actual item content and lane offsets. The height follows content growth, shrinkage, and
 changes in lane count. `--lr-timeline-time-extent` still controls only the main-axis distance, and
-horizontal scrolling retains clipping on the cross axis. Cluster mode keeps its existing sizing
-behavior. Vertical time layouts keep the `--lr-timeline-time-extent` axis and reserve room after it
+horizontal scrolling retains clipping on the cross axis. The end of that distance, `var(--lr-size-8rem)`
+or half of it when it is shorter, is room for the latest item. Vertical time layouts keep the `--lr-timeline-time-extent` axis and reserve room after it
 for the latest item, which sits at the axis end, so it never overlaps the content that follows.
 
 **`lr-timeline` properties:** `orientation: 'vertical' | 'horizontal' | 'auto' = 'vertical'` (type
@@ -26586,7 +26586,8 @@ form-associated control in this library exposes — see `lr-select`), `path-fiel
 `end-input`, `relationship-picker`, `relationship-chips`, `node-type-picker`, `node-type-chips`,
 `direction`, `filter-group`, `min-hops`, `max-hops`, `footer`, `run-button`, `save-button`,
 `save-row`, `save-name-input`, `saved-queries`, `saved-queries-label`, `saved-list`, `saved-item`,
-`saved-load-button`, `saved-delete-button`, `saved-empty`.
+`saved-load-button`, `saved-delete-button`, `saved-empty`, `limit`
+(localized notice under a type filter with more than 500 options and under more than 200 saved queries).
 
 **Themeable custom properties:** the Run button exposes `--lr-graph-query-builder-run-bg`,
 `--lr-graph-query-builder-run-border-color`, and `--lr-graph-query-builder-run-color` for its
@@ -26721,7 +26722,7 @@ snapshots are readonly and frozen. **CSS parts:** `load-error` (shown while the 
 `base`, `conditions`,
 `condition`, `field-select`, `operator-select`, `value`, `combinator`, `actions`, `add-button`,
 `add-group-button`, `groups`, `group`, `group-header`, `remove-group-button`, `remove-button`,
-`limit`, `empty`.
+`limit` (also shown when `fields` has more than 200 entries or a field more than 500 options), `empty`.
 
 `conditions` is a semantic list and every `condition` is a list item, so repeated Field/Operator/
 Value labels retain a row relationship in the accessibility tree. The localized, indexed remove
@@ -28212,7 +28213,7 @@ interface LyraRadialBarSegment {
 **Slots:** none.
 
 **CSS parts:** `base`, `chart` (the `<svg>`), `track`, `arc`, `legend` (the `<ul>`), `legend-item`,
-`legend-swatch`, `legend-label`, `empty`
+`legend-swatch`, `legend-label`, `limit` (notice that input beyond the limits was omitted), `empty`
 
 **Themeable custom properties:** `--lr-radial-bar-size` (drawing inline size, default
 `var(--lr-size-12rem)`), `--lr-radial-bar-track-color` (default `var(--lr-color-surface-raised)`).
@@ -32376,9 +32377,9 @@ their `align-items`, and `--lr-reorder-item-move-button-margin-block-start` (def
 buttons to the first line of content aligned to `flex-start`. The move-button interaction paints are independent,
 inherited inline fallbacks: `--lr-reorder-item-move-button-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-reorder-item-move-button-hover-color` (default
-`var(--lr-color-brand)`), `--lr-reorder-item-move-button-active-bg` (default `color-mix(in oklab,
+`var(--lr-icon-button-color, var(--lr-color-brand))`), `--lr-reorder-item-move-button-active-bg` (default `color-mix(in oklab,
 var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
-`--lr-reorder-item-move-button-active-color` (default `var(--lr-color-brand)`). Set them on an item
+`--lr-reorder-item-move-button-active-color` (default `var(--lr-reorder-item-move-button-hover-color)`). Set them on an item
 or any ancestor to retheme only the hover or pressed move affordance.
 
 ---
@@ -38683,10 +38684,10 @@ lower unscrimmed `--lr-shadow-l` as its default. A `toast({ action })` button's 
 accent color.
 
 The close button's four inherited state hooks are `--lr-toast-close-button-hover-bg` (default
-`transparent`), `--lr-toast-close-button-hover-color` (default `var(--lr-color-text)`),
+`transparent`), `--lr-toast-close-button-hover-color` (default `var(--lr-icon-button-color, var(--lr-color-text))`),
 `--lr-toast-close-button-active-bg` (default `color-mix(in oklab,
 var(--lr-toast-close-button-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
-`--lr-toast-close-button-active-color` (default `var(--lr-color-text)`). Each is an inline fallback
+`--lr-toast-close-button-active-color` (default `var(--lr-toast-close-button-hover-color)`). Each is an inline fallback
 at the relevant state, so setting one on the item or an ancestor rethemes only that close-button
 state rather than the item surface, other close states, or the region stack.
 
@@ -39124,9 +39125,9 @@ Further custom properties:
 
 - `--lr-dialog-body-overflow` (default `auto`): `overflow` of the body region, for example `hidden` when slotted content manages its own scrolling.
 - `--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`): Text colour of the drawer panel.
-- `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`): Inherited dialog close-button tokens.
+- `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-icon-button-color, var(--lr-color-brand))`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`): Inherited dialog close-button tokens.
 - `--lr-dialog-close-size` (default `var(--lr-icon-button-size)`, never below `1.5rem`) and `--lr-dialog-close-radius` (default `var(--lr-overlay-radius, var(--lr-radius-container))`): Inherited size and corner radius of the close button alone.
-- `--lr-drawer-close-color` (default `var(--lr-dialog-close-color, var(--lr-color-text-quiet))`), `--lr-drawer-close-hover-color` (default `var(--lr-dialog-close-hover-color, var(--lr-color-brand))`) and `--lr-drawer-close-hover-bg` (default `var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))`): Drawer-scoped close-button foreground and hover/press background tokens; win over `--lr-dialog-close-*` without cascading `--lr-icon-button-*` into slotted body controls.
+- `--lr-drawer-close-color` (default `var(--lr-dialog-close-color, var(--lr-color-text-quiet))`), `--lr-drawer-close-hover-color` (default `var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))`) and `--lr-drawer-close-hover-bg` (default `var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))`): Drawer-scoped close-button foreground and hover/press background tokens; win over `--lr-dialog-close-*` without cascading `--lr-icon-button-*` into slotted body controls.
 - `--lr-icon-button-radius`, `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`, `--lr-icon-button-border`, `--lr-icon-button-hover-border` and `--lr-icon-button-active-border`: The shared icon-button tokens also paint the close button. Set on the drawer or an ancestor, they reach slotted icon buttons too.
 - `--lr-dialog-header-bg` (default `transparent`): Background of the header row.
 - `--lr-dialog-header-border` (default `var(--lr-border-width-thin) solid var(--lr-dialog-divider-color)`): Border shorthand of the header's bottom rule; `none` removes it. The footer rule keeps `--lr-dialog-divider-color`.
@@ -39414,7 +39415,7 @@ still win, so `flex: none` keeps a heading or toolbar at its natural size. On `<
 `--lr-dialog-heading-font-family` (default `var(--lr-font-heading)`) style the visible header title (`[part~="heading"]`), including
 `confirm()`'s, and `--lr-dialog-heading-line-height` (default `inherit`) sets its line height.
 `--lr-dialog-color` (default `var(--lr-overlay-color, inherit)`) sets the panel's text colour,
-`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-color-brand)`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`) style the built-in close button's resting/hover/press foreground and hover/press background without cascading `--lr-icon-button-*` into slotted body buttons,
+`--lr-dialog-header-bg` (default `transparent`) sets the header row's background fill, `--lr-dialog-close-color` (default `var(--lr-color-text-quiet)`), `--lr-dialog-close-hover-color` (default `var(--lr-icon-button-color, var(--lr-color-brand))`) and `--lr-dialog-close-hover-bg` (default `var(--lr-color-brand-quiet)`) style the built-in close button's resting/hover/press foreground and hover/press background without cascading `--lr-icon-button-*` into slotted body buttons,
 `--lr-dialog-close-size` (default `var(--lr-icon-button-size)`, never below `1.5rem`) and
 `--lr-dialog-close-radius` (default `var(--lr-overlay-radius, var(--lr-radius-container))`) size and round that button alone, and
 `--lr-dialog-header-wrap` (default `wrap`) controls `flex-wrap` on the header row.
@@ -42441,7 +42442,7 @@ when server-rendering populated lists).
 **CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
 `base`, `header`, `label`, `list`, `item`, `item-unread`, `item-action` (the link or
 button covering a row with `row-activation`), `avatar`, `title`, `metadata`, `excerpt`,
-`unread-marker`, and `empty`.
+`unread-marker`, `empty`, and `limit` (localized notice shown when `items` exceeds the collection input limit).
 
 ```ts
 import '@aceshooting/lyra-ui/components/lr-notification-list.js';
@@ -43799,9 +43800,9 @@ unset it still emits the manual event but no countdown is armed.
 background of `indicator` while `data-due` is set. Component-scoped indirection over the shared
 `--lr-color-success` token, so a consumer can retheme just this due-state indicator without
 repainting every other component that reuses the same shared success token. `--lr-poll-status-pause-hover-bg`/`--lr-poll-status-pause-hover-color` (defaults
-`var(--lr-color-brand-quiet)`/`var(--lr-color-brand)`) and
+`var(--lr-color-brand-quiet)`/`var(--lr-icon-button-color, var(--lr-color-brand))`) and
 `--lr-poll-status-pause-active-bg`/`--lr-poll-status-pause-active-color` (defaults the pressed
-mix of the matching hover token/`var(--lr-color-brand)`) retheme the built-in `pause-button`'s
+mix of the matching hover token/the matching hover color) retheme the built-in `pause-button`'s
 hover/pressed paint independently of those same shared brand tokens; the matching
 `--lr-poll-status-refresh-hover-bg`, `--lr-poll-status-refresh-hover-color`,
 `--lr-poll-status-refresh-active-bg` and `--lr-poll-status-refresh-active-color` tokens do the same
@@ -48633,7 +48634,7 @@ hit routing and `lr-map-click` events. For queries outside that routing, narrow 
 selected engine's type and call `queryRenderedFeatures(point, { layers: [...] })`; `point` is a
 screen position available from `project([longitude, latitude])`.
 
-`markersTruncated: boolean` (read-only) is true when authored marker entries exceed the 2,000-entry
+`markersTruncated: boolean` (read-only) is true, and the map shows a `limit` notice, when authored marker entries exceed the 2,000-entry
 inspection ceiling; it does not count malformed rows skipped within that prefix.
 
 The modular engine automatically prepares initial and replacement style requirements, including
@@ -49032,7 +49033,8 @@ duration), `playback-rate` (speed selector), `playback-follow-button` (camera-fo
 `geolocate-icon`, `geolocate-waiting`, `geolocate-active`, `geolocate-background`, `geolocate-error`,
 `globe-control`, `globe-button`, `globe-icon`, `terrain-control`, `terrain-button`, `terrain-icon`,
 `attribution-link`, `attribution-expanded`, `controls-attribution-expanded`,
-`configuration-error`, `error`, `scene-panel`, `scene-toggle`, `scene-list`, `scene-item`,
+`configuration-error`, `limit` (localized notice shown while only the first 2,000 markers or the first 16 open
+`lr-map-anchor` children are placed), `error`, `scene-panel`, `scene-toggle`, `scene-list`, `scene-item`,
 `scene-pagination`, `scene-status`.
 
 | Scene part | Description |
@@ -52561,7 +52563,7 @@ text.
 when a decoded TIFF has more than one page; chevrons mirror under RTL), `frame` (the
 embedded `lr-pan-zoom`), forwarded aliases `frame-viewport`, `frame-content`, `frame-controls`,
 `rotation-frame` (the axis-swapped 90°/270° layout footprint), `image-wrapper`, `image`,
-`highlight-layer`, `highlight` (carries `data-tone`/`data-active`), `highlight-label`,
+`highlight-layer`, `limit` (localized notice shown while only the first highlights are drawn), `highlight` (carries `data-tone`/`data-active`), `highlight-label`,
 `annotation-box`, `error`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
 latest anchor-jump message; the spoken copy is appended to the shared document-level polite sink
 only while the viewer and its composed ancestors are exposed to the accessibility tree).
@@ -58213,7 +58215,7 @@ detailed sample, and the notice then says only the plot is sampled, making it th
 `legend-item`, `legend-item-hidden` (added to a legend item while its box series is hidden),
 `legend-swatch`, `description`, `data-table`, `data-table-toggle` (the `dataTableToggle` disclosure button), `error` (neutral visible message shown
 instead of `canvas` when the optional box-plot peer fails to load; the failure transition is
-announced through the shared document-level light-DOM assertive sink), `data-truncation` (the
+announced through the shared document-level light-DOM assertive sink), `data-truncation` (also shown when `datasets` or `labels` were cut at an input limit; the
 bounded-alternative sampling notice)
 
 **Themeable custom properties:** `--lr-chart-height`, `--lr-chart-grid-color`,
@@ -59183,7 +59185,7 @@ download fallback for any `mime-type` this component doesn't natively support. I
 `mime-type` resolves to `text`/`image` dispatch, or while `status` is `"converting"`/`"error"`.
 
 **CSS parts:** `base`, `header` (hidden entirely when `filename` is unset), `filename`, `body`,
-`spinner` (ordinary non-live shadow content while indeterminate, or `role="progressbar"` once
+`limit` (localized notice shown while only the first highlights are drawn), `spinner` (ordinary non-live shadow content while indeterminate, or `role="progressbar"` once
 numeric progress is known — used both for `status="converting"` and this component's own in-flight
 text fetch), `error` (ordinary visible shadow text used both for `status="error"` and a failed text
 fetch, and the notice that the zoom control could not be loaded; error transitions use the shared document-level assertive sink), `download-link` (only
@@ -59730,7 +59732,7 @@ message positions are considered, malformed entries are omitted, and valid opaqu
 retained in their diagnostics. Sanitized document content remains visible while those non-fatal
 diagnostics are emitted.
 
-**CSS parts:** `base`, `body`, `content`, `spinner`, `error` (also the notice, above the content, that a
+**CSS parts:** `base`, `body`, `content`, `limit` (localized notice shown while only the first highlights are drawn), `spinner`, `error` (also the notice, above the content, that a
 part of the viewer could not be loaded), `highlight` (a painted `text-quote`
 highlight), `highlight-actions` (keyboard-accessible actions for resolved highlights),
 `highlight-action` (one native highlight activation button), `search-match` (a painted in-document
@@ -60162,7 +60164,7 @@ Selection text is capped at 4,096 code units and selection rectangles at 1,000.
 **CSS parts:** `base` (explicit `aria-busy="true"|"false"`; visible loading text is ordinary
 non-live shadow content and later loading transitions use the shared document-level polite sink),
 `toolbar`, `previous-button`, `next-button`, `previous-icon`, `next-icon`,
-`mount`, `spinner` (the shared loading treatment), and `error` (ordinary visible text; later error transitions use the shared document-level
+`mount`, `limit` (localized notice shown while only the first highlights are drawn), `spinner` (the shared loading treatment), and `error` (ordinary visible text; later error transitions use the shared document-level
 assertive sink), plus `anchor-live-region` (an aria-hidden, non-live shadow mirror of the latest
 anchor-jump message; the spoken copy is appended to the shared document-level polite sink only
 while the viewer and its composed ancestors are exposed to the accessibility tree). Search state is
@@ -60587,7 +60589,7 @@ or a `scrollToAnchor()` call is applied, whether or not a match was found. `lr-t
 part of this viewer's event contract because sanitized SVG has no extractable text-selection
 contract (`textSelect: false` in its registry capabilities).
 
-**CSS parts:** `base`, `body`, `svg`, `spinner` (ordinary loading content; later transitions use the
+**CSS parts:** `base`, `body`, `svg`, `limit` (localized notice shown while only the first highlights are drawn), `spinner` (ordinary loading content; later transitions use the
 shared document-level polite sink), `error` (ordinary visible text; later transitions use the shared
 document-level assertive sink), `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
 latest anchor-jump message; the spoken copy is appended to the shared document-level polite sink
@@ -61121,7 +61123,8 @@ A disconnected viewer answers these queries as one without a document.
 `previous-button`, `next-button`, `zoom-out-button`,
 `zoom-in-button` (the four toolbar controls, each with its own part name because a descendant
 combinator after `::part()` never matches; all four controls are borderless buttons),
-`page-indicator`, `zoom-indicator`, `pages`, `page`, `page-canvas`
+`page-indicator`, `zoom-indicator`, `limit` (localized notice shown while only the first highlights of
+the mounted pages are drawn, or while annotations were left out), `pages`, `page`, `page-canvas`
 (the canvas one page's content is painted onto), `text-layer`, `text-span` (one generated text run
 inside a page's text layer — PDF.js creates these imperatively, and they carry the part so a rule can
 reach them without a descendant combinator), `search-match` (a `<mark>` painted into a mounted page's
@@ -61533,8 +61536,9 @@ through. An inherited or direct public value remains authoritative across that b
 `calc(-1 * var(--lr-border-width-medium))`) — the outline offset of a highlighted cell.
 `--lr-spreadsheet-viewer-max-height` (default `none`) — maximum block size of `[part="body"]`
 before it scrolls internally. `[part="sheet"]` scrolls the rows and columns below the sticky header
-and caps at the same token, or at `var(--lr-size-20rem)` while it is unset; several sheets share that height with their tabs, and
-the sheet is a tab stop only while it can be scrolled. The token is also settable via the `maxHeight` property, which writes this token
+and caps at the same token, or at `var(--lr-size-20rem)` while it is unset. With several sheets, a set token
+limits the tabs and the sheet together; while it is unset, the tabs sit above a sheet of up to
+`var(--lr-size-20rem)`. The sheet is a tab stop only while it can be scrolled. The token is also settable via the `maxHeight` property, which writes this token
 inline on `[part="base"]`.
 `--lr-spreadsheet-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
 top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
@@ -62166,7 +62170,7 @@ Neither `lr-highlight-activate` nor `lr-text-select` is part of `lr-notebook-vie
 contract: highlights are painted but not click-to-activate, and no selection binding is installed.
 Use `anchor` plus `lr-anchor-result` for notebook cell navigation outcomes.
 
-**CSS parts:** `base` (the root scroll container), `cell` (`data-cell-type="code|markdown|raw"`,
+**CSS parts:** `base` (the root scroll container), `limit` (localized notice shown while only the first highlights are drawn), `cell` (`data-cell-type="code|markdown|raw"`,
 `data-active`, `data-highlighted`), `cell-active` (added alongside `cell` on the cell currently targeted by an anchor
 or the active search match),
 `cell-highlighted` (added alongside `cell` on a cell matched by a `highlights` entry, always paired
@@ -62434,7 +62438,7 @@ boolean }`, fired after an `anchor` assignment or a `scrollToAnchor()` call is a
 `[part='highlight-action']` button is activated by click or Enter/Space. `lr-text-select` is not
 part of this structural tree viewer's event contract because it installs no selection binding.
 
-**CSS parts:** `base`, `limit` (notice when the expanded tree exceeds the rendered-row limit),
+**CSS parts:** `base`, `limit` (notice when the expanded tree exceeds the rendered-row limit or only the first highlights are drawn),
 `toolbar` (the whole-document copy button row, only when `copyable`),
 `copy-button` (the whole-document one, or a per-node one), `tree`, `node` (`data-active` while it's
 the resolved anchor target, `data-match`, `data-active-match`, `data-highlight` carrying a resolved
@@ -64227,7 +64231,7 @@ rendered as authored, not neutralized.
 on both logical axes (default `0`, so a one-line reply keeps its own line box). `--lr-markdown-code-copy-bg`,
 `--lr-markdown-code-copy-hover-bg`, and `--lr-markdown-code-copy-active-bg` set the fenced copy
 button background for its resting, hovered, and pressed states. Shared icon-button state tokens
-take precedence when specified. `--lr-markdown-code-copy-hover-color` (default `var(--lr-color-brand)`)
+take precedence when specified. `--lr-markdown-code-copy-hover-color` (default `var(--lr-icon-button-color, var(--lr-color-brand))`)
 and `--lr-markdown-code-copy-active-color` (default `var(--lr-markdown-code-copy-hover-color)`) set
 the copy glyph color while hovered and pressed, and `--lr-markdown-code-copy-success-color` /
 `--lr-markdown-code-copy-error-color` (defaults `var(--lr-color-success)` / `var(--lr-color-danger)`)
@@ -69330,7 +69334,7 @@ emitted. Tool errors are never announced; only `error` parts are.
 
 **CSS parts:** `window-notice` (count of omitted items), `base`, `part`, `part-streaming`, `part-interrupted`, `interruption`, `resume`, `resume-host` (the element around the resume button), `text`, `reasoning`, `tool-call`, `tool-result`,
 `tool-result-error`, `citation`, `attachment`, `data`, `audio`, `audio-control`,
-`audio-transcript`, `error`, `retry`. Block display forwards five block parts:
+`audio-transcript`, `error`, `retry`, `limit` (localized notice shown when `parts` exceeds the collection input limit). Block display forwards five block parts:
 `tool-block-header`, `tool-block-body`, `tool-block-args`, `tool-block-result`,
 `tool-block-error`.
 
@@ -71149,7 +71153,7 @@ assigned elements.
 the field has text), `defaults-row`, `defaults-toggle`, `defaults-hint`, `body` (the
 keyboard-focusable scroll region), `empty`, `category`, `category-heading`,
 `category-count`, `category-list`, `tool-row`, `tool-checkbox`, `tool-name`, `tool-icon`,
-`tool-description`, `tool-disabled-reason`, `limit`, `load-more`, `footer`
+`tool-description`, `tool-disabled-reason`, `limit` (render limit or collection input limit reached), `load-more`, `footer`
 
 **Themeable custom properties:** `--lr-tool-select-dialog-overlay-color` (default
 `var(--lr-color-overlay)` — the backdrop scrim color, the same shared token
@@ -73143,7 +73147,8 @@ resolves successfully). A failed or unavailable write emits
 `deletions`, `files-toggle` (its visible name is the constant `commitCardChangedFiles` count,
 `{count} changed files`, while `aria-expanded` reports the state), `file` (carries `data-status`), `file-path`, `file-status`,
 `file-additions`, `file-deletions`, `copy-button` (not rendered while `without-copy`),
-`limit` (shown when the expanded file list exceeds the render cap), and `actions`.
+`limit` (shown when the expanded file list exceeds the render cap or `files` exceeds the
+collection input limit), and `actions`.
 
 `file-status` is the one-letter git-status badge (`A`/`M`/`D`/`R`/`U`/`C`/`!`) rendered inside
 `[part="file-path"]`, present only for a file that has a `status`. The letter alone is meaningless to
@@ -74018,7 +74023,8 @@ and retries on the next update.
 `segments`, `segment`, `segment-header`, `segment-label`, `segment-text`, `segment-tokens`,
 `meter` (the embedded `lr-context-meter`), `citation`, `redaction` (one redaction placeholder
 marker), `truncation-boundary`, `copy-button`, `export-button`, `empty`, `limit` (localized notice
-shown when `segments` exceeds the 500-row render ceiling).
+shown when `segments` exceeds the 500-row render ceiling or the collection input
+limit; Copy and Export then hold only the retained segments).
 
 ## `lr-eval-dataset`
 
@@ -74282,7 +74288,7 @@ and retries on the next update.
 
 **CSS parts:** `load-error` (notice when a dependency fails to load),
 `base`, `empty`, `grid`, `source-status`, `selection-status`, `selection-retry`, `diff`, `diff-view`,
-`diff-labels`, `diff-label-old`, `diff-label-new`, `review`.
+`diff-labels`, `diff-label-old`, `diff-label-new`, `review`, `limit` (localized notice shown when `runs` exceeds the collection input limit).
 
 ## `lr-eval-run`
 
@@ -74391,7 +74397,8 @@ gate.
 
 **CSS parts:** `base`, `empty`, `summary`, `count`, `state-badge`,
 `list`, `decision`, `decision-header`, `category`, `label`, `detail`, `explanation`, `limit`
-(localized notice shown when `decisions` exceeds the 500-row render ceiling).
+(localized notice shown when `decisions` exceeds the 500-row render ceiling or the
+collection input limit).
 
 **Themeable custom properties:** `--lr-policy-summary-count-allow-color` (default
 `var(--lr-color-success)`), `--lr-policy-summary-count-deny-color` (default
@@ -74598,7 +74605,7 @@ and retries on the next update.
 **CSS parts:** `load-error` (notice when a dependency fails to load),
 `base`, `heading`, `metrics`, `metric`, `chart`, `runs`, `runs-heading`, `run`,
 `run-label`, `run-meta`, `run-status`, `run-status-message`, `metric-unavailable`, `limit` (shown when run history exceeds
-`maxRenderedRuns`), `metrics-limit` (shown while some metrics have no card), `empty`.
+`maxRenderedRuns` or the collection input limit), `metrics-limit` (shown while some metrics have no card), `empty`.
 
 **Additional API surface:**
 
@@ -74925,7 +74932,8 @@ save and run events still carry the workspace in full.
 
 **CSS parts:** `base`, `toolbar`, `editor`, `size-notice`, `messages`, `message`, `message-role`,
 `message-content`, `message-actions`, `move-message-up`, `move-message-down`, `remove-message`,
-`add-message`, `variables`, `variable`, `versions`, `version`, `preview`, `save`, `run`.
+`add-message`, `variables`, `variable`, `versions`, `version`, `preview`, `save`, `run`,
+`limit` (localized notice shown when `versions` exceeds the collection input limit).
 
 Each `message-content` textarea deliberately keeps native vertical resizing. Prompt Studio exposes
 neither a configurable `resize` surface nor auto-grow behavior; use a dedicated editor when either
@@ -76000,7 +76008,7 @@ remain readable in both states. Optional `label` overrides the localized heading
 | `actions` | Hunk decision controls. |
 | `decision` | Keep or discard button. |
 | `empty` | Empty review message. |
-| `limit` | Render-limit notice. |
+| `limit` | Notice that `files` exceeds the render or the collection input limit. |
 
 **Events:** non-cancelable `lr-change-decision-request` (`detail: { fileId, hunkId, decision }`), reports a keep/discard action; the host applies it by replacing `files`.
 **Custom properties:** `--lr-change-review-file-border-color` (default `var(--lr-color-border)`),
@@ -77782,7 +77790,7 @@ semantics.
 **CSS parts:** `base`, `header`, `title` (`role="heading" aria-level="3"` by default, wrapping a `<button>`),
 `member-count`, `summary` and `members` (both omitted while `size` is `s` or smaller), `member`,
 `overflow` (the "+N" chip button), `drill-button`, `actions`, `empty` (shown when `community` is
-`null`).
+`null`), `limit` (localized notice shown when `members` exceeds the collection input limit).
 
 **Themeable custom properties:** `--lr-community-card-bg` (default `var(--lr-color-surface)`) —
 `[part='base']`'s RESTING background, so a panel retinting its `lr-entity-card`/`lr-source-card`
@@ -77889,7 +77897,7 @@ percent text), `score-current` (additional part on the current row's score line)
 (omitted while `size` is `s` or smaller), `text-clamped` (additional part on a `text` preview that
 is still collapsed; dropped once expanded), `toggle` ("Show more"/"Show less", omitted while `size`
 is `s` or smaller),
-`empty` (shown when `chunks` is empty).
+`empty` (shown when `chunks` is empty), `limit` (localized notice shown when `chunks` exceeds the collection input limit).
 
 Every row-level part is reachable through `::part()` in both rendering paths: above
 `virtualize-at` the row lives in the internal `lr-virtual-list`'s shadow root and its parts are
@@ -78172,7 +78180,8 @@ panel.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {
 `base`, `section`, `header` (a section's disclosure `<button>`), `toggle` (the header's
 chevron; rotated while expanded, mirrored under RTL), `count` (a section's
 full item-count badge), `body` (stable `aria-controls` target; heavy rows mount only while expanded),
-`limit` (localized notice above 500 rows per section), `entity-row` (the wrapping row of entity chips
+`limit` (localized notice above 500 rows per section, or when `provenance` exceeds the collection input
+limit), `entity-row` (the wrapping row of entity chips
 inside the entities section), `empty` (shown when every section is empty).
 
 **Themeable custom properties:** `--lr-provenance-panel-entity-justify` (default `flex-start`) —
@@ -78795,7 +78804,8 @@ When the code of a part it uses cannot be loaded, the component shows and announ
 
 **CSS parts:** `load-error`, `base` (root, or the empty state's wrapper), `empty` (shown when `entity` is `null`),
 `header`, `entity-card`, `confidence` (only when `confidence` is set), `tabs`, `neighbor-list`,
-`chunk-inspector`, `provenance-panel`.
+`chunk-inspector`, `provenance-panel`, `limit` (localized notice in a tab whose `neighbors`,
+`chunks` or `provenance` exceeds the collection input limit).
 
 **Themeable custom properties:** shared tokens only.
 
@@ -79323,7 +79333,7 @@ unset), `sync-cell`, `sync-badge`, `sync-timestamp`, `sync-error`, `health-cell`
 `document-count` (omitted when unset), `permission-badge` (omitted when `permission` is unset),
 `actions-menu`, `actions-trigger` (the kebab `<button>`), `error-row`, `error-cell`, `error` (the
 nested table's built-in `lr-empty` host), `error-base`, `error-icon`, `error-heading`,
-`error-description`, `error-actions`, `retry-button`.
+`error-description`, `error-actions`, `retry-button`, `limit` (localized notice shown when `sources` exceeds the collection input limit).
 
 The row and error-state parts — `name-cell`, `source-name`, `source-type`, `sync-cell`, `sync-badge`,
 `sync-timestamp`, `sync-error`, `health-cell`, `health-badge`, `document-count`,
@@ -79595,17 +79605,22 @@ described above, after clearing the toolbar query and hidden types.
 - `lr-pin-change` (`detail: { pinnedNodeIds: string[] }`) — the complete updated array. Already
   self-applied before emitting, so reassigning back is optional.
 - `lr-hidden-types-change-request` carries the proposed `{ hiddenTypes, previousHiddenTypes }`. Call
-  `preventDefault()` to veto the legend change, or assign a new `hiddenTypes` array to resolve it.
+  `preventDefault()` to veto a change from the legend, the `source-clear` button or an entity opened
+  from outside the filtered list, or assign a new `hiddenTypes` array to resolve it.
   Any assignment counts, including writing back the current array itself.
-- `lr-hidden-types-change` (`detail: { hiddenTypes: string[] }`) — a node type's visibility changed
-  via the composed legend. Follows the same self-toggle-then-emit contract as `lr-pin-change`/
+  For an entity from outside the list it comes after `lr-selection-change-request`. When only the types
+  are refused, the entity is still selected and the types stay hidden, but a list that leaves the
+  entity out cannot open its details.
+- `lr-hidden-types-change` (`detail: { hiddenTypes: string[] }`) — the user changed which node
+  types are hidden, in the same ways. Follows the same self-toggle-then-emit contract as `lr-pin-change`/
   `lr-search-change`, so reassigning back is optional.
 - `lr-camera-change` (`detail: { camera: LyraGraphCamera }`) — bubbles unchanged from the graph;
   spatial detail popovers follow the newly projected node position.
 - `lr-graph-view-change` (`detail: { view: LyraGraphView }`) — bubbles from the graph toolbar after the
   explorer updates its own view. Direct view and camera property assignments are silent.
 - `lr-search-change` (`detail: { query: string; matchCount: number; matchCountExact: boolean; activeIndex: number }`) —
-  the user typed in the toolbar's search box. `query` is the canonical `LyraSearchChangeDetail`
+  the user typed in the toolbar's search box, or opened an entity that is not in the source list, which clears
+  the search once the selection is accepted. `query` is the canonical `LyraSearchChangeDetail`
   field name. `matchCount` is the same live node-filter total the result list and its live-region
   announcement compute in the legacy route (`0` while the query is empty). In source mode the
   event waits for the accepted global query total described above. `matchCountExact` is `true`

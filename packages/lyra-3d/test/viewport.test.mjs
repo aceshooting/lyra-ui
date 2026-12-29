@@ -453,6 +453,123 @@ test('gestures survive pointers that cannot be captured', (t) => {
   assert.deepEqual(calls.pick.map((entry) => entry.item), [3]);
 });
 
+test('a click counts while content is replaced on every frame, but only on the item that was shown', (t) => {
+  let item = 4;
+  const { browser, calls, canvas, viewport } = setup(t, { pick: () => item });
+  const frame = () => { browser.flushFrames(); viewport.invalidate(true); };
+  const press = () => { for (const type of ['pointerdown', 'pointerup', 'dblclick']) { canvas.dispatchEvent(pointerEvent(type)); if (item === 4) frame(); } };
+  viewport.invalidate(true);
+  frame();
+  press();
+  assert.deepEqual(calls.pick.splice(0).map(({ item: picked, double }) => [picked, double]), [[4, false], [4, true]], 'a touch has no move before it');
+  canvas.dispatchEvent(pointerEvent('pointermove'));
+  frame();
+  press();
+  assert.deepEqual(calls.pick.splice(0).map(({ item: picked, double }) => [picked, double]), [[4, false], [4, true]]);
+  for (const type of ['pointerdown', 'pointerup', 'pointerleave', 'dblclick']) { canvas.dispatchEvent(pointerEvent(type)); if (type === 'pointerdown') frame(); }
+  assert.deepEqual(calls.pick.splice(0).map(({ item: picked, double }) => [picked, double]), [[4, false], [4, true]], 'a lifted finger leaves before the double click');
+  item = 5;
+  press();
+  assert.deepEqual(calls.pick, []);
+  browser.flushFrames();
+  assert.equal(viewport.clickedItem(0, 0), 5);
+});
+
+for (const [name, hovered, clicked, before, after] of [
+  ['an item that moves to another place', 10, 200, [4, null], [null, 4]],
+  ['the empty place left by an item', 10, 50, [null, 4], [null, null]],
+]) {
+  for (const touch of [false, true]) {
+    test(`a ${touch ? 'tap' : 'click'} on ${name} does nothing before the picture shows it`, (t) => {
+      let items = before;
+      const { browser, calls, canvas, viewport } = setup(t, { pick: (x) => items[x === hovered ? 0 : 1] });
+      viewport.invalidate(true);
+      browser.flushFrames();
+      if (!touch) canvas.dispatchEvent(pointerEvent('pointermove', { clientX: hovered }));
+      browser.flushFrames();
+      items = after;
+      viewport.invalidate(true);
+      const press = () => { for (const type of ['pointerdown', 'pointerup', ...(touch ? ['pointerleave'] : []), 'dblclick']) canvas.dispatchEvent(pointerEvent(type, { clientX: clicked })); };
+      press();
+      assert.deepEqual(calls.pick, []);
+      browser.flushFrames();
+      press();
+      assert.deepEqual(calls.pick.map(({ item }) => item), [after[1], after[1]]);
+    });
+  }
+}
+
+for (const [change, expected] of [['style', [4]], ['orbit', []], ['size', []]]) {
+  test(`a record of the shown item ${expected.length ? 'survives' : 'ends with'} a frame with another ${change}`, (t) => {
+    const { browser, calls, canvas, viewport } = setup(t, { pick: () => 4 });
+    canvas.dispatchEvent(pointerEvent('pointermove'));
+    browser.flushFrames();
+    canvas.dispatchEvent(new Event('pointerleave'));
+    if (change === 'style') viewport.setStyle({});
+    else if (change === 'size') viewport.resize(800, 600);
+    else viewport.setOrbit({ ...viewport.orbit, distance: viewport.orbit.distance * 2 });
+    browser.flushFrames();
+    viewport.invalidate(true);
+    for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(pointerEvent(type));
+    assert.deepEqual(calls.pick.map(({ item }) => item), expected);
+  });
+}
+
+for (const [after, expected] of [[4, [4]], [5, []]]) {
+  test(`content that arrives between press and release ${expected.length ? 'keeps' : 'ends'} a click on item 4 when it shows item ${after} there`, (t) => {
+    let item = 4, reads = 0;
+    const { browser, calls, canvas, viewport } = setup(t, { pick: () => { reads += 1; return item; } });
+    viewport.invalidate();
+    browser.flushFrames();
+    canvas.dispatchEvent(pointerEvent('pointerdown'));
+    assert.equal(reads, 0, 'a press alone reads nothing');
+    viewport.invalidate(true);
+    item = after;
+    canvas.dispatchEvent(pointerEvent('pointerup'));
+    assert.deepEqual(calls.pick.map((entry) => entry.item), expected);
+    assert.equal(reads, 2);
+  });
+}
+
+test('a double tap counts while content is replaced on every frame', (t) => {
+  const { browser, calls, canvas, viewport } = setup(t, { pick: () => 4 });
+  const frame = () => { browser.flushFrames(); viewport.invalidate(true); };
+  const tap = () => { for (const type of ['pointerdown', 'pointerup', 'pointerleave']) canvas.dispatchEvent(pointerEvent(type)); };
+  browser.flushFrames();
+  tap();
+  viewport.invalidate(true);
+  frame();
+  frame();
+  tap();
+  canvas.dispatchEvent(pointerEvent('dblclick'));
+  assert.deepEqual(calls.pick.map(({ item, double }) => [item, double]), [[4, false], [4, false], [4, true]]);
+  assert.deepEqual(calls.hover, [], 'a lifted finger hovers over nothing');
+});
+
+test('a restored canvas takes no click before its first picture', (t) => {
+  const { browser, calls, canvas } = setup(t, { pick: () => 4 });
+  const press = () => { for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(pointerEvent(type)); };
+  canvas.dispatchEvent(pointerEvent('pointermove'));
+  browser.flushFrames();
+  for (const type of ['webglcontextlost', 'webglcontextrestored']) canvas.dispatchEvent(new Event(type));
+  press();
+  assert.deepEqual(calls.pick, []);
+  browser.flushFrames();
+  press();
+  assert.deepEqual(calls.pick.map(({ item }) => item), [4]);
+});
+
+test('a click does nothing until new content is drawn', (t) => {
+  const { browser, calls, canvas, viewport } = setup(t, { pick: () => 4 });
+  const press = () => { for (const type of ['pointerdown', 'pointerup', 'dblclick']) canvas.dispatchEvent(pointerEvent(type)); };
+  viewport.invalidate(true);
+  press();
+  assert.deepEqual(calls.pick, []);
+  browser.flushFrames();
+  press();
+  assert.deepEqual(calls.pick.map(({ item, double }) => [item, double]), [[4, false], [4, true]]);
+});
+
 test('a click activates the item under the pointer, in canvas coordinates, with its modifiers', (t) => {
   const picked = [];
   const { calls, canvas } = setup(t, { pick: (x, y) => { picked.push([x, y]); return 4; } });

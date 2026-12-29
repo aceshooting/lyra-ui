@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Tegelik suurus',
   imageViewerAnnotate: 'Lisa märkus',
   imageViewerHighlightsLabel: 'Esiletõstetud piirkonnad',
-  imageViewerHighlightsLimited: 'Kuvatakse {shown} esiletõstu {total}-st.',
   imageViewerUnlabeledHighlight: 'Esiletõst {index}',
   imageViewerAnnotationHint: 'Märkuste režiim on sees. Piirkonna paigutamiseks vajutage Enter, seejärel liigutage seda nooleklahvidega, muutke suurust klahvidega Shift + nooleklahv, salvestamiseks vajutage Enter või tühistamiseks Escape.',
   imageViewerAnnotationBoxPosition: 'Piirkond asukohas {x} protsenti, {y} protsenti, {width} × {height} protsenti.',

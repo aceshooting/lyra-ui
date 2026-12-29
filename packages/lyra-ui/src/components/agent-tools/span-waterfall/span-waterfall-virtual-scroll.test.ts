@@ -41,6 +41,21 @@ describe('lr-span-waterfall virtual rows', () => {
     expect([row.getAttribute('aria-posinset'), row.getAttribute('aria-setsize')]).to.deep.equal(['901', '1500']);
   });
 
+  it('stays at its place when the active span is outside the shown time range', async () => {
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto" data-lr-motion="reduce">
+      <lr-span-waterfall .maxNodes=${5_000} .spans=${spans(1_500)} .viewStartMs=${0} .viewEndMs=${100}></lr-span-waterfall></div>`);
+    const el = scroller.querySelector('lr-span-waterfall')!;
+    await nextFrame();
+    await el.updateComplete;
+    el.activeSpanId = 's900';
+    await el.updateComplete;
+    for (let frame = 0; frame < 4; frame += 1) await nextFrame();
+    expect(scroller.scrollTop).to.equal(0);
+    expect([bar(el, 's0') !== null, bar(el, 's900') === null]).to.deep.equal([true, true]);
+    el.activeSpanId = 's60';
+    await waitUntil(() => scroller.scrollTop > 0 && bar(el, 's60') !== null, 'the shown active span is not revealed');
+  });
+
   it('stays where the reader scrolled while a row that left the window keeps focus', async () => {
     const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; overflow: auto">
       <lr-span-waterfall .maxNodes=${5_000} .spans=${spans(1_500)}></lr-span-waterfall></div>`);

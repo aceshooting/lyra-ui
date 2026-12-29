@@ -21,7 +21,8 @@ export const styles = css`
     color: var(--lr-color-text);
   }
 
-  [part='source-status'] {
+  [part='source-status'],
+  [part='limit'] {
     ${noticeText}
   }
 

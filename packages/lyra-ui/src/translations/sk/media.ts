@@ -174,7 +174,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Skutočná veľkosť',
   imageViewerAnnotate: 'Pridať poznámku',
   imageViewerHighlightsLabel: 'Zvýraznené oblasti',
-  imageViewerHighlightsLimited: 'Zobrazených {shown} z {total} zvýraznení.',
   imageViewerUnlabeledHighlight: 'Zvýraznenie {index}',
   imageViewerAnnotationHint: 'Režim poznámok je zapnutý. Stlačením klávesu Enter umiestnite oblasť, šípkami ju presuniete, klávesom Shift so šípkami zmeníte jej veľkosť, klávesom Enter ju uložíte a klávesom Escape akciu zrušíte.',
   imageViewerAnnotationBoxPosition: 'Oblasť na pozícii {x} %, {y} %, veľkosť {width} × {height} %.',

@@ -5,6 +5,7 @@ import { createInputMemo } from '../../../internal/input-memo.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isolateText } from '../../../internal/bidi.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { reuseSnapshot, sameSnapshot } from '../../../internal/snapshot-reuse.js';
 import type { MarkdownFenceRenderers, MarkdownHtmlMode, MarkdownStreamingRender } from '../../../internal/markdown-render-types.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -59,7 +60,7 @@ import { styles } from './message-parts.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_messagePartError, LYRA_DEFAULT_messagePartRetry, LYRA_DEFAULT_messagePartsLabel, LYRA_DEFAULT_messagePartsWindowNotice, LYRA_DEFAULT_streamInterrupted, LYRA_DEFAULT_streamResume } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_fileTypeAudio, LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_thinkingPanelLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_fileTypeAudio, LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_thinkingPanelLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /**
@@ -264,6 +265,7 @@ export interface LyraMessagePartsEventMap
  * @csspart audio-transcript - An audio part's transcript.
  * @csspart error - An error part.
  * @csspart retry - A retryable error part's action.
+ * @csspart limit - Localized notice shown when an input limit cut `parts`.
  * @cssprop [--lr-message-parts-streaming-color=var(--lr-color-text-quiet)] - Text color of a streaming part wrapper.
  * @cssprop [--lr-message-parts-audio-transcript-color=var(--lr-color-text-quiet)] - Text color of an audio transcript.
  * @cssprop [--lr-message-parts-error-border-color=var(--lr-color-danger)] - Border color of an error part.
@@ -282,6 +284,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     envListValueHidden: LYRA_DEFAULT_envListValueHidden,
     fileTypeAudio: LYRA_DEFAULT_fileTypeAudio,
     flowItemAnnouncement: LYRA_DEFAULT_flowItemAnnouncement,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     loading: LYRA_DEFAULT_loading,
     messagePartError: LYRA_DEFAULT_messagePartError,
     messagePartRetry: LYRA_DEFAULT_messagePartRetry,
@@ -960,6 +963,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         (part) => part.id,
         (part, index) => this.renderOne(part, index, this.citationRanks.get(part.id) ?? 0, custom, pairing)
       )}
+      ${renderInputLimit(this, 'parts', () => this.localize('messagePartsLabel'))}
     </div>`;
   }
 }

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecated property** `withoutFocusButton` / `without-focus-button` since `unreleased`; use property `without-focus`; removal not before `41.0.0` — Action-hiding booleans omit the redundant -button suffix.
 - **Optional peers** none
-- **Themeable via** 10 parts, 0 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 11 parts, 0 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -99,7 +99,8 @@ When the code of a part it uses cannot be loaded, the component shows and announ
 
 **CSS parts:** `load-error`, `base` (root, or the empty state's wrapper), `empty` (shown when `entity` is `null`),
 `header`, `entity-card`, `confidence` (only when `confidence` is set), `tabs`, `neighbor-list`,
-`chunk-inspector`, `provenance-panel`.
+`chunk-inspector`, `provenance-panel`, `limit` (localized notice in a tab whose `neighbors`,
+`chunks` or `provenance` exceeds the collection input limit).
 
 **Themeable custom properties:** shared tokens only.
 

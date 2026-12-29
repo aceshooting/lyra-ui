@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 15 parts, 7 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 16 parts, 7 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -227,7 +227,7 @@ press treatment, and `[data-selected]` when
 it is `selectedIndex`), `marker` (the small bottom
 marker on a cell whose item sets `marker: true`), `tooltip` (the detail tooltip showing the active
 item's label, hidden until a cell is hovered or keyboard-focused), `empty` (visible localized "No
-items" text, rendered only while `items` is empty),
+items" text, rendered only while `items` is empty), `limit` (localized notice shown when `items` has more than 10,000 entries),
 `legend` (the static category key rendered below the strip when `withLegend` is set — `aria-hidden`,
 as it repeats the strip's own `aria-label`), `legend-item` (one swatch + label pair, one per
 `categories` entry, plus one trailing marker row when `markerLabel` is set), `legend-swatch` (the

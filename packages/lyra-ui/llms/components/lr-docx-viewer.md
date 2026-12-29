@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `mammoth` — see `llms/peers.md`
-- **Themeable via** 11 parts, 15 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 12 parts, 15 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -125,7 +125,7 @@ message positions are considered, malformed entries are omitted, and valid opaqu
 retained in their diagnostics. Sanitized document content remains visible while those non-fatal
 diagnostics are emitted.
 
-**CSS parts:** `base`, `body`, `content`, `spinner`, `error` (also the notice, above the content, that a
+**CSS parts:** `base`, `body`, `content`, `limit` (localized notice shown while only the first highlights are drawn), `spinner`, `error` (also the notice, above the content, that a
 part of the viewer could not be loaded), `highlight` (a painted `text-quote`
 highlight), `highlight-actions` (keyboard-accessible actions for resolved highlights),
 `highlight-action` (one native highlight activation button), `search-match` (a painted in-document

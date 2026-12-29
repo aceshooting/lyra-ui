@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Faktisk storlek',
   imageViewerAnnotate: 'Anteckna',
   imageViewerHighlightsLabel: 'Markerade områden',
-  imageViewerHighlightsLimited: 'Visar {shown} av {total} markeringar.',
   imageViewerUnlabeledHighlight: 'Markering {index}',
   imageViewerAnnotationHint: 'Anteckningsläget är på. Tryck på Retur för att placera ett område, använd sedan piltangenterna för att flytta det, Skift plus piltangenterna för att ändra storlek, Retur för att spara eller Escape för att avbryta.',
   imageViewerAnnotationBoxPosition: 'Område vid {x} procent, {y} procent, {width} gånger {height} procent.',

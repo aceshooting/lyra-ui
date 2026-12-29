@@ -134,7 +134,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Mkparịta ụka',
   agentWorkspaceDetails: 'Nkọwa ọrụ',
   agentWorkspaceRun: 'Ọrụ onye nnọchiteanya',
-  agentWorkspaceTools: 'Ngwa ọrụ',
   agentWorkspaceRetrieval: 'Ihe ndị eweghachiri',
   agentWorkspaceGrounding: 'Nkwado sitere na isi mmalite',
   agentWorkspaceContext: 'Ọdịnaya gburugburu',

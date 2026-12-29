@@ -43,7 +43,9 @@ export interface Lyra3dRenderingInfo {
 export interface Lyra3dHost {
   /** The item under the pointer changed; `null` when no item is under it. */
   hover(item: number | null): void;
-  /** The pointer activated an item, or empty space when `item` is `null`. */
+  /** The pointer activated an item, or empty space when `item` is `null`. Like every index an engine
+   *  reports, `item` counts in the data of the last `setData()`, also while the canvas still shows
+   *  the data before: a graph edge is then its row after the nodes of the new data. */
   pick(item: number | null, modifiers: Lyra3dPickModifiers): void;
   /** The user moved the camera. Called at most once per animation frame. */
   camera(camera: unknown): void;
@@ -112,6 +114,7 @@ export interface Lyra3dEngine<Data, Camera> {
   setCamera(camera: Camera): void;
   fit?(padding?: number): Camera;
   focus?(item: number, zoom?: number): Camera | null;
+  /** The item at a place, counted like the one of {@link Lyra3dHost.pick}. */
   pick?(x: number, y: number): number | null;
   project?(item: number): Lyra3dScreenPoint | null;
   positionOf?(item: number): Lyra3dWorldPoint | null;

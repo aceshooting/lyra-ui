@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Saiz sebenar',
   imageViewerAnnotate: 'Anotasikan',
   imageViewerHighlightsLabel: 'Kawasan diserlahkan',
-  imageViewerHighlightsLimited: 'Memaparkan {shown} daripada {total} serlahan.',
   imageViewerUnlabeledHighlight: 'Serlahan {index}',
   imageViewerAnnotationHint: 'Mod anotasi dihidupkan. Tekan Enter untuk meletakkan kawasan, gunakan kekunci anak panah untuk mengalihkannya, Shift bersama kekunci anak panah untuk mengubah saiz, Enter untuk menyimpan, atau Escape untuk membatalkan.',
   imageViewerAnnotationBoxPosition: 'Kawasan pada {x} peratus, {y} peratus, {width} kali {height} peratus.',

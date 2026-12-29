@@ -1,6 +1,5 @@
 import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
-import { clamp } from '../../../internal/numbers.js';
-import type { RowWindow } from '../../../internal/row-window.js';
+import { offsetWindow, type RowWindow } from '../../../internal/row-window.js';
 import type { NormalizedLogRecord } from './log-viewer-model.js';
 
 /** Height of a row before any row was measured. */
@@ -92,17 +91,13 @@ export class LogRowGeometry {
 
   /** Rows intersecting the viewport plus `overscan` on each side, and a `pinned` row outside them. */
   window(scrollTop: number, viewport: number, overscan: number, pinned?: number): RowWindow {
-    const count = this.count;
-    if (count <= 0) return { start: 0, endExclusive: 0 };
-    const top = clamp(scrollTop, 0, Math.max(0, this.total - viewport));
     const base = this.index.offsetOf(this.head);
-    const first = this.positionAt(top);
-    const last = Math.max(first, this.index.indexBefore(base + top + viewport) - this.head);
-    const start = Math.max(0, first - overscan);
-    const endExclusive = Math.min(count, last + 1 + overscan);
-    return pinned !== undefined && pinned >= 0 && pinned < count && (pinned < start || pinned >= endExclusive)
-      ? { start, endExclusive, pinned }
-      : { start, endExclusive };
+    return offsetWindow({
+      count: this.count,
+      total: this.total,
+      indexAt: (offset) => this.positionAt(offset),
+      indexBefore: (offset) => this.index.indexBefore(base + offset) - this.head,
+    }, scrollTop, viewport, overscan, pinned);
   }
 
   /** Position of a record in the filtered rows (ordered by sequence), or -1. */

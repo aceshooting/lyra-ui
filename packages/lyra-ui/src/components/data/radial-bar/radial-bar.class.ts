@@ -83,6 +83,7 @@ function positive(value: unknown): number | null {
  * @csspart legend-item - One segment's list item.
  * @csspart legend-swatch - The color key beside a legend item.
  * @csspart legend-label - A legend item's text, "label: value of max".
+ * @csspart limit - The localized notice shown when input beyond the limits was omitted.
  * @csspart empty - The localized no-data text shown when there are no segments.
  * @cssprop [--lr-radial-bar-size=var(--lr-size-12rem)] - Inline size of the drawing.
  * @cssprop [--lr-radial-bar-track-color=var(--lr-color-surface-raised)] - Color of every ring's track.
@@ -236,7 +237,7 @@ export class LyraRadialBar extends LyraElement {
   override render(): TemplateResult {
     const segments = this.resolveSegments();
     const limitNotice = publicCollectionTruncation(this, 'segments') !== undefined
-      ? html`<p role="note">${this.localize('chartInputLimit')}</p>`
+      ? html`<p part="limit" role="note">${this.localize('chartInputLimit')}</p>`
       : nothing;
     if (segments.length === 0) {
       return html`<div part="base">${limitNotice}<p part="empty">${this.localize('noData')}</p></div>`;

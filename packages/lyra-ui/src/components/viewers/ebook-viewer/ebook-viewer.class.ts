@@ -64,9 +64,10 @@ import {
 import type {
   EbookTocItem,
 } from './ebook-viewer-types.js';
+import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_ebookViewerLoadError, LYRA_DEFAULT_ebookViewerLocationChanged, LYRA_DEFAULT_ebookViewerMissingLibrary, LYRA_DEFAULT_ebookViewerNextChapter, LYRA_DEFAULT_ebookViewerPreviousChapter, LYRA_DEFAULT_ebookViewerRegionLabel, LYRA_DEFAULT_ebookViewerShowingChapter, LYRA_DEFAULT_loadingDocument } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -202,6 +203,7 @@ class LyraEbookViewerBase extends LyraElement<LyraEbookViewerEventMap> {}
  * @csspart spinner - The shared loading treatment.
  * @csspart error - Visible ordinary error text; transitions announce through the shared
  *   document-level assertive region. Search state is exposed through `lr-search-change`.
+ * @csspart limit - Localized notice shown while only the first highlights are drawn.
  * @cssprop --lr-ebook-viewer-highlight-accent-bg - Accent highlight fill.
  * @cssprop --lr-ebook-viewer-highlight-success-bg - Success highlight fill.
  * @cssprop --lr-ebook-viewer-highlight-warning-bg - Warning highlight fill.
@@ -235,8 +237,10 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     ebookViewerPreviousChapter: LYRA_DEFAULT_ebookViewerPreviousChapter,
     ebookViewerRegionLabel: LYRA_DEFAULT_ebookViewerRegionLabel,
     ebookViewerShowingChapter: LYRA_DEFAULT_ebookViewerShowingChapter,
+    imageViewerHighlightsLimited: LYRA_DEFAULT_imageViewerHighlightsLimited,
     loading: LYRA_DEFAULT_loading,
     loadingDocument: LYRA_DEFAULT_loadingDocument,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -312,6 +316,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     () => this.navigation, () => this.anchor, () => this.replaceAnchor(),
   );
   private paintedHighlightCfis: string[] = [];
+  @state() private paintedHighlightCount = 0;
   private searchAnnotationCfi?: string;
   private activatingLink = false;
   private readonly chapterLinkDestinations = new WeakMap<Element, string>();
@@ -448,6 +453,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     this.navigationToken++;
     this.resetSearchState();
     this.paintedHighlightCfis = [];
+    this.paintedHighlightCount = 0;
     if (shouldEmitSearchReset && this.isConnected) this.emitSearchChange();
   }
 
@@ -1074,6 +1080,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.paintedHighlightCfis.push(cfi);
       painted++;
     }
+    // Only a full pass needs its notice, and thus another render after the one that painted.
+    queueMicrotask(() => { if (this.rendition === rendition) this.paintedHighlightCount = painted < VIEWER_PAINTED_HIGHLIGHT_LIMIT ? 0 : painted; });
   }
 
   private repaintSearchAnnotation(): void {
@@ -1537,7 +1545,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
           ${ref(this.mountRef)}
         ></div>
         ${this.renderStatus()}
-        ${this.renderAnchorLiveRegion()}
+        ${this.ebookState.kind === 'ready' ? renderPaintedHighlightLimit(this, this.paintedHighlightCount, 'cfi') : nothing}${this.renderAnchorLiveRegion()}
       </div>
     `;
   }

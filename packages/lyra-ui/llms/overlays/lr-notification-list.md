@@ -55,7 +55,7 @@ when server-rendering populated lists).
 **CSS parts:** `load-error` (shown while the code of an inner element cannot be loaded),
 `base`, `header`, `label`, `list`, `item`, `item-unread`, `item-action` (the link or
 button covering a row with `row-activation`), `avatar`, `title`, `metadata`, `excerpt`,
-`unread-marker`, and `empty`.
+`unread-marker`, `empty`, and `limit` (localized notice shown when `items` exceeds the collection input limit).
 
 ```ts
 import '@aceshooting/lyra-ui/components/lr-notification-list.js';

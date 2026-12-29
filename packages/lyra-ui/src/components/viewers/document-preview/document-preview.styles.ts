@@ -1,6 +1,7 @@
 import { css, type CSSResultGroup } from 'lit';
 import { regionHighlightStyles } from '../region-highlight.styles.js';
 import { viewerDownloadLinkStyles, viewerEmptyNoteStyles } from '../viewer-frame.js';
+import { noticeText } from '../../../internal/layout-fragments.styles.js';
 
 const previewRegionHighlights = regionHighlightStyles('document-preview', {
   actions: css`
@@ -196,6 +197,9 @@ export const styles: CSSResultGroup = [
         GrayText 0
       );
     }
+  }
+  [part='limit'] {
+    ${noticeText}
   }
 `,
 ];

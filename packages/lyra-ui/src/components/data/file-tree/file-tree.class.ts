@@ -1,4 +1,5 @@
 import { activeFocusFromHost, captureFocusContinuity } from '../../../internal/active-element.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { optionalSizeConverter, writeOptionalSize, type LyraSize } from '../../../internal/variants.js';
 import { bdi } from '../../../internal/bidi.js';
@@ -25,8 +26,8 @@ import { TREE_ATTACHED_ITEM } from '../../../internal/tree-attached-item.js';
 import { blankNumberConverter, optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_fileTreeDiffSummary, LYRA_DEFAULT_fileTreeLabel } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_gitStatusAdded, LYRA_DEFAULT_gitStatusConflicted, LYRA_DEFAULT_gitStatusDeleted, LYRA_DEFAULT_gitStatusIgnored, LYRA_DEFAULT_gitStatusModified, LYRA_DEFAULT_gitStatusRenamed, LYRA_DEFAULT_gitStatusUntracked, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_fileTreeDiffSummary } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_fileTreeLabel, LYRA_DEFAULT_gitStatusAdded, LYRA_DEFAULT_gitStatusConflicted, LYRA_DEFAULT_gitStatusDeleted, LYRA_DEFAULT_gitStatusIgnored, LYRA_DEFAULT_gitStatusModified, LYRA_DEFAULT_gitStatusRenamed, LYRA_DEFAULT_gitStatusUntracked, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -892,9 +893,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       @lr-collapse=${this.stopInnerEvent}
       @lr-after-collapse=${this.stopInnerEvent}
     ></lr-tree>${this.nodesLimitReached
-      ? html`<div part="limit">${this.localize('treeLimit', undefined, {
-          count: this.formatLocaleNumber(MAX_FILE_TREE_NODES),
-        })}</div>`
+      ? renderItemLimit(this, MAX_FILE_TREE_NODES)
       : nothing}</div>`;
   }
 }

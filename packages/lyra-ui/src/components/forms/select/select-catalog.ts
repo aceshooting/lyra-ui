@@ -363,7 +363,6 @@ export function computeVirtualSelectWindow(
   scrollTop: number,
   viewportHeight: number,
   rowHeight: number,
-  overscan: number = VIRTUAL_OVERSCAN,
 ): VirtualSelectWindow {
   if (totalEntries <= 0) {
     return { start: 0, end: 0, topSpacerPx: 0, bottomSpacerPx: 0 };
@@ -375,8 +374,8 @@ export function computeVirtualSelectWindow(
   const safeScrollTop = Math.max(0, Number.isFinite(scrollTop) ? scrollTop : 0);
   const firstVisible = Math.floor(safeScrollTop / safeRowHeight);
   const visibleCount = Math.max(1, Math.ceil(safeViewport / safeRowHeight));
-  const start = Math.max(0, Math.min(totalEntries - 1, firstVisible - overscan));
-  const end = Math.min(totalEntries, firstVisible + visibleCount + overscan);
+  const start = Math.max(0, Math.min(totalEntries - 1, firstVisible - VIRTUAL_OVERSCAN));
+  const end = Math.min(totalEntries, firstVisible + visibleCount + VIRTUAL_OVERSCAN);
   return {
     start,
     end,

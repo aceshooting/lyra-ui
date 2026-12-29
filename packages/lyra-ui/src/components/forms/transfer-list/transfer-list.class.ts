@@ -78,12 +78,13 @@ import {
   type TransferCatalog,
   type TransferPaneId,
 } from './transfer-list-model.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import { renderTransferActions, renderTransferPane } from './transfer-list-render.js';
 import { styles } from './transfer-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_checkboxGroupRequired, LYRA_DEFAULT_transferListActions, LYRA_DEFAULT_transferListAvailable, LYRA_DEFAULT_transferListCountSelected, LYRA_DEFAULT_transferListLabel, LYRA_DEFAULT_transferListMoveAll, LYRA_DEFAULT_transferListMoveSelected, LYRA_DEFAULT_transferListMoved, LYRA_DEFAULT_transferListReorderActions, LYRA_DEFAULT_transferListReordered, LYRA_DEFAULT_transferListSearchAvailable, LYRA_DEFAULT_transferListSearchPlaceholder, LYRA_DEFAULT_transferListSearchSelected, LYRA_DEFAULT_transferListSelectAllAvailable, LYRA_DEFAULT_transferListSelectAllSelected, LYRA_DEFAULT_transferListSelected } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_moveDown, LYRA_DEFAULT_moveUp, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_reorderItemMoved, LYRA_DEFAULT_toolParamMaxItems, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_moveDown, LYRA_DEFAULT_moveUp, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_reorderItemMoved, LYRA_DEFAULT_toolParamMaxItems, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -200,6 +201,7 @@ class LyraTransferListBase extends LyraElement<LyraTransferListEventMap> {}
  * @csspart move-selected-left - Moves checked selected items to Available.
  * @csspart move-all-left - Moves all visible selected items to Available.
  * @csspart action-icon - Directional glyph wrapper inside shuttle action buttons.
+ * @csspart limit - Localized notice shown when `items` has more than 10,000 entries.
  * @csspart hint - Supporting hint text container.
  * @csspart error - Validation error text container.
  * @cssprop [--lr-transfer-list-gap=var(--lr-space-s)] - Gap between panes and shuttle actions.
@@ -269,6 +271,7 @@ export class LyraTransferList extends FormAssociated(
     transferListSelectAllAvailable: LYRA_DEFAULT_transferListSelectAllAvailable,
     transferListSelectAllSelected: LYRA_DEFAULT_transferListSelectAllSelected,
     transferListSelected: LYRA_DEFAULT_transferListSelected,
+    treeLimit: LYRA_DEFAULT_treeLimit,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -1406,6 +1409,7 @@ export class LyraTransferList extends FormAssociated(
         })}
       </div>
       ${full ? html`<div id=${capacityId}>${this.capacityMessage()}</div>` : nothing}
+      ${this._catalog.limitReached ? renderItemLimit(this, this._catalog.items.length) : nothing}
       ${renderFormControlHintError({
         errorTextSlot: !this.slotPresence.hasResolved('error'),
         idPrefix: this.idPrefix,

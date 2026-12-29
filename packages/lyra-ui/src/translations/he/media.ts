@@ -171,7 +171,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'גודל בפועל',
   imageViewerAnnotate: 'הוסף הערה',
   imageViewerHighlightsLabel: 'אזורים מודגשים',
-  imageViewerHighlightsLimited: 'מוצגים {shown} מתוך {total} הדגשות.',
   imageViewerUnlabeledHighlight: 'הדגשה {index}',
   imageViewerAnnotationHint: 'מצב הערות מופעל. יש להקיש Enter כדי למקם אזור, ואז להשתמש במקשי החצים כדי להזיז אותו, ב־Shift עם מקשי החצים כדי לשנות את גודלו, ב־Enter כדי לשמור או ב־Escape כדי לבטל.',
   imageViewerAnnotationBoxPosition: 'אזור במיקום {x} אחוזים, {y} אחוזים, ברוחב {width} אחוזים ובגובה {height} אחוזים.',

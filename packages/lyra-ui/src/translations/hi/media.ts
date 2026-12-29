@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'वास्तविक आकार',
   imageViewerAnnotate: 'एनोटेशन जोड़ें',
   imageViewerHighlightsLabel: 'हाइलाइट किए गए क्षेत्र',
-  imageViewerHighlightsLimited: '{total} में से {shown} हाइलाइट दिखाए जा रहे हैं।',
   imageViewerUnlabeledHighlight: 'हाइलाइट {index}',
   imageViewerAnnotationHint: 'एनोटेशन मोड चालू है। क्षेत्र रखने के लिए Enter दबाएँ, फिर तीर कुंजियों से उसे खिसकाएँ, Shift और तीर कुंजियों से आकार बदलें, सहेजने के लिए Enter या रद्द करने के लिए Escape दबाएँ।',
   imageViewerAnnotationBoxPosition: 'क्षेत्र {x} प्रतिशत, {y} प्रतिशत पर है; चौड़ाई {width} और ऊँचाई {height} प्रतिशत।',

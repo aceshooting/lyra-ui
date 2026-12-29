@@ -56,11 +56,11 @@ export const styles = css`
     --_lr-icon-button-color-default: var(--_lr-reorder-item-move-color);
     --_lr-icon-button-color-hover-default: var(
       --lr-reorder-item-move-button-hover-color,
-      var(--_lr-reorder-item-move-color-hover)
+      var(--lr-icon-button-color, var(--_lr-reorder-item-move-color-hover))
     );
     --_lr-icon-button-color-active-default: var(
       --lr-reorder-item-move-button-active-color,
-      var(--lr-icon-button-hover-color, var(--lr-color-brand))
+      var(--lr-icon-button-hover-color, var(--lr-reorder-item-move-button-hover-color, var(--lr-icon-button-color, var(--lr-color-brand))))
     );
     --_lr-icon-button-radius-default: var(--_lr-reorder-item-move-radius);
   }

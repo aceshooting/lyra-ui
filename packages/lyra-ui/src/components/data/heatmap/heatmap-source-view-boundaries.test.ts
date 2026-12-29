@@ -57,6 +57,16 @@ it('jumps to the last and first cells of the whole matrix with Control+End and C
   await waitUntil(() => focused(el)['sourceRow'] === '0' && focused(el)['sourceCol'] === '0');
 });
 
+for (const scale of [0.5, 2]) {
+  it(`fills its own width inside an ancestor scaled by ${scale}`, async () => {
+    const box = await fixture(html`<div style="width: 320px; transform: scale(${scale})"><lr-heatmap .matrixSource=${matrixSource()}></lr-heatmap></div>`);
+    const el = box.querySelector('lr-heatmap')!;
+    await ready(el);
+    expect(canvas(el).offsetWidth).to.equal(320);
+    expect(canvas(el).getBoundingClientRect().width).to.be.closeTo(320 * scale, 1);
+  });
+}
+
 it('paints no outline for a selected cell outside the visible window', async () => {
   const el = await mount();
   const plain = el.exportData('png');

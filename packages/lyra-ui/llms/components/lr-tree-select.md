@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecated slot** `error-text` since `unreleased`; use slot `slot="error"`; removal not before `41.0.0` — Every form control takes custom error content in the error slot.
 - **Optional peers** none
-- **Themeable via** 29 parts, 48 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 30 parts, 48 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -67,7 +67,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 
 ### CSS parts
 
-`form-control`, `form-control-label`, `label`, `trigger`, `display-input`, `start`, `end`, `expand-icon`, `tags`, `tag`, `tag-label`, `tag-remove`, `tag-overflow`, `clear-button`, `popup`, `search`, `search-input`, `search-clear`, `load-error`, `retry-button`, `tree`, `node`, `toggle`, `checkbox`, `node-label`, `node-description`, `empty`, `hint`, `error`.
+`form-control`, `form-control-label`, `label`, `trigger`, `display-input`, `start`, `end`, `expand-icon`, `tags`, `tag`, `tag-label`, `tag-remove`, `tag-overflow`, `clear-button`, `popup`, `search`, `search-input`, `search-clear`, `load-error`, `retry-button`, `tree`, `node`, `toggle`, `checkbox`, `node-label`, `node-description`, `empty`, `hint`, `error`, `limit` (shown when `nodes` has more than 10,000 entries).
 
 ### CSS custom properties
 

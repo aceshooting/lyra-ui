@@ -174,7 +174,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Фактичний розмір',
   imageViewerAnnotate: 'Додати анотацію',
   imageViewerHighlightsLabel: 'Виділені області',
-  imageViewerHighlightsLimited: 'Показано виділень: {shown} із {total}.',
   imageViewerUnlabeledHighlight: 'Область {index}',
   imageViewerAnnotationHint: 'Режим анотацій увімкнено. Натисніть Enter, щоб додати область, стрілки — щоб перемістити її, Shift зі стрілками — щоб змінити розмір, Enter — щоб зберегти, Escape — щоб скасувати.',
   imageViewerAnnotationBoxPosition: 'Область: {x}%, {y}%, розмір {width} на {height}%.',

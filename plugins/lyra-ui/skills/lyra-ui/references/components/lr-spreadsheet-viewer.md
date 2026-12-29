@@ -194,8 +194,9 @@ through. An inherited or direct public value remains authoritative across that b
 `calc(-1 * var(--lr-border-width-medium))`) — the outline offset of a highlighted cell.
 `--lr-spreadsheet-viewer-max-height` (default `none`) — maximum block size of `[part="body"]`
 before it scrolls internally. `[part="sheet"]` scrolls the rows and columns below the sticky header
-and caps at the same token, or at `var(--lr-size-20rem)` while it is unset; several sheets share that height with their tabs, and
-the sheet is a tab stop only while it can be scrolled. The token is also settable via the `maxHeight` property, which writes this token
+and caps at the same token, or at `var(--lr-size-20rem)` while it is unset. With several sheets, a set token
+limits the tabs and the sheet together; while it is unset, the tabs sit above a sheet of up to
+`var(--lr-size-20rem)`. The sheet is a tab stop only while it can be scrolled. The token is also settable via the `maxHeight` property, which writes this token
 inline on `[part="base"]`.
 `--lr-spreadsheet-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
 top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky

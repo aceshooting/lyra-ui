@@ -1,7 +1,7 @@
 import { iconAction, iconActionActive, iconActionHover, outlinedIconActionDefaults } from '../../../internal/icon-action.styles.js';
 import { activeFill, disabledControl, focusRingOffsetFrom, focusRingOutline, focusRingShorthand, focusRingShorthandInsetPastFrame, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css, type CSSResultGroup } from 'lit';
-import { blockHost, inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { nativeSelectChevronStyles } from '../../../internal/native-select-chevron.styles.js';
 
@@ -410,6 +410,9 @@ export const styles: CSSResultGroup = [
   }
   [part="error"] {
     color: var(--lr-color-danger);
+  }
+  [part='limit'] {
+    ${noticeText}
   }
 `,
 ];

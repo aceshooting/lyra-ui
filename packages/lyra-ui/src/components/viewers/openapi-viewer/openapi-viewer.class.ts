@@ -12,6 +12,7 @@ import { fields, operationKey, readReference, schemaNames, stringField, type Ope
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { caseFold } from '../../../internal/search-haystack.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { viewerHostOwnsName, viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
@@ -680,8 +681,8 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
     const cached = this.searchText.get(item);
     if (cached?.locale === locale) return cached.text;
     const { summary, operationId, description } = item.operation;
-    const text = [item.method, item.path, item.group, ...[summary, operationId, description].map(value => stringField(value)), ...schemaNames(this.reference!.doc, item)]
-      .join('\n').toLocaleLowerCase(locale);
+    const text = caseFold([item.method, item.path, item.group, ...[summary, operationId, description].map(value => stringField(value)), ...schemaNames(this.reference!.doc, item)]
+      .join('\n'), locale);
     this.searchText.set(item, { locale, text });
     return text;
   }
@@ -690,7 +691,7 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   private groups: readonly OperationGroup[] = [];
 
   private groupOperations(): readonly OperationGroup[] {
-    const query = this.filter.trim().toLocaleLowerCase(resolveIntlLocale(this.effectiveLocale));
+    const query = caseFold(this.filter.trim(), this.effectiveLocale);
     const groups = new Map<string, Operation[]>();
     for (const item of this.reference?.operations ?? []) {
       if (query && !this.operationSearchText(item).includes(query)) continue;

@@ -11,6 +11,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
+import { caseFold } from '../../../internal/search-haystack.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -695,7 +696,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (cached === undefined || cached.locale !== locale) {
       cached = {
         locale,
-        value: [item.name, ...(item.shortcodes ?? [])].join(' ').toLocaleLowerCase(locale),
+        value: caseFold([item.name, ...(item.shortcodes ?? [])].join(' '), locale),
       };
       emojiHaystacks.set(item, cached);
     }
@@ -704,7 +705,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
 
   private projection(): EmojiProjection {
     const locale = this.effectiveLocale;
-    const query = this.queryText.trim().toLocaleLowerCase(locale);
+    const query = caseFold(this.queryText.trim(), locale);
     const cached = this.projectionCache;
     if (cached?.source === this._groups && cached.query === query && cached.locale === locale) {
       return cached;
@@ -1483,7 +1484,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     const items = this.flatItems;
     const selectedIndex = this.selectedIndex;
     let index = -1;
-    const hasLabel = this.slotPresence.has('label') || (this.label ?? '').length > 0;
+    const hasLabel = this.slotPresence.has('label') || normalizeLabel(this.label) !== undefined;
     const { hasHint, hasError, describedBy } = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: 'emoji-picker',

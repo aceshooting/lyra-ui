@@ -2,7 +2,7 @@ import { activeFill, focusRingOffsetInset, focusRingOutline, focusRingShorthand,
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -214,5 +214,8 @@ export const styles = css`
     lr-virtual-list::part(cell-gutter) {
       text-align: start;
     }
+  }
+  [part='limit'] {
+    ${noticeText}
   }
 `;

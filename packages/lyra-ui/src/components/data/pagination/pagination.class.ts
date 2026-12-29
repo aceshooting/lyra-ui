@@ -990,7 +990,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     const pageField = needsLocalizedNumberField(this.effectiveLocale, browserDocument)
       ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent}
           @lr-change-request=${stopChildEvent} @lr-invalid=${stopChildEvent} @beforeinput=${stopChildEvent} part="page-input" .strings=${this.strings}
-          style=${styleMap({ '--_lr-pagination-page-digits': String(digits), '--_lr-pagination-page-width': `${digits}ch` })}
+          style=${styleMap({ '--_lr-pagination-page-width': `${digits}ch` })}
           inputmode="numeric" min="1" max=${this.knownLastPage ?? nothing} step="1"
           required aria-label=${pageLabel} error-text=${this.invalidDraft ? this.invalidPageText() : nothing}
           aria-invalid=${this.invalidDraft ? 'true' : 'false'} .value=${live(this.draftPage)} ?disabled=${this.controlsDisabled}
@@ -998,7 +998,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
           @focus=${this.onControlFocus} @blur=${this.onControlBlur}></lr-number-input>`
       : html`<input
         part="page-input"
-        style=${styleMap({ '--_lr-pagination-page-digits': String(digits), '--_lr-pagination-page-width': `${digits}ch` })}
+        style=${styleMap({ '--_lr-pagination-page-width': `${digits}ch` })}
         type="number" lang=${this.effectiveLocale}
         inputmode="numeric"
         min="1"

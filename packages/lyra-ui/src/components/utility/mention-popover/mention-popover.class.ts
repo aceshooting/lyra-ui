@@ -4,7 +4,7 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { getOwnDataDescriptor, readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { createHaystackMemo } from '../../../internal/search-haystack.js';
+import { caseFold, createHaystackMemo } from '../../../internal/search-haystack.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import {
@@ -38,7 +38,7 @@ import { styles } from './mention-popover.styles.js';
 import { caretClientRect } from '../../../internal/text-caret-rect.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
-import { getPlainNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_noMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -963,9 +963,9 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   }
 
   private readonly labelKeys = createHaystackMemo<Readonly<LyraMentionItem>>((item, locale) =>
-    typeof item.label === 'string' ? item.label.toLocaleLowerCase(resolveIntlLocale(locale)) : '');
+    typeof item.label === 'string' ? caseFold(item.label, locale) : '');
   private readonly descriptionKeys = createHaystackMemo<Readonly<LyraMentionItem>>((item, locale) =>
-    typeof item.description === 'string' ? item.description.toLocaleLowerCase(resolveIntlLocale(locale)) : '');
+    typeof item.description === 'string' ? caseFold(item.description, locale) : '');
   /** The current candidate set: runtime rows without a non-blank string `label` are omitted (a
    *  blank/whitespace-only label would otherwise render a focusable `role="option"` with no
    *  accessible name), then the remaining `items` are filtered by `query` via `filter` (or the
@@ -976,6 +976,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     const memo = this.filteredMemo;
     if (memo && memo[0] === items && memo[1] === query && memo[2] === filter && memo[3] === locale) return memo[4];
     const q = (query ?? '').trim().toLocaleLowerCase(locale);
+    // Only the built-in search reads both small Greek sigmas alike; a custom `filter` gets the query without that change.
+    const needle = q.replaceAll('ς', 'σ');
     const labels = !q || filter ? undefined : this.labelKeys(items, locale);
     const descriptions = !q || filter ? undefined : this.descriptionKeys(items, locale);
     const rows = items.filter((item, index) => {
@@ -988,7 +990,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
           return false;
         }
       }
-      return labels![index]!.includes(q) || descriptions![index]!.includes(q);
+      return labels![index]!.includes(needle) || descriptions![index]!.includes(needle);
     });
     this.filteredMemo = [items, query, filter, locale, rows];
     return rows;

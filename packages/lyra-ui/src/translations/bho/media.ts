@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'असल आकार',
   imageViewerAnnotate: 'टिप्पणी जोड़ीं',
   imageViewerHighlightsLabel: 'उभारल इलाका',
-  imageViewerHighlightsLimited: '{total} में से {shown} हाइलाइट देखावल जा रहल बा।',
   imageViewerUnlabeledHighlight: 'उभार {index}',
   imageViewerAnnotationHint: 'टिप्पणी मोड चालू बा। इलाका रखे खातिर Enter दबाईं; सरकावे खातिर एरो बटन इस्तेमाल करीं; आकार बदले खातिर Shift आ एरो बटन दबाईं; सहेजे खातिर Enter, रद्द करे खातिर Escape दबाईं।',
   imageViewerAnnotationBoxPosition: 'इलाका x {x} प्रतिशत, y {y} प्रतिशत पर बा; चौड़ाई {width} आ ऊँचाई {height} प्रतिशत बा।',

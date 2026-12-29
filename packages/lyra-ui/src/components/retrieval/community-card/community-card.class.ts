@@ -2,6 +2,7 @@ export type {} from '../../overlays/chip/chip.class.js';
 export type {} from '../../forms/button/button.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { resolveTitleHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -25,7 +26,7 @@ import { blankNumberConverter, optionalStringConverter } from '../../../internal
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_communityDrillIn, LYRA_DEFAULT_communityDrillInWithContext, LYRA_DEFAULT_communityMemberCount, LYRA_DEFAULT_untitledCommunity } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_noData, LYRA_DEFAULT_showMoreCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_noData, LYRA_DEFAULT_provenanceEntities, LYRA_DEFAULT_showMoreCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraCommunity {
@@ -75,6 +76,7 @@ const memberId = (member: LyraEntity): unknown => member?.id;
  * @csspart overflow - The "+N" overflow chip button.
  * @csspart drill-button - The built-in "Explore community" button.
  * @csspart actions - The wrapper around the `actions` slot and the drill button.
+ * @csspart limit - Localized notice shown when an input limit cut `members`.
  * @csspart empty - The empty state shown when `community` is `null`.
  * @cssprop [--lr-community-card-bg=var(--lr-color-surface)] - Resting background of `[part="base"]`.
  *   `frame="plain"` still paints transparent.
@@ -93,7 +95,9 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
     communityDrillIn: LYRA_DEFAULT_communityDrillIn,
     communityDrillInWithContext: LYRA_DEFAULT_communityDrillInWithContext,
     communityMemberCount: LYRA_DEFAULT_communityMemberCount,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     noData: LYRA_DEFAULT_noData,
+    provenanceEntities: LYRA_DEFAULT_provenanceEntities,
     showMoreCount: LYRA_DEFAULT_showMoreCount,
     untitledCommunity: LYRA_DEFAULT_untitledCommunity,
   };
@@ -236,6 +240,7 @@ export class LyraCommunityCard extends LyraElement<LyraCommunityCardEventMap> {
                 : nothing}
             </div>`
           : nothing}
+        ${renderInputLimit(this, 'members', () => this.localize('provenanceEntities'))}
       </div>`;
   }
 }

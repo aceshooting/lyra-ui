@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Gerçek boyut',
   imageViewerAnnotate: 'Açıklama ekle',
   imageViewerHighlightsLabel: 'Vurgulanan bölgeler',
-  imageViewerHighlightsLimited: '{total} vurgunun {shown} tanesi gösteriliyor.',
   imageViewerUnlabeledHighlight: '{index}. vurgu',
   imageViewerAnnotationHint: 'Açıklama modu açık. Bölge eklemek için Enter\'a basın; ardından taşımak için ok tuşlarını, yeniden boyutlandırmak için Shift ve ok tuşlarını kullanın. Kaydetmek için Enter\'a, iptal etmek için Escape\'e basın.',
   imageViewerAnnotationBoxPosition: 'Bölge: yatayda %{x}, dikeyde %{y} konumunda; genişlik %{width}, yükseklik %{height}.',

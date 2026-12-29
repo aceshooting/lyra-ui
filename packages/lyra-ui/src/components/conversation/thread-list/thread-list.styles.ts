@@ -110,9 +110,8 @@ export const styles: CSSResultGroup = [css`
   ${iconActionStyles("[part='clear-button']", {
     color: 'var(--lr-color-text-quiet)',
     hoverBackground: 'var(--lr-color-surface-raised)',
-    hoverColor: 'var(--lr-color-text)',
+    hoverColorBase: 'var(--lr-color-text)',
     activeBackground: activeFill('var(--lr-icon-button-hover-bg, var(--lr-color-surface-raised))').cssText,
-    activeColor: 'var(--lr-icon-button-hover-color, var(--lr-color-text))',
   })}
   [part='clear-button'] {
     --_lr-icon-button-radius-default: var(--lr-radius-xs);

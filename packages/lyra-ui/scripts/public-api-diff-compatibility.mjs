@@ -430,7 +430,9 @@ function conditionOrderBump(id, before, after, baseline, current) {
   const values = Object.entries(baseline.entries).filter(([key, entry]) => key.startsWith(route)
     && entry.semantic === 'export' && entry.value.kind === 'value').map(([key]) => key.slice(route.length))
     .filter((name) => !name.includes(':'));
-  const files = before.map((key) => baseline.entries[`package-export:${specifier}:${key}`]?.value);
+  const files = before.map((key) => baseline.entries[`package-export:${specifier}:${key}`]?.value)
+    // A nested condition has no file of its own.
+    .filter((file) => file !== undefined);
   return added.every((key) => {
     const target = current.entries[`package-export:${specifier}:${key}`]?.value;
     return files.includes(target)

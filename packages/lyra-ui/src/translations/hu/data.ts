@@ -263,7 +263,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'jó',
   statTrendBad: 'rossz',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Fájlok',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Környezeti változók',
   envListReveal: 'Megjelenítés: {name}',

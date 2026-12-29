@@ -7,6 +7,7 @@ import { declaredDefaultConverter, optionalStringConverter } from '../../../inte
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { missingNoticeStyles, renderMissingNotice } from '../../../internal/missing-notice.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -43,7 +44,7 @@ import { DEFAULT_SCORE_THRESHOLDS, type LyraScoreThresholds } from '../../../int
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_neighborListLabel, LYRA_DEFAULT_provenancePanelLabel } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_details, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The three tab ids this component renders -- also `lr-tab-group`'s own `slot`/`name` values, so a
@@ -160,6 +161,7 @@ export type LyraEntityDossierDisclosureDetail =
  * @csspart neighbor-list - The nested `lr-neighbor-list`, inside the Relationships tab.
  * @csspart chunk-inspector - The nested `lr-chunk-inspector`, inside the Retrieved chunks tab.
  * @csspart provenance-panel - The nested `lr-provenance-panel`, inside the Grounding tab.
+ * @csspart limit - Localized notice in a tab whose collection an input limit cut.
  * @csspart empty - The empty state shown when `entity` is `null`.
  * @status stable
  * @since 4.1.0
@@ -172,6 +174,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
     chunkInspectorLabel: LYRA_DEFAULT_chunkInspectorLabel,
     details: LYRA_DEFAULT_details,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     neighborListLabel: LYRA_DEFAULT_neighborListLabel,
     noData: LYRA_DEFAULT_noData,
     provenancePanelLabel: LYRA_DEFAULT_provenancePanelLabel,
@@ -361,7 +364,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
               .expandable=${this.expandable}
               .strings=${this.strings}
             ></lr-neighbor-list
-          ></lr-tab-panel>
+          >${renderInputLimit(this, 'neighbors', () => this.localize('neighborListLabel'))}</lr-tab-panel>
           <lr-tab-panel name="chunks" .strings=${this.strings}
             >${this.visitedTabs.has('chunks') ? html`<lr-chunk-inspector
               part="chunk-inspector"
@@ -369,7 +372,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
               .thresholds=${this.thresholds}
               .strings=${this.strings}
               @lr-toggle=${this.onSupportingChunkToggle}
-            ></lr-chunk-inspector>` : nothing}</lr-tab-panel
+            ></lr-chunk-inspector>` : nothing}${renderInputLimit(this, 'chunks', () => this.localize('chunkInspectorLabel'))}</lr-tab-panel
           >
           <lr-tab-panel name="provenance" .strings=${this.strings}
             >${this.visitedTabs.has('provenance') ? html`<lr-provenance-panel
@@ -379,7 +382,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
               .thresholds=${this.thresholds}
               .strings=${this.strings}
               @lr-retrieval-disclosure-change=${this.onProvenanceDisclosure}
-            ></lr-provenance-panel>` : nothing}</lr-tab-panel
+            ></lr-provenance-panel>` : nothing}${renderInputLimit(this, 'provenance', () => this.localize('provenancePanelLabel'))}</lr-tab-panel
           >
         </lr-tab-group>
       </div>`;

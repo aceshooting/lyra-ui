@@ -89,7 +89,7 @@ snapshots are readonly and frozen. **CSS parts:** `load-error` (shown while the 
 `base`, `conditions`,
 `condition`, `field-select`, `operator-select`, `value`, `combinator`, `actions`, `add-button`,
 `add-group-button`, `groups`, `group`, `group-header`, `remove-group-button`, `remove-button`,
-`limit`, `empty`.
+`limit` (also shown when `fields` has more than 200 entries or a field more than 500 options), `empty`.
 
 `conditions` is a semantic list and every `condition` is a list item, so repeated Field/Operator/
 Value labels retain a row relationship in the accessibility tree. The localized, indexed remove

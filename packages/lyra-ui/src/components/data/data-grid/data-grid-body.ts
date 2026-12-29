@@ -12,6 +12,7 @@ import { columnValue } from './data-grid-processing.js';
 import type { DataGridColumn } from './data-grid-types.js';
 import {
   displayItemKey,
+  ROW_CONTROL,
   arrayHasKey,
   checkableControl,
   safeText,
@@ -646,7 +647,7 @@ export class DataGridBody<Row> {
           Number.isInteger(rowPos) &&
           rowPos >= 0 &&
           item &&
-          this.cursor.row === rowPos &&
+          (this.cursor.row === rowPos || active.matches(ROW_CONTROL)) &&
           rowEl.dataset['virtualItemKey'] === displayItemKey(item)
         ) {
           pinnedSlot = slotIndex;

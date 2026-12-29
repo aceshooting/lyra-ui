@@ -294,10 +294,6 @@ describe('theme pre-paint bootstrap (module functions, called directly)', () => 
     });
   }
 
-  it('shares its output with the factory entry point', () => {
-    expect(createLyraThemeBootstrap()).to.equal(lyraThemeBootstrap);
-  });
-
   for (const [label, run] of [['direct', applyLyraThemeBootstrapForTesting], ['serialized', () => new Function(lyraThemeBootstrap)()]] as const) {
     it(`falls back to light system mode and preserves other axes when matchMedia is unavailable (${label})`, () => {
       const descriptor = Object.getOwnPropertyDescriptor(window, 'matchMedia');

@@ -33,9 +33,10 @@ import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { boundedViewerSearchQuery, VIEWER_SEARCH_QUERY_LIMIT, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_documentViewerMissingSanitizer, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_notebookViewerCodeCell, LYRA_DEFAULT_notebookViewerErrorOutput, LYRA_DEFAULT_notebookViewerFullOutput, LYRA_DEFAULT_notebookViewerInPrompt, LYRA_DEFAULT_notebookViewerInPromptEmpty, LYRA_DEFAULT_notebookViewerInvalid, LYRA_DEFAULT_notebookViewerLabel, LYRA_DEFAULT_notebookViewerMarkdownCell, LYRA_DEFAULT_notebookViewerRawCell, LYRA_DEFAULT_notebookViewerTooManyCells, LYRA_DEFAULT_notebookViewerUnrenderedOutput, LYRA_DEFAULT_notebookViewerUnsupportedVersion } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -646,6 +647,7 @@ class LyraNotebookViewerBase extends LyraElement<LyraNotebookViewerEventMap> {}
  *   constant (`notebookViewerFullOutput`) while `aria-expanded` reports the state.
  * @csspart error - The error region, and the notice, above the content, that a part of the viewer could not be loaded.
  * @csspart spinner - Visible ordinary loading content with a motion-safe progress indicator.
+ * @csspart limit - Localized notice shown while only the first highlights are drawn.
  * @cssprop [--lr-notebook-viewer-max-height=none] - Maximum block size of the scrollable body
  *   before it scrolls internally. Also settable via the `max-height` property. Unset, the cell
  *   list still scrolls internally past `--lr-virtual-list-height` (`24rem` by default); an explicit
@@ -682,6 +684,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     documentPreviewTypeDocument: LYRA_DEFAULT_documentPreviewTypeDocument,
     documentPreviewUrlNotAllowed: LYRA_DEFAULT_documentPreviewUrlNotAllowed,
     documentViewerMissingSanitizer: LYRA_DEFAULT_documentViewerMissingSanitizer,
+    imageViewerHighlightsLimited: LYRA_DEFAULT_imageViewerHighlightsLimited,
     loading: LYRA_DEFAULT_loading,
     loadingDocument: LYRA_DEFAULT_loadingDocument,
     notebookViewerCodeCell: LYRA_DEFAULT_notebookViewerCodeCell,
@@ -696,6 +699,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     notebookViewerTooManyCells: LYRA_DEFAULT_notebookViewerTooManyCells,
     notebookViewerUnrenderedOutput: LYRA_DEFAULT_notebookViewerUnrenderedOutput,
     notebookViewerUnsupportedVersion: LYRA_DEFAULT_notebookViewerUnsupportedVersion,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -1526,7 +1530,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
           : this.loadState.kind === 'error'
             ? html`<div part="error">${this.loadState.message()}</div>`
             : html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeDocument') })}</p>`}
-      ${this.renderAnchorLiveRegion()}
+      ${this.loadState.kind === 'loaded' ? renderPaintedHighlightLimit(this, this.highlightedCells.size, 'node-path', 'fragment') : nothing}${this.renderAnchorLiveRegion()}
     </div>`;
   }
 }

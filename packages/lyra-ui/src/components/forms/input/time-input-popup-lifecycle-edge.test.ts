@@ -69,6 +69,7 @@ describe('lr-time-input popup and lifecycle edge cases', () => {
       expect(el.open, 'the open flag itself still flips').to.equal(true);
       const popup = el.shadowRoot!.querySelector('[part="popup"]')!;
       expect(popup.hasAttribute('data-hidden'), 'render still reflects the open state').to.equal(false);
+      expect((popup as HTMLElement).style.left, 'nothing places the popup').to.equal('');
     } finally {
       delete (el as unknown as { isConnected?: unknown }).isConnected;
     }
@@ -189,13 +190,15 @@ describe('lr-time-input popup and lifecycle edge cases', () => {
   });
 
   it('repositions the popup when placement or distance changes while open', async () => {
-    const el = await fixture<LyraTimeInput>(html`<lr-time-input value="10:00"></lr-time-input>`);
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input value="10:00" style="inline-size: 24rem"></lr-time-input>`);
     await el.show();
-    el.placement = 'top-end';
-    await el.updateComplete;
-    expect(el.open).to.equal(true);
-    el.distance = 8;
-    await el.updateComplete;
+    const box = (part: string): DOMRect => el.shadowRoot!.querySelector(`[part~="${part}"]`)!.getBoundingClientRect();
+    expect(box('popup').left).to.be.closeTo(box('time-input').left, 1);
+    const top = box('popup').top;
+    el.placement = 'bottom-end';
+    await waitUntil(() => Math.abs(box('popup').right - box('time-input').right) <= 1, 'the popup did not move to the end edge');
+    el.distance = 24;
+    await waitUntil(() => Math.abs(box('popup').top - top - 24) <= 1, 'the popup did not take the distance');
     expect(el.open).to.equal(true);
     await el.hide();
   });

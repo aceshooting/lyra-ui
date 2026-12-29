@@ -8,7 +8,8 @@ you update production.
 1. **Start from a clean working tree** with passing tests and current screenshots.
 2. **Upgrade the Lyra packages together.** `lyra-ide`, `lyra-translations` and `lyra-cdn` have the version
    of `lyra-ui`. Releases of `lyra-gen`, `lyra-live` and `lyra-docs` made for v38 do not accept v39 as their
-   peer, so take the new ones. See [Companion packages](#companion-packages).
+   peer, so take the new ones. If you use `lyra-3d`, take 3.x in the same step: v39 does not accept 2.x. See
+   [Companion packages](#companion-packages).
 3. **Run the [migration tool](#run-the-migration-tool)** and work through its reports.
 4. **[Add missing imports](#import-inner-elements-yourself).** No build step reports them.
 5. **Read the remaining sections** for the components you use. The tool does not find most of those changes.
@@ -47,7 +48,8 @@ properties and removed types and modules, including ones this guide leaves out. 
   Check observers, print styles and test helpers that find rows in other ways.
 - **It only reports `<wa-dialog>`, `<wa-drawer>` and `<wa-lightbox>`** when you come from Web Awesome. Rename them by
   hand together with their `wa-hide` guards, which belong on `lr-close-request`. A listener that read
-  `event.detail.source` finds only `reason` in `lr-hide`.
+  `event.detail.source` finds only `reason` in `lr-hide`. Items such as `<wa-lightbox-item>` keep their name until you
+  rename the parent. Then run the tool again.
 - **It now also only reports `<wa-tag-input>`, `<wa-video-playlist>`, `<wa-mutation-observer>` and
   `<sl-mutation-observer>`.** Their arrays are frozen, or their event can report an empty selection. Each report
   says what to check before you rename the tag.
@@ -184,6 +186,7 @@ state before saving.
 ```ts
 import type { LyraDockPanelEventMap } from '@aceshooting/lyra-ui/components/lr-dock-panel.js';
 
+const dock = document.querySelector('lr-dock-panel')!;
 dock.addEventListener('lr-resize', (event: LyraDockPanelEventMap['lr-resize']) => {
   if (event.target === dock) save(event.detail.extent);
 });
@@ -357,8 +360,8 @@ on the server too if your own markup uses it.
   in an app that uses only the core element, from `components/lr-markdown-core.js`.
 
   ```ts
-  const xlsx = await import('xlsx'); // before: await loadSheetJs()
   import { preloadCharts } from '@aceshooting/lyra-ui/components/charts/chart/chart-preload.js';
+  const xlsx = await import('xlsx'); // before: await loadSheetJs()
   ```
 
 ## Code that looks inside elements
@@ -370,11 +373,11 @@ on the server too if your own markup uses it.
 
 ```ts
 // Before: worked on a dialog that was never opened
-const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
+const panel = dialog.shadowRoot?.querySelector('[part~="panel"]');
 // After
 dialog.open = true;
 await dialog.updateComplete;
-const panel = dialog.shadowRoot.querySelector('[part~="panel"]');
+const panel = dialog.shadowRoot?.querySelector('[part~="panel"]');
 ```
 
 - The menu of `lr-attachment-trigger` is rendered at its first opening too, so `::part(menu)` matches nothing and
@@ -564,6 +567,16 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   table.autocorrect = false; // after; null leaves it to the browser
   ```
 
+- **`lr-sparkline`** with `fill-style="gradient"`: a `fill` on `::part(fill)` no longer changes the color, because the
+  part is now a group around the area. Set the color token instead. A solid area still takes `fill`.
+
+  ```css
+  lr-sparkline::part(fill) { fill: teal; }                        /* before */
+  lr-sparkline::part(fill) { --lr-sparkline-fill-color: teal; }   /* after */
+  ```
+
+- **Selected gemstones** in `lr-swatch-picker` shine once instead of all the time. To keep the loop, set
+  `--lr-gemstone-selected-animation: lr-gemstone-selected-shine 1.8s infinite`.
 - **More attributes in the DOM.** On charts, pickers and some viewers, options such as `loading`, `searchable` and
   `with-data-table` set from code now write their attribute. Update DOM snapshots, and check that a selector such as
   `lr-treemap[loading]` may match there too. `grid.hasNext = false` on `lr-data-grid` writes `has-next="false"`, which
@@ -597,10 +610,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   `name`, `location` and `value` to keep the earlier request.
 - **`lr-document-viewer`**: in the output of your own renderer, only HTTP(S), `mailto:`, plain `#fragment` and
   same-origin `blob:` links with `download` work. HTTP(S) links fire `lr-link-activate`, also with `download`.
+  With `links="off"`, `mailto:` links and `blob:` downloads do nothing either.
 - **`lr-widget-renderer`**: images inside `markdown` nodes show their alternative text. Use an `image` node, or
   replace the `markdown` entry in a [registry of your own](../components/lr-widget-renderer.md).
 - **`without-images`** blocks more. In `lr-markdown` and `lr-markdown-core` it also removes the sources of audio and video,
-  and in `lr-message-parts` an image widget shows only its file name. Show media that you trust in an element of your own.
+  and in `lr-message-parts` an image widget shows only its file name. The background image of a table goes too. Show media that you trust in an element of your own.
 - **Formulas in Markdown.** After a number, or after a letter that has an upper and a lower case, `$` no longer starts a
   formula. Put a space before it: `Let$x$` becomes `Let $x$`.
 - **`getOutline()` of `lr-pdf-viewer`** gives an empty list for an outline that cannot be read, where it rejected before.
@@ -610,6 +624,16 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   workbook's B6. Before, they counted from the first used cell. If you moved stored `cell-range` anchors to match a sheet
   that does not start at A1, store the workbook's own reference: for a table at C5, `A1` becomes `C5`. References into `workbook` and
   `dataSource` input still count from their first row.
+- **`lr-email-viewer`**: `detail.blob.type` in `lr-attachment-open` is `application/octet-stream` for everything except raster
+  images, audio and video. To choose a viewer or a file type, read `detail.attachment.mimeType`.
+- **`lr-ebook-viewer`** shows the SVG pictures of a book from `data:` addresses. If your page has a Content Security
+  Policy, allow `data:` in `img-src`.
+- **`lr-pptx-viewer`** needs the optional package `dompurify` to show SVG pictures. Install it, or a placeholder
+  appears in their place.
+- **`lr-docx-viewer`** measures the converted document too, so a file that repeats large pictures or notes can now be too
+  large to preview. It ignores a Mammoth style map stored in the file.
+- **`lr-pdf-viewer`** leaves out images above 160,000,000 pixels and scales down those above 67,108,864. Offer
+  the original file if your readers need such scans in full.
 - **Changing a limit** such as `max-rows` on the CSV, spreadsheet, dataset, contact and calendar viewers no longer
   downloads a file again that was read to its end. To reload it, assign a different `src`.
 - **`lr-animated-image`** loads again on every assignment of `src`, also of the same address. Assign it only when you want that.
@@ -622,12 +646,12 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   default again, no longer `null`. An optional property (`string | undefined`, such as `label` of
   `lr-app-rail`) reads `undefined`: replace `el.label === null` with `el.label === undefined`. To test
   for absence, write `!el.hasAttribute('label')` instead of
-  `el.label === null`: `el.label === ''` is also true with `label=""`. Properties whose declared
-  default is `null` keep reading `null`; `label` of `lr-kanban` and `lr-pivot-table` reads `undefined`. So do `min`,
+  `el.label === null`: `el.label === ''` is also true with `label=""`. Properties that
+  also accept `null` keep reading `null`, such as `label` of `lr-avatar`; `label` of `lr-kanban` and `lr-pivot-table` reads `undefined`. So do `min`,
   `max` and `step` of `lr-input`, while a removed `step` of `lr-number-input` reads 1.
   Sizes follow the same rule: `width` and `height` of `lr-graph` and `lr-knowledge-graph-explorer`, `height` and `max-height`
-  of `lr-mcp-app`, `gap` and `row-height` of `lr-dashboard-grid`, `thumb-width` of `lr-page-rail` and the two breakpoints of
-  `lr-multi-split`. A removed `gap` reads 8.
+  of `lr-mcp-app`, `gap` and `row-height` of `lr-dashboard-grid`, `thumb-width` of `lr-page-rail` and `rail-breakpoint` and
+  `float-breakpoint` of `lr-multi-split`. A removed `gap` reads 8.
 - **AG-UI message snapshots**: `AgUiStreamAdapter` gives `developer` messages the role `system`, no longer `assistant`. Tool
   messages are no longer in the list: read them from the `tool-call` part of the assistant message, in
   `part.invocation.result` or `.error`. If you filter by role or removed these messages yourself, update that code.
@@ -771,7 +795,7 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   is unset, now also in its type: add a default or a check where you read it.
 - **`LANGUAGE_TO_COUNTRY[tag]`** can be `undefined`, as it is for a language without an entry: use
   `languageToCountry(tag)` or test the value.
-  From the package root and `language-map.js`, `localeNativeName` is now `languageNativeName`. `locale-names.js` keeps its
+  From the package root and `components/media/flag/language-map.js`, `localeNativeName` is now `languageNativeName`. `locale-names.js` keeps its
   own `localeNativeName`.
 - **`lr-kanban`** has at most 10,000 cells (columns times lanes). With more, it shows the leading lanes that fit, says so
   in the `limit` part, and moves no card: split such a board, or pass only the lanes that the user looks at.
@@ -823,8 +847,8 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   the `pinned` field, the fields for edge labels and particles are gone (they never drew anything), and only the
   engine functions and `GraphGl2*` types are exported. Remove every entry of `options` except `seed`. `labels` needs
   one string per node (`''` for none) and at most 4,194,304 UTF-16 code units in total; each label shows its first 256.
-  `nodeMeshes` is refused. For force layout or custom meshes use `@aceshooting/lyra-3d/graph`. Curved edges now bend
-  as documented, four times as far as before; divide `edgeCurvatures` by 4 to keep a similar bow. A panorama camera must be a plain object. If your bundler
+  `nodeMeshes` is refused. Curved edges of `graph-gl2` now bend as documented, four times as far as before; divide
+  `edgeCurvatures` by 4 to keep a similar bow. For force layout or custom meshes use `@aceshooting/lyra-3d/graph`. A panorama camera must be a plain object. If your bundler
   stops at the missing `three` although you do not use it, mark it as external.
 
   ```ts
@@ -911,6 +935,14 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   With a password set, `POST /history` needs a signed-in session or `LYRA_LIVE_PUBLIC_HISTORY_APPEND=1`.
   `POST /logout` needs a JSON content type or the header `x-lyra-live: 1`. `LYRA_LIVE_ALLOWED_ORIGINS` also covers
   sign-in and sign-out, so name the origins of those pages there. It wins over `LYRA_LIVE_LOGIN_ORIGIN`.
+  HTTPS requests to providers now trust the certificate authorities of the operating system. A minimal container image
+  needs the package `ca-certificates`: without it the server starts, but every HTTPS provider call fails with the error `network`.
+  To build the server you need Rust 1.89 and a C compiler.
+
+  ```dockerfile
+  RUN apt-get update && apt-get install -y ca-certificates   # Debian; on Alpine: apk add ca-certificates
+  ```
+
   In Rust code, `AnthropicConnector::base_url()` returns a `Result`,
   and your own `TranscriptStore` needs `exists()`, which
   looks at the conversations of all owners. Code that builds a `HistoryRecord` sets the new field `truncated`, normally
@@ -921,11 +953,11 @@ diagnostics = [...diagnostics, next]; editor.diagnostics = diagnostics;        /
   `lang="en"` on `<html>` to keep English texts.
 - **`@aceshooting/lyra-map`** checks TileJSON and styles. A source fails with malformed fields, bounds far outside the world, or tile
   addresses with a script, `file:` or remote `data:` scheme. With `pmtiles`, tile addresses can omit the extension.
-  If present, it must be mvt, pbf, mlt, png, jpg, jpeg, webp or avif. TileJSON has at most 64 levels and 50,000 nodes,
-  64 tile addresses and 2,048 `vector_layers`, with zooms from 0 to 30. Tile addresses cannot use `blob:`, `ftp:`, `ws:` or `wss:`.
+  If present, it must be mvt, pbf, mlt, png, jpg, jpeg, webp or avif, and TileJSON has at most 64 levels and 50,000 nodes.
+  Every TileJSON has at most 64 tile addresses and 2,048 `vector_layers`, with zooms from 0 to 30. Tile addresses cannot use `blob:`, `ftp:`, `ws:` or `wss:`.
   Base64 `data:` images work only for `raster` and `raster-dem` tiles that the style itself lists. For PMTiles, `maxZoom`
   must reach the lowest zoom of the archive.
-  A style has at most 100,000 values, excluding inline GeoJSON `data`, which has at most 5,000,000.
+  A style has at most 100,000 values, excluding inline GeoJSON `data`. The `data` of all its sources together has at most 5,000,000.
 - **`@aceshooting/lyra-ide`**: in `custom-elements.json`, read `rationale` and `graduationCriteria` from
   `element.maturity`, and what is missing there from `maturityProfiles[element.maturity.profile]`.
 - **`@aceshooting/lyra-docs`**: `<lr-docx-editor>` uses `readonly`; `read-only` still works, but a selector must name

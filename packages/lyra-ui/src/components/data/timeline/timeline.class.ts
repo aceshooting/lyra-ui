@@ -71,17 +71,6 @@ export type LyraTimelineMarkerAlignment = 'start' | 'center';
 
 const TIMELINE_MARKER_ALIGNMENT = literalSetConverter<LyraTimelineMarkerAlignment>(['start', 'center'], 'start');
 
-/** Whether focus sits in `container`'s flattened tree, including inside the shadow root of a
- * slotted custom element. A genuine candidate can still become detached between the guard and the
- * walk. */
-function safelyContainsActive(container: Element, candidate: Element): boolean {
-  try {
-    return composedContains(container, candidate);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * The timeline that last wrote each item-level presentation aspect. A timeline only clears an
  * aspect it still owns, so when an item moves between timelines the slot change of the timeline it
@@ -1124,7 +1113,8 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     if (this.managedClusterRepresentatives.size === 0) return TIMELINE_COLLISION_THRESHOLD;
     const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]')!;
     const horizontal = this._effectiveOrientation === 'horizontal';
-    const axisExtent = horizontal ? base.clientWidth : base.clientHeight;
+    // The slot is the axis of a horizontal timeline: the base also has room for the latest item.
+    const axisExtent = horizontal ? base.querySelector('slot')!.clientWidth : base.clientHeight;
     if (!Number.isFinite(axisExtent) || axisExtent <= 0) {
       return TIMELINE_COLLISION_THRESHOLD;
     }
@@ -1189,7 +1179,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
           const geometry = this.timeItemGeometry(item, bottom, scaleY);
           if (geometry.bottom > overhang) overhang = geometry.bottom;
         }
-      } else if (this.collision !== 'cluster') {
+      } else {
         let extent = 0;
         for (const item of this.timeGeometryCandidates()) {
           const value = this.timeItemGeometry(item, 0).extent;
@@ -1341,7 +1331,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     const focusedItem = this.timelineItems().find(
       (item) =>
         item === active ||
-        safelyContainsActive(item, active) ||
+        composedContains(item, active) ||
         safeDeepActiveElement(item.shadowRoot) === active
     );
     if (!focusedItem) return undefined;

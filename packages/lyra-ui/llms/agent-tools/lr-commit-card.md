@@ -44,7 +44,8 @@ resolves successfully). A failed or unavailable write emits
 `deletions`, `files-toggle` (its visible name is the constant `commitCardChangedFiles` count,
 `{count} changed files`, while `aria-expanded` reports the state), `file` (carries `data-status`), `file-path`, `file-status`,
 `file-additions`, `file-deletions`, `copy-button` (not rendered while `without-copy`),
-`limit` (shown when the expanded file list exceeds the render cap), and `actions`.
+`limit` (shown when the expanded file list exceeds the render cap or `files` exceeds the
+collection input limit), and `actions`.
 
 `file-status` is the one-letter git-status badge (`A`/`M`/`D`/`R`/`U`/`C`/`!`) rendered inside
 `[part="file-path"]`, present only for a file that has a `status`. The letter alone is meaningless to

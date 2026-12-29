@@ -129,7 +129,7 @@ download fallback for any `mime-type` this component doesn't natively support. I
 `mime-type` resolves to `text`/`image` dispatch, or while `status` is `"converting"`/`"error"`.
 
 **CSS parts:** `base`, `header` (hidden entirely when `filename` is unset), `filename`, `body`,
-`spinner` (ordinary non-live shadow content while indeterminate, or `role="progressbar"` once
+`limit` (localized notice shown while only the first highlights are drawn), `spinner` (ordinary non-live shadow content while indeterminate, or `role="progressbar"` once
 numeric progress is known — used both for `status="converting"` and this component's own in-flight
 text fetch), `error` (ordinary visible shadow text used both for `status="error"` and a failed text
 fetch, and the notice that the zoom control could not be loaded; error transitions use the shared document-level assertive sink), `download-link` (only

@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Haqiqiy oʻlcham',
   imageViewerAnnotate: 'Izoh qoʻshish',
   imageViewerHighlightsLabel: 'Ajratilgan hududlar',
-  imageViewerHighlightsLimited: '{total} ta ajratilgan joydan {shown} tasi koʻrsatilmoqda.',
   imageViewerUnlabeledHighlight: '{index}-ajratilgan hudud',
   imageViewerAnnotationHint: 'Izoh rejimi yoqildi. Hudud joylashtirish uchun Enter tugmasini, uni koʻchirish uchun strelkalarni, oʻlchamini oʻzgartirish uchun Shift va strelkalarni, saqlash uchun Enter yoki bekor qilish uchun Escape tugmasini bosing.',
   imageViewerAnnotationBoxPosition: 'Hudud: {x} foiz, {y} foiz, {width} × {height} foiz.',

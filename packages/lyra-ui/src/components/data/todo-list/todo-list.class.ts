@@ -6,6 +6,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import { preventHeldPress } from '../../../internal/key-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
@@ -302,10 +303,7 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
 
   override render() {
     const { rows, remaining } = this.resolvedItems();
-    const truncation = publicCollectionTruncation(this, 'items');
-    const limit = truncation ? html`<p part="limit">${this.localize('treeLimit', undefined, {
-      count: this.formatLocaleNumber(truncation.retained),
-    })}</p>` : nothing;
+    const limit = renderItemLimit(this, publicCollectionTruncation(this, 'items')?.retained);
     if (rows.length === 0) {
       return html`<div part="base"><div part="empty"><slot name="empty">${this.localize('todoListEmpty')}</slot></div></div>${limit}`;
     }

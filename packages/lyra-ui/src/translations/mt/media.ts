@@ -177,7 +177,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Daqs attwali',
   imageViewerAnnotate: 'Annota',
   imageViewerHighlightsLabel: 'Reġjuni enfasizzati',
-  imageViewerHighlightsLimited: 'Qed jintwerew {shown} minn {total} enfasi.',
   imageViewerUnlabeledHighlight: 'Enfasi {index}',
   imageViewerAnnotationHint: 'Il-modalità tal-annotazzjoni mixgħula. Agħfas Enter biex tpoġġi reġjun, imbagħad uża t-tasti tal-vleġeġ biex iċċaqilqu, Shift flimkien mat-tasti tal-vleġeġ biex tibdillu d-daqs, Enter biex tissejvja, jew Escape biex tikkanċella.',
   imageViewerAnnotationBoxPosition: 'Reġjun f’{x} fil-mija, {y} fil-mija, {width} b’{height} fil-mija.',

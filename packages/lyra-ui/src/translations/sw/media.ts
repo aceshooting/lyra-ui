@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Ukubwa halisi',
   imageViewerAnnotate: 'Weka maelezo',
   imageViewerHighlightsLabel: 'Maeneo yaliyoangaziwa',
-  imageViewerHighlightsLimited: 'Inaonyesha maeneo yaliyoangaziwa {shown} kati ya {total}.',
   imageViewerUnlabeledHighlight: 'Eneo lililoangaziwa {index}',
   imageViewerAnnotationHint: 'Hali ya kuweka maelezo imewashwa. Bonyeza Enter kuweka eneo, tumia vitufe vya mishale kulisogeza, Shift pamoja na mishale kubadilisha ukubwa, Enter kuhifadhi, au Escape kughairi.',
   imageViewerAnnotationBoxPosition: 'Eneo kwenye asilimia {x}, {y}, upana {width} kwa urefu {height} asilimia.',

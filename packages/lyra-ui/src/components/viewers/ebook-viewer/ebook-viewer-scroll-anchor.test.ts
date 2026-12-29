@@ -772,6 +772,16 @@ describe("scrollToAnchor (ebook)", () => {
       expect(fake.highlightCalls[0]?.className).to.contain(
         "lr-ebook-highlight-active"
       );
+      const notice = () => el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
+      await waitUntil(() => notice() !== undefined, "limit notice");
+      expect(notice()).to.match(/^Showing 100 of 1,00\d highlights\.$/);
+      const many = el.highlights;
+      el.highlights = many.slice(0, 5);
+      await waitUntil(() => notice() === undefined, "no limit notice");
+      el.highlights = many;
+      await waitUntil(() => notice() !== undefined, "limit notice again");
+      el.src = "";
+      await waitUntil(() => notice() === undefined, "no notice without a book");
     } finally {
       restore();
     }

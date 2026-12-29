@@ -16,6 +16,7 @@ import {
   focusRingShorthandInsetOffset,
   focusRingShorthandInward,
   focusRingShorthandInsetPastFrame,
+  focusRingShorthandInsetPastMediumFrame,
   focusRingShorthandOutline,
   focusRingShorthand,
   formControlIconHitTarget,
@@ -86,7 +87,7 @@ describe('focus ring fragments', () => {
 
 describe('focus ring variants', () => {
   it('compose the outline and the offset independently, with documented hooks and colours', async () => {
-    const root = await fixture<HTMLDivElement>(html`<div data-lr-theme-scope style="--lr-focus-ring-width: 3px; --lr-focus-ring-color: rgb(1, 2, 3); --lr-focus-ring-offset: 5px; --lr-border-width-thin: 1px; --lr-focus-ring: 7px dashed rgb(9, 8, 7); --lr-hook: 11px;">
+    const root = await fixture<HTMLDivElement>(html`<div data-lr-theme-scope style="--lr-focus-ring-width: 3px; --lr-focus-ring-color: rgb(1, 2, 3); --lr-focus-ring-offset: 5px; --lr-border-width-thin: 1px; --lr-border-width-medium: 4px; --lr-focus-ring: 7px dashed rgb(9, 8, 7); --lr-hook: 11px;">
       <style>
         #a { ${focusRingInwardMax.cssText} }
         #b { ${focusRingShorthandInward.cssText} }
@@ -100,9 +101,10 @@ describe('focus ring variants', () => {
         #j { ${focusRingOffsetInsetOffset.cssText} }
         #k { ${focusRingOffsetFrom('--lr-hook').cssText} }
         #l { ${focusRingOffsetFrom('--lr-unset-hook', 'inward').cssText} }
+        #m { ${focusRingShorthandInsetPastMediumFrame.cssText} }
       </style>
       <i id="a"></i><i id="b"></i><i id="c"></i><i id="d"></i><i id="e"></i><i id="f"></i>
-      <i id="g"></i><i id="h"></i><i id="i"></i><i id="j"></i><i id="k"></i><i id="l"></i>
+      <i id="g"></i><i id="h"></i><i id="i"></i><i id="j"></i><i id="k"></i><i id="l"></i><i id="m"></i>
     </div>`);
     const read = (id: string) => {
       const style = getComputedStyle(root.querySelector(`#${id}`)!);
@@ -120,5 +122,6 @@ describe('focus ring variants', () => {
     expect(read('j')[3]).to.equal('-8px');
     expect(read('k')[3]).to.equal('11px');
     expect(read('l')[3]).to.equal('-5px');
+    expect(read('m')).to.deep.equal(['dashed', '7px', 'rgb(9, 8, 7)', '-11px']);
   });
 });

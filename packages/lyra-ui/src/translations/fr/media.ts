@@ -171,7 +171,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Taille réelle',
   imageViewerAnnotate: 'Annoter',
   imageViewerHighlightsLabel: 'Zones surlignées',
-  imageViewerHighlightsLimited: 'Affichage de {shown} mise(s) en évidence sur {total}.',
   imageViewerUnlabeledHighlight: 'Surlignage {index}',
   imageViewerAnnotationHint: 'Mode annotation activé. Appuyez sur Entrée pour placer une zone, puis utilisez les touches fléchées pour la déplacer, Maj et les touches fléchées pour la redimensionner, Entrée pour enregistrer ou Échap pour annuler.',
   imageViewerAnnotationBoxPosition: 'Zone à {x} pour cent, {y} pour cent, {width} sur {height} pour cent.',

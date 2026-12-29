@@ -777,7 +777,9 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     if (w > 0) this.viewportWidth = w;
     if (h > 0) this.viewportHeight = h;
     if (notify && changed && this.withMinimap) this.requestUpdate();
-    if (notify) this.placeInitialView();
+    if (!notify) return;
+    this.placeInitialView();
+    this.leaveEmptyView();
   }
 
   /** Watches the cards of a new layout. */
@@ -952,7 +954,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
       : right > 0 && bottom > 0 && left < vw && top < vh;
   }
 
-  /** Follows a `zoom` written by the application, and never leaves an empty view after the chart changed. */
+  /** Follows a `zoom` written by the application and keeps a changed chart in view. */
   private keepView(): void {
     const { zoom, layout, panZoom, panLayout } = this;
     if (this.dragPan) this.checkPointerPan(layout, this.effectiveDirection === 'rtl');
@@ -960,8 +962,14 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.panLayout = layout;
     if (!this.viewPlaced || this.dragPan) return;
     if (panZoom !== undefined && panZoom !== zoom) this.anchorPan(panZoom, zoom);
-    if (layout === panLayout || layout.nodes.some((placed) => this.isInView(placed, false))) return;
-    const target = this.activeKey ?? layout.nodes[0]?.entry.id;
+    if (layout !== panLayout) this.leaveEmptyView();
+  }
+
+  /** Centers the active card when the chart or the viewport changed so that no card is in view. */
+  private leaveEmptyView(): void {
+    const { nodes } = this.layout;
+    if (!this.viewPlaced || this.dragPan || nodes.some((placed) => this.isInView(placed, false))) return;
+    const target = this.activeKey ?? nodes[0]?.entry.id;
     if (target) this.centerOnNode(target);
   }
 

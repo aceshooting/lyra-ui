@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Faktisk størrelse',
   imageViewerAnnotate: 'Legg til merknad',
   imageViewerHighlightsLabel: 'Uthevede områder',
-  imageViewerHighlightsLimited: 'Viser {shown} av {total} uthevinger.',
   imageViewerUnlabeledHighlight: 'Utheving {index}',
   imageViewerAnnotationHint: 'Merknadsmodus er på. Trykk Enter for å plassere et område, og bruk deretter piltastene til å flytte det, Shift pluss piltastene til å endre størrelsen, Enter for å lagre eller Escape for å avbryte.',
   imageViewerAnnotationBoxPosition: 'Område ved {x} prosent, {y} prosent, {width} ganger {height} prosent.',

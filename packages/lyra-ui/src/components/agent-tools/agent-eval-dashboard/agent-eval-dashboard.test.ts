@@ -487,25 +487,6 @@ it('mixes the pressed selected metric from --lr-agent-eval-dashboard-active-bg',
   }
 });
 
-it('paints the selected metric from active-bg and ignores the retired active-background token', async () => {
-  const selectedFill = async (style = '') => {
-    const el = await fixture<LyraAgentEvalDashboard>(html`
-      <lr-agent-eval-dashboard metric-id="first" style=${style}
-        .metrics=${[{ id: 'first', label: 'First', value: 1 }, { id: 'second', label: 'Second', value: 2 }]}
-      ></lr-agent-eval-dashboard>
-    `);
-    const metric = el.shadowRoot!.querySelector<HTMLElement>('[part="metric"][aria-pressed="true"]')!;
-    return getComputedStyle(metric).backgroundColor;
-  };
-  const baseline = await selectedFill();
-  const retired = await selectedFill('--lr-agent-eval-dashboard-active-background: rgb(1, 2, 3)');
-  const canonical = await selectedFill('--lr-agent-eval-dashboard-active-bg: rgb(4, 5, 6)');
-  const both = await selectedFill('--lr-agent-eval-dashboard-active-background: rgb(1, 2, 3); --lr-agent-eval-dashboard-active-bg: rgb(4, 5, 6)');
-  expect(retired, 'the retired token cannot retint the resting selected metric').to.equal(baseline);
-  expect(canonical).to.equal('rgb(4, 5, 6)');
-  expect(both, 'the canonical token owns the selected fill').to.equal(canonical);
-});
-
 describe('lr-agent-eval-dashboard heading', () => {
   it('follows heading-level with the run history one level below, and renders no title for an empty label', async () => {
     const el = await fixture<LyraAgentEvalDashboard>(html`

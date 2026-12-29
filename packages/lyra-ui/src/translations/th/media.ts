@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'ขนาดจริง',
   imageViewerAnnotate: 'ใส่คำอธิบาย',
   imageViewerHighlightsLabel: 'บริเวณที่ไฮไลต์',
-  imageViewerHighlightsLimited: 'กำลังแสดง {shown} จาก {total} ไฮไลต์',
   imageViewerUnlabeledHighlight: 'ไฮไลต์ {index}',
   imageViewerAnnotationHint: 'เปิดโหมดใส่คำอธิบายแล้ว กด Enter เพื่อวางบริเวณ จากนั้นใช้ปุ่มลูกศรเพื่อย้าย ใช้ Shift พร้อมปุ่มลูกศรเพื่อปรับขนาด กด Enter เพื่อบันทึก หรือ Escape เพื่อยกเลิก',
   imageViewerAnnotationBoxPosition: 'บริเวณที่ {x} เปอร์เซ็นต์, {y} เปอร์เซ็นต์ ขนาด {width} คูณ {height} เปอร์เซ็นต์',

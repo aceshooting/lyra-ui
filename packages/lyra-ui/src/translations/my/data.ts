@@ -256,7 +256,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'ကောင်းသည်',
   statTrendBad: 'မကောင်းပါ',
   statTrendAnnouncement: '{trend}၊ {polarity}',
-  fileTreeLabel: 'ဖိုင်များ',
   fileTreeDiffSummary: 'ထည့်သွင်းမှု +{additions}၊ ဖယ်ရှားမှု -{deletions}',
   envListLabel: 'ပတ်ဝန်းကျင် ကိန်းရှင်များ',
   envListReveal: '{name} ကို ဖော်ပြရန်',

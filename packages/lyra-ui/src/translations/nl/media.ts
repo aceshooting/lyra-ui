@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Ware grootte',
   imageViewerAnnotate: 'Annoteren',
   imageViewerHighlightsLabel: 'Gemarkeerde gebieden',
-  imageViewerHighlightsLimited: '{shown} van {total} markeringen worden getoond.',
   imageViewerUnlabeledHighlight: 'Markering {index}',
   imageViewerAnnotationHint: 'Annotatiemodus actief. Druk op Enter om een gebied te plaatsen, gebruik de pijltoetsen om het te verplaatsen, Shift plus een pijltoets om het formaat aan te passen, Enter om op te slaan of Escape om te annuleren.',
   imageViewerAnnotationBoxPosition: 'Gebied op {x} procent, {y} procent, {width} bij {height} procent.',

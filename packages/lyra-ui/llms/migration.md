@@ -2019,9 +2019,11 @@ hydration compares template strings.
 The [upgrade guide](./shared/v38-to-v39-migration.md) covers what the CLI cannot do, such as inner
 elements that you must now import yourself, with code before and after.
 
-The tool also reports old names of `lr-live-chat`, `lr-gen-view`, `lr-docx-editor` and their packages, and
-the removed keypad size token of `lr-recurrence-input`, without rewriting them. For a change that no line of
-code shows, it prints one note when the project uses the component. A note does not fail `--check`.
+The tool also renames the old options of `lr-live-chat` (`hide-history`, `hide-usage`, `show-metrics`) and
+`read-only` of `lr-docx-editor` where the code proves the element, and reports their other uses. It only
+reports removed names of `lr-gen-view` and `@aceshooting/lyra-gen`, removed imports from
+`@aceshooting/lyra-3d/graph-gl2` and the removed keypad size token of `lr-recurrence-input`. For a change
+that no line of code shows, it prints one note when the project uses the component. A note does not fail `--check`.
 
 | Component | Kind | Deprecated name | New name | Handling |
 |---|---|---|---|---|
@@ -2217,7 +2219,9 @@ code shows, it prints one note when the project uses the component. A note does 
 | `<lr-tree-select>` | `lr-input` | With multiple, detail.value is an array of every selected value instead of the first one; detail.values is always an array. |
 | `<lr-unit-picker>` | `lr-load-error` | detail now carries { error } instead of null. |
 
-The following aliases were still published in Lyra 38 and are removed in Lyra 39. They are
+The following events were still published in Lyra 38 and are removed in Lyra 39. Only the name of
+`lr-task-move`, `lr-task-progress`, `lr-task-resize`, `lr-annotation-delete`, `lr-annotation-update`, `lr-event-create`, `lr-event-move`, `lr-event-resize`, `lr-after-maximize-change` changed, so
+their listeners are renamed where the code proves the element. All other uses are
 reported without rewriting: move listeners and matching removals together, preserve unrelated
 events with the same name, and check nested event targets and existing canonical handlers.
 
@@ -2411,7 +2415,8 @@ project when the project uses the component.
 | `<lr-tool-approval-dialog>` | property | `autoCorrect` | `autocorrect` |
 | `<lr-tool-select-dialog>` | property | `autoCorrect` | `autocorrect` |
 
-Module migrations are report-only. Named imports and re-exports establish export ownership;
+A type that only got a new name is renamed in named imports and re-exports, as `New as Old`, so your code
+keeps its local name. Other module migrations are report-only. Named imports and re-exports establish export ownership;
 namespace, dynamic and CommonJS imports require a module-level review. Window event listeners,
 root attribute bindings and selectors are reported without requiring a local module import.
 Computed module paths, computed event/attribute names and application re-export chains still

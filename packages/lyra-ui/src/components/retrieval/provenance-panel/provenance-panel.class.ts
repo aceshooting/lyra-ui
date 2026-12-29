@@ -5,6 +5,7 @@ export type {} from '../chunk-inspector/chunk-inspector.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
@@ -46,7 +47,7 @@ import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_provenanceChunks, LYRA_DEFAULT_provenanceCommunities, LYRA_DEFAULT_provenanceEmpty, LYRA_DEFAULT_provenancePanelLabel, LYRA_DEFAULT_provenancePanelLimit, LYRA_DEFAULT_provenanceRelationships } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_provenanceEntities } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_provenanceEntities } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -150,7 +151,7 @@ export type LyraProvenancePanelDisclosureDetail =
  * @event lr-retrieval-disclosure-change - A section or chunk disclosure changed. Detail includes
  *   `kind`, `section`, `expanded`, and `chunkId` for a chunk.
  * @csspart load-error - Notice that a part of the component could not be loaded; the next update tries again.
- * @csspart limit - Localized notice when a section contains more than 500 rows.
+ * @csspart limit - Localized notice when a section contains more than 500 rows, or when `provenance` exceeds an input limit and is left out.
  * @event lr-entity-select - Surfaced unchanged from an embedded entity chip, community card or
  *   relationship path strip. `detail: { entityId, occurrenceIndex? }`; only the path strip sets
  *   `occurrenceIndex`.
@@ -184,6 +185,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     provenanceChunks: LYRA_DEFAULT_provenanceChunks,
     provenanceCommunities: LYRA_DEFAULT_provenanceCommunities,
     provenanceEmpty: LYRA_DEFAULT_provenanceEmpty,
@@ -350,7 +352,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
           part="empty"
           .strings=${this.strings}
           heading=${this.localize('provenanceEmpty')}
-        ></lr-empty>
+        ></lr-empty>${renderInputLimit(this, 'provenance', () => this.localize('provenancePanelLabel'))}
       </div>`;
     }
 

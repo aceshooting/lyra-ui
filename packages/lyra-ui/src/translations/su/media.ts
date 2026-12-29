@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Ukuran sabenerna',
   imageViewerAnnotate: 'Béré anotasi',
   imageViewerHighlightsLabel: 'Wewengkon nu disorot',
-  imageViewerHighlightsLimited: 'Némbongkeun {shown} tina {total} sorotan.',
   imageViewerUnlabeledHighlight: 'Sorotan {index}',
   imageViewerAnnotationHint: 'Mode anotasi hurung. Pencét Enter pikeun nempatkeun wewengkon, paké tombol panah pikeun mindahkeun, Shift jeung tombol panah pikeun ngarobah ukuran, Enter pikeun nyimpen, atawa Escape pikeun ngabolaykeun.',
   imageViewerAnnotationBoxPosition: 'Wewengkon dina {x} persén, {y} persén, {width} kali {height} persén.',

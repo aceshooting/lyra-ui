@@ -29,7 +29,7 @@ describe('<lr-radial-bar>', () => {
   it('discloses omitted segments even when no retained segment can be drawn', async () => {
     const el = await fixture<LyraRadialBar>(html`<lr-radial-bar></lr-radial-bar>`);
     const late = new Array<LyraRadialBarSegment>(10_001);
-    const notice = () => el.shadowRoot!.querySelector('[role="note"]');
+    const notice = () => part(el, 'limit');
     late[10_000] = { label: 'Omitted', value: 2 };
     await captureDevWarnings(async () => {
       const populated = late.slice();

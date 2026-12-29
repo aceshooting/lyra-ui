@@ -263,7 +263,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'добре',
   statTrendBad: 'зле',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Файлове',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Променливи на средата',
   envListReveal: 'Покажи {name}',

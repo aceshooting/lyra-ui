@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Originalgröße',
   imageViewerAnnotate: 'Annotieren',
   imageViewerHighlightsLabel: 'Hervorgehobene Bereiche',
-  imageViewerHighlightsLimited: '{shown} von {total} Hervorhebungen werden angezeigt.',
   imageViewerUnlabeledHighlight: 'Hervorhebung {index}',
   imageViewerAnnotationHint: 'Annotationsmodus aktiv. Mit der Eingabetaste einen Bereich setzen, dann mit den Pfeiltasten verschieben, mit Umschalt und Pfeiltasten die Größe ändern, mit der Eingabetaste speichern oder mit Escape abbrechen.',
   imageViewerAnnotationBoxPosition: 'Bereich bei {x} Prozent, {y} Prozent, {width} mal {height} Prozent.',

@@ -9,8 +9,8 @@ async function mount(create) {
   container.style.cssText = `position:absolute;left:0;top:0;width:${WIDTH}px;height:${HEIGHT}px`;
   document.body.append(container);
   const engine = await create(), lost = [];
-  const record = { engine, container, lost, revision: 0 };
-  await engine.mount(container, { hover() {}, pick() {}, camera() {}, lost: (reason) => lost.push(reason) });
+  const record = { engine, container, lost, picks: [], revision: 0 };
+  await engine.mount(container, { hover() {}, pick: (item) => record.picks.push(item), camera() {}, lost: (reason) => lost.push(reason) });
   record.gl = container.querySelector('canvas').getContext('webgl2');
   return record;
 }
@@ -162,6 +162,51 @@ export const graphGl2Cases = {
       results[`${state} ${name}`] = { rows, passed: Math.abs(rows.length - width) <= 1 };
     }
     return { passed: Object.values(results).every((result) => result.passed) && record.gl.getError() === 0, results };
+  },
+  async 'graph-gl2-click-before-the-next-frame'() {
+    const record = await mount(createGl2), { engine, picks } = record, left = [-100, 0, 0], right = [100, 0, 0];
+    const nodes = (...places) => ({ nodeCount: places.length, positions: new Float32Array(places.flat()), sizes: new Float32Array(places.length).fill(40),
+      source: new Uint32Array([0]), target: new Uint32Array([1]), nodeLabels: 'none' });
+    await draw(record, nodes(left, right));
+    const { x, y } = engine.project(0), other = engine.project(1), box = record.container.getBoundingClientRect();
+    /** What a click on the left place reports after `next` has replaced the graph. `undefined`: nothing. */
+    const click = async (...next) => {
+      for (const input of next) engine.setData(input, record.revision += 1);
+      picks.length = 0;
+      record.container.querySelector('canvas').dispatchEvent(new MouseEvent('dblclick', { clientX: box.left + x, clientY: box.top + y }));
+      const picked = picks[0];
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return picked;
+    };
+    const results = [
+      await click(nodes(left, right, [0, 90, 0])), // The same node is still there.
+      await click(nodes(right, left)), // Another one has come.
+      await click(), // It is drawn by now.
+      await click(nodes(left, right), nodes(right, left)), // Only the last data counts.
+      await click(nodes(right, right)), // Nothing is there any more.
+    ];
+    await draw(record, nodes(left, right));
+    // A lookup before the click, and a click before the double click, leave the drawn graph in place.
+    const canvas = record.container.querySelector('canvas'), middle = (x + other.x) / 2;
+    const send = (type, clientX) => canvas.dispatchEvent(new (type === 'dblclick' ? MouseEvent : PointerEvent)(type, { clientX: box.left + clientX, clientY: box.top + y, isPrimary: true, pointerId: 1 }));
+    const tap = async (clientX, input, double = false) => {
+      picks.length = 0;
+      send('pointerdown', clientX);
+      engine.setData(input, record.revision += 1);
+      const found = engine.pick(clientX, y);
+      send('pointerup', clientX);
+      if (double) send('dblclick', clientX);
+      const seen = [found, ...picks];
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return seen;
+    };
+    results.push(
+      await tap(x, nodes(right, left)), // The drawn node is found, and the click means nothing.
+      await tap(x, nodes(right, left), true), // The other node is drawn by now, and stays.
+      await tap(middle, nodes(right, left, [0, 300, 0])), // The same edge has another number.
+      await tap(middle, nodes(right, left, [0, 300, 0], [0, 0, 0])), // A node has come over it, and the found edge counts after it.
+    );
+    return { passed: JSON.stringify(results) === JSON.stringify([0, undefined, 1, 1, undefined, [0], [1, 1, 1], [3, 3], [4]]) && record.gl.getError() === 0, results };
   },
   async 'graph-gl2-dash-patterns'() {
     const record = await mount(createGl2), results = [];

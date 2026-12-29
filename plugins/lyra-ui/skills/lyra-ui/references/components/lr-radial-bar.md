@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 9 parts, 2 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 10 parts, 2 custom properties — see `@csspart`/`@cssprop` below
 - [Shared guides](../index.md#library-wide-topics)
 
 ---
@@ -60,7 +60,7 @@ interface LyraRadialBarSegment {
 **Slots:** none.
 
 **CSS parts:** `base`, `chart` (the `<svg>`), `track`, `arc`, `legend` (the `<ul>`), `legend-item`,
-`legend-swatch`, `legend-label`, `empty`
+`legend-swatch`, `legend-label`, `limit` (notice that input beyond the limits was omitted), `empty`
 
 **Themeable custom properties:** `--lr-radial-bar-size` (drawing inline size, default
 `var(--lr-size-12rem)`), `--lr-radial-bar-track-color` (default `var(--lr-color-surface-raised)`).

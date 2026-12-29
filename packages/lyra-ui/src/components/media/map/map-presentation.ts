@@ -3,6 +3,8 @@ import { keyed } from 'lit/directives/keyed.js';
 import { loadMapDrawingRuntime } from './map-feature-loader.js';
 import type { LyraMapInteractionDetail } from './map-types.js';
 import type { MapHost, MapServices } from './map-session-context.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
+import { MAX_MAP_MARKERS } from './map-marker-projection.js';
 
 type ActionBarsStylesModule = typeof import('./map-action-bars.styles.js');
 let actionBarsStylesModule: ActionBarsStylesModule | undefined;
@@ -97,6 +99,9 @@ export class MapPresentation {
     const { host, session } = this;
     const { view, engine, pointer, anchors, legend } = session;
     const drawing = session.drawing.controller;
+    const shown = !view.failure && !view.loading;
+    const markerLimit = shown && host.markersTruncated ? MAX_MAP_MARKERS : undefined;
+    const anchorLimit = shown ? anchors.childAnchors?.limit : undefined;
     const summary = host.drawingMeasurements ? session.drawing.summary(drawing?.snapshot) : undefined;
     const placeholder = !view.failure && !view.loading && !session.map;
     const initializationControls = placeholder
@@ -148,13 +153,14 @@ export class MapPresentation {
             : html`<span class="sr-only">${view.localize('loading')}</span>`}<lr-skeleton class="initialization-skeleton" part="initialization-skeleton" shape="rect" .announce=${false} .strings=${host.strings}></lr-skeleton>${
           outlines}</div>` : initializationControls.length ? outlines : nothing}${
         session.scene.render()}${
-        view.hashIssue || view.controlIssue || view.sceneControlIssue || view.imageBudgetIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue || view.lazyParts.any ? html`<div class="configuration-errors">${
+        view.hashIssue || view.controlIssue || view.sceneControlIssue || view.imageBudgetIssue || view.exportIssue || view.dataLayerIssue || view.styleIssue || view.featureStateIssue || view.drawingIssue || view.lazyParts.any || markerLimit || anchorLimit ? html`<div class="configuration-errors">${
           view.hashIssue || view.controlIssue || view.sceneControlIssue ? html`<div part="configuration-error">${session.controls.configurationMessage(view.hashIssue ?? view.controlIssue ?? 'mapControlUnavailable')}</div>` : nothing}${
           view.imageBudgetIssue ? html`<div part="configuration-error">${view.localize('imageViewerFailedToLoad')}</div>` : nothing}${
           view.exportIssue ? html`<div part="configuration-error">${view.localize('mapExportUnavailable')}</div>` : nothing}${
           view.dataLayerIssue || view.styleIssue ? html`<div part="configuration-error">${view.localize('mapInitializationFailed')}</div>` : nothing}${
           view.featureStateIssue ? html`<div part="configuration-error">${view.localize('mapFeatureStateUnavailable')}</div>` : nothing}${
-          view.drawingIssue ? html`<div part="configuration-error">${session.drawing.errorMessage()}</div>` : nothing}${view.lazyParts.render('configuration-error')}</div>` : nothing}${
+          view.drawingIssue ? html`<div part="configuration-error">${session.drawing.errorMessage()}</div>` : nothing}${view.lazyParts.render('configuration-error')}${
+          renderItemLimit(view, markerLimit)}${renderItemLimit(view, anchorLimit)}</div>` : nothing}${
         showPickBar ? html`<div part="pick-controls"><button type="button" part="pick-center" ?disabled=${view.interactionBlocked} @click=${pointer.pickMapCenter}>${view.localize('mapPickAtCenter')}</button><button
           type="button" part="pick-cancel" ?disabled=${view.interactionBlocked} @click=${pointer.cancelMapPick}>${view.localize('mapCancelPick')}</button></div>` : nothing}${
         showDrawingBar ? html`<div part="drawing-controls" role="group" aria-label=${view.localize('mapDrawingControls')}><button

@@ -137,7 +137,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'שיחה',
   agentWorkspaceDetails: 'פרטי הריצה',
   agentWorkspaceRun: 'ריצת סוכן',
-  agentWorkspaceTools: 'כלים',
   agentWorkspaceRetrieval: 'הקשר שאוחזר',
   agentWorkspaceGrounding: 'ביסוס',
   agentWorkspaceContext: 'הקשר',

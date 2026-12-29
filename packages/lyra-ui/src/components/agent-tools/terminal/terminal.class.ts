@@ -16,6 +16,7 @@ import {
 } from '../../../internal/announcer.js';
 import { ansiSegmentStyle, createAnsiParser, type AnsiStyles } from '../../../internal/ansi.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
+import { caseFold } from '../../../internal/search-haystack.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import {
   getOwnDataDescriptor,
@@ -779,10 +780,10 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   private scanSearchMatches(fromIndex: number): void {
     this.searchMatchLocale = this.effectiveLocale;
-    const needle = this.searchQuery.toLocaleLowerCase(this.effectiveLocale);
+    const needle = caseFold(this.searchQuery, this.effectiveLocale);
     for (let index = fromIndex; index < this.buffer.length; index += 1) {
       const line = this.buffer[index]!; // safe: index < buffer.length
-      const haystack = plainTextOfLine(line).toLocaleLowerCase(this.effectiveLocale);
+      const haystack = caseFold(plainTextOfLine(line), this.effectiveLocale);
       let from = 0;
       for (;;) {
         const idx = haystack.indexOf(needle, from);

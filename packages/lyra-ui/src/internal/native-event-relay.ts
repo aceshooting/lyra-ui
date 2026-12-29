@@ -150,13 +150,8 @@ export function relayNativeEvent<T extends Event>(
 export function dispatchNativeEvent(
   target: EventTarget,
   type: string,
-  options: EventInit = {},
 ): Event {
-  const event = new (ownerEventRealm(target).Event)(type, {
-    bubbles: options.bubbles ?? true,
-    composed: options.composed ?? true,
-    cancelable: options.cancelable ?? false,
-  });
+  const event = new (ownerEventRealm(target).Event)(type, { bubbles: true, composed: true });
   target.dispatchEvent(event);
   return event;
 }

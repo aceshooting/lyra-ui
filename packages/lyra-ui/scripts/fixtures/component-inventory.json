@@ -36682,6 +36682,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "load-error",
             "deprecated": null
           },
@@ -46422,6 +46426,10 @@
           },
           {
             "name": "header",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -64859,7 +64867,7 @@
             "name": "--lr-dialog-close-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-icon-button-color, var(--lr-color-brand))"
           },
           {
             "name": "--lr-dialog-close-radius",
@@ -65053,7 +65061,7 @@
             "name": "--lr-icon-button-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-dialog-close-hover-color, var(--lr-color-brand))"
+            "default": "var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))"
           },
           {
             "name": "--lr-icon-button-radius",
@@ -67869,6 +67877,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "region-highlight",
             "deprecated": null
           },
@@ -68941,6 +68953,10 @@
           },
           {
             "name": "highlight-actions",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -71064,7 +71080,7 @@
             "name": "--lr-dialog-close-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-icon-button-color, var(--lr-color-brand))"
           },
           {
             "name": "--lr-dialog-close-radius",
@@ -71226,7 +71242,7 @@
             "name": "--lr-drawer-close-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-dialog-close-hover-color, var(--lr-color-brand))"
+            "default": "var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))"
           },
           {
             "name": "--lr-drawer-enter-x",
@@ -71316,7 +71332,7 @@
             "name": "--lr-icon-button-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-dialog-close-hover-color, var(--lr-color-brand))"
+            "default": "var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))"
           },
           {
             "name": "--lr-icon-button-radius",
@@ -75428,6 +75444,10 @@
           },
           {
             "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -80450,6 +80470,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "load-error",
             "deprecated": null
           },
@@ -81624,6 +81648,10 @@
           },
           {
             "name": "grid",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -93566,6 +93594,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "max-hops",
             "deprecated": null
           },
@@ -102026,6 +102058,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "next-page",
             "deprecated": null
           },
@@ -108416,6 +108452,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "load-error",
             "deprecated": null
           },
@@ -109465,8 +109505,7 @@
             "name": "lr-hidden-types-change",
             "type": "CustomEvent<LyraEventDetailSnapshot<{ hiddenTypes: string[] }>>",
             "cancelable": "never",
-            "constructor": "CustomEvent",
-            "composed": true
+            "constructor": "CustomEvent"
           },
           {
             "name": "lr-hidden-types-change-request",
@@ -119766,6 +119805,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "marker",
             "deprecated": null
           },
@@ -122896,7 +122939,7 @@
             "name": "--lr-markdown-code-copy-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-icon-button-color, var(--lr-color-brand))"
           },
           {
             "name": "--lr-markdown-code-copy-success-color",
@@ -124016,7 +124059,7 @@
             "name": "--lr-markdown-code-copy-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-icon-button-color, var(--lr-color-brand))"
           },
           {
             "name": "--lr-markdown-code-copy-success-color",
@@ -131195,6 +131238,10 @@
           },
           {
             "name": "interruption",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -138598,6 +138645,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "output",
             "deprecated": null
           },
@@ -138957,6 +139008,10 @@
           },
           {
             "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -147924,6 +147979,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "link-layer",
             "deprecated": null
           },
@@ -154622,7 +154681,7 @@
             "name": "--lr-poll-status-pause-active-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-poll-status-pause-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))"
           },
           {
             "name": "--lr-poll-status-pause-hover-bg",
@@ -154634,7 +154693,7 @@
             "name": "--lr-poll-status-pause-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-icon-button-color, var(--lr-color-brand))"
           },
           {
             "name": "--lr-poll-status-refresh-active-bg",
@@ -154645,7 +154704,7 @@
             "name": "--lr-poll-status-refresh-active-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-poll-status-refresh-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))"
           },
           {
             "name": "--lr-poll-status-refresh-hover-bg",
@@ -154657,7 +154716,7 @@
             "name": "--lr-poll-status-refresh-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-icon-button-color, var(--lr-color-brand))"
           }
         ],
         "cssStates": [],
@@ -159628,6 +159687,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "message",
             "deprecated": null
           },
@@ -162297,6 +162360,10 @@
           },
           {
             "name": "legend-swatch",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -169661,7 +169728,7 @@
             "name": "--lr-reorder-item-move-button-active-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-reorder-item-move-button-hover-color)"
           },
           {
             "name": "--lr-reorder-item-move-button-hover-bg",
@@ -169673,7 +169740,7 @@
             "name": "--lr-reorder-item-move-button-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-brand)"
+            "default": "var(--lr-icon-button-color, var(--lr-color-brand))"
           },
           {
             "name": "--lr-reorder-item-move-button-margin-block-start",
@@ -183952,6 +184019,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "marker",
             "deprecated": null
           },
@@ -196064,6 +196135,10 @@
           },
           {
             "name": "highlight-layer",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -212410,7 +212485,7 @@
             "name": "--lr-toast-close-button-active-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-text)"
+            "default": "var(--lr-toast-close-button-hover-color)"
           },
           {
             "name": "--lr-toast-close-button-hover-bg",
@@ -212422,7 +212497,7 @@
             "name": "--lr-toast-close-button-hover-color",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-color-text)"
+            "default": "var(--lr-icon-button-color, var(--lr-color-text))"
           },
           {
             "name": "--lr-toast-font-size",
@@ -222351,6 +222426,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "list",
             "deprecated": null
           },
@@ -225346,6 +225425,10 @@
           },
           {
             "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {

@@ -143,6 +143,13 @@ export const styles = css`
     block-size: var(--_lr-timeline-content-height, auto);
     inline-size: var(--lr-timeline-time-extent, var(--lr-size-20rem));
   }
+  /* The horizontal axis: it ends before the scrollport does, so the latest item, which starts at
+     100%, is in view. */
+  :host([scale='time']:is([orientation='horizontal'], [data-effective-orientation='horizontal'])) slot {
+    display: block;
+    position: relative;
+    margin-inline-end: min(var(--lr-size-8rem), 50%);
+  }
   /* box-sizing does not cross the slot boundary -- a slotted node keeps the outer tree's value,
      which is the UA's content-box unless the author set otherwise. Every definite size below
      ('inline-size: 100%', and the stack rule's 'calc(100% - indent)') would therefore allocate
@@ -183,6 +190,8 @@ export const styles = css`
     inset-block-start: 0;
     inset-inline-start: var(--_lr-timeline-item-offset, 0%);
     inline-size: auto;
+    /* An item can be as wide as the room up to the end of the scrollport. */
+    margin-inline-end: calc(-1 * min(var(--lr-size-8rem), 100%));
   }
 
   :host([scale='time'][collision='cluster'])

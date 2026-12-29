@@ -61,6 +61,9 @@ export interface IconActionFallbacks {
   readonly color?: string;
   readonly hoverBackground?: string;
   readonly hoverColor?: string;
+  /** The hover and press colour of a control without colour tokens of its own; instead of `hoverColor`
+   *  and `activeColor`. It yields to the resting `--lr-icon-button-color` as well. */
+  readonly hoverColorBase?: string;
   readonly activeBackground?: string;
   readonly activeColor?: string;
 }
@@ -70,6 +73,7 @@ const ICON_ACTION_DEFAULTS: ReadonlyArray<readonly [keyof IconActionFallbacks, s
   ['color', '--_lr-icon-button-color-default'],
   ['hoverBackground', '--_lr-icon-button-background-hover-default'],
   ['hoverColor', '--_lr-icon-button-color-hover-default'],
+  ['hoverColorBase', '--_lr-icon-button-color-hover-default: initial; --_lr-icon-button-color-active-default: initial; --_lr-icon-button-color-hover-base'],
   ['activeBackground', '--_lr-icon-button-background-active-default'],
   ['activeColor', '--_lr-icon-button-color-active-default'],
 ];

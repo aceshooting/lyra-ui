@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: '실제 크기',
   imageViewerAnnotate: '주석 달기',
   imageViewerHighlightsLabel: '강조 표시된 영역',
-  imageViewerHighlightsLimited: '강조 표시 {total}개 중 {shown}개를 표시하고 있습니다.',
   imageViewerUnlabeledHighlight: '강조 표시 {index}',
   imageViewerAnnotationHint: '주석 모드 켜짐. 영역을 배치하려면 Enter 키를 누르고 이동하려면 방향키를, 크기를 조정하려면 Shift + 방향키를, 저장하려면 Enter 키를, 취소하려면 Esc 키를 누르세요.',
   imageViewerAnnotationBoxPosition: '영역 위치 {x}%, {y}%, 크기 {width} × {height}%.',

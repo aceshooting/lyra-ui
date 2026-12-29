@@ -1,5 +1,6 @@
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { BUILDER_CHILD_EVENTS, BUILDER_CHILD_FOCUS_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -61,7 +62,7 @@ import {
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_contextMeterUsedOfTotal, LYRA_DEFAULT_queryBuilderAddCondition, LYRA_DEFAULT_queryBuilderAddGroup, LYRA_DEFAULT_queryBuilderBooleanFalse, LYRA_DEFAULT_queryBuilderBooleanTrue, LYRA_DEFAULT_queryBuilderCombinatorAnd, LYRA_DEFAULT_queryBuilderCombinatorLabel, LYRA_DEFAULT_queryBuilderCombinatorOr, LYRA_DEFAULT_queryBuilderConditionAdded, LYRA_DEFAULT_queryBuilderConditionInvalid, LYRA_DEFAULT_queryBuilderConditionRemoved, LYRA_DEFAULT_queryBuilderEmpty, LYRA_DEFAULT_queryBuilderFieldLabel, LYRA_DEFAULT_queryBuilderFieldPlaceholder, LYRA_DEFAULT_queryBuilderGroupAdded, LYRA_DEFAULT_queryBuilderGroupLabel, LYRA_DEFAULT_queryBuilderGroupRemoved, LYRA_DEFAULT_queryBuilderLabel, LYRA_DEFAULT_queryBuilderNoFields, LYRA_DEFAULT_queryBuilderOperatorAfter, LYRA_DEFAULT_queryBuilderOperatorBefore, LYRA_DEFAULT_queryBuilderOperatorContains, LYRA_DEFAULT_queryBuilderOperatorEndsWith, LYRA_DEFAULT_queryBuilderOperatorEquals, LYRA_DEFAULT_queryBuilderOperatorGreaterThan, LYRA_DEFAULT_queryBuilderOperatorGreaterThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorIn, LYRA_DEFAULT_queryBuilderOperatorIsEmpty, LYRA_DEFAULT_queryBuilderOperatorIsNotEmpty, LYRA_DEFAULT_queryBuilderOperatorLabel, LYRA_DEFAULT_queryBuilderOperatorLessThan, LYRA_DEFAULT_queryBuilderOperatorLessThanOrEqual, LYRA_DEFAULT_queryBuilderOperatorNotEquals, LYRA_DEFAULT_queryBuilderOperatorNotIn, LYRA_DEFAULT_queryBuilderOperatorOnOrAfter, LYRA_DEFAULT_queryBuilderOperatorOnOrBefore, LYRA_DEFAULT_queryBuilderOperatorPlaceholder, LYRA_DEFAULT_queryBuilderOperatorStartsWith, LYRA_DEFAULT_queryBuilderRemoveCondition, LYRA_DEFAULT_queryBuilderRemoveGroup, LYRA_DEFAULT_queryBuilderRowControlName, LYRA_DEFAULT_queryBuilderValueLabel, LYRA_DEFAULT_queryBuilderValuePlaceholder } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -170,7 +171,7 @@ export interface LyraConditionBuilderEventMap {
  * @csspart group-header - Header row of a nested group containing its combinator and remove control.
  * @csspart add-group-button - The "Add group" `lr-button`, rendered while below `maxDepth`.
  * @csspart remove-group-button - A nested group's remove `lr-icon-button`.
- * @csspart limit - The localized row-count note shown while `maxConditions` (200 when unset) or the limit of 50 groups is reached.
+ * @csspart limit - The localized row-count note shown while `maxConditions` (200 when unset) or the limit of 50 groups is reached, or the notice that `fields` or the options of a field were cut at their limit.
  * @csspart empty - The message shown when there are no fields, or no conditions yet.
  * @status stable
  * @since 9.0.0
@@ -224,6 +225,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     queryBuilderRowControlName: LYRA_DEFAULT_queryBuilderRowControlName,
     queryBuilderValueLabel: LYRA_DEFAULT_queryBuilderValueLabel,
     queryBuilderValuePlaceholder: LYRA_DEFAULT_queryBuilderValuePlaceholder,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -1143,6 +1145,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
                   : nothing}
               </div>
               ${limit ? html`<p part="limit" role="note">${limit}</p>` : nothing}
+              ${renderItemLimit(this, this.fieldsSnapshot.cutAt)}
             `}
       </div>
     `;

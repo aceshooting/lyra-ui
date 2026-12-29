@@ -35,9 +35,10 @@ import {
 import { hasFormatHint, hasZipMagic, metafileKind } from '../../../internal/file-signatures.js';
 import { sanitizePassiveMarkupFragment } from '../../../internal/passive-markup.js';
 import { VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
+import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_documentViewerMissingSanitizer, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_svgViewerLabel } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -130,6 +131,7 @@ class LyraSvgViewerBase extends LyraElement<LyraSvgViewerEventMap> {}
  * @csspart highlight-actions - Non-overlapping actions used instead of on-image targets when the
  *   minimum hit areas of two or more region highlights would overlap.
  * @csspart region-highlight-action - One non-overlapping highlight action.
+ * @csspart limit - Localized notice shown while only the first highlights are drawn.
  * @cssprop --lr-svg-viewer-action-bg - Resting background of viewer actions.
  * @cssprop --lr-svg-viewer-action-hover-bg - Hover background of viewer actions.
  * @cssprop --lr-svg-viewer-action-active-bg - Pressed background of viewer actions.
@@ -161,10 +163,12 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     documentViewerMissingSanitizer: LYRA_DEFAULT_documentViewerMissingSanitizer,
     highlightOfTotal: LYRA_DEFAULT_highlightOfTotal,
     highlightWithLabel: LYRA_DEFAULT_highlightWithLabel,
+    imageViewerHighlightsLimited: LYRA_DEFAULT_imageViewerHighlightsLimited,
     loading: LYRA_DEFAULT_loading,
     loadingDocument: LYRA_DEFAULT_loadingDocument,
     scrollerLabel: LYRA_DEFAULT_scrollerLabel,
     svgViewerLabel: LYRA_DEFAULT_svgViewerLabel,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -437,7 +441,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
       : 'region';
     return html`<div part="base" role=${viewerSemanticRole(this, surfaceRole) ?? nothing} aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('svgViewerLabel')) ?? nothing} aria-busy=${this.fetchState.kind === 'loading' ? 'true' : 'false'} style=${styleMap(maxHeight ? { '--lr-svg-viewer-max-height': maxHeight } : {})}>
       <div part="body">${this.renderBody(regionHighlights)}</div>
-      ${this.renderAnchorLiveRegion()}
+      ${this.fetchState.kind === 'loaded' ? renderPaintedHighlightLimit(this, regionHighlights.length, 'region') : nothing}${this.renderAnchorLiveRegion()}
     </div>`;
   }
 }

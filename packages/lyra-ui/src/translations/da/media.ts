@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Faktisk størrelse',
   imageViewerAnnotate: 'Annotér',
   imageViewerHighlightsLabel: 'Fremhævede områder',
-  imageViewerHighlightsLimited: 'Viser {shown} af {total} fremhævninger.',
   imageViewerUnlabeledHighlight: 'Fremhævning {index}',
   imageViewerAnnotationHint: 'Annoteringstilstand er slået til. Tryk på Enter for at placere et område, og brug derefter piletasterne til at flytte det, Skift plus piletasterne til at ændre størrelsen, Enter for at gemme eller Escape for at annullere.',
   imageViewerAnnotationBoxPosition: 'Område ved {x} procent, {y} procent, {width} gange {height} procent.',

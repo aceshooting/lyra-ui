@@ -85,7 +85,12 @@ export interface KnowledgeGraphSourceHooks {
   readonly activationGeneration: () => number;
   readonly invalidateActivation: () => number;
   readonly clearInternalSelectionAssignment: () => void;
-  readonly setInternalSelectedNodeId: (value: string | null, request?: boolean) => boolean;
+  readonly setInternalSelectedNodeId: (value: string | null) => void;
+  readonly requestSelectedNodeId: (value: string | null) => boolean;
+  readonly watchSelection: () => () => boolean;
+  readonly watchTypeFilter: () => () => boolean;
+  readonly requestHiddenTypes: (hiddenTypes: string[]) => boolean;
+  readonly emitHiddenTypes: () => void;
   readonly openDetailAt: (
     id: string,
     rect: { x: number; y: number; width?: number; height?: number },
@@ -366,30 +371,49 @@ export class KnowledgeGraphSourceController implements ReactiveController {
     const graph = this.sourceChild;
     if (!graph) return;
     const key = `node:${id}`;
-    if (graph.view === 'list' && !findSourceRow(graph.renderRoot, key)) {
-      this.host.query = '';
-      this.host.hiddenTypes = [];
-    }
     this.hooks.invalidateActivation();
-    const current = this.sourceCurrent();
+    const resolving = this.sourceCurrent();
     await this.host.updateComplete;
-    if (!current() || this.sourceChild !== graph) return;
+    if (!resolving() || this.sourceChild !== graph) return;
     const result = await this.hooks.composition.resolve(graph, [key]);
-    if (!current() || !result?.current()) return;
+    if (!resolving() || !result?.current()) return;
     const record = result.records.find((row) => row.key === key);
     if (!record || record.value.kind !== 'node') return;
-    const previousEntity = this.#sourceEntity;
-    const previousInspect = this.#sourceInspect;
-    this.sourceEntity = record.value.value;
-    this.#sourceInspect = [graph, this.host.graphSource, this.sourceEpoch, id];
-    if (!this.hooks.setInternalSelectedNodeId(id, true)) {
-      if (current() && this.#sourceInspect?.[3] === id) {
-        this.sourceEntity = previousEntity;
-        this.#sourceInspect = previousInspect;
+
+    // A listener can change anything while it is asked, so nothing is written before both answers. What
+    // was there before the first question tells what is newer: a source or selection ends this
+    // activation, a search or type filter stays.
+    const { graphSource } = this.host;
+    const epoch = this.sourceEpoch;
+    const search = this.hooks.queryText();
+    const sameTypeFilter = this.hooks.watchTypeFilter();
+    const sameSelection = this.hooks.watchSelection();
+    const unchanged = (): boolean => this.sourceEpoch === epoch && this.sourceChild === graph && sameSelection();
+    // The filters may be what leaves the entity out of the list.
+    const outside = graph.view === 'list' && !findSourceRow(graph.renderRoot, key);
+    if (!this.hooks.requestSelectedNodeId(id) || !unchanged()) return;
+    const showTypes = outside && this.sourceFilter !== UNFILTERED_SOURCE && sameTypeFilter() && this.hooks.requestHiddenTypes([]);
+    if (!unchanged()) return;
+
+    if (outside && search && this.hooks.queryText() === search) {
+      this.pendingSourceSearchInput = true;
+      try {
+        this.host.query = '';
+      } finally {
+        this.pendingSourceSearchInput = false;
       }
-      return;
     }
-    if (!current() || this.host.selectedNodeId !== id) return;
+    if (showTypes) this.host.hiddenTypes = [];
+    const { hiddenTypes } = this.host;
+    this.sourceEntity = record.value.value;
+    this.#sourceInspect = [graph, graphSource, epoch, id];
+    this.hooks.setInternalSelectedNodeId(id);
+    if (showTypes && this.host.graphSource === graphSource && this.host.hiddenTypes === hiddenTypes) this.hooks.emitHiddenTypes();
+    if (this.sourceEpoch !== epoch || this.host.selectedNodeId !== id) return;
+
+    const current = this.sourceCurrent();
+    await this.host.updateComplete;
+    if (!current()) return;
     const focused = await this.hooks.composition.focus(graph, key);
     await graph.updateComplete;
     if (!current() || !focused?.() || this.host.selectedNodeId !== id) return;

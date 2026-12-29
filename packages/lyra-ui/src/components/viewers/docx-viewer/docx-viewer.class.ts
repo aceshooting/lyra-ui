@@ -48,9 +48,10 @@ import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owne
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { DocxTextBridge } from './docx-lazy-bridge.js';
+import { renderPaintedHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_documentViewerMissingSanitizer, LYRA_DEFAULT_docxViewerLabel, LYRA_DEFAULT_docxViewerMissingConverter, LYRA_DEFAULT_loadingDocument } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -188,6 +189,7 @@ class LyraDocxViewerBase extends LyraElement<LyraDocxViewerEventMap> {}
  * @csspart highlight-action - One native highlight activation button.
  * @csspart search-match - A painted in-document search match.
  * @csspart search-match-active - The currently active search match (also carries `search-match`).
+ * @csspart limit - Localized notice shown while only the first highlights are drawn.
  * @cssprop [--lr-docx-viewer-max-height=none] - Maximum block size of the scrollable document body before it scrolls internally. Also settable via the `max-height` property.
  * @cssprop [--lr-docx-viewer-table-header-bg=var(--lr-color-brand-quiet)] - Background of a
  *   rendered document table's header row (`th`), independent of the highlight backgrounds below.
@@ -229,9 +231,11 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     docxViewerMissingConverter: LYRA_DEFAULT_docxViewerMissingConverter,
     highlightOfTotal: LYRA_DEFAULT_highlightOfTotal,
     highlightWithLabel: LYRA_DEFAULT_highlightWithLabel,
+    imageViewerHighlightsLimited: LYRA_DEFAULT_imageViewerHighlightsLimited,
     loading: LYRA_DEFAULT_loading,
     loadingDocument: LYRA_DEFAULT_loadingDocument,
     scrollerLabel: LYRA_DEFAULT_scrollerLabel,
+    treeLimit: LYRA_DEFAULT_treeLimit,
     viewerSearchActiveMatch: LYRA_DEFAULT_viewerSearchActiveMatch,
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
     viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
@@ -739,7 +743,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
         style=${styleMap(maxHeight ? { '--lr-docx-viewer-max-height': maxHeight } : {})}
       >
         ${this.lazyParts.render()}<div part="body">${this.renderBody()}${this.textRuntime.renderHighlightActions()}</div>
-        ${this.renderAnchorLiveRegion()}
+        ${this.fetchState.kind === 'loaded' ? renderPaintedHighlightLimit(this, this.resolvedHighlightActions.length, 'text-quote') : nothing}${this.renderAnchorLiveRegion()}
       </div>
     `;
   }

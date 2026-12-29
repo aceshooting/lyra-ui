@@ -3,6 +3,7 @@ export type {} from '../../layout/details/details.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -16,7 +17,7 @@ import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_policySummaryAllowCount, LYRA_DEFAULT_policySummaryCategoryGuardrail, LYRA_DEFAULT_policySummaryCategoryPermission, LYRA_DEFAULT_policySummaryCategoryPrivacy, LYRA_DEFAULT_policySummaryCategoryTool, LYRA_DEFAULT_policySummaryDenyCount, LYRA_DEFAULT_policySummaryDetailLabel, LYRA_DEFAULT_policySummaryLabel, LYRA_DEFAULT_policySummaryLimit, LYRA_DEFAULT_policySummaryNeedsReviewCount, LYRA_DEFAULT_policySummaryStateAllow, LYRA_DEFAULT_policySummaryStateDeny, LYRA_DEFAULT_policySummaryStateNeedsReview } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -125,7 +126,7 @@ const CATEGORY_SET = new Set<PolicyDecisionCategory>([
  * @csspart detail - The `<lr-details>` progressive-disclosure panel for `detail`, only rendered
  *   when a decision defines one.
  * @csspart empty - The `<lr-empty>` shown when `decisions` is empty.
- * @csspart limit - Localized notice shown when `decisions` exceeds the 500-row render ceiling.
+ * @csspart limit - Localized notice shown when `decisions` exceeds the 500-row render ceiling, or when an input limit cut `decisions`.
  * @cssprop [--lr-policy-summary-count-allow-color=var(--lr-color-success)] - Text color of the
  *   `allow` count.
  * @cssprop [--lr-policy-summary-count-deny-color=var(--lr-color-danger)] - Text color of the `deny`
@@ -142,6 +143,7 @@ export class LyraPolicySummary extends LyraElement {
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     noData: LYRA_DEFAULT_noData,
     policySummaryAllowCount: LYRA_DEFAULT_policySummaryAllowCount,
     policySummaryCategoryGuardrail: LYRA_DEFAULT_policySummaryCategoryGuardrail,
@@ -217,8 +219,9 @@ export class LyraPolicySummary extends LyraElement {
 
   override render(): TemplateResult {
     const decisions = this.normalizedDecisions;
+    const limit = renderInputLimit(this, 'decisions', () => this.localize('policySummaryLabel'));
     if (decisions.length === 0) {
-      return html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`;
+      return html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>${limit}`;
     }
     const truncated = decisions.length > MAX_RENDERED_DECISIONS;
     const visibleDecisions = truncated ? decisions.slice(0, MAX_RENDERED_DECISIONS) : decisions;
@@ -248,6 +251,7 @@ export class LyraPolicySummary extends LyraElement {
                 count: numberFormat.format(MAX_RENDERED_DECISIONS),
               })}</p>`
           : nothing}
+        ${limit}
       </div>
     `;
   }

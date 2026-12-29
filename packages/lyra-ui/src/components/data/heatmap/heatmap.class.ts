@@ -672,6 +672,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.layout = new HeatmapLayout(this, this.cells, {
       fit: size => this.clampFitCellSize(size),
       spacing: name => this[name] ?? undefined,
+      outdated: () => this.drawDirty && !this.matrixSource && this.drawnRevision !== this.cellRevision,
       customShape: () => finiteNumber(this.cellGapX ?? 1, 1) !== 1 || finiteNumber(this.cellGapY ?? 1, 1) !== 1 ||
         finiteRange(this.cellRadius ?? 0, 0, 0) > 0,
     });
@@ -737,6 +738,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private canvasHasContent = false;
   private canvasVisible = true;
   private drawDirty = false;
+  /** Bumped when other cells come into place; the canvas shows those of `drawnRevision`. */
+  private cellRevision = 0;
+  private drawnRevision = 0;
 
   /** Bumped on every update except a hover-only one; keys the accessible-cell overlay. */
   private overlayRevision = 0;
@@ -910,6 +914,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.renderedSignedDomain = signed;
     const collectionChanged =
       changed.has('data') || changed.has('maxCells') || changed.has('cellInteractive') || signedChanged || this.windowChanged;
+    if (collectionChanged || calendarDataChanged) this.cellRevision++;
     const activeRenderedControl =
       collectionChanged || accessibleModeChanged
         ? (shadowFocusTarget(this) as HTMLElement | null)
@@ -1122,6 +1127,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     }
     this.syncDeferredFitFrame(false);
     this.drawDirty = false;
+    this.drawnRevision = this.cellRevision;
     this.canvasHasContent = false;
     this.painter.paintedTheme ??= this.painter.themeSignature();
     if (this.cells.mode === 'calendar') this.drawCalendar();
@@ -1376,8 +1382,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       freezesRowLabels: this.layout.freezesRowLabels,
       freezesColLabels: this.layout.freezesColLabels,
       hasScrollport: this.layout.hasScrollport,
-      legendPlacement: this.legendPlacement,
-      withoutLegend: this.withoutLegend,
       axisTargets: this.memoizedAxisTargets(),
       renderAccessibleCells: () => this.renderAccessibleCells(accessibleStart),
       renderTooltip: () => this.renderTooltip(),
@@ -1540,7 +1544,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
               >${projectionDescription}</span
             >`
           : nothing}
-        ${this.layout.hasScrollport || (legendFirst && !this.withoutLegend) ? nothing : this.renderTooltip()}
         <div
           id="live-region"
           part="live-region"

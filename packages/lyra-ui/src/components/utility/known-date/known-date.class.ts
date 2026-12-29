@@ -1115,7 +1115,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
 
   override render(): TemplateResult {
     const hasLabel =
-      this.withLabel || this.hasLabelSlot || (this.label ?? '').length > 0;
+      this.withLabel || this.hasLabelSlot || normalizeLabel(this.label) !== undefined;
     const start = this.labelPlacement === 'start';
     const explicitLabel = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? null;
     const barred = isBarredFromValidation(this, this.internals);

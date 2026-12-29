@@ -1,7 +1,7 @@
 export type {} from '../../charts/chart/lite-chart.class.js';
 export type {} from '../../data/stat/stat.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -324,11 +324,8 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     this.inputNoticeMounted = true;
   }
   private inputLimitMessage(): string {
-    const loss = publicCollectionTruncation(this, 'runs');
-    if (!loss) return '';
-    return this.localize('ragEvalDashboardInputLimit', undefined, {
-      count: this.formatLocaleNumber(loss.retained), total: this.formatLocaleNumber(loss.source),
-    });
+    const counts = inputLimitCounts(this, 'runs');
+    return counts ? this.localize('ragEvalDashboardInputLimit', undefined, counts) : '';
   }
 
   private derived(runs: readonly LyraRagEvaluationRun[], metrics: readonly LyraRagEvaluationMetric[]) {

@@ -38,7 +38,7 @@ remain readable in both states. Optional `label` overrides the localized heading
 | `actions` | Hunk decision controls. |
 | `decision` | Keep or discard button. |
 | `empty` | Empty review message. |
-| `limit` | Render-limit notice. |
+| `limit` | Notice that `files` exceeds the render or the collection input limit. |
 
 
 **Events:** non-cancelable `lr-change-decision-request` (`detail: { fileId, hunkId, decision }`), reports a keep/discard action; the host applies it by replacing `files`.

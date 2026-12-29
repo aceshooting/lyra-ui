@@ -85,7 +85,6 @@ export const LYRA_DEFAULT_envListHide: LyraMessage = 'Hide {name}';
 export const LYRA_DEFAULT_envListLabel: LyraMessage = 'Environment variables';
 export const LYRA_DEFAULT_envListReveal: LyraMessage = 'Reveal {name}';
 export const LYRA_DEFAULT_fileTreeDiffSummary: LyraMessage = '+{additions} -{deletions}';
-export const LYRA_DEFAULT_fileTreeLabel: LyraMessage = 'Files';
 export const LYRA_DEFAULT_flameGraphBreadcrumb: LyraMessage = 'Zoom path';
 export const LYRA_DEFAULT_flameGraphColumnDepth: LyraMessage = 'Depth';
 export const LYRA_DEFAULT_flameGraphColumnDiff: LyraMessage = 'Diff';

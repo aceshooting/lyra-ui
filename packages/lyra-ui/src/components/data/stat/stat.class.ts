@@ -3,7 +3,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -513,11 +513,8 @@ export class LyraStat extends LyraElement {
   private readonly announcements = new AnnouncementSinkController(this);
 
   private inputLimitMessage(): string {
-    const limit = publicCollectionTruncation(this, 'rows');
-    return limit ? this.localize('statRowsInputLimit', undefined, {
-      count: this.formatLocaleNumber(limit.retained),
-      total: this.formatLocaleNumber(limit.source),
-    }) : '';
+    const counts = inputLimitCounts(this, 'rows');
+    return counts ? this.localize('statRowsInputLimit', undefined, counts) : '';
   }
 
   protected override updated(changed: PropertyValues): void {

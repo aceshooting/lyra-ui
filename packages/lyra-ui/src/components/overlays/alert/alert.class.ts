@@ -12,6 +12,7 @@ import {
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
+import { animationFinishes } from '../../../internal/css-motion-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { finiteDuration } from '../../../internal/numbers.js';
@@ -744,12 +745,9 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     const view = this.ownerDocument.defaultView;
     if (!base || !view || prefersReducedMotion(this)) return;
     void view.getComputedStyle(base).opacity;
-    // A looping decoration (for example a spinning icon styled through a part) never finishes, so
-    // only finite animations can hold the show or hide transition open.
-    const animations = base.getAnimations({ subtree: true }).filter((animation) => {
-      const end = animation.effect?.getComputedTiming().endTime;
-      return typeof end === 'number' && Number.isFinite(end);
-    });
+    // A looping or paused decoration (for example an icon styled through a part) never finishes, so
+    // it cannot hold the show or hide transition open.
+    const animations = base.getAnimations({ subtree: true }).filter(animationFinishes);
     await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
   }
 

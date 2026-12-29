@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'वास्तविक आकार',
   imageViewerAnnotate: 'टिप्पणी थप्नुहोस्',
   imageViewerHighlightsLabel: 'हाइलाइट गरिएका क्षेत्रहरू',
-  imageViewerHighlightsLimited: '{total} मध्ये {shown} हाइलाइट देखाइँदै छन्।',
   imageViewerUnlabeledHighlight: 'हाइलाइट {index}',
   imageViewerAnnotationHint: 'टिप्पणी मोड सक्रिय छ। क्षेत्र राख्न Enter थिच्नुहोस्, त्यसपछि सार्न एरो कुञ्जीहरू प्रयोग गर्नुहोस्; आकार बदल्न Shift र एरो कुञ्जीहरू थिच्नुहोस्; सुरक्षित गर्न Enter वा रद्द गर्न Escape थिच्नुहोस्।',
   imageViewerAnnotationBoxPosition: 'क्षेत्र x {x} प्रतिशत, y {y} प्रतिशतमा छ; चौडाइ {width} र उचाइ {height} प्रतिशत छ।',

@@ -498,10 +498,10 @@ export class GraphLifecycleController {
         this.viewport.cancelCameraTween();
         this.canvasSurface.cancelGestures();
         this.canvasSurface.cancelFrames();
+        this.canvasSurface.retire();
         // SVG hover belongs to the 2D surface being left; returning starts from no hover.
         this.actions.retireSvgHover();
         this.viewport.viewportChangeFrame.cancel();
-        this.canvasSurface.stopDprWatch();
         this.#intersectionObserver?.disconnect();
         this.#intersectionObserver = undefined;
         this.viewport.zoomedEl = undefined;

@@ -75,7 +75,7 @@ const DRAWER_PLACEMENT = literalSetConverter<LyraDrawerPlacement>(['start', 'end
  * @cssprop [--lr-drawer-close-color=var(--lr-dialog-close-color, var(--lr-color-text-quiet))] -
  *   Resting foreground colour of the built-in close button; wins over `--lr-dialog-close-color`
  *   without cascading `--lr-icon-button-color` into slotted body controls.
- * @cssprop [--lr-drawer-close-hover-color=var(--lr-dialog-close-hover-color, var(--lr-color-brand))] -
+ * @cssprop [--lr-drawer-close-hover-color=var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))] -
  *   Hover and press foreground colour of the built-in close button.
  * @cssprop [--lr-drawer-close-hover-bg=var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet))] -
  *   Hover background of the built-in close button (and base for its press fill).

@@ -15,3 +15,18 @@ export async function settle(elements: readonly { updateComplete: Promise<unknow
   await Promise.all(elements.map((element) => element.updateComplete));
   await nextFrame(doc);
 }
+
+/** Keeps every animation frame of the test window back until the returned function runs them. */
+export function holdFrames(): () => void {
+  const { requestAnimationFrame: request, cancelAnimationFrame: cancel } = window;
+  const held = new Map<number, FrameRequestCallback>();
+  let next = 0;
+  window.requestAnimationFrame = (callback) => { held.set(--next, callback); return next; };
+  window.cancelAnimationFrame = (handle) => { if (!held.delete(handle)) cancel.call(window, handle); };
+  return () => {
+    Object.assign(window, { requestAnimationFrame: request, cancelAnimationFrame: cancel });
+    const due = [...held.values()];
+    held.clear();
+    for (const callback of due) callback(performance.now());
+  };
+}

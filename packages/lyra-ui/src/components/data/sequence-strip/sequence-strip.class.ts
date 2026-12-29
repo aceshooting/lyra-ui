@@ -19,6 +19,7 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { clampIndex, finiteCount, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { activeFocusFromHost, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
@@ -29,7 +30,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_sequenceStripBucketLabel, LYRA_DEFAULT_sequenceStripBucketSummary, LYRA_DEFAULT_sequenceStripCategoryCount, LYRA_DEFAULT_sequenceStripCellKeyboardHelp, LYRA_DEFAULT_sequenceStripEmpty, LYRA_DEFAULT_sequenceStripItemCount, LYRA_DEFAULT_sequenceStripRangeCount, LYRA_DEFAULT_sequenceStripSourceError, LYRA_DEFAULT_sequenceStripSourceItemLabel, LYRA_DEFAULT_sequenceStripSourceItemUnavailable, LYRA_DEFAULT_sequenceStripSourceKeyboardHelp, LYRA_DEFAULT_sequenceStripSourceRangeDetails, LYRA_DEFAULT_sequenceStripUnnamedCategory } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_loading, LYRA_DEFAULT_retry } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface SequenceStripCategory {
@@ -209,6 +210,7 @@ export interface LyraSequenceStripEventMap {
  * @csspart empty - Visible localized "no items" text, rendered only while `items` is empty.
  * @csspart bucket-summary - Visible item-total/range-count disclosure, rendered only while the
  * strip is past its cell cap and therefore showing ranges rather than individual items.
+ * @csspart limit - Localized notice shown when `items` has more than 10,000 entries.
  * @csspart legend-limit - Visible rendered/total category count when the legend is bounded.
  * @cssprop [--lr-sequence-strip-height=var(--lr-size-1-5rem)] - Block size of the strip.
  * @cssprop [--lr-sequence-strip-marker-color=var(--lr-color-text)] - Color of the bottom marker on a `marker: true` cell, and of the marker legend row's bar.
@@ -243,6 +245,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     sequenceStripSourceKeyboardHelp: LYRA_DEFAULT_sequenceStripSourceKeyboardHelp,
     sequenceStripSourceRangeDetails: LYRA_DEFAULT_sequenceStripSourceRangeDetails,
     sequenceStripUnnamedCategory: LYRA_DEFAULT_sequenceStripUnnamedCategory,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -423,6 +426,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private _items: readonly SequenceStripItem[] = [];
   private _categories: readonly SequenceStripCategory[] = [];
   private itemsSource?: unknown;
+  private itemsCut = false;
   private categoriesSource?: unknown;
   /** Bumped by every write, a rebind of the current value included, so a write made from inside a record getter (a reentrant
    *  assignment) is not overwritten when the outer snapshot finishes. */
@@ -462,6 +466,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     }
     if (write !== this.itemsWrite) return;
     this.itemsSource = value;
+    this.itemsCut = isRuntimeArray(value) && (readOwnArrayLength(value) ?? 0) > MAX_SEQUENCE_COLLECTION_ENTRIES;
     this._items = Object.freeze(next);
     this.requestUpdate('items', previous);
   }
@@ -1179,6 +1184,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       ${overview === undefined
         ? nothing
         : html`<div part="bucket-summary" aria-hidden="true">${overview}</div>`}
+      ${this.itemsCut ? renderItemLimit(this, this._items.length) : nothing}
       ${this.withLegend ? this.renderGuardedLegend() : nothing}
     `;
   }

@@ -41,10 +41,11 @@ import { IMAGE_VIEWER_HIGHLIGHT_LIMIT } from './image-viewer-limits.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, literalSetConverter, repairReflectedNumber, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
 import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_imageViewerAnnotate, LYRA_DEFAULT_imageViewerAnnotationAdded, LYRA_DEFAULT_imageViewerAnnotationBoxPosition, LYRA_DEFAULT_imageViewerAnnotationCancelled, LYRA_DEFAULT_imageViewerAnnotationHint, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerFitActual, LYRA_DEFAULT_imageViewerFitContain, LYRA_DEFAULT_imageViewerFitLabel, LYRA_DEFAULT_imageViewerFitWidth, LYRA_DEFAULT_imageViewerHighlightsLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_imageViewerLabel, LYRA_DEFAULT_imageViewerRotate, LYRA_DEFAULT_imageViewerUnlabeledHighlight, LYRA_DEFAULT_panoramaHotspotsLabel, LYRA_DEFAULT_panoramaInstructions } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFAULT_engine3dLoading, LYRA_DEFAULT_engine3dShowingBuiltin, LYRA_DEFAULT_engine3dShowingList, LYRA_DEFAULT_engine3dSoftwareRendering, LYRA_DEFAULT_engine3dUnavailable, LYRA_DEFAULT_engine3dUnsupported, LYRA_DEFAULT_next, LYRA_DEFAULT_paginationApplied, LYRA_DEFAULT_paginationLabel, LYRA_DEFAULT_previous } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_imageViewerAnnotate, LYRA_DEFAULT_imageViewerAnnotationAdded, LYRA_DEFAULT_imageViewerAnnotationBoxPosition, LYRA_DEFAULT_imageViewerAnnotationCancelled, LYRA_DEFAULT_imageViewerAnnotationHint, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerFitActual, LYRA_DEFAULT_imageViewerFitContain, LYRA_DEFAULT_imageViewerFitLabel, LYRA_DEFAULT_imageViewerFitWidth, LYRA_DEFAULT_imageViewerHighlightsLabel, LYRA_DEFAULT_imageViewerLabel, LYRA_DEFAULT_imageViewerRotate, LYRA_DEFAULT_imageViewerUnlabeledHighlight, LYRA_DEFAULT_panoramaHotspotsLabel, LYRA_DEFAULT_panoramaInstructions } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFAULT_engine3dLoading, LYRA_DEFAULT_engine3dShowingBuiltin, LYRA_DEFAULT_engine3dShowingList, LYRA_DEFAULT_engine3dSoftwareRendering, LYRA_DEFAULT_engine3dUnavailable, LYRA_DEFAULT_engine3dUnsupported, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_next, LYRA_DEFAULT_paginationApplied, LYRA_DEFAULT_paginationLabel, LYRA_DEFAULT_previous, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraImageFit } from '../../../internal/image-view.js';
@@ -228,6 +229,7 @@ class LyraImageViewerBase extends LyraElement<LyraImageViewerEventMap> {}
  * @csspart error - Ordinary visible failure text. Fresh post-mount image/source failures append
  *   the localized message to the shared light-DOM assertive announcement sink; an already-unsafe
  *   initial `src` renders visibly without interrupting on mount.
+ * @csspart limit - Localized notice shown while only the first highlights are drawn.
  * @cssprop [--lr-image-viewer-annotate-active-bg=var(--lr-color-brand-quiet)] - Background of
  *   `[part="annotate-toggle"]` while annotation mode is on. The toggle carries its own glyph in
  *   `--lr-color-text`, so keep a 4.5:1 ratio against it.
@@ -314,6 +316,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     panoramaHotspotsLabel: LYRA_DEFAULT_panoramaHotspotsLabel,
     panoramaInstructions: LYRA_DEFAULT_panoramaInstructions,
     previous: LYRA_DEFAULT_previous,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -1128,10 +1131,15 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
 
   private reportedHighlightTotal = 0;
 
-  private announceHighlightLimit(): void {
+  /** The number of highlights while only some of them are drawn, else 0. */
+  private get limitedHighlightTotal(): number {
     // A ready panorama hides the flat highlights, so their limit is not news until they return.
     const count = this.hasOperableContent && !this.panorama.ready ? this.canonicalRegionHighlights().length : 0;
-    const total = count > IMAGE_VIEWER_HIGHLIGHT_LIMIT ? count : 0;
+    return count > IMAGE_VIEWER_HIGHLIGHT_LIMIT ? count : 0;
+  }
+
+  private announceHighlightLimit(): void {
+    const total = this.limitedHighlightTotal;
     if (total === this.reportedHighlightTotal) return;
     this.reportedHighlightTotal = total;
     if (!total) return;
@@ -1345,6 +1353,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
         ` : nothing}
       </div>
       <div class="panorama-stack" ?data-panorama=${this.panoramaEnabled}>${this.panorama.renderViewport(label, this.panoramaEnabled)}${this.renderBody()}</div>
+      ${renderHighlightLimit(this, IMAGE_VIEWER_HIGHLIGHT_LIMIT, this.limitedHighlightTotal)}
       ${this.panorama.renderHotspots(this.projection === 'equirectangular')}
       ${this.renderAnchorLiveRegion()}
     </div>`;

@@ -9,6 +9,7 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -489,9 +490,7 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
             </div>`
           : nothing}
         ${truncation || evidenceCapped
-          ? html`<p part="limit" role="note">${this.localize('treeLimit', undefined, {
-              count: this.formatLocaleNumber(evidenceCapped ? MAX_RENDERED_EVIDENCE_ROWS : truncation!.retained),
-            })}</p>`
+          ? renderItemLimit(this, evidenceStages.length)
           : nothing}
       </div>
     `;

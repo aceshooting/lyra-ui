@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify` — see `llms/peers.md`
-- **Themeable via** 17 parts, 10 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 18 parts, 10 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `region-highlight`: `--lr-svg-viewer-active-border-color`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -107,7 +107,7 @@ or a `scrollToAnchor()` call is applied, whether or not a match was found. `lr-t
 part of this viewer's event contract because sanitized SVG has no extractable text-selection
 contract (`textSelect: false` in its registry capabilities).
 
-**CSS parts:** `base`, `body`, `svg`, `spinner` (ordinary loading content; later transitions use the
+**CSS parts:** `base`, `body`, `svg`, `limit` (localized notice shown while only the first highlights are drawn), `spinner` (ordinary loading content; later transitions use the
 shared document-level polite sink), `error` (ordinary visible text; later transitions use the shared
 document-level assertive sink), `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
 latest anchor-jump message; the spoken copy is appended to the shared document-level polite sink

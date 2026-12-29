@@ -171,7 +171,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Faktiskais izmērs',
   imageViewerAnnotate: 'Anotēt',
   imageViewerHighlightsLabel: 'Iezīmētie apgabali',
-  imageViewerHighlightsLimited: 'Rāda {shown} no {total} iezīmēm.',
   imageViewerUnlabeledHighlight: 'Iezīme {index}',
   imageViewerAnnotationHint: 'Anotēšanas režīms ieslēgts. Nospiediet Enter, lai novietotu apgabalu, pēc tam izmantojiet bulttaustiņus, lai to pārvietotu, Shift un bulttaustiņus, lai mainītu tā izmēru, Enter, lai saglabātu, vai Escape, lai atceltu.',
   imageViewerAnnotationBoxPosition: 'Apgabals pozīcijā {x} procenti, {y} procenti, izmērs {width} × {height} procenti.',

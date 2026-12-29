@@ -60,8 +60,8 @@ export function isPdfAnnotationTool(value: unknown): value is LyraPdfAnnotationT
   return value === 'select' || isPdfAnnotationKind(value);
 }
 
-function finiteCoordinate(value: unknown, limit = COORDINATE_LIMIT): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit ? value : undefined;
+function finiteCoordinate(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= COORDINATE_LIMIT ? value : undefined;
 }
 
 function readList(value: unknown, cap: number): unknown[] | undefined {
@@ -72,10 +72,10 @@ function readList(value: unknown, cap: number): unknown[] | undefined {
   return items;
 }
 
-function snapshotPoint(value: unknown, limit = COORDINATE_LIMIT): LyraPdfPoint | undefined {
+function snapshotPoint(value: unknown): LyraPdfPoint | undefined {
   const items = readList(value, 3);
   if (!items || items.length !== 2) return undefined;
-  const x = finiteCoordinate(items[0], limit), y = finiteCoordinate(items[1], limit);
+  const x = finiteCoordinate(items[0]), y = finiteCoordinate(items[1]);
   return x === undefined || y === undefined ? undefined : Object.freeze([x, y] as const);
 }
 

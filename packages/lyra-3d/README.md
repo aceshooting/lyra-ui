@@ -171,7 +171,9 @@ positioned graphs that do not request custom 3D node meshes or glow:
   preserved by default.
 - **Picking, labels and resource caps:** Hover uses a half-resolution pick framebuffer with
   double-buffered async PBO/fence readbacks that cancel across pointer leave, drags, resizes and
-  data/appearance changes. Node labels and WCAG focus rings draw on a hybrid 2D overlay using
+  data/appearance changes. `engine.pick()` reads the drawn frame. Between `setData()` and the next
+  frame it returns the row of that item in the new data, counted like the `item` of the `pick`
+  callback. Node labels and WCAG focus rings draw on a hybrid 2D overlay using
   resolved styles, RTL alignment mirroring, and foreground-luminance halo contrast. Backing
   stores and the label canvas obey the same 8192-pixel / 33,554,432-pixel caps as `/core`.
 

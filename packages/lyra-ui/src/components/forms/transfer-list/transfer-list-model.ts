@@ -72,6 +72,8 @@ export interface TransferCatalog {
   readonly publicItems: readonly LyraTransferItem[];
   readonly byValue: ReadonlyMap<string, NormalizedTransferItem>;
   readonly truncated: boolean;
+  /** Entries were left out because of the input limits, not because they were invalid. */
+  readonly limitReached: boolean;
 }
 
 export const EMPTY_TRANSFER_CATALOG: TransferCatalog = Object.freeze({
@@ -79,6 +81,7 @@ export const EMPTY_TRANSFER_CATALOG: TransferCatalog = Object.freeze({
   publicItems: EMPTY_TRANSFER_ITEMS,
   byValue: new Map<string, NormalizedTransferItem>(),
   truncated: false,
+  limitReached: false,
 });
 
 /** Windowed slice geometry for a pane list. */
@@ -128,10 +131,11 @@ export function normalizeTransferItems(input: unknown): TransferCatalog {
   const byValue = new Map<string, NormalizedTransferItem>();
   let inspected = 0;
   let truncated = false;
+  let limitReached = false;
 
   for (let pos = 0; pos < length; pos += 1) {
     if (items.length >= TRANSFER_LIST_MAX_ITEMS || inspected >= TRANSFER_LIST_MAX_INSPECTED) {
-      truncated = true;
+      truncated = limitReached = true;
       break;
     }
     inspected += 1;
@@ -188,6 +192,7 @@ export function normalizeTransferItems(input: unknown): TransferCatalog {
     publicItems: Object.freeze(publicItems),
     byValue,
     truncated,
+    limitReached,
   });
 }
 

@@ -11,8 +11,7 @@ import {
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { ref } from 'lit/directives/ref.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -370,12 +369,8 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
   private inputNotice = '';
   private inputNoticeMounted = false;
   private inputLimitMessage(): string {
-    const loss = publicCollectionTruncation(this, 'entries');
-    if (!loss) return '';
-    const format = getNumberFormat(this.effectiveLocale);
-    return this.localize('transcriptFeedInputLimit', undefined, {
-      count: format.format(loss.retained), total: format.format(loss.source),
-    });
+    const counts = inputLimitCounts(this, 'entries');
+    return counts ? this.localize('transcriptFeedInputLimit', undefined, counts) : '';
   }
 
   protected override updated(changed: PropertyValues<this>): void {

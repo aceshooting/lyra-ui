@@ -141,7 +141,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Comhrá',
   agentWorkspaceDetails: 'Sonraí an rite',
   agentWorkspaceRun: 'Rith gníomhaire',
-  agentWorkspaceTools: 'Uirlisí',
   agentWorkspaceRetrieval: 'Comhthéacs aisghafa',
   agentWorkspaceGrounding: 'Bunú',
   agentWorkspaceContext: 'Comhthéacs',

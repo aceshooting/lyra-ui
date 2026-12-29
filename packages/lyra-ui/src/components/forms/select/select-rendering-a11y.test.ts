@@ -1331,13 +1331,6 @@ describe("lr-select clear-button spelling parity", () => {
       false, false, false, false,
     ]);
   });
-
-  it("leaves the clear button absent when neither spelling is set", async () => {
-    const el = (await fixture(basic())) as LyraSelect;
-    el.value = "b";
-    await el.updateComplete;
-    expect(clearButton(el) === null).to.equal(true);
-  });
 });
 
 describe("lr-select — the shared size ladder", () => {

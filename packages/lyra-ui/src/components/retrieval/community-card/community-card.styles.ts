@@ -5,7 +5,7 @@ import {
   iconHitTarget,
   interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
-import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { noticeText, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 import { retrievalCardChromeStyles } from '../../../internal/retrieval-card.styles.js';
 
 export const styles: CSSResultGroup = [
@@ -98,6 +98,9 @@ export const styles: CSSResultGroup = [
       [part='overflow']:active:not(:focus-visible) {
         outline: var(--lr-border-width-medium) solid Highlight;
       }
+    }
+    [part='limit'] {
+      ${noticeText}
     }
   `,
 ];

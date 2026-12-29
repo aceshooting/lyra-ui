@@ -1,4 +1,5 @@
 import { disposeAll } from '../core/dispose.js';
+import { CLICK_SLOP } from '../core/shown-item.js';
 import { isAbortError } from '../core/errors.js';
 import { isThreeInstancedMesh } from '../core/three-brands.js';
 import { Group, Scene, type InstancedMesh, type MeshBasicMaterial, type Object3D, type Texture } from 'three';
@@ -114,7 +115,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
   let fittedDistance = DEFAULT_ORBIT_CAMERA.distance;
   let lastTransformStyle: Lyra3dViewport['style'] | undefined;
   let unframe: (() => void) | undefined;
-  let detach: (() => void) | undefined;
+  let detach: ReturnType<typeof attachDrag> | undefined;
   let cancelDrag: (() => void) | undefined;
   let observer: IntersectionObserver | undefined;
   let visible = true;
@@ -297,14 +298,17 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     } finally { if (!handedOff) releaseOwner(); }
   };
   const attachPresentation = (current: Lyra3dViewport, prepared: NonNullable<ReturnType<typeof preparePresentation>>) => {
+    current.invalidate(true);
+    // Reading the item under a press can lose the context, and the host may answer with a disposal.
+    if (disposed) { prepared.dispose(); return; }
     const previous = { nodes: spatialNodes, edges: spatialEdges, composite: spatialComposite, decorations, ordinary };
     spatialNodes = prepared.nodes; spatialEdges = prepared.edges; spatialComposite = prepared.composite; decorations = prepared.ornaments; ordinary = prepared.ordinary; meshes = prepared.legacy;
     lastTransformState = undefined; lastSpatialRevision = -1; lastTransformStyle = undefined;
     current.world.add(...prepared.legacy.filter((_, index) => index % 2 === 0), ...(prepared.composite ? [prepared.composite.mesh] : []), ...prepared.staging.world.children);
+    current.pickWorld.userData['nodeCount'] = data!.nodeCount;
     current.pickWorld.add(...prepared.legacy.filter((_, index) => index % 2 === 1), ...(prepared.nodes ? [prepared.nodes.pick] : []), ...(prepared.edges ? [prepared.edges.pick] : []), ...prepared.staging.pickWorld.children);
     if (prepared.composite?.customPick) { prepared.composite.customPick.renderOrder = 1; current.pickWorld.add(prepared.composite.customPick); }
     if (prepared.staging.scene.children.length) current.scene.add(...prepared.staging.scene.children);
-    current.invalidate(true);
     disposeAll([() => previous.composite?.dispose(), () => previous.nodes?.dispose(), () => previous.edges?.dispose(), () => previous.decorations?.dispose(),
       () => previous.ordinary?.dispose()]);
   };
@@ -327,8 +331,10 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       finally { prepared.releaseOwner(); }
       return;
     }
+    viewport?.invalidate(true);
     clear();
     if (!viewport || !data) return;
+    viewport.pickWorld.userData['nodeCount'] = data.nodeCount;
     if (data.spatialAppearance) {
       const spatialData = { ...data, spatialAppearance: data.spatialAppearance };
       const custom = graphSpatialNodeMeshData(data.spatialAppearance);
@@ -450,8 +456,9 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     else if (pins.some((pin) => pin === 0)) start();
     transforms(); viewport?.invalidate();
   };
-  const attachDrag = (current: Lyra3dViewport) => {
-    let drag: { id: number; item: number; x: number; y: number; scaleX: number; scaleY: number; position: { x: number; y: number; z: number }; pinned: number; moved: boolean } | undefined;
+  type NodePress = { id: number; item: number; x: number; y: number; scaleX: number; scaleY: number; position: { x: number; y: number; z: number }; pinned: number; moved: boolean };
+  const attachDrag = (current: Lyra3dViewport, replaced?: NodePress) => {
+    let drag = replaced;
     const cancel = () => {
       if (!drag) return;
       const previous = drag; drag = undefined;
@@ -460,14 +467,19 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       }
       if (current.canvas.hasPointerCapture(previous.id)) current.canvas.releasePointerCapture(previous.id);
     };
-    const down = (event: PointerEvent) => {
-      if (drag) { event.stopImmediatePropagation(); return; }
-      if (event.button !== 0 || !event.isPrimary || event.shiftKey || current.lost) return;
+    const pressed = (event: PointerEvent) => {
       const rect = current.canvas.getBoundingClientRect();
       const { scaleX, scaleY } = clientLayoutScale(rect, current);
-      const item = current.pickAt((event.clientX - rect.left) * scaleX, (event.clientY - rect.top) * scaleY);
-      const position = item === null ? null : positionOf(item);
-      if (!position || item === null) return;
+      const x = (event.clientX - rect.left) * scaleX, y = (event.clientY - rect.top) * scaleY;
+      return current.clickedItem ? current.clickedItem(x, y) : current.pickAt(x, y);
+    };
+    const down = (event: PointerEvent) => {
+      if (drag && drag !== replaced) { event.stopImmediatePropagation(); return; }
+      if (event.button !== 0 || !event.isPrimary || event.shiftKey || current.lost) return;
+      const { scaleX, scaleY } = clientLayoutScale(current.canvas.getBoundingClientRect(), current);
+      const item = pressed(event);
+      const position = item == null ? null : positionOf(item);
+      if (!position || item == null) return;
       event.stopImmediatePropagation();
       drag = { id: event.pointerId, item, x: event.clientX, y: event.clientY, scaleX, scaleY, position, pinned: pins[item]!, moved: false };
       try {
@@ -480,7 +492,9 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       if (!drag || drag.id !== event.pointerId) return;
       event.stopImmediatePropagation();
       const dx = event.clientX - drag.x; const dy = event.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) <= 5) return;
+      if (!drag.moved && Math.hypot(dx, dy) <= CLICK_SLOP) return;
+      // The pressed node was replaced, so there is nothing to drag.
+      if (drag === replaced) { cancel(); return; }
       drag.moved = true;
       const nodeProjection = current.project(drag.position);
       const targetProjection = current.project(current.orbit.target);
@@ -495,25 +509,30 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
       }
     };
     const end = (event: PointerEvent) => {
-      if (!drag || drag.id !== event.pointerId) return;
+      // The replacement itself gave up the capture of a press that goes on.
+      if (!drag || drag.id !== event.pointerId || (drag === replaced && event.type === 'lostpointercapture')) return;
       event.stopImmediatePropagation();
       const previous = drag; drag = undefined;
       if (event.type !== 'pointerup' && previous.moved) setPins({ indices: new Uint32Array([previous.item]), positions: new Float32Array(Object.values(previous.position)), pinned: new Uint8Array([previous.pinned]) });
       if (current.canvas.hasPointerCapture(event.pointerId)) current.canvas.releasePointerCapture(event.pointerId);
-      if (event.type === 'pointerup' && !previous.moved) host?.pick(previous.item, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, double: false });
+      if (event.type !== 'pointerup' || previous.moved) return;
+      const item = previous === replaced ? pressed(event) : previous.item;
+      if (item !== undefined) host?.pick(item, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, double: false });
     };
     current.canvas.addEventListener('pointerdown', down, true);
     current.canvas.addEventListener('pointermove', move, true);
     current.canvas.addEventListener('webglcontextlost', cancel, true);
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) current.canvas.addEventListener(name, end as EventListener, true);
     cancelDrag = cancel;
-    return () => {
+    // A press that has not moved yet goes on after a replacement, so data on every frame leaves clicks working.
+    return (replacing = false) => {
       if (cancelDrag === cancel) cancelDrag = undefined;
       const previous = drag; drag = undefined;
       if (previous && current.canvas.hasPointerCapture(previous.id)) current.canvas.releasePointerCapture(previous.id);
       current.canvas.removeEventListener('pointerdown', down, true); current.canvas.removeEventListener('pointermove', move, true);
       current.canvas.removeEventListener('webglcontextlost', cancel, true);
       for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) current.canvas.removeEventListener(name, end as EventListener, true);
+      return replacing && !previous?.moved ? previous : undefined;
     };
   };
   function disposeEngine(): void {
@@ -653,14 +672,14 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
         detach = undefined; cancelDrag = undefined; task = undefined; generation++;
         prepared.owner.published = true;
         revision = nextRevision; data = nextData; positions = nextPositions; pins = nextPins; positionRevision++;
-        let failed = false;
+        let failed = false, press: NodePress | undefined;
         try {
           // New ownership is reachable by dispose before any retired-owner callback runs.
           try { attachPresentation(current, prepared); } catch { failed = true; }
-          try { previousDetach?.(); } catch { failed = true; }
+          try { press = previousDetach?.(true); } catch { failed = true; }
           try { previousTask?.stop(); } catch { failed = true; }
           if (!failed && !disposed && viewport === current && data === nextData) {
-            try { detach = attachDrag(current); start(); } catch { failed = true; }
+            try { detach = attachDrag(current, press); start(); } catch { failed = true; }
           }
         } finally { prepared.releaseOwner(); }
         if (failed) failPublication(current);
@@ -697,7 +716,7 @@ export function createGraphEngine(services: GraphEngineServices = {}): GraphEngi
     project(item) { const point = positionOf(item); return point ? viewport?.project(point) ?? null : null; },
     positionOf,
     // A dragged node pins through the inner function and stays under the pointer.
-    setPins(update) { setPins(update); viewport?.invalidate(true); },
+    setPins(update) { viewport?.invalidate(true); setPins(update); },
     setAppearance,
     setNodeMeshes(meshes) {
       if (disposed) return;

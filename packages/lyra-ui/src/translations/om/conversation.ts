@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Haasaa',
   agentWorkspaceDetails: 'Bal\'ina raawwii',
   agentWorkspaceRun: 'Raawwii ejentii',
-  agentWorkspaceTools: 'Meeshaalee',
   agentWorkspaceRetrieval: 'Yaadannoo argame',
   agentWorkspaceGrounding: 'Ragaa irratti hundaa\'uu',
   agentWorkspaceContext: 'Yaadannoo',

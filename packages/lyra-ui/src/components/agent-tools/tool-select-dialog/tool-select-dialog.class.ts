@@ -15,6 +15,7 @@ import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -41,7 +42,7 @@ import { closeIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_noMatchesQuery, LYRA_DEFAULT_searchToolsPlaceholder, LYRA_DEFAULT_selectTools, LYRA_DEFAULT_toolCount, LYRA_DEFAULT_toolSelectCustomizeHint, LYRA_DEFAULT_toolSelectLimit, LYRA_DEFAULT_toolSelectNoneAvailable, LYRA_DEFAULT_toolSelectSummary, LYRA_DEFAULT_useDefaultTools } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_loadMore, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentWorkspaceTools, LYRA_DEFAULT_clear, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_loadMore, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -276,7 +277,7 @@ interface ToolProjection {
  * @csspart defaults-hint - The "turn off to customize" hint, shown only while `useDefaults` is true.
  * @csspart body - The keyboard-focusable scrollable wrapper around the grouped tool list.
  * @csspart empty - The "no tools" / "no matches" message.
- * @csspart limit - Localized notice shown while additional matching tools remain unmounted.
+ * @csspart limit - Localized notice shown while additional matching tools remain unmounted, or when an input limit cut `tools`.
  * @csspart load-more - Button that mounts the next bounded batch of matching tools.
  * @csspart category - A single category's wrapper (`role="group"`).
  * @csspart category-heading - A category's heading.
@@ -340,7 +341,9 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    agentWorkspaceTools: LYRA_DEFAULT_agentWorkspaceTools,
     clear: LYRA_DEFAULT_clear,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     loadMore: LYRA_DEFAULT_loadMore,
     noMatchesQuery: LYRA_DEFAULT_noMatchesQuery,
     otherCategory: LYRA_DEFAULT_otherCategory,
@@ -1104,6 +1107,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
                 </button>
               </div>`
             : nothing}
+          ${renderInputLimit(this, 'tools', () => this.localize('agentWorkspaceTools'))}
         </div>
         <div part="footer" ?hidden=${!this.slotPresence.has('footer')}>
           <slot name="footer"></slot>

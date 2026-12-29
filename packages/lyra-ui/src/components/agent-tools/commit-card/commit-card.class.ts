@@ -1,6 +1,7 @@
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -25,7 +26,7 @@ import { RecordCopyFeedback, reportCopyOutcome } from '../../../internal/record-
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_commitCardChangedFiles, LYRA_DEFAULT_commitCardCopyHash, LYRA_DEFAULT_commitCardDiffSummary, LYRA_DEFAULT_commitCardFilesLimit, LYRA_DEFAULT_commitCardLabel } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_gitStatusAdded, LYRA_DEFAULT_gitStatusConflicted, LYRA_DEFAULT_gitStatusDeleted, LYRA_DEFAULT_gitStatusIgnored, LYRA_DEFAULT_gitStatusModified, LYRA_DEFAULT_gitStatusRenamed, LYRA_DEFAULT_gitStatusUntracked } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_fileTreeLabel, LYRA_DEFAULT_gitStatusAdded, LYRA_DEFAULT_gitStatusConflicted, LYRA_DEFAULT_gitStatusDeleted, LYRA_DEFAULT_gitStatusIgnored, LYRA_DEFAULT_gitStatusModified, LYRA_DEFAULT_gitStatusRenamed, LYRA_DEFAULT_gitStatusUntracked, LYRA_DEFAULT_knowledgeBaseAdminInputLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Visual chrome for `<lr-commit-card>`'s root — the library's shared container-frame vocabulary. */
@@ -93,7 +94,7 @@ export interface LyraCommitCardEventMap {
  *   ...) in the file button's name; the visual letter is hidden from assistive technology.
  * @csspart file-additions - A file row's additions count.
  * @csspart file-deletions - A file row's deletions count.
- * @csspart limit - Visible notice when the expanded file list exceeds the render cap.
+ * @csspart limit - Visible notice when the expanded file list exceeds the render cap, or when an input limit cut `files`.
  * @csspart copy-button - The hash copy button, not rendered while `without-copy`.
  * @csspart actions - The `actions` slot wrapper.
  * @cssprop [--lr-commit-card-compact-padding=var(--lr-space-s)] - `[part="base"]` padding while
@@ -121,6 +122,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
     copied: LYRA_DEFAULT_copied,
     copy: LYRA_DEFAULT_copy,
     copyFailed: LYRA_DEFAULT_copyFailed,
+    fileTreeLabel: LYRA_DEFAULT_fileTreeLabel,
     gitStatusAdded: LYRA_DEFAULT_gitStatusAdded,
     gitStatusConflicted: LYRA_DEFAULT_gitStatusConflicted,
     gitStatusDeleted: LYRA_DEFAULT_gitStatusDeleted,
@@ -128,6 +130,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
     gitStatusModified: LYRA_DEFAULT_gitStatusModified,
     gitStatusRenamed: LYRA_DEFAULT_gitStatusRenamed,
     gitStatusUntracked: LYRA_DEFAULT_gitStatusUntracked,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -423,6 +426,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
                 : nothing}
             `
           : nothing}
+        ${renderInputLimit(this, 'files', () => this.localize('fileTreeLabel'))}
       </div>
     `;
   }

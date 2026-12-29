@@ -7,7 +7,7 @@ import { cellIdentity, cellKey, samePos, type HeatmapCells } from './heatmap-cel
 import { calendarCellRect } from './heatmap-grid-navigation.js';
 import type { HeatmapLayout } from './heatmap-layout.js';
 import { MAX_ACCESSIBLE_HEATMAP_CELLS } from './heatmap-limits.js';
-import type { CellPos, HeatmapAnnotation, LyraHeatmapLegendPlacement } from './heatmap-model.js';
+import type { CellPos, HeatmapAnnotation } from './heatmap-model.js';
 import type { HeatmapSelection } from './heatmap-selection.js';
 
 export function computeHeatmapAxisSelectionCounts(
@@ -196,8 +196,6 @@ export function renderHeatmapGridSurface(params: {
   readonly freezesRowLabels: boolean;
   readonly freezesColLabels: boolean;
   readonly hasScrollport: boolean;
-  readonly legendPlacement: LyraHeatmapLegendPlacement;
-  readonly withoutLegend: boolean;
   readonly axisTargets: AxisTargetTemplates;
   readonly renderAccessibleCells: () => TemplateResult;
   readonly renderTooltip: () => TemplateResult;
@@ -228,9 +226,7 @@ export function renderHeatmapGridSurface(params: {
     ${params.axisTargets.cols}
   `;
   if (!params.hasScrollport) {
-    return params.legendPlacement === 'top' && !params.withoutLegend
-      ? html`<div class="surface-frame">${surface}${params.renderTooltip()}</div>`
-      : surface;
+    return html`<div class="surface-frame">${surface}${params.renderTooltip()}</div>`;
   }
   return html`<div part="grid">
     <div class="grid-stack">${surface}${params.renderTooltip()}</div>

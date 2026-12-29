@@ -20,7 +20,7 @@ hit routing and `lr-map-click` events. For queries outside that routing, narrow 
 selected engine's type and call `queryRenderedFeatures(point, { layers: [...] })`; `point` is a
 screen position available from `project([longitude, latitude])`.
 
-`markersTruncated: boolean` (read-only) is true when authored marker entries exceed the 2,000-entry
+`markersTruncated: boolean` (read-only) is true, and the map shows a `limit` notice, when authored marker entries exceed the 2,000-entry
 inspection ceiling; it does not count malformed rows skipped within that prefix.
 
 The modular engine automatically prepares initial and replacement style requirements, including

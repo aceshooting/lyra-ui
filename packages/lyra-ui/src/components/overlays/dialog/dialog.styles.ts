@@ -202,8 +202,8 @@ export const styles: CSSResultGroup = [css`
     hoverBackground: 'var(--_lr-dialog-close-background-hover, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)))',
     activeBackground: `var(--_lr-dialog-close-background-active, ${activeFill('var( --lr-icon-button-hover-bg, var(--lr-dialog-close-hover-bg, var(--lr-color-brand-quiet)) )').cssText})`,
     color: 'var(--_lr-dialog-close-color, var(--lr-dialog-close-color, var(--lr-color-text-quiet)))',
-    hoverColor: 'var(--_lr-dialog-close-color-hover, var(--lr-dialog-close-hover-color, var(--lr-color-brand)))',
-    activeColor: 'var(--_lr-dialog-close-color-active, var(--lr-icon-button-hover-color, var(--lr-dialog-close-hover-color, var(--lr-color-brand))))',
+    hoverColor: 'var(--_lr-dialog-close-color-hover, var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand))))',
+    activeColor: 'var(--_lr-dialog-close-color-active, var(--lr-icon-button-hover-color, var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))))',
   })}
   ${forcedColorsPart('[part~="close-button"]:where(:not(:disabled)):hover:not(:focus-visible)')}
   [part~="close-button"] {

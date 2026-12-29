@@ -1,5 +1,5 @@
 import { TEXT_QUOTE_LIMITS } from '../../internal/text-selection.js';
-import { resolveIntlLocale } from '../../internal/intl-cache.js';
+import { caseFold } from '../../internal/search-haystack.js';
 
 /** Resource ceilings for model-backed searches that cannot use a DOM `TextQuoteIndex` directly. */
 export const VIEWER_SEARCH_QUERY_LIMIT = TEXT_QUOTE_LIMITS.maxQueryCodeUnits;
@@ -24,7 +24,7 @@ export function boundedViewerSearchQuery(
   // Queries are caller data; a non-string one searches for nothing instead of throwing.
   if (typeof query !== 'string') return { needle: '', accepted: true };
   if (query.length > VIEWER_SEARCH_QUERY_LIMIT) return { needle: '', accepted: false };
-  const needle = query.trim().toLocaleLowerCase(resolveIntlLocale(locale));
+  const needle = caseFold(query.trim(), locale);
   return needle.length <= VIEWER_SEARCH_QUERY_LIMIT
     ? { needle, accepted: true }
     : { needle: '', accepted: false };
@@ -124,7 +124,7 @@ export class ViewerSearchWorkBudget {
       this.complete = false;
       return undefined;
     }
-    const folded = chunks.join('').toLocaleLowerCase(resolveIntlLocale(locale));
+    const folded = caseFold(chunks.join(''), locale);
     this.remaining -= folded.length;
     return folded;
   }

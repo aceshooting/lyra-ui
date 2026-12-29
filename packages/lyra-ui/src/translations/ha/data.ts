@@ -263,7 +263,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'mai kyau',
   statTrendBad: 'mara kyau',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Fayiloli',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Canje-canjin muhalli',
   envListReveal: 'Nuna {name}',

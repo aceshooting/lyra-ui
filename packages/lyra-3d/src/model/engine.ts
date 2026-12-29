@@ -220,11 +220,12 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
           }
         }
       }
+      viewport?.invalidate(true);
       if (disposed || (refreshing ? current !== refreshing : generation !== expected)) { release(candidate); return; }
       previous = current; current = candidate; committed = true;
       if (viewport && !candidate.points) viewport.world.add(parsed.object);
       if (fitOnLoad && (!previous || refreshing) && !authoredCamera && viewport) fit();
-      paint(); viewport?.invalidate(true); completed?.(); if (previous && previous !== candidate) release(previous);
+      paint(); viewport?.invalidate(); completed?.(); if (previous && previous !== candidate) release(previous);
     } catch (error) {
       const superseded = Boolean(refreshing && (disposed || current !== refreshing));
       if (committed) current = previous === candidate ? undefined : previous;
@@ -262,7 +263,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       if (disposed) { created.dispose(); return; }
       viewport = created;
       try {
-        viewport.setStyle(style); viewport.setOrbit(camera);
+        viewport.setStyle(style); viewport.setOrbit(camera); viewport.invalidate(true);
         if (pendingSize) viewport.resize(pendingSize.width, pendingSize.height);
         ambient = new AmbientLight(0xffffff, 0.8); directional = new DirectionalLight(0xffffff, 1.8); directional.position.set(1, -1, 2);
         viewport.scene.add(ambient, directional);

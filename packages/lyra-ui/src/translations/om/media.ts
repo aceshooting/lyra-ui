@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Hamma dhugaa',
   imageViewerAnnotate: 'Yaadannoo dabali',
   imageViewerHighlightsLabel: 'Naannoowwan halluu itti dabalame',
-  imageViewerHighlightsLimited: 'Calaqqisiistota {total} keessaa {shown} agarsiisaa jira.',
   imageViewerUnlabeledHighlight: 'Iddoo halluu itti dabalame {index}',
   imageViewerAnnotationHint: 'Haalli yaadannoo banameera. Naannoo kaa\'uuf Enter dhiibi; sochoosuuf xiyya furtuu fayyadami, guddina jijjiiruuf Shift fi xiyya dhiibi, olkaa\'uuf Enter ykn haquuf Escape dhiibi.',
   imageViewerAnnotationBoxPosition: 'Naannoon dhibbeentaa {x}, dhibbeentaa {y} irratti; bal\'inni {width}, dheerinni dhibbeentaa {height}.',

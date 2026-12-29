@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 17 parts, 4 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 18 parts, 4 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `open-button`: `--lr-chunk-inspector-action-hover-bg`; `score`: `--lr-chunk-inspector-current-color`; `toggle`: `--lr-chunk-inspector-action-hover-bg`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -90,7 +90,7 @@ percent text), `score-current` (additional part on the current row's score line)
 (omitted while `size` is `s` or smaller), `text-clamped` (additional part on a `text` preview that
 is still collapsed; dropped once expanded), `toggle` ("Show more"/"Show less", omitted while `size`
 is `s` or smaller),
-`empty` (shown when `chunks` is empty).
+`empty` (shown when `chunks` is empty), `limit` (localized notice shown when `chunks` exceeds the collection input limit).
 
 Every row-level part is reachable through `::part()` in both rendering paths: above
 `virtualize-at` the row lives in the internal `lr-virtual-list`'s shadow root and its parts are

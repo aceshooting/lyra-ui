@@ -202,8 +202,8 @@ export const styles: CSSResultGroup = [css`
   [part="close-button"] {
     ${iconAction}
     --_lr-icon-button-color-default: var(--lr-color-text-quiet);
-    --_lr-icon-button-color-hover-default: var(--lr-toast-close-button-hover-color, var(--lr-color-text));
-    --_lr-icon-button-color-active-default: var(--lr-toast-close-button-active-color, var(--lr-icon-button-hover-color, var(--lr-color-text)));
+    --_lr-icon-button-color-hover-default: var(--lr-toast-close-button-hover-color, var(--lr-icon-button-color, var(--lr-color-text)));
+    --_lr-icon-button-color-active-default: var(--lr-toast-close-button-active-color, var(--lr-icon-button-hover-color, var(--lr-toast-close-button-hover-color, var(--lr-icon-button-color, var(--lr-color-text)))));
     --_lr-icon-button-background-hover-default: var(--lr-toast-close-button-hover-bg, transparent);
     --_lr-icon-button-background-active-default: var(--lr-toast-close-button-active-bg,
       ${activeFill('var(--lr-icon-button-hover-bg, var(--lr-toast-close-button-hover-bg, transparent))')});

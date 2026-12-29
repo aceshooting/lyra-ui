@@ -171,7 +171,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Dimensiune reală',
   imageViewerAnnotate: 'Adnotați',
   imageViewerHighlightsLabel: 'Zone evidențiate',
-  imageViewerHighlightsLimited: 'Se afișează {shown} din {total} evidențieri.',
   imageViewerUnlabeledHighlight: 'Evidențierea {index}',
   imageViewerAnnotationHint: 'Mod de adnotare activat. Apăsați Enter pentru a plasa o zonă, apoi utilizați tastele săgeți pentru a o deplasa, Shift plus tastele săgeți pentru a o redimensiona, Enter pentru a salva sau Escape pentru a anula.',
   imageViewerAnnotationBoxPosition: 'Zonă la {x} la sută, {y} la sută, {width} pe {height} la sută.',

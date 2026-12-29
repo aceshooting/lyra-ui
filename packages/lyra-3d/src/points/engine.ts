@@ -187,6 +187,7 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
   };
   const paint = () => { if (viewport) { points?.paint(viewport.style, state); frame(); viewport.invalidate(); } };
   const build = () => {
+    viewport?.invalidate(true);
     clear(); if (!viewport || !data) return;
     points = createPointBatch(data); viewport.world.add(points.mesh); viewport.pickWorld.add(points.pick);
     const addBatch = (batch: ReturnType<typeof createLineBatch>, axis: boolean) => {
@@ -375,7 +376,8 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
       if (nextRevision <= revision) throw new RangeError('Points revision must increase');
       closeNativeDraw();
       data = admitted; revision = nextRevision; profileEpoch++;
-      try { camera = constrain(viewport?.orbit ?? camera); viewport?.setOrbit(camera); build(); viewport?.invalidate(true); }
+      // The item under a press is read before the camera is set again.
+      try { viewport?.invalidate(true); camera = constrain(viewport?.orbit ?? camera); viewport?.setOrbit(camera); build(); }
       finally { cancelPendingLabels(); }
       exitNative();
     },

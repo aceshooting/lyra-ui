@@ -106,7 +106,7 @@ text.
 when a decoded TIFF has more than one page; chevrons mirror under RTL), `frame` (the
 embedded `lr-pan-zoom`), forwarded aliases `frame-viewport`, `frame-content`, `frame-controls`,
 `rotation-frame` (the axis-swapped 90°/270° layout footprint), `image-wrapper`, `image`,
-`highlight-layer`, `highlight` (carries `data-tone`/`data-active`), `highlight-label`,
+`highlight-layer`, `limit` (localized notice shown while only the first highlights are drawn), `highlight` (carries `data-tone`/`data-active`), `highlight-label`,
 `annotation-box`, `error`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
 latest anchor-jump message; the spoken copy is appended to the shared document-level polite sink
 only while the viewer and its composed ancestors are exposed to the accessibility tree).

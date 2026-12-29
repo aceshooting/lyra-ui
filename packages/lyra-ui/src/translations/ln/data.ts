@@ -263,7 +263,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'malamu',
   statTrendBad: 'mabe',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Ba fichier',
   fileTreeDiffSummary: '+{additions} −{deletions}',
   envListLabel: 'Ba variable ya environnement',
   envListReveal: 'Lakisa {name}',

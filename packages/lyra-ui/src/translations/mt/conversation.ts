@@ -141,7 +141,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Konversazzjoni',
   agentWorkspaceDetails: 'Dettalji tal-eżekuzzjoni',
   agentWorkspaceRun: 'Eżekuzzjoni tal-aġent',
-  agentWorkspaceTools: 'Għodod',
   agentWorkspaceRetrieval: 'Kuntest irkuprat',
   agentWorkspaceGrounding: 'Ankraġġ',
   agentWorkspaceContext: 'Kuntest',

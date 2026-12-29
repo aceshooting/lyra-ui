@@ -336,10 +336,10 @@ export const styles = css`
     flex-shrink: 0;
     --_lr-icon-button-background-default: var(--lr-markdown-code-copy-bg, transparent);
     --_lr-icon-button-background-hover-default: var(--lr-markdown-code-copy-hover-bg, var(--lr-color-brand-quiet));
-    --_lr-icon-button-color-hover-default: var(--lr-markdown-code-copy-hover-color, var(--lr-color-brand));
+    --_lr-icon-button-color-hover-default: var(--lr-markdown-code-copy-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)));
     --_lr-icon-button-color-active-default: var(
       --lr-markdown-code-copy-active-color,
-      var(--lr-icon-button-hover-color, var(--lr-markdown-code-copy-hover-color, var(--lr-color-brand)))
+      var(--lr-icon-button-hover-color, var(--lr-markdown-code-copy-hover-color, var(--lr-icon-button-color, var(--lr-color-brand))))
     );
     --_lr-icon-button-background-active-default: var(
       --lr-markdown-code-copy-active-bg,

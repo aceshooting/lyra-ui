@@ -32,8 +32,7 @@ export const styles = css`
   }
   ${iconActionStyles(":is([part='zoom-in'], [part='zoom-out'], [part='fit'], [part='lock'])", {
     color: 'var(--lr-color-text)',
-    hoverColor: 'var(--lr-color-text)',
-    activeColor: 'var(--lr-color-text)',
+    hoverColorBase: 'var(--lr-color-text)',
     hoverBackground: 'var(--lr-flow-controls-hover-bg, var(--lr-color-neutral-fill-quiet))',
     activeBackground: `var(--lr-flow-controls-active-bg, ${activeFill('var(--lr-flow-controls-hover-bg, var(--lr-color-neutral-fill-quiet))').cssText})`,
   })}

@@ -31,11 +31,15 @@ describe('lr-task-list virtual rows', () => {
     const scroller = await fixture<HTMLElement>(html`<div style="block-size: 1400px; overflow: auto">
       <lr-task-list .maxNodes=${5_000} .items=${items(1_500)}></lr-task-list></div>`);
     const el = scroller.querySelector('lr-task-list')!;
-    const expected = (): number => Math.ceil(scroller.clientHeight / el.shadowRoot!.querySelector<HTMLElement>('[part="item"]')!.offsetHeight) + 8;
+    const filled = (): boolean => {
+      const rows = el.shadowRoot!.querySelectorAll<HTMLElement>('[part="item"]');
+      const beyond = rows[rows.length - 1]!.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+      return beyond > 0 && beyond < 300;
+    };
     for (const size of [1400, 2400, 240]) {
       scroller.style.blockSize = `${size}px`;
       await twoFrames();
-      await waitUntil(() => mounted(el) === expected(), `the rows do not fit a viewport of ${size}px`);
+      await waitUntil(filled, `the rows do not fit a viewport of ${size}px`);
     }
     expect(scroller.scrollTop).to.equal(0);
   });
@@ -122,6 +126,24 @@ describe('lr-task-list virtual rows that can be reordered', () => {
       await waitUntil(() => active(el) === `t${step}`, `ArrowDown reaches task ${step}`);
     }
     expect(stops(el)).to.deep.equal(['t40']);
+  });
+
+  it('keeps the focused row in view while the heights around it are measured', async () => {
+    const uneven = items(1_500).map((task, i) => ({ ...task, label: `${task.label}${' and more words'.repeat(i < 700 ? 0 : (i % 5) * 4)}` }));
+    const scroller = await fixture<HTMLElement>(html`<div style="block-size: 300px; inline-size: 240px; overflow: auto">
+      <lr-task-list reorderable .maxNodes=${5_000} .items=${uneven}></lr-task-list></div>`);
+    const el = scroller.querySelector('lr-task-list')!;
+    await el.updateComplete;
+    await focusByKeyboard(item(el, 't0') as HTMLElement);
+    for (const [key, id] of [['End', 't1499'], ['Home', 't0'], ['End', 't1499']] as const) {
+      await sendKeys({ press: key });
+      await waitUntil(() => active(el) === id, `${key} focuses ${id}`);
+      for (let frame = 0; frame < 3; frame += 1) await twoFrames();
+      const row = item(el, id)!.getBoundingClientRect();
+      const port = scroller.getBoundingClientRect();
+      expect([active(el), stops(el).join()], key).to.deep.equal([id, id]);
+      expect([row.top >= port.top - 1, row.bottom <= port.bottom + 1], `${id} in view`).to.deep.equal([true, true]);
+    }
   });
 
   it('leaves the focus elsewhere when it moved on while the last row waits for its render', async () => {

@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'اصلي کچه',
   imageViewerAnnotate: 'یادښت لیکل',
   imageViewerHighlightsLabel: 'روښانه شوې سیمې',
-  imageViewerHighlightsLimited: 'له {total} څخه {shown} روښانه برخې ښودل کېږي.',
   imageViewerUnlabeledHighlight: 'روښانه شوې برخه {index}',
   imageViewerAnnotationHint: 'د یادښت حالت چالان دی. د سیمې د ځای پر ځای کولو لپاره Enter کېکاږئ، د خوځولو لپاره د غشو کیلي وکاروئ، د کچې بدلولو لپاره Shift او د غشو کیلي ووهئ، د خوندي کولو لپاره Enter یا د لغوه کولو لپاره Escape کېکاږئ.',
   imageViewerAnnotationBoxPosition: 'سیمه په {x} سلنه، {y} سلنه، {width} پر {height} سلنه ده.',

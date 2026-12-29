@@ -91,7 +91,7 @@ export const styles: CSSResultGroup = [css`
   }
   ${iconActionStyles('[part="search-clear"]', {
     color: 'var(--lr-color-text-quiet)',
-    hoverColor: 'var(--lr-color-brand)',
+    hoverColorBase: 'var(--lr-color-brand)',
     hoverBackground: 'var(--lr-color-brand-quiet)',
   })}
   [part="search-clear"]:focus-visible {

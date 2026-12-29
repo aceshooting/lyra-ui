@@ -150,6 +150,14 @@ export const focusRingShorthandInsetPastFrame = css`
   );
 `;
 
+/** The same for a box whose medium border reaches past the edge of a clipping parent. */
+export const focusRingShorthandInsetPastMediumFrame = css`
+  outline: var(--lr-focus-ring);
+  outline-offset: calc(
+    -1 * max(var(--lr-focus-ring-width) + 2 * var(--lr-border-width-medium), var(--lr-focus-ring-width) + var(--lr-focus-ring-offset))
+  );
+`;
+
 /**
  * The hover fill: the given base mixed toward the theme partner by the hover step. Pass the
  * state's OWN fill (the selected or current fill for a selected row), so a selected row keeps its

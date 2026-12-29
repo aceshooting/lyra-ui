@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Usayizi wangempela',
   imageViewerAnnotate: 'Faka amazwana',
   imageViewerHighlightsLabel: 'Izindawo ezigqanyisiwe',
-  imageViewerHighlightsLimited: 'Kuboniswa okugqanyisiwe okungu-{shown} kokungu-{total}.',
   imageViewerUnlabeledHighlight: 'Okugqanyisiwe {index}',
   imageViewerAnnotationHint: 'Imodi yokuchasisa ivuliwe. Cindezela u-Enter ukuze ubeke indawo, bese usebenzisa izinkinobho zomcibisholo ukuyihambisa; cindezela u-Shift nomcibisholo ukuze ushintshe usayizi; u-Enter ukuze ulondoloze noma u-Escape ukuze ukhansele.',
   imageViewerAnnotationBoxPosition: 'Indawo iku-{x}%, {y}%; ububanzi bungu-{width}%, ukuphakama kungu-{height}%.',

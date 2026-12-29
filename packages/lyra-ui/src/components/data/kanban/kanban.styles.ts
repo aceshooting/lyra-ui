@@ -108,8 +108,8 @@ export const styles = css`
   [part='cards'].windowed > [part~='card'] + .spacer + [part~='card'] {
     margin-block-start: var(--lr-kanban-gap, var(--lr-space-s));
   }
-  [part='cards'].large > [part~='card']:not([data-grabbed]),
-  [part='cards'].windowed > [part~='card']:not([data-grabbed]) {
+  /* Not in a windowed cell, which measures its cards: this would give some a placeholder height. */
+  [part='cards'].large > [part~='card']:not([data-grabbed]) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto var(--lr-size-4rem);
   }

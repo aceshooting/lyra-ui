@@ -406,9 +406,8 @@ export const styles = css`
   ${iconActionStyles('.reply-cancel-btn', {
     color: 'var(--lr-color-text-quiet)',
     hoverBackground: 'var(--lr-color-surface)',
-    hoverColor: 'var(--lr-color-text)',
+    hoverColorBase: 'var(--lr-color-text)',
     activeBackground: activeFill('var(--lr-icon-button-hover-bg, var(--lr-color-surface))').cssText,
-    activeColor: 'var(--lr-icon-button-hover-color, var(--lr-color-text))',
   })}
 
   .reply-cancel-btn svg {

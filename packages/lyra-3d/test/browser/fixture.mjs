@@ -398,9 +398,6 @@ const pointerCases = {
 };
 
 Object.assign(cases, Object.fromEntries(modelAsyncCases.map(name => [`model-async:${name}`, async () => ({ model: await runModelAsyncCase(name), passed: true })])));
-// Loaded on demand: the page is as large as its build allows.
-Object.assign(cases, Object.fromEntries(['paint-opacity', 'draws-the-paths-of-graph', 'loop-in-a-large-graph', 'raised-edges', 'dash-patterns']
-  .map((name) => [`graph-gl2-${name}`, async () => (await import('./graph-gl2.mjs')).graphGl2Cases[`graph-gl2-${name}`]()])));
 Object.assign(cases, viewportCases, graphCases, graphSpatialCases, graphSpatialCurveCases, graphSpatialNodeMeshCases, graphGlowCases, pointsCases, panoramaCases, modelCases);
 Object.assign(performanceCases, pointsGpuCases);
 Object.assign(pointerCases, viewportPointerCases, graphPointerCases, pointsPointerCases, panoramaPointerCases);
@@ -442,7 +439,10 @@ window.fixture = {
       cleanup();
     }
   },
-  caseNames: Object.keys(cases),
   pointerCaseNames: Object.keys(pointerCases).filter((name) => !name.includes(':')),
 };
-window.ready = true;
+// In a chunk of its own: the page is as large as its build allows.
+void import('./graph-gl2.mjs').then(({ graphGl2Cases }) => {
+  window.fixture.caseNames = Object.keys(Object.assign(cases, graphGl2Cases));
+  window.ready = true;
+});

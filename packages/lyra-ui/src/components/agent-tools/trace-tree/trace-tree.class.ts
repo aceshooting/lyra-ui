@@ -82,7 +82,6 @@ function otherIcon(): SVGTemplateResult {
 const COMPACT_TOKEN_THRESHOLD = 100_000;
 /** Row counts above this render a windowed slice with spacers so large flat traces stay responsive. */
 const VIRTUAL_ROW_THRESHOLD = 1_000;
-const VIRTUAL_DEFAULT_ROW_HEIGHT = 36;
 const VIRTUAL_OVERSCAN = 8;
 const EMPTY_HIDDEN_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);
 
@@ -403,7 +402,6 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   override disconnectedCallback(): void {
     this.renderRoot?.removeEventListener('focus', this.onRenderRootFocus, true);
     this.virtualWindow.detach();
-    this.virtualRowHeightMeasured = false;
     this.sourceHost.invalidate({ clearReveal: true, clearAnnouncement: true });
     this.pendingAnnouncement = null;
     this.focusedBefore = null;
@@ -517,14 +515,16 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   private limitAnnouncementInitialized = false;
   private previouslyTruncated = false;
   private renderedProjectionTruncated = false;
-  private virtualRowHeight = VIRTUAL_DEFAULT_ROW_HEIGHT;
-  private virtualRowHeightMeasured = false;
-  private readonly virtualWindow = new OuterVirtualWindow(this, {
-    count: () => {
-      const count = this.treeSource === undefined ? this.rowsMemo?.rows.length ?? 0 : 0;
-      return count > VIRTUAL_ROW_THRESHOLD ? count : 0;
+  /** The active span changed, and the window has not reached its row yet. */
+  private activeScrollPending = false;
+  private readonly virtualWindow = new OuterVirtualWindow<SpanRow>(this, {
+    rows: () => {
+      const rows = this.treeSource === undefined ? this.rowsMemo?.rows ?? [] : [];
+      return rows.length > VIRTUAL_ROW_THRESHOLD ? rows : [];
     },
-    rowHeight: () => this.virtualRowHeight,
+    keyOf: (row) => row.span.id,
+    rowSelector: '[part="row"]',
+    rowKey: 'id',
     overscan: VIRTUAL_OVERSCAN,
   });
 
@@ -544,7 +544,6 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
-    this.virtualRowHeightMeasured = false;
     this.sourceHost.invalidate({ clearReveal: true, clearAnnouncement: true });
     this.sourceHost.adopted();
     this.sourceHost.sync(true);
@@ -793,7 +792,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const snapshot = this.buildRowsSnapshot();
     if (snapshot.rows.length > VIRTUAL_ROW_THRESHOLD) {
       const index = snapshot.indexById.get(row.span.id);
-      if (index !== undefined) this.ensureVirtualIndexVisible(index, snapshot.rows.length);
+      if (index !== undefined) this.virtualWindow.reveal(index);
     }
     void this.updateComplete.then(() => {
       if (this.isConnected && this.treeSource === undefined && this.sourceHost.version === version && this.focusedId === row.span.id) {
@@ -847,12 +846,6 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const id = row?.dataset['id'];
     if (id !== undefined) this.selectRow(id);
   };
-
-  private ensureVirtualIndexVisible(index: number, rowCount: number): void {
-    const { start, end } = this.virtualWindow.range();
-    if (index >= start && index < end) return;
-    this.virtualWindow.start = Math.max(0, Math.min(rowCount - 1, index - Math.floor(this.virtualWindow.visibleCount / 2) - VIRTUAL_OVERSCAN));
-  }
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (shouldIgnoreNavigationKey(e)) return;
@@ -1010,14 +1003,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         visibleAncestor(this.focusedId) ??
         visibleAncestor(this.activeSpanId);
 
-      if (rows.length <= VIRTUAL_ROW_THRESHOLD) {
-        this.virtualWindow.start = 0;
-      } else {
-        if (this.virtualWindow.start >= rows.length) this.virtualWindow.start = 0;
-        if (changed.has('activeSpanId') && this.activeSpanId) {
-          const activeIndex = indexById.get(this.activeSpanId);
-          if (activeIndex !== undefined) this.ensureVirtualIndexVisible(activeIndex, rows.length);
-        }
+      if (rows.length > VIRTUAL_ROW_THRESHOLD && changed.has('activeSpanId') && this.activeSpanId) {
+        const activeIndex = indexById.get(this.activeSpanId);
+        if (activeIndex !== undefined) this.virtualWindow.reveal(activeIndex, false);
       }
     }
   }
@@ -1045,22 +1033,11 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       });
     }
     if (this.treeSource !== undefined) { this.sourceHost.updateEffects(); return; }
-    const rowCount = this.rowsMemo!.rows.length;
-    if (rowCount > VIRTUAL_ROW_THRESHOLD) {
-      this.virtualWindow.attach();
-      if (!this.virtualRowHeightMeasured) {
-        const firstRow = this.renderRoot.querySelector<HTMLElement>('[part="row"]');
-        if (firstRow && firstRow.offsetHeight > 0) {
-          const resized = this.virtualRowHeight !== firstRow.offsetHeight;
-          this.virtualRowHeight = firstRow.offsetHeight;
-          this.virtualRowHeightMeasured = true;
-          // The spacers were sized with the default row height; correct the scroll range at once.
-          if (resized) void this.updateComplete.then(() => { this.requestUpdate('virtualRowHeight', null); });
-        }
-      }
-    } else this.virtualWindow.detach();
-    if (changed.has('activeSpanId') && this.activeSpanId) {
-      const row = this.renderedRowById(this.activeSpanId);
+    this.virtualWindow.updated();
+    if (changed.has('activeSpanId')) this.activeScrollPending = true;
+    if (this.activeScrollPending && !this.virtualWindow.revealing) {
+      this.activeScrollPending = false;
+      const row = this.activeSpanId ? this.renderedRowById(this.activeSpanId) : null;
       if (row) {
         const ownerWindow = row.ownerDocument.defaultView;
         const behavior = ownerWindow ? motionScrollBehavior(this) : 'instant';
@@ -1166,13 +1143,10 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (rows.length <= VIRTUAL_ROW_THRESHOLD) {
       return html`${repeat(rows, (row) => row.span.id, (row) => this.renderRow(row, ctx))}`;
     }
-    const { start, end } = this.virtualWindow.range();
-    const focusIndex = indexById.get(this.focusedId!)!;
-    const rowHeight = this.virtualRowHeight;
     return renderWindowedRows({
-      window: { start, endExclusive: end, ...(focusIndex < start || focusIndex >= end ? { pinned: focusIndex } : {}) },
+      window: this.virtualWindow.range(indexById.get(this.focusedId!)),
       count: rows.length,
-      offsetOf: (index) => index * rowHeight,
+      offsetOf: this.virtualWindow.offsetOf,
       keyOf: (index) => rows[index]!.span.id,
       row: (index) => this.renderRow(rows[index]!, ctx),
     });

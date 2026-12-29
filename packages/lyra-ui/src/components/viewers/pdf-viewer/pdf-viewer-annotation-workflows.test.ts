@@ -156,6 +156,18 @@ describe('PDF viewer public annotation workflows', () => {
     expect(changes).to.equal(0);
     expect(viewer.annotations).to.have.length(1_000);
     expect(pageRoot(viewer)!.querySelector('[part~="annotation-rect"]') === null).to.equal(true);
+    const notice = (): string | null | undefined => viewer.shadowRoot!.querySelector('[part="limit"]')?.textContent;
+    expect(notice()).to.equal(strings.pdfViewerAnnotationLimit);
+    (viewer as unknown as { annotationsController: { resetDocumentState(): void } }).annotationsController.resetDocumentState();
+    viewer.requestUpdate();
+    await viewer.updateComplete;
+    expect(notice(), 'nothing left of the former document').to.equal(undefined);
+    viewer.annotations = [...annotations, { ...note, id: 'one-more' }];
+    await viewer.updateComplete;
+    expect(notice()).to.equal(strings.pdfViewerAnnotationLimit);
+    viewer.annotations = [note];
+    await viewer.updateComplete;
+    expect(notice()).to.equal(undefined);
   });
 
   it('returns keyboard focus to the toolbar after removing the last annotation', async () => {

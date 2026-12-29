@@ -270,7 +270,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'positivo',
   statTrendBad: 'negativo',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Archivos',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Variables de entorno',
   envListReveal: 'Mostrar {name}',

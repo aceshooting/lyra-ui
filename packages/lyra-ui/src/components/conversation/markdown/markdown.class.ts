@@ -217,7 +217,7 @@ export interface LyraMarkdownEventMap extends LyraAnchorTargetEventMap {
  * @cssprop [--lr-markdown-code-copy-bg=transparent] - Fenced copy control background at rest.
  * @cssprop [--lr-markdown-code-copy-hover-bg=var(--lr-color-brand-quiet)] - Fenced copy control hover background.
  * @cssprop --lr-markdown-code-copy-active-bg - Fenced copy control pressed background.
- * @cssprop [--lr-markdown-code-copy-hover-color=var(--lr-color-brand)] - Fenced copy control glyph
+ * @cssprop [--lr-markdown-code-copy-hover-color=var(--lr-icon-button-color, var(--lr-color-brand))] - Fenced copy control glyph
  *   color while hovered.
  * @cssprop [--lr-markdown-code-copy-active-color=var(--lr-markdown-code-copy-hover-color)] - Fenced
  *   copy control glyph color while pressed.

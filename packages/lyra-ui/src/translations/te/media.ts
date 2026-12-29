@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'అసలు పరిమాణం',
   imageViewerAnnotate: 'వ్యాఖ్యను జోడించండి',
   imageViewerHighlightsLabel: 'హైలైట్ చేసిన ప్రాంతాలు',
-  imageViewerHighlightsLimited: '{total} హైలైట్‌లలో {shown} చూపబడుతున్నాయి.',
   imageViewerUnlabeledHighlight: 'హైలైట్ {index}',
   imageViewerAnnotationHint: 'వ్యాఖ్య మోడ్ ఆన్‌లో ఉంది. ప్రాంతాన్ని ఉంచడానికి Enter నొక్కండి; దాన్ని కదిలించడానికి బాణం కీలను, పరిమాణం మార్చడానికి Shiftతో బాణం కీలను నొక్కండి. సేవ్ చేయడానికి Enter లేదా రద్దు చేయడానికి Escape నొక్కండి.',
   imageViewerAnnotationBoxPosition: 'ప్రాంతం x {x} శాతం, y {y} శాతంలో ఉంది; వెడల్పు {width} శాతం, ఎత్తు {height} శాతం.',

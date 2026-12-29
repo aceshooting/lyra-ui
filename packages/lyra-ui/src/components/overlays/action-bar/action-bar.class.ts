@@ -29,6 +29,7 @@ import { closeIcon } from '../../../internal/icons.js';
 import { holdSlideIn } from '../../../internal/registered-animation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
+import { animationFinishes } from '../../../internal/css-motion-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
@@ -499,10 +500,7 @@ export class LyraActionBar extends LyraElement<LyraActionBarEventMap> {
     const view = this.ownerDocument.defaultView;
     if (toolbar && view && !prefersReducedMotion(this)) {
       void view.getComputedStyle(toolbar).opacity;
-      const animations = toolbar.getAnimations({ subtree: true }).filter((animation) => {
-        const end = animation.effect?.getComputedTiming().endTime;
-        return typeof end === 'number' && Number.isFinite(end);
-      });
+      const animations = toolbar.getAnimations({ subtree: true }).filter(animationFinishes);
       await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
     } else {
       await Promise.resolve();

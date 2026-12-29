@@ -36,18 +36,18 @@ const pointer = (x: number, y: number, extra: PointerEventInit = {}): PointerEve
 });
 
 describe('lr-kanban edge cases', () => {
-  it('re-observes windowed stride when renderCard changes before and after measurement and handles cell height resize', async () => {
+  it('keeps its window when renderCard changes before and after the cards are measured, and when the cell is resized', async () => {
     const el = await fixture<LyraKanban>(html`
       <lr-kanban virtualize-threshold="20" .columns=${COLUMNS} .cards=${[...manyCards(80, 'todo'), { id: 'other', column: 'done', label: 'Other' }]}></lr-kanban>
     `);
     el.style.setProperty('--lr-kanban-cell-max-block-size', '200px');
 
-    // Replace renderCard before ResizeObserver delivers the initial stride measurement.
+    // Replace renderCard before the first cards are measured.
     el.renderCard = (item) => html`<span>${item.label}</span>`;
     await el.updateComplete;
     await twoFrames();
 
-    // After stride has been measured, replace renderCard again to trigger observeFirstStrideCard().
+    // Replace it again once they are.
     el.renderCard = (item) => html`<div class="tall">${item.label}<br />Detail line</div>`;
     await el.updateComplete;
     await twoFrames();

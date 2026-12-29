@@ -1190,7 +1190,7 @@ export function checkUsage(targets, options = {}) {
     for (const occurrence of occurrences) {
       const element = catalog.elements.get(occurrence.tag);
       if (!element) {
-        const suggestion = nearest(occurrence.tag, catalog.tagNames, { close: true });
+        const suggestion = nearest(occurrence.tag, catalog.tagNames, 0.5);
         candidates.push({
           rule: 'unknown-tag',
           severity: 'error',
@@ -1233,7 +1233,7 @@ export function checkUsage(targets, options = {}) {
       const removedAs = (kind, name, current) =>
         catalog.removedNames.describe(occurrence.tag, kind, name, (candidate) => current.has(candidate));
       const unknownMessage = (kind, name, replacement, known) => {
-        const suggestion = replacement ? undefined : nearest(kind === 'property' ? name : name.toLowerCase(), [...known].sort(), { close: true });
+        const suggestion = replacement ? undefined : nearest(kind === 'property' ? name : name.toLowerCase(), [...known].sort(), 0.5);
         return `Unknown ${kind} "${name}" on <${occurrence.tag}>.${replacement ? ` ${replacement}` : suggestion ? ` Did you mean "${suggestion}"?` : ''}`;
       };
       const range = ranges.get(occurrence.start);

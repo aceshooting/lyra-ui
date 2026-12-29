@@ -133,7 +133,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Ìjíròrò',
   agentWorkspaceDetails: 'Àlàyé ìṣiṣẹ́',
   agentWorkspaceRun: 'Ìṣiṣẹ́ aṣojú',
-  agentWorkspaceTools: 'Àwọn irinṣẹ́',
   agentWorkspaceRetrieval: 'Àyíká tí a gbà padà',
   agentWorkspaceGrounding: 'Ìpìlẹ̀ ẹ̀rí',
   agentWorkspaceContext: 'Àyíká',

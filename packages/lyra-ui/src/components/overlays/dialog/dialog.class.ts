@@ -38,6 +38,7 @@ import {
   targetNearRemoved,
   type FocusReturnTarget,
 } from '../../../internal/deferred-focus-return.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { HostDescription } from '../../../internal/host-description.js';
 import { hasRealContent, hostAriaLabel as authoredHostLabel, nextId } from '../../../internal/a11y.js';
 import { isSlotElement } from '../../../internal/slot-content.js';
@@ -308,7 +309,7 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @cssprop [--lr-dialog-header-bg=transparent] - Background of the dialog header row.
  * @cssprop [--lr-dialog-close-color=var(--lr-color-text-quiet)] - Resting foreground colour of the
  *   built-in close button without cascading `--lr-icon-button-color` into slotted body controls.
- * @cssprop [--lr-dialog-close-hover-color=var(--lr-color-brand)] - Hover and press foreground
+ * @cssprop [--lr-dialog-close-hover-color=var(--lr-icon-button-color, var(--lr-color-brand))] - Hover and press foreground
  *   colour of the built-in close button.
  * @cssprop [--lr-dialog-close-hover-bg=var(--lr-color-brand-quiet)] - Hover background of the
  *   built-in close button (and base for its press fill).
@@ -355,7 +356,7 @@ const FULLSCREEN_NARROW_QUERY = '(max-width: 40rem)';
  * @cssprop [--lr-icon-button-active-bg] - Background fill of the close button while pressed. Unset, it
  *   is a stronger mix of the hover fill.
  * @cssprop [--lr-icon-button-color=var(--lr-dialog-close-color, var(--lr-color-text-quiet))] - Icon color of the close button.
- * @cssprop [--lr-icon-button-hover-color=var(--lr-dialog-close-hover-color, var(--lr-color-brand))] - Icon
+ * @cssprop [--lr-icon-button-hover-color=var(--lr-dialog-close-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))] - Icon
  *   color of the close button on hover.
  * @cssprop [--lr-icon-button-active-color] - Icon color of the close button while pressed. Unset, it is
  *   the hover color.
@@ -1415,7 +1416,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     // and in the hydrating first render, which must reproduce the server's titled header.
     const renderHeading =
       !suppressHeader && !this.headingText &&
-      (this.hasLabelSlot || (this.withLabel && (isServer || this.renderSlotPresence(false))) || (this.label ?? '').length > 0 || !!this.heading);
+      (this.hasLabelSlot || (this.withLabel && (isServer || this.renderSlotPresence(false))) || normalizeLabel(this.label) !== undefined || !!this.heading);
     // The reactive attribute mirror reports presence; the shared reading treats a whitespace-only
     // value as absent while keeping an explicitly empty one.
     const hostName = this.hostAriaLabel === null ? null : authoredHostLabel(this);
@@ -1443,7 +1444,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
                         part="heading title label"
                         role=${headingLevel ? 'heading' : nothing}
                         aria-level=${headingLevel ?? nothing}
-                        ><slot name="label" @slotchange=${this.onLabelSlotChange}>${this.label || this.heading}</slot></div>`
+                        ><slot name="label" @slotchange=${this.onLabelSlotChange}>${normalizeLabel(this.label) === undefined ? this.heading : this.label}</slot></div>`
                     : nothing}${renderActions
                     ? html`<span part="header-actions"><slot name="header-actions"></slot></span>`
                     : nothing}${!this.withoutClose

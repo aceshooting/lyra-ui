@@ -51,9 +51,8 @@ export const styles = css`
   ${iconActionStyles("[part='stop-button']", {
     color: 'var(--lr-color-text)',
     hoverBackground: 'var(--lr-icon-button-bg, var(--lr-color-surface))',
-    hoverColor: 'var(--lr-color-brand)',
+    hoverColorBase: 'var(--lr-color-brand)',
     activeBackground: activeFill('var(--lr-icon-button-hover-bg, var(--lr-icon-button-bg, var(--lr-color-surface)))').cssText,
-    activeColor: 'var(--lr-icon-button-hover-color, var(--lr-color-brand))',
     background: 'var(--lr-color-surface)',
   })}
   [part='stop-button'] {

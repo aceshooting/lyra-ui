@@ -56,13 +56,17 @@ export interface Lyra3dViewport {
   resize(width: number, height: number): void;
   /**
    * Schedules one render on the next animation frame. After `true` (new content) that render also
-   * reports the item under a resting pointer again, even if it has the same index as before.
+   * reports the item under a resting pointer again, even if it has the same index as before. Call it
+   * before the change: the item under a press in progress is read from the content still shown.
    */
   invalidate(contentChanged?: boolean): void;
   /** Runs `callback` before every render; returns an unsubscribe function. */
   onFrame(callback: (time: number) => void): () => void;
   /** The item at a CSS-pixel point in {@link Lyra3dViewport.pickScene}, rendered now. */
   pickAt(x: number, y: number): number | null;
+  /** The item a press at a CSS-pixel point means, or `undefined` while new content waits for its
+   *  frame and the canvas shows another item there. */
+  clickedItem?(x: number, y: number): number | null | undefined;
   project(point: Lyra3dWorldPoint): Lyra3dProjectedPoint | null;
   /** Renders immediately (tests, and engines that need a synchronous frame). */
   renderNow(): void;

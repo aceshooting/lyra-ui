@@ -144,8 +144,8 @@ function distance(left, right) {
   return previous[right.length];
 }
 
-/** The candidate with the fewest edits; with `close`, only when it is near enough to be a typing slip. */
-export function nearest(name, names, { close = false } = {}) {
+/** The candidate with the fewest edits, if it is near enough to be a typing slip: at most the `share` of the name. */
+export function nearest(name, names, share) {
   let best;
   let score = Infinity;
   for (const candidate of names) {
@@ -156,7 +156,7 @@ export function nearest(name, names, { close = false } = {}) {
       score = edits;
     }
   }
-  return close && score > Math.max(3, Math.ceil(name.length / 2)) ? undefined : best;
+  return score > Math.max(3, Math.ceil(name.length * share)) ? undefined : best;
 }
 
 /** Blanks each complete CSS or HTML comment in `text`; an unclosed one stays. Linear: a missing end is looked up once per kind. */
@@ -239,8 +239,9 @@ export function runCheckTokens(args) {
     for (const file of files) {
       for (const { name, line, column } of sourceTokens(readFileSync(file, 'utf8'), file)) {
         if (known.has(name)) continue;
-        if (!suggestions.has(name)) suggestions.set(name, nearest(name, names));
-        console.error(`${relative(process.cwd(), file)}:${line}:${column}: Unknown token ${name}. Did you mean ${suggestions.get(name)}?`);
+        if (!suggestions.has(name)) suggestions.set(name, nearest(name, names, 0.3));
+        const suggestion = suggestions.get(name);
+        console.error(`${relative(process.cwd(), file)}:${line}:${column}: Unknown token ${name}.${suggestion ? ` Did you mean ${suggestion}?` : ''}`);
         findings++;
       }
     }

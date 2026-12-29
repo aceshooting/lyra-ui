@@ -74,10 +74,10 @@ function isReorderOwnerState(value: unknown): value is ReorderOwnerState {
  * ancestor themes only the requested hover or pressed state without replacing shared brand tokens.
  * @cssprop [--lr-reorder-item-move-button-hover-bg=var(--lr-color-brand-quiet)] - Background of a
  *   hovered move button.
- * @cssprop [--lr-reorder-item-move-button-hover-color=var(--lr-color-brand)] - Text color of a
+ * @cssprop [--lr-reorder-item-move-button-hover-color=var(--lr-icon-button-color, var(--lr-color-brand))] - Text color of a
  *   hovered move button.
  * @cssprop [--lr-reorder-item-move-button-active-bg=color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of a pressed move button.
- * @cssprop [--lr-reorder-item-move-button-active-color=var(--lr-color-brand)] - Text color of a
+ * @cssprop [--lr-reorder-item-move-button-active-color=var(--lr-reorder-item-move-button-hover-color)] - Text color of a
  *   pressed move button.
  * @status stable
  * @since 6.0.0

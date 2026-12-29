@@ -8,6 +8,7 @@ import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { collectionSupport, getCollectionDateTime } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { resolveDateSource } from '../../../internal/locale-date.js';
 import {
@@ -23,7 +24,7 @@ import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_notificationListEmpty, LYRA_DEFAULT_notificationListMarkAllRead, LYRA_DEFAULT_notificationListMarkRead, LYRA_DEFAULT_notificationListMarkReadFor, LYRA_DEFAULT_notificationListUnread, LYRA_DEFAULT_toastRegion } from '../../../internal/default-strings/overlays.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_showMore, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_mediaCardOpenName, LYRA_DEFAULT_open, LYRA_DEFAULT_showMore, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -144,6 +145,7 @@ interface NotificationRowCopy {
  * @csspart metadata - Actor and relative time.
  * @csspart excerpt - Notification excerpt.
  * @csspart unread-marker - Visible unread badge.
+ * @csspart limit - Localized notice shown when an input limit cut `items`.
  * @csspart empty - Empty-state container.
  * @cssprop [--lr-avatar-size=var(--lr-size-2rem)] - Diameter of the row avatars and the width
  *   every row reserves for one.
@@ -156,6 +158,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     agentQuestionFormLoadFailed: LYRA_DEFAULT_agentQuestionFormLoadFailed,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     mediaCardOpenName: LYRA_DEFAULT_mediaCardOpenName,
     notificationListEmpty: LYRA_DEFAULT_notificationListEmpty,
     notificationListMarkAllRead: LYRA_DEFAULT_notificationListMarkAllRead,
@@ -423,7 +426,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
             <p class="limit" role="note">${this.localize('treeLimit', undefined, { count: this.formatLocaleNumber(projection.visible.length) })}</p>
             <div class="more"><lr-button data-show-more size="s" appearance="plain" .locale=${locale} .strings=${this.strings}
               @click=${this.showMore} wrap>${this.localize('showMore')}</lr-button></div>` : nothing}` : html`
-          <div part="empty"><slot name="empty">${this.localize('notificationListEmpty')}</slot></div>`}
+          <div part="empty"><slot name="empty">${this.localize('notificationListEmpty')}</slot></div>`}${renderInputLimit(this, 'items', () => this.localize('toastRegion'))}
       </section>`;
   }
 }

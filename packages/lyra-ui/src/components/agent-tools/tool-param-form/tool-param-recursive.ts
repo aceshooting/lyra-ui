@@ -378,13 +378,9 @@ export function resolveEffectiveSchemaValue(
 }
 
 /** Builds a safe initial item value when the user adds a row to a repeatable array. */
-function defaultRepeatableItemValue(
-  itemProp: ToolParamFormProperty,
-  depth = 0,
-): unknown {
+function defaultRepeatableItemValue(itemProp: ToolParamFormProperty): unknown {
   const fallback = schemaPropertyFallback(itemProp);
   if (fallback !== undefined) return fallback;
-  if (depth >= MAX_SCHEMA_DEPTH) return '';
   switch (itemProp.type) {
     case 'string': {
       const choices = toolParamChoices(itemProp);
@@ -400,7 +396,7 @@ function defaultRepeatableItemValue(
       return false;
     case 'object':
       return isNestedObjectProperty(itemProp)
-        ? materializeObjectValue(itemProp.properties!, {}, depth + 1, { remaining: MAX_VALUE_ENTRIES })
+        ? materializeObjectValue(itemProp.properties!, {}, 1, { remaining: MAX_VALUE_ENTRIES })
         : {};
     case 'array':
       return [];

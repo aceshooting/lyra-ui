@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Original-Gréisst',
   imageViewerAnnotate: 'Annotéieren',
   imageViewerHighlightsLabel: 'Markéiert Beräicher',
-  imageViewerHighlightsLimited: '{shown} vun {total} Markéierunge ginn ugewisen.',
   imageViewerUnlabeledHighlight: 'Markéierung {index}',
   imageViewerAnnotationHint: 'Annotatiounsmodus aktiv. Dréckt op Enter, fir e Beräich ze setzen, réckelt en da mat de Feiltasten, ännert mat Shift plus Feiltaste seng Gréisst, späichert mat Enter oder briecht mat Escape of.',
   imageViewerAnnotationBoxPosition: 'Beräich bei {x} Prozent, {y} Prozent, {width} op {height} Prozent.',

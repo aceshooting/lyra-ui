@@ -45,11 +45,10 @@ describe('matrix frozen label bands (sticky-labels)', () => {
       'no scroll container is introduced for an existing consumer',
     ).to.be.true;
     expect(el.shadowRoot!.querySelectorAll('canvas').length, 'one canvas, as before').to.equal(1);
-    expect(part(el, 'canvas')!.parentElement!.getAttribute('part')).to.equal('base');
-    expect(
-      part(el, 'tooltip')!.parentElement!.getAttribute('part'),
-      'the tooltip only moves into the scrollport that the frozen modes introduce',
-    ).to.equal('base');
+    const frame = part(el, 'canvas')!.parentElement!;
+    expect(frame.parentElement!.getAttribute('part')).to.equal('base');
+    expect(getComputedStyle(frame).overflow, 'the frame of the canvas does not scroll').to.equal('visible');
+    expect(part(el, 'tooltip')!.parentElement === frame, 'the tooltip has the origin of the canvas').to.equal(true);
   });
 
   it('freezes the row gutter at exactly the painted padLeft under sticky-labels="rows"', async () => {

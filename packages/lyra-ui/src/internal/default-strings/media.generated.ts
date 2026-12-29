@@ -161,7 +161,6 @@ export const LYRA_DEFAULT_imageViewerFitContain: LyraMessage = 'Fit image';
 export const LYRA_DEFAULT_imageViewerFitLabel: LyraMessage = 'Fit';
 export const LYRA_DEFAULT_imageViewerFitWidth: LyraMessage = 'Fit width';
 export const LYRA_DEFAULT_imageViewerHighlightsLabel: LyraMessage = 'Highlighted regions';
-export const LYRA_DEFAULT_imageViewerHighlightsLimited: LyraMessage = 'Showing {shown} of {total} highlights.';
 export const LYRA_DEFAULT_imageViewerLabel: LyraMessage = 'Image viewer';
 export const LYRA_DEFAULT_imageViewerRotate: LyraMessage = 'Rotate';
 export const LYRA_DEFAULT_imageViewerUnlabeledHighlight: LyraMessage = 'Highlight {index}';

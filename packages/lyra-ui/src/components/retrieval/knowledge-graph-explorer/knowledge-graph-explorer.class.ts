@@ -183,9 +183,9 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  * @event lr-path-request - `detail: { sourceNodeId, targetNodeId }`.
  * @event lr-pin-change-request - Cancelable pin toggle proposal.
  * @event lr-pin-change - `detail: { pinnedNodeIds }`.
- * @event lr-search-change - The user typed in the toolbar's search box.
- * @event lr-hidden-types-change-request - Cancelable legend visibility proposal.
- * @event lr-hidden-types-change - A node type's visibility changed via the composed legend.
+ * @event lr-search-change - The user typed in the toolbar's search box, or opened an entity that the search left out.
+ * @event lr-hidden-types-change-request - Cancelable proposal to show or hide node types, from the legend, the button that shows all types or an entity that the filter left out.
+ * @event lr-hidden-types-change - The user changed which node types are hidden.
  * @event lr-node-activate - Bubbles unchanged with `{ nodeId, x, y, z? }`.
  * @event lr-engine-fallback - Bubbles unchanged from the composed graph.
  * @event lr-node-render-error - Bubbles unchanged from the composed graph.
@@ -336,7 +336,12 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     activationGeneration: () => this.detailController.activationGeneration,
     invalidateActivation: () => this.detailController.invalidateActivation(),
     clearInternalSelectionAssignment: () => { this.detailController.internalSelectionAssignment = undefined; },
-    setInternalSelectedNodeId: (value, request) => this.setInternalSelectedNodeId(value, request),
+    setInternalSelectedNodeId: (value) => { this.setInternalSelectedNodeId(value); },
+    requestSelectedNodeId: (value) => this.requestSelectedNodeId(value),
+    watchSelection: () => this.watchWrites(this.selectionGuard),
+    watchTypeFilter: () => this.watchTypeFilter(),
+    requestHiddenTypes: (hiddenTypes) => this.requestHiddenTypes(hiddenTypes),
+    emitHiddenTypes: () => this.emitHiddenTypes(),
     openDetailAt: (id, rect, onOpened, place) => this.openDetailAt(id, rect, onOpened, place),
     closePopoverSilently: () => this.detailController.closePopoverSilently(),
     popoverOpen: () => Boolean(this.popoverEl?.open),
@@ -763,34 +768,33 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     if (changed.has('selectedNodeId')) this.detailController.handleSelectionUpdated();
   }
 
-  private setInternalSelectedNodeId(value: string | null, request = false): boolean {
+  /** False when a listener refused the selection or made one of its own. */
+  private requestSelectedNodeId(value: string | null): boolean {
     if (Object.is(this.selectedNodeId, value)) return true;
-    let committed = false;
+    let accepted = false;
     const connected = this.isConnected;
-    const commit = (): void => {
-      if (request && connected && !this.isConnected) return;
-      committed = true;
-      this.detailController.internalSelectionAssignment = { value };
-      this.sourceController.sourceAssigned = true;
-      this.selectedNodeId = value;
-      this.sourceController.sourceAssigned = false;
-      this.emit('lr-selection-change', {
-        selectedNodeId: value,
-        selectedNodeIds: value ? [value] : [],
-        selectedEdgeIds: [],
-      });
-    };
-    if (!request) {
-      commit();
-      return true;
-    }
     requestThenCommit({
       requestDetail: { selectedNodeId: value, previousSelectedNodeId: this.selectedNodeId },
       emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-selection-change-request', detail, init),
       guard: this.selectionGuard,
-      commit,
+      commit: () => { accepted = !connected || this.isConnected; },
     });
-    return committed;
+    return accepted;
+  }
+
+  private setInternalSelectedNodeId(value: string | null, request = false): boolean {
+    if (Object.is(this.selectedNodeId, value)) return true;
+    if (request && !this.requestSelectedNodeId(value)) return false;
+    this.detailController.internalSelectionAssignment = { value };
+    this.sourceController.sourceAssigned = true;
+    this.selectedNodeId = value;
+    this.sourceController.sourceAssigned = false;
+    this.emit('lr-selection-change', {
+      selectedNodeId: value,
+      selectedNodeIds: value ? [value] : [],
+      selectedEdgeIds: [],
+    });
+    return true;
   }
 
   override disconnectedCallback(): void {
@@ -888,31 +892,42 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     this.emit('lr-path-request', { sourceNodeId, targetNodeId });
   }
 
+  private emitHiddenTypes(): void {
+    this.emit('lr-hidden-types-change', { hiddenTypes: this.hiddenTypes });
+  }
+
   private onVisibilityChange = (event: CustomEvent<{ hiddenTypes: string[] }>): void => {
     event.stopPropagation();
     this.hiddenTypes = event.detail.hiddenTypes;
-    this.emit('lr-hidden-types-change', { hiddenTypes: this.hiddenTypes });
+    this.emitHiddenTypes();
   };
 
   private onVisibilityChangeProposal = (event: CustomEvent<{ hiddenTypes: string[] }>): void => {
     event.stopPropagation();
-    const previous = this.hiddenTypes;
-    const types = this.nodeTypes;
-    const mark = this.hiddenTypesGuard.open();
-    if (
-      this.emit(
-        'lr-hidden-types-change-request',
-        { hiddenTypes: event.detail.hiddenTypes, previousHiddenTypes: isRuntimeArray(previous) ? [...previous] : [] },
-        { cancelable: true },
-      ).defaultPrevented
-      || this.hiddenTypesGuard.touchedSince(mark)
-      || previous !== this.hiddenTypes
-      || types !== this.nodeTypes
-      || !this.isConnected
-    ) {
-      event.preventDefault();
-    }
+    if (!this.requestHiddenTypes(event.detail.hiddenTypes)) event.preventDefault();
   };
+
+  /** Tells whether nothing has been written since this call. For a guarded property the same value counts as well. */
+  private watchWrites(guard: VetoWriteGuard, ...names: ('graphSource' | 'hiddenTypes' | 'nodeTypes')[]): () => boolean {
+    const mark = guard.open();
+    const values = names.map((name) => this[name]);
+    return () => !guard.touchedSince(mark) && names.every((name, index) => this[name] === values[index]) && this.isConnected;
+  }
+
+  private watchTypeFilter(): () => boolean {
+    return this.watchWrites(this.hiddenTypesGuard, 'graphSource', 'hiddenTypes', 'nodeTypes');
+  }
+
+  /** False when a listener refused the change, made one of its own or replaced the source. */
+  private requestHiddenTypes(hiddenTypes: string[]): boolean {
+    const previous = this.hiddenTypes;
+    const unchanged = this.watchTypeFilter();
+    return !this.emit(
+      'lr-hidden-types-change-request',
+      { hiddenTypes, previousHiddenTypes: isRuntimeArray(previous) ? [...previous] : [] },
+      { cancelable: true },
+    ).defaultPrevented && unchanged();
+  }
 
   private onSearchInput = (event: CustomEvent<{ value: string }>): void => {
     event.stopPropagation();
@@ -1095,7 +1110,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
               ></lr-graph-legend>`}
         </div>
         ${this.graphSource !== undefined && sourceFilter.empty
-          ? html`<p part="source-status">${this.localize(sourceFilter.invalid ? 'statusError' : 'graphExplorerAllTypesHidden')}</p><button type="button" part="source-clear" data-source-clear-types @click=${() => { if (!sourceCurrent()) return; this.hiddenTypes = []; this.emit('lr-hidden-types-change', { hiddenTypes: this.hiddenTypes }); }}>${this.localize('graphExplorerClearTypes')}</button>`
+          ? html`<p part="source-status">${this.localize(sourceFilter.invalid ? 'statusError' : 'graphExplorerAllTypesHidden')}</p><button type="button" part="source-clear" data-source-clear-types @click=${() => { if (!sourceCurrent() || !this.requestHiddenTypes([])) return; this.hiddenTypes = []; this.emitHiddenTypes(); }}>${this.localize('graphExplorerClearTypes')}</button>`
           : nothing}
         ${this.popoverPart.any ? html`<p part="load-error">${this.localize('agentQuestionFormLoadFailed')}</p>` : renderMissingNotice(this)}
         ${this.inputLimitMessages().map((message) => html`<p part="input-limit" role="note">${message}</p>`)}

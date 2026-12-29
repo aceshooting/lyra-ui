@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Beszélgetés',
   agentWorkspaceDetails: 'Futtatás részletei',
   agentWorkspaceRun: 'Ügynökfuttatás',
-  agentWorkspaceTools: 'Eszközök',
   agentWorkspaceRetrieval: 'Lekért kontextus',
   agentWorkspaceGrounding: 'Megalapozás',
   agentWorkspaceContext: 'Kontextus',

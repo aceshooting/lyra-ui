@@ -1,4 +1,5 @@
 import { getSegmenter } from '../../../internal/intl-cache.js';
+import { foldCase } from '../../../internal/search-haystack.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 
 /** Layout orientation of `<lr-org-chart>`: top-down (`'vertical'`) or inline-start-to-end (`'horizontal'`). */
@@ -430,7 +431,7 @@ export function normalizeOrgChartModel(
       }
     }
 
-    const searchText = [
+    const searchText = foldCase([
       candidate.name,
       candidate.title,
       candidate.department,
@@ -439,8 +440,7 @@ export function normalizeOrgChartModel(
       candidate.id,
     ]
       .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
+      .join(' '));
 
     const entry: OrgChartEntry = Object.freeze({
       id: candidate.id,
@@ -566,7 +566,7 @@ export function computeSearchAndCollapsed(
   query: string,
   closedDuringSearch: ReadonlySet<string> = new Set(),
 ): { readonly effectiveCollapsed: ReadonlySet<string>; readonly matches: ReadonlySet<string> } {
-  const needle = query.trim().toLowerCase();
+  const needle = foldCase(query.trim());
   if (!needle) {
     return { effectiveCollapsed: userCollapsed, matches: new Set<string>() };
   }

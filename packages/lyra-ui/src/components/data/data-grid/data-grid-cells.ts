@@ -1,10 +1,11 @@
+import { holdFocus } from '../../../internal/control-focus-repair.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { columnValue } from './data-grid-processing.js';
 import type { DataGridCellContextMenuDetail, DataGridColumn } from './data-grid-types.js';
-import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/key-guards.js';
-import { displayItemKey, arrayHasKey, isElementValue, VIRTUAL_OVERSCAN, type DataDisplayRow } from './data-grid-support.js';
+import { displayItemKey, ROW_CONTROL, arrayHasKey, isElementValue, VIRTUAL_OVERSCAN, type DataDisplayRow } from './data-grid-support.js';
 import type { GridHost, DataGridProjection, GridServices, GridScroll, GridFocus } from './data-grid-projection.js';
 import type { DataGridViewport } from './data-grid-viewport.js';
 import type { DataGridColumns } from './data-grid-columns.js';
@@ -13,14 +14,12 @@ import type { DataGridSelectionAccess } from './data-grid-io.js';
 /** How long after a reported Shift+F10 the platform's own follow-up contextmenu is absorbed. */
 const KEYBOARD_CONTEXT_MENU_WINDOW_MS = 1000;
 
-/** The checkbox or radio button that selects a row; a cell editor is an `input` too. */
-const ROW_CONTROL = 'input[aria-labelledby^="select-row-label"]';
 const EDITOR = '[part~="cell-editor"]';
 
 /** The part of a row that has the focus before an update. */
 interface FocusedRowPart {
   readonly element: HTMLElement;
-  readonly kind: 'cell' | 'control' | 'editor';
+  readonly kind: 'cell' | 'control' | 'editor' | 'content';
   readonly rowKey: string;
   readonly position: number;
   readonly columnId: string | undefined;
@@ -34,9 +33,11 @@ function focusedRowPart(active: Element | null, rowsChanged: boolean): FocusedRo
   const row = element?.closest<HTMLElement>('[data-virtual-item-key]');
   const kind = element?.hasAttribute('data-focus-cell') ? 'cell'
     : element?.matches(ROW_CONTROL) ? 'control'
-    : element?.matches(EDITOR) ? 'editor' : undefined;
+    : element?.matches(EDITOR) ? 'editor'
+    : element?.closest('[data-focus-cell]') ? 'content' : undefined;
   if (!element || !row || !kind) return undefined;
-  const { selectionStart: start, selectionEnd: end, selectionDirection } = element;
+  const start = kind === 'editor' ? element.selectionStart : null;
+  const end = kind === 'editor' ? element.selectionEnd : null;
   return {
     element,
     kind,
@@ -44,7 +45,7 @@ function focusedRowPart(active: Element | null, rowsChanged: boolean): FocusedRo
     position: Number(row.dataset['visibleIndex']),
     columnId: element.closest<HTMLElement>('[data-column-id]')?.dataset['columnId'],
     rowsChanged,
-    selection: typeof start === 'number' && typeof end === 'number' ? [start, end, selectionDirection] : undefined,
+    selection: typeof start === 'number' && typeof end === 'number' ? [start, end, element.selectionDirection] : undefined,
   };
 }
 
@@ -302,10 +303,11 @@ export class DataGridCells<Row> {
         return;
       }
     }
+    const mayFocus = captureFocusContinuity(this.host);
     void this.host.updateComplete.then(() => {
       if (
         generation !== this.focusCellGeneration ||
-        !this.host.isConnected ||
+        !mayFocus() ||
         this.host.editingCell !== null
       )
         return;
@@ -520,11 +522,12 @@ export class DataGridCells<Row> {
     }
   }
 
-  /** The row of a focused cell or of an element that the update dropped, or -1. Rows that are created
-   *  again must include it, even out of view. */
+  /** The row of a focused cell or row control, or of an editor that the update dropped, or -1. Rows that
+   *  are created again must include it, even out of view. A row control does not move the roving position. */
   get rowToKeep(): number {
     const before = this.#focusedBefore;
-    return before && !before.rowsChanged && (before.kind === 'cell' || !before.element.isConnected) ? this.cursor.row : -1;
+    if (!before || before.rowsChanged || (before.kind === 'editor' && before.element.isConnected)) return -1;
+    return before.kind === 'control' ? before.position : this.cursor.row;
   }
 
   restoreFocus(): void {
@@ -532,7 +535,15 @@ export class DataGridCells<Row> {
     const restoreCell = this.restoreCellFocus;
     this.#focusedBefore = undefined;
     this.restoreCellFocus = false;
-    if (!mayRestoreHostFocus(this.host)) return;
+    if (!this.host.isConnected || !mayRestoreHostFocus(this.host)) return;
+    // A failed refresh can replace the body without changing the rows in the model.
+    if (before && ((this.host.error && !this.host.loading) || !this.model.displayCount || !this.model.visibleColumns.length)) {
+      if (shadowFocusTarget(this.host)) return;
+      const table = this.host.renderRoot.querySelector<HTMLElement>('[part="table"]');
+      const stop = table?.querySelector<HTMLElement>('[role="columnheader"][tabindex="0"]');
+      if (table) (stop ?? holdFocus(table)).focus({ preventScroll: true });
+      return;
+    }
     if (before) this.#refocusReplacedElement(before);
     if (restoreCell) {
       const active = shadowFocusTarget(this.host);
@@ -553,6 +564,12 @@ export class DataGridCells<Row> {
     if ((this.host.editingCell !== null) !== (kind === 'editor')) return;
     const sameRow = `[data-virtual-item-key="${CSS.escape(rowKey)}"]`;
     if (active && element.closest(sameRow)) return;
+    // An expander or a formatter's button can stay in a slot now used by a different row.
+    // Return to the cell, without putting another row's action under the next key press.
+    if (kind === 'content') {
+      if (before.rowsChanged) this.#focusRowPlace(before);
+      return;
+    }
     if (kind === 'cell') {
       // The roving position decides for a cell. A move to another row is already on its way there.
       const item = this.model.displayItemAt(this.cursor.row);
@@ -568,13 +585,20 @@ export class DataGridCells<Row> {
       // The new editor can be of a kind without a text selection.
       if (selection && typeof target.selectionStart === 'number') target.setSelectionRange(selection[0], selection[1], selection[2] ?? undefined);
     } else if (kind === 'control' && before.rowsChanged) {
-      // As for a focused cell: follow the row, or stay at its place when it is gone.
-      const row = this.model.displayIndexes.get(rowKey) ?? Math.min(before.position, this.model.displayCount - 1);
-      // Deferred past this update so the repair schedules no update from inside one.
-      if (row >= 0) queueMicrotask(() => {
-        if (mayRestoreHostFocus(this.host, element)) this.focusCell(row, Math.max(0, this.cursor.column));
-      });
+      this.#focusRowPlace(before);
     }
+  }
+
+  /** Follow the row, or keep its place when it is gone. Changing the tab stop can schedule an update. */
+  #focusRowPlace(before: FocusedRowPart): void {
+    const generation = this.focusCellGeneration;
+    queueMicrotask(() => {
+      if (!this.host.isConnected || generation !== this.focusCellGeneration || this.host.editingCell !== null ||
+          !mayRestoreHostFocus(this.host, before.element)) return;
+      const row = this.model.displayIndexes.get(before.rowKey) ?? Math.min(before.position, this.model.displayCount - 1);
+      const column = before.columnId === undefined ? -1 : this.model.visibleColumns.findIndex(({ id }) => id === before.columnId);
+      this.focusCell(row, column < 0 ? this.cursor.column : column);
+    });
   }
 
   recordRender(): void {

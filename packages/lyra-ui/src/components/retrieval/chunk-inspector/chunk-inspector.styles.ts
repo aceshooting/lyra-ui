@@ -1,5 +1,5 @@
 import { activeFill, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -186,5 +186,8 @@ export const styles = css`
   [part~='toggle']:focus-visible,
   lr-virtual-list::part(toggle):focus-visible {
     ${focusRingInsetOffset}
+  }
+  [part='limit'] {
+    ${noticeText}
   }
 `;

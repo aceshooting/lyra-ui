@@ -133,7 +133,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'စကားဝိုင်း',
   agentWorkspaceDetails: 'လုပ်ဆောင်မှု အသေးစိတ်',
   agentWorkspaceRun: 'အေးဂျင့်လုပ်ဆောင်မှု',
-  agentWorkspaceTools: 'ကိရိယာများ',
   agentWorkspaceRetrieval: 'ရယူထားသော အကြောင်းအရာ',
   agentWorkspaceGrounding: 'အထောက်အထား',
   agentWorkspaceContext: 'အကြောင်းအရာ',

@@ -33,6 +33,12 @@ export function foldCase(text: string): string {
   return text.replace(/[İı]/g, 'i').toLowerCase().replace(FINAL_SIGMA, 'σ');
 }
 
+/** Case-insensitive text in the casing of `locale` that keeps accents. Both small Greek sigmas read as `σ`. */
+export function caseFold(text: string, locale?: string): string {
+  const lowered = locale ? text.toLocaleLowerCase(resolveIntlLocale(locale)) : text.toLowerCase();
+  return lowered.replace(FINAL_SIGMA, 'σ');
+}
+
 /** Locale-aware, accent-insensitive search text. */
 export function foldSearchText(text: string, locale: string): string {
   if (text.length === 0) return '';

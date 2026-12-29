@@ -201,7 +201,7 @@ export const styles: CSSResultGroup = [css`
   }
   ${iconActionStyles(':is([part="maximize-button"], [part="close-button"])', {
     color: 'var(--lr-color-text-quiet)',
-    hoverColor: 'var(--lr-color-brand)',
+    hoverColorBase: 'var(--lr-color-brand)',
     hoverBackground: 'var(--lr-color-brand-quiet)',
   })}
   [part="body"] {

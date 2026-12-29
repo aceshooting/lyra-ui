@@ -1,6 +1,7 @@
 export type {} from '../../layout/virtual-list/virtual-list.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { renderInputLimit } from '../../../internal/input-limit-notice.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -40,7 +41,7 @@ import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, op
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorEmpty, LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_chunkInspectorOpenOrdinal, LYRA_DEFAULT_chunkScore, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_scoreTierHigh, LYRA_DEFAULT_scoreTierLow, LYRA_DEFAULT_scoreTierMedium, LYRA_DEFAULT_sourcePageSuffix, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_knowledgeBaseAdminInputLimit, LYRA_DEFAULT_showLess, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
@@ -174,6 +175,7 @@ const CHUNK_INSPECTOR_SORT = literalSetConverter<ChunkInspectorSort>(['score', '
  * @csspart text-clamped - Additional part on a `text` preview that is still collapsed
  * (line-clamped); dropped once that chunk is expanded.
  * @csspart toggle - The "Show more"/"Show less" button. Omitted while `size` is `s` or smaller.
+ * @csspart limit - Localized notice shown when an input limit cut `chunks`.
  * @csspart empty - The empty-state message, shown when `chunks` is empty.
  * @cssprop [--lr-chunk-inspector-current-bg=var(--lr-color-brand-quiet)] - Background of the chunk
  *   matching `activeChunkId`. **Contrast-sensitive:** paired with
@@ -198,6 +200,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     chunkInspectorLabel: LYRA_DEFAULT_chunkInspectorLabel,
     chunkInspectorOpenOrdinal: LYRA_DEFAULT_chunkInspectorOpenOrdinal,
     chunkScore: LYRA_DEFAULT_chunkScore,
+    knowledgeBaseAdminInputLimit: LYRA_DEFAULT_knowledgeBaseAdminInputLimit,
     retrievalShowLessWithContext: LYRA_DEFAULT_retrievalShowLessWithContext,
     retrievalShowMoreWithContext: LYRA_DEFAULT_retrievalShowMoreWithContext,
     scoreTierHigh: LYRA_DEFAULT_scoreTierHigh,
@@ -663,13 +666,14 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     );
     const embedded = this.ordinalIndex !== undefined;
     const groupRole = embedded ? undefined : retrievalSemanticRole(this, 'group');
+    const limit = renderInputLimit(this, 'chunks', () => this.localize('chunkInspectorLabel'));
     if (sorted.length === 0) {
       return html`<div part="base" tabindex="-1"
         ><lr-empty
           part="empty"
           heading=${this.localize('chunkInspectorEmpty')}
         ></lr-empty
-      ></div>`;
+      >${limit}</div>`;
     }
     const locale = this.effectiveLocale;
     const renderContext: ChunkRenderContext = {
@@ -696,7 +700,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
             ></lr-virtual-list>`
           : html`<div role=${embedded ? nothing : 'list'}
               >${repeat(sorted, (chunk) => chunk.id, (chunk, index) => this.chunkTemplate(chunk, index, embedded, renderContext))}</div
-            >`}</div>`;
+            >`}${limit}</div>`;
   }
 }
 

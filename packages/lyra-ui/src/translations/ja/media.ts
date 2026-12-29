@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: '実際のサイズ',
   imageViewerAnnotate: '注釈',
   imageViewerHighlightsLabel: 'ハイライトされた領域',
-  imageViewerHighlightsLimited: '{total} 件中 {shown} 件のハイライトを表示しています。',
   imageViewerUnlabeledHighlight: 'ハイライト {index}',
   imageViewerAnnotationHint: '注釈モードがオンです。Enter キーで領域を配置し、矢印キーで移動、Shift と矢印キーでサイズ変更、Enter キーで保存、Escape キーでキャンセルします。',
   imageViewerAnnotationBoxPosition: '領域の位置は横 {x} パーセント、縦 {y} パーセント、大きさは幅 {width} パーセント、高さ {height} パーセントです。',

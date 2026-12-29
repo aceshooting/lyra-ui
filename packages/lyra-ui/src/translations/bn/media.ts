@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'আসল আকার',
   imageViewerAnnotate: 'টীকা যোগ করুন',
   imageViewerHighlightsLabel: 'হাইলাইট করা অঞ্চল',
-  imageViewerHighlightsLimited: '{total}টির মধ্যে {shown}টি হাইলাইট দেখানো হচ্ছে।',
   imageViewerUnlabeledHighlight: '{index} নম্বর হাইলাইট',
   imageViewerAnnotationHint: 'টীকা মোড চালু। একটি অঞ্চল বসাতে Enter চাপুন, সরাতে তীরচিহ্ন ব্যবহার করুন, আকার বদলাতে Shift ও তীরচিহ্ন চাপুন, সংরক্ষণ করতে Enter চাপুন, অথবা বাতিল করতে Escape চাপুন।',
   imageViewerAnnotationBoxPosition: 'অঞ্চলটি x {x} শতাংশ, y {y} শতাংশে; প্রস্থ {width} শতাংশ এবং উচ্চতা {height} শতাংশ।',

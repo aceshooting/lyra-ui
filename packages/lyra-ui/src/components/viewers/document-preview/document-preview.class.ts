@@ -54,9 +54,10 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { guard } from 'lit/directives/guard.js';
 import { blankNumberConverter, literalSetConverter, declaredDefaultConverter, optionalStringConverter } from '../../../internal/converters.js';
+import { renderHighlightLimit } from '../../../internal/highlight-limit-notice.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_download, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_download, LYRA_DEFAULT_highlightOfTotal, LYRA_DEFAULT_highlightWithLabel, LYRA_DEFAULT_imageViewerHighlightsLimited, LYRA_DEFAULT_treeLimit } from '../../../internal/default-strings/shared.generated.js';
 import { LYRA_DEFAULT_convertingDocument, LYRA_DEFAULT_documentPreviewAlt, LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewGenericError, LYRA_DEFAULT_documentPreviewGenericFile, LYRA_DEFAULT_documentPreviewNotAvailable, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -266,6 +267,7 @@ export interface LyraDocumentPreviewEventMap {
  *   ArrowDown/ArrowUp (or ArrowLeft/ArrowRight under RTL) plus Home/End move focus across this
  *   list, matching `<lr-highlight-layer>`'s roving shortcut; every action keeps its own native
  *   tabindex, so Tab still steps through each one individually.
+ * @csspart limit - Localized notice shown while only the first highlights are drawn.
  * @cssprop [--lr-document-preview-max-height=none] - Maximum body block size before the preview scrolls internally.
  * @cssprop [--lr-document-preview-font=var(--lr-font-mono)] - Font used for plain-text previews.
  * @cssprop [--lr-document-preview-download-link-hover-bg=color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] - Hover background of the generic download link.
@@ -312,7 +314,9 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     download: LYRA_DEFAULT_download,
     highlightOfTotal: LYRA_DEFAULT_highlightOfTotal,
     highlightWithLabel: LYRA_DEFAULT_highlightWithLabel,
+    imageViewerHighlightsLimited: LYRA_DEFAULT_imageViewerHighlightsLimited,
     loadingDocument: LYRA_DEFAULT_loadingDocument,
+    treeLimit: LYRA_DEFAULT_treeLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -840,9 +844,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     if (!this.isConnected || this.ownerDocument !== ownerDocument || this.src !== src || this.data !== data
       || this.mimeType !== mimeType || this._regionHighlights !== regions) return false;
     const sourceUrl = this.sourceUrl;
-    const ready = this.format === 'image' && this.status !== 'converting' && this.status !== 'error' &&
-      !this.localFailure && this.imageFailedSrc !== sourceUrl && this.ownerSafeMediaSrc(sourceUrl) !== null;
-    if (!ready) return false;
+    if (!this.showsImage(sourceUrl)) return false;
     // A constant selector plus exact comparison works in partial/adopted DOM realms without
     // depending on the ambient `CSS.escape`, and accepts ids containing selector punctuation.
     const regionElement = [...this.renderRoot.querySelectorAll('[part~="region-highlight"][data-id]')]
@@ -902,6 +904,11 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     }
   }
 
+  private showsImage(sourceUrl: string): boolean {
+    return this.format === 'image' && this.status !== 'converting' && this.status !== 'error' && sourceUrl !== '' &&
+      !this.localFailure && this.imageFailedSrc !== sourceUrl && this.ownerSafeMediaSrc(sourceUrl) !== null;
+  }
+
   override render(): TemplateResult {
     const maxHeight = sanitizeCssLength(this.maxHeight);
     return html`
@@ -913,6 +920,8 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
           <span part="filename" dir="auto" title=${this.displayName}>${this.displayName}</span>
         </div>
         ${this.lazyParts.render()}<div part="body">${this.renderBody()}</div>
+        ${this.showsImage(this.sourceUrl)
+          ? renderHighlightLimit(this, this.paintedRegionHighlights().length, this._regionHighlights.length) : nothing}
       </div>
     `;
   }

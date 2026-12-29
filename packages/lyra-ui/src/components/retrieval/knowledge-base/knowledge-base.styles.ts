@@ -2,7 +2,7 @@ import { iconAction, iconActionHover, iconActionActive } from '../../../internal
 import { iconHitTarget, focusRing } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { blockHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, noticeText, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -84,8 +84,7 @@ export const styles = css`
     ${iconHitTarget}
     ${iconAction}
     --_lr-icon-button-color-default: var(--lr-color-text-quiet);
-    --_lr-icon-button-color-hover-default: var(--lr-color-text);
-    --_lr-icon-button-color-active-default: var(--lr-color-text);
+    --_lr-icon-button-color-hover-base: var(--lr-color-text);
     ${iconCentring}
   }
   [part='table']::part(actions-trigger):hover {
@@ -96,5 +95,8 @@ export const styles = css`
   }
   [part='table']::part(actions-trigger):focus-visible {
     ${focusRing}
+  }
+  [part='limit'] {
+    ${noticeText}
   }
 `;

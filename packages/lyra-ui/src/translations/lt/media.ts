@@ -174,7 +174,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Tikrasis dydis',
   imageViewerAnnotate: 'Anotuoti',
   imageViewerHighlightsLabel: 'Paryškintos sritys',
-  imageViewerHighlightsLimited: 'Rodoma {shown} iš {total} paryškinimų.',
   imageViewerUnlabeledHighlight: 'Paryškinimas {index}',
   imageViewerAnnotationHint: 'Anotavimo režimas įjungtas. Paspauskite Enter, kad padėtumėte sritį, tada rodyklių klavišais ją perkelkite, Shift ir rodyklių klavišais keiskite jos dydį, Enter – išsaugokite, Escape – atšaukite.',
   imageViewerAnnotationBoxPosition: 'Sritis ties {x} %, {y} %, dydis {width} × {height} %.',

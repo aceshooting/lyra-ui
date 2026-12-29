@@ -239,9 +239,9 @@ their `align-items`, and `--lr-reorder-item-move-button-margin-block-start` (def
 buttons to the first line of content aligned to `flex-start`. The move-button interaction paints are independent,
 inherited inline fallbacks: `--lr-reorder-item-move-button-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-reorder-item-move-button-hover-color` (default
-`var(--lr-color-brand)`), `--lr-reorder-item-move-button-active-bg` (default `color-mix(in oklab,
+`var(--lr-icon-button-color, var(--lr-color-brand))`), `--lr-reorder-item-move-button-active-bg` (default `color-mix(in oklab,
 var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
-`--lr-reorder-item-move-button-active-color` (default `var(--lr-color-brand)`). Set them on an item
+`--lr-reorder-item-move-button-active-color` (default `var(--lr-reorder-item-move-button-hover-color)`). Set them on an item
 or any ancestor to retheme only the hover or pressed move affordance.
 
 ---

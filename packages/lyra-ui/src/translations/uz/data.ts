@@ -260,7 +260,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'yaxshi',
   statTrendBad: 'yomon',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Fayllar',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Muhit oʻzgaruvchilari',
   envListReveal: '{name}ni koʻrsatish',

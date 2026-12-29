@@ -277,7 +277,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'dobrý',
   statTrendBad: 'špatný',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Soubory',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Proměnné prostředí',
   envListReveal: 'Zobrazit {name}',

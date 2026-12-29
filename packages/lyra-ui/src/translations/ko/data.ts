@@ -256,7 +256,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: '좋음',
   statTrendBad: '나쁨',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: '파일',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: '환경 변수',
   envListReveal: '{name} 공개',

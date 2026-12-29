@@ -133,7 +133,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: '对话',
   agentWorkspaceDetails: '运行详情',
   agentWorkspaceRun: '智能体运行',
-  agentWorkspaceTools: '工具',
   agentWorkspaceRetrieval: '检索到的上下文',
   agentWorkspaceGrounding: '依据',
   agentWorkspaceContext: '上下文',

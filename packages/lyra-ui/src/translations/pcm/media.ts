@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Di real size',
   imageViewerAnnotate: 'Add annotation',
   imageViewerHighlightsLabel: 'Regions wey dem highlight',
-  imageViewerHighlightsLimited: 'We dey show {shown} out of {total} highlights.',
   imageViewerUnlabeledHighlight: 'Highlight number {index}',
   imageViewerAnnotationHint: 'Annotation mode dey on. Press Enter make you place region, then use arrow keys move am. Press Shift plus arrow keys make e change size, Enter save am, or Escape cancel am.',
   imageViewerAnnotationBoxPosition: 'Region dey for {x} percent, {y} percent, e measure {width} by {height} percent.',

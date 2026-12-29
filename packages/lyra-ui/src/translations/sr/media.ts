@@ -171,7 +171,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Стварна величина',
   imageViewerAnnotate: 'Додај белешку',
   imageViewerHighlightsLabel: 'Истакнуте области',
-  imageViewerHighlightsLimited: 'Приказано је {shown} од {total} истакнутих делова.',
   imageViewerUnlabeledHighlight: 'Истакнуто {index}',
   imageViewerAnnotationHint: 'Режим белешки је укључен. Притисните Enter да поставите област, затим тастерима са стрелицама је померајте, Shift и тастерима са стрелицама мењајте јој величину, Enter да сачувате или Escape да откажете.',
   imageViewerAnnotationBoxPosition: 'Област на {x} одсто, {y} одсто, величине {width} × {height} одсто.',

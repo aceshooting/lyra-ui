@@ -6,6 +6,7 @@ import { admitPointsData } from '../dist/points/data.js';
 import { DEFAULT_ORBIT_CAMERA, projectOrbitPoint } from '../dist/core/orbit.js';
 import { resolveLyra3dStyle, DEFAULT_LYRA_3D_STYLE } from '../dist/core/style.js';
 import { decodePickId } from '../dist/core/picking.js';
+import { installFakeBrowser, pointerEvent } from './fake-browser.mjs';
 
 const input = (extra = {}) => ({ positions: new Float32Array([-10, 2, 3, 10, 4, 5]), ...extra });
 function harness() {
@@ -33,6 +34,19 @@ test('point admission copies finite bounded buffers and validates indices withou
   assert.throws(() => admitPointsData(input({ segments: new Uint32Array([0, 2]) })));
   assert.throws(() => admitPointsData(input({ sizes: new Float32Array([1, NaN]) })));
   assert.throws(() => admitPointsData(input({ mode: 'bad' })));
+});
+
+test('points that arrive before the mount wait for their first picture', async (t) => {
+  const browser = installFakeBrowser({ pixel: [0, 0, 1, 255], context2d: true }), engine = createPointsEngine(), picks = [];
+  t.after(() => { try { engine.dispose(); } finally { browser.restore(); } });
+  engine.setData(input(), 1);
+  await engine.mount(browser.container, { hover() {}, pick: (item) => picks.push(item), camera() {}, lost() {} });
+  const press = () => { for (const type of ['pointerdown', 'pointerup', 'dblclick']) browser.canvas.dispatchEvent(pointerEvent(type)); };
+  press();
+  assert.deepEqual(picks, []);
+  browser.flushFrames();
+  press();
+  assert.equal(picks.length, 2);
 });
 
 test('point RGB admission copies exactly three finite linear channels per row', () => {

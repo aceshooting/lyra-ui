@@ -1198,7 +1198,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   };
 
   override render(): TemplateResult {
-    const hasLabel = this.slotPresence.has('label') || (this.label ?? '').length > 0;
+    const hasLabel = this.slotPresence.has('label') || normalizeLabel(this.label) !== undefined;
     const supporting = formControlSupportingState({
       errorTextSlot: true,
       presence: this.slotPresence,

@@ -102,6 +102,15 @@ test('a server entry beside the same types is an addition', () => {
   assert.equal(minimumRequiredBump(diffPublicApi(before, first)), 'major');
 });
 
+test('a new condition that holds conditions of its own does not pass as an addition', () => {
+  const source = 'export declare class Sample { value: string; }';
+  const nested = (name) => ({ [name]: { development: './dist/dev.js', default: './dist/other.js' } });
+  const [types, main] = [{ types: './dist/sample.d.ts' }, { default: './dist/sample.js' }];
+  const before = snapshot(source, { ...types, ...nested('browser'), ...main });
+  const after = snapshot(source, { ...types, ...nested('node'), ...nested('browser'), ...main });
+  assert.equal(minimumRequiredBump(diffPublicApi(before, after)), 'major');
+});
+
 test('a server entry packed without a declaration counts by what its script exports', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'lyra-api-server-entry-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

@@ -1,4 +1,4 @@
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { nativeSvgTitle } from '../../../internal/svg-title.js';
 import { html, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -830,11 +830,8 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
   private readonly announcements = new AnnouncementSinkController(this);
 
   private inputLimitMessage(): string {
-    const limit = publicCollectionTruncation(this, 'segments');
-    return limit ? this.localize('contextMeterInputLimit', undefined, {
-      count: this.formatLocaleNumber(limit.retained),
-      total: this.formatLocaleNumber(limit.source),
-    }) : '';
+    const counts = inputLimitCounts(this, 'segments');
+    return counts ? this.localize('contextMeterInputLimit', undefined, counts) : '';
   }
 
   protected override updated(changed: PropertyValues): void {

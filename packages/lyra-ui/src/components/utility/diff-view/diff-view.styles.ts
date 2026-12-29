@@ -41,6 +41,15 @@ export const styles = css`
   [part="side"]:focus-visible { /* policy-allow(cross-root-part): row-projection="light" */
     ${focusRingInsetOffset}
   }
+  /* Lines of code start at the left in every document, so whatever scrolls them does too: from the
+     right, each long line would start outside the view, by its own distance. */
+  [part="base"]:has(> pre),
+  [part="side"] { /* policy-allow(cross-root-part): row-projection="light" */
+    direction: ltr;
+  }
+  :is([part="base"] > :not(pre), [part="line"][data-type="fold"]) { /* policy-allow(cross-root-part): row-projection="light" */
+    direction: var(--_lr-diff-view-direction);
+  }
   pre {
     margin: 0;
     padding: var(--lr-space-s);

@@ -143,7 +143,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'المحادثة',
   agentWorkspaceDetails: 'تفاصيل التشغيل',
   agentWorkspaceRun: 'تشغيل الوكيل',
-  agentWorkspaceTools: 'الأدوات',
   agentWorkspaceRetrieval: 'السياق المسترجَع',
   agentWorkspaceGrounding: 'الإسناد',
   agentWorkspaceContext: 'السياق',

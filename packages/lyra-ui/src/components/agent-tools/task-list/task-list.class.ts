@@ -621,10 +621,11 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   private pendingFocusId: string | null = null;
   /** The task whose row the next render mounts for the focus, unless the focus goes elsewhere first. */
   private focusAfterRender?: { readonly id: string; readonly mayFocus: () => boolean };
-  private virtualItemHeight = 0;
-  private readonly virtualWindow = new OuterVirtualWindow(this, {
-    count: () => this.virtualCount,
-    rowHeight: () => this.estimatedTopItemHeight(),
+  private readonly virtualWindow = new OuterVirtualWindow<TaskItem>(this, {
+    rows: () => this.virtualRows,
+    keyOf: (item) => item.id,
+    rowSelector: '[part="item"][data-depth="0"]',
+    rowKey: 'id',
     overscan: 4,
   });
 
@@ -693,21 +694,11 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
       this.sourceHost.updateEffects();
       return;
     }
+    this.virtualWindow.updated();
+    // The row stays mounted while the window follows it to its place.
     const target = this.focusAfterRender;
     this.focusAfterRender = undefined;
     if (target && this.rovingItemId === target.id && target.mayFocus()) this.focusItem(target.id);
-    const virtualized = this.isVirtualized();
-    if (virtualized) {
-      this.virtualWindow.attach();
-      if (this.virtualItemHeight <= 0) {
-        const first = this.renderRoot.querySelector<HTMLElement>('[part="item"][data-depth="0"]');
-        if (first && first.offsetHeight > 0) {
-          this.virtualItemHeight = first.offsetHeight;
-          // The spacers were sized with an estimate; correct the scroll range at once.
-          void this.updateComplete.then(() => { this.requestUpdate(); });
-        }
-      }
-    } else this.virtualWindow.detach();
     if (changed.has('items') || changed.has('treeSource')) {
       this.diffAndAnnounce(wasMounting || changed.has('treeSource'));
     }
@@ -725,7 +716,6 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   override disconnectedCallback(): void {
     this.renderRoot.removeEventListener('focus', this.onRenderRootFocus, true);
     this.virtualWindow.detach();
-    this.virtualItemHeight = 0;
     this.sourceHost.invalidate({ clearAnnouncement: true });
     super.disconnectedCallback();
     this.isMounting = true;
@@ -745,7 +735,6 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.limitAnnouncements.adopted();
-    this.virtualItemHeight = 0;
     this.sourceHost.invalidate({ clearAnnouncement: true });
     this.sourceHost.adopted();
     this.sourceHost.sync(true);
@@ -956,15 +945,10 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
 
   /** Focuses a task, first moving the mounted window to it when it lies outside. */
   private moveFocusTo(id: string): void {
-    if (this.isVirtualized()) {
-      const index = this.topItemIndex(id);
-      const { start, end } = this.virtualWindow.range();
-      if (index < start || index >= end) {
-        this.rovingItemId = id;
-        this.virtualWindow.start = Math.max(0, index - 4);
-        this.focusAfterRender = { id, mayFocus: captureFocusContinuity(this) };
-        return;
-      }
+    if (this.virtualRows.length > 0 && this.virtualWindow.reveal(this.topItemIndex(id))) {
+      this.rovingItemId = id;
+      this.focusAfterRender = { id, mayFocus: captureFocusContinuity(this) };
+      return;
     }
     this.focusItem(id);
   }
@@ -1000,20 +984,10 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     this.rovingItemId = target.dataset['id'];
   };
 
-  /** The top-level rows of a list long enough to mount only a part of them, otherwise 0. */
-  private get virtualCount(): number {
+  /** The top-level rows of a list long enough to mount only a part of them, otherwise none. */
+  private get virtualRows(): readonly TaskItem[] {
     const projection = this.treeSource === undefined ? this.renderedProjection : undefined;
-    return projection && projection.totalNodes > 1_000 && projection.items.length > 1 ? projection.items.length : 0;
-  }
-
-  private isVirtualized(): boolean {
-    return !this.collapsed && this.virtualCount > 0;
-  }
-
-  private estimatedTopItemHeight(): number {
-    if (this.virtualItemHeight > 0) return this.virtualItemHeight;
-    const { items, totalNodes } = this.renderedProjection!;
-    return Math.max(36, Math.round((totalNodes / items.length) * 36));
+    return projection && projection.totalNodes > 1_000 && projection.items.length > 1 ? projection.items : [];
   }
 
   private renderItem(
@@ -1060,19 +1034,16 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     canReorder: boolean,
     statusLabels: Partial<Record<TaskStatus, string>>,
   ): TemplateResult {
-    if (this.virtualCount === 0) {
+    if (this.virtualRows.length === 0) {
       return canReorder
         ? html`${repeat(renderedItems, (item) => item.id, (item) => this.renderItem(item, 0, canReorder, statusLabels))}`
         : html`${renderedItems.map((item) => this.renderItem(item, 0, canReorder, statusLabels))}`;
     }
-    const { start, end } = this.virtualWindow.range();
-    const itemHeight = this.estimatedTopItemHeight();
-    // The row that owns the tab stop stays mounted, at its own place, while it is scrolled away.
-    const pinned = canReorder ? this.topItemIndex(this.rovingItemId) : -1;
     return renderWindowedRows({
-      window: { start, endExclusive: end, ...(pinned >= 0 && (pinned < start || pinned >= end) ? { pinned } : {}) },
+      // The row that owns the tab stop stays mounted, at its own place, while it is scrolled away.
+      window: this.virtualWindow.range(canReorder ? this.topItemIndex(this.rovingItemId) : undefined),
       count: renderedItems.length,
-      offsetOf: (index) => index * itemHeight,
+      offsetOf: this.virtualWindow.offsetOf,
       keyOf: (index) => renderedItems[index]!.id,
       row: (index) => this.renderItem(renderedItems[index]!, 0, canReorder, statusLabels),
     });

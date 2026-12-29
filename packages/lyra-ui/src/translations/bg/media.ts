@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Действителен размер',
   imageViewerAnnotate: 'Анотирай',
   imageViewerHighlightsLabel: 'Маркирани области',
-  imageViewerHighlightsLimited: 'Показани са {shown} от {total} маркирания.',
   imageViewerUnlabeledHighlight: 'Маркиране {index}',
   imageViewerAnnotationHint: 'Режимът за анотиране е включен. Натиснете Enter, за да поставите област, след това използвайте клавишите със стрелки, за да я преместите, Shift плюс стрелки, за да промените размера ѝ, Enter, за да запазите, или Escape, за да отмените.',
   imageViewerAnnotationBoxPosition: 'Област при {x} процента, {y} процента, {width} на {height} процента.',

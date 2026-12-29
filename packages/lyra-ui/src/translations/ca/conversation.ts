@@ -137,7 +137,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Conversa',
   agentWorkspaceDetails: 'Detalls de l’execució',
   agentWorkspaceRun: 'Execució de l’agent',
-  agentWorkspaceTools: 'Eines',
   agentWorkspaceRetrieval: 'Context recuperat',
   agentWorkspaceGrounding: 'Fonamentació',
   agentWorkspaceContext: 'Context',

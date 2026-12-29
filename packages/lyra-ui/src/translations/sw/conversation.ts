@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Mazungumzo',
   agentWorkspaceDetails: 'Maelezo ya uendeshaji',
   agentWorkspaceRun: 'Uendeshaji wa wakala',
-  agentWorkspaceTools: 'Zana',
   agentWorkspaceRetrieval: 'Muktadha uliopatikana',
   agentWorkspaceGrounding: 'Msingi wa taarifa',
   agentWorkspaceContext: 'Muktadha',

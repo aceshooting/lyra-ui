@@ -4,7 +4,7 @@ import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, loadLazyChildren } from '../../../internal/lazy-children.js';
 import { FollowTailController } from '../../../internal/follow-tail-controller.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
@@ -928,8 +928,8 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   private lastInputNotice = '';
   private inputLimitMessage(): string {
-    const loss = publicCollectionTruncation(this, 'entries');
-    return loss ? this.localize('activityFeedInputLimit', undefined, { count: getNumberFormat(this.effectiveLocale).format(loss.retained), total: getNumberFormat(this.effectiveLocale).format(loss.source) }) : '';
+    const counts = inputLimitCounts(this, 'entries');
+    return counts ? this.localize('activityFeedInputLimit', undefined, counts) : '';
   }
 
   constructor() {

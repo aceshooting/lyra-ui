@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Lisolo',
   agentWorkspaceDetails: 'Ba détail ya exécution',
   agentWorkspaceRun: 'Exécution ya agent',
-  agentWorkspaceTools: 'Ba outil',
   agentWorkspaceRetrieval: 'Contexte oyo ezwami',
   agentWorkspaceGrounding: 'Fondation',
   agentWorkspaceContext: 'Contexte',

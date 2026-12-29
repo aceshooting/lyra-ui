@@ -133,7 +133,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Percakapan',
   agentWorkspaceDetails: 'Detail proses',
   agentWorkspaceRun: 'Proses agen',
-  agentWorkspaceTools: 'Alat',
   agentWorkspaceRetrieval: 'Konteks yang diambil',
   agentWorkspaceGrounding: 'Landasan sumber',
   agentWorkspaceContext: 'Konteks',

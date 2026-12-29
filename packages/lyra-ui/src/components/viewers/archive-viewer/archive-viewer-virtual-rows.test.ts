@@ -350,35 +350,35 @@ describe('lr-archive-viewer part reachability through the embedded virtual list'
     }
   });
 
-  it('does not emit lr-text-select when there is no browsing context to read any selection from at all', async () => {
-    // The absolute-last resort of `nestedSelection ?? globalSelection ?? null`: reachable only when
-    // the element's own `ownerDocument.defaultView` is null (e.g. adopted into a windowless
-    // document -- see the analogous `scrollToAnchor` test above) *and* the nested shadow root
-    // exposes no `getSelection()`, so neither fallback ever produces a Selection to read.
+  it('reads no selection in a document without a window, and reads it again with one', async () => {
     const { el, vlistRoot, restore } = await listing();
-    const hadOwnNestedSelection = Object.prototype.hasOwnProperty.call(vlistRoot, 'getSelection');
-    const nestedSelectionDescriptor = hadOwnNestedSelection
-      ? Object.getOwnPropertyDescriptor(vlistRoot, 'getSelection')
-      : undefined;
-    Object.defineProperty(vlistRoot, 'getSelection', { configurable: true, value: undefined });
-    Object.defineProperty(el, 'ownerDocument', {
+    const name = [...vlistRoot.querySelectorAll<HTMLElement>('[part~="entry-name"]')].find((node) => node.textContent === 'README.txt')!;
+    const text = [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent === 'README.txt')!;
+    const selection = window.getSelection()!;
+    const composed = Object.getOwnPropertyDescriptor(selection, 'getComposedRanges');
+    Object.defineProperty(selection, 'getComposedRanges', {
       configurable: true,
-      get: () => ({ defaultView: null }),
+      value: () => [{ startContainer: text, startOffset: 0, endContainer: text, endOffset: 'README'.length }],
     });
-    const events: CustomEvent[] = [];
-    el.addEventListener('lr-text-select', (event) => events.push(event as CustomEvent));
-    try {
-      const row = vlistRoot.querySelector('[part~="entry"]') as HTMLElement;
-      row.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
+    Object.defineProperty(vlistRoot, 'getSelection', { configurable: true, value: undefined });
+    Object.defineProperty(el, 'ownerDocument', { configurable: true, get: () => ({ defaultView: null }) });
+    const selected: string[] = [];
+    el.addEventListener('lr-text-select', (event) => selected.push((event as CustomEvent<{ text: string }>).detail.text));
+    const release = async (): Promise<void> => {
+      name.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
       await twoFrames();
-      expect(events).to.have.lengthOf(0);
+    };
+    try {
+      await release();
+      expect(selected).to.deep.equal([]);
+      delete (el as unknown as { ownerDocument?: unknown }).ownerDocument;
+      await release();
+      expect(selected).to.deep.equal(['README']);
     } finally {
       delete (el as unknown as { ownerDocument?: unknown }).ownerDocument;
-      if (hadOwnNestedSelection && nestedSelectionDescriptor) {
-        Object.defineProperty(vlistRoot, 'getSelection', nestedSelectionDescriptor);
-      } else {
-        delete (vlistRoot as unknown as { getSelection?: unknown }).getSelection;
-      }
+      delete (vlistRoot as unknown as { getSelection?: unknown }).getSelection;
+      if (composed) Object.defineProperty(selection, 'getComposedRanges', composed);
+      else delete (selection as unknown as { getComposedRanges?: unknown }).getComposedRanges;
       restore();
     }
   });

@@ -124,7 +124,7 @@ export const styles = css`
     position: absolute;
     inset-inline-end: var(--lr-space-2xs);
     --_lr-icon-button-color-default: var(--lr-color-text-quiet);
-    --_lr-icon-button-color-hover-default: var(--lr-color-text);
+    --_lr-icon-button-color-hover-base: var(--lr-color-text);
     ${iconHitTarget}
     ${iconAction}
     ${iconCentring}

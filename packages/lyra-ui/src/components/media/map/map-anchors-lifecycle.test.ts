@@ -320,9 +320,13 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     const legacy = map.shadowRoot!.querySelector<HTMLElement>('[part="anchor"]')!;
     await waitUntil(() => !legacy.hidden && legacy.style.left !== '', 'slot anchor placed');
     expect(new Set([...anchors.slice(0, 16).map(zIndex), Number.parseInt(getComputedStyle(legacy).zIndex, 10)]).size).to.equal(17);
+    const notice = (): string | null | undefined => map.shadowRoot!.querySelector('[part="limit"]')?.textContent;
+    expect(notice()).to.equal('Only the first 16 items are shown.');
     anchors[3]!.open = false;
     await placed(anchors[16]!);
     expect(base(anchors[3]!).hidden).to.equal(true);
+    await map.updateComplete;
+    expect(notice()).to.equal(undefined);
   });
 
   it('attaches only through the anchors slot: another slot, a nested anchor and an authored slot stay hidden, a wrapper attaches', async () => {

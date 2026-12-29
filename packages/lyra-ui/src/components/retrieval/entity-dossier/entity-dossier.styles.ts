@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -27,5 +27,8 @@ export const styles = css`
   }
   [part='tabs'] {
     min-inline-size: 0;
+  }
+  [part='limit'] {
+    ${noticeText}
   }
 `;

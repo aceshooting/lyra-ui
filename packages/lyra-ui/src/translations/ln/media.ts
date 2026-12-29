@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Taille ya solo',
   imageViewerAnnotate: 'Bakisa annotation',
   imageViewerHighlightsLabel: 'Ba eteni emonisami',
-  imageViewerHighlightsLimited: 'Emonisi {shown} na {total} ya biloko emonisami makasi.',
   imageViewerUnlabeledHighlight: 'Emoniseli {index}',
   imageViewerAnnotationHint: 'Mode ya annotation ezali activé. Finá Enter mpo na kotia eteni, salelá bafungola ya flɛ́shɛ mpo na kotambwisa yango, Shift ná bafungola ya flɛ́shɛ mpo na kobongola taille, Enter mpo na kobomba to Escape mpo na kokata.',
   imageViewerAnnotationBoxPosition: 'Eteni na {x} pourcent, {y} pourcent, largeur {width} mpe hauteur {height} pourcent.',

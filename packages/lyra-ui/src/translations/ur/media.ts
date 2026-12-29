@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'اصل سائز',
   imageViewerAnnotate: 'تشریح شامل کریں',
   imageViewerHighlightsLabel: 'نمایاں حصے',
-  imageViewerHighlightsLimited: '{total} میں سے {shown} نمایاں حصے دکھائے جا رہے ہیں۔',
   imageViewerUnlabeledHighlight: 'نمایاں حصہ {index}',
   imageViewerAnnotationHint: 'تشریح کا موڈ فعال ہے۔ حصہ رکھنے کے لیے Enter دبائیں، اسے حرکت دینے کے لیے تیر والے بٹن، سائز بدلنے کے لیے Shift اور تیر والے بٹن، محفوظ کرنے کے لیے Enter، یا منسوخ کرنے کے لیے Escape دبائیں۔',
   imageViewerAnnotationBoxPosition: 'حصہ افقی طور پر {x}٪ اور عمودی طور پر {y}٪ پر ہے، اس کی چوڑائی {width}٪ اور اونچائی {height}٪ ہے۔',

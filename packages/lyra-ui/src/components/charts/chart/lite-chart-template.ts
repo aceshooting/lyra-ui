@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { renderChartDataTableToggle, renderChartDataTruncation } from '../../../internal/chart-data-table.js';
+import { publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -52,8 +53,10 @@ export function liteChartInputLimitMessage(
   renderMessageLocale: string,
   localize: (key: LiteChartMessageKey) => string,
 ): string {
-  if (model.preparedActive) return '';
-  if (!inputs.datasetsTruncated && !inputs.labelsTruncated) return '';
+  if (model.preparedActive || (!inputs.datasetsTruncated && !inputs.labelsTruncated)) {
+    return ['annotations', 'categoryBands', 'missingCategories'].some((property) => publicCollectionTruncation(host, property))
+      ? localize('chartInputLimit') : '';
+  }
   const newest = inputs.admission.endsWith(':newest');
   if (
     overridesSharedInputLimit(

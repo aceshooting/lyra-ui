@@ -263,7 +263,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'خوب',
   statTrendBad: 'بد',
   statTrendAnnouncement: '{trend}، {polarity}',
-  fileTreeLabel: 'فایل‌ها',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'متغیرهای محیطی',
   envListReveal: 'نمایش {name}',

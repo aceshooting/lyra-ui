@@ -1,4 +1,4 @@
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import {
   html,
   nothing,
@@ -531,11 +531,8 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
   }
 
   private inputLimitText(): string {
-    const truncation = publicCollectionTruncation(this, 'items');
-    const number = getPlainNumberFormat(this.effectiveLocale);
-    return truncation ? this.localize('ingestionQueueInputLimit', undefined, {
-      count: number.format(truncation.retained), total: number.format(truncation.source),
-    }) : '';
+    const counts = inputLimitCounts(this, 'items');
+    return counts ? this.localize('ingestionQueueInputLimit', undefined, counts) : '';
   }
 
   private sourceStatusInitialized = false;

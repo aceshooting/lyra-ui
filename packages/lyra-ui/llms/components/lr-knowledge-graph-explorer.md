@@ -256,17 +256,22 @@ described above, after clearing the toolbar query and hidden types.
 - `lr-pin-change` (`detail: { pinnedNodeIds: string[] }`) — the complete updated array. Already
   self-applied before emitting, so reassigning back is optional.
 - `lr-hidden-types-change-request` carries the proposed `{ hiddenTypes, previousHiddenTypes }`. Call
-  `preventDefault()` to veto the legend change, or assign a new `hiddenTypes` array to resolve it.
+  `preventDefault()` to veto a change from the legend, the `source-clear` button or an entity opened
+  from outside the filtered list, or assign a new `hiddenTypes` array to resolve it.
   Any assignment counts, including writing back the current array itself.
-- `lr-hidden-types-change` (`detail: { hiddenTypes: string[] }`) — a node type's visibility changed
-  via the composed legend. Follows the same self-toggle-then-emit contract as `lr-pin-change`/
+  For an entity from outside the list it comes after `lr-selection-change-request`. When only the types
+  are refused, the entity is still selected and the types stay hidden, but a list that leaves the
+  entity out cannot open its details.
+- `lr-hidden-types-change` (`detail: { hiddenTypes: string[] }`) — the user changed which node
+  types are hidden, in the same ways. Follows the same self-toggle-then-emit contract as `lr-pin-change`/
   `lr-search-change`, so reassigning back is optional.
 - `lr-camera-change` (`detail: { camera: LyraGraphCamera }`) — bubbles unchanged from the graph;
   spatial detail popovers follow the newly projected node position.
 - `lr-graph-view-change` (`detail: { view: LyraGraphView }`) — bubbles from the graph toolbar after the
   explorer updates its own view. Direct view and camera property assignments are silent.
 - `lr-search-change` (`detail: { query: string; matchCount: number; matchCountExact: boolean; activeIndex: number }`) —
-  the user typed in the toolbar's search box. `query` is the canonical `LyraSearchChangeDetail`
+  the user typed in the toolbar's search box, or opened an entity that is not in the source list, which clears
+  the search once the selection is accepted. `query` is the canonical `LyraSearchChangeDetail`
   field name. `matchCount` is the same live node-filter total the result list and its live-region
   announcement compute in the legacy route (`0` while the query is empty). In source mode the
   event waits for the accepted global query total described above. `matchCountExact` is `true`

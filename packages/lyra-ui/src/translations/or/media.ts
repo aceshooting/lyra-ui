@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'ପ୍ରକୃତ ଆକାର',
   imageViewerAnnotate: 'ଟିପ୍ପଣୀ ଯୋଡ଼ନ୍ତୁ',
   imageViewerHighlightsLabel: 'ହାଇଲାଇଟ୍ ହୋଇଥିବା ଅଞ୍ଚଳ',
-  imageViewerHighlightsLimited: '{total}ଟିରୁ {shown}ଟି ହାଇଲାଇଟ୍ ଦେଖାଯାଉଛି।',
   imageViewerUnlabeledHighlight: 'ହାଇଲାଇଟ୍ {index}',
   imageViewerAnnotationHint: 'ଟିପ୍ପଣୀ ମୋଡ୍ ଚାଲୁ ଅଛି। ଏକ ଅଞ୍ଚଳ ରଖିବାକୁ Enter ଦବାନ୍ତୁ; ଘୁଞ୍ଚାଇବାକୁ ତୀର କୀ, ଆକାର ବଦଳାଇବାକୁ Shift ସହ ତୀର କୀ, ସଞ୍ଚୟ ପାଇଁ Enter କିମ୍ବା ବାତିଲ ପାଇଁ Escape ଦବାନ୍ତୁ।',
   imageViewerAnnotationBoxPosition: 'ଅଞ୍ଚଳ {x} ପ୍ରତିଶତ, {y} ପ୍ରତିଶତରେ; ଆକାର {width} × {height} ପ୍ରତିଶତ।',

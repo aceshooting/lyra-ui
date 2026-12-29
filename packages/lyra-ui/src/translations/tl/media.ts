@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'Aktuwal na laki',
   imageViewerAnnotate: 'Mag-annotate',
   imageViewerHighlightsLabel: 'Mga naka-highlight na rehiyon',
-  imageViewerHighlightsLimited: 'Ipinapakita ang {shown} sa {total} highlight.',
   imageViewerUnlabeledHighlight: 'Bahaging naka-highlight {index}',
   imageViewerAnnotationHint: 'Naka-on ang annotation mode. Pindutin ang Enter upang maglagay ng rehiyon, gamitin ang mga arrow key upang ilipat ito, Shift kasama ang mga arrow key upang baguhin ang laki, Enter upang i-save, o Escape upang kanselahin.',
   imageViewerAnnotationBoxPosition: 'Rehiyon sa {x} porsiyento, {y} porsiyento, lapad na {width} at taas na {height} porsiyento.',

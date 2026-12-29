@@ -52,19 +52,19 @@ export interface LyraPollStatusEventMap {
  *   token.
  * @cssprop [--lr-poll-status-pause-hover-bg=var(--lr-color-brand-quiet)] - `pause-button` hover
  *   background.
- * @cssprop [--lr-poll-status-pause-hover-color=var(--lr-color-brand)] - `pause-button` hover
+ * @cssprop [--lr-poll-status-pause-hover-color=var(--lr-icon-button-color, var(--lr-color-brand))] - `pause-button` hover
  *   foreground.
  * @cssprop --lr-poll-status-pause-active-bg - `pause-button` pressed background; defaults to the
  *   pressed mix of `--lr-poll-status-pause-hover-bg`.
- * @cssprop [--lr-poll-status-pause-active-color=var(--lr-color-brand)] - `pause-button` pressed
+ * @cssprop [--lr-poll-status-pause-active-color=var(--lr-poll-status-pause-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))] - `pause-button` pressed
  *   foreground.
  * @cssprop [--lr-poll-status-refresh-hover-bg=var(--lr-color-brand-quiet)] - `refresh-button` hover
  *   background.
- * @cssprop [--lr-poll-status-refresh-hover-color=var(--lr-color-brand)] - `refresh-button` hover
+ * @cssprop [--lr-poll-status-refresh-hover-color=var(--lr-icon-button-color, var(--lr-color-brand))] - `refresh-button` hover
  *   foreground.
  * @cssprop --lr-poll-status-refresh-active-bg - `refresh-button` pressed background; defaults to
  *   the pressed mix of `--lr-poll-status-refresh-hover-bg`.
- * @cssprop [--lr-poll-status-refresh-active-color=var(--lr-color-brand)] - `refresh-button` pressed
+ * @cssprop [--lr-poll-status-refresh-active-color=var(--lr-poll-status-refresh-hover-color, var(--lr-icon-button-color, var(--lr-color-brand)))] - `refresh-button` pressed
  *   foreground.
  * @cssprop --lr-icon-button-bg - Resting background of the icon-only action buttons.
  * @cssprop --lr-icon-button-border - Resting border of the icon-only action buttons.

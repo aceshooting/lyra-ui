@@ -51,7 +51,7 @@ Form-associated hierarchical tree selector for org units, taxonomies, file paths
 
 ### CSS parts
 
-`form-control`, `form-control-label`, `label`, `trigger`, `display-input`, `start`, `end`, `expand-icon`, `tags`, `tag`, `tag-label`, `tag-remove`, `tag-overflow`, `clear-button`, `popup`, `search`, `search-input`, `search-clear`, `load-error`, `retry-button`, `tree`, `node`, `toggle`, `checkbox`, `node-label`, `node-description`, `empty`, `hint`, `error`.
+`form-control`, `form-control-label`, `label`, `trigger`, `display-input`, `start`, `end`, `expand-icon`, `tags`, `tag`, `tag-label`, `tag-remove`, `tag-overflow`, `clear-button`, `popup`, `search`, `search-input`, `search-clear`, `load-error`, `retry-button`, `tree`, `node`, `toggle`, `checkbox`, `node-label`, `node-description`, `empty`, `hint`, `error`, `limit` (shown when `nodes` has more than 10,000 entries).
 
 ### CSS custom properties
 

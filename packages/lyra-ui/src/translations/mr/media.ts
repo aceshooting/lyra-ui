@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'प्रत्यक्ष आकार',
   imageViewerAnnotate: 'टिपण जोडा',
   imageViewerHighlightsLabel: 'हायलाइट केलेले प्रदेश',
-  imageViewerHighlightsLimited: '{total} पैकी {shown} हायलाइट दाखवत आहे.',
   imageViewerUnlabeledHighlight: 'हायलाइट {index}',
   imageViewerAnnotationHint: 'टिपण मोड सुरू आहे. प्रदेश ठेवण्यासाठी Enter दाबा; हलवण्यासाठी बाणांच्या कळा वापरा; आकार बदलण्यासाठी Shift आणि बाणांच्या कळा दाबा; जतन करण्यासाठी Enter किंवा रद्द करण्यासाठी Escape दाबा.',
   imageViewerAnnotationBoxPosition: 'प्रदेश x {x} टक्के, y {y} टक्के येथे; रुंदी {width} आणि उंची {height} टक्के.',

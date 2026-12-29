@@ -31,6 +31,10 @@ test('checks component, global and retained token names within the requested sou
   const selected = run('app/**/*.{ts,html}');
   assert.equal(selected.status, 1, selected.stderr);
   assert.match(selected.stderr, /style\.ts:2:3: Unknown token --lr-color-texts\. Did you mean --lr-color-text\?/);
+  put('own.css', 'x { width: var(--lr-my-app-sidebar-width); }');
+  const distant = run('own.css');
+  assert.equal(distant.status, 1, distant.stderr);
+  assert.match(distant.stderr, /Unknown token --lr-my-app-sidebar-width\.\n/);
   assert.match(selected.stderr, /view\.html:1:11: Unknown token --lr-typo/);
   const directory = run('app', 'app/good.css');
   assert.match(directory.stdout, /Checked 3 file\(s\), found 2 unknown/);

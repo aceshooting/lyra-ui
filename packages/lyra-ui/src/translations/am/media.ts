@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'ትክክለኛ መጠን',
   imageViewerAnnotate: 'ማብራሪያ ጨምር',
   imageViewerHighlightsLabel: 'የደመቁ ክልሎች',
-  imageViewerHighlightsLimited: 'ከ{total} ድምቀቶች {shown} በማሳየት ላይ።',
   imageViewerUnlabeledHighlight: 'ድምቀት {index}',
   imageViewerAnnotationHint: 'የማብራሪያ ሁነታ በርቷል። ክልል ለማስቀመጥ Enterን ይጫኑ፣ ከዚያ ለማንቀሳቀስ የቀስት ቁልፎችን፣ መጠኑን ለመቀየር Shift ከቀስት ጋር ይጠቀሙ፣ ለማስቀመጥ Enterን ወይም ለመሰረዝ Escapeን ይጫኑ።',
   imageViewerAnnotationBoxPosition: 'ክልሉ በ{x} በመቶ፣ {y} በመቶ፣ ስፋት {width} ቁመት {height} በመቶ ነው።',

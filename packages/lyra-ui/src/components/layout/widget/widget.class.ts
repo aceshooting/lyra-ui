@@ -1263,7 +1263,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   }
 
   override render(): TemplateResult {
-    const hasLabel = (this.label ?? '').length > 0;
+    const hasLabel = normalizeLabel(this.label) !== undefined;
     const showLabel = hasLabel || this.slotPresence.has('label');
     // A heading needs a name: blank `label` text, or slotted label content exposing no accessible
     // text (whitespace, aria-hidden), stays plain rather than rendering an empty heading.

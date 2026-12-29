@@ -74,6 +74,7 @@ async function createSearchHarness() {
     highlights: [] as readonly LyraHighlight[],
     activeHighlightId: null as string | null,
     updateComplete: Promise.resolve(true),
+    requestUpdate: () => {},
     getPageText: (pageNumber: number) => bridge.getPageText(pageNumber),
   }) as PdfSearchBridgeHost & { highlights: readonly LyraHighlight[]; activeHighlightId: string | null };
   let mountedCallbacks = 0;

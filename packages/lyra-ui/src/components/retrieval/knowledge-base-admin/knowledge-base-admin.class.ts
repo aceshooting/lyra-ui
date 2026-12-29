@@ -1,9 +1,8 @@
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove, isRovingTargetAvailable } from '../../../internal/list-navigation.js';
-import { collectionSupport, publicCollectionTruncation, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, inputLimitCounts, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
@@ -284,13 +283,10 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
   private inputLimitMessage(): string {
     const property = this.activeView === 'ingestion' ? 'ingestionItems' : 'sources';
     if (property === 'sources' ? this.dataSource !== undefined : this.ingestionSource !== undefined) return '';
-    const loss = publicCollectionTruncation(this, property);
-    if (!loss) return '';
-    const format = getNumberFormat(this.effectiveLocale);
-    return this.localize('knowledgeBaseAdminInputLimit', undefined, {
-      collection: this.localize(property === 'sources' ? 'knowledgeBaseAdminSourcesTab' : 'knowledgeBaseAdminIngestionTab'),
-      count: format.format(loss.retained), total: format.format(loss.source),
-    });
+    const counts = inputLimitCounts(this, property);
+    return counts ? this.localize('knowledgeBaseAdminInputLimit', undefined, {
+      collection: this.localize(property === 'sources' ? 'knowledgeBaseAdminSourcesTab' : 'knowledgeBaseAdminIngestionTab'), ...counts,
+    }) : '';
   }
 
   /** The notice the latest render showed, announced from updated() without recomputing it. */

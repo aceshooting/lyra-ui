@@ -12,7 +12,6 @@ import {
   LabelGrid,
   SpatialPickGrid,
   ViewportBitmapCache,
-  drawGraphScene,
   drawPickingScene,
   minimumPickTarget,
   pickTargetAt,
@@ -29,6 +28,12 @@ import type { GraphActions } from './graph-actions.js';
 
 /** As the SVG style of `[part="link"][data-dangling]`. */
 const DANGLING_DASH: readonly number[] = [2, 2];
+
+interface ShownScene {
+  nodes: readonly SimNode[];
+  links: readonly SimLink[];
+  communities: ReturnType<GraphScene['visibleCommunities']>;
+}
 
 /** Lazily loaded 2D canvas runtime: visible & picking canvases, offscreen viewport bitmap cache, and pointer gestures. */
 export class GraphCanvasRuntime {
@@ -51,6 +56,19 @@ export class GraphCanvasRuntime {
   readonly canvasDrawFrame = new OwnedFrame(this.host);
   /** An offscreen draw request becomes one catch-up frame on the next visible intersection. */
   canvasDrawPending = false;
+  /** What the canvas shows. New data replaces the scene at once, but the picture a frame later. */
+  #drawn?: ShownScene;
+  /** Before the first picture that is the present scene. */
+  get #shown(): ShownScene {
+    return this.#drawn ?? this.#present;
+  }
+  get #present(): ShownScene {
+    return { nodes: this.scene.simNodes, links: this.scene.navigableLinks(), communities: this.scene.visibleCommunities() };
+  }
+  #drawsPresent(): boolean {
+    const drawn = this.#drawn, { nodes, links, communities } = this.#present;
+    return drawn?.nodes === nodes && drawn.links === links && drawn.communities === communities;
+  }
   pickDirty = true;
   canvasTooltipEl?: HTMLDivElement;
   /** Pick colors index the same hulls, links and nodes in the same order as drawPickingScene(). */
@@ -83,7 +101,6 @@ export class GraphCanvasRuntime {
   #labelGridDirty = true;
   #pickGrid?: SpatialPickGrid;
   #pickGridRevision = -1;
-  #pickGridLinks?: readonly SimLink[];
   readonly #bitmapCache = new ViewportBitmapCache();
   #panZoomActive = false;
   #panZoomSettleTimer?: ReturnType<typeof globalThis.setTimeout>;
@@ -104,6 +121,7 @@ export class GraphCanvasRuntime {
     this.#panZoomSettleTimer = globalThis.setTimeout(() => {
       this.#panZoomSettleTimer = undefined;
       this.#panZoomActive = false;
+      this.#bitmapCache.releaseLabels();
       if (
         this.#bitmapCache.needsSettleRepaint() &&
         this.host.isConnected &&
@@ -205,7 +223,6 @@ export class GraphCanvasRuntime {
     this.#canvasExpandableNodes = [];
     this.#pickGrid = undefined;
     this.#pickGridRevision = -1;
-    this.#pickGridLinks = undefined;
     if (this.pickCanvas) {
       this.pickCanvas.width = 0;
       this.pickCanvas.height = 0;
@@ -216,7 +233,6 @@ export class GraphCanvasRuntime {
   releaseDetachedResources(): void {
     this.retire();
     this.#unbindCanvasPointer();
-    this.releaseOffscreenResources();
     this.canvasCtx = undefined;
     this.canvasTooltipEl = undefined;
     this.pickCanvas = undefined;
@@ -225,8 +241,7 @@ export class GraphCanvasRuntime {
 
   /** Renderer replacement discards pending paint and drag state as well. */
   retire(): void {
-    this.#clearPanZoomSettle();
-    this.#bitmapCache.dispose();
+    this.releaseOffscreenResources();
     this.stopDprWatch();
     this.canvasDrawFrame.cancel();
     this.canvasDrawPending = false;
@@ -234,8 +249,7 @@ export class GraphCanvasRuntime {
     this.pendingCanvasDrag = undefined;
     this.hoverFrame.cancel();
     this.pendingHover = undefined;
-    this.canvasScene = undefined;
-    this.#labelGridDirty = true;
+    this.#drawn = undefined;
   }
 
   watchCanvasDpr(): void {
@@ -262,6 +276,11 @@ export class GraphCanvasRuntime {
     // Gate world, camera and cursor redraws together, including offscreen catch-up.
     if (!this.viewport.visible) {
       this.canvasDrawPending = true;
+      // Replaced data is not kept for a picture nobody sees.
+      if (this.#drawn && !this.#drawsPresent()) {
+        this.releaseOffscreenResources();
+        this.#drawn = { nodes: [], links: [], communities: [] };
+      }
       return;
     }
     if (this.canvasDrawFrame.pending || !this.viewport.ownerWindow) return;
@@ -404,10 +423,8 @@ export class GraphCanvasRuntime {
         const label = ownGraphText(n, 'label');
         if (!label) return [];
         const r = this.scene.nodeRadius(n);
-        const selected = hasSelectedNodes && selectedNodes.has(n.id);
         const hovered = hoveredNodeId === n.id;
         const priority =
-          (selected ? 1_000_000 : 0) +
           (hovered ? 500_000 : 0) +
           (degreeById.get(n.id) ?? 0) * 100 +
           r;
@@ -417,6 +434,7 @@ export class GraphCanvasRuntime {
             y: n.y ?? 0,
             text: label,
             priority,
+            selected: hasSelectedNodes && selectedNodes.has(n.id),
           },
         ];
       });
@@ -448,6 +466,7 @@ export class GraphCanvasRuntime {
             }
           : undefined,
         showNodeLabels: this.canvasNodeLabelsVisible(),
+        nodeLabelsFollowZoom: this.scene.resolvedNodeLabelsMode === 'zoom',
         haloColor: resolveColor(
           this.viewport.ownerWindow?.matchMedia?.('(forced-colors: active)').matches
             ? 'CanvasText'
@@ -524,7 +543,12 @@ export class GraphCanvasRuntime {
     }
     const ctx = this.canvasCtx;
     ctx.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    if (!this.#drawsPresent()) {
+      this.#drawn = this.#present;
+      this.pickDirty = true;
+      this.pickItems = [];
+      this.#pickGrid = undefined;
+    }
     // Camera moves reuse the scene unless they cross a label-visibility zoom threshold.
     const edgeLabelsVisible =
       this.host.withEdgeLabels && this.viewport.canvasCamera.k >= this.scene.safeEdgeLabelMinZoom;
@@ -544,18 +568,13 @@ export class GraphCanvasRuntime {
       }
     }
     this.#updateCanvasFocus(this.canvasScene);
-    const interactive = this.#panZoomActive && !this.canvasDragNode;
-    if (!interactive) {
-      drawGraphScene(ctx, this.viewport.canvasCamera, this.canvasScene, { width: w, height: h });
-      return;
-    }
     this.#bitmapCache.draw(
       ctx,
       this.viewport.canvasCamera,
       this.canvasScene,
       { width: w, height: h },
       {
-        interactive: true,
+        interactive: this.#panZoomActive && !this.canvasDragNode,
         layoutRevision: this.scene.layoutRevision,
         scaleX: allocation.scaleX,
         scaleY: allocation.scaleY,
@@ -574,13 +593,14 @@ export class GraphCanvasRuntime {
   // Picking, pointer interaction and hover feedback.
 
   #rebuildPickItems(): void {
+    const { nodes, links, communities } = this.#shown;
     this.pickItems = [
-      ...this.scene.visibleCommunities().map((entry) => ({
+      ...communities.map((entry) => ({
         kind: 'hull' as const,
         entry,
       })),
-      ...this.scene.navigableLinks().map((link) => ({ kind: 'link' as const, link })),
-      ...this.scene.simNodes.map((node) => ({ kind: 'node' as const, node })),
+      ...links.map((link) => ({ kind: 'link' as const, link })),
+      ...nodes.map((node) => ({ kind: 'node' as const, node })),
     ];
   }
 
@@ -614,12 +634,11 @@ export class GraphCanvasRuntime {
     this.pickDirty = false;
   }
 
-  #ensurePickGrid(links: readonly SimLink[]): SpatialPickGrid {
+  #ensurePickGrid(simNodes: readonly SimNode[], links: readonly SimLink[]): SpatialPickGrid {
     const rev = this.scene.layoutRevision;
-    if (this.#pickGrid && this.#pickGridRevision === rev && this.#pickGridLinks === links) {
+    if (this.#pickGrid && this.#pickGridRevision === rev) {
       return this.#pickGrid;
     }
-    const { simNodes } = this.scene;
     const nodeEntries = new Array<{ x: number; y: number; r: number }>(simNodes.length);
     for (let i = 0; i < simNodes.length; i++) {
       const node = simNodes[i]!;
@@ -640,7 +659,6 @@ export class GraphCanvasRuntime {
     }
     this.#pickGrid = new SpatialPickGrid(nodeEntries, linkEntries, rev);
     this.#pickGridRevision = rev;
-    this.#pickGridLinks = links;
     return this.#pickGrid;
   }
 
@@ -658,9 +676,8 @@ export class GraphCanvasRuntime {
     const wy = (point.y - camera.y) * invK;
     const minimum = minimumPickTarget(camera);
 
-    const { simNodes } = this.scene;
-    const links = this.scene.navigableLinks();
-    const grid = this.#ensurePickGrid(links);
+    const { nodes: simNodes, links } = this.#shown;
+    const grid = this.#ensurePickGrid(simNodes, links);
 
     // Reverse draw order: topmost node wins over links and hulls.
     const nodeCandidates = grid.queryNodes(wx, wy, minimum * 0.5 * Math.SQRT2);
@@ -706,6 +723,7 @@ export class GraphCanvasRuntime {
     return undefined;
   }
 
+  /** The item the canvas shows at a point, also when newer data no longer has it. */
   hitTest(
     clientX: number,
     clientY: number
@@ -714,10 +732,11 @@ export class GraphCanvasRuntime {
     if (!canvas || !this.pickCtx) return undefined;
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return undefined;
+    const shown = this.#shown;
     if (
       this.pickDirty &&
-      this.scene.simNodes.length + this.scene.simLinks.length >= 1000 &&
-      this.scene.visibleCommunities().length === 0
+      shown.nodes.length + shown.links.length >= 1000 &&
+      shown.communities.length === 0
     ) {
       return this.#analyticalHitTest(clientX, clientY);
     }
@@ -732,6 +751,23 @@ export class GraphCanvasRuntime {
     )
       return undefined;
     return this.pickItems[pickTargetAt(this.pickCtx, this.viewport.canvasCamera, this.#pickScene, x, y)];
+  }
+
+  /** The present item for one the canvas shows, if the newest data still has it. */
+  #presentItem(hit: (typeof this.pickItems)[number] | undefined): (typeof this.pickItems)[number] | undefined {
+    if (hit?.kind === 'node') {
+      const node = this.scene.simNodeById.get(hit.node.id);
+      return node && { kind: 'node', node };
+    }
+    if (hit?.kind === 'link') {
+      const links = this.scene.navigableLinks();
+      if (links === this.#shown.links) return hit;
+      const ends = ({ source, target }: SimLink) => [(source as SimNode).id, (target as SimNode).id].join('\0');
+      const link = links.find((entry) => this.scene.linkKey(entry) === this.scene.linkKey(hit.link) && ends(entry) === ends(hit.link));
+      return link && { kind: 'link', link };
+    }
+    const entry = hit && this.scene.visibleCommunities().find(({ community }) => community.id === hit.entry.community.id);
+    return entry && { kind: 'hull', entry };
   }
 
   bindCanvasZoom(): void {
@@ -779,6 +815,7 @@ export class GraphCanvasRuntime {
     canvas.removeEventListener('lostpointercapture', this.#onCanvasLostPointerCapture);
     canvas.removeEventListener('pointerleave', this.#onCanvasPointerLeave);
     canvas.removeEventListener('dblclick', this.onCanvasDblClick);
+    canvas.removeEventListener('contextrestored', this.#onContextRestored);
   }
 
   #bindCanvasPointer(): void {
@@ -795,7 +832,11 @@ export class GraphCanvasRuntime {
     );
     canvas.addEventListener('pointerleave', this.#onCanvasPointerLeave);
     canvas.addEventListener('dblclick', this.onCanvasDblClick);
+    canvas.addEventListener('contextrestored', this.#onContextRestored);
   }
+
+  /** A restored context comes back empty. */
+  #onContextRestored = (): void => this.markCanvasDirty();
 
   private onCanvasPointerDown = (e: PointerEvent): void => {
     if (e.button !== 0) return; // primary button only, matching native `click`'s own semantics
@@ -804,13 +845,15 @@ export class GraphCanvasRuntime {
     this.canvasPointerDownAt = { x: e.clientX, y: e.clientY };
     this.#canvasPointerDownId = e.pointerId;
     if (this.host.layout !== 'force') return; // drag disabled in layered and preset modes, same as svg mode
-    const hit = this.hitTest(e.clientX, e.clientY);
+    const hit = this.#presentItem(this.hitTest(e.clientX, e.clientY));
     if (hit?.kind === 'node') {
       // A node drag is a user camera gesture too: like a pan, it ends any camera tween, which
       // would otherwise keep re-framing the node under the pointer.
       this.viewport.cancelCameraTween();
       this.#clearPanZoomSettle();
       this.#bitmapCache.invalidate();
+      // The settle pass that would have repainted is cancelled, and a press alone draws nothing.
+      if (this.#bitmapCache.needsSettleRepaint()) this.scheduleCanvasDraw();
       this.canvasDragNode = hit.node;
       this.#dragStart = hit.node.x != null && hit.node.y != null
         ? { x: hit.node.x, y: hit.node.y, source: this.host.graphSource } : undefined;
@@ -840,7 +883,7 @@ export class GraphCanvasRuntime {
       // During force ticks a fresh pick buffer would be stale by the next frame. Resume hover
       // picking on the next pointermove after settling.
       if (this.pickDirty && this.#simulationIsTicking()) return;
-      const hit = this.hitTest(pending.x, pending.y);
+      const hit = this.#presentItem(this.hitTest(pending.x, pending.y));
       this.updateCanvasTooltip(hit, pending.x, pending.y);
       this.updateCanvasHover(hit);
     });
@@ -861,11 +904,13 @@ export class GraphCanvasRuntime {
     const down = this.takeCanvasPointerDown(e.pointerId);
     if (!down) return;
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return; // a pan/drag gesture, not a click
-    const hit = this.hitTest(e.clientX, e.clientY);
-    if (!hit) {
+    const shown = this.hitTest(e.clientX, e.clientY);
+    if (!shown) {
       this.actions.clearSelection();
       return;
     }
+    const hit = this.#presentItem(shown);
+    if (!hit) return;
     if (hit.kind === 'node') this.actions.onNodeClick(hit.node, e);
     else if (hit.kind === 'link') this.actions.onLinkClick(hit.link, e);
     else this.actions.onCommunityClick(hit.entry.community);
@@ -1024,10 +1069,11 @@ export class GraphCanvasRuntime {
 
   private onCanvasDblClick = (e: MouseEvent): void => {
     const hit = this.hitTest(e.clientX, e.clientY);
-    const node =
+    const shown =
       hit?.kind === 'node'
         ? hit.node
         : this.nodeAtCanvasPoint(e.clientX, e.clientY);
+    const node = shown && this.scene.simNodeById.get(shown.id);
     if (!node) return; // background dblclick still reaches d3-zoom's own zoom-in, same as svg mode
     // d3 listens on the same canvas, so stopPropagation alone would still zoom.
     e.stopImmediatePropagation();
@@ -1045,7 +1091,7 @@ export class GraphCanvasRuntime {
     const worldY = (point.y - this.viewport.canvasCamera.y) / this.viewport.canvasCamera.k;
     let closest: SimNode | undefined;
     let closestDistance = Infinity;
-    for (const node of this.scene.simNodes) {
+    for (const node of this.#shown.nodes) {
       const distance = Math.hypot(
         (node.x ?? 0) - worldX,
         (node.y ?? 0) - worldY
@@ -1122,6 +1168,13 @@ export class GraphCanvasRuntime {
         for (const id of before) { const item = map.get(id); if (item) item[flag] = after.has(id); }
         for (const id of after) { const item = map.get(id); if (item) item[flag] = true; }
       }
+      if (changed.has('selectedNodeIds')) {
+        const { nodeLabels } = this.canvasScene;
+        this.#canvasLabelNodes.forEach((node, i) => {
+          nodeLabels[i]!.selected = this.#canvasNodesById.get(node.id)?.selected === true;
+        });
+        this.#labelGridDirty = true;
+      }
       if (changed.has('focusNodeId')) {
         const node = this.host.focusNodeId == null ? undefined : this.scene.simNodeById.get(this.host.focusNodeId);
         this.canvasScene.focusHalo = node ? { x: node.x ?? 0, y: node.y ?? 0, r: this.scene.nodeRadius(node) + FOCUS_HALO_PADDING } : undefined;
@@ -1181,10 +1234,7 @@ export class GraphCanvasRuntime {
           @keydown=${(event: KeyboardEvent) => {
             if (event.key === 'Escape') this.actions.clearSelection();
           }}
-          @focusout=${() => {
-            this.#bitmapCache.invalidate();
-            this.scheduleCanvasDraw();
-          }}
+          @focusout=${() => this.scheduleCanvasDraw()}
           >${identity
             ? html`<div role="listitem" aria-posinset=${index + 1} aria-setsize=${this.scene.graphItemCount()}
               ><!-- hit-area-exempt: offscreen virtual cursor; the canvas owns pointer hit targets. --><button
@@ -1202,7 +1252,6 @@ export class GraphCanvasRuntime {
                 aria-current=${identity.kind !== 'community' ? this.scene.paintedCurrent(identity.kind, identity.id) : nothing}
                 @focus=${() => {
                   this.actions.onGraphItemFocus(index);
-                  this.#bitmapCache.invalidate();
                   this.scheduleCanvasDraw();
                 }}
                 @keydown=${(event: KeyboardEvent) => this.actions.onGraphKeyDown(event, index, activate)}

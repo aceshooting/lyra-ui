@@ -129,7 +129,7 @@ detailed sample, and the notice then says only the plot is sampled, making it th
 `legend-item`, `legend-item-hidden` (added to a legend item while its box series is hidden),
 `legend-swatch`, `description`, `data-table`, `data-table-toggle` (the `dataTableToggle` disclosure button), `error` (neutral visible message shown
 instead of `canvas` when the optional box-plot peer fails to load; the failure transition is
-announced through the shared document-level light-DOM assertive sink), `data-truncation` (the
+announced through the shared document-level light-DOM assertive sink), `data-truncation` (also shown when `datasets` or `labels` were cut at an input limit; the
 bounded-alternative sampling notice)
 
 **Themeable custom properties:** `--lr-chart-height`, `--lr-chart-grid-color`,

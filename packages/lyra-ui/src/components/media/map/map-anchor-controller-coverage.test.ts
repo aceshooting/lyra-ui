@@ -23,10 +23,12 @@ function createAnchorHarness(doc: Document, options: {
     anchorBoundary?: undefined;
     anchorSafeArea?: undefined;
     readonly isUpdatePending: boolean;
+    requestUpdate(): void;
     project(lngLat: readonly [number, number]): readonly [number, number] | undefined;
   };
   element.style.cssText = 'position:relative;width:400px;height:300px';
   Object.defineProperty(element, 'isUpdatePending', { configurable: true, get: () => false });
+  element.requestUpdate = () => {};
   element.project = () => [200, 150] as const;
 
   const container = doc.createElement('div');

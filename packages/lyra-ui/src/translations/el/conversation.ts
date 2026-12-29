@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Συνομιλία',
   agentWorkspaceDetails: 'Λεπτομέρειες εκτέλεσης',
   agentWorkspaceRun: 'Εκτέλεση πράκτορα',
-  agentWorkspaceTools: 'Εργαλεία',
   agentWorkspaceRetrieval: 'Ανακτημένα συμφραζόμενα',
   agentWorkspaceGrounding: 'Τεκμηρίωση',
   agentWorkspaceContext: 'Συμφραζόμενα',

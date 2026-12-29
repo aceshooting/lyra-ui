@@ -45,8 +45,10 @@ export class SnapshotProperty<T> {
   private value: T;
   private source: TrackedSource | undefined;
   private generation = 0;
+  /** How many entries `normalize` kept when it cut the published source at a limit. */
+  cutAt: number | undefined;
 
-  constructor(initial: T, private readonly normalize: (input: unknown) => T) {
+  constructor(initial: T, private readonly normalize: (input: unknown, cut: (kept: number) => void) => T) {
     this.value = initial;
   }
 
@@ -65,8 +67,10 @@ export class SnapshotProperty<T> {
   assign(host: SnapshotPropertyHost, name: PropertyKey, input: unknown): boolean {
     const generation = ++this.generation;
     if (Object.is(input, this.value) || this.isSameSource(input)) return false;
-    const next = this.normalize(input);
+    let cutAt: number | undefined;
+    const next = this.normalize(input, (kept) => { cutAt = kept; });
     if (this.generation !== generation) return false;
+    this.cutAt = cutAt;
     this.source = (typeof input === 'object' && input !== null) || typeof input === 'function'
       ? { objects: new WeakSet([input]) }
       : { primitive: input };

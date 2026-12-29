@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `pdfjs-dist` — see `llms/peers.md`
-- **Themeable via** 42 parts, 13 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 43 parts, 13 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `text-span`: `--lr-pdf-viewer-text-selection-bg`; `toolbar`: `--lr-pdf-viewer-toolbar-bg`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -170,7 +170,8 @@ A disconnected viewer answers these queries as one without a document.
 `previous-button`, `next-button`, `zoom-out-button`,
 `zoom-in-button` (the four toolbar controls, each with its own part name because a descendant
 combinator after `::part()` never matches; all four controls are borderless buttons),
-`page-indicator`, `zoom-indicator`, `pages`, `page`, `page-canvas`
+`page-indicator`, `zoom-indicator`, `limit` (localized notice shown while only the first highlights of
+the mounted pages are drawn, or while annotations were left out), `pages`, `page`, `page-canvas`
 (the canvas one page's content is painted onto), `text-layer`, `text-span` (one generated text run
 inside a page's text layer — PDF.js creates these imperatively, and they carry the part so a rule can
 reach them without a descendant combinator), `search-match` (a `<mark>` painted into a mounted page's

@@ -74,9 +74,9 @@ unset it still emits the manual event but no countdown is armed.
 background of `indicator` while `data-due` is set. Component-scoped indirection over the shared
 `--lr-color-success` token, so a consumer can retheme just this due-state indicator without
 repainting every other component that reuses the same shared success token. `--lr-poll-status-pause-hover-bg`/`--lr-poll-status-pause-hover-color` (defaults
-`var(--lr-color-brand-quiet)`/`var(--lr-color-brand)`) and
+`var(--lr-color-brand-quiet)`/`var(--lr-icon-button-color, var(--lr-color-brand))`) and
 `--lr-poll-status-pause-active-bg`/`--lr-poll-status-pause-active-color` (defaults the pressed
-mix of the matching hover token/`var(--lr-color-brand)`) retheme the built-in `pause-button`'s
+mix of the matching hover token/the matching hover color) retheme the built-in `pause-button`'s
 hover/pressed paint independently of those same shared brand tokens; the matching
 `--lr-poll-status-refresh-hover-bg`, `--lr-poll-status-refresh-hover-color`,
 `--lr-poll-status-refresh-active-bg` and `--lr-poll-status-refresh-active-color` tokens do the same

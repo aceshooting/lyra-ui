@@ -94,6 +94,9 @@ export interface PendingVirtualScroll {
 
 const DISPLAY_KEY = Symbol('displayKey');
 
+/** The checkbox or radio button that selects a row; a cell editor is an `input` too. */
+export const ROW_CONTROL = 'input[aria-labelledby^="select-row-label"]';
+
 /** A typed, stable DOM/cache key. `row:1` and `group:1` must never share a measured height. */
 export function displayItemKey<Row>(item: DisplayItem<Row>): string {
   const tagged = item as DisplayItem<Row> & { [DISPLAY_KEY]?: string };

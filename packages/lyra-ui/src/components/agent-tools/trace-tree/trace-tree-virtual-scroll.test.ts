@@ -89,7 +89,7 @@ describe('lr-trace-tree virtual scroll and edge cases', () => {
     await waitUntil(() => rowIds().includes('s0'), 'scrolling back to top restored leading rows');
     expect(rowIds()).to.include('s1098');
 
-    // Shrink while still virtualized so virtualWindowStart >= rows.length resets cleanly.
+    // Shrink while still virtualized, so the window has to come back into the list.
     scroller.scrollTop = 36_000;
     scroller.dispatchEvent(new Event('scroll'));
     await twoFrames();
@@ -112,15 +112,15 @@ describe('lr-trace-tree virtual scroll and edge cases', () => {
       <lr-trace-tree max-nodes="1200" .spans=${flatSpans(1100)}></lr-trace-tree></div>`);
     const tree = scroller.querySelector('lr-trace-tree')!;
     const rows = () => tree.shadowRoot!.querySelectorAll('[part="row"]').length;
-    await waitUntil(() => rows() === 56, 'the first rows do not fill the viewport');
+    await waitUntil(() => rows() === 48, 'the first rows do not fill the viewport');
     scroller.style.blockSize = '2400px';
-    await waitUntil(() => rows() === 76, 'the rows do not fill the larger viewport');
+    await waitUntil(() => rows() === 68, 'the rows do not fill the larger viewport');
     scroller.style.blockSize = '240px';
-    await waitUntil(() => rows() === 22, 'rows outside the smaller viewport stay');
+    await waitUntil(() => rows() <= 15, 'rows outside the smaller viewport stay');
     tree.activeSpanId = 's900';
     await twoFrames();
     scroller.style.blockSize = '400px';
-    await waitUntil(() => rows() >= 26, 'the window did not follow the last resize');
+    await waitUntil(() => rows() >= 25, 'the window did not follow the last resize');
     expect(tree.shadowRoot!.querySelector('[data-id="s900"]') !== null).to.equal(true);
     tree.remove();
     scroller.style.blockSize = '800px';

@@ -263,7 +263,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'καλή',
   statTrendBad: 'κακή',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Αρχεία',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Μεταβλητές περιβάλλοντος',
   envListReveal: 'Εμφάνιση {name}',

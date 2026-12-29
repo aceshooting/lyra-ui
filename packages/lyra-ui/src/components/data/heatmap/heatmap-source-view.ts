@@ -256,7 +256,7 @@ function sourceCurrent(h: HeatmapSourceHost, source: LyraHeatmapMatrixSource | n
 function configureSource(h: HeatmapSourceHost): void {
   const controller = h.matrixController!;
   if (!h.matrixSource) return;
-  const width = Math.floor(Math.min(MAX_CANVAS_DIMENSION, Math.max(0, h.getBoundingClientRect().width)));
+  const width = Math.min(MAX_CANVAS_DIMENSION, h.clientWidth);
   if (width <= 0) return;
   if (!h.sourceNeedsConfigure && width === h.sourceWidth) return;
   h.sourceWidth = width; h.sourceNeedsConfigure = false;

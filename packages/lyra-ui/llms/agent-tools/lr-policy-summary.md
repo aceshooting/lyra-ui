@@ -24,7 +24,8 @@ gate.
 
 **CSS parts:** `base`, `empty`, `summary`, `count`, `state-badge`,
 `list`, `decision`, `decision-header`, `category`, `label`, `detail`, `explanation`, `limit`
-(localized notice shown when `decisions` exceeds the 500-row render ceiling).
+(localized notice shown when `decisions` exceeds the 500-row render ceiling or the
+collection input limit).
 
 **Themeable custom properties:** `--lr-policy-summary-count-allow-color` (default
 `var(--lr-color-success)`), `--lr-policy-summary-count-deny-color` (default

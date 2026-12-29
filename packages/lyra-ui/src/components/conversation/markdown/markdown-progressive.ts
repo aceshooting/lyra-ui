@@ -186,11 +186,11 @@ function decisive(line: string): boolean {
 /** `source` without its unfinished last line. */
 const completeLines = (source: string): string => source.slice(0, source.lastIndexOf('\n') + 1);
 
-function hasFenceClose(source: string, completeEnd = source.length): boolean {
+function hasFenceClose(source: string): boolean {
   const opening = parseMarkdownFenceOpener(source);
   if (!opening) return false;
   const pattern = markdownFenceClosePattern(opening);
-  return pattern.test(completeLines(source.slice(opening.end, completeEnd)));
+  return pattern.test(completeLines(source.slice(opening.end)));
 }
 
 const HTML_VOID_TAGS = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr|basefont|bgsound|frame|keygen|param)$/;

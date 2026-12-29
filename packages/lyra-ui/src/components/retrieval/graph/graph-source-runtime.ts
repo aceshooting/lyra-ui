@@ -101,6 +101,12 @@ export class GraphSourceRuntime {
     return this.bridge.compositionProfile();
   }
 
+  /** All records that the filter of a composing component lets through. */
+  get #unscopedQuery(): LyraGraphSourceQuery {
+    const { search, nodeTypes } = this.#profile ?? EMPTY_SOURCE_QUERY;
+    return { ...EMPTY_SOURCE_QUERY, search, nodeTypes };
+  }
+
   onCompositionChanged(): void {
     if (this.#profile) {
       this.bridge.sourceNavigation++;
@@ -111,8 +117,7 @@ export class GraphSourceRuntime {
 
   /** Applies a composition set before this code loaded. Requests and pages set since then stay current. */
   applyPendingComposition(): void {
-    const profile = this.#profile;
-    if (profile) this.#applySourceQuery({ ...EMPTY_SOURCE_QUERY, search: profile.search, nodeTypes: profile.nodeTypes });
+    if (this.#profile) this.#applySourceQuery(this.#unscopedQuery);
     this.host.requestUpdate('sourceState', null);
   }
 
@@ -348,7 +353,7 @@ export class GraphSourceRuntime {
 
   async revealSourceRecord(key: string, focus: boolean): Promise<boolean> {
     if (!this.sourceMode || !isSourceRecordKey(key)) return false;
-    this.#setSourceQuery({ ...EMPTY_SOURCE_QUERY, kind: key.startsWith('node:') ? 'nodes' : 'edges' });
+    this.#setSourceQuery({ ...this.#unscopedQuery, kind: key.startsWith('node:') ? 'nodes' : 'edges' });
     const current = this.bridge.sourceAuthority();
     await this.#sourcePagePromise;
     if (!current()) return false;
@@ -536,7 +541,7 @@ export class GraphSourceRuntime {
             @click=${() => {
               if (currentPage() && !state.pending && !bindingError && this.#sourceRows.includes(record)) {
                 this.captureSourceActionFocus();
-                this.#setSourceQuery({ ...EMPTY_SOURCE_QUERY, kind: 'edges', centerKey: record.key });
+                this.#setSourceQuery({ ...this.#unscopedQuery, kind: 'edges', centerKey: record.key });
               }
             }}>${this.messages.localize('graphSourceIncidentEdges', undefined, { label })}</button>` : nothing}</li>`;
       }) : html`<li>${this.messages.localize('noData')}</li>`}</ul>` : nothing}${renderMissingNotice(this.host)}<lr-pagination format="compact" with-edges .page=${normalizeSourcePageNumber(this.host.sourcePageNumber, this.host.sourcePageSize)}

@@ -165,6 +165,7 @@ export interface MapAnchorMapHost {
     readonly anchorBoundary?: LyraMapAnchorBoundary;
     readonly anchorSafeArea?: LyraMapAnchorSafeArea;
     readonly isUpdatePending: boolean;
+    requestUpdate(): void;
     project(lngLat: readonly [number, number]): readonly [number, number] | undefined;
   };
   container(): HTMLElement | undefined;
@@ -914,6 +915,8 @@ export class MapAnchorChildren {
   #syncQueued = false;
 
   readonly #dirty = new Set<MapAnchorChild>();
+  /** How many open children are placed, while more are open. */
+  limit: number | undefined;
 
   #queueSync(anchor?: MapAnchorChild): void {
     if (anchor) this.#dirty.add(anchor);
@@ -1032,6 +1035,11 @@ export class MapAnchorChildren {
       if (first.length > LIMIT) first.pop();
     }
     if (DEV_DIAGNOSTICS && overflow) devWarnOnce('lyra-map-anchor-limit', `<${this.host.element.localName}>: only the first ${LIMIT} open <${overflow.localName}> children are placed; later ones stay hidden until one closes.`);
+    const limit = overflow && LIMIT;
+    if (this.limit !== limit) {
+      this.limit = limit;
+      this.host.element.requestUpdate();
+    }
     const selected = new Set(first);
     const changed = new Set<MapAnchorChildEntry>();
     this.#admittedControllers.clear();

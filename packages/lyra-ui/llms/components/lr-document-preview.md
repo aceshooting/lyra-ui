@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 18 parts, 15 custom properties — see `@csspart`/`@cssprop` below
+- **Themeable via** 19 parts, 15 custom properties — see `@csspart`/`@cssprop` below
 - **Tokens by part** (prefer these over a `::part()` rule) `region-highlight`: `--lr-document-preview-active-border-color`
 - [Shared guides](../index.md#library-wide-topics)
 
@@ -146,7 +146,7 @@ download fallback for any `mime-type` this component doesn't natively support. I
 `mime-type` resolves to `text`/`image` dispatch, or while `status` is `"converting"`/`"error"`.
 
 **CSS parts:** `base`, `header` (hidden entirely when `filename` is unset), `filename`, `body`,
-`spinner` (ordinary non-live shadow content while indeterminate, or `role="progressbar"` once
+`limit` (localized notice shown while only the first highlights are drawn), `spinner` (ordinary non-live shadow content while indeterminate, or `role="progressbar"` once
 numeric progress is known — used both for `status="converting"` and this component's own in-flight
 text fetch), `error` (ordinary visible shadow text used both for `status="error"` and a failed text
 fetch, and the notice that the zoom control could not be loaded; error transitions use the shared document-level assertive sink), `download-link` (only

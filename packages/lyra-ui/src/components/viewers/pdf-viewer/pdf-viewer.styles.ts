@@ -5,6 +5,7 @@ import { css, type CSSResultGroup } from 'lit';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { viewerErrorStyles } from '../viewer-frame.js';
+import { noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles: CSSResultGroup = [
   viewerErrorStyles,
@@ -521,5 +522,8 @@ export const styles: CSSResultGroup = [
     [part="toolbar"] button:not(:disabled), [part="comment-editor"] button:not([aria-disabled='true']), .signature-actions button:not([aria-disabled='true']),
     [part~="annotation-tool"]:not([part~="annotation-tool-pressed"], [aria-disabled='true'])`)}
   ${forcedColorsPart('[part~="annotation-tool-pressed"]:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:hover:not([aria-disabled="true"]), [part~="annotation-tool-pressed"]:active:not([aria-disabled="true"])')}
+  [part='limit'] {
+    ${noticeText}
+  }
 `,
 ];

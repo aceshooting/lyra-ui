@@ -5,7 +5,7 @@ import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
-import { collectionSupport, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { boundChartSeriesValues } from './chart-series-bounds.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -84,7 +84,7 @@ import { chartKeyboardStep } from './chart-spatial-model.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_boxPlot, LYRA_DEFAULT_boxPlotData, LYRA_DEFAULT_boxPlotMax, LYRA_DEFAULT_boxPlotMedian, LYRA_DEFAULT_boxPlotMin, LYRA_DEFAULT_boxPlotMissingLibrary, LYRA_DEFAULT_boxPlotQ1, LYRA_DEFAULT_boxPlotQ3, LYRA_DEFAULT_boxPlotSeriesSummary, LYRA_DEFAULT_boxPlotSummaryEmpty, LYRA_DEFAULT_boxPlotSummaryWithData, LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointLabel, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_chartSeriesNoData, LYRA_DEFAULT_liteChartMarkSummary } from '../../../internal/default-strings/charts.generated.js';
-import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_agentQuestionFormLoadFailed, LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartInputLimit, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 const boxContentKeys = ['labels', 'datasets', 'hiddenDatasets', 'withLegend', 'legendPosition', 'height', 'xLabel', 'yLabel', 'withoutZeroBaseline', 'valueFormatter', 'formatter', 'locale', 'strings', 'loading', 'loadFailed'];
@@ -242,7 +242,7 @@ function summaryOf(point: LyraBoxPlotSummary): LyraBoxPlotSummary {
  *   peer fails to load or the canvas context is unavailable. Canvas failure keeps the data table
  *   visible and retries on data updates or `refreshTheme()`; its transition is announced through
  *   a shared light-DOM alert.
- * @csspart data-truncation - Explanation shown when the generated accessible alternative samples
+ * @csspart data-truncation - Explanation shown when `datasets` or `labels` were cut at an input limit, and when the generated accessible alternative samples
  *   more than 1,000 records.
  * @event lr-legend-visibility-change-request - Cancelable proposed DOM legend visibility change.
  *   This request is the sole veto point for the gesture.
@@ -310,6 +310,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     boxPlotSummaryWithData: LYRA_DEFAULT_boxPlotSummaryWithData,
     chartCategory: LYRA_DEFAULT_chartCategory,
     chartDataSampled: LYRA_DEFAULT_chartDataSampled,
+    chartInputLimit: LYRA_DEFAULT_chartInputLimit,
     chartLegend: LYRA_DEFAULT_chartLegend,
     chartPlotSampled: LYRA_DEFAULT_chartPlotSampled,
     chartPointLabel: LYRA_DEFAULT_chartPointLabel,
@@ -364,6 +365,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
   #datasets: readonly LyraBoxPlotSeries[] = Object.freeze([]);
   #datasetsSource: unknown = this.#datasets;
+  #datasetsCut = false;
   /**
    * Series with an array `data` payload. Malformed entries are dropped without hiding siblings.
    * A bounded, clone-owned readonly snapshot: each series keeps at most its first
@@ -378,9 +380,12 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const previous = this.#datasets;
     this.#datasetsSource = value;
     // Each five-number box costs six snapshot nodes.
+    const bounded = boundChartSeriesValues(value, 6);
+    this.#datasetsCut = bounded !== undefined;
     this.#datasets = chartSeriesRows(snapshotPublicCollection(
-      boundChartSeriesValues(value, 6) ?? value,
+      bounded ?? value,
       this.ownerDocument?.defaultView,
+      { onResult: ({ truncated }) => { this.#datasetsCut ||= truncated; } },
     ));
     this.requestUpdate('datasets', previous);
   }
@@ -1387,8 +1392,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   }
 
   #dataTruncationMessage(): string {
-    if (!this.generatedDataIsSampled()) return '';
-    return this.#hasCustomDataTable() ? this.localize('chartPlotSampled') : this.localize('chartDataSampled');
+    const inputLimit = this.#datasetsCut || publicCollectionTruncation(this, 'labels')
+      ? this.localize('chartInputLimit') : '';
+    if (!this.generatedDataIsSampled()) return inputLimit;
+    const sampling = this.#hasCustomDataTable() ? this.localize('chartPlotSampled') : this.localize('chartDataSampled');
+    return inputLimit ? [inputLimit, sampling].join(this.localize('chartSummarySeparator')) : sampling;
   }
 
   private dataTableRows?: Array<TemplateResult | typeof nothing>;

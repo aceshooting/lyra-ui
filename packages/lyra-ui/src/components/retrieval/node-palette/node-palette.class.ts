@@ -16,12 +16,12 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { getPlainNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 import { FLOW_PALETTE_MIME_TYPE } from '../../../internal/flow-palette-mime.js';
 import { styles } from './node-palette.styles.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { renderNativeSearch } from '../../../internal/native-search.js';
-import { createHaystackMemo } from '../../../internal/search-haystack.js';
+import { caseFold, createHaystackMemo } from '../../../internal/search-haystack.js';
 import { optionalStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -162,7 +162,7 @@ function projectPaletteItems(value: unknown): readonly CanonicalPaletteItem[] {
 /** Case-folded search text per projected item, built once per item snapshot and locale rather
  *  than on every keystroke. Plain locale case folding keeps locale-specific letters distinct. */
 const paletteSearchText = createHaystackMemo<CanonicalPaletteItem>((item, locale) =>
-  [item.label, item.category ?? '', ...item.keywords].join(' ').toLocaleLowerCase(resolveIntlLocale(locale)));
+  caseFold([item.label, item.category ?? '', ...item.keywords].join(' '), locale));
 
 export interface LyraNodePaletteEventMap {
   'lr-palette-place': CustomEvent<{ type: string }>;
@@ -361,9 +361,7 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
 
   private get filtered(): readonly CanonicalPaletteItem[] {
     const locale = this.effectiveLocale;
-    // A registered catalog tag need not be a valid BCP 47 tag; case folding uses the same
-    // resolved Intl locale as the item haystack, so both sides of the match fold alike.
-    const q = this.queryText.trim().toLocaleLowerCase(resolveIntlLocale(locale));
+    const q = caseFold(this.queryText.trim(), locale);
     const items = this.canonicalItems;
     const cache = this.filteredCache;
     if (

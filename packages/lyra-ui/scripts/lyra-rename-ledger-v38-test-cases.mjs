@@ -120,6 +120,10 @@ test('the reference tells removed names from aliases and names the CLI that know
   assert.match(section, /Removed events, exports and keys, listed below, do not work in Lyra 39\./);
   assert.match(section, /Run the CLI of Lyra 39 after upgrading; an earlier version may not know this origin\./);
   assert.match(section, /an alias keeps working meanwhile, a removed event or export does not\./);
+  // What the text says about the tool matches what the tool does with these names.
+  assert.match(section, /renames the old options of `lr-live-chat`[^]*?where the code proves the element/);
+  assert.match(section, /Only the name of\n`lr-task-move`, [^]*?`lr-after-maximize-change` changed, so\ntheir listeners are renamed/);
+  assert.match(section, /renamed in named imports and re-exports, as `New as Old`[^]*?Other module migrations are report-only/);
   assert.doesNotMatch(section, /within Lyra 38|the old name keeps working/);
 });
 

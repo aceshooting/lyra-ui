@@ -12,7 +12,8 @@ duration), `playback-rate` (speed selector), `playback-follow-button` (camera-fo
 `geolocate-icon`, `geolocate-waiting`, `geolocate-active`, `geolocate-background`, `geolocate-error`,
 `globe-control`, `globe-button`, `globe-icon`, `terrain-control`, `terrain-button`, `terrain-icon`,
 `attribution-link`, `attribution-expanded`, `controls-attribution-expanded`,
-`configuration-error`, `error`, `scene-panel`, `scene-toggle`, `scene-list`, `scene-item`,
+`configuration-error`, `limit` (localized notice shown while only the first 2,000 markers or the first 16 open
+`lr-map-anchor` children are placed), `error`, `scene-panel`, `scene-toggle`, `scene-list`, `scene-item`,
 `scene-pagination`, `scene-status`.
 
 | Scene part | Description |

@@ -103,9 +103,11 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
     }
     if (profile.origin === 'lyra-v38') {
       lines.push(
-        'The tool also reports old names of `lr-live-chat`, `lr-gen-view`, `lr-docx-editor` and their packages, and',
-        'the removed keypad size token of `lr-recurrence-input`, without rewriting them. For a change that no line of',
-        'code shows, it prints one note when the project uses the component. A note does not fail `--check`.',
+        'The tool also renames the old options of `lr-live-chat` (`hide-history`, `hide-usage`, `show-metrics`) and',
+        '`read-only` of `lr-docx-editor` where the code proves the element, and reports their other uses. It only',
+        'reports removed names of `lr-gen-view` and `@aceshooting/lyra-gen`, removed imports from',
+        '`@aceshooting/lyra-3d/graph-gl2` and the removed keypad size token of `lr-recurrence-input`. For a change',
+        'that no line of code shows, it prints one note when the project uses the component. A note does not fail `--check`.',
         '',
       );
     }
@@ -153,8 +155,13 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
       );
     }
     if (profile.retiredEvents?.length) {
+      const renamed = profile.retiredEvents.filter((entry) => entry.sameDetail).map((entry) => `\`${entry.event}\``);
       lines.push(
-        `The following aliases were still published in ${from} and are removed in ${to}. They are`,
+        ...(renamed.length ? [
+          `The following events were still published in ${from} and are removed in ${to}. Only the name of`,
+          `${renamed.join(', ')} changed, so`,
+          'their listeners are renamed where the code proves the element. All other uses are',
+        ] : [`The following aliases were still published in ${from} and are removed in ${to}. They are`]),
         'reported without rewriting: move listeners and matching removals together, preserve unrelated',
         'events with the same name, and check nested event targets and existing canonical handlers.',
         '',
@@ -203,7 +210,10 @@ export function buildLyraRenameReference(renameLedger, inventory, { exportDeprec
     }
     if (profile.moduleReviews.length) {
       lines.push(
-        'Module migrations are report-only. Named imports and re-exports establish export ownership;',
+        ...(profile.moduleReviews.some((entry) => entry.alias) ? [
+          'A type that only got a new name is renamed in named imports and re-exports, as `New as Old`, so your code',
+          'keeps its local name. Other module migrations are report-only. Named imports and re-exports establish export ownership;',
+        ] : ['Module migrations are report-only. Named imports and re-exports establish export ownership;']),
         'namespace, dynamic and CommonJS imports require a module-level review. Window event listeners,',
         'root attribute bindings and selectors are reported without requiring a local module import.',
         'Computed module paths, computed event/attribute names and application re-export chains still',

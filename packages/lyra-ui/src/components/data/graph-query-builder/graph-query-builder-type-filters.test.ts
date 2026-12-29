@@ -1,6 +1,6 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 
-import { fixture, expect, html, oneEvent } from '@open-wc/testing';
+import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-graph-query-builder.js';
 import type { LyraGraphQueryBuilder } from '../../lr-graph-query-builder.js';
 import { RELATIONSHIP_OPTIONS, NODE_TYPE_OPTIONS, query } from '../../../../test/graph-query-builder-fixtures.js';
@@ -269,5 +269,25 @@ for (const [part, option, key] of [
     el.value = query({ [key]: types.slice(1) });
     await el.updateComplete;
     expect(picker.disabled).to.equal(false);
+  }).timeout(20_000);
+}
+
+for (const [part, option, key] of [
+  ['relationship-picker', 'relationshipTypeOptions', 'relationshipTypes'],
+  ['node-type-picker', 'nodeTypeOptions', 'nodeTypes'],
+] as const) {
+  it(`moves the focus from ${part} to the new chip when the 500th type fills it`, async () => {
+    const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder></lr-graph-query-builder>`);
+    el[option] = [{ value: 'extra', label: 'Extra' }];
+    el.value = query({ [key]: Array.from({ length: 499 }, (_, index) => `t${index}`) });
+    await el.updateComplete;
+    const picker = el.shadowRoot!.querySelector<HTMLElement & { value: string; disabled: boolean; updateComplete: Promise<unknown> }>(`[part="${part}"]`)!;
+    await picker.updateComplete;
+    picker.focus();
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal(part);
+    picker.value = 'extra';
+    picker.dispatchEvent(new Event('change'));
+    await waitUntil(() => picker.disabled, 'the picker is full');
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('value') === 'extra', 'the new chip has no focus');
   }).timeout(20_000);
 }

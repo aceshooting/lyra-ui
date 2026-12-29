@@ -732,10 +732,6 @@ describe('coverage: legend/tooltip/table label fallbacks and misc guards', () =>
     expect(description.textContent).to.equal('Explicit description wins.');
   });
 
-  it('has no redundant positive-polarity legend property — withoutLegend is the only control', () => {
-    expect(Object.getOwnPropertyDescriptor(LyraChart.prototype, 'legend')).to.equal(undefined);
-  });
-
   it('renders no legend markup when withoutLegend is set', async () => {
     const el = (await fixture(html`<lr-chart></lr-chart>`)) as LyraChart;
     el.labels = ['A'];

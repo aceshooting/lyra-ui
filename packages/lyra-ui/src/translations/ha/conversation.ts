@@ -135,7 +135,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceConversation: 'Tattaunawa',
   agentWorkspaceDetails: 'Cikakkun bayanan gudanarwa',
   agentWorkspaceRun: 'Gudanarwar wakili',
-  agentWorkspaceTools: 'Kayan aiki',
   agentWorkspaceRetrieval: 'Mahallin da aka samo',
   agentWorkspaceGrounding: 'Tabbatar da tushe',
   agentWorkspaceContext: 'Mahalli',

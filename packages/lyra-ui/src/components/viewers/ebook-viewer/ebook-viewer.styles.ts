@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -34,5 +35,8 @@ export const styles = css`
     padding: var(--lr-space-l);
     text-align: center;
     color: var(--lr-color-text-quiet);
+  }
+  [part='limit'] {
+    ${noticeText}
   }
 `;

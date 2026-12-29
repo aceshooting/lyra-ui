@@ -15,7 +15,7 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  [part='window-notice'] {
+  [part='window-notice'], [part='limit'] {
     margin: 0;
     min-inline-size: 0;
     color: var(--lr-color-text-quiet);

@@ -214,7 +214,7 @@ boolean }`, fired after an `anchor` assignment or a `scrollToAnchor()` call is a
 `[part='highlight-action']` button is activated by click or Enter/Space. `lr-text-select` is not
 part of this structural tree viewer's event contract because it installs no selection binding.
 
-**CSS parts:** `base`, `limit` (notice when the expanded tree exceeds the rendered-row limit),
+**CSS parts:** `base`, `limit` (notice when the expanded tree exceeds the rendered-row limit or only the first highlights are drawn),
 `toolbar` (the whole-document copy button row, only when `copyable`),
 `copy-button` (the whole-document one, or a per-node one), `tree`, `node` (`data-active` while it's
 the resolved anchor target, `data-match`, `data-active-match`, `data-highlight` carrying a resolved

@@ -103,6 +103,8 @@ export interface TreeSelectIndex {
   readonly byValue: ReadonlyMap<string, readonly NormalizedTreeSelectNode[]>;
   readonly primaryByValue: ReadonlyMap<string, NormalizedTreeSelectNode>;
   readonly truncated: boolean;
+  /** Nodes were left out because of the input limits, not because they were invalid. */
+  readonly limitReached: boolean;
 }
 
 /** One flattened visible tree row with computed ARIA position attributes. */
@@ -144,6 +146,7 @@ export const EMPTY_TREE_SELECT_INDEX: TreeSelectIndex = Object.freeze({
   byValue: new Map<string, readonly NormalizedTreeSelectNode[]>(),
   primaryByValue: new Map<string, NormalizedTreeSelectNode>(),
   truncated: false,
+  limitReached: false,
 });
 
 function safeArrayLength(value: unknown): number {
@@ -201,6 +204,7 @@ export function normalizeTreeSelectNodes(
   let accepted = 0;
   let inspected = 0;
   let truncated = false;
+  let limitReached = false;
 
   interface NormalizationFrame {
     readonly source: object;
@@ -235,7 +239,7 @@ export function normalizeTreeSelectNodes(
       continue;
     }
     if (accepted >= maxNodes || inspected >= maxInspected) {
-      truncated = true;
+      truncated = limitReached = true;
       break;
     }
 
@@ -317,7 +321,7 @@ export function normalizeTreeSelectNodes(
 
     if (childSource && childLength > 0) {
       if (frame.depth >= maxDepth) {
-        truncated = true;
+        truncated = limitReached = true;
       } else if (frame.ancestorObjects.has(childSource)) {
         truncated = true;
       } else {
@@ -352,6 +356,7 @@ export function normalizeTreeSelectNodes(
     byValue,
     primaryByValue,
     truncated,
+    limitReached,
   });
 }
 

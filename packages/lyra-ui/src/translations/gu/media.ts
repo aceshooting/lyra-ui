@@ -168,7 +168,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: 'વાસ્તવિક કદ',
   imageViewerAnnotate: 'નોંધ ઉમેરો',
   imageViewerHighlightsLabel: 'હાઇલાઇટ કરેલા વિસ્તારો',
-  imageViewerHighlightsLimited: '{total} માંથી {shown} હાઇલાઇટ બતાવી રહ્યા છીએ.',
   imageViewerUnlabeledHighlight: 'હાઇલાઇટ {index}',
   imageViewerAnnotationHint: 'નોંધ મોડ ચાલુ છે. વિસ્તાર મૂકવા Enter દબાવો; ખસેડવા માટે તીર કીઓ, કદ બદલવા Shift સાથે તીર કીઓ, સાચવવા Enter અથવા રદ કરવા Escape દબાવો.',
   imageViewerAnnotationBoxPosition: 'વિસ્તાર {x} ટકા, {y} ટકા પર; કદ {width} બાય {height} ટકા.',

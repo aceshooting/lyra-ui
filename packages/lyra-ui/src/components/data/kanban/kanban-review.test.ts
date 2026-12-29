@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { twoFrames } from '../../../../test/frames.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -316,15 +317,19 @@ describe('lr-kanban review regressions', () => {
     expect((await request).detail.from).to.deep.equal({ column: 'todo', lane: null, index: 0 });
   });
 
-  it('measures card stride via ResizeObserver without sync getBoundingClientRect and tags large non-windowed columns', async () => {
+  it('sizes the unrendered cards by the rendered ones and tags large non-windowed columns', async () => {
     const el = await board(html`<lr-kanban virtualize-threshold="50" .columns=${columns} .cards=${many(200)}></lr-kanban>`);
-    await waitUntil(() => (el as unknown as { stride: number }).stride > 0, 'ResizeObserver should populate card stride');
-    const firstStride = (el as unknown as { stride: number }).stride;
-    expect(firstStride).to.be.greaterThan(20);
-    // Changing renderCard resets and re-measures stride via ResizeObserver.
+    /** The cards after the window are as high as the rendered ones, gaps included. */
+    const expectSpacer = (message: string) => waitUntil(() => {
+      const cards = [...root(el).querySelectorAll<HTMLElement>('.windowed > [data-card-id]')];
+      const spacer = root(el).querySelector<HTMLElement>('.windowed > .spacer:last-child')!;
+      const stride = cards[1]!.offsetTop - cards[0]!.offsetTop;
+      return Math.abs(spacer.offsetHeight - (200 - cards.length) * stride) <= stride;
+    }, message);
+    await expectSpacer('the first height');
     el.renderCard = (item) => html`<div style="min-height: 96px">${item.label}</div>`;
     await el.updateComplete;
-    await waitUntil(() => (el as unknown as { stride: number }).stride > firstStride, 'stride re-measured for taller renderCard');
+    await expectSpacer('the height of the new content');
 
     // Grabbing and moving a card inside a windowed column keeps its tab stop pinned via O(1) lookup.
     await focusByKeyboard(card(el, 'n0')!);
@@ -342,6 +347,29 @@ describe('lr-kanban review regressions', () => {
     expect(todoList.classList.contains('large')).to.equal(true);
     expect(doneList.classList.contains('large')).to.equal(false);
   });
+});
+
+it('comes to rest when an application card has another height in every render', async () => {
+  let renders = 0;
+  await board(html`<lr-kanban virtualize-threshold="50" style="--lr-kanban-cell-max-block-size: 300px"
+    .columns=${columns} .cards=${many(200)}
+    .renderCard=${(item: LyraKanbanCard) => {
+      if (item.id === 'n0') renders += 1;
+      return html`<div style="min-height: ${renders % 2 ? 60 : 120}px">${item.label}</div>`;
+    }}></lr-kanban>`);
+  for (let frame = 0; frame < 40; frame += 1) await twoFrames();
+  const settled = renders;
+  for (let frame = 0; frame < 5; frame += 1) await twoFrames();
+  expect(renders).to.equal(settled);
+});
+
+it('forgets the row positions of a windowed column that is removed', async () => {
+  const el = await board(html`<lr-kanban virtualize-threshold="50" .columns=${columns} .cards=${many(200)}></lr-kanban>`);
+  const kept = (el as unknown as { cellRows: ReadonlyMap<string, unknown> }).cellRows;
+  expect(kept.size).to.equal(1);
+  el.columns = columns.slice(1);
+  await el.updateComplete;
+  expect(kept.size).to.equal(0);
 });
 
 it('shows the lanes that fit into 10,000 cells with a notice, and moves no card', async () => {

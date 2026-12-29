@@ -165,7 +165,6 @@ const strings: LyraLocaleStrings = {
   imageViewerFitActual: '實際大小',
   imageViewerAnnotate: '標註',
   imageViewerHighlightsLabel: '醒目提示區域',
-  imageViewerHighlightsLimited: '正在顯示 {total} 個醒目提示中的 {shown} 個。',
   imageViewerUnlabeledHighlight: '醒目提示 {index}',
   imageViewerAnnotationHint: '標註模式已開啟。按 Enter 放置區域，然後用方向鍵移動，Shift 加方向鍵調整大小，按 Enter 儲存，按 Esc 取消。',
   imageViewerAnnotationBoxPosition: '區域位於橫向{x}%、縱向{y}%，寬{width}%、高{height}%。',

@@ -9,6 +9,7 @@ import {
   arrayHasKey,
   checkableControl,
   displayItemKey,
+  ROW_CONTROL,
   isCellAlignment,
   normalizePinSide,
   safeText,
@@ -401,7 +402,7 @@ export class DataGridFastPool<Row> {
     const slot = rowEl ? this.#byRow.get(Number(rowEl.dataset['visibleIndex'])) : undefined;
     if (!slot || slot.el !== rowEl) return undefined;
     const item = range.itemAt(slot.rp);
-    return item && item.kind === 'row' && this.cursor.row === slot.rp && displayItemKey(item) === slot.ik
+    return item && item.kind === 'row' && (this.cursor.row === slot.rp || active.matches(ROW_CONTROL)) && displayItemKey(item) === slot.ik
       ? slot
       : undefined;
   }

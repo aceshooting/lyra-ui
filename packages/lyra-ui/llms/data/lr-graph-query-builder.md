@@ -97,7 +97,8 @@ form-associated control in this library exposes — see `lr-select`), `path-fiel
 `end-input`, `relationship-picker`, `relationship-chips`, `node-type-picker`, `node-type-chips`,
 `direction`, `filter-group`, `min-hops`, `max-hops`, `footer`, `run-button`, `save-button`,
 `save-row`, `save-name-input`, `saved-queries`, `saved-queries-label`, `saved-list`, `saved-item`,
-`saved-load-button`, `saved-delete-button`, `saved-empty`.
+`saved-load-button`, `saved-delete-button`, `saved-empty`, `limit`
+(localized notice under a type filter with more than 500 options and under more than 200 saved queries).
 
 **Themeable custom properties:** the Run button exposes `--lr-graph-query-builder-run-bg`,
 `--lr-graph-query-builder-run-border-color`, and `--lr-graph-query-builder-run-color` for its

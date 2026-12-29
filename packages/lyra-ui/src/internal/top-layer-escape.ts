@@ -329,15 +329,13 @@ export function hasTopLayerAncestor(element: Element): boolean {
 export function applyReferenceHidden(
   popup: HTMLElement,
   referenceHidden: boolean,
-  owner: HTMLElement = popup,
 ): void {
-  const hide = referenceHidden;
-  const lease = leaseByOwner.get(owner);
+  const lease = leaseByOwner.get(popup);
   const written = lease?.visibility.get(popup);
-  if (hide) {
+  if (referenceHidden) {
     if (written !== undefined || popup.style.getPropertyValue('visibility') !== '') return;
     popup.style.setProperty('visibility', 'hidden');
-    leaseFor(popup, owner).visibility.set(popup, popup.style.getPropertyValue('visibility'));
+    leaseFor(popup, popup).visibility.set(popup, popup.style.getPropertyValue('visibility'));
     return;
   }
   if (written === undefined) return;

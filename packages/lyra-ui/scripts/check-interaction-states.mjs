@@ -129,6 +129,7 @@ const INTERPOLATION_FRAGMENTS = new Map([
   ['focusRingShorthandInset', 'outline: var(--lr-focus-ring); outline-offset: calc(-1 * var(--lr-focus-ring-width));'],
   ['focusRingShorthandInsetOffset', 'outline: var(--lr-focus-ring); outline-offset: calc(-1 * var(--lr-focus-ring-width));'],
   ['focusRingShorthandInsetPastFrame', 'outline: var(--lr-focus-ring); outline-offset: calc(-1 * var(--lr-focus-ring-width));'],
+  ['focusRingShorthandInsetPastMediumFrame', 'outline: var(--lr-focus-ring); outline-offset: calc(-1 * var(--lr-focus-ring-width));'],
   ['focusRingShorthandOutline', 'outline: var(--lr-focus-ring);'],
   ['focusRingInwardMax', FOCUS_RING_CSS],
   ['focusRingOffset', 'outline-offset: var(--lr-focus-ring-offset);'],

@@ -174,6 +174,8 @@ function paintedPixels(el: LyraGraph, id: string, inner: number, outer: number, 
   const span = Math.ceil(outer * scale);
   const left = Math.max(0, Math.floor(cx - span)), top = Math.max(0, Math.floor(cy - span));
   const width = Math.min(canvas.width - left, span * 2 + 1), height = Math.min(canvas.height - top, span * 2 + 1);
+  // The camera may still be on its way to a node outside the canvas; an empty rectangle cannot be read.
+  if (width <= 0 || height <= 0) return 0;
   const data = canvas.getContext('2d')!.getImageData(left, top, width, height).data;
   let count = 0;
   for (let y = 0; y < height; y++) {

@@ -83,6 +83,7 @@ import {
   type TreeSelectIndex,
   type VisibleTreeSelectRow,
 } from './tree-select-model.js';
+import { renderItemLimit } from '../../../internal/item-limit-notice.js';
 import {
   TREE_SELECT_ADORNMENT_INSET_CONFIG,
   TreeSelectLazyLoader,
@@ -103,7 +104,7 @@ import { deferClick } from '../../../internal/deferred-click.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectSelectedOverflow, LYRA_DEFAULT_selectValueMissing, LYRA_DEFAULT_treeSelectLoadChildrenError, LYRA_DEFAULT_treeSelectSearchLabel, LYRA_DEFAULT_treeSelectSearchPlaceholder, LYRA_DEFAULT_treeSelectSelectionCleared, LYRA_DEFAULT_treeSelectTreeLabel } from '../../../internal/default-strings/forms.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_retry, LYRA_DEFAULT_select, LYRA_DEFAULT_treeLimit, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -200,6 +201,7 @@ const treeSelectFormValueAdapter: FormValueAdapter<string | string[]> = {
  * @csspart node-label - Primary text of a tree node.
  * @csspart node-description - Optional secondary description of a tree node.
  * @csspart empty - Empty or no-matches state inside the tree container.
+ * @csspart limit - Localized notice shown when `nodes` has more than 10,000 entries.
  * @csspart hint - Hint text container.
  * @csspart error - Error text container.
  * @cssprop [--lr-tree-select-trigger-fill=var(--lr-color-surface)] - Resting trigger background.
@@ -271,6 +273,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
     select: LYRA_DEFAULT_select,
     selectSelectedOverflow: LYRA_DEFAULT_selectSelectedOverflow,
     selectValueMissing: LYRA_DEFAULT_selectValueMissing,
+    treeLimit: LYRA_DEFAULT_treeLimit,
     treeSelectLoadChildrenError: LYRA_DEFAULT_treeSelectLoadChildrenError,
     treeSelectSearchLabel: LYRA_DEFAULT_treeSelectSearchLabel,
     treeSelectSearchPlaceholder: LYRA_DEFAULT_treeSelectSearchPlaceholder,
@@ -1508,6 +1511,7 @@ export class LyraTreeSelect extends FormAssociated<typeof LyraTreeSelectBase, st
         onFocus: this.handleInternalFocus,
         onBlur: this.handleInternalBlur,
       })}
+      ${this._index.limitReached ? renderItemLimit(this, this._index.byId.size) : nothing}
       ${renderFormControlHintError({
         errorTextSlot: !this.slotPresence.hasResolved('error'),
         idPrefix: this.idPrefix,

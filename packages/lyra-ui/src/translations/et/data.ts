@@ -263,7 +263,6 @@ const strings: LyraLocaleStrings = {
   statTrendGood: 'hea',
   statTrendBad: 'halb',
   statTrendAnnouncement: '{trend}, {polarity}',
-  fileTreeLabel: 'Failid',
   fileTreeDiffSummary: '+{additions} -{deletions}',
   envListLabel: 'Keskkonnamuutujad',
   envListReveal: 'Näita {name}',

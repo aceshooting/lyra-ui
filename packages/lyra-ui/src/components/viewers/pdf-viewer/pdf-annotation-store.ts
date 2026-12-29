@@ -1,3 +1,4 @@
+import { html, nothing, type TemplateResult } from 'lit';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -17,6 +18,8 @@ export class PdfAnnotationStore implements PdfAnnotationAccess {
   #items: readonly LyraPdfAnnotation[] = Object.freeze([]);
   #annotationsSource: unknown = this.#items;
   #annotationsDropped = 0;
+  /** What was last left out: entries of the assigned list, or an annotation that could not be added. */
+  #leftOut?: 'input' | 'creation' | undefined;
   #annotationsMounted = false;
   readonly #annotationGuard = new VetoWriteGuard();
 
@@ -40,6 +43,7 @@ export class PdfAnnotationStore implements PdfAnnotationAccess {
     this.#annotationsSource = value;
     this.#items = snapshot.annotations;
     this.#annotationsDropped = snapshot.dropped;
+    this.#leftOut = snapshot.dropped > 0 ? 'input' : undefined;
     this.resetHistory();
     this.host.requestUpdate('annotations', previous);
   }
@@ -47,12 +51,22 @@ export class PdfAnnotationStore implements PdfAnnotationAccess {
   onUpdated(changed: Map<PropertyKey, unknown>): void {
     // Not on the mounting update: a page that renders with bad data must not speak on load.
     if (changed.has('annotations') && this.#annotationsDropped > 0 && this.host.isConnected && this.#annotationsMounted) {
-      this.hooks.announcePolite(this.hooks.localize('pdfViewerAnnotationLimit', undefined, {
-        count: getNumberFormat(this.hooks.locale()).format(PDF_ANNOTATION_LIMITS.annotations),
-      }));
+      this.hooks.announcePolite(this.#limitMessage());
     }
     if (changed.has('annotations')) this.#annotationsDropped = 0;
     this.#annotationsMounted = true;
+  }
+
+  /** The visible counterpart of the limit announcements. */
+  renderLimit(): TemplateResult | typeof nothing {
+    return this.#leftOut
+      ? html`<p part="limit" role="note">${this.#limitMessage()}</p>` : nothing;
+  }
+
+  #limitMessage(): string {
+    return this.hooks.localize('pdfViewerAnnotationLimit', undefined, {
+      count: getNumberFormat(this.hooks.locale()).format(PDF_ANNOTATION_LIMITS.annotations),
+    });
   }
 
   get canUndo(): boolean { return this.#annotationHistoryIndex > 0; }
@@ -61,6 +75,7 @@ export class PdfAnnotationStore implements PdfAnnotationAccess {
   resetHistory(): void {
     this.#annotationHistory = [];
     this.#annotationHistoryIndex = 0;
+    if (this.#leftOut === 'creation') this.#leftOut = undefined;
   }
 
   deleteAnnotation(id: string): boolean {
@@ -145,11 +160,9 @@ export class PdfAnnotationStore implements PdfAnnotationAccess {
     if (operation.action === 'create') {
       if (index >= 0) return false;
       if (current.length >= PDF_ANNOTATION_LIMITS.annotations) {
-        if (this.host.isConnected) {
-          this.hooks.announcePolite(this.hooks.localize('pdfViewerAnnotationLimit', undefined, {
-            count: getNumberFormat(this.hooks.locale()).format(PDF_ANNOTATION_LIMITS.annotations),
-          }));
-        }
+        this.#leftOut ??= 'creation';
+        this.host.requestUpdate();
+        if (this.host.isConnected) this.hooks.announcePolite(this.#limitMessage());
         return false;
       }
       const inserted = [...current];
@@ -162,6 +175,7 @@ export class PdfAnnotationStore implements PdfAnnotationAccess {
         : Object.freeze(current.map((annotation, at) => (at === index ? operation.annotation : annotation)));
     }
     this.#items = next;
+    if (this.#leftOut === 'creation') this.#leftOut = undefined;
     this.#annotationsSource = next;
     this.host.requestUpdate('annotations', current);
     if (source === 'undo') {
