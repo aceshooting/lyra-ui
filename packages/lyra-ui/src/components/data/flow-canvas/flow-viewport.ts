@@ -61,6 +61,8 @@ interface ViewportOptions {
   scheduleChange(): void;
   requestFrame(callback: FrameRequestCallback): OwnedAnimationFrame | null;
   cancelDrag(): void;
+  /** A pan or a zoom step is about to change the view. */
+  moved(): void;
 }
 
 /** Owns the world transform, pan capture and the frame-scoped wheel measurement. */
@@ -183,6 +185,7 @@ export class FlowViewport {
   #zoomAtPoint(localX: number, localY: number, nextZoom: number): void {
     const clamped = this.clampZoom(nextZoom);
     if (clamped === this.zoom) return;
+    this.options.moved();
     const contentX = (localX - this.panX) / this.zoom;
     const contentY = (localY - this.panY) / this.zoom;
     this.frame(localX - contentX * clamped, localY - contentY * clamped, clamped);
@@ -239,6 +242,7 @@ export class FlowViewport {
       nextY = stop(y, this.panY, content.minY, content.maxY, surface.clientHeight);
     }
     if (nextX === this.panX && nextY === this.panY) return false;
+    this.options.moved();
     this.frame(nextX, nextY, this.zoom);
     return true;
   }

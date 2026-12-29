@@ -442,10 +442,10 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const ical = await loadIcal();
-    if (this.sourceHost.isSuperseded(token)) return;
+    if (this.sourceHost.isStale(token)) return;
     if (!ical) throw new LyraUserFacingError(this.localize('calendarViewerMissingParser'), localize => localize('calendarViewerMissingParser'));
     const source = await this.sourceHost.readText(response);
-    if (this.sourceHost.isSuperseded(token)) return;
+    if (this.sourceHost.isStale(token)) return;
     const events = this.parse(source, ical);
     this.fetchState = { kind: 'loaded', events };
   }

@@ -6,10 +6,10 @@ import type { ReactiveElement } from 'lit';
  * source by then; in that case it resolves without playing.
  */
 export class HeldPlayback {
-  private request?: { readonly source: string };
+  private request?: { readonly source: unknown };
 
   /** `source` identifies what the player would play now. */
-  constructor(private readonly source: () => string) {}
+  constructor(private readonly source: () => unknown) {}
 
   /** Whether a request for the current source is waiting. */
   get pending(): boolean {

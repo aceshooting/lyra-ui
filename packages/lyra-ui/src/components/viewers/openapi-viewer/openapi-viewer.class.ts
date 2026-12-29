@@ -19,7 +19,7 @@ import { viewerHostOwnsName, viewerSemanticLabel, viewerSemanticRole } from '../
 import { styles } from './openapi-viewer.styles.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
-import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { LazyPartFailures } from '../../../internal/lazy-part-failures.js';
 import { ViewerLinks, type LyraViewerLinks } from '../../../internal/viewer-links.js';
@@ -236,9 +236,10 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
   private readonly lazyParts = new LazyPartFailures(this, () => this.announcements, () => this.localize('agentQuestionFormLoadFailed'));
   private readonly source: ViewerSourceController = new ViewerSourceController(this, {
     retainAcrossMove: () => true,
+    isSuperseded: () => this.documentSource !== this.referenceSource,
     load: async (response, token) => {
       const text = await this.source.readText(response, resolveMaxResourceBytes(this.maxBytes));
-      if (this.source.isStale(token) || this.spec !== undefined) return;
+      if (this.source.isStale(token)) return;
       this.accept(JSON.parse(text));
     },
     onError: error => this.fail(isResourceLimitError(error)),
@@ -644,12 +645,12 @@ export class LyraOpenapiViewer extends LyraElement<LyraOpenapiViewerEventMap> {
 
   private readonly onShowMoreSchema = (slot: string, event: Event): void => {
     const button = event.currentTarget as HTMLElement;
-    const focused = shadowFocusTarget(this) === button;
+    const mayFocus = shadowFocusTarget(this) === button && captureFocusContinuity(this);
     this.schemaParts = new Map(this.schemaParts).set(slot, (this.schemaParts.get(slot) ?? 0) + 1);
     // With the last part the button goes, so focus moves to what it revealed.
     const container = button.parentElement;
     void this.updateComplete.then(() => {
-      if (!focused || button.isConnected) return;
+      if (!mayFocus || !mayFocus() || button.isConnected) return;
       [...container?.querySelectorAll<HTMLElement>(':scope > .schema-part') ?? []].at(-1)?.focus({ preventScroll: true });
     });
   };

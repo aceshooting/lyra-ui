@@ -1,3 +1,4 @@
+import { AfterRender } from '../../../internal/after-render.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { attributeOf } from '../../../internal/safe-dom-read.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
@@ -616,6 +617,24 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   /** Scroll the segment with the given `value` into view within the (possibly overflowing) track.
    *  Public so a consumer can reveal a segment without selecting it. Scrolls only the track. */
   scrollToValue(value: string): void {
+    if (!this.items.some((item) => item.value === value)) return;
+    const selected = this.value;
+    const done = (): void => { this.#revealWith = undefined; };
+    this.#reveal.cancel();
+    this.#revealWith = selected;
+    this.#reveal.run(() => {
+      done();
+      // A selection made after this call is revealed instead.
+      if (this.value === selected) this.revealValue(value);
+    }, done);
+  }
+
+  readonly #reveal = new AfterRender(this);
+  /** The selection at the time of a call that waits; that selection is not revealed itself. */
+  #revealWith: string | undefined;
+  private readonly endReveal = { handleEvent: () => this.#reveal.cancel(), passive: true };
+
+  private revealValue(value: string): void {
     const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
     const segment = this.segmentButtonAt(this.items.findIndex((item) => item.value === value));
     if (!base || !segment) return;
@@ -667,9 +686,10 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     if (
       changed.has('value') &&
       changed.get('value') !== undefined &&
-      this.value
+      this.value &&
+      this.value !== this.#revealWith
     ) {
-      this.scrollToValue(this.value);
+      this.revealValue(this.value);
     }
   }
 
@@ -820,6 +840,8 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
           aria-disabled=${this.disabled ? 'true' : 'false'}
           @click=${this.onBaseClick}
           @keydown=${this.onKeyDown}
+          @wheel=${this.endReveal}
+          @touchstart=${this.endReveal}
         >
           ${repeat(
             this.items,

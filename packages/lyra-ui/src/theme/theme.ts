@@ -1070,6 +1070,7 @@ export async function selectLyraStyle(choices: LyraStyleChoices): Promise<Readon
 /** @internal Returns the change from this selection so panels need not observe unrelated writes. */
 export function selectLyraStyleChange(
   selection: { choices: LyraStyleChoices } | { fields: readonly LyraStyleField[] },
+  wanted = (): boolean => true,
 ): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
   const fields = 'choices' in selection
     ? STYLE_FIELDS.filter(field => readOwnDataValue(selection.choices, field) !== undefined
@@ -1084,7 +1085,7 @@ export function selectLyraStyleChange(
   const defaults = runtimeDefaults;
   markStyleFields(fields);
   const versions = new Map(selectionVersions);
-  const current = (field: LyraStyleField): boolean => versions.get(field) === selectionVersions.get(field) &&
+  const current = (field: LyraStyleField): boolean => wanted() && versions.get(field) === selectionVersions.get(field) &&
     (requested !== undefined || defaults === runtimeDefaults);
   const commit = (recovered?: ReadonlySet<LyraStyleField>): LyraStyleChangeDetail | null => {
     const remaining = fields.filter(current);
@@ -1132,14 +1133,18 @@ export async function selectLyraLook(look: LyraLookId): Promise<Readonly<LyraSty
 }
 
 /** @internal `selectLyraLook()` that returns only the change and reports a load failure through a callback. */
-export function selectLyraLookChange(look: LyraLookId, onFailure?: () => void): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
+export function selectLyraLookChange(
+  look: LyraLookId,
+  onFailure?: () => void,
+  wanted = (): boolean => true,
+): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
   markStyleFields(['look']);
   const selection = selectionVersions.get('look');
   const loader = typeof document === 'undefined' ? undefined : optionalLookLoader(document);
   const retry = loader?.failed === look || loader?.failedFields?.get('look') === look;
   const pending = loader?.ensure(look);
   const commit = () => {
-    if (selection !== selectionVersions.get('look')) return null;
+    if (!wanted() || selection !== selectionVersions.get('look')) return null;
     const before = readStyleState();
     const { style } = applyStyleChoices({ look }, retry ? ['look'] : undefined);
     return before.look === style.look && !before.tokens && !retry ? null :

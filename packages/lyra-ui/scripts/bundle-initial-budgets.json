@@ -20,8 +20,8 @@
     ]
   },
   "$routeGzipKb": {
-    "dist/autoloader-cdn.js": 17.25,
-    "dist/autoloader.js": 17.125,
+    "dist/autoloader-cdn.js": 17.3125,
+    "dist/autoloader.js": 17.1875,
     "dist/locale-loader.js": 1.3125,
     "dist/utilities/lyra-element.js": 22.625,
     "dist/utilities/scoped-registry-loader.js": 14.875,

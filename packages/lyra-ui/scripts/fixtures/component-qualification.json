@@ -4096,7 +4096,7 @@
           "evidence": [
             {
               "file": "src/components/media/attachment-trigger/attachment-trigger.class.ts",
-              "line": 610,
+              "line": 616,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12250,7 +12250,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 1350,
+              "line": 1361,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -15178,7 +15178,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1251,
+              "line": 1247,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22709,7 +22709,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 502,
+              "line": 516,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23324,7 +23324,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-viewer/document-viewer.class.ts",
-              "line": 661,
+              "line": 662,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -40815,7 +40815,7 @@
           "evidence": [
             {
               "file": "src/components/data/log-viewer/log-viewer.class.ts",
-              "line": 1248,
+              "line": 1265,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69940,7 +69940,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/terminal/terminal.class.ts",
-              "line": 992,
+              "line": 1007,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -78765,6 +78765,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/virtual-list/virtual-list-keep-position.test.ts",
+              "test": "has no accessibility violations after a change",
+              "target": "list",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/virtual-list/virtual-list-panel-fixes.test.ts",
               "test": "exposes the group description on each row while the group marker is outside the window",
               "target": "el",
@@ -78927,6 +78933,7 @@
           "src/components/layout/virtual-list/virtual-list-indexed-groups.test.ts",
           "src/components/layout/virtual-list/virtual-list-indexed-measurement.test.ts",
           "src/components/layout/virtual-list/virtual-list-jump-end.test.ts",
+          "src/components/layout/virtual-list/virtual-list-keep-position.test.ts",
           "src/components/layout/virtual-list/virtual-list-late-rows.test.ts",
           "src/components/layout/virtual-list/virtual-list-layout-fallback.test.ts",
           "src/components/layout/virtual-list/virtual-list-light-dom-projection.test.ts",
@@ -78934,6 +78941,7 @@
           "src/components/layout/virtual-list/virtual-list-motion-follow.test.ts",
           "src/components/layout/virtual-list/virtual-list-notification-disconnect.test.ts",
           "src/components/layout/virtual-list/virtual-list-observer-delivery.test.ts",
+          "src/components/layout/virtual-list/virtual-list-offsets-before-render.test.ts",
           "src/components/layout/virtual-list/virtual-list-panel-fixes.test.ts",
           "src/components/layout/virtual-list/virtual-list-public-offset-index.test.ts",
           "src/components/layout/virtual-list/virtual-list-remediation.test.ts",
@@ -78942,6 +78950,7 @@
           "src/components/layout/virtual-list/virtual-list-scroll-range.test.ts",
           "src/components/layout/virtual-list/virtual-list-scroll-supersession.test.ts",
           "src/components/layout/virtual-list/virtual-list-shadow-root-focus.test.ts",
+          "src/components/layout/virtual-list/virtual-list-smooth-jump.test.ts",
           "src/components/layout/virtual-list/virtual-list-smooth-measurement.test.ts",
           "src/components/layout/virtual-list/virtual-list-source-auto-demand-scale.test.ts",
           "src/components/layout/virtual-list/virtual-list-source-refresh-scale.test.ts",

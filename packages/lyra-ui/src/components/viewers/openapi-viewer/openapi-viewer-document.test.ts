@@ -128,6 +128,20 @@ describe('OpenAPI large schemas', () => {
     expect(views(root).length).to.equal(1);
   });
 
+  it('leaves the focus alone when the user goes elsewhere before the last part shows', async () => {
+    const root = await open(large(SCHEMA_PART_NODES + 10), 'GET /a');
+    const other = document.createElement('button');
+    root.host.after(other);
+    const more = root.querySelector<HTMLButtonElement>('[part="schema-more"]')!;
+    more.focus();
+    more.click();
+    other.focus();
+    await waitUntil(() => !more.isConnected);
+    await (root.host as LyraOpenapiViewer).updateComplete;
+    expect(document.activeElement === other).to.equal(true);
+    other.remove();
+  });
+
   it('stays bounded, and leaves a schema that fits as it was', async () => {
     const root = await open(large(SCHEMA_PART_NODES * MAX_SCHEMA_PARTS + 10), 'GET /a');
     for (let part = 1; part < MAX_SCHEMA_PARTS; part++) {

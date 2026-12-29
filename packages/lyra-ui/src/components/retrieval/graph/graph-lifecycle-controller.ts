@@ -426,6 +426,7 @@ export class GraphLifecycleController {
       return this.focusSceneNode(id, options, current);
     }
     if (this.hooks.graphColumnsBlocked()) return false;
+    if (this.host.view === '2d' && !this.scene.visibleNodes().some((node) => node.id === id)) return false;
     return this.focusSceneNode(id, options);
   }
 

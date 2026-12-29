@@ -35,6 +35,7 @@ export interface TableSurface<T> extends LitElement {
 }
 
 interface ViewInputs<T> {
+  readonly isUpdatePending: boolean;
   readonly columns: readonly TableColumn<T>[];
   readonly rows: readonly T[];
   readonly viewRows: readonly T[];
@@ -622,13 +623,20 @@ export class TableView<T> {
     return `${(t * 100).toFixed(2)}%`;
   }
 
+  #indexRows(): Map<string, TableRowEntry<T>> {
+    return new Map(this.renderedEntries().map((entry) => [entry.token, entry]));
+  }
+
+  /** `rowsByKey` for the data set by now, also when it still waits to render. */
+  currentRows(): ReadonlyMap<string, TableRowEntry<T>> {
+    return this.host.isUpdatePending ? this.#indexRows() : this.rowsByKey;
+  }
+
   refreshRows(changed: PropertyValues): void {
     // Ancestor locale changes can arrive without a named property update. The row map and focus
     // snapshot share this invalidation.
     if (this.rowsChanged(changed)) {
-      this.rowsByKey = new Map(
-        this.renderedEntries().map((entry) => [entry.token, entry])
-      );
+      this.rowsByKey = this.#indexRows();
       this.#rowsLocale = this.locale();
     }
   }

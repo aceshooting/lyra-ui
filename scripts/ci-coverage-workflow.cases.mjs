@@ -16,7 +16,7 @@ test('companion coverage limits runner occupancy while retaining every complete 
   const producer = job(workflow, 'companion_coverage');
   assert.match(producer, /^ {6}max-parallel: 2$/mu);
   assert.match(producer, /^ {6}fail-fast: false$/mu);
-  assert.match(producer, /^ {4}needs: build_and_coverage_build$/mu);
+  assert.match(producer, /^ {4}needs: \[build_and_coverage_build, long_jobs_queued\]$/mu);
   const packages = producer.match(/^ {8}package: \[([^\]]+)\]$/mu)?.[1].split(',').map(name => name.trim());
   assert.deepEqual(packages, ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn']);
   assert.match(producer, /name: Run complete companion coverage and its floors/u);
@@ -70,7 +70,7 @@ test('each of the ten coverage flags owns one complete package report and a scop
   assert.deepEqual(matrix, ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn']);
   assert.deepEqual(['lyra-ui', ...matrix, 'lyra-docs', 'lyra-gen', 'lyra-live'].sort(), [...packages].sort(), 'one coverage producer per flag');
   assert.match(workflow, /# release-qualification: matrix\n {2}companion_coverage:/u);
-  assert.match(producer, /^ {4}needs: build_and_coverage_build$/mu);
+  assert.match(producer, /^ {4}needs: \[build_and_coverage_build, long_jobs_queued\]$/mu);
   assert.match(producer, /fail-fast: false/u);
   assert.match(producer, /node-version-file: \.nvmrc/u);
   // The browser-driving Map, 3D and CDN reports run in the pinned Playwright image as root; the Node-only

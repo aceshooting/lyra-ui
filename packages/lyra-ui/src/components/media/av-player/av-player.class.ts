@@ -727,7 +727,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       (changed.has('src') || changed.has('kind') || changed.has('mimeType'));
     this.mediaIdentity = identity;
     // Cancel seeks waiting for old metadata before the anchor mixin sees the new source.
-    if (this.mediaReplaced) this.cancelPendingAnchor();
+    if (this.mediaReplaced) this.cancelFormerAnchor();
     super.willUpdate(changed);
     this.captureWaveform();
     this.captureCueSource();

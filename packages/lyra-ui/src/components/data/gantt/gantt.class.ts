@@ -1,3 +1,4 @@
+import { AfterRender } from '../../../internal/after-render.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -457,7 +458,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private readonly resizeTracker: GanttResizeTrackerState = { cachedRootFontSize: 0 };
   private wheelAccumulator = 0;
   private didInitialScroll = false;
-  private scrollTaskToken = 0;
+  private readonly jump = new AfterRender(this);
   private trackedFocus?: { readonly element: HTMLElement; readonly kind: 'grid' | 'splitter'; readonly barId?: string };
   private pendingFocusRepair?: { readonly element: HTMLElement; readonly kind: 'grid' | 'splitter'; readonly barId?: string };
   /** Scale-step anchor: the wall time kept at a viewport position across the next render. */
@@ -509,7 +510,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.zoomAnchor = undefined;
     this.trackedFocus = undefined;
     this.pendingFocusRepair = undefined;
-    this.scrollTaskToken += 1;
     // A request nobody answered before the element left the document is not shown again.
     this.pending = new Map();
   }
@@ -536,18 +536,19 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   /** Scrolls the chart so `value` is at the start (default) or center of the visible time. */
   scrollToDate(value: string | number | Date, options: { align?: 'start' | 'center' } = {}): void {
-    if (isServer || !this.hasUpdated) return;
+    if (isServer) return;
     const time = parseEventTime(value, this.offset);
     if (!time) return;
-    this.scrollTaskToken += 1; // A task jump still waiting for its update does not override this one.
-    this.prepareJump();
-    const wall = time.kind === 'day' ? time.day * DAY_MS : wallOf(time.instant, this.offset);
-    this.scrollToWall(wall, options.align ?? 'start');
+    this.jump.run(() => {
+      this.prepareJump();
+      const wall = time.kind === 'day' ? time.day * DAY_MS : wallOf(time.instant, this.offset);
+      this.scrollToWall(wall, options.align ?? 'start');
+    });
   }
 
   /** Expands the task's ancestors and scrolls its row and bar into view. */
   scrollToTask(id: string): void {
-    if (isServer || !this.hasUpdated) return;
+    if (isServer) return;
     const targetId = String(id);
     const model = this.model;
     const node = model.nodes.get(targetId);
@@ -559,9 +560,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       ancestors.forEach(ancestor => next.delete(ancestor));
       this.collapsedIds = next;
     }
-    const token = ++this.scrollTaskToken;
-    void this.updateComplete.then(() => {
-      if (!this.isConnected || token !== this.scrollTaskToken) return;
+    this.jump.run(() => {
       const fresh = this.model.nodes.get(targetId);
       if (!fresh) return;
       const rows = this.displayRows();
@@ -581,14 +580,14 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   /** Expands every parent row. */
   expandAll(): void {
-    if (isServer || !this.hasUpdated) return;
+    if (isServer) return;
     this.parentModel = this.model;
     this.collapsedIds = new Set();
   }
 
   /** Collapses every parent row. */
   collapseAll(): void {
-    if (isServer || !this.hasUpdated) return;
+    if (isServer) return;
     this.parentModel = this.model;
     this.collapsedIds = new Set([...this.parentModel.nodes.values()].filter(node => node.children.length).map(node => node.id));
     this.cursor = { row: 0, col: this.cursor.col };

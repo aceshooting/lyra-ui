@@ -229379,6 +229379,16 @@
             "default": "listitem"
           },
           {
+            "name": "keep-position",
+            "property": "keepPosition",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "loading",
             "property": "loading",
             "type": "boolean",
@@ -229528,6 +229538,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "[]"
+          },
+          {
+            "name": "keepPosition",
+            "attribute": "keep-position",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "keyFunction",

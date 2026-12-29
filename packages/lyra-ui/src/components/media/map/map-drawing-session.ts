@@ -43,6 +43,8 @@ export class MapDrawingSession {
   progressState: [string | undefined, string | undefined] = [undefined, undefined];
   controller?: MapDrawingController;
   load?: 'loading' | 'failed';
+  /** `editDrawing()` waits for the code; it needs no armed mode. */
+  editRequested = false;
   suppressDrawingClick = false;
   resetting = false;
   epoch = 0;
@@ -71,15 +73,20 @@ export class MapDrawingSession {
   }
 
   cancel(reason: LyraMapDrawingCancelReason, keepMode = false, armedMode = this.host.drawMode): boolean {
+    this.editRequested = false;
     const { view } = this.session;
     const drawing = this.controller;
     if (drawing) return drawing.cancel(reason, keepMode, armedMode);
-    if (armedMode !== 'line' && armedMode !== 'polygon') return false;
+    if (!this.modeArmed(armedMode)) return false;
     view.drawingIssue = undefined;
     if (!keepMode && !(reason === 'cancel' && this.host.drawingSticky)) this.resetMode();
     this.epoch++; this.session.pointer.syncCursor();
     view.emit('lr-map-draw-cancel', Object.freeze({ mode: armedMode, phase: 'cancelled', vertices: Object.freeze([]), reason } satisfies LyraMapDrawingCancelDetail));
     return true;
+  }
+
+  private modeArmed(mode = this.host.drawMode): mode is 'line' | 'polygon' {
+    return mode === 'line' || mode === 'polygon';
   }
 
   resetMode(): void {
@@ -96,7 +103,7 @@ export class MapDrawingSession {
     if (drawing) { drawing.sync(); return; }
     if (this.host.pickMode) { this.cancel('pick-mode'); return; }
     if (this.session.pointer.blocked()) { this.cancel('disabled'); return; }
-    if (this.host.drawMode === 'line' || this.host.drawMode === 'polygon') this.runtime()?.sync();
+    if (this.modeArmed()) this.runtime()?.sync();
   }
 
   runtime(): MapDrawingController | undefined {
@@ -112,8 +119,11 @@ export class MapDrawingSession {
         if (this.host.isConnected) this.sync();
       },
       () => {
-        this.load = 'failed';
-        if (this.host.isConnected) this.showError();
+        const wanted = this.host.isConnected && !this.host.pickMode && !this.session.pointer.blocked() && (this.editRequested || this.modeArmed());
+        this.editRequested = false;
+        // A failure that nobody waits for is tried again by the next use.
+        this.load = wanted ? 'failed' : undefined;
+        if (wanted) this.showError();
       },
       () => { if (this.load === 'loading') this.load = undefined; },
     ));

@@ -508,6 +508,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   protected override willUpdate(changed: PropertyValues): void {
     const wasSource = this.sourceController.sourceMode;
     this.sourceController.syncSource();
+    if (changed.has('src') && changed.get('src') && this._xml === undefined && this.treeSource === undefined) this.cancelFormerAnchor();
     super.willUpdate(changed);
     if (this.copyable) this.rowCopyLabel = this.localize('copy');
     if (this.treeSource !== undefined) {
@@ -568,6 +569,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     this.syncCursors();
     this.sourceHost.announceLoad(this.xmlState);
     if ((changed.has('src') || changed.has('xml') || changed.has('maxNodes') || changed.has('maxBytes')) && this._xml === undefined) {
+      this.sourceHost.cancel(); // read under the previous limits
       this.scheduleAfterUpdate(() => { void this.loadFromSrc(); });
     }
     if (this.pendingSearchStateEvent) {

@@ -128,8 +128,9 @@ describe('graph spatial rendering and positions', () => {
   async function paintedUrl(expandable: boolean): Promise<string> {
     const el = await fixture<LyraGraph>(html`<lr-graph view="3d" style="inline-size:320px;block-size:240px" .height=${240}
       .nodes=${[{ id: 'only', label: 'Only', expandable, position: { x: 0, y: 0, z: 0 } }]} .camera=${camera}></lr-graph>`);
-    await twoFrames();
-    return spatialCanvas(el).toDataURL();
+    const canvas = spatialCanvas(el);
+    await waitUntil(() => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(value => value > 0), 'the graph is painted');
+    return canvas.toDataURL();
   }
 
   it('marks an expandable node on the 3D canvas and nothing else', async () => {

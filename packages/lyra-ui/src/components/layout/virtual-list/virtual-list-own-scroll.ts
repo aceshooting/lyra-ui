@@ -45,6 +45,8 @@ interface OwnMove {
   way: number;
   /** Whether somebody else has scrolled during a smooth scroll: with an input, back, or in a leap. */
   left: boolean;
+  /** Whether the rows did not move pixel by pixel with it. */
+  mapped: boolean;
 }
 
 /**
@@ -77,9 +79,10 @@ export class OwnScrollWatch {
   #height = 0;
   #heightHeld = false;
 
-  /** The height of the content for a render: the one from before while the list's own smooth scroll runs. */
+  /** The height of the content for a render: the one from before while the list's own smooth scroll runs,
+   *  also when the rows have changed on its way. */
   holdHeight(measured: number): number {
-    this.#heightHeld = this.smooth && measured !== this.#height;
+    this.#heightHeld = (this.smooth || !!this.geometry.way) && measured !== this.#height;
     if (!this.#heightHeld) this.#height = measured;
     return this.#height;
   }
@@ -92,6 +95,8 @@ export class OwnScrollWatch {
   }
 
   get running(): boolean { return this.#running !== undefined; }
+  /** Whether the list's smooth scroll goes on and nobody else has scrolled meanwhile. */
+  get onItsWay(): boolean { return this.#running?.move.left === false; }
   get smooth(): boolean { return this.#move?.smooth === true; }
   /** Whether the browser can drop the smooth scroll that has just started. */
   get droppable(): boolean { return this.smooth && this.#move!.replaced; }
@@ -106,6 +111,11 @@ export class OwnScrollWatch {
     this.clear();
     this.#cancelGrace();
     this.#running = undefined;
+  }
+
+  /** The running smooth scroll shows other rows than those of its pixels. */
+  setMapped(): void {
+    if (this.#running) this.#running.move.mapped = true;
   }
 
   /** The reader scrolls, so what still moves is no longer the list's jump. */
@@ -192,7 +202,7 @@ export class OwnScrollWatch {
     const move: OwnMove = {
       goal, start: native.top, origin: this.#origin(native.top), smooth, slack: 0, mark: this.#mark(index),
       last: native.top, still: 0, time: this.#frameTime(), movedAt: performance.now(), steps: 0, replaced: running !== undefined,
-      grace: 0, way: goal - native.top, left: false,
+      grace: 0, way: goal - native.top, left: false, mapped: false,
     };
     // `scroll-behavior: smooth` in a style sheet also applies to a move that asked for nothing else.
     if (!smooth && this.#away(move, native)) move.smooth = true;
@@ -204,7 +214,10 @@ export class OwnScrollWatch {
       }
     } else if (running !== undefined) {
       const rest = running.move.goal - goal;
-      move.slack = Math.sign(rest) * Math.max(LATE_STEP_PX, Math.abs(rest) * LATE_STEP_SHARE);
+      // The step belongs to the replaced scroll, however far the new place is from its goal.
+      const { way, mapped } = running.move;
+      move.slack = Math.sign(mapped ? way : rest) *
+        Math.max(LATE_STEP_PX, Math.abs(rest) * LATE_STEP_SHARE, Math.abs(way) * LATE_STEP_SHARE);
     }
     else if (previous && !correction) move.slack = previous.slack;
     this.#move = move;

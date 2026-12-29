@@ -142,6 +142,7 @@ describe('lr-heatmap controlled multiple selection', () => {
     cell(el, 1, 0).focus();
     key(cell(el, 1, 0), ' ', { shiftKey: true });
     expect(details.at(-1)!.selectedCells.length).to.equal(0);
+    await el.updateComplete;
     el.toggleColumnSelection(2);
     expect(details.at(-1)!.selectedCells.length).to.equal(4);
     const count = details.length;

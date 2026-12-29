@@ -511,12 +511,18 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has('disabled') && this.disabled) void this.dropdownEl?.hide?.();
+    if (changed.has('disabled') && this.disabled) {
+      this.menuOpenGeneration++;
+      void this.dropdownEl?.hide?.();
+    }
     if (changed.has('capabilities')) {
       const normalized = normalizeCapabilities(this.capabilities);
       if (!isCanonicalCapabilitySnapshot(this.capabilities, normalized)) this.capabilities = normalized;
       this.restoreTriggerFocus = normalized.length > 0 && this.shadowRoot?.activeElement != null;
-      if (normalized.length <= 1 && this.menuBuilt) this.menuBuilt = false;
+      if (normalized.length <= 1) {
+        this.menuOpenGeneration++;
+        this.menuBuilt = false;
+      }
     }
     if (
       (changed.has('capabilities') || changed.has('cameraCapture'))

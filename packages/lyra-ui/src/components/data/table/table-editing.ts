@@ -22,7 +22,7 @@ type Cell = { rowKey: string; columnKey: string };
 export class TableEditing<T> {
   constructor(
     private readonly host: TableSurface<T> & { readonly autoCorrect: string; readonly strings: LyraLocaleStrings },
-    private readonly view: Pick<TableView<T>, 'rowsByKey' | 'columnsByKey'>,
+    private readonly view: Pick<TableView<T>, 'rowsByKey' | 'columnsByKey' | 'currentRows'>,
     private readonly navigation: Pick<TableNavigation<T>, 'cellElementForToken' | 'focusRowNear'>,
     private readonly actions: {
       locale(): string;
@@ -139,8 +139,8 @@ export class TableEditing<T> {
   }
 
   /** Resyncs one mounted cell editor (for example a dirty `editTrigger="always"` field) back to its model value. */
-  resetCellEditor(rowKey: string, columnKey: string): void {
-    const entry = this.view.rowsByKey.get(rowKey);
+  resetCellEditor(rowKey: string, columnKey: string, rows = this.view.currentRows()): void {
+    const entry = rows.get(rowKey);
     const column = this.view.columnsByKey.get(columnKey);
     if (!entry || !column) return;
     const editor = this.#editorElementFor(rowKey, columnKey);
@@ -172,13 +172,14 @@ export class TableEditing<T> {
 
   /** Resyncs every mounted cell editor back to its current model value. */
   resetEditors(): void {
+    const rows = this.view.currentRows();
     for (const editor of this.host.renderRoot.querySelectorAll<HTMLElement>('[part="cell-editor"]')) {
       const cell = editor.closest(BODY_CELL_SELECTOR) as HTMLElement | null;
       const rowEl = editor.closest('tr[data-row-key]') as HTMLElement | null;
       const columnKey = cell?.dataset['colKey'];
       const rowKey = rowEl?.dataset['rowKey'];
       if (columnKey !== undefined && rowKey !== undefined) {
-        this.resetCellEditor(rowKey, columnKey);
+        this.resetCellEditor(rowKey, columnKey, rows);
       }
     }
   }
@@ -199,7 +200,7 @@ export class TableEditing<T> {
   /** Only transient editors can open. Persistent editors are already in the cell. */
   startEditing(rowKey: string, columnKey: string): void {
     const column = this.view.columnsByKey.get(columnKey);
-    if (normalizedEditTrigger(column?.editTrigger) !== 'double-click' || !this.view.rowsByKey.has(rowKey)) return;
+    if (normalizedEditTrigger(column?.editTrigger) !== 'double-click' || !this.view.currentRows().has(rowKey)) return;
     this.actions.edit({ rowKey, columnKey });
   }
 

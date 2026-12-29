@@ -1092,6 +1092,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const { drawing } = this.session;
     if (!this.isConnected) return false;
     if (drawing.load === 'failed') drawing.load = undefined;
+    drawing.editRequested = true;
     return drawing.runtime()?.edit(snapshot) ?? false;
   }
   /** Removes the last accepted drawing vertex. */

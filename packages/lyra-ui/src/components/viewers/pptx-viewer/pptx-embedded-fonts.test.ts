@@ -30,7 +30,8 @@ async function isLoaded(font: Uint8Array): Promise<boolean> {
   };
   try {
     const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
-    const ready = oneEvent(el, 'lr-load');
+    const failed = oneEvent(el, 'lr-render-error').then((event) => { throw (event as CustomEvent<{ error: unknown }>).detail.error; });
+    const ready = Promise.race([oneEvent(el, 'lr-load'), failed]);
     el.data = source;
     await ready;
     await waitUntil(() => el.shadowRoot!.textContent?.includes('Quarter'), 'slide shown');
@@ -40,7 +41,9 @@ async function isLoaded(font: Uint8Array): Promise<boolean> {
   }
 }
 
-describe('embedded fonts of a presentation', () => {
+describe('embedded fonts of a presentation', function () {
+  // The first cases load the real renderer.
+  this.timeout(60_000);
   const plain = fontBlock();
   // The second half of the table of forty equal bytes as a copy, and the table as a run after the marker 200.
   const at = 12 + 16 * 4 + 54 + 6;

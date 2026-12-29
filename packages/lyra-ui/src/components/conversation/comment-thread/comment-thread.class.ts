@@ -3,7 +3,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { activeFocusFromHost } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { boundedAccessibleContext, normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -580,8 +580,10 @@ export class LyraCommentThread extends LyraElement<LyraCommentThreadEventMap> {
     if (this.disabled || this.readonly) return;
     this.replyToCommentId = commentId;
     const generation = this.lifecycleGeneration;
+    const mayFocus = captureFocusContinuity(this);
     this.scheduleAfterUpdate(() => {
-      if (this.lifecycleGeneration !== generation || this.disabled) return;
+      if (this.lifecycleGeneration !== generation || this.disabled || this.readonly
+        || this.replyToCommentId !== commentId || !mayFocus()) return;
       this.composerInputEl?.focus();
     }, 'reply-focus');
   }

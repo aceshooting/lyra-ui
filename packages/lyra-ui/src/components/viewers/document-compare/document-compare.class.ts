@@ -497,19 +497,30 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   /** Scrolls the diff view, or both side-by-side panes, to `target` (also when it is the current
    *  `anchor`). Resolves whether any of them found it. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    const generation = ++this.anchorGeneration;
+    const isCurrent = this.jumpCheck();
     await this.updateComplete;
-    if (!this.isConnected || generation !== this.anchorGeneration) return false;
+    if (!isCurrent()) return false;
     const { diffEl } = this;
     // A lazily registered diff view has no methods until it upgrades.
-    if (diffEl) return typeof diffEl.scrollToAnchor === 'function' ? diffEl.scrollToAnchor(target) : false;
-    return this.jumpPanes(target, generation);
+    if (diffEl) return typeof diffEl.scrollToAnchor === 'function' && (await diffEl.scrollToAnchor(target)) && isCurrent();
+    return this.jumpPanes(target, isCurrent);
+  }
+
+  /** Starts a jump: whether it is still the newest one, in the view and the versions it was made for. */
+  private jumpCheck(): () => boolean {
+    const generation = ++this.anchorGeneration;
+    const { view, oldVersion, newVersion } = this;
+    // The diff view shows the text itself.
+    const same = (before: DocumentCompareVersion | undefined, now: DocumentCompareVersion | undefined): boolean =>
+      versionSourceIdentity(before) === versionSourceIdentity(now) && (view === 'side-by-side' || before?.text === now?.text);
+    return () => this.isConnected && generation === this.anchorGeneration && view === this.view
+      && same(oldVersion, this.oldVersion) && same(newVersion, this.newVersion);
   }
 
   /** Jumps both side-by-side panes and reports one `lr-anchor-result` for the pair. */
-  private async jumpPanes(target: LyraAnchor | string, generation = ++this.anchorGeneration): Promise<boolean> {
+  private async jumpPanes(target: LyraAnchor | string, isCurrent = this.jumpCheck()): Promise<boolean> {
     await this.childRegistration;
-    if (!this.isConnected || this.view !== 'side-by-side' || generation !== this.anchorGeneration) return false;
+    if (this.view !== 'side-by-side' || !isCurrent()) return false;
     // Each pane lands on its own target; neither jump's scroll may mirror onto the other pane.
     const jump = (preview: LyraDocumentPreview | undefined): Promise<boolean> | false =>
       preview && typeof preview.scrollToAnchor === 'function' ? preview.scrollToAnchor(target) : false;
@@ -517,7 +528,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
       jump(this.previewOldEl),
       jump(this.previewNewEl),
     ]));
-    if (!this.isConnected || this.view !== 'side-by-side' || generation !== this.anchorGeneration) return false;
+    if (!isCurrent()) return false;
     const found = results.includes(true);
     this.emit('lr-anchor-result', { found });
     return found;

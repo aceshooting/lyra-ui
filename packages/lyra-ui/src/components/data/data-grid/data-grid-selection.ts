@@ -306,6 +306,8 @@ export class DataGridSelection<Row> {
     emitUserEvent: boolean
   ): void {
     const { expandedKeys, data, rowKey, rowDetail, childRows } = this.host;
+    // The rows can have lost their content while this module loaded.
+    if (rowDetail === null && !childRows) return;
     const expanded = arrayHasKey(expandedKeys, item.key);
     const detail = Object.freeze({ row: item.row, rowKey: item.key, key: item.key, expanded: !expanded });
     if (emitUserEvent && (this.services.emit('lr-row-expand-request', detail, { cancelable: true }).defaultPrevented ||

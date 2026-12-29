@@ -478,8 +478,6 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   }
 
   private declarativeAnchorUpdate = false;
-  /** The `src` the latest navigation request was made against; `null` when none was made. */
-  private anchorRequestSource: string | null = null;
   /** Suppresses initial-mount change events for declarative attribute values. */
   private connectionEventBaselinePending = true;
 
@@ -487,10 +485,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     // Replacing the image retires navigation that was requested against the previous one, so a
     // retry cannot land its region on the new picture. A request made after the replacement was
     // assigned (including a declarative anchor applied by the inherited hook below) survives.
-    if (changed.has('src') && changed.get('src') && this.anchorRequestSource !== null && this.anchorRequestSource !== this.src) {
-      this.anchorRequestSource = null;
-      this.cancelPendingAnchor();
-    }
+    if (changed.has('src') && changed.get('src')) this.cancelFormerAnchor();
     this.declarativeAnchorUpdate = true;
     try { super.willUpdate(changed); } finally { this.declarativeAnchorUpdate = false; }
     // The embedded frame bounds its own scale silently, so keep this property and its reflected
@@ -589,7 +584,6 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   /** Explicit region navigation reveals the flat image before resolving its rectangle.
    * Declarative anchor assignments do not change the chosen projection. */
   override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    this.anchorRequestSource = this.src;
     if (!this.declarativeAnchorUpdate && this.targetsRegion(target)) this.projection = 'flat';
     return super.scrollToAnchor(target);
   }

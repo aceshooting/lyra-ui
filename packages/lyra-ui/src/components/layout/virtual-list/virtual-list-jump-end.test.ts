@@ -151,6 +151,31 @@ it('ends a smooth jump when the application scrolls away from its target', async
   expect(scroller.scrollTop).to.equal(0);
 });
 
+/** The distance of every row in view from the top of the scroller. */
+const rowTops = (el: LyraVirtualList, scroller: HTMLElement): Map<string, number> => {
+  const view = scroller.getBoundingClientRect();
+  return new Map(el.renderedRows.map((row) => [row.dataset['rowIndex']!, row.getBoundingClientRect()] as const)
+    .filter(([, box]) => box.bottom > view.top && box.top < view.bottom)
+    .sort(([, a], [, b]) => a.top - b.top).map(([index, box]) => [index, box.top - view.top]));
+};
+
+/** The row in the middle of the view, once the rows of 40 px there are measured and stand still for two frames. */
+const middleRow = async (el: LyraVirtualList, scroller: HTMLElement): Promise<{ index: string; top: number }> => {
+  let last = '';
+  for (let still = 0, frame = 0; still < 2; frame += 1) {
+    expect(frame, 'the rows come to rest').to.be.lessThan(60);
+    await nextFrame();
+    const tops = [...rowTops(el, scroller).values()];
+    const covered = tops.length > 4 && tops[0]! <= 0 && tops.at(-1)! + 40 >= 200;
+    const measured = covered && tops.every((top, i) => !i || Math.abs(top - tops[i - 1]! - 40) < 1);
+    still = measured && last === String(tops) ? still + 1 : 0;
+    last = String(tops);
+  }
+  const rows = [...rowTops(el, scroller)];
+  const [index, top] = rows[rows.length >> 1]!;
+  return { index, top };
+};
+
 for (const rowHeight of [40, 'auto'] as const) describe(`a smooth jump that the browser drops when it replaces another one (${rowHeight} rows)`, () => {
   const replaced = async (from = 0): Promise<{ el: LyraVirtualList; scroller: HTMLElement; drop: (step?: number) => void }> => {
     const el = await fixture<LyraVirtualList>(html`<lr-virtual-list style="--lr-virtual-list-height:200px" .rowHeight=${rowHeight}
@@ -197,9 +222,12 @@ for (const rowHeight of [40, 'auto'] as const) describe(`a smooth jump that the 
       for (let index = 0; index < frames; index += 1) await nextFrame();
       const place = scroller.scrollTop + move;
       scroller.scrollTo({ top: place, behavior: 'instant' });
+      const middle = rowHeight === 'auto' ? await middleRow(el, scroller) : undefined;
       // wait-reason: the list judges a smooth jump 150 ms after the last scroll; it must not scroll again after that.
       await new Promise((resolve) => setTimeout(resolve, 700));
-      expect(scroller.scrollTop).to.be.closeTo(place, 1);
+      // Heights measured above the view may move the scroller, but never the rows in view.
+      if (middle) expect(rowTops(el, scroller).get(middle.index), `row ${middle.index}`).to.be.closeTo(middle.top, 1);
+      else expect(scroller.scrollTop).to.be.closeTo(place, 1);
     });
   }
 });

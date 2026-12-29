@@ -288,8 +288,6 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private tocCache?: { book: SafeEpubBook; toc: readonly EbookTocItem[] };
   /** Validated archive manifest targets for the currently opened book. */
   private bookTargets?: () => BookTargetInfo;
-  /** The `src` the current `book` was opened from; a newer assignment has not loaded yet. */
-  private bookSrc?: string;
   private rendition?: SafeEpubRendition;
   private generation = 0;
   private failedGeneration = -1;
@@ -325,6 +323,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   // the response -- the rendition, its events, search and anchors -- because those outlive it.
   private readonly sourceHost = new ViewerSourceHostController<string>(this, {
     localize: this.localize.bind(this),
+    initialSource: '',
+    currentSource: () => this.src,
     load: (response, token) => this.openBook(response, token),
     onError: ({ failure }) => {
       this.failCurrentLoad(failure);
@@ -387,7 +387,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     this.takeInAssignments();
     const previousSrc = changed.get('src');
     if (changed.has('src') && typeof previousSrc === 'string' && previousSrc !== '') {
-      this.cancelPendingAnchor();
+      this.cancelFormerAnchor();
     }
     super.willUpdate(changed);
     this.anchors.settle();
@@ -465,9 +465,10 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     }
   }
 
-  private isCurrentLoad(generation: number, ownerView: Window): boolean {
+  private isCurrentLoad(generation: number, ownerView: Window | null): boolean {
     return this.isConnected
       && generation === this.generation
+      && this.sourceHost.isSourceCurrent()
       && this.ownerDocument.defaultView === ownerView;
   }
 
@@ -477,9 +478,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     book: SafeEpubBook,
     rendition: SafeEpubRendition,
   ): boolean {
-    return this.isConnected
-      && generation === this.generation
-      && this.ownerDocument.defaultView === ownerView
+    return this.isCurrentLoad(generation, ownerView)
       && this.book === book
       && this.rendition === rendition;
   }
@@ -532,9 +531,9 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const ownerView = token.view;
     const { signal } = token;
     const [data, factory] = await Promise.all([this.sourceHost.readArrayBuffer(response), getEpubJs()]);
-    if (this.sourceHost.isStale(token) || !this.isCurrentLoad(generation, ownerView)) return;
+    if (this.sourceHost.isStale(token)) return;
     const manifestInfo = await assertEpubArchiveWithinLimits(data, undefined, undefined, { signal, ownerDocument: this.ownerDocument });
-    if (this.sourceHost.isStale(token) || !this.isCurrentLoad(generation, ownerView)) return;
+    if (this.sourceHost.isStale(token)) return;
     if (!factory) {
       this.failWithLocalizedMessage(() => this.localize('ebookViewerMissingLibrary'));
       return;
@@ -567,7 +566,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         });
       });
       await book.ready;
-      if (!this.isCurrentLoad(generation, ownerView) || this.pendingBook !== book) {
+      if (this.sourceHost.isStale(token) || this.pendingBook !== book) {
         this.releaseCandidate(book);
         candidateBook = undefined;
         return;
@@ -576,7 +575,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       book.getNavigation();
       const requestedLocation = this.location;
       await this.show(() => rendition.display(requestedLocation || undefined));
-      if (!this.isCurrentLoad(generation, ownerView) || this.pendingBook !== book) {
+      if (this.sourceHost.isStale(token) || this.pendingBook !== book) {
         this.releaseCandidate(book);
         candidateBook = undefined;
         return;
@@ -629,7 +628,6 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       this.book = book;
       this.bookTargets = bookTargets;
       this.pendingBook = undefined;
-      this.bookSrc = this.sourceHost.loadedSource;
       this.rendition = rendition;
       candidateBook = undefined;
       this.ebookState = { kind: 'ready' };
@@ -639,7 +637,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       if (this.location && this.location !== requestedLocation) void this.displayLocation(this.location);
     } catch (error) {
       this.releaseCandidate(candidateBook);
-      if (this.sourceHost.isStale(token) || !this.isCurrentLoad(generation, ownerView)) return;
+      if (this.sourceHost.isStale(token)) return;
       this.failCurrentLoad(error);
     }
   }
@@ -682,13 +680,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     generation: number,
     ownerView = this.ownerDocument.defaultView,
   ): void {
-    if (
-      !this.isConnected
-      || generation !== this.generation
-      || this.ownerDocument.defaultView !== ownerView
-      || rendition !== this.rendition
-    ) return;
-    this.failCurrentLoad(error);
+    if (this.isCurrentLoad(generation, ownerView) && rendition === this.rendition) this.failCurrentLoad(error);
   }
 
   /** Maps selection geometry from an epub.js chapter viewport through every containing iframe
@@ -873,7 +865,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
 
   /** The open book, only while it still belongs to the current `src`. */
   private currentBook(): SafeEpubBook | undefined {
-    return this.bookSrc !== undefined && this.bookSrc !== this.src ? undefined : this.book;
+    return this.sourceHost.isSourceCurrent() ? this.book : undefined;
   }
 
   // -- table of contents -------------------------------------------------------------------------

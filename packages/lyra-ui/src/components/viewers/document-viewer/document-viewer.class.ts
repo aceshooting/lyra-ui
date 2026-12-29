@@ -405,6 +405,7 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
 
   override disconnectedCallback(): void {
     this.searchGeneration++;
+    this.anchorGeneration++;
     this.generation++;
     this.announcements.disconnect();
     super.disconnectedCallback();
@@ -787,27 +788,33 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     return typeof element?.search === 'function' ? element as LyraTextViewerTarget : undefined;
   }
 
+  private anchorGeneration = 0;
+
   /** Jumps to `target` in the open file (also to repeat a jump); resolves whether it was found. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    const request = ++this.anchorGeneration;
     await this.updateComplete;
+    // Do not wait for a document that only a newer call, or nobody, wants.
+    if (request !== this.anchorGeneration || !this.isConnected) return false;
     if (this.renderState.kind === 'loading') {
       const generation = this.generation;
       await this.resolution;
       await this.updateComplete;
       if (generation !== this.generation) return false;
     }
-    if (!this.isConnected || !this.showingDocument) return false;
+    if (request !== this.anchorGeneration || !this.isConnected || !this.showingDocument) return false;
+    const { generation } = this;
+    const isCurrent = (): boolean => request === this.anchorGeneration && this.isCurrentDocument(generation);
     if (this.renderState.kind === 'fallback') {
-      const generation = this.generation;
       const preview = this.fallbackPreviewEl;
       const found = await this.previewScrollToAnchor(target);
-      if (generation !== this.generation || !this.isConnected || !this.showingDocument || this.fallbackPreviewEl !== preview) return false;
+      if (!isCurrent() || this.fallbackPreviewEl !== preview) return false;
       this.emit('lr-anchor-result', { found });
       return found;
     }
     const element = this.renderedElement();
     if (this.isAnchorCapable(this.rendererCapabilities, target) && typeof element?.scrollToAnchor === 'function') {
-      return element.scrollToAnchor(target);
+      return (await element.scrollToAnchor(target)) && isCurrent();
     }
     this.emit('lr-anchor-result', { found: false });
     return false;

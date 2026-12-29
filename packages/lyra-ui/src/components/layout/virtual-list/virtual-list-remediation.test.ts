@@ -160,7 +160,7 @@ describe('virtual-list attributes and paint', () => {
     try {
       el.scrollToIndex(9999, { align: 'end', behavior: 'smooth' });
       await waitUntil(() => el.renderedRows.some((row) => row.dataset['rowIndex'] === '9999'), 'the target renders', { timeout: 5000 });
-      await waitUntil(() => Math.abs(base.scrollHeight - base.scrollTop - base.clientHeight) <= 1, 'the target settles', { timeout: 3000 });
+      await waitUntil(() => behaviors.length > 1 && Math.abs(base.scrollHeight - base.scrollTop - base.clientHeight) <= 1, 'the target settles', { timeout: 3000 });
     } finally {
       delete (base as { scrollTo?: unknown }).scrollTo;
     }

@@ -546,6 +546,8 @@ export class LyraDiagramViewer extends LyraElement<LyraDiagramViewerEventMap> {
 
     const isStale = (): boolean =>
       generation !== this.renderGeneration ||
+      source !== this.effectiveCode ||
+      requestedFormat !== this.format ||
       !this.isConnected ||
       this.ownerDocument !== ownerDocument ||
       controller.signal.aborted;

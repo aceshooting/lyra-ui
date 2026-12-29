@@ -376,6 +376,8 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
 
   private viewportWidth = 0;
   private viewportHeight = 0;
+  /** The zoom at a `fit()` that waits for the viewport to have a size. Another zoom is a newer request. */
+  private fitZoom?: number | undefined;
   private readonly announcements = new AnnouncementSinkController(this);
   private readonly settled = new SettledAnnouncements((message) => this.announcements.announcePolite(message));
   private readonly hostDescription = new HostDescriptionController(
@@ -545,6 +547,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.cardObserver.disconnect();
     this.pendingZoomEmit = undefined;
     this.announcedZoom = undefined;
+    this.focusGeneration += 1;
     this.pendingFocusKey = null;
     this.disarmPanClick?.();
     this.disarmPanClick = undefined;
@@ -560,7 +563,10 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     super.willUpdate(changed);
 
     const clampedZoom = this.safeZoom;
-    if (clampedZoom !== this.zoom) this.zoom = clampedZoom;
+    if (clampedZoom !== this.zoom) {
+      if (this.fitZoom === this.zoom) this.fitZoom = clampedZoom;
+      this.zoom = clampedZoom;
+    }
 
     const model = this.model;
     this.syncCollapsed(model);
@@ -720,6 +726,7 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.cancelPointerPan();
     this.syncCollapsed(this.model);
     this.applyZoom(1, false, null);
+    this.fitZoom = undefined;
     this.viewPlaced = false;
     this.panX = 0;
     this.panY = 0;
@@ -732,7 +739,11 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     this.syncCollapsed(this.model);
     const layout = this.layout;
     if (layout.width <= 0 || layout.height <= 0) return;
-    this.viewPlaced = true;
+    const viewport = this.isConnected ? this.viewportEl : null;
+    this.viewPlaced = Boolean(viewport?.clientWidth && viewport.clientHeight);
+    this.fitZoom = this.viewPlaced ? undefined : this.zoom;
+    if (!this.viewPlaced) return;
+    this.measureViewport(false);
     const vw = this.effectiveViewportWidth;
     const vh = this.effectiveViewportHeight;
     const pad = DEFAULT_LAYOUT_METRICS.padding;
@@ -837,6 +848,11 @@ export class LyraOrgChart extends LyraElement<LyraOrgChartEventMap> {
     const firstRoot = this.model.roots[0];
     const root = firstRoot && this.layout.byId.get(firstRoot.id);
     if (this.viewPlaced || !root || this.viewportWidth <= 0 || this.viewportHeight <= 0) return;
+    if (this.fitZoom === this.zoom) {
+      this.fit();
+      return;
+    }
+    this.fitZoom = undefined;
     this.viewPlaced = true;
     const zoom = this.safeZoom;
     if (this.orientation === 'vertical') {

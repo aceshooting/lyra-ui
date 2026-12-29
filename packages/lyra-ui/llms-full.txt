@@ -32749,6 +32749,13 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   whenever possible, or scroll position and per-row DOM state (e.g. an `<audio>` element's playback
   position) can attach to the wrong row across a mutation. A row with its own key (from here or from the
   source's `keyAt`) never takes over the content elements of another row while scrolling.
+- `keepPosition: boolean = false` (attribute: `keep-position`, reflected) — keeps the rows in view where they
+  are when `items` or `source` change in front of them, for example when older messages are loaded. This
+  also holds at the very start of the list, where the new rows are then above the view. If the first
+  visible row is gone, the next row in view that still exists stays in place. A jump that is still on its
+  way goes on to its own row. It needs keys: `keyFunction` for `items`, `keyAt` and `indexOfKey` for an
+  indexed source. Without them nothing is kept. `lr-chat-viewport` does this for its slotted list by
+  itself while `follow` is off.
 - `groups?: LyraVirtualListGroup[]` (attribute: false) — renders a labeled marker at each group's
   `startIndex` as a measured virtual entry immediately before that row. Its live block size
   contributes to every following offset, so a variable-height or late-resizing marker never covers
@@ -32900,12 +32907,13 @@ automatic scroll-into-view, for a host that needs to scroll to a specific row wi
 row is "active." `options.align` is `'start'`, `'end'`, or `'auto'` (default — no scroll at all when
 already fully visible); `options.behavior` (default `'smooth'`) is forced to `'instant'` under
 `prefers-reduced-motion: reduce`, so a consumer `scroll-behavior: smooth` cannot animate it. `index` is clamped to the effective source's `0…count-1` range.
-You can call `scrollToIndex()` as soon as you append the list. The last call before the first render
-uses the rows available at that render. A hidden list waits until it has a layout box, even when you
+You can call `scrollToIndex()` as soon as you append the list or assign new rows. The last call before
+a render uses the rows available at that render, unless the reader or the page scrolls first. A hidden list waits until it has a layout box, even when you
 hide and show it in one task. Removing the list or changing its scroller ends its smooth jump.
 In auto-height mode, estimate-based jumps are corrected as row and group-marker measurements arrive.
 During a smooth jump, the list keeps the scrollbar range stable and applies the measured height
-when scrolling stops.
+when scrolling stops. It draws the rows between the start and the target on the way, so `scrollTop` of the
+scroller can differ from `offsetForIndex()` until then; `lr-virtual-scroll` reports the offset of the rows.
 Measurements and scroll-anchor corrections apply together on the next frame.
 That correction is bound to the source, key function, and target identity and is canceled on a new
 target, data replacement, manual scroll intent, or disconnect, so late observations cannot pull a
@@ -32928,8 +32936,8 @@ In a single column, `indexAtOffset(offsetForIndex(i)) === i` for each item. Nati
 this logical space only while scrollbar scaling is inactive. With a single column and
 `row-height="auto"`, both methods are estimate-based for any row that (or
 above which) has not been measured yet, and converge as those `ResizeObserver` measurements land;
-fixed numeric `row-height` offsets are exact from the first render. Both read the most recent render,
-so `await el.updateComplete` after assigning `items` or `source` before querying.
+fixed numeric `row-height` offsets are exact from the first render. Both answer for the data assigned
+so far, also before it renders.
 
 Above 8,000,000 logical pixels, the list scales native scrollbar travel below browser layout limits.
 Visible row heights and adjacent spacing remain unchanged. Position methods, `active-item-id` and
@@ -67669,6 +67677,10 @@ when the view arrives within `bottomThreshold` of the start or end, in slotted a
 older history on `lr-reach-start`. Each fires on arrival only: prepending history does not repeat it,
 and keeping the reading position is not an arrival; it fires again when the reader returns.
 
+While `follow` is off, content added, removed or resized above the first visible message leaves that message in place,
+also at the very start. In virtual mode the rows need keys for this (`keyFunction` with `items`, `keyAt` and
+`indexOfKey` of an indexed `source`).
+
 Activating a focused jump-to-latest pill, or directly setting `follow = true`, transfers focus to
 the transcript's stable scroll owner after the pill disappears: `[part="scroll"]` in slotted mode,
 or the nested virtual list's real focus owner in virtual mode. Focus that moved elsewhere before the
@@ -79574,7 +79586,7 @@ same self-toggle-then-emit contract `lr-graph-legend` uses, so every feature wor
 graph (forwards to `lr-graph.fit()`); `resetView()` is `fit()` with the default padding, for a
 reset-view action; `focusNode(id, options?: { zoom? }): Promise<boolean>` centers a visible node
 without selecting it or opening the details popover (resolves `false` for an unknown or
-filtered-out id). None change `selectedNodeId` or filters. In source mode,
+filtered-out id, or while the element is not in the page). None change `selectedNodeId` or filters. In source mode,
 `revealSourceKey(key: string): Promise<boolean>` reveals and focuses a global node or edge as
 described above, after clearing the toolbar query and hidden types.
 

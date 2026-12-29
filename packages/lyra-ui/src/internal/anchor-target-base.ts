@@ -24,6 +24,8 @@ type MixedConstructor<Base extends PublicConstructor<object>, Added> = Base & (
 
 const ANCHOR_RETRY_INTERVAL_MS = 250;
 const ANCHOR_TIMEOUT_MS = 5000;
+/** The properties of the viewers that replace the document. */
+const SOURCE_PROPERTIES: ReadonlySet<unknown> = new Set(['src', 'data', 'kind', 'mimeType']);
 /** @internal Maximum records a capped highlight renderer receives from one retained snapshot. */
 export const HIGHLIGHT_CANDIDATE_LIMIT = 1_000;
 
@@ -48,6 +50,8 @@ export interface LyraAnchorTarget {
 declare class DocumentAnchorTargetHooks {
   /** @internal Cancels a retry when the underlying document authority changes. */
   protected cancelPendingAnchor(): void;
+  /** @internal The same for an update that brings a new source: a jump requested after that source stays. */
+  protected cancelFormerAnchor(): void;
   protected anchorRetryIntervalMs: number;
   protected anchorTimeoutMs: number;
   /** @internal Counts requests; one that waited must not scroll once this has moved on. */
@@ -177,6 +181,8 @@ export function DocumentAnchorTargetBase(
     protected anchorAssignment: 'waiting' | 'replaced' | undefined;
     /** The generation of an anchor applied while detached. Its jump waits for the connection. */
     private detachedAnchor?: number;
+    /** Whether the latest jump was requested after the latest new source. */
+    private anchorFollowsSource = false;
     private anchorRetryHandle?: number;
     private anchorRetryOwner?: Window;
     private anchorRetryResolve?: () => void;
@@ -187,6 +193,7 @@ export function DocumentAnchorTargetBase(
 
     override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
       super.requestUpdate(...args);
+      if (SOURCE_PROPERTIES.has(args[0]) && Reflect.get(this, args[0]!) !== args[1]) this.anchorFollowsSource = false;
       if (args[0] !== 'anchor' || (this.anchor ?? null) === (args[1] ?? null)) return;
       // The assignment that this one replaces keeps the place `anchorMark()` counted for it.
       if (this.anchorAssignment === 'waiting') this.anchorGeneration++;
@@ -243,6 +250,10 @@ export function DocumentAnchorTargetBase(
     protected cancelPendingAnchor(): void {
       this.stopAnchor();
       this.yieldedAnchor = undefined;
+    }
+
+    protected cancelFormerAnchor(): void {
+      if (!this.anchorFollowsSource) this.cancelPendingAnchor();
     }
 
     private stopAnchor(): void {
@@ -338,6 +349,7 @@ export function DocumentAnchorTargetBase(
       // guarantees that check always sees the new value: it can only run after this call's own
       // synchronous statements finish, by which point the bump has already happened either way.
       const generation = this.nextAnchorGeneration();
+      this.anchorFollowsSource = true;
       this.cancelAnchorRetry();
       this.anchorAssignment = 'replaced';
       let anchor: LyraAnchor | undefined;

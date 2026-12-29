@@ -231,7 +231,7 @@ function buildToolTimelineEntry(
   });
 }
 
-function awaitsApproval(entry: CanonicalToolTimelineEntry | undefined): boolean {
+function awaitsApproval(entry: Pick<ToolTimelineEntry, 'needsApproval' | 'approved'> | undefined): boolean {
   return entry?.needsApproval === true && entry.approved === undefined;
 }
 
@@ -518,8 +518,14 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.projectionTruncated;
     this.inputPreviouslyTruncated = publicCollectionTruncation(this, 'entries') !== undefined;
-    if (this.projectedEntriesCache.some(awaitsApproval)) this.ensureSurface('approval');
-    if (this.openedEntryIds.size > 0) this.ensureSurface('result');
+    if (this.needsSurface('approval')) this.ensureSurface('approval');
+    if (this.needsSurface('result')) this.ensureSurface('result');
+  }
+
+  private needsSurface(kind: ToolSurface): boolean {
+    return kind === 'approval'
+      ? this.projectedEntriesCache.some((entry) => this.entryStillNeedsApproval(entryIdentity(entry)))
+      : this.openedEntryIds.size > 0;
   }
 
   override disconnectedCallback(): void {
@@ -556,16 +562,17 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       if (!this.isConnected) return;
       this.requestUpdate();
     }, () => {
+      if (!this.isConnected || !this.needsSurface(kind)) {
+        this.loadingSurfaces.delete(kind); // the next use tries again
+        return;
+      }
       this.loadingSurfaces.set(kind, 'failed');
       if (kind === 'approval') {
         const previous = this.reviewingEntry;
         this.reviewingEntryKey = undefined;
         this.reviewedArgs = undefined;
-        if (previous && this.isConnected) {
-          this.emitReviewClose(previous, 'load-error');
-        }
+        if (previous) this.emitReviewClose(previous, 'load-error');
       }
-      if (!this.isConnected) return;
       this.announcements.announceAssertive(this.localize('toolTimelineLoadError'));
       this.requestUpdate();
     });
@@ -596,6 +603,8 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     this.rebuildProjection();
     const projected = this.projectedEntriesCache;
     if (projected.some(awaitsApproval)) this.ensureSurface('approval');
+    // A failure ends with the approvals that needed the code: the next one tries again.
+    else if (this.loadingSurfaces.get('approval') === 'failed') this.loadingSurfaces.delete('approval');
     const identities = new Set(projected.map(entryIdentity));
     if (this.reviewingEntryKey !== undefined) {
       const still = projected.find((entry) => entryIdentity(entry) === this.reviewingEntryKey);

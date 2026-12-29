@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { defineLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraMarkdownEditor } from './markdown-editor.class.js';
@@ -6,7 +6,9 @@ import '../../lr-markdown-editor.js';
 
 // Runs in a page where the preview renderer's module cannot be loaded.
 let attempts = 0;
-defineLazyChildren('markdown-editor', { markdown: () => { attempts++; return Promise.reject(new Error('offline')); } });
+let online: Promise<unknown> = Promise.resolve();
+const offline = { markdown: () => { attempts++; return online.then(() => { throw new Error('offline'); }); } };
+defineLazyChildren('markdown-editor', offline);
 
 it('shows plain text when the renderer cannot load, and tries again after a return to writing', async () => {
   const errors: string[] = [];
@@ -44,4 +46,25 @@ it('shows plain text when the renderer cannot load, and tries again after a retu
   document.removeEventListener('lr-preview-error', record);
   expect(warnings.length).to.equal(3);
   for (const warning of warnings) expect(warning).to.contain('<lr-markdown> could not be registered');
+});
+
+it('says nothing about a renderer that fails after the return to writing', async () => {
+  defineLazyChildren('markdown-editor', offline);
+  let errors = 0;
+  await captureDevWarnings(async () => {
+    const el = await fixture<LyraMarkdownEditor>(html`<lr-markdown-editor .value=${'raw'}></lr-markdown-editor>`);
+    el.addEventListener('lr-preview-error', () => { errors++; });
+    let fail!: () => void;
+    online = new Promise<void>((resolve) => { fail = resolve; });
+    const before = attempts;
+    el.mode = 'preview';
+    await waitUntil(() => attempts === before + 1);
+    el.mode = 'write';
+    fail();
+    await el.updateComplete;
+    expect(errors).to.equal(0);
+    el.mode = 'preview';
+    await waitUntil(() => attempts === before + 2, 'the next preview tries again');
+    await waitUntil(() => errors === 1);
+  });
 });

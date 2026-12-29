@@ -304,13 +304,14 @@ function resetChoicesFor(fields: readonly LyraStyleField[]): LyraStyleChoices {
 export function selectOwnerDocumentStyleChange(
   ownerDocument: Document,
   selection: { choices: LyraStyleChoices } | { fields: readonly LyraStyleField[] },
+  wanted = (): boolean => true,
 ): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
   const fields = 'choices' in selection
     ? choiceFields(selection.choices)
     : selection.fields.filter((field) => FOREIGN_STYLE_FIELDS.includes(field));
   const versions = markOwnerFields(ownerDocument, fields);
   const commit = (recovered?: ReadonlySet<LyraStyleField>): LyraStyleChangeDetail | null => {
-    const remaining = fields.filter((field) => fieldsCurrent(ownerDocument, versions, field));
+    const remaining = fields.filter((field) => wanted() && fieldsCurrent(ownerDocument, versions, field));
     if (!remaining.length) return null;
     const recoveredRemaining = recovered ? remaining.filter((field) => recovered.has(field)) : undefined;
     if ('choices' in selection) {
@@ -359,13 +360,14 @@ export function selectOwnerDocumentLookChange(
   ownerDocument: Document,
   look: LyraLookId,
   onFailure?: () => void,
+  wanted = (): boolean => true,
 ): LyraStyleChangeDetail | null | Promise<LyraStyleChangeDetail | null> {
   const versions = markOwnerFields(ownerDocument, ['look']);
   const loader = optionalLookLoaderFor(ownerDocument);
   const retry = loader?.failed === look;
   const pending = loader?.ensure(look);
   const commit = (): LyraStyleChangeDetail | null => {
-    if (!fieldsCurrent(ownerDocument, versions, 'look')) return null;
+    if (!wanted() || !fieldsCurrent(ownerDocument, versions, 'look')) return null;
     const detail = applyOwnerDocumentStyle(ownerDocument, { look }, retry ? ['look'] : undefined);
     return detail.changed.length > 0 ? detail : null;
   };

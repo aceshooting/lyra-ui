@@ -351,11 +351,17 @@ export class FlowListBridge {
     private readonly onResize: () => void,
     private readonly onLoaded: () => Promise<unknown> | void,
     private readonly onFailure?: () => void,
+    private readonly wanted: () => boolean = () => true,
   ) {}
+
+  /** A failure that nobody waits for is tried again by the next use. */
+  #failed(): boolean {
+    return (this.loadFailed = this.host.isConnected && this.wanted());
+  }
 
   /** The load a hydrating update must wait for: the server already rendered the list. */
   pendingLoad(): Promise<unknown> | undefined {
-    return listModule ? undefined : loadFlowListModule().catch(() => { this.loadFailed = true; });
+    return listModule ? undefined : loadFlowListModule().catch(() => { this.#failed(); });
   }
 
   ensureLoaded(): boolean {
@@ -370,8 +376,7 @@ export class FlowListBridge {
       },
       () => {
         if (this.#pending === work) this.#pending = undefined;
-        this.loadFailed = true;
-        this.onFailure?.();
+        if (this.#failed()) this.onFailure?.();
       },
     );
     this.#pending = work;

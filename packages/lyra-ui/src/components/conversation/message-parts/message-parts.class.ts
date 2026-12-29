@@ -397,10 +397,14 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         .catch((error: unknown) => {
           this.failedRendererLoads.add(name);
           this.serverRenderers.delete(name);
-          if (this.isConnected) {
-            this.requestUpdate();
-            this.emit('lr-render-error', { error });
-          }
+          if (!this.isConnected) return;
+          this.requestUpdate();
+          this.scheduleAfterUpdate(() => {
+            // A connection or a new part has started another attempt.
+            if (!this.failedRendererLoads.has(name)) return;
+            if (this.renderRoot.querySelector(`[data-renderer="${name}"]`)) this.emit('lr-render-error', { error });
+            else this.failedRendererLoads.delete(name);
+          }, `renderer-error-${name}`);
         })
         .finally(() => {
           if (this.rendererLoads.get(name) === loading) {
@@ -445,7 +449,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   }
 
   private rendererFallback(name: PartRenderer): TemplateResult {
-    return html`<span aria-busy=${this.failedRendererLoads.has(name) ? 'false' : 'true'}
+    return html`<span data-renderer=${name} aria-busy=${this.failedRendererLoads.has(name) ? 'false' : 'true'}
       >${this.failedRendererLoads.has(name) ? this.localize('messagePartError') : this.localize('loading')}</span>`;
   }
 

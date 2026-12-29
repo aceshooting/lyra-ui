@@ -74,7 +74,6 @@ export class ViewerSourceHostController<TSource = unknown> {
     const sourceOptions: ViewerSourceOptions = {
       load: (response, token) => options.load(response, token),
       onError: (error, token) => {
-        if (this.isSuperseded(token)) return;
         const { failure, message } = resolveViewerSourceError(
           error,
           options.localize,
@@ -84,6 +83,7 @@ export class ViewerSourceHostController<TSource = unknown> {
       },
       keepSource: options.keepSource,
       retainAcrossMove: options.retainAcrossMove,
+      isSuperseded: () => !this.isSourceCurrent(),
       get maxBytes(): number | undefined {
         return typeof options.maxBytes === 'function' ? options.maxBytes() : options.maxBytes;
       },
@@ -113,14 +113,9 @@ export class ViewerSourceHostController<TSource = unknown> {
     return true;
   }
 
-  /** True once `token` is stale at the transport layer. */
+  /** True once `token` is stale or the host's effective source/configuration moved on. */
   isStale(token: ViewerSourceToken): boolean {
     return this.transport.isStale(token);
-  }
-
-  /** True once `token` is stale or the host's effective source/configuration moved on. */
-  isSuperseded(token: ViewerSourceToken): boolean {
-    return this.transport.isStale(token) || !this.isSourceCurrent();
   }
 
   /** Invalidates and aborts any in-flight load without starting another. */

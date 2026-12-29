@@ -1,4 +1,4 @@
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import type { Announcer } from '../../../internal/announcer.js';
 import { isElementNode, isHtmlElement, isSvgElement } from '../../../internal/dom-guards.js';
 import { DEFAULT_FLOW_INPUTS, DEFAULT_FLOW_OUTPUTS } from '../../../internal/flow-model.js';
@@ -205,11 +205,11 @@ export class FlowKeyboardController {
     // Roving order is spatial. Resolve by id because DOM order follows the input.
     const item = this.model.roving.items[normalized]!;
     this.revealItem(item);
-    // Only the newest request focuses, and only while this canvas stays in the same document.
+    // Only the newest request focuses, and only while the focus has not gone elsewhere.
     const request = ++this.#focusRequest;
-    const owner = this.host.ownerDocument;
+    const mayFocus = captureFocusContinuity(this.host);
     void this.host.updateComplete.then(() => {
-      if (request !== this.#focusRequest || !this.host.isConnected || this.host.ownerDocument !== owner) return;
+      if (request !== this.#focusRequest || !mayFocus()) return;
       this.itemControl(item)?.focus();
     });
   }

@@ -269,6 +269,36 @@ describe('autoloader', () => {
     }
   });
 
+  it('leaves a queued subtree alone that has left the caller subtree, also for another document', async () => {
+    const tag = 'lr-sparkline';
+    let imports = 0;
+    override(tag, async () => { imports += 1; return constructorForTag(); });
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Destination"></iframe>`);
+    for (const [earlier, destination] of [
+      ['lr-avatar-group', document.createElement('div')], ['lr-bar-list', frame.contentDocument!.body],
+    ] as const) {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      override(earlier, async () => { await gate; return constructorForTag(); });
+      const root = await fixture<HTMLElement>(html`<div></div>`);
+      await start(root);
+      root.append(document.createElement(earlier));
+      await aTimeout(0);
+      // This section waits for the element before it, and leaves in the meantime.
+      const section = document.createElement('section');
+      section.append(document.createElement(tag));
+      root.append(section);
+      await aTimeout(0);
+      destination.append(section);
+      release();
+      await aTimeout(40);
+      expect(customElements.get(earlier) !== undefined).to.equal(true);
+      expect(imports).to.equal(0);
+      expect(section.firstElementChild!.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(false);
+      stop();
+    }
+  });
+
   it('defines into the scoped registry associated with an open shadow root', async () => {
     const tag = 'lr-activity-feed';
     override(tag, async () => constructorForTag());

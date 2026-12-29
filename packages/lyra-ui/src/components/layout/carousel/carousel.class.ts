@@ -19,7 +19,7 @@ import {
 } from '../../../internal/accessibility-exposure.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
-import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
+import { collectInitialSlotAssignment, futureSlotElements } from '../../../internal/initial-slot-collection.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteDuration, finiteInteger } from '../../../internal/numbers.js';
@@ -651,16 +651,21 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     return this.orientation === 'vertical' ? 'vertical' : 'horizontal';
   }
 
-  private assignedSlideElements(): HTMLElement[] {
-    return (this.slideSlot?.assignedElements({ flatten: true }) ?? []).filter(
+  private assignedSlideElements(assigned = this.slideSlot?.assignedElements({ flatten: true }) ?? []): HTMLElement[] {
+    return assigned.filter(
       (element): element is HTMLElement =>
         element.nodeType === 1 &&
         element.namespaceURI === 'http://www.w3.org/1999/xhtml'
     );
   }
 
-  private slideElements(): HTMLElement[] {
-    return this.assignedSlideElements().filter(slide => !slide.hasAttribute('hidden'));
+  private slideElements(assigned?: Element[]): HTMLElement[] {
+    return this.assignedSlideElements(assigned).filter(slide => !slide.hasAttribute('hidden'));
+  }
+
+  /** The slides a call acts on, which have no slot before the first render. */
+  private liveSlides(): HTMLElement[] {
+    return this.slideElements(this.slideSlot ? undefined : futureSlotElements(this));
   }
 
   private pageSize(count = this.slideElements().length): number {
@@ -1080,7 +1085,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     behavior: ScrollBehavior = 'smooth',
     origin: CarouselChangeOrigin = 'manual'
   ): void {
-    const slides = this.slideElements();
+    const slides = this.liveSlides();
     const count = slides.length;
     if (count === 0 || !Number.isFinite(index)) return;
     const requested = Math.trunc(index);
@@ -1108,17 +1113,24 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
 
   /** Moves forward by `slidesPerMove`. */
   next(behavior: ScrollBehavior = 'smooth'): void {
-    this.changeTo(this.currentSlide + this.moveSize(), behavior);
+    this.changeTo(this.currentSlide + this.moveSize(this.liveSlides().length), behavior);
   }
 
   /** Moves backward by `slidesPerMove`. */
   previous(behavior: ScrollBehavior = 'smooth'): void {
-    this.changeTo(this.currentSlide - this.moveSize(), behavior);
+    this.changeTo(this.currentSlide - this.moveSize(this.liveSlides().length), behavior);
   }
 
   /** Moves to the requested slide. */
   goToSlide(index: number, behavior: ScrollBehavior = 'smooth'): void {
     this.changeTo(index, behavior);
+  }
+
+  private queueSlidesChanged(): void {
+    this.queueOwnerMicrotask(() => {
+      // The first render collects its own slides.
+      if (this.isConnected && this.slideSlot) this.handleSlidesChanged();
+    });
   }
 
   /** Appends a carousel item. */
@@ -1130,21 +1142,16 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       return;
     }
     this.append(slide);
-    this.queueOwnerMicrotask(() => {
-      if (this.isConnected) this.handleSlidesChanged();
-    });
+    this.queueSlidesChanged();
   }
 
   /** Removes the carousel item at `index`. */
   removeSlide(index: number): void {
     if (!Number.isFinite(index)) return;
-    const slides = this.slideElements();
-    const target = slides[Math.trunc(index)];
+    const target = this.liveSlides()[Math.trunc(index)];
     if (!target) return;
     target.remove();
-    this.queueOwnerMicrotask(() => {
-      if (this.isConnected) this.handleSlidesChanged();
-    });
+    this.queueSlidesChanged();
   }
 
   private stopAutoplay(): void {

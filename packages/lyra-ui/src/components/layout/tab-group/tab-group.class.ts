@@ -429,6 +429,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private focusedLink: Element | null = null;
   /** Focus held inside the shown panel when a selection change is about to hide it. */
   private panelFocusRepair: ComposedFocusRepairSnapshot | null = null;
+  /** The same for a selection made while the tabs load, until the update that lists them. */
+  private pendingPanelFocus: ComposedFocusRepairSnapshot | null = null;
 
   // @renderController TabGroupOverflowController
   private readonly overflowController = new TabGroupOverflowController(this, {
@@ -533,6 +535,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   override disconnectedCallback(): void {
     this.overflowController.onDisconnected();
     this.projection.onDisconnected();
+    this.pendingPanelFocus = null;
     super.disconnectedCallback();
   }
 
@@ -553,7 +556,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     super.willUpdate(changed);
     // Assignment must settle before the initial active value or source SSR hints are repaired.
     // A server render and its hydrating first update cannot see the tabs yet, so neither repairs.
-    if (this.projection.projectionPending || this.renderSlotPresence(false)) return;
+    if (this.projection.projectionPending || this.renderSlotPresence(false)) {
+      if (this.hasUpdated && changed.has('active')) this.pendingPanelFocus ??= this.capturePanelFocus();
+      return;
+    }
     if (
       this.hasUpdated &&
       !this.overflowController.menuMode &&
@@ -574,8 +580,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     // A programmatic selection (a "Next" button inside the panel calling `show()`) hides the panel
     // that holds focus; capture it so `updated()` can hand focus to the newly selected tab.
     if (this.hasUpdated) {
-      const shown = this.renderRoot.querySelector<HTMLElement>('[part="panel"]:not([hidden])');
-      this.panelFocusRepair = shown ? captureComposedFocusRepair(shown, shown) : null;
+      this.panelFocusRepair = this.pendingPanelFocus ?? this.capturePanelFocus();
+      this.pendingPanelFocus = null;
     }
     // Manual activation can focus an unselected occurrence: its removal needs focus repair even
     // while the selected tab remains valid. Inspect the old button before keyed rendering removes it.
@@ -678,6 +684,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     }
   }
 
+  private capturePanelFocus(): ComposedFocusRepairSnapshot | null {
+    const shown = this.renderRoot.querySelector<HTMLElement>('[part="panel"]:not([hidden])');
+    return shown ? captureComposedFocusRepair(shown, shown) : null;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('tabs')) this.projection.queueProjectionReconciliation();
@@ -725,16 +736,16 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   /** Whether `tab` still describes an available child of this group. An unregistered descriptor has
    *  no `panel`/`disabled` properties yet, so its attributes stand in for them. */
   private isLiveTab(tab: TabDef): boolean {
-    const element: Element & Partial<Pick<LyraTab, 'panel' | 'disabled'>> = tab.element;
-    const panel = typeof element.panel === 'string' ? element.panel : (element.getAttribute('panel') ?? '');
-    return (
-      this.isConnected &&
-      element.parentNode === this &&
-      panel === tab.panel &&
-      element.disabled !== true &&
-      !element.hasAttribute('disabled') &&
-      !isInertChild(element)
-    );
+    const { element } = tab;
+    return this.isConnected && element.parentNode === this && this.panelOf(element) === tab.panel && !this.isDisabledTab(element);
+  }
+
+  private panelOf(element: Element & { panel?: unknown }): string {
+    return typeof element.panel === 'string' ? element.panel : (element.getAttribute('panel') ?? '');
+  }
+
+  private isDisabledTab(element: Element & { disabled?: unknown }): boolean {
+    return element.disabled === true || element.hasAttribute('disabled') || isInertChild(element);
   }
 
   /** Whether `tab` still holds the selection a just-committed switch gave it. */
@@ -785,9 +796,20 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     return true;
   }
 
+  /** A tab whose element is there but not listed yet. Selection waits while the group reads it. */
+  private addedTab(panel: string): TabDef | undefined {
+    const element = panel && [...this.children].find((child) => child.localName === tag('tab') && this.panelOf(child) === panel);
+    if (!element || this.isDisabledTab(element)) return undefined;
+    if (this.isConnected) this.updateBrowserDerivedState(this.syncTabs);
+    return {
+      slotName: panel, panelSlot: panel, panel, label: panel, href: null,
+      disabled: false, hidden: Boolean((element as LyraTab).hidden), inert: false, closable: false, element: element as LyraTab,
+    };
+  }
+
   /** Show the panel named by an enabled, non-inert `<lr-tab panel>`, including a hidden tab. */
   show(panel: string): void {
-    const tab = this.tabs.find((candidate) => candidate.slotName === panel);
+    const tab = this.tabs.find((candidate) => candidate.slotName === panel) ?? this.addedTab(panel);
     if (tab) this.selectTab(tab);
   }
 

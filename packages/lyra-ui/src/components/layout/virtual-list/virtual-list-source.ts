@@ -109,3 +109,16 @@ export function resolveVirtualListSource(value: unknown): LyraVirtualListSource<
   }
   return EMPTY_ITEMS;
 }
+
+/** An indexed source that has not loaded a row yet answers with the row's index as its key, and does
+ *  not find that key. Without `indexOfKey` the index can be the row's real key. */
+export function sourceRowLoading<T>(source: LyraVirtualListIndexedSource<T>, index: number): boolean {
+  return !!source.keyAt && !!source.indexOfKey && source.keyAt(index) === index && source.indexOfKey(index) !== index;
+}
+
+/** Where an indexed source has the row of `key`, or -1. A loaded row must answer with that key itself. */
+export function indexOfSourceKey<T>(source: LyraVirtualListIndexedSource<T>, key: string | number): number {
+  const index = source.indexOfKey?.(key) ?? -1;
+  if (!Number.isInteger(index) || index < 0 || index >= source.count) return -1;
+  return !source.keyAt || Object.is(source.keyAt(index), key) || sourceRowLoading(source, index) ? index : -1;
+}

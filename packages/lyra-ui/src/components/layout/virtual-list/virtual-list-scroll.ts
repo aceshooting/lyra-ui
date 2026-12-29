@@ -1,5 +1,6 @@
 import { composedParentElement } from '../../../internal/active-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
+import { JumpWay, type JumpRows } from './virtual-list-way.js';
 
 export const MAX_SCROLL_EXTENT_PX = 8_000_000;
 
@@ -66,6 +67,36 @@ export class VirtualListScroll {
     /** Logical height before the native scroll extent is capped. */
     private readonly extent: () => number,
   ) {}
+
+  /** The smooth jump that is on its way, unless every place on it is final. */
+  way: JumpWay | undefined;
+
+  /** After `applyScrollPosition()` has sent the scroller from `logical` to `target()`. */
+  startWay(rows: JumpRows, logical: number, target: () => number): void {
+    const physical = this.readPhysicalScrollMetrics();
+    const native = this.readNativePosition();
+    if (!physical || !native || this.sentTo === undefined) return;
+    const at = physical.rawScrollTop;
+    const goal = at + (Math.min(this.sentTo, native.max) - native.top) / physical.scrollDeltaScale;
+    // The end of the content stops a scroll short of its target, and moves with the height of the rows.
+    const beyondEnd = this.logicalScroll(goal, physical.viewportHeight) - this.extent();
+    const capped = this.sentTo > native.max + 1;
+    this.way = new JumpWay(rows, {
+      at, goal, logical, scale: this.scrollScale(physical.viewportHeight),
+      target: capped ? () => Math.min(target(), this.extent() + beyondEnd) : target,
+      end: () => Math.max(0, this.extent() - physical.viewportHeight),
+    }, physical.viewportHeight);
+  }
+
+  /** Ends the mapping. Returns the offset that the view shows if the scroller has to move to it. */
+  leaveWay(): number | undefined {
+    const { way } = this;
+    const metrics = way && this.readScrollMetrics();
+    this.way = undefined;
+    if (!way || !metrics) return undefined;
+    const { rawScrollTop, viewportHeight } = metrics;
+    return Math.abs(rawScrollTop - this.logicalScroll(way.at, viewportHeight)) < 1 ? undefined : rawScrollTop;
+  }
 
   invalidateGeometry(): void {
     this.externalGeometry = undefined;
@@ -148,6 +179,7 @@ export class VirtualListScroll {
   }
 
   logicalScroll(physical: number, viewport: number): number {
+    if (this.way) return this.way.move(physical, viewport);
     if (this.scrollRoundingAnchor) {
       if (Math.abs(physical - this.scrollRoundingAnchor.physical) < 0.01) return this.scrollRoundingAnchor.logical;
       this.scrollRoundingAnchor = undefined;
@@ -162,6 +194,10 @@ export class VirtualListScroll {
   /** The physical scroll position rows are laid out against, or `null` while travel is unscaled.
    *  Read once per render and handed to `physicalRowOffset` for every row and marker. */
   physicalRowAnchor(scale: number, scrollTop: number): number | null {
+    if (this.way) {
+      const { at, logical } = this.way;
+      return scale === 1 && Math.abs(at - logical) < 0.01 ? null : at - logical + scrollTop;
+    }
     if (scale === 1) return null;
     if (this.scrollRoundingAnchor?.logical === scrollTop) {
       return this.scrollRoundingAnchor.physical;
@@ -335,6 +371,7 @@ export class VirtualListScroll {
    *  `behavior` for direct measurement anchoring. Returns whether to refresh the window now:
    *  a new logical target may share a capped physical position and emit no scroll event. */
   applyScrollPosition(top: number, behavior?: ScrollBehavior): boolean {
+    this.way = undefined;
     const external = this.externalScroller;
     if (!external) {
       const base = this.host.scrollContainer;

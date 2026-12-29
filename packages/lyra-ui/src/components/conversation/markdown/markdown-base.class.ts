@@ -534,7 +534,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
         if (this.textQuoteIndexCache) this.textQuoteIndexCache.mappingDirty = true;
         if (deferred && this.isConnected) this.emit('lr-content-settled', null);
       },
-      failed: (error) => this.reportRenderError(error),
+      failed: (error) => { if (this.isConnected) this.reportRenderError(error); },
       hasHeldMarkup: () => Boolean(this.progressiveSession?.hasHeldMarkup),
     });
     controller.setRenderers(this.fenceRenderers);
@@ -552,7 +552,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       if (!this.fenceLanguages || this.fences) return;
       this.fences = this.createFenceController(mod);
       if (!this.isConnected || !this.deps) return;
-      if (this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
+      if (this.rendersProgressively) {
         this.progressiveRebuild = Boolean(this.progressiveSession);
         this.scheduleStreamingRender();
       } else {
@@ -560,11 +560,15 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       }
     }, (error: unknown) => {
       this.fencesPending = undefined;
+      if (!this.isConnected || !markdownFenceLanguages(this.fenceRenderers)) return;
       this.fencesLoadFailed = true;
-      if (!this.isConnected) return;
       this.reportRenderError(error);
       if (this.deps) this.renderMarkdown();
     });
+  }
+
+  private get rendersProgressively(): boolean {
+    return this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive';
   }
 
   private ensureProgressiveRuntime(): MarkdownProgressiveRuntime | undefined {
@@ -572,15 +576,15 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     if (this.progressiveLoadFailed) return undefined;
     this.progressiveRuntimePending ??= loadProgressiveRuntime().then(() => {
       this.progressiveRuntimePending = undefined;
-      if (this.isConnected && this.deps && this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
+      if (this.isConnected && this.deps && this.rendersProgressively) {
         this.scheduleStreamingRender();
       }
     }, (error: unknown) => {
       this.progressiveRuntimePending = undefined;
+      if (!this.isConnected || !this.rendersProgressively) return;
       this.progressiveLoadFailed = true;
-      if (!this.isConnected) return;
       this.reportRenderError(error);
-      if (this.streaming) this.scheduleStreamingRender();
+      this.scheduleStreamingRender();
     });
     return undefined;
   }
@@ -665,7 +669,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
       if (moved) this.requestUpdate();
     }
     if (this.codeBlockHeader) this.ensureCodeHeader();
-    if (this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive') {
+    if (this.rendersProgressively) {
       this.ensureProgressiveRuntime();
     }
     this.loadDeps(moved);
@@ -1004,7 +1008,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTargetBase(
     // while `streaming` or before the optional parser peer resolves, and a later async highlight
     // upgrade) actually reached the rendered DOM.
     const sourceRenderedImmediately = changed.has('content') &&
-      !(this.streaming && normalizeMarkdownStreamingRender(this.streamingRender) === 'progressive' && this.renderedHtml !== null);
+      !(this.rendersProgressively && this.renderedHtml !== null);
     if ((sourceRenderedImmediately || renderedContentChanged) && this.isConnected) {
       this.emit('lr-content-settled', null);
     }

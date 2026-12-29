@@ -120,6 +120,10 @@ when the view arrives within `bottomThreshold` of the start or end, in slotted a
 older history on `lr-reach-start`. Each fires on arrival only: prepending history does not repeat it,
 and keeping the reading position is not an arrival; it fires again when the reader returns.
 
+While `follow` is off, content added, removed or resized above the first visible message leaves that message in place,
+also at the very start. In virtual mode the rows need keys for this (`keyFunction` with `items`, `keyAt` and
+`indexOfKey` of an indexed `source`).
+
 Activating a focused jump-to-latest pill, or directly setting `follow = true`, transfers focus to
 the transcript's stable scroll owner after the pill disappears: `[part="scroll"]` in slotted mode,
 or the nested virtual list's real focus owner in virtual mode. Focus that moved elsewhere before the

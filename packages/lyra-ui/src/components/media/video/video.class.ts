@@ -973,12 +973,22 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   /** Seeks to a finite time, clamped to the known duration. */
   seek(time: number): void {
+    if (this.lastMediaSignature !== undefined && this.mediaSignature() !== this.lastMediaSignature) {
+      // The length of the previous source says nothing about the one that replaces it.
+      this.currentTime = finiteRange(time, 0, 0);
+      this.syncSources();
+      this.dispatchHostTimeupdate();
+      return;
+    }
     const max = this.mediaController.duration > 0
       ? this.mediaController.duration
       : Number.POSITIVE_INFINITY;
     const next = finiteRange(time, 0, 0, max);
     this.mediaController.currentTime = next;
+    const assigned = this.timeAssigned;
     this.synchronizeCurrentTime();
+    // An earlier call in this task gave the coming source a position, which this one replaces.
+    this.timeAssigned = assigned;
     this.mediaSessionController.syncPositionState();
     if (this.videoEl && this.videoEl.readyState > 0) this.pendingNativeEcho.timeupdate = true;
     this.dispatchHostTimeupdate();

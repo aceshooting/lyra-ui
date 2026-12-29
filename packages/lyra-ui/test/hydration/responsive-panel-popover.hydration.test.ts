@@ -1,9 +1,11 @@
 import { html, ssrFixture } from '../wtr-ssr-fixture.js';
 import { expect, waitUntil } from '@open-wc/testing';
 import type { LyraResponsivePanel } from '../../src/components/lr-responsive-panel.js';
+import { expectDevWarning } from '../expected-dev-warnings.js';
 
 for (const anchored of [true, false]) {
   it(`takes over an open popover panel ${anchored ? 'at its anchor' : 'without an anchor as modal'}`, async () => {
+    if (!anchored) expectDevWarning('lr-responsive-panel:popover-anchor');
     const anchor = Object.assign(document.createElement('button'), { id: 'ssr-anchor', textContent: 'Filters' });
     if (anchored) document.body.prepend(anchor);
     try {

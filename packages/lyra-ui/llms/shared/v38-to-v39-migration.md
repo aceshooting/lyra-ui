@@ -426,7 +426,8 @@ const panel = dialog.shadowRoot?.querySelector('[part~="panel"]');
   - a row outside the visible area sends its events from the tree: listen on the tree and read `event.detail.item`;
   - in an `lr-lazy-load` listener, check `item.loading` instead of `item.isConnected` before you apply the answer.
 - **`lr-chat-viewport`** with a slotted `lr-virtual-list` opens at the first unread row when `unread-start-index` is set. Leave
-  it unset to open at the end.
+  it unset to open at the end. While `follow` is off, rows with keys stay in place when older rows are loaded in front
+  of them. Remove code that corrects `scrollTop` after such a load.
 - **The rows of `lr-tree-select`** exist only while the popup is open.
 - **`lr-notification-list` with more than 200 items** renders the first 200 and a "Show more" button that adds 200 at a time.
 - **`selectedRowKeys` and `expandedRowKeys` of `lr-table`** read as frozen arrays:

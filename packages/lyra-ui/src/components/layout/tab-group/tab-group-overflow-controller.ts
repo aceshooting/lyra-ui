@@ -431,19 +431,24 @@ export class TabGroupOverflowController {
     this.moreFocused = false;
   };
 
-  async openOverflow(last = false): Promise<void> {
-    if (this._menuOpen || this._pendingMenu || !this.menuMode || !this._collapsedTabs.size) return;
+  /** Starts an opening that waits on lazy code. Light-dismiss and `closeOverflow()` invalidate it while it is
+   *  pending, just as the registered overlay will once it owns the popup. */
+  private beginOpening(): { pending: DocumentPointerListener; focusMoved: () => boolean } {
     const previousFocus = activeFocusFromHost(this.host);
     const previousShadowFocus = shadowFocusTarget(this.host);
     const focusMoved = () =>
       previousFocus !== activeFocusFromHost(this.host) ||
       previousShadowFocus !== shadowFocusTarget(this.host);
-    // A first open can wait on the lazy menu chunk. Light-dismiss and invalidate that request
-    // while it is pending, just as the registered overlay will once it owns the popup.
     const pending = (this._pendingMenu = new DocumentPointerListener(this.host, (event) => {
       if (!event.composedPath().includes(this.moreButton()!)) this.closeOverflow(false);
     }));
     pending.bind();
+    return { pending, focusMoved };
+  }
+
+  async openOverflow(last = false): Promise<void> {
+    if (this._menuOpen || this.pendingMenu || !this.menuMode || !this._collapsedTabs.size) return;
+    const { pending, focusMoved } = this.beginOpening();
     const runtime = (this.menuRuntime ??= import('../../../internal/nonmodal-popup.js'));
     let mountMenu: typeof mountNonmodalPopup;
     try {
@@ -543,6 +548,8 @@ export class TabGroupOverflowController {
     const repair = focused?.closest<HTMLElement>(
       '[part="tab"], [part="overflow-trigger"], [part="overflow-drawer"]',
     );
+    // An opening that still waits for its code belongs to the layout that was left.
+    this.closeOverflow(false);
     this._drawerMode = compact;
     this._drawerExpanded = false;
     this.drawerFocusRepair = repair ? captureComposedFocusRepair(repair, repair) : null;
@@ -665,6 +672,7 @@ export class TabGroupOverflowController {
     return staticHtml`<button type="button" part="overflow-trigger" data-drawer-trigger
       aria-label=${name} aria-haspopup="dialog" aria-controls=${drawerId} aria-expanded=${String(this._drawerExpanded)}
       @click=${() => { void this.openDrawer(); }}
+      @keydown=${this.onDrawerTriggerKeyDown}
     >${menuIcon()}</button>
     <${drawerTag} part="overflow-drawer" id=${drawerId} placement="start" label=${name}
       .strings=${this.host.strings}
@@ -842,18 +850,24 @@ export class TabGroupOverflowController {
     releasePointer(control, event.pointerId);
   };
 
+  /** Escape and Tab end an opening that still waits for the drawer. */
+  private readonly onDrawerTriggerKeyDown = (event: KeyboardEvent): void => {
+    if (!this._pendingMenu || (event.key !== 'Escape' && event.key !== 'Tab')) return;
+    if (event.key === 'Escape') event.preventDefault();
+    this.closeOverflow(false);
+  };
+
   private readonly openDrawer = async (): Promise<void> => {
     const drawer = this.host.renderRoot.querySelector<HTMLElementTagNameMap['lr-drawer']>(
       '[part="overflow-drawer"]',
     );
-    if (!drawer) return;
+    if (!drawer || this.pendingMenu) return;
     if (typeof drawer.show !== 'function') {
-      if (
-        !(await loadLazyChildren('tab-group', this.host.renderRoot)) ||
-        typeof drawer.show !== 'function'
-      ) {
-        return;
-      }
+      const { pending, focusMoved } = this.beginOpening();
+      const loaded = await loadLazyChildren('tab-group', this.host.renderRoot);
+      if (this._pendingMenu !== pending) return;
+      this.closeOverflow(false);
+      if (!loaded || focusMoved() || typeof drawer.show !== 'function') return;
     }
     if (!this.host.isConnected || !this._drawerMode || !this.host.renderRoot.contains(drawer)) {
       return;

@@ -394,6 +394,8 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
   private repairingInternalFocus = false;
 
   @state() private draft = '';
+  /** The text of the input as last written or read. Other text was typed and waits for `onInput()`. */
+  private inputText?: string;
   @state() private popupOpen = false;
   private _popupPositioned = false;
   /** Applied to the popup directly: placing it needs no render of the host. */
@@ -457,9 +459,10 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     // New facets can respell a filter between the edit and the write that hands it back.
     const echo = !this.internalValueSync && (isEditEcho(this, normalized) ||
       (this.editingDraft && isEditEcho(this, this.submittedQuery(normalized))));
+    const repeated = normalized === super.value;
     super.value = normalized;
     if (!this.internalValueSync && !echo) {
-      this.syncFromExternalValue(normalized);
+      this.syncFromExternalValue(normalized, repeated);
       this.lastCommittedValue = normalized;
     }
   }
@@ -481,7 +484,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     const split = splitTokensToChipsAndDraft(normalized);
     this._tokens = normalized;
     this._committedTokens = split.committed;
-    this.draft = split.draft;
+    this.writeDraft(split.draft);
     this.editingDraft = false;
     this.lastCommittedValue = serialized;
     this.writeValueInternally(serialized);
@@ -558,7 +561,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     super.requestUpdate(...args);
     if ((args[0] === 'maxTokens' || args[0] === 'facets') && super.value) {
       if (this.editingDraft && this.draft) this.rereadEditedQuery();
-      else this.syncFromExternalValue(super.value);
+      else this.syncFromExternalValue(super.value, true);
       this.commitFormValue(super.value);
     }
   }
@@ -611,6 +614,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.inputEl?.value === this.draft) this.inputText = this.draft;
     if (this.popupOpen && !this.positionCleanup) {
       this.startPopupPositioning();
     }
@@ -667,7 +671,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     const input = this.inputEl;
     if (!input) return;
     setNativeRangeText(input, replacement, start, end, selectionMode);
-    this.draft = input.value;
+    this.draft = this.inputText = input.value;
     this.recomputeTokensFromParts();
     this.lastCommittedValue = super.value;
   }
@@ -681,12 +685,27 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
     }
   }
 
-  private syncFromExternalValue(raw: string): void {
+  /** Writes the input at once, so that a selection or range edit in the same task finds the new text.
+   *  A `reread` of the same query keeps typed text that waits. */
+  private writeDraft(next: string, reread = false): void {
+    this.draft = next;
+    const input = this.inputEl;
+    if (!input || (reread && this.waitingText !== undefined)) return;
+    if (input.value !== next) input.value = next;
+    this.inputText = next;
+  }
+
+  private get waitingText(): string | undefined {
+    const text = this.inputEl?.value;
+    return this.inputText !== undefined && text !== this.inputText ? text : undefined;
+  }
+
+  private syncFromExternalValue(raw: string, reread = false): void {
     const parsed = parseSearchQuery(raw, this._facets, this.resolvedMaxTokens);
     const split = splitTokensToChipsAndDraft(parsed);
     this._tokens = parsed;
     this._committedTokens = split.committed;
-    this.draft = split.draft;
+    this.writeDraft(split.draft, reread);
     this.editingDraft = false;
   }
 
@@ -697,7 +716,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       parseSearchQuery(serializeSearchQuery(this._committedTokens), this._facets, this.resolvedMaxTokens),
     );
     this._committedTokens = chips.committed;
-    if (chips.draft) this.draft = `${chips.draft} ${this.draft}`;
+    if (chips.draft) this.writeDraft(`${chips.draft} ${this.draft}`, true);
     this.recomputeTokensFromParts();
     if (unchanged) this.lastCommittedValue = super.value;
   }
@@ -995,8 +1014,9 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
 
   private onInput = (event: Event): void => {
     event.stopPropagation();
-    if (isLiveDisabled(this) || this.readonly) return;
     const input = event.target as HTMLInputElement;
+    this.inputText = input.value;
+    if (isLiveDisabled(this) || this.readonly) return;
     this.draft = input.value;
     this.editingDraft = true;
     const promoted = this.promoteDraftFacets(false);
@@ -1237,7 +1257,7 @@ export class LyraSearchQueryInput extends FormAssociated(LyraSearchQueryInputBas
       describedBy,
       inputAriaLabel,
       placeholder: this.placeholder ?? '',
-      draft: this.draft,
+      draft: this.waitingText ?? this.draft,
       committedTokens: this._committedTokens,
       suggestions: this.currentSuggestions,
       popupOpen: this.popupOpen,

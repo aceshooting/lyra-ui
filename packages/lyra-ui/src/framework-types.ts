@@ -20748,6 +20748,7 @@ export interface LyraComponentTypeMap {
       | 'hasMore'
       | 'itemRole'
       | 'items'
+      | 'keepPosition'
       | 'keyFunction'
       | 'loading'
       | 'locale'
@@ -20789,6 +20790,7 @@ export interface LyraComponentTypeMap {
       'cell-gap'?: LyraVirtualList['cellGap'];
       'has-more'?: LyraVirtualList['hasMore'];
       'item-role'?: LyraVirtualList['itemRole'];
+      'keep-position'?: LyraVirtualList['keepPosition'];
       'min-cell-width'?: LyraVirtualList['minCellWidth'];
       'row-height'?: LyraVirtualList['rowHeight'];
       'row-index-offset'?: LyraVirtualList['rowIndexOffset'];

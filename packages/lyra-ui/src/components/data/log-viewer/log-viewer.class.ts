@@ -1,3 +1,4 @@
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -395,6 +396,8 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   @state() private followPaused = false;
   @state() private focusedIndex = 0;
+  /** The row that a key press asked to focus, until the next update has rendered it. */
+  private requestedRow?: { readonly index: number; readonly mayFocus: () => boolean };
   @state() private selectedIndex = -1;
   @state() private activeMatchIndex = -1;
   @state() private revision = 0;
@@ -421,11 +424,12 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   /** Log entries retained by the viewer. Assigning snapshots and freezes entries bounded by `maxEntries`. */
   @property({ attribute: false, noAccessor: true })
   get entries(): readonly LyraLogEntry[] {
-    if (!this.entriesReadbackCache) {
-      const count = this.records.length - this.recordHead;
+    const count = this.admittedCount;
+    if (this.entriesReadbackCache?.length !== count) {
       const out = new Array<LyraLogEntry>(count);
+      const start = this.records.length - count;
       for (let index = 0; index < count; index += 1) {
-        out[index] = this.records[this.recordHead + index]!.entry;
+        out[index] = this.records[start + index]!.entry;
       }
       this.entriesReadbackCache = Object.freeze(out);
     }
@@ -433,7 +437,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   set entries(value: readonly LyraLogEntry[]) {
-    if (this.entriesReadbackCache && Object.is(value, this.entriesReadbackCache)) return;
+    if (this.entriesReadbackCache && Object.is(value, this.entriesReadbackCache) && value.length === this.admittedCount) return;
     if (
       this.lastEntriesSource &&
       typeof value === 'object' &&
@@ -494,6 +498,11 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   private get retainedCount(): number {
     return this.records.length - this.recordHead;
+  }
+
+  /** How many entries `maxEntries` admits, also when it was lowered since the last update. */
+  private get admittedCount(): number {
+    return Math.min(this.retainedCount, this.effectiveMaxEntries);
   }
 
   private get filteredCount(): number {
@@ -668,12 +677,15 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   /** Serializes the currently filtered log entries into newline-delimited JSON (JSONL). */
   exportJsonl(): string {
-    const slice = this.filteredHead === 0 ? this.filteredRecords : this.filteredRecords.slice(this.filteredHead);
-    return exportRecordsToJsonl(slice);
+    // A cap or filter set since the last update counts here, and is applied only by that update.
+    return exportRecordsToJsonl(this.retainedCount === this.admittedCount && !this.filterChanged
+      ? this.filteredRecords.slice(this.filteredHead)
+      : this.selectRecords(new Set(normalizeLogLevels(this.levels)), this.nextMatcher(), this.records.length - this.admittedCount)[0]);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.requestedRow = undefined;
     this.copyGeneration += 1;
   }
 
@@ -691,12 +703,6 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
       this.scroller.markLayoutDirty();
     }
     const capChanged = changed.has('maxEntries');
-    const search = this.effectiveSearch;
-    const levelsChanged = changed.has('levels') && this.levels !== this.syncedLevelsRef;
-    const searchChanged =
-      (changed.has('query') || changed.has('regex')) &&
-      (search !== this.syncedSearch || this.regex !== this.syncedRegex);
-
     const contentChanged = ['withoutTimestamps', 'withoutSources', 'timestampFormat'].some((name) => changed.has(name));
     if (this.hasUpdated && (changed.has('wrap') || (this.wrap && contentChanged))) {
       // Every row can change height, mounted or not.
@@ -715,7 +721,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
         this.entriesReadbackCache = undefined;
       }
     }
-    if (levelsChanged || searchChanged) {
+    if (this.filterChanged) {
       this.applyFilter();
     } else if (evicted > 0) {
       this.evictFilteredRecords();
@@ -736,6 +742,7 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    this.focusRequestedRow();
     const warningMessage = this.matcher.regexError ? this.localize('logViewerRegexInvalid') : '';
     this.announcements.transition(
       'regex-warning',
@@ -808,14 +815,22 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     );
   }
 
+  private get filterChanged(): boolean {
+    return this.levels !== this.syncedLevelsRef || this.effectiveSearch !== this.syncedSearch || this.regex !== this.syncedRegex;
+  }
+
+  private nextMatcher(): CompiledLogMatcher {
+    // An unchanged search keeps its matcher: a slow expression that gave way to plain text stays that way.
+    return this.effectiveSearch === this.syncedSearch && this.regex === this.syncedRegex
+      ? this.matcher
+      : compileLogMatcher(this.effectiveSearch, this.regex);
+  }
+
   /** Filters by the current `query`, `regex` and `levels`, also those written since the last update. */
   private applyFilter(): void {
     const { effectiveSearch: search, regex, levels } = this;
     const nextLevels = new Set(normalizeLogLevels(levels));
-    // An unchanged search keeps its matcher: a slow expression that gave way to plain text stays that way.
-    const nextMatcher = search === this.syncedSearch && regex === this.syncedRegex
-      ? this.matcher
-      : compileLogMatcher(search, regex);
+    const nextMatcher = this.nextMatcher();
     const canNarrow = this.isFilterNarrowing(this.activeLevelsSet, nextLevels, this.matcher, nextMatcher);
     this.activeLevelsSet = nextLevels;
     this.matcher = nextMatcher;
@@ -826,33 +841,27 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   }
 
   /** When a pass with a regular expression stops the page for too long and gives way to plain text. */
-  private regexDeadline(): number {
-    return this.matcher.testPattern ? performance.now() + MAX_REGEX_PASS_MS : Infinity;
+  private regexDeadline(matcher = this.matcher): number {
+    return matcher.testPattern ? performance.now() + MAX_REGEX_PASS_MS : Infinity;
   }
 
-  private rebuildFilteredOnly(fromCurrentFiltered = false): void {
-    if (this.activeLevelsSet.size === 0 && !this.matcher.active) {
-      this.filteredRecords = this.records.slice(this.recordHead);
-      this.filteredHead = 0;
-      return;
-    }
-    const source = fromCurrentFiltered ? this.filteredRecords : this.records;
-    const start = fromCurrentFiltered ? this.filteredHead : this.recordHead;
+  /** The records that pass the filter, and the matcher that chose them. */
+  private selectRecords(
+    levels: ReadonlySet<LyraLogLevel>,
+    matcher: CompiledLogMatcher,
+    head = this.recordHead,
+    narrowed = false,
+  ): [NormalizedLogRecord[], CompiledLogMatcher] {
+    if (levels.size === 0 && !matcher.active) return [this.records.slice(head), matcher];
+    const source = narrowed ? this.filteredRecords : this.records;
     const next: NormalizedLogRecord[] = [];
-    const activeLevels = this.activeLevelsSet;
-    const matcher = this.matcher;
-    const deadline = this.regexDeadline();
-    for (let index = start; index < source.length; index += 1) {
+    const deadline = this.regexDeadline(matcher);
+    for (let index = narrowed ? this.filteredHead : head; index < source.length; index += 1) {
       const record = source[index]!;
-      if (matchesLogRecord(record, activeLevels, matcher)) next.push(record);
-      if (performance.now() > deadline) {
-        this.matcher = literalFallbackMatcher(matcher.query);
-        this.rebuildFilteredOnly();
-        return;
-      }
+      if (matchesLogRecord(record, levels, matcher)) next.push(record);
+      if (performance.now() > deadline) return this.selectRecords(levels, literalFallbackMatcher(matcher.query), head);
     }
-    this.filteredRecords = next;
-    this.filteredHead = 0;
+    return [next, matcher];
   }
 
   private syncRows(): void {
@@ -863,7 +872,9 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
   private rebuildFilterState(fromCurrentFiltered = false): void {
     const selected = this.filteredAt(this.selectedIndex);
     const focused = this.filteredAt(this.focusedIndex);
-    this.rebuildFilteredOnly(fromCurrentFiltered);
+    [this.filteredRecords, this.matcher] =
+      this.selectRecords(this.activeLevelsSet, this.matcher, this.recordHead, fromCurrentFiltered);
+    this.filteredHead = 0;
     // The selection stays on its entry, and ends when the filter hides that entry.
     this.selectedIndex = selected ? this.filteredRecords.indexOf(selected) : -1;
     // The tab stop stays on its entry too, also while that is outside the rendered rows.
@@ -1222,11 +1233,17 @@ export class LyraLogViewer extends LyraElement<LyraLogViewerEventMap> {
     const target = clamp(index, 0, this.filteredCount - 1);
     this.focusedIndex = target;
     this.scrollRowIntoView(target);
-    void this.updateComplete.then(() => {
-      if (!this.isConnected) return;
-      const row = this.renderRoot.querySelector<HTMLElement>(`[part~="row"][data-row-index="${target}"]`);
-      row?.focus({ preventScroll: true });
-    });
+    this.requestedRow = { index: target, mayFocus: captureFocusContinuity(this) };
+    if (!this.isUpdatePending) this.requestUpdate();
+  }
+
+  /** Runs in `updated()`: the rows are rendered, and the focus repair of this update has not run yet.
+   *  It would move the focus to another row when the render removed the focused one. */
+  private focusRequestedRow(): void {
+    const request = this.requestedRow;
+    this.requestedRow = undefined;
+    if (!request || this.focusedIndex !== request.index || !request.mayFocus()) return;
+    this.renderRoot.querySelector<HTMLElement>(`[part~="row"][data-row-index="${request.index}"]`)?.focus({ preventScroll: true });
   }
 
   private scrollRowIntoView(index: number): void {

@@ -325,7 +325,8 @@ along real data dependencies, so a red check names the phase to reproduce:
    exercises every capture.
 
 A separate `platform-contracts` matrix runs the curated `test:platform` subset in six Node 22 legs:
-Firefox in two shards, and Chromium, Chrome, Edge and Safari (WebKit) in one each. Four legs use the
+Firefox in two shards, and Chromium, Chrome, Edge and Safari (WebKit) in one each. At most four legs run
+at once, the long ones first, so fewer coverage shards wait for a runner. Four legs use the
 pinned Playwright image; branded Chrome and Edge use the runner VM with bounded browser setup. Every
 leg installs with `--frozen-lockfile` and enables strict browser console checking. The packed-consumer
 jobs cover the Node floor, declarations, tree shaking and framework recipes without repeating that
@@ -338,7 +339,7 @@ Node 22 uses `package.json#packageManager` (`pnpm@12.31.0`).
 ### Package coverage reporting
 
 `companion_coverage` is a release-required six-leg matrix for lyra-3d, lyra-map, lyra-flags,
-lyra-ide, lyra-translations and lyra-cdn. Each runs its existing complete `test:coverage` command and its
+lyra-ide, lyra-translations and lyra-cdn. It waits for `long_jobs_queued`. Each runs its existing complete `test:coverage` command and its
 whole-source floors; the Map, 3D and CDN commands include their Chromium portions, so only those three
 legs run in the Playwright image; the Node-only flags, IDE and translations legs run on the hosted VM and
 pay no container pull or teardown. The Chromium platform leg that qualifies the DOCX editor, generated views and live
@@ -560,7 +561,7 @@ Codecov reports to check source ownership; it does not upload them.
   aggregate runner budgets shard pages from Firefox's one-page and WebKit's four-page allocations.
 - `./scripts/ci.sh --platform-matrix` (or `--all`) runs the primary aggregate and the same six
   Node 22 browser/shard legs as CI. Node 22 needs pnpm 12.31.0.
-  Its 6 legs are source-derived: Node 22 runs Chromium (1 shard), Chrome (1 shard), Edge (1 shard), Firefox (2 shards), and Safari (1 shard).
+  Its 6 legs are source-derived: Node 22 runs Chromium (1 shard), Firefox (2 shards), Safari (1 shard), Chrome (1 shard), and Edge (1 shard).
   `CI_SH_NODE22_BIN` and `CI_SH_PNPM22_BIN` accept explicit executable paths; the selected Node
   must match the exact `.nvmrc` patch.
 - `CI_SH_SKIP_INSTALL=1` skips only the primary dependency installation and Chromium download;

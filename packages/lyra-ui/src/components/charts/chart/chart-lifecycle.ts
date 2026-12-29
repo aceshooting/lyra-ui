@@ -530,6 +530,7 @@ export class ChartLifecycleController {
   }
 
   disconnected(): void {
+    this.#disconnects++;
     this.#canvasRuntime?.canvasRenderer.snapshots.disconnect();
     this.#detached.schedule();
   }
@@ -811,12 +812,15 @@ export class ChartLifecycleController {
     this.getCanvasRuntime()?.canvasRenderer.draw();
   }
 
+  #disconnects = 0;
+
   async snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
     if (!this.#host.isConnected) {
       throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
     }
+    const disconnects = this.#disconnects;
     await loadChartCanvasRuntime();
-    if (!this.#host.isConnected) {
+    if (!this.#host.isConnected || disconnects !== this.#disconnects) {
       throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
     }
     return this.requireCanvasRuntime().canvasRenderer.snapshotPng(this.#host, options);

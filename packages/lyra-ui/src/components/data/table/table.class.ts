@@ -1,3 +1,5 @@
+import { AfterRender } from '../../../internal/after-render.js';
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { installServerControlSupport } from '../../../internal/server-control-gate.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
@@ -1048,15 +1050,19 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return this.rowElement(rowKey) && this.#navigation.cellElementForToken(encodeKey(rowKey), columnKey);
   }
 
+  readonly #editorFocus = new AfterRender(this);
+
   /** Opens a `'double-click'` cell editor or focuses an `'always'` cell editor at `(rowKey, columnKey)`. */
   editCell(rowKey: K, columnKey: string): void {
     const token = encodeKey(rowKey);
     const trigger = normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger);
-    if (trigger === undefined || !this.view.rowsByKey.has(token)) return;
+    if (trigger === undefined || !this.view.currentRows().has(token)) return;
     if (trigger === 'always') {
-      this.#editing.focusCellEditor(token, columnKey);
+      const retainsFocus = captureFocusContinuity(this);
+      this.#editorFocus.run(() => { if (retainsFocus()) this.#editing.focusCellEditor(token, columnKey); });
       return;
     }
+    this.#editorFocus.cancel();
     this.#editing.startEditing(token, columnKey);
   }
 

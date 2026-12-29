@@ -194,7 +194,7 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const source = await this.sourceHost.readText(response);
-    if (this.sourceHost.isSuperseded(token)) return;
+    if (this.sourceHost.isStale(token)) return;
     const contacts = parseContactDocument(source, this.maxContacts);
     this.fetchState = contacts.length ? { kind: 'loaded', contacts } : { kind: 'empty' };
   }

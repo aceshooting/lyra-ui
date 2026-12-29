@@ -37,13 +37,13 @@ class TestViewerSourceHostElement extends LitElement {
       load: async (response: Response, token: ViewerSourceToken) => {
         if (this.readAsBytes) {
           const buffer = await this.hostController.readArrayBuffer(response);
-          if (!this.hostController.isSuperseded(token) && !this.hostController.isStale(token)) {
+          if (!this.hostController.isStale(token)) {
             this.bytes.push(buffer.byteLength);
           }
           return;
         }
         const text = await this.hostController.readText(response);
-        if (!this.hostController.isSuperseded(token)) this.loads.push(text);
+        if (!this.hostController.isStale(token)) this.loads.push(text);
       },
       onError: (payload) => {
         this.errors.push(payload);

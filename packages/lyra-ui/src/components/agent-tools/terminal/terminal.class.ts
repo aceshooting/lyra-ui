@@ -500,10 +500,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('content')) {
-      this.commitPendingContent();
-    }
-    if (changed.has('maxScrollback')) this.trimScrollback();
+    this.syncBuffer();
     if (changed.has('announceOutput') && !this.announceOutput) this.cancelPendingAnnouncement();
     if (this.followReengaged(changed)) {
       const last = this.buffer[this.buffer.length - 1];
@@ -696,6 +693,12 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     if (this.appliedContent !== this.content) this.commitContent();
   }
 
+  /** Applies a `content` or `maxScrollback` set since the last update. */
+  private syncBuffer(): void {
+    this.commitPendingContent();
+    this.trimScrollback();
+  }
+
   private commitContent(): void {
     const previousSearch = this.searchState();
     this.cancelPendingAnnouncement();
@@ -718,7 +721,14 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   /** Returns the buffered output as plain text without styling, one line per buffer line. */
   getPlainText(): string {
-    return this.buffer.map(plainTextOfLine).join('\n');
+    if (this.appliedContent !== this.content) {
+      // Only the update, or a method that acts on the new content, may replace the buffer.
+      const next = new (this.constructor as new () => LyraTerminal)();
+      next.maxScrollback = this.maxScrollback;
+      next.replace(this.content ?? '');
+      return next.getPlainText();
+    }
+    return this.buffer.slice(-this.effectiveMaxScrollback()).map(plainTextOfLine).join('\n');
   }
 
   /** Text a write produced: the start line's new tail (or its whole text if rewritten), then new lines. */
@@ -740,6 +750,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   /** Scrolls to the newest line and turns `follow` back on. */
   scrollToBottom(): void {
+    this.syncBuffer();
     this.follow = true;
     const last = this.buffer[this.buffer.length - 1];
     this.scrollTargetLineNumber = last ? last.number : null;
@@ -829,6 +840,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    *  when that return value is only a lower bound because the 10,000-match retention ceiling was
    *  reached. A query with no matches also clears the previous rendered search markers. */
   async search(query: string): Promise<number> {
+    this.syncBuffer();
     const previousSearch = this.searchState();
     this.searchQuery = query;
     this.recomputeSearchMatches();
@@ -847,6 +859,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    *  `LyraTextViewerTarget` search contract declares, so a find-in-page host can drive every
    *  searchable component through one typed surface. */
   async searchNext(): Promise<boolean> {
+    this.syncBuffer();
     if (this.searchMatches.length === 0) return false;
     const previousSearch = this.searchState();
     this.searchActiveIndex = advanceViewerSearchIndex(this.searchActiveIndex, this.searchMatches.length, 1);
@@ -862,6 +875,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   /** Moves to the previous match, wrapping to the last before the first. Resolves `true` once the
    *  active match moved, `false` when there are no matches. */
   async searchPrevious(): Promise<boolean> {
+    this.syncBuffer();
     if (this.searchMatches.length === 0) return false;
     const previousSearch = this.searchState();
     this.searchActiveIndex = advanceViewerSearchIndex(this.searchActiveIndex, this.searchMatches.length, -1);
@@ -957,6 +971,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
       range = readLineRangeAnchor(target);
     }
     if (!range) return false;
+    this.syncBuffer();
     const start = range.start;
     const found = start >= (this.buffer[0]?.number ?? Infinity) && start <= (this.buffer.at(-1)?.number ?? -Infinity);
     if (!found) return false;

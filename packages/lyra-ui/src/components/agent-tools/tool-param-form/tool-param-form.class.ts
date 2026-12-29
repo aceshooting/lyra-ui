@@ -22,7 +22,7 @@ import {
   type LyraEventDetailSnapshot,
 } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import { activeFocusFromHost, deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import {
   resolveValidityAnchor,
@@ -1081,10 +1081,10 @@ export class LyraToolParamForm extends FormAssociated(
     if (changedTouched) this.touchedFields = nextTouched;
   }
 
-  private restoreArrayFocus(pathKey: string, targetIndex: number, action: 'add' | 'remove'): void {
+  private restoreArrayFocus(pathKey: string, targetIndex: number, action: 'add' | 'remove', mayFocus: () => boolean): void {
     const generation = ++this.arrayFocusGeneration;
     void this.updateComplete.then(() => {
-      if (!this.isConnected || generation !== this.arrayFocusGeneration || !this.renderRoot) return;
+      if (!mayFocus() || generation !== this.arrayFocusGeneration || isLiveDisabled(this)) return;
       const arrayEl = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part="array"]'))
         .find((el) => el.dataset['key'] === pathKey);
       if (!arrayEl) return;
@@ -1155,10 +1155,11 @@ export class LyraToolParamForm extends FormAssociated(
     }
     this.applyValue(snapshot.value, snapshot, effective);
     this.pendingNestedValueSync = true;
+    const mayFocus = captureFocusContinuity(this);
     const detail = { value: this.effectiveValue };
     emitValueEvents(this, 'input', detail, d => this.emit('lr-input', d));
     emitValueEvents(this, 'change', detail, d => this.emit('lr-change', d));
-    this.restoreArrayFocus(pathKey, newIndex, 'add');
+    this.restoreArrayFocus(pathKey, newIndex, 'add', mayFocus);
   }
 
   private onArrayRemove(
@@ -1174,10 +1175,11 @@ export class LyraToolParamForm extends FormAssociated(
     this.pruneArrayRowState(segments);
     this.applyValue(removeRepeatableArrayItem(this.value, this._effectiveValue, segments, removeIndex));
     this.pendingNestedValueSync = true;
+    const mayFocus = captureFocusContinuity(this);
     const detail = { value: this.effectiveValue };
     emitValueEvents(this, 'input', detail, d => this.emit('lr-input', d));
     emitValueEvents(this, 'change', detail, d => this.emit('lr-change', d));
-    this.restoreArrayFocus(pathKey, removeIndex, 'remove');
+    this.restoreArrayFocus(pathKey, removeIndex, 'remove', mayFocus);
   }
 
   private onValueCommit = (event: Event): void => {

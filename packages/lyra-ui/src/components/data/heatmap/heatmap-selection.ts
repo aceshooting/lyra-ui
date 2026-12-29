@@ -17,14 +17,14 @@ interface SelectionHost extends HTMLElement {
   readonly maxCells: number;
   readonly matrixSource: LyraHeatmapMatrixSource | null;
   readonly hasUpdated: boolean;
+  readonly isUpdatePending: boolean;
+  readonly updateComplete: Promise<boolean>;
   readonly accessibleCells: boolean;
   readonly multiple: boolean;
   readonly selectedCell: HeatmapSelectedCell | null;
   readonly selectedCells: readonly HeatmapSelectedCell[];
   readonly cellInteractive?: (pos: CellPos, value: number) => boolean;
   requestUpdate(): void;
-  toggleRowSelection(row: number): void;
-  toggleColumnSelection(col: number): void;
 }
 
 interface SelectionActions {
@@ -61,6 +61,8 @@ export class HeatmapSelection {
   private canceledPointer?: number;
   private clickKey?: string;
   private releaseClick?: () => void;
+  /** A removal drops the calls that wait for a render. */
+  private connection = 0;
 
   pendingRepaint?: CellPos[];
 
@@ -184,6 +186,20 @@ export class HeatmapSelection {
     this.propose(next, source);
   }
 
+  /** The cells of new data exist once it has rendered, so a call before that waits. Every waiting call counts. */
+  toggleAxisAfterRender(index: number, row: boolean): void {
+    if (this.host.hasUpdated && !this.host.isUpdatePending) {
+      this.toggleAxis(index, row);
+      return;
+    }
+    if (this.host.matrixSource || !this.host.multiple) return;
+    const { connection } = this;
+    void this.host.updateComplete.then(() => {
+      if (this.connection === connection) this.toggleAxisAfterRender(index, row);
+    });
+  }
+
+  /** For the reader's own input, which means the cells on screen. */
   toggleAxis(index: number, row: boolean): void {
     // A matrix source has no row or column expansion; `cells` still holds the plain data before it.
     if (this.host.matrixSource || !this.host.multiple || !Number.isInteger(index) || index < 0) return;
@@ -205,8 +221,8 @@ export class HeatmapSelection {
     if (event.key !== ' ' || !pos || !(event.shiftKey || event.ctrlKey || event.metaKey)) return false;
     event.preventDefault();
     const coordinates = this.coordinates(pos);
-    if (event.ctrlKey || event.metaKey) this.host.toggleColumnSelection(coordinates.col);
-    else this.host.toggleRowSelection(coordinates.row);
+    if (event.ctrlKey || event.metaKey) this.toggleAxis(coordinates.col, false);
+    else this.toggleAxis(coordinates.row, true);
     return true;
   }
 
@@ -383,6 +399,7 @@ export class HeatmapSelection {
   }
 
   disconnect(): void {
+    this.connection++;
     this.cancelGesture();
     this.canceledPointer = undefined;
     this.releaseClick?.();

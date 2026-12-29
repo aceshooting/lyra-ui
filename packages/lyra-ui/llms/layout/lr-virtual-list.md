@@ -82,6 +82,13 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   whenever possible, or scroll position and per-row DOM state (e.g. an `<audio>` element's playback
   position) can attach to the wrong row across a mutation. A row with its own key (from here or from the
   source's `keyAt`) never takes over the content elements of another row while scrolling.
+- `keepPosition: boolean = false` (attribute: `keep-position`, reflected) — keeps the rows in view where they
+  are when `items` or `source` change in front of them, for example when older messages are loaded. This
+  also holds at the very start of the list, where the new rows are then above the view. If the first
+  visible row is gone, the next row in view that still exists stays in place. A jump that is still on its
+  way goes on to its own row. It needs keys: `keyFunction` for `items`, `keyAt` and `indexOfKey` for an
+  indexed source. Without them nothing is kept. `lr-chat-viewport` does this for its slotted list by
+  itself while `follow` is off.
 - `groups?: LyraVirtualListGroup[]` (attribute: false) — renders a labeled marker at each group's
   `startIndex` as a measured virtual entry immediately before that row. Its live block size
   contributes to every following offset, so a variable-height or late-resizing marker never covers
@@ -233,12 +240,13 @@ automatic scroll-into-view, for a host that needs to scroll to a specific row wi
 row is "active." `options.align` is `'start'`, `'end'`, or `'auto'` (default — no scroll at all when
 already fully visible); `options.behavior` (default `'smooth'`) is forced to `'instant'` under
 `prefers-reduced-motion: reduce`, so a consumer `scroll-behavior: smooth` cannot animate it. `index` is clamped to the effective source's `0…count-1` range.
-You can call `scrollToIndex()` as soon as you append the list. The last call before the first render
-uses the rows available at that render. A hidden list waits until it has a layout box, even when you
+You can call `scrollToIndex()` as soon as you append the list or assign new rows. The last call before
+a render uses the rows available at that render, unless the reader or the page scrolls first. A hidden list waits until it has a layout box, even when you
 hide and show it in one task. Removing the list or changing its scroller ends its smooth jump.
 In auto-height mode, estimate-based jumps are corrected as row and group-marker measurements arrive.
 During a smooth jump, the list keeps the scrollbar range stable and applies the measured height
-when scrolling stops.
+when scrolling stops. It draws the rows between the start and the target on the way, so `scrollTop` of the
+scroller can differ from `offsetForIndex()` until then; `lr-virtual-scroll` reports the offset of the rows.
 Measurements and scroll-anchor corrections apply together on the next frame.
 That correction is bound to the source, key function, and target identity and is canceled on a new
 target, data replacement, manual scroll intent, or disconnect, so late observations cannot pull a
@@ -261,8 +269,8 @@ In a single column, `indexAtOffset(offsetForIndex(i)) === i` for each item. Nati
 this logical space only while scrollbar scaling is inactive. With a single column and
 `row-height="auto"`, both methods are estimate-based for any row that (or
 above which) has not been measured yet, and converge as those `ResizeObserver` measurements land;
-fixed numeric `row-height` offsets are exact from the first render. Both read the most recent render,
-so `await el.updateComplete` after assigning `items` or `source` before querying.
+fixed numeric `row-height` offsets are exact from the first render. Both answer for the data assigned
+so far, also before it renders.
 
 Above 8,000,000 logical pixels, the list scales native scrollbar travel below browser layout limits.
 Visible row heights and adjacent spacing remain unchanged. Position methods, `active-item-id` and

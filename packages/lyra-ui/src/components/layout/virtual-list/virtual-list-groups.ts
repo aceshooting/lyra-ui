@@ -8,6 +8,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
+import { virtualListGroupsChanged } from './virtual-list-source.js';
 import type { LyraVirtualListGroup } from './virtual-list-types.js';
 
 /** Initial block-size estimate for a visible group marker, replaced by its live measurement. */
@@ -47,6 +48,8 @@ export class VirtualListGroupsController {
   /** Cumulative marker heights in normalized-group order, used by sparse indexed sources. */
   private groupHeightPrefix: number[] = [0];
   groupPrefixDirty = true;
+  /** What `normalizedGroups` was made from. */
+  private rawGroups: unknown;
   readonly groupElements = new Map<number, HTMLElement>();
   private stickyElement?: HTMLElement;
   private observedSticky?: HTMLElement;
@@ -67,6 +70,7 @@ export class VirtualListGroupsController {
   /** Normalizes group definitions only when their inputs change. */
   recomputeGroups(rawGroups: unknown, itemCount: number): void {
     this.groupPrefixDirty = true;
+    this.rawGroups = rawGroups;
     const normalized: LyraVirtualListGroup[] = [];
     const seen = new Set<number>();
     try {
@@ -135,6 +139,17 @@ export class VirtualListGroupsController {
     for (const group of this.normalizedGroups) {
       this.normalizedGroupByIndex.set(group.startIndex, group);
     }
+  }
+
+  /** The groups as the next render will have them. These stay as they are. */
+  preview(rawGroups: unknown, itemCount: number): VirtualListGroupsController {
+    const next = new VirtualListGroupsController(this.host, this.deps);
+    next.recomputeGroups(rawGroups, itemCount);
+    if (!virtualListGroupsChanged(rawGroups, this.rawGroups)) {
+      for (const [index, height] of this.measuredGroupHeights) next.measuredGroupHeights.set(index, height);
+    }
+    next.recomputeGroupHeightPrefix();
+    return next;
   }
 
   recomputeGroupHeightPrefix(): void {

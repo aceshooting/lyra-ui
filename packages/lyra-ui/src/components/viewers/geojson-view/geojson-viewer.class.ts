@@ -742,8 +742,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   private pendingFitBounds: GeoBounds | null = null;
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
+    isSuperseded: () => this.sourceChanged,
     onError: error => {
-      if (this.src !== this.lastLoadSrc) return;
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this), () => this.localize('geojsonViewInvalid'));
       this.loadState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
@@ -752,6 +752,10 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   private lastLoadSrc = '';
   /** The host data behind the latest load; null when it came from `src`. */
   private lastLoadData: GeoJsonDataSnapshot | null = null;
+  /** Whether another document was assigned after the latest load. `src` is ignored while `data` is set. */
+  private get sourceChanged(): boolean {
+    return this.dataSnapshot !== this.lastLoadData || (this.dataSnapshot === null && this.src !== this.lastLoadSrc);
+  }
   private registeredMap: LyraMap | null = null;
   private readonly announcements = new ViewerAnnouncementController(this);
 
@@ -781,10 +785,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       this.shadowRoot?.querySelector(tag('map')) !== map ||
       this.loadState.kind !== 'loaded' ||
       !this.loadState.peerAvailable ||
-      // Data assigned or cleared since has not rendered yet, so this canvas shows the old document.
-      this.dataSnapshot !== this.lastLoadData ||
-      // `src` is ignored while host data is authoritative.
-      (this.dataSnapshot === null && this.src !== this.lastLoadSrc)
+      this.sourceChanged // this canvas shows the old document
     )
       return;
     this.mapReady = true;
@@ -868,7 +869,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     if (
       (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
       || (this.dataSnapshot === null && changed.has('src') && changed.get('src'))
-    ) this.cancelPendingAnchor();
+    ) this.cancelFormerAnchor();
     super.willUpdate(changed);
   }
 

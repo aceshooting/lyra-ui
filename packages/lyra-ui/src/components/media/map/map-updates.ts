@@ -74,7 +74,7 @@ export class MapUpdates {
     if (valueChanged && !session.drawing.resetting && property === 'drawMode' && (drawing || previous === 'line' || previous === 'polygon')) session.drawing.cancel('mode-change', true, previous === 'polygon' ? 'polygon' : 'line');
     // Arming again retries a drawing runtime whose import failed.
     if (valueChanged && property === 'drawMode' && session.drawing.load === 'failed') session.drawing.load = undefined;
-    if (valueChanged && property === 'pickMode' && host.pickMode && (drawing || host.drawMode === 'line' || host.drawMode === 'polygon')) session.drawing.cancel('pick-mode');
+    if (valueChanged && property === 'pickMode' && host.pickMode && (drawing || session.drawing.editRequested || host.drawMode === 'line' || host.drawMode === 'polygon')) session.drawing.cancel('pick-mode');
     if (valueChanged && data && host.isUpdatePending) {
       pointer.generation += 1;
       session.state.routes?.cancel();

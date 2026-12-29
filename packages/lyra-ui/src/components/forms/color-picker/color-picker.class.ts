@@ -622,6 +622,12 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
    *  deferred so a declarative `value` attribute is interpreted with the `format`/`opacity`/
    *  `uppercase` attributes that arrive alongside it, whatever order they land in. */
   private valueNeedsParse = false;
+  /** The color of `value`, also when it was written since the last update. An empty value is black;
+   *  other text that is no color keeps the working color. */
+  private get liveColor(): LyraColorHsva {
+    if (!this.valueNeedsParse) return this.color;
+    return this.value === '' ? hsva(0, 0, 0, 1) : parseColor(this.value, this.ownerDocument) ?? this.color;
+  }
   private pendingInput: string | undefined;
   /** Whether the draft in `pendingInput` was committed and could not be parsed as a color. */
   @state() private inputRejected = false;
@@ -829,20 +835,10 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     // An abandoned half-typed or rejected entry must not reappear the next time the panel opens.
     if (changed.has('open') && !this.open) this.clearDraftInput();
     if (!this.valueNeedsParse && !formatChanged) return;
-    const shouldReserialize = formatChanged;
-    if (this.valueNeedsParse) {
-      this.valueNeedsParse = false;
-      const parsed = parseColor(super.value, this.ownerDocument);
-      if (parsed) {
-        this.color = parsed;
-        this.writeSerializedValue(true);
-        return;
-      }
-      // An empty value restores black. A non-colour sentinel preserves the working colour.
-      if (super.value === '') this.color = hsva(0, 0, 0, 1);
-    }
-    // Preserve invalid consumer strings. Re-serialize only parsed colours when format changes.
-    if (shouldReserialize && parseColor(super.value, this.ownerDocument) !== null) this.writeSerializedValue(true);
+    this.color = this.liveColor;
+    this.valueNeedsParse = false;
+    // Preserve invalid consumer strings.
+    if (parseColor(super.value, this.ownerDocument) !== null) this.writeSerializedValue(true);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -924,7 +920,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   getFormattedValue(
     format: 'hex' | 'hexa' | 'rgb' | 'rgba' | 'hsl' | 'hsla' | 'hsv' | 'hsva' = 'hex',
   ): string {
-    return formatColor(this.color, format, this.uppercase);
+    return formatColor(this.liveColor, format, this.uppercase);
   }
 
   /** Generates a hex string from HSV percentages. `alpha` is also percent-scaled and omitted from
@@ -1429,11 +1425,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     // Focus follows the actual selection after veto or redirect.
     // Respect listener focus changes, disabled and readonly states.
     if (isLiveDisabled(this) || this.readonly || this.shadowRoot?.activeElement !== origin) return;
-    // Parse listener writes immediately because willUpdate
-    // has not run. Treat a cleared value as black.
-    const written = !this.valueNeedsParse ? null
-      : this.value === '' ? hsva(0, 0, 0, 1) : parseColor(this.value, this.ownerDocument);
-    const current = written ?? this.color;
+    const current = this.liveColor;
     const focusIndex = pickableSwatchIndex(entries, current, this.opacity, this.pickedSwatch);
     if (focusIndex < 0 || focusIndex === originIndex) return;
     this.renderRoot.querySelectorAll<HTMLElement>('[part~="swatch"]')[focusIndex]?.focus();

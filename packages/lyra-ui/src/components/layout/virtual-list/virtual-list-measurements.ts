@@ -1,7 +1,7 @@
 import { finiteAdd, finiteInteger, finiteRange } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { DEFAULT_GROUP_ESTIMATE_PX } from './virtual-list-groups.js';
+import { DEFAULT_GROUP_ESTIMATE_PX, type VirtualListGroupsController } from './virtual-list-groups.js';
 import { withoutBox } from './virtual-list-scroll.js';
 import type { LyraVirtualListIndexedSource, LyraVirtualListSource } from './virtual-list-types.js';
 
@@ -207,6 +207,8 @@ function rawKeyFromToken(token: string): VirtualListKey {
   return raw === '-0' ? -0 : Number(raw);
 }
 
+export const keyOfIdentity = (identity: string): VirtualListKey => rawKeyFromToken(keyTokenFromIdentity(identity));
+
 function flushObservations<Key>(
   observer: ResizeObserver | undefined,
   observed: ReadonlyMap<Key, HTMLElement>,
@@ -338,10 +340,47 @@ export class VirtualListMeasurementsController<T> {
   private readonly deferredGroupObservations = new Map<number, HTMLElement>();
   private readonly rowObserveFrame: OwnedFrame;
 
+  /** What the offsets were last made from. */
+  private offsetSource?: LyraVirtualListSource<T>;
+  private offsetKeyFunction?: VirtualListMeasurementsHost<T>['keyFunction'];
+
   constructor(host: VirtualListMeasurementsHost<T>, deps: VirtualListMeasurementsDeps<T>) {
     this.host = host;
     this.deps = deps;
     this.rowObserveFrame = new OwnedFrame(host);
+  }
+
+  /** The offsets as the next render will have them, from the assigned rows and the heights known so far.
+   *  Nothing of this list changes. `refresh` means that the rows can have changed in place. */
+  preview(
+    groups: VirtualListGroupsController,
+    grid: { readonly columns: number; readonly gap: number },
+    fixedRowHeight: number | null,
+    refresh: boolean,
+  ): VirtualListMeasurementsController<T> {
+    const next: VirtualListMeasurementsController<T> = new VirtualListMeasurementsController<T>(this.host, {
+      ...this.deps,
+      gridColumns: () => grid.columns,
+      gridGap: () => grid.gap,
+      hasGroups: () => groups.normalizedGroups.length > 0,
+      groupHeightAt: (index) => groups.groupHeightAt(index),
+      groupContributionThrough: (index) => groups.groupContributionThrough(index),
+      groupPrefixDirty: () => false,
+      onHostIdentityAt: (index) => next.identityAt(index),
+    });
+    next.fixedRowHeight = fixedRowHeight;
+    if (fixedRowHeight === null && this.host.keyFunction === this.offsetKeyFunction) {
+      for (const [identity, height] of this.measuredHeights) next.measuredHeights.set(identity, height);
+      for (const [identity, index] of this.measuredIndices) next.measuredIndices.set(identity, index);
+      const source = this.deps.effectiveSource();
+      if (isIndexedSource(source) && (refresh || source !== this.offsetSource)) next.reconcileIndexedMeasurements();
+    }
+    next.recomputeOffsets();
+    return next;
+  }
+
+  get gridColumns(): number {
+    return this.deps.gridColumns();
   }
 
   get gridRowStride(): number {
@@ -675,6 +714,8 @@ export class VirtualListMeasurementsController<T> {
       this.deps.clearGroupPrefixDirty();
     }
     const effective = this.deps.effectiveSource();
+    this.offsetSource = effective;
+    this.offsetKeyFunction = this.host.keyFunction;
     const indexed = isIndexedSource(effective);
     const grouped = this.deps.hasGroups();
     this.uniformFixed = this.fixedRowHeight != null && !grouped;

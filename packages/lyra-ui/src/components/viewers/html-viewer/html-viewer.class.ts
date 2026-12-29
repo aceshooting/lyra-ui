@@ -200,7 +200,7 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const sanitizer = await loadDompurify();
-    if (this.sourceHost.isSuperseded(token)) return;
+    if (this.sourceHost.isStale(token)) return;
     if (!sanitizer) {
       throw new LyraUserFacingError(
         this.localize('documentViewerMissingSanitizer'),
@@ -208,7 +208,7 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
       );
     }
     const raw = await this.sourceHost.readText(response);
-    if (this.sourceHost.isSuperseded(token)) return;
+    if (this.sourceHost.isStale(token)) return;
     const captureLinks = this.links === 'event' || this.links === 'native';
     const markup = sanitizePassiveMarkupFragment(
       sanitizer,
@@ -217,7 +217,7 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
       'passive-document',
       captureLinks ? { captureLinks: true } : undefined,
     );
-    if (!this.sourceHost.isSuperseded(token)) {
+    if (!this.sourceHost.isStale(token)) {
       this.loadedCaptureLinks = captureLinks;
       this.fetchState = { kind: 'loaded', markup };
     }

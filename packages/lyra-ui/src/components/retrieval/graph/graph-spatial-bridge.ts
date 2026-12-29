@@ -48,6 +48,7 @@ export class GraphSpatialBridge implements ReactiveController {
   spatial?: GraphSpatialController;
   #spatialLoad?: Promise<void>;
   #spatialGeneration = 0;
+  #cameraRequest = 0;
   layeredEngine?: typeof layeredLayout;
   #layeredLoad?: Promise<void>;
   #layeredGeneration = 0;
@@ -210,6 +211,8 @@ export class GraphSpatialBridge implements ReactiveController {
     currentSource: () => boolean,
   ): Promise<boolean> {
     if (!this.host.isConnected) return false;
+    // A fit still waiting for the update is older than this move.
+    this.#cameraRequest++;
     await this.ensureSpatial();
     if (!this.host.isConnected || this.host.view === '2d' || !currentSource()) return false;
     const focused = this.spatial?.focusNode(id, zoom);
@@ -229,6 +232,7 @@ export class GraphSpatialBridge implements ReactiveController {
   }
 
   fitSpatial(padding: number | undefined): void {
+    const request = ++this.#cameraRequest;
     if (this.spatial) {
       this.spatial.fit(padding);
       return;
@@ -237,7 +241,7 @@ export class GraphSpatialBridge implements ReactiveController {
       void this.ensureSpatial()
         .then(() => this.host.updateComplete)
         .then(() => {
-          if (this.host.isConnected && this.host.view !== '2d') this.spatial?.fit(padding);
+          if (request === this.#cameraRequest && this.host.isConnected && this.host.view !== '2d') this.spatial?.fit(padding);
         });
     }
   }

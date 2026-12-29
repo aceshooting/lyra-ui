@@ -887,7 +887,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   protected override willUpdate(changed: PropertyValues): void {
     // Replacing a fetched document retires navigation aimed at it. This runs before the inherited
     // hook applies a declarative anchor assigned in the same update, which must survive.
-    if (changed.has('src') && changed.get('src') && this.#_notebook === undefined) this.cancelPendingAnchor();
+    if (changed.has('src') && changed.get('src') && this.#_notebook === undefined) this.cancelFormerAnchor();
     super.willUpdate(changed);
     if (changed.has('src') && this.#_notebook === undefined) {
       this.#beginSourceTransition(this.src ? 'loading' : 'idle');

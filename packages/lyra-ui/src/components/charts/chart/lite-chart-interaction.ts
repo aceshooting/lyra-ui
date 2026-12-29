@@ -1,5 +1,5 @@
 import type { LyraEmitArgs } from '../../../internal/lyra-element.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isRepeatedActivationKey } from '../../../internal/key-guards.js';
 import {
   emitPreparedSourceSelection,
@@ -229,7 +229,9 @@ export class LiteChartInteraction {
     const marks = this.model.navigationMarks();
     if (!marks[index]) return;
     this.activeMarkIndex = index;
+    const mayFocus = captureFocusContinuity(this.host);
     void this.hooks.updateComplete().then(() => {
+      if (this.activeMarkIndex !== index || !mayFocus()) return;
       const mark = this.host.renderRoot.querySelector<SVGGraphicsElement>(
         `[data-mark-index="${index}"]`,
       );

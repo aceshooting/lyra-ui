@@ -138,8 +138,8 @@ export function createTabularViewerTransport(
   return new ViewerSourceController(host, {
     keepSource: true,
     load: (response, token) => options.load(response, token),
+    isSuperseded: () => host.src !== options.lastLoadSrc(),
     onError: (error) => {
-      if (host.src !== options.lastLoadSrc()) return;
       const { failure, message } = resolveViewerSourceError(error, options.localize);
       options.onError(failure, message);
     },

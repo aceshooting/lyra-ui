@@ -635,13 +635,12 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
 
   private ensureGemstoneGlowStyles(): void {
     if (!this.accentGlow || !this.isConnected || this.gemstoneStyleDocument === this.ownerDocument || this.gemstoneStylesLoading) return;
-    const doc = this.ownerDocument;
     this.gemstoneStylesLoading = true;
     void import('../../../theme/gemstones.js').then(({ gemstoneSelectedGlyphStyles }) => {
       this.gemstoneStylesLoading = false;
-      if (!this.isConnected || this.ownerDocument !== doc) return;
+      if (!this.isConnected || !this.accentGlow) return;
       if (adoptStyles(this.renderRoot as ShadowRoot, gemstoneSelectedGlyphStyles.cssText)) {
-        this.gemstoneStyleDocument = doc;
+        this.gemstoneStyleDocument = this.ownerDocument;
       }
     }, () => {
       this.gemstoneStylesLoading = false;
@@ -757,9 +756,25 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     for (const field of fields) this.fieldWrites.set(field, (this.fieldWrites.get(field) ?? 0) + 1);
   }
 
+  private timesDisabled = 0;
+
+  // Counted at the write: a pick made after the panel is enabled again in the same task is a new one.
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    if (args[0] === 'disabled' && args[1] === false && this.disabled) this.timesDisabled += 1;
+    super.requestUpdate(...args);
+  }
+
+  /** For a new pick: whether it still counts. One whose stylesheet arrives after the panel was disabled is
+   *  dropped, also if the panel is enabled again by then. */
+  private pickCheck(): () => boolean {
+    const { timesDisabled } = this;
+    return () => timesDisabled === this.timesDisabled;
+  }
+
   /** Starts a pick of `axes` and returns a check that it is still the newest pick of `axis`. */
   private startPick(axes: readonly string[]): (axis: LyraStylePanelFailureAxis) => boolean {
     this.countWrites(axes);
+    const wanted = this.pickCheck();
     const started = new Map<LyraStylePanelFailureAxis, number>();
     for (const axis of axes) {
       if (!isFailureAxis(axis)) continue;
@@ -767,7 +782,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       this.pickGenerations.set(axis, generation);
       started.set(axis, generation);
     }
-    return axis => started.get(axis) === this.pickGenerations.get(axis);
+    return axis => wanted() && started.get(axis) === this.pickGenerations.get(axis);
   }
 
   private set(choices: LyraStyleChoices): void {
@@ -803,8 +818,8 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       else this.requestUpdate();
     };
     const result = isForeignStyleDocument(this.ownerDocument)
-      ? selectOwnerDocumentStyleChange(this.ownerDocument, selection)
-      : selectLyraStyleChange(selection);
+      ? selectOwnerDocumentStyleChange(this.ownerDocument, selection, this.pickCheck())
+      : selectLyraStyleChange(selection, this.pickCheck());
     if (isThenable(result)) {
       void result.then(finish, (error: unknown) => {
         const named = (error as { axis?: unknown } | null)?.axis;
@@ -824,8 +839,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private readonly failures = new Map<LyraStylePanelFailureAxis, () => void>();
 
   private reportFailure(axis: LyraStylePanelFailureAxis, value: string, error: unknown, retry: () => void): void {
+    // Nobody hears of a failure while the panel is out of the page, so none is kept for retry().
+    if (!this.isConnected) return;
     this.failures.set(axis, retry);
-    if (this.isConnected) this.emit('lr-style-error', { axis, value, error });
+    this.emit('lr-style-error', { axis, value, error });
   }
 
   /**
@@ -892,9 +909,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const fail = (error: unknown): void => {
       if (newest('look')) this.reportFailure('look', value, error, () => this.selectLook(value));
     };
+    const failed = (): void => fail(new Error('Could not load the look stylesheet.'));
     const result = isForeignStyleDocument(this.ownerDocument)
-      ? selectOwnerDocumentLookChange(this.ownerDocument, value, () => fail(new Error('Could not load the look stylesheet.')))
-      : selectLyraLookChange(value, () => fail(new Error('Could not load the look stylesheet.')));
+      ? selectOwnerDocumentLookChange(this.ownerDocument, value, failed, this.pickCheck())
+      : selectLyraLookChange(value, failed, this.pickCheck());
     if (isThenable(result)) {
       void result.then(notify, (error: unknown) => {
         fail(error);

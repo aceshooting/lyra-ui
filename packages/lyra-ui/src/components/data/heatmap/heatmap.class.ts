@@ -622,12 +622,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   /** Proposes toggling all interactive cells in one row (calendar: weekday row 0..6). No-op outside `multiple` mode and with a `matrixSource`. */
   toggleRowSelection(row: number): void {
-    this.selection.toggleAxis(row, true);
+    this.selection.toggleAxisAfterRender(row, true);
   }
 
   /** Proposes toggling all interactive cells in one column (calendar: zero-based week column). No-op outside `multiple` mode and with a `matrixSource`. */
   toggleColumnSelection(col: number): void {
-    this.selection.toggleAxis(col, false);
+    this.selection.toggleAxisAfterRender(col, false);
   }
   /** Opts into a bounded semantic button overlay over the canvas with roving tabindex and controlled `aria-selected`. */
   @property({ type: Boolean, attribute: 'accessible-cells' }) accessibleCells =
@@ -1473,8 +1473,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const index = Number(target.dataset['axisIndex']);
     const axis = target.dataset['axis'] === 'row' ? 'row' : 'col';
     this.axisFocus = { ...this.axisFocus, [axis]: index };
-    if (axis === 'row') this.toggleRowSelection(index);
-    else this.toggleColumnSelection(index);
+    this.selection.toggleAxis(index, axis === 'row');
   };
 
   private onAxisTargetKeyDown = (event: KeyboardEvent): void => {

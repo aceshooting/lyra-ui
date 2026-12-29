@@ -646,7 +646,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (
       (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
       || (this.data == null && changed.has('src') && changed.get('src'))
-    ) this.cancelPendingAnchor();
+    ) this.cancelFormerAnchor();
     super.willUpdate(changed);
     this.#focusedToolbarPart = captureFocusedButtonPart(this);
     // An anchor assigned in this same update has already counted the page and stays.
@@ -960,7 +960,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   #isLoadStale(token: ViewerSourceToken): boolean {
-    return this.#sourceHost.isSuperseded(token);
+    return this.#sourceHost.isStale(token);
   }
 
   #workerUrlContext(): PdfWorkerUrlContext {

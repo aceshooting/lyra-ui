@@ -33,6 +33,24 @@ const virtual = async (): Promise<{ el: LyraChatViewport; list: LyraVirtualList;
 };
 
 describe('chat viewport: scrolling to a place', () => {
+  it('keeps the rows of a virtual list in place while follow is off, and a message that a jump aims at', async () => {
+    for (const jump of [false, true]) {
+      const { el, list, view } = await virtual();
+      const top = (id: string): number => {
+        const row = [...list.shadowRoot!.querySelectorAll('b')].find(node => node.textContent === id);
+        return row ? row.getBoundingClientRect().top - view.getBoundingClientRect().top : NaN;
+      };
+      el.scrollToTop({ behavior: 'instant' });
+      await nextFrame();
+      if (jump) el.scrollToMessage('m100', { behavior: 'smooth' });
+      const before = top('m0');
+      list.items = [...Array.from({ length: 5 }, (_, index) => ({ id: `new${index}` })), ...list.items];
+      await waitUntil(() => Math.abs(top(jump ? 'm100' : 'm0') - (jump ? 0 : before)) <= 1.5, jump ? 'reaches the message' : 'stays');
+      expect([el.follow, view.scrollTop]).to.deep.equal([false, jump ? 4200 : 200]);
+      el.remove();
+    }
+  });
+
   it('scrolls to the top without an event and stays there while the transcript grows', async () => {
     const el = await slotted();
     const events: Event[] = [];

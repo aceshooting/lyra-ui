@@ -168,11 +168,14 @@ export class FlowLayoutCoordinator {
     this.#fallbackSizes.clear();
   }
 
+  /** A newer view replaces a framing that waits, and with it the first automatic fit. */
   clearPendingFraming(): void {
+    if (this.#pendingFraming) this.#hasFitOnce = true;
     this.#pendingFraming = undefined;
   }
 
   clearAutoPositionsForUnpositioned(): void {
+    this.#arrangedInputs = this.#layoutInputs();
     for (const node of this.hooks.modelNodes()) {
       if (!node.position) this.autoPositions.delete(node.id);
     }
@@ -283,12 +286,27 @@ export class FlowLayoutCoordinator {
     return { node, x: pos.x, y: pos.y, width: size.width, height: size.height };
   }
 
+  /** Whether new nodes still have to render or to get their places from the automatic layout. */
+  get #placingNodes(): boolean {
+    if (this.hooks.hasSource()) return false;
+    if (this.host.isUpdatePending && this.#layoutInputs().some((input, index) => input !== this.#arrangedInputs[index])) return true;
+    return this.model.hasUnpositionedNodes && (this.layoutRaf != null || (!autoLayoutFn && !this.#autoLayoutFailed));
+  }
+
+  #arrangedInputs: readonly unknown[] = [];
+
+  #layoutInputs(): readonly unknown[] {
+    const { hooks } = this;
+    return [hooks.modelNodes(), hooks.modelEdges(), this.host.orientation, hooks.safeLayerGap(), hooks.safeNodeGap()];
+  }
+
   flushFraming(): void {
     const pending = this.#pendingFraming;
-    if (!pending) return;
+    if (!pending || this.#placingNodes) return;
+    // On the canvas a layout pass that is due measures the nodes first.
     if (this.hooks.listShown()
       ? !pending.focus
-      : !this.camera.sized || (this.hooks.hasSource() && !this.source.acceptedScene)) return;
+      : this.layoutRaf != null || !this.camera.sized || (this.hooks.hasSource() && !this.source.acceptedScene)) return;
     this.#pendingFraming = undefined;
     pending.run();
   }
@@ -467,7 +485,7 @@ export class FlowLayoutCoordinator {
   fit(options?: { padding?: number | undefined }): void {
     if (this.host.readonly) return;
     this.#pendingFraming = undefined;
-    if (!this.camera.sized) {
+    if (!this.camera.sized || this.#placingNodes) {
       this.#pendingFraming = { run: () => this.fit(options), focus: false };
       return;
     }
@@ -530,14 +548,15 @@ export class FlowLayoutCoordinator {
   focusNode(id: string, options?: FlowFocusNodeOptions): void {
     const reveal = options?.reveal === true;
     if (this.host.readonly && !reveal) return;
+    const node = this.model.nodeOf(id);
+    if (!node && (!this.hooks.hasSource() || this.source.acceptedScene)) return;
     if (!reveal) this.#pendingFraming = undefined;
     const listShown = this.hooks.listShown();
     const rect = this.camera.measure();
-    if (!listShown && (!rect?.width || !rect.height)) {
+    if (this.#placingNodes || (!listShown && (!rect?.width || !rect.height))) {
       this.#pendingFraming = { run: () => this.focusNode(id, options), focus: true };
       return;
     }
-    const node = this.model.nodeOf(id);
     if (!node) return;
     if (reveal || listShown || !rect) {
       this.hooks.onFocusNode(id);

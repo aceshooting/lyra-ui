@@ -3,6 +3,7 @@ export type {} from '../graph-legend/graph-legend.class.js';
 export type {} from '../../overlays/overlay/popover.class.js';
 export type {} from '../../forms/input/input.class.js';
 export type {} from '../../forms/button/button.class.js';
+import { AfterRender } from '../../../internal/after-render.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { renderMissingNotice } from '../../../internal/missing-notice.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -957,20 +958,28 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     void this.detailController.activateEntity(event.detail.entityId);
   };
 
+  readonly #cameraMove = new AfterRender(this);
+
   /** Frames every visible node in the composed graph's viewport, forwarding to `lr-graph.fit()`. */
   fit(options?: { padding?: number | undefined }): void {
-    this.graphEl?.fit(options);
+    this.#cameraMove.run(() => this.graphEl?.fit(options));
   }
 
   /** Alias of `fit()` with its default padding, named for a "reset view" toolbar action. */
   resetView(): void {
-    this.graphEl?.fit();
+    this.fit();
   }
 
   /** Centers the camera on node `id` through the composed graph's `focusNode()`. */
   async focusNode(id: string, options?: { zoom?: number | undefined }): Promise<boolean> {
-    if (this.graphSource === undefined && !this.index.isVisibleNode(id, this.hiddenTypes)) return false;
-    return (await this.graphEl?.focusNode(id, options)) ?? false;
+    if (!this.hasUpdated && !this.isConnected) return false;
+    if (this.graphSource === undefined) {
+      const node = this.index.graphModel(this.#indexInputs()).nodes.find((candidate) => candidate.id === id);
+      if (!node || !this.index.isVisibleGraphNode(node, this.hiddenTypes)) return false;
+    }
+    return new Promise((resolve) => {
+      this.#cameraMove.run(() => resolve(this.graphEl?.focusNode(id, options) ?? false), () => resolve(false));
+    });
   }
 
   private onGraphNodeEnter = (event: CustomEvent<{ nodeId: string }>): void => {

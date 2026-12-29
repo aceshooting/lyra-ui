@@ -617,6 +617,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       return super.getUpdateComplete();
     },
     () => this.requestUpdate('listLoad', false),
+    () => this.presentation === 'list' || this.presentation === 'auto',
   );
   // Lit calls requestUpdate() from super(), before native private fields exist.
   private explicitRefresh = false;
@@ -665,6 +666,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     scheduleChange: () => this.#scheduleViewportChange(),
     requestFrame: (callback) => this.requestOwnerAnimationFrame(callback),
     cancelDrag: () => this.editing.endNodeDrag(false),
+    moved: () => this.layout.clearPendingFraming(),
   });
   private viewportChangeRaf: OwnedAnimationFrame | null = null;
 
@@ -782,6 +784,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.#syncAuthoredCards();
     this.#pushCardPropsAll();
     this.layout.scheduleCompanionNotify();
+    if (this.#list.loadFailed || this.editing.loadFailed) {
+      this.#list.loadFailed = this.editing.loadFailed = false;
+      this.requestUpdate();
+    }
     // Reparenting can reconnect without a render. Re-observe the existing wrappers.
     if (this.hasUpdated) {
       // A detached load can finish without notifying this presentation.
@@ -991,7 +997,6 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const loadFailed = this.#loadFailed;
     if (loadFailed && !this.#loadFailureShown) this.#announcements.announcePolite(this.localize('graphSourceSceneError'));
     this.#loadFailureShown = loadFailed;
-    if (this.listShown && this.layout.hasPendingFraming) queueMicrotask(() => this.layout.flushFraming());
     if (this.#hasSource) {
       const status = this.source.recordStatus();
       if (this.#lastRecordStatus !== undefined && status && status !== this.#lastRecordStatus) {
@@ -1028,10 +1033,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.layout.scheduleGeometryRefresh();
     }
     if (this.#hasSource) {
-      if (this.layout.hasPendingFraming) queueMicrotask(() => this.layout.flushFraming());
       this.source.requestScene();
       this.source.requestOverview();
     }
+    if (this.layout.hasPendingFraming) queueMicrotask(() => this.layout.flushFraming());
   }
 
   #syncAuthoredCards(): void {

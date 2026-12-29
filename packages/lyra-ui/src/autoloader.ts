@@ -607,7 +607,12 @@ function prepareDiscoveryBatch(
   state: DiscoveryState,
 ): PreparedDiscoveryBatch | undefined {
   if (!context.active || requestedRoots.length === 0) return undefined;
-  const { roots, elements, elementDepths } = collectDiscoveryBatch(context, requestedRoots, state);
+  // A queued root can have left the tree of this loader, even for another document.
+  const depths = new Map<Node, number | undefined>();
+  const ancestry = newDiscoveryState();
+  const reachable = requestedRoots.filter(({ root }) =>
+    isReachableFromRoot(context.root, root, ancestry, context.options.traversal.maxWork, depths));
+  const { roots, elements, elementDepths } = collectDiscoveryBatch(context, reachable, state);
   for (const discoveredRoot of roots) observeRoot(context, discoveredRoot);
 
   const grouped = new Map<CustomElementRegistry, Map<AutoloadableTagName, Element[]>>();

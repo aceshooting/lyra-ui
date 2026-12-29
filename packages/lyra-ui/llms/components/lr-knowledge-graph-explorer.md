@@ -225,7 +225,7 @@ same self-toggle-then-emit contract `lr-graph-legend` uses, so every feature wor
 graph (forwards to `lr-graph.fit()`); `resetView()` is `fit()` with the default padding, for a
 reset-view action; `focusNode(id, options?: { zoom? }): Promise<boolean>` centers a visible node
 without selecting it or opening the details popover (resolves `false` for an unknown or
-filtered-out id). None change `selectedNodeId` or filters. In source mode,
+filtered-out id, or while the element is not in the page). None change `selectedNodeId` or filters. In source mode,
 `revealSourceKey(key: string): Promise<boolean>` reveals and focuses a global node or edge as
 described above, after clearing the toolbar query and hidden types.
 

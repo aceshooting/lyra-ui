@@ -699,7 +699,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
     if (
       (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
       || (this.data == null && changed.has('src') && changed.get('src'))
-    ) this.cancelPendingAnchor();
+    ) this.cancelFormerAnchor();
     // A page the application assigns is newer than a pending jump; an anchor assigned with it stays.
     this.takeInAssignments();
     super.willUpdate(changed);
@@ -1433,7 +1433,7 @@ export class LyraPptxViewer extends DocumentAnchorTargetBase(LyraPptxViewerBase)
   }
 
   private isLoadStale(token: ViewerSourceToken): boolean {
-    return this.sourceHost.isSuperseded(token);
+    return this.sourceHost.isStale(token);
   }
 
   private reportLoadError(error: unknown, message: () => string, token: ViewerSourceToken): void {

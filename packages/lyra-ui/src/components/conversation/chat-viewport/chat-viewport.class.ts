@@ -20,6 +20,7 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { finiteCount, finiteDuration, finiteMidpoint, finiteRange } from '../../../internal/numbers.js';
+import { requestPositionHold } from '../../../internal/list-position-hold.js';
 import type { LyraVirtualList, LyraVirtualListRange } from '../../layout/virtual-list/virtual-list.class.js';
 import { styles } from './chat-viewport.styles.js';
 import { rangeInView, VisibleRange } from './visible-range.js';
@@ -133,6 +134,7 @@ const isUnreadBoundaryNode = (node: Node): boolean =>
  * browser's native scroll anchoring does this where it acts; the component does it where it does
  * not: at scroll offset 0, and at any offset in a browser without working native anchoring. Messages
  * are found inside wrapper elements too, and a button or date line above them does not take their place.
+ * A slotted virtual list keeps its rows in place in the same way, as its `keep-position` does, if they have keys.
  *
  * The internal log defaults to `live="off"`, which avoids announcing every streaming token. Consumers
  * that append complete messages at an announcement-safe cadence can opt into `polite` or `assertive`;
@@ -390,6 +392,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   });
   private scrollSizeMeasured = false;
   private readonly growthFrame = new OwnedFrame(this);
+  private withdrawPositionHold?: () => void;
   /** The observed virtual list, null for slotted messages, undefined while disconnected. */
   private listenedVirtualList?: LyraVirtualList | null;
   private listUpgrade?: { child: HTMLElement; owner: Window };
@@ -1203,6 +1206,14 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (end && !previous.end) this.emit('lr-reach-end', null);
   }
 
+  /** A correction by the list can take the view away from an edge. The next arrival there counts again. */
+  private leaveCorrectedEdges(list: LyraVirtualList): void {
+    const el = list.scrollContainer;
+    if (!el || !this.reachedEdges) return;
+    const { start, end } = this.edgesOf(el);
+    this.reachedEdges = { start: this.reachedEdges.start && start, end: this.reachedEdges.end && end };
+  }
+
   private onJumpClick = (): void => {
     if (!this.follow) this.userFollowChange = true;
     this.scrollToBottom();
@@ -1499,6 +1510,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.listenedVirtualList = list;
     const generation = ++this.armGeneration;
     if (list) {
+      this.withdrawPositionHold = requestPositionHold(list, () => !this.follow, () => this.leaveCorrectedEdges(list));
       list.addEventListener('lr-virtual-scroll', this.onVirtualScroll);
       list.addEventListener('lr-visible-range-change', this.onVirtualRange);
       // Watch the spacer's style: a ResizeObserver on it would trip the list's row-measurement delivery.
@@ -1535,6 +1547,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.followedHeight = undefined;
     this.scrollSizeMeasured = false;
     this.contentSizeMeasured = false;
+    this.withdrawPositionHold?.();
     this.listenedVirtualList?.removeEventListener('lr-virtual-scroll', this.onVirtualScroll);
     this.listenedVirtualList?.removeEventListener('lr-visible-range-change', this.onVirtualRange);
     this.listenedVirtualList = undefined;

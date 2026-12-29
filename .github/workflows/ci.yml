@@ -1646,7 +1646,7 @@ jobs:
   # release-qualification: matrix
   companion_coverage:
     name: companion coverage / ${{ matrix.package }}
-    needs: build_and_coverage_build
+    needs: [build_and_coverage_build, long_jobs_queued]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -1728,8 +1728,9 @@ jobs:
     needs: build_and_coverage_build
     strategy:
       fail-fast: false
-      # The supported Node floor uses six browser/shard legs.
-      max-parallel: 6
+      # The supported Node floor uses six browser/shard legs. They start in this order, the long ones
+      # first; the short ones wait for a free place here, so that fewer coverage shards wait for a runner.
+      max-parallel: 4
       matrix:
         include:
           - browser: chromium
@@ -1739,20 +1740,6 @@ jobs:
             install_browser: chromium
             docx_browser: chromium
             container: 'mcr.microsoft.com/playwright:v1.66.1-noble'
-          - browser: chrome
-            node-version: 22
-            shard_index: 1
-            shard_total: 1
-            install_browser: chrome
-            docx_browser: ''
-            container: ''
-          - browser: edge
-            node-version: 22
-            shard_index: 1
-            shard_total: 1
-            install_browser: msedge
-            docx_browser: ''
-            container: ''
           - browser: firefox
             node-version: 22
             shard_index: 1
@@ -1774,6 +1761,20 @@ jobs:
             install_browser: webkit
             docx_browser: ''
             container: 'mcr.microsoft.com/playwright:v1.66.1-noble'
+          - browser: chrome
+            node-version: 22
+            shard_index: 1
+            shard_total: 1
+            install_browser: chrome
+            docx_browser: ''
+            container: ''
+          - browser: edge
+            node-version: 22
+            shard_index: 1
+            shard_total: 1
+            install_browser: msedge
+            docx_browser: ''
+            container: ''
     runs-on: ubuntu-latest
     # 4 of 6 legs run in the official Playwright image, which ships the browser binaries and
     # every OS-level dependency -- no apt, no browser download. Only the branded chrome/msedge

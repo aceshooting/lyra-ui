@@ -40,10 +40,10 @@ test('the complete DOCX group runs once per engine on the assigned platform runn
   const platform = job(read('.github/workflows/ci.yml'), 'platform-contracts');
   const rows = platformRows(platform);
   assert.deepEqual(rows.map(row => [`${row.browser}/${row.shard_index}`, row.docx_browser]), [
-    ['chromium/1', 'chromium'], ['chrome/1', ''], ['edge/1', ''],
-    ['firefox/1', 'webkit'], ['firefox/2', 'firefox'], ['safari/1', ''],
+    ['chromium/1', 'chromium'], ['firefox/1', 'webkit'], ['firefox/2', 'firefox'],
+    ['safari/1', ''], ['chrome/1', ''], ['edge/1', ''],
   ], 'retain every platform leg while assigning one DOCX engine per runner');
-  assert.match(platform, /max-parallel: 6/u);
+  assert.match(platform, /max-parallel: 4/u);
   const steps = platform.split(/\n(?= {6}- )/u);
   for (const name of ['Qualify the experimental DOCX editor', 'Archive DOCX editor qualification']) {
     const matches = steps.filter(step => step.startsWith(`      - name: ${name}\n`));

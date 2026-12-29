@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { createRef, ref } from 'lit/directives/ref.js';
+import '../../lr-button.js';
 import '../../lr-virtual-list.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
 import type { LyraVirtualListIndexedSource } from '../../lr-virtual-list.js';
@@ -474,6 +475,30 @@ export const LightDomProjection: Story = {
       ></lr-virtual-list>
     </div>
   `,
+};
+
+/** With `keep-position` the rows in view stay in place when older rows are loaded in front of them. */
+export const KeepPosition: Story = {
+  render: () => {
+    let older = 0;
+    const load = (event: Event): void => {
+      const list = (event.target as HTMLElement).parentElement!.querySelector('lr-virtual-list')!;
+      const added = Array.from({ length: 5 }, () => ({ id: `older-${++older}`, author: 'Earlier', text: `Older message ${older}` }));
+      list.items = [...added.reverse(), ...list.items];
+    };
+    return html`
+      <div style="max-width: 32rem;">
+        <lr-button @click=${load}>Load older messages</lr-button>
+        <lr-virtual-list
+          keep-position
+          style="--lr-virtual-list-height: 20rem;"
+          .items=${messages}
+          .renderItem=${renderMessage}
+          .keyFunction=${keyFunction}
+        ></lr-virtual-list>
+      </div>
+    `;
+  },
 };
 
 /** Scroll travel is scaled while visible rows retain their normal height. */

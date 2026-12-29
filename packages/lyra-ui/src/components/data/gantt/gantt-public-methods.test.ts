@@ -71,7 +71,7 @@ describe('<lr-gantt> public methods', () => {
     expect(root(el).querySelector('[data-row="0"]')!.getAttribute('aria-expanded')).to.equal('true');
   });
 
-  it('ignores every method before the first render', async () => {
+  it('carries out the methods called before the first render', async () => {
     const el = document.createElement('lr-gantt');
     el.timeZone = 'UTC';
     el.tasks = [{ ...TASKS[0]!, collapsed: true }, ...TASKS.slice(1)];
@@ -82,8 +82,8 @@ describe('<lr-gantt> public methods', () => {
     const host = (await mountGantt()).parentElement!;
     host.append(el);
     await el.updateComplete;
-    // The record's own collapsed flag still decides the first render.
-    expect(rowIds(el)).to.deep.equal(['Plan', 'Ship', 'Unscheduled work']);
+    // Everything was collapsed, and the last call opened the parent of its task again.
+    expect(rowIds(el)).to.deep.equal(['Plan', 'Write spec', 'Review', 'Ship', 'Unscheduled work']);
   });
 
   it('expands collapsed ancestors and scrolls the row into view in both directions', async () => {
@@ -102,6 +102,7 @@ describe('<lr-gantt> public methods', () => {
     const el = await mountGantt(html`<lr-gantt time-zone="UTC" .tasks=${series(60)}></lr-gantt>`);
     el.scrollToTask('missing');
     el.scrollToDate('someday');
+    el.tasks = series(60);
     el.scrollToTask('t50');
     el.tasks = series(40);
     await settle(el);

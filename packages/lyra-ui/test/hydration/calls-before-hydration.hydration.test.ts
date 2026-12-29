@@ -22,11 +22,13 @@ async function serve(template: unknown): Promise<string> {
 for (const support of [true, false]) for (const fails of [false, true]) {
   const when = `${support ? 'with' : 'without'} hydration support when its code ${fails ? 'fails to load' : 'loads'}`;
 
-  for (const name of ['lr-video', 'lr-audio-player']) {
+  for (const name of ['lr-video', 'lr-audio-player', 'lr-audio-waveform']) {
     it(`a play request on a served ${name} ends when its source is replaced ${when}`, async () => {
       const player = await serve(name === 'lr-video'
         ? html`<lr-video label="Clip" preload="none" src="/a.mp4"></lr-video>`
-        : html`<lr-audio-player preload="none" src="/a.mp3"></lr-audio-player>`);
+        : name === 'lr-audio-player'
+          ? html`<lr-audio-player preload="none" src="/a.mp3"></lr-audio-player>`
+          : html`<lr-audio-waveform preload="none" src="/a.mp3"></lr-audio-waveform>`);
       const plays = await inNewPage<string[]>(`
         const plays = [];
         HTMLMediaElement.prototype.play = async function () { plays.push(this.getRootNode().host.id); };
@@ -34,10 +36,10 @@ for (const support of [true, false]) for (const fails of [false, true]) {
         if (${support}) await load('hydration.js');
         await load('components/${name}.js');
         const [play, toggle, again, track] = players;
-        const requests = [play.play(), toggle.togglePlay(), again.play(), track.play()];
+        const requests = [play.play(), toggle.toggle(), again.play(), track.play()];
         for (const player of [play, toggle, again]) player.src = '/b.mp4';
         // A request for the new source is a request of its own, not a second toggle of the old one.
-        requests.push(again.togglePlay());
+        requests.push(again.toggle());
         track.append(document.createElement('track'));
         releaseChunk();
         await Promise.all(requests);

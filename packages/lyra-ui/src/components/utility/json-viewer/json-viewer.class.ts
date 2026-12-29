@@ -35,7 +35,7 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { RovingTreeFocus } from '../../../internal/roving-tree-focus.js';
 import { literalSetConverter, blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
-import { viewerSearchDetail } from '../../../internal/viewer-search.js';
+import { advanceViewerSearchIndex, viewerSearchDetail } from '../../../internal/viewer-search.js';
 import {
   getOwnDataDescriptor,
   MISSING_OWN_DATA_DESCRIPTOR,
@@ -1356,25 +1356,29 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   /** Advances the cursor to the next match (wrapping), revealing collapsed ancestors and
    *  scrolling the selected match into view. Resolves `false` with no match to move to. */
-  async searchNext(): Promise<boolean> {
-    if (this.treeSource !== undefined) return this.sourceSearch?.step(1) ?? false;
-    const total = this.searchState.orderedMatches.length;
-    if (total === 0) return false;
-    this.activeSearchIndex = (this.activeSearchIndex + 1) % total;
-    this.revealActiveMatch();
-    this.emitSearchChange();
-    await this.scrollActiveMatchIntoView();
-    return true;
+  searchNext(): Promise<boolean> {
+    return this.stepSearch(1);
   }
 
   /** Moves the cursor to the previous match (wrapping), starting at the last result when unset,
    *  revealing collapsed ancestors and
    *  scrolling the selected match into view. Resolves `false` with no match to move to. */
-  async searchPrevious(): Promise<boolean> {
-    if (this.treeSource !== undefined) return this.sourceSearch?.step(-1) ?? false;
-    const total = this.searchState.orderedMatches.length;
+  searchPrevious(): Promise<boolean> {
+    return this.stepSearch(-1);
+  }
+
+  private async stepSearch(direction: 1 | -1): Promise<boolean> {
+    if (this.treeSource !== undefined) return this.sourceSearch?.step(direction) ?? false;
+    if (!this.query) return false;
+    // New data and a new query are searched by the update.
+    if (this.isUpdatePending) {
+      const { data, query } = this;
+      await this.updateComplete;
+      if (!this.isConnected || this.data !== data || this.query !== query) return false;
+    }
+    const total = this.treeSource === undefined ? this.searchState.orderedMatches.length : 0;
     if (total === 0) return false;
-    this.activeSearchIndex = this.activeSearchIndex < 0 ? total - 1 : (this.activeSearchIndex - 1 + total) % total;
+    this.activeSearchIndex = advanceViewerSearchIndex(this.activeSearchIndex, total, direction);
     this.revealActiveMatch();
     this.emitSearchChange();
     await this.scrollActiveMatchIntoView();

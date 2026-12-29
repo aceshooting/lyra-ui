@@ -92,6 +92,8 @@ export interface ViewerSourceOptions {
   /** Read at disconnect: when true, the in-flight load survives a same-task re-insertion in the same
    * window and is cancelled a microtask later only if the host stayed detached. */
   readonly retainAcrossMove?: () => boolean;
+  /** Whether the host shows something else by now than the load that is running. */
+  readonly isSuperseded?: () => boolean;
 }
 
 /**
@@ -153,13 +155,15 @@ export class ViewerSourceController implements ReactiveController {
     this.loadView = undefined;
   }
 
-  /** True once `token` was superseded, aborted, or its host disconnected or moved to another window. */
+  /** True once `token` was superseded by another load or another source, aborted, or its host disconnected
+   *  or moved to another window. */
   isStale(token: ViewerSourceToken): boolean {
     return (
       token.generation !== this.current ||
       token.signal?.aborted === true ||
       !this.host.isConnected ||
-      this.host.ownerDocument.defaultView !== token.view
+      this.host.ownerDocument.defaultView !== token.view ||
+      this.options.isSuperseded?.() === true
     );
   }
 

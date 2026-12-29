@@ -705,7 +705,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.sourceMode) this.requestUpdate('source');
+    if (this.sourceMode) this.retrySourceModule();
   }
   override adoptedCallback(): void {
     super.adoptedCallback();

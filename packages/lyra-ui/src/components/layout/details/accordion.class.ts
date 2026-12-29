@@ -13,7 +13,7 @@ import {
 } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isRovingItemExposed, type RovingItemStates } from '../../../internal/accessibility-exposure.js';
-import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
+import { collectInitialSlotAssignment, futureSlotElements } from '../../../internal/initial-slot-collection.js';
 import {
   LyraElement,
   type LyraEventDetailSnapshot,
@@ -275,6 +275,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
 
   /** Expand every direct enabled item. No-op outside `multiple` mode. */
   expandAll(): void {
+    if (this.mode !== 'multiple') return;
+    this.#bindLivePanels();
     for (const panel of this.panels) {
       // An lr-expand listener may leave multiple mode part-way through, or remove a later item.
       if (this.mode !== 'multiple') return;
@@ -286,6 +288,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
 
   /** Collapse every direct expanded item. */
   collapseAll(): void {
+    this.#bindLivePanels();
     for (const panel of this.panels) {
       if (!panel.expanded || !this.#isLiveMember(panel)) continue;
       this.#requestCollapse(panel);
@@ -296,6 +299,14 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
    *  or remove an item synchronously, before the slot reports the change. */
   #isLiveMember(item: LyraAccordionItem): boolean {
     return this.panels.has(item) && composedContains(this, item);
+  }
+
+  /** Binds items that were added or removed since the slot last reported, or before it exists. */
+  #bindLivePanels(): void {
+    if (this.hasUpdated && !this.isConnected) return;
+    const assigned = this.itemsSlot?.assignedElements({ flatten: true }) ?? futureSlotElements(this);
+    const items = new Set<Element>(assigned.filter((element) => element.localName === tag('accordion-item')));
+    if (items.size !== this.panels.size || [...this.panels].some((panel) => !items.has(panel))) this.#bindPanels(assigned);
   }
 
   #bindPanels(assigned: Element[]): void {

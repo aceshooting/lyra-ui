@@ -364,7 +364,9 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
       const request = this.emit('lr-maximize-change-request', Object.freeze({ maximized: next }), { cancelable: true });
       if (!request.defaultPrevented && this.pendingMaximized === next) {
         this.maximized = next;
-        this.scheduleAfterUpdate(() => this.emit('lr-maximize-change', { maximized: this.maximized }), 'maximize-change');
+        this.scheduleAfterUpdate(() => {
+          if (this.maximized === next) this.emit('lr-maximize-change', { maximized: next });
+        }, 'maximize-change');
       }
     } finally {
       this.pendingMaximized = undefined;

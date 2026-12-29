@@ -36,7 +36,7 @@ import {
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { styles } from './mention-popover.styles.js';
 import { caretClientRect } from '../../../internal/text-caret-rect.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
 import { getPlainNumberFormat } from '../../../internal/intl-cache.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -1093,9 +1093,9 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private async restoreFocus(waitForPlacement = false): Promise<void> {
     if (waitForPlacement) {
       if ((await this.cleanup?.ready) === false || !this._ownsFocus || !this.open) return;
-      // Placement is asynchronous. Do not reclaim a real textarea session after focus has
-      // already moved elsewhere while geometry was resolving.
-      if (this.hasTextareaFocusSession() && !this.fallbackFocusIsStillOwned()) {
+      // Placement is asynchronous. Do not reclaim focus that moved elsewhere while geometry was
+      // resolving; a textarea session also ends when its focus was dropped.
+      if (!mayRestoreHostFocus(this) || (this.hasTextareaFocusSession() && !this.fallbackFocusIsStillOwned())) {
         this._ownsFocus = false;
         this._focusOwnerPredicate = undefined;
         return;

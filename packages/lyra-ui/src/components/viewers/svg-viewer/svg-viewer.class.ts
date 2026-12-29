@@ -263,17 +263,17 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     // announced SVG document is refused before its body is downloaded.
     if (hasFormatHint(response, this.src, this.name, ['.svg'], ['image/svg+xml'])) {
       const sanitizer = await loadDompurify();
-      if (this.sourceHost.isSuperseded(token)) return;
+      if (this.sourceHost.isStale(token)) return;
       if (!sanitizer) this.failMissingSanitizer();
     }
     const buffer = await this.sourceHost.readArrayBuffer(response);
-    if (this.sourceHost.isSuperseded(token)) return;
+    if (this.sourceHost.isStale(token)) return;
     if (await this.showDrawing(buffer, token)) return;
     const sanitizer = await loadDompurify();
-    if (this.sourceHost.isSuperseded(token)) return;
+    if (this.sourceHost.isStale(token)) return;
     if (!sanitizer) return this.failMissingSanitizer();
     const markup = sanitizeInlineSvg(sanitizer, decodeText(buffer), this.ownerDocument);
-    if (!this.sourceHost.isSuperseded(token)) {
+    if (!this.sourceHost.isStale(token)) {
       this.fetchState = { kind: 'loaded', markup };
     }
   }
@@ -293,18 +293,18 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     let drawing: SVGSVGElement;
     if (kind === 'emf') {
       const { parseEmf } = await import('../../../internal/metafile/emf-parser.js');
-      if (this.sourceHost.isSuperseded(token)) return true;
+      if (this.sourceHost.isStale(token)) return true;
       drawing = parseEmf(bytes, ownerDocument);
     } else if (kind === 'wmf') {
       const { parseWmf } = await import('../../../internal/metafile/wmf-parser.js');
-      if (this.sourceHost.isSuperseded(token)) return true;
+      if (this.sourceHost.isStale(token)) return true;
       drawing = parseWmf(bytes, ownerDocument);
     } else if (hasZipMagic(bytes)) {
       const { parseVsdx } = await import('./vsdx-parser.js');
-      if (this.sourceHost.isSuperseded(token)) return true;
+      if (this.sourceHost.isStale(token)) return true;
       drawing = await parseVsdx(buffer, ownerDocument, token.signal);
     } else return false;
-    if (!this.sourceHost.isSuperseded(token)) this.fetchState = { kind: 'loaded', markup: [drawing] };
+    if (!this.sourceHost.isStale(token)) this.fetchState = { kind: 'loaded', markup: [drawing] };
     return true;
   }
 

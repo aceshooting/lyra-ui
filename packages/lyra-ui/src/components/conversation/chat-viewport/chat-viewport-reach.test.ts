@@ -81,4 +81,34 @@ describe('reach events', () => {
     await waitUntil(() => seen.length === 2);
     expect(seen).to.deep.equal([START, END]);
   });
+
+  it('reports the start again after the list has kept the reading position', async () => {
+    const items = Array.from({ length: 60 }, (_, i) => i);
+    const el = await fixture<LyraChatViewport>(html`
+      <lr-chat-viewport style="block-size:120px">
+        <lr-virtual-list style="--lr-virtual-list-height:120px" row-height="40" .items=${items}
+          .renderItem=${(item: unknown) => html`row ${item}`} .keyFunction=${(item: unknown) => item as number}></lr-virtual-list>
+      </lr-chat-viewport>
+    `);
+    const list = el.querySelector('lr-virtual-list') as LyraVirtualList;
+    await list.updateComplete;
+    const scroll = list.scrollContainer!;
+    await waitUntil(() => scroll.scrollTop > 1000);
+    await twoFrames();
+    const seen = recordReach(el);
+    el.follow = false;
+    await scrollTo(scroll, 0);
+    await waitUntil(() => seen.length === 1);
+
+    list.items = [-5, -4, -3, -2, -1, ...items];
+    await waitUntil(() => scroll.scrollTop === 200);
+    await twoFrames();
+    await twoFrames();
+    expect(seen, 'the correction itself').to.deep.equal([START]);
+    expect(el.follow).to.equal(false);
+
+    await scrollTo(scroll, 0);
+    await waitUntil(() => seen.length === 2);
+    expect(seen).to.deep.equal([START, START]);
+  });
 });

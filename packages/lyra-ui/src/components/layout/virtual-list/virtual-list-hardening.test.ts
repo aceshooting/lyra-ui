@@ -241,3 +241,40 @@ describe('virtual-list hardening: template whitespace', () => {
     expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
   });
 });
+
+describe('the active row of an indexed source', () => {
+  const make = async (activeItemId: string, keyAt: (index: number) => string | number) => {
+    const source = {
+      count: 200, itemAt: (index: number) => index, keyAt, indexOfKey: (key: string | number) => (key === 'r120' ? 3 : -1),
+    };
+    const list = await fixture<LyraVirtualList>(html`<lr-virtual-list row-height="40" .source=${source} active-item-id=${activeItemId}
+      style="--lr-virtual-list-height:200px" .renderItem=${(item: unknown) => html`${item}`}></lr-virtual-list>`);
+    await list.updateComplete;
+    return list.shadowRoot!.querySelector('[aria-current="true"]')?.getAttribute('data-row-index') ?? null;
+  };
+
+  it('is the one whose own key matches, or one that is still loading', async () => {
+    expect(await make('r120', index => `r${index}`), 'another key').to.equal(null);
+    expect(await make('r120', index => (index === 3 ? 'r120' : `r${index}`)), 'its key').to.equal('3');
+    expect(await make('r120', index => index), 'not loaded').to.equal('3');
+  });
+});
+
+describe('an array replaced by another one of the same length', () => {
+  for (const keyed of [true, false]) {
+    it(`shows, measures and marks the new rows (${keyed ? 'with' : 'without'} a key function)`, async () => {
+      const rows = (name: string, height: number) => Array.from({ length: 60 }, (_, i) => ({ id: `${name}${i}`, height }));
+      const list = await fixture<LyraVirtualList>(html`<lr-virtual-list row-height="auto" style="--lr-virtual-list-height:200px"
+        .items=${rows('a', 20)} .keyFunction=${keyed ? (row: unknown) => (row as { id: string }).id : undefined}
+        .renderItem=${(row: unknown) => html`<div style="height:${(row as { height: number }).height}px">${(row as { id: string }).id}</div>`}></lr-virtual-list>`);
+      await waitUntil(() => list.offsetForIndex(3) === 60, 'the old rows are measured');
+      const next = rows('b', 70);
+      [next[0], next[1]] = [next[1]!, next[0]!];
+      list.items = next;
+      if (keyed) list.activeItemId = 'b1';
+      await waitUntil(() => list.offsetForIndex(3) === 210, 'the new rows are measured');
+      expect(list.renderedRows.slice(0, 3).map(row => row.textContent!.trim())).to.deep.equal(['b1', 'b0', 'b2']);
+      expect(list.renderedRows.findIndex(row => row.getAttribute('aria-current') === 'true')).to.equal(keyed ? 0 : -1);
+    });
+  }
+});

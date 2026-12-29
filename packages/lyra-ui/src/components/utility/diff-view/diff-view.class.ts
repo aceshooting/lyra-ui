@@ -396,6 +396,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    * admitted values instead of re-reading caller-owned public properties. */
   private oldTextSnapshot = '';
   private newTextSnapshot = '';
+  private appliedMaxLines?: number;
   private languageSnapshot = '';
   private languagesSnapshot?: Record<string, ShikiLanguageSource>;
 
@@ -518,20 +519,58 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     }));
   });
 
+  /** Compares the current texts, also when they were set since the last update, and retires the
+   *  copy, search and anchor jump of the former ones. */
+  private syncLines(): void {
+    const oldText = typeof this.oldText === 'string' ? this.oldText : '';
+    const newText = typeof this.newText === 'string' ? this.newText : '';
+    if (oldText === this.oldTextSnapshot && newText === this.newTextSnapshot && Object.is(this.maxLines, this.appliedMaxLines)) return;
+    this.scrollGeneration++;
+    this.searchGeneration++;
+    this.cancelPendingAnchor();
+    this.oldTextSnapshot = oldText;
+    this.newTextSnapshot = newText;
+    this.appliedMaxLines = this.maxLines;
+    if (this.hasUpdated) this.resetCopyFeedback();
+    const maxLines = Math.min(
+      this.maxLines === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY : finiteCount(this.maxLines, 5000),
+      // Every line of either side takes at least one rendered line.
+      MAX_DIFF_RENDERED_LINES,
+    );
+    // Oversized text is refused before it is split, and a split stops one line past the limit.
+    const tooLong = this.oldTextSnapshot.length + this.newTextSnapshot.length > MAX_DIFF_CHARACTERS;
+    const oldLines = tooLong ? [] : splitLines(this.oldTextSnapshot, maxLines + 1);
+    const newLines = tooLong || oldLines.length > maxLines ? [] : splitLines(this.newTextSnapshot, maxLines + 1);
+    const computed = tooLong || oldLines.length > maxLines || newLines.length > maxLines
+      ? null
+      : computeLineDiffBounded(oldLines, newLines, MAX_DIFF_COMPARISONS);
+    if (computed === null || computed.length > MAX_DIFF_RENDERED_LINES) {
+      this.diffTooLarge = true;
+      this.diffOps = [];
+    } else {
+      this.diffTooLarge = false;
+      this.diffOps = computed;
+    }
+    this.opIndexMap = new Map(this.diffOps.map((op, index) => [op, index]));
+    this.pairedOpMap = buildPairedOpMap(this.diffOps);
+    this.inlineDiffCache = new WeakMap();
+    this.virtualRowIndexByOpIndex = undefined;
+    this.unifiedVirtualCache = undefined;
+    this.splitVirtualCache = undefined;
+    // Every op above is a fresh object literal, so a previously forced-visible/matched op can
+    // never alias one in the new array -- both reset alongside it.
+    this.pendingSearchResetEvent ||= this.hasSearchState();
+    this.forcedVisibleOps = new Set();
+    this.searchQuery = '';
+    this.searchMatches = [];
+    this.searchMatchCountExact = true;
+    this.searchActiveIndex = -1;
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
-    if (changed.has('oldText') || changed.has('newText') || changed.has('maxLines')) {
-      this.scrollGeneration++;
-      this.searchGeneration++;
-      // Retire the old document before super starts any newly assigned declarative anchor.
-      this.cancelPendingAnchor();
-    }
+    // Retire the old document before super starts any newly assigned declarative anchor.
+    this.syncLines();
     super.willUpdate(changed);
-    if (!this.hasUpdated || changed.has('oldText') || changed.has('newText')) {
-      const oldText = this.oldText;
-      const newText = this.newText;
-      this.oldTextSnapshot = typeof oldText === 'string' ? oldText : '';
-      this.newTextSnapshot = typeof newText === 'string' ? newText : '';
-    }
     if (!this.hasUpdated || changed.has('language')) {
       const language = this.language;
       this.languageSnapshot = typeof language === 'string' ? language : '';
@@ -549,47 +588,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
         this.languagesSnapshot = projectLanguages(combineShikiLanguageSources(languages, loaders));
       }
     }
-    if (
-      this.hasUpdated &&
-      (changed.has('oldText') || changed.has('newText') || changed.has('copyable') || changed.has('maxLines'))
-    ) {
-      this.resetCopyFeedback();
-    }
-    if (changed.has('oldText') || changed.has('newText') || changed.has('maxLines')) {
-      const maxLines = Math.min(
-        this.maxLines === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY : finiteCount(this.maxLines, 5000),
-        // Every line of either side takes at least one rendered line.
-        MAX_DIFF_RENDERED_LINES,
-      );
-      // Oversized text is refused before it is split, and a split stops one line past the limit.
-      const tooLong = this.oldTextSnapshot.length + this.newTextSnapshot.length > MAX_DIFF_CHARACTERS;
-      const oldLines = tooLong ? [] : splitLines(this.oldTextSnapshot, maxLines + 1);
-      const newLines = tooLong || oldLines.length > maxLines ? [] : splitLines(this.newTextSnapshot, maxLines + 1);
-      const computed = tooLong || oldLines.length > maxLines || newLines.length > maxLines
-        ? null
-        : computeLineDiffBounded(oldLines, newLines, MAX_DIFF_COMPARISONS);
-      if (computed === null || computed.length > MAX_DIFF_RENDERED_LINES) {
-        this.diffTooLarge = true;
-        this.diffOps = [];
-      } else {
-        this.diffTooLarge = false;
-        this.diffOps = computed;
-      }
-      this.opIndexMap = new Map(this.diffOps.map((op, index) => [op, index]));
-      this.pairedOpMap = buildPairedOpMap(this.diffOps);
-      this.inlineDiffCache = new WeakMap();
-      this.virtualRowIndexByOpIndex = undefined;
-      this.unifiedVirtualCache = undefined;
-      this.splitVirtualCache = undefined;
-      // Every op above is a fresh object literal, so a previously forced-visible/matched op can
-      // never alias one in the new array -- both reset alongside it.
-      this.pendingSearchResetEvent ||= this.hasSearchState();
-      this.forcedVisibleOps = new Set();
-      this.searchQuery = '';
-      this.searchMatches = [];
-      this.searchMatchCountExact = true;
-      this.searchActiveIndex = -1;
-    }
+    if (this.hasUpdated && changed.has('copyable')) this.resetCopyFeedback();
     if (
       changed.has('oldText') ||
       changed.has('newText') ||
@@ -620,10 +619,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       this.legacyVirtual.refreshRows();
     }
     this.syncActiveMatch();
-    if (this.pendingSearchResetEvent) {
-      this.pendingSearchResetEvent = false;
-      this.emitSearchChange();
-    }
+    if (this.pendingSearchResetEvent) this.emitSearchChange();
     const locale = this.effectiveLocale;
     if (locale !== this.lastSearchLocale) {
       const query = this.searchQuery;
@@ -895,6 +891,12 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     return true;
   }
 
+  override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    // New texts end the jumps of the former ones, not this one.
+    this.syncLines();
+    return super.scrollToAnchor(target);
+  }
+
   /** Resolves a `line-range` anchor by scrolling the line at its 0-based `start` op index into
    *  view, first expanding any `contextLines` fold currently hiding it. `end` only widens the
    *  folds expanded; the scroll target is always `start`. */
@@ -972,6 +974,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   }
 
   private emitSearchChange(): void {
+    this.pendingSearchResetEvent = false;
     const generation = this.searchGeneration;
     const isCurrent = this.scrollAuthority();
     this.emit('lr-search-change', viewerSearchDetail(
@@ -1032,6 +1035,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  `0`. Inspect `lr-search-change.matchCountExact` to distinguish an exact total from a lower
    *  bound once a resource ceiling is reached. A superseded search resolves `0`. */
   async search(query: string): Promise<number> {
+    this.syncLines();
     const mark = this.anchorMark();
     const generation = ++this.searchGeneration;
     const ownsSource = this.scrollAuthority();
@@ -1053,6 +1057,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  active match moved, `false` when there are no matches or navigation is superseded -- the
    *  shape the shared `LyraTextViewerTarget` search contract declares. */
   async searchNext(): Promise<boolean> {
+    this.syncLines();
     if (!this.searchMatches.length) return false;
     const mark = this.anchorMark();
     const generation = ++this.searchGeneration;
@@ -1068,6 +1073,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   /** Moves to the previous match, wrapping to the last before the first. Resolves `true` once the
    *  active match moved, `false` when there are no matches or navigation is superseded. */
   async searchPrevious(): Promise<boolean> {
+    this.syncLines();
     if (!this.searchMatches.length) return false;
     const mark = this.anchorMark();
     const generation = ++this.searchGeneration;

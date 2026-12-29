@@ -13,6 +13,7 @@ import { blankNumberConverter, literalSetConverter, optionalStringConverter } fr
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
+import { HeldPlayback } from '../../../internal/held-playback.js';
 import { pauseIcon, playIcon } from '../../../internal/icons.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/key-guards.js';
 import { NATIVE_MEDIA_RELAY_EVENTS, NativeMediaController } from '../../../internal/media-controller.js';
@@ -495,9 +496,11 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   /** Starts playback, from the selection start when trimming and the playhead is outside the
    *  selection. Resolves with the native promise; immediately when there is nothing to play or the
-   *  host is detached. */
+   *  host is detached. A server-rendered player that is still loading its code starts once it has
+   *  hydrated. */
   play(): Promise<void> {
-    this.commitPendingSource();
+    const held = this.commitPendingSource();
+    if (held) return this.heldPlay.after(held, () => this.play());
     if (!this.activeMedia || !this.canPlay) return Promise.resolve();
     if (this.selectionEnforced) {
       const { start, end } = this.trimRange;
@@ -509,14 +512,17 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   /** Pauses playback. */
   pause(): void {
+    this.heldPlay.cancel();
     this.pauseActiveMedia();
   }
 
   /** Plays when paused, pauses when playing. A refused play is reported with `lr-render-error`. */
   toggle(): void {
     if (!this.isConnected) return;
+    if (this.heldPlay.pending) return this.pause();
     // A clip that is being replaced says nothing about the new one, which is paused.
-    this.commitPendingSource();
+    const held = this.commitPendingSource();
+    if (held) return void this.heldPlay.after(held, () => this.toggle());
     if (!this.paused) {
       this.pause();
       return;
@@ -664,9 +670,18 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
       (!this.mediaController.element || this.data !== this.settledData || (this.data == null && this.src !== this.settledSrc));
   }
 
-  /** Attaches a source set in the caller's task, which keeps the user activation `play()` may need. */
-  private commitPendingSource(): void {
-    if (this.isConnected && this.hasUpdated && this.isUpdatePending && !this.applyingUpdate && this.sourcePending) this.performUpdate();
+  private readonly heldPlay = new HeldPlayback(() => this.externalMedia ?? this.data ?? this.src);
+
+  /** Attaches a source set in the caller's task, which keeps the user activation `play()` may need.
+   *  Returns a promise only while the first render has to wait, for hydration code say. */
+  private commitPendingSource(): Promise<unknown> | undefined {
+    if (!this.isConnected || !this.isUpdatePending || this.applyingUpdate || !this.sourcePending) return undefined;
+    if (this.hasUpdated) this.performUpdate();
+    else if (!this.hasAttribute('defer-hydration')) {
+      const held = this.scheduleUpdate();
+      if (!this.hasUpdated && held) return held;
+    }
+    return undefined;
   }
 
   /** The waiting position, unless another source has replaced the one it was set for. */
@@ -786,6 +801,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   override disconnectedCallback(): void {
     this.hostDisconnecting = true;
+    this.heldPlay.cancel();
     try {
       super.disconnectedCallback();
     } finally {

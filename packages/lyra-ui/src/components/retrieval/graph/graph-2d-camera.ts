@@ -64,7 +64,7 @@ export class Graph2dCamera {
   }
 
   cameraNeedsLayout(): boolean {
-    return !this.host.hasUpdated || this.options.loading() || !this.host.clientWidth || !this.host.clientHeight;
+    return !this.host.hasUpdated || this.host.isUpdatePending || this.options.loading() || !this.host.clientWidth || !this.host.clientHeight;
   }
 
   resumeMeasuredCamera(): void {
@@ -141,6 +141,7 @@ export class Graph2dCamera {
       .on('start', () => {
         if (this.#isApplyingZoomTransform) return;
         this.isPanning = true;
+        this.finishDeferredCamera(false);
         this.cancelCameraTween();
       })
       .on('zoom', (event) => onZoom(event.transform))

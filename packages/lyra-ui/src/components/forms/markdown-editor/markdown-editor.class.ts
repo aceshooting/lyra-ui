@@ -750,6 +750,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   }
 
   private failPreview(error: unknown): void {
+    if (this.effectiveMode === 'write') return; // the next preview tries again
     this.previewFailed = true;
     this.reportPreviewError(error);
   }

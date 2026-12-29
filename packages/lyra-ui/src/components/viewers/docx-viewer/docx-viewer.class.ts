@@ -389,7 +389,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     if (sourceChanged) {
       const previousData = changed.has('data') ? changed.get('data') as Blob | ArrayBuffer | null | undefined : this.data;
       const previousSrc = changed.has('src') ? changed.get('src') as string | undefined : this.src;
-      if (previousData != null || previousSrc) this.cancelPendingAnchor();
+      if (previousData != null || previousSrc) this.cancelFormerAnchor();
     }
     const assigned = this.assignedAnchor;
     this.assignedAnchor = undefined;
@@ -479,7 +479,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   }
 
   private async convertDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const isStale = () => this.sourceHost.isSuperseded(token);
+    const isStale = () => this.sourceHost.isStale(token);
     if (isStale()) return;
     const arrayBuffer = await this.sourceHost.readArrayBuffer(response);
     if (isStale()) return;
